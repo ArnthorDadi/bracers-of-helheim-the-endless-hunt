@@ -18,6 +18,7 @@ func _initialize() -> void:
 	_test_audio_files()
 	_test_corpses()
 	_test_triangles()
+	_test_kill_streak()
 	# The tree takes nodes only once it runs.
 	await process_frame
 	_test_hit_stop()
@@ -258,6 +259,22 @@ func _stop_length(stop: HitStop) -> float:
 		stop._process(Engine.time_scale / 60.0)
 		frames += 1
 	return frames / 60.0
+
+
+func _test_kill_streak() -> void:
+	var streak := KillStreak.new()
+	_check("no streak never ends", streak.run_down(100.0), false)
+	var risen: Array[int] = []
+	for i: int in 70:
+		streak.run_down(KillStreak.WINDOW * 0.9)
+		if streak.add():
+			risen.append(streak.count)
+	_check("tiers rise once each", risen, [10, 20, 35, 60] as Array[int])
+	_check("quick kills keep it going", streak.count, 70)
+	_check("the top tier stays", KillStreak.name_of(1000), "Ragnarök")
+	_check("a pause ends it", streak.run_down(KillStreak.WINDOW), true)
+	streak.clear()
+	_check("a new one starts from nothing", [streak.add(), streak.count], [false, 1])
 
 
 func _test_triangles() -> void:

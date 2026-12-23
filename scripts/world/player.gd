@@ -81,7 +81,9 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Iso.SQUASH)
 	draw_circle(Vector2.ZERO, 22.0, Color(0, 0, 0, 0.35))
-	draw_arc(Vector2.ZERO, 24.0, 0.0, TAU, 32, Color(0.5, 0.85, 1.0, 0.55), 2.0)
+	# Burns in the color of a kill streak.
+	var tier := KillStreak.tier_of(level.streak.count)
+	draw_arc(Vector2.ZERO, 24.0, 0.0, TAU, 32, Color(KillStreak.color_of(level.streak.count, Color(0.5, 0.85, 1.0)), 0.65 + 0.1 * tier), 3.0 + tier)
 	# A pale glow, so the black figure stands out from dark walls.
 	for i: int in 6:
 		draw_set_transform(Vector2(0, -44), 0.0, Vector2(0.62, 1.0))

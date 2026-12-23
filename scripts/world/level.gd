@@ -33,6 +33,7 @@ var awake: Array[Draugr] = []
 var boss: Jarl
 var portal: Portal
 var kills := 0
+var streak := KillStreak.new()
 var torches: Array[Torch] = []
 ## Steps to the player from nearby cells. Enemies follow it around corners.
 var player_field: PackedInt32Array = []
@@ -54,6 +55,8 @@ func _process(delta: float) -> void:
 	if cell != _player_cell:
 		_player_cell = cell
 		player_field = map.distance_field(cell, FIELD_LIMIT)
+	if streak.run_down(delta):
+		_end_streak()
 	_wake_left -= delta
 	if _wake_left <= 0.0:
 		_wake_left = WAKE_CHECK
@@ -84,6 +87,7 @@ func _draw() -> void:
 func build(p_depth: int, map_seed: int) -> void:
 	depth = p_depth
 	hit_stop.cancel()
+	_end_streak()
 	player.camera.stop_look()
 	rng.seed = map_seed
 	map = DungeonMap.new(map_seed)
@@ -173,6 +177,10 @@ func on_enemy_died(enemy: Draugr) -> void:
 	enemies.erase(enemy)
 	awake.erase(enemy)
 	kills += 1
+	if streak.add():
+		# Higher with every tier.
+		Sound.play(&"streak", 0.0, pow(2.0, KillStreak.tier_of(streak.count) * 3.0 / 12.0))
+		player.queue_redraw()
 	_mark_big_kills(enemy)
 	sound(&"draugr_die", enemy.ground)
 	player.heal(player.inventory.stat(&"life_on_kill", 0.0))
@@ -192,6 +200,13 @@ func on_enemy_died(enemy: Draugr) -> void:
 		Sound.play(&"portal")
 		Sound.play_music(&"dungeon")
 		message.emit("The way deeper is open", Color(0.5, 0.9, 1.0))
+
+
+func _end_streak() -> void:
+	if KillStreak.tier_of(streak.count) >= 0:
+		message.emit("%s: %d kills in a row" % [KillStreak.name_of(streak.count), streak.count], KillStreak.color_of(streak.count))
+	streak.clear()
+	player.queue_redraw()
 
 
 ## Freezes time for an elite, or for many kills at once.
