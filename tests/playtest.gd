@@ -67,6 +67,7 @@ func _run() -> void:
 		await _check_last_stand()
 		await _check_seer()
 		await _check_wolves()
+		await _check_chanter()
 		await _check_dodge()
 		await _check_torches()
 	if _part == "home":
@@ -2480,6 +2481,50 @@ func _check_marks() -> void:
 		before = now
 	_expect("an attack, a burn and a shock are drawn: %d changes" % changes, changes >= 5 and drawn[0] >= changes)
 	_expect("and not every frame: %d of 240" % drawn[0], drawn[0] < 40)
+	await _close()
+
+
+## A chanter wards the draugr near him, and only until he is dead.
+func _check_chanter() -> void:
+	await _open()
+	var level := _main.level
+	var player := _main.player
+	_main.start_map(4, 11)
+	_expect("no chanters on the first maps", not level.enemies.any(func(enemy: Draugr) -> bool: return enemy is Chanter))
+	_main.start_map(5, 11)
+	await process_frame
+	var chanters := level.enemies.filter(func(enemy: Draugr) -> bool: return enemy is Chanter)
+	_expect("later some packs have one: %d" % chanters.size(), chanters.size() >= 3 and chanters.size() <= 6
+		and chanters.all(func(enemy: Draugr) -> bool: return enemy.pack.filter(func(other: Draugr) -> bool: return other is Chanter).size() == 1 and not enemy.pack[0] is Wolf))
+	for enemy: Draugr in level.enemies.duplicate():
+		level.enemies.erase(enemy)
+		enemy.queue_free()
+	level.ambushes.clear()
+	level.boss = null
+	var home := level.map.boss_at()
+	player.place(home + Vector2(0, 300))
+	player._grace_left = 100.0
+	var chanter := level.spawn(Level.CHANTER, home) as Chanter
+	var near := level.spawn(Level.DRAUGR, home + Vector2(100, 0))
+	var far := level.spawn(Level.DRAUGR, home + Vector2(Chanter.REACH_OF_CHANT + 200.0, 0))
+	for enemy: Draugr in [chanter, near, far]:
+		enemy.max_health = 1000.0
+		enemy.health = 1000.0
+		enemy._speed = 0.0
+		level.wake(enemy)
+	for i: int in 20:
+		await process_frame
+	near.take_hit({&"physical": 100.0}, Vector2.ZERO)
+	far.take_hit({&"physical": 100.0}, Vector2.ZERO)
+	chanter.take_hit({&"physical": 100.0}, Vector2.ZERO)
+	_expect("he wards those near him: %.0f" % (1000.0 - near.health), is_equal_approx(near.health, 1000.0 - 100.0 * Chanter.WARD))
+	_expect("but not those out of reach, or himself", far.health == 900.0 and chanter.health == 900.0)
+	_expect("he never attacks", chanter._state == Draugr.State.CHASE and player.health == player.max_health())
+	chanter.take_hit({&"physical": 1e9}, Vector2.ZERO)
+	for i: int in 40:
+		await process_frame
+	near.take_hit({&"physical": 100.0}, Vector2.ZERO)
+	_expect("the ward ends with him", is_equal_approx(near.health, 1000.0 - 100.0 * Chanter.WARD - 100.0))
 	await _close()
 
 

@@ -107,6 +107,9 @@ const JARL_BACK: Array[Array] = [
 	[Vector2i(10, 15), Vector2i(5, 9), Vector2i(21, 15), Vector2i(27, 12), Vector2(8, 17), Vector2(-0.3, -1)],
 	[Vector2i(13, 15), Vector2i(24, 9), Vector2i(21, 16), Vector2i(28, 13)],
 ]
+const CHANTER_SHEET := "res://assets/sprites/chanter_frames.png"
+const TEAL := {"4a3b32": Color("1f5a5c"), "524137": Color("184849"), "514037": Color("2e7d78"), "5f4c40": Color("276b68")}
+const SKULL := Color("e6e0cc")
 const SEER_SHEET := "res://assets/sprites/seer_frames.png"
 const SEER_COLORS := {"4a3b32": Color("3a2f52"), "524137": Color("2f2645"), "514037": Color("54447a"), "5f4c40": Color("4a3b6b")}
 const ROBE := Color("4b3a78")
@@ -152,6 +155,10 @@ func _init() -> void:
 	_axe(axe, JARL_INSET, Vector2(16, 21), Vector2.UP)
 	axe.save_png(JARL_AXE)
 	_jarl(_recolored(front, SEER_COLORS), _recolored(back, SEER_COLORS), true).save_png(SEER_SHEET)
+	var chanter := _sheet(_recolored(front, TEAL), _recolored(back, TEAL), FRONT_POSES, BACK_POSES, false)
+	for column: int in 10:
+		_skull(chanter, Vector2i(column * FRAME, 0), column >= 5)
+	chanter.save_png(CHANTER_SHEET)
 	_sheet(_recolored(front, PALE), _recolored(back, PALE), ARCHER_FRONT, ARCHER_BACK, true).save_png(ARCHER_SHEET)
 	quit()
 
@@ -251,6 +258,22 @@ func _belly(sheet: Image, at: Vector2i, from_behind: bool) -> void:
 	for boil: Vector2i in boils:
 		for spot: Vector2i in [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.ONE]:
 			sheet.set_pixelv(at + boil + spot, GAS if spot != Vector2i.ONE else GAS.darkened(0.3))
+
+
+## A skull worn as a helm, with horns. From behind only its dome shows.
+func _skull(sheet: Image, at: Vector2i, from_behind: bool) -> void:
+	for y: int in range(3, 9):
+		for x: int in range(11, 21):
+			var edge := (x == 11 or x == 20) and y == 3
+			if edge or sheet.get_pixelv(at + Vector2i(x, y)).a == 0.0:
+				continue
+			if y < 6 or from_behind:
+				sheet.set_pixelv(at + Vector2i(x, y), SKULL if y > 3 else SKULL.lightened(0.3))
+			elif y == 8 and x % 2 == 0 and x > 12 and x < 19:
+				sheet.set_pixelv(at + Vector2i(x, y), SKULL)
+	for side: int in [-1, 1]:
+		for i: int in 4:
+			sheet.set_pixelv(at + Vector2i(15 + (i + 5) * side + (1 if side > 0 else 0), 5 - i - (1 if i > 1 else 0)), SKULL.darkened(0.15 if side < 0 else 0.0))
 
 
 func _crown(sheet: Image, at: Vector2i) -> void:

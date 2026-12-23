@@ -65,6 +65,8 @@ var kind_name := "Draugr"
 var elite_name := ""
 var elite_color := Color.WHITE
 var ailments := Ailments.new()
+## Seconds a Chanter's ward still holds. While it does, blows do less.
+var ward_left := 0.0
 ## Everyone who comes when one of them is woken, including itself. Shared by them all, and
 ## empty once the call has gone out.
 var pack: Array[Draugr] = []
@@ -100,7 +102,7 @@ var _burn_shown := 0.0
 var _burn_timer := 0.0
 var _bar := HealthBar.new()
 ## What _draw last showed that can change: the ring of an attack, burns and shock.
-var _marks := Vector3i.ZERO
+var _marks := Vector4i.ZERO
 
 @onready var _body: Node2D = $Body
 @onready var _legs: Sprite2D = $Body/Legs
@@ -208,7 +210,8 @@ func _process(delta: float) -> void:
 	_bar.visible = _rising <= 0.0
 	_bar.update(health, max_health, delta)
 	# Drawing again every frame would be over a quarter of the work in a swarm.
-	var marks := Vector3i(int(_state == State.WINDUP), ailments.burn_stacks(), int(ailments.shock > 0.0))
+	ward_left = maxf(0.0, ward_left - delta)
+	var marks := Vector4i(int(_state == State.WINDUP), ailments.burn_stacks(), int(ailments.shock > 0.0), int(ward_left > 0.0))
 	if marks != _marks:
 		_marks = marks
 		queue_redraw()
@@ -219,7 +222,12 @@ func _draw() -> void:
 	draw_circle(Vector2.ZERO, radius * 1.25, Color(0, 0, 0, 0.4))
 	if _state == State.WINDUP:
 		draw_arc(Vector2.ZERO, radius * 1.6, 0.0, TAU, 24, Color(1.0, 0.25, 0.2, 0.9), 3.0)
+	if ward_left > 0.0:
+		draw_arc(Vector2.ZERO, radius * 1.45, 0.0, TAU, 24, Color(Chanter.COLOR, 0.9), 2.5)
 	draw_set_transform(Vector2.ZERO)
+	if ward_left > 0.0:
+		# A shield in front of the chest.
+		draw_arc(Vector2(0, -bar_height * 0.45), radius * 1.3, -PI * 0.75, -PI * 0.25, 10, Color(Chanter.COLOR, 0.8), 3.0)
 	for i: int in ailments.burn_stacks():
 		draw_circle(Vector2(-14 + i * 7, -bar_height - 6.0), 2.5, Color(1.0, 0.5, 0.15))
 	if ailments.shock > 0.0:
@@ -242,11 +250,13 @@ func take_hit(parts: Dictionary, knockback: Vector2, fling := knockback) -> void
 	for amount: float in parts.values():
 		dealt += amount
 	dealt *= ailments.damage_taken()
+	if ward_left > 0.0:
+		dealt *= Chanter.WARD
 	ailments.apply_hit(parts, max_health)
 	_knockback += knockback * knockback_taken
 	_flash = hit_flash
 	level.sound(&"hit", ground)
-	_show_hit(dealt, fling, _strongest_color(parts))
+	_show_hit(dealt, fling, Chanter.COLOR if ward_left > 0.0 else _strongest_color(parts))
 	_lose_health(dealt, fling)
 
 
