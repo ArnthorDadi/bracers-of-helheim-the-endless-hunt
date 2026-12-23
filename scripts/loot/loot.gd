@@ -7,7 +7,9 @@ enum Source { DRAUGR, ELITE, CHEST, BOSS }
 
 const HEAL := 20.0
 ## For each draugr while he has only the rune he started with, so the empty socket fills soon.
-const FIRST_RUNE_CHANCE := 0.3
+const FIRST_RUNE_CHANCE := 0.4
+## For each draugr. Low, because they come in swarms.
+const DRAUGR_CHANCE := 0.08
 ## Weights for normal, magic, rare and mythic bracers.
 const RARITY_WEIGHTS := {
 	Source.DRAUGR: [55.0, 34.0, 10.0, 1.0],
@@ -46,7 +48,7 @@ static func roll(source: Source, depth: int, find: float, owned: Array[StringNam
 		Source.DRAUGR:
 			if owned.size() == 1 and rng.randf() < FIRST_RUNE_CHANCE:
 				drops.append(of_rune(_fitting_support(owned[0], rng)))
-			elif rng.randf() < 0.16:
+			elif rng.randf() < DRAUGR_CHANCE:
 				drops.append(_roll_one(source, depth, find, rng))
 		Source.ELITE:
 			for i: int in 3:

@@ -13,7 +13,8 @@ const DRAUGR: PackedScene = preload("res://scenes/draugr.tscn")
 const JARL: PackedScene = preload("res://scenes/jarl.tscn")
 const WAKE_RANGE := 430.0
 const WAKE_CHECK := 0.2
-const FIELD_LIMIT := 26
+## In cells. Further away, a pack loses his trail.
+const FIELD_LIMIT := 40
 const EXPLODE_RANGE := 120.0
 ## Seconds between two drops from the same pile.
 const LOOT_GAP := 0.07
@@ -23,6 +24,17 @@ const TALL_WALL := 74.0
 ## Cells between two torches, at least.
 const TORCH_GAP := 7.0
 const PACKS := 11
+## Draugr in a pack and in an ambush on the first map. Each map adds GROWTH more, up to a limit.
+const PACK_SIZE := 11
+const PACK_SPREAD := 200.0
+## Places where draugr climb out of the ground around the player.
+const AMBUSHES := 9
+const AMBUSH_SIZE := 5
+const GROWTH := 2
+const MOST_GROWTH := 10
+const AMBUSH_RANGE := 230.0
+## Cells between an ambush and a pack.
+const AMBUSH_GAP := 7.0
 const CHESTS := 3
 ## Cells between two packs.
 const PACK_GAP := 10.0
@@ -36,6 +48,7 @@ var map: DungeonMap
 ## Everything alive, including sleepers.
 var enemies: Array[Draugr] = []
 var awake: Array[Draugr] = []
+var ambushes: Array[Vector2] = []
 var boss: Jarl
 var portal: Portal
 var kills := 0
@@ -105,6 +118,7 @@ func build(p_depth: int, map_seed: int) -> void:
 			child.queue_free()
 	enemies.clear()
 	awake.clear()
+	ambushes.clear()
 	torches.clear()
 	boss = null
 	portal = null
@@ -130,10 +144,19 @@ func raise_draugr(at: Vector2) -> void:
 	wake(spawn(DRAUGR, at))
 
 
+## A draugr that climbs out of the ground and then attacks.
+func dig_up(at: Vector2) -> void:
+	var enemy := spawn(DRAUGR, at)
+	enemy.rise()
+	wake(enemy)
+
+
+## The first of a pack to wake calls the rest.
 func wake(enemy: Draugr) -> void:
 	if not awake.has(enemy):
 		awake.append(enemy)
 		enemy.wake()
+		_call_pack(enemy)
 		if enemy == boss:
 			Sound.play_music(&"boss")
 			player.camera.shake(8.0)
@@ -243,7 +266,37 @@ func _explode(at: Vector2, damage: float) -> void:
 		enemy.take_hit({&"physical": damage}, Vector2.ZERO, at.direction_to(enemy.ground))
 
 
+func _call_pack(caller: Draugr) -> void:
+	if caller.pack.size() > 1:
+		sound(&"howl", caller.ground)
+		add_effect(Howl.create(caller.ground, caller.bar_height))
+		for other: Draugr in caller.pack:
+			if other != caller and is_instance_valid(other):
+				other.call_over(other.ground.distance_to(caller.ground))
+	caller.pack.clear()
+
+
+func _growth() -> int:
+	return mini((depth - 1) * GROWTH, MOST_GROWTH)
+
+
+## Graves open all around the player, but never right under him.
+func _spring_ambush() -> void:
+	player.camera.shake(3.0)
+	for i: int in AMBUSH_SIZE + rng.randi_range(0, 3) + _growth():
+		var at := map.constrain(player.ground + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(130.0, 290.0), Draugr.RADIUS)
+		if at.distance_to(player.ground) > 110.0 and map.has_line(player.ground, at):
+			add_effect(Grave.create(self, at, rng.randf() * 0.9))
+
+
 func _wake_nearby() -> void:
+	if player.is_dead():
+		return
+	for spot: Vector2 in ambushes:
+		if spot.distance_to(player.ground) < AMBUSH_RANGE and map.has_line(spot, player.ground):
+			ambushes.erase(spot)
+			_spring_ambush()
+			break
 	for enemy: Draugr in enemies:
 		if not awake.has(enemy) and enemy.ground.distance_to(player.ground) < WAKE_RANGE \
 				and map.has_line(enemy.ground, player.ground):
@@ -252,12 +305,20 @@ func _wake_nearby() -> void:
 
 func _populate() -> void:
 	boss = spawn(JARL, map.boss_at()) as Jarl
-	for spot: Vector2i in map.spread_spots(PACKS, PACK_GAP, SAFE_CELLS, rng):
+	var packs := map.spread_spots(PACKS, PACK_GAP, SAFE_CELLS, rng)
+	for spot: Vector2i in packs:
 		var pack_at := DungeonMap.to_ground(Vector2(spot))
-		for i: int in rng.randi_range(5, 8) + mini(depth, 6):
-			spawn(DRAUGR, pack_at + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(10.0, 130.0))
-		if rng.randf() < 0.45:
-			spawn(DRAUGR, pack_at).make_elite(rng.randi() % Draugr.ELITES.size())
+		var pack: Array[Draugr] = []
+		for i: int in PACK_SIZE + rng.randi_range(0, 4) + _growth():
+			pack.append(spawn(DRAUGR, pack_at + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(10.0, PACK_SPREAD)))
+		if rng.randf() < 0.6:
+			pack.append(spawn(DRAUGR, pack_at))
+			pack.back().make_elite(rng.randi() % Draugr.ELITES.size())
+		for enemy: Draugr in pack:
+			enemy.pack = pack
+	for spot: Vector2i in map.spread_spots(AMBUSHES * 4, AMBUSH_GAP, SAFE_CELLS, rng):
+		if ambushes.size() < AMBUSHES and not packs.any(func(other: Vector2i) -> bool: return Vector2(spot - other).length() < AMBUSH_GAP):
+			ambushes.append(DungeonMap.to_ground(Vector2(spot)))
 	# Side places always hold a chest, so they are worth the walk.
 	var chests := map.nooks.duplicate()
 	chests.append_array(map.spread_spots(CHESTS - chests.size(), PACK_GAP, SAFE_CELLS, rng))
