@@ -9,6 +9,9 @@ const SKY: Shader = preload("res://shaders/title_sky.gdshader")
 ## What the picture does about the row that is chosen.
 enum Mood { CALM, READY, SPAR, LEAVE }
 
+## Seconds from his first practice stroke to the second, and from the second to the next pair.
+const STROKE_GAP := 0.45
+const STROKE_REST := 1.7
 const VIKING: PackedScene = preload("res://scenes/viking_body.tscn")
 
 var _sky := ShaderMaterial.new()
@@ -24,6 +27,9 @@ var _mood := Mood.CALM
 ## 0 to 1: how far the sparks and the shade's eyes have risen to a row that starts the hunt.
 var _wake := 0.0
 var _embers: CPUParticles2D
+## While the sparring row is chosen: seconds to his next practice stroke, and how many he has made.
+var _stroke_left := 0.0
+var _strokes := 0
 
 
 func _ready() -> void:
@@ -66,6 +72,8 @@ func _process(delta: float) -> void:
 	_embers.speed_scale = 1.0 + _wake * 1.4
 	_embers.modulate = Color.WHITE.lerp(Color(1.6, 1.6, 1.6), _wake)
 	_ledge.position = viking_at()
+	if _mood == Mood.SPAR:
+		_practise(delta)
 	# About to leave, he turns to the shade: up the screen, which is up and left on the ground.
 	_viking.animate(delta, Vector2.ZERO, Vector2(-1, -1) if _mood == Mood.LEAVE else Vector2.LEFT)
 
@@ -86,11 +94,23 @@ func mood() -> Mood:
 	return _mood
 
 
-## The chosen row changed. A row to spar from gets one practice swing.
+## The chosen row changed.
 func set_mood(mood: Mood) -> void:
 	if mood == Mood.SPAR and _mood != Mood.SPAR:
-		_viking.swing(Rune.Shape.SLAM, Vector2.LEFT)
+		_stroke_left = 0.0
+		_strokes = 0
 	_mood = mood
+
+
+## One stroke is over in a blink, so he practises: two strokes close together, a breath, and again.
+func _practise(delta: float) -> void:
+	_stroke_left -= delta
+	if _stroke_left > 0.0:
+		return
+	var second := _strokes % 2 == 1
+	_viking.swing(Rune.Shape.PROJECTILE if second else Rune.Shape.SLAM, Vector2.RIGHT if second else Vector2.LEFT)
+	_stroke_left = STROKE_REST if second else STROKE_GAP
+	_strokes += 1
 
 
 func viking_at() -> Vector2:
