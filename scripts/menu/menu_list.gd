@@ -93,6 +93,20 @@ func _carve_label(label: Label, height: float, color: Callable) -> void:
 	label.custom_minimum_size.x = maxf(label.custom_minimum_size.x, RuneTitle.width_of(label.text.to_upper(), height) + 8.0)
 
 
+## The chosen row: a band of light that fades to the right, a cut diamond before the words and a line under them.
+func _mark(button: Button, color: Color, glow: float, words_at: float, height: float) -> void:
+	var size := button.size
+	var near := Color(color, minf(1.0, glow * 2.2))
+	var far := Color(color, 0.0)
+	button.draw_polygon([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)], [near, far, far, near])
+	var middle := Vector2(words_at - 18.0, size.y / 2.0)
+	var reach := height * 0.3
+	var diamond: PackedVector2Array = [middle + Vector2(0, -reach), middle + Vector2(reach, 0), middle + Vector2(0, reach), middle + Vector2(-reach, 0), middle + Vector2(0, -reach)]
+	RuneTitle.stroke_on(button, diamond, height * 0.16 + 3.0, Color(0.01, 0.03, 0.06, 0.9))
+	RuneTitle.stroke_on(button, diamond, height * 0.14, color)
+	button.draw_polygon([Vector2(0, size.y - 2.0), Vector2(size.x, size.y - 2.0), size, Vector2(0, size.y)], [color, far, far, color])
+
+
 ## Gives a row colours of its own, as for one that destroys something.
 func tint(button: Button, idle: Color, lit: Color) -> void:
 	_tints[button] = [idle, lit]
@@ -226,9 +240,14 @@ func _style(button: Button) -> void:
 		for state: String in ["font_color", "font_pressed_color", "font_hover_color", "font_focus_color", "font_hover_pressed_color", "font_outline_color"]:
 			button.add_theme_color_override(state, Color.TRANSPARENT)
 		var height := font_size * 0.8
+		# The box is not drawn: its alpha only says how brightly `_mark` draws the chosen row.
+		lit.draw_center = false
+		lit.border_width_left = 0
 		button.draw.connect(func() -> void:
 			var tint: Array = _tints.get(button, [IDLE, LIT])
 			var at := Vector2(button.get_theme_stylebox(&"normal").content_margin_left + 2.0, (button.size.y - height) / 2.0)
+			if button.has_focus():
+				_mark(button, tint[1], lit.bg_color.a, at.x, height)
 			RuneTitle.carve(button, button.text.to_upper(), at, height, height * 0.16, tint[1] if button.has_focus() else tint[0]))
 		button.focus_exited.connect(button.queue_redraw)
 		button.custom_minimum_size.x = maxf(button.custom_minimum_size.x, RuneTitle.width_of(button.text.to_upper(), height) + MARGIN + STEP + 24.0)
