@@ -1337,6 +1337,7 @@ func _check_title() -> void:
 	for i: int in 20:
 		await process_frame
 	_expect("a still menu draws nothing anew", redraws[0] == 0)
+	# Not drawn as a box on the title: its alpha is how brightly the chosen row is marked.
 	var highlight := first.get_theme_stylebox(&"focus") as StyleBoxFlat
 	page._flashes[first] = 1.0
 	await process_frame

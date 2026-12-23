@@ -8,6 +8,7 @@ const FADE := 0.6
 const DANGER := Color(1.0, 0.42, 0.36)
 ## Added to the name of a save that New game replaced. Only the last one is kept.
 const OLD := ".old"
+const KEYS := "↑ ↓   choose          Enter   select          Esc   back"
 ## How far the picture comes closer when the game starts.
 const ZOOM := 1.18
 
@@ -41,6 +42,9 @@ func _ready() -> void:
 	_curtain.z_index = 10
 	add_child(_curtain)
 	create_tween().tween_property(_curtain, "modulate:a", 0.0, 0.9)
+	# On the dark stone of the ledge, clear of the rows.
+	var version: String = ProjectSettings.get_setting("application/config/version", "")
+	add_child(_foot(KEYS if version == "" else "%s          v%s" % [KEYS, version], Vector2(-28.0, -36.0)))
 	show_menu()
 	if _spar_request() != "":
 		play()
@@ -58,6 +62,25 @@ func _spar_request() -> String:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"ui_cancel") and not _leaving:
 		show_menu()
+
+
+## A quiet line at the bottom edge of the screen.
+func _foot(text: String, offset: Vector2) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", 14)
+	label.add_theme_color_override("font_color", Color(MenuList.NOTE, 0.75))
+	label.add_theme_constant_override("outline_size", 4)
+	label.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.05, 0.8))
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	label.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	label.offset_left += offset.x
+	label.offset_right += offset.x
+	label.offset_top += offset.y
+	label.offset_bottom += offset.y
+	return label
 
 
 ## The picture answers this row while it is the chosen one.
