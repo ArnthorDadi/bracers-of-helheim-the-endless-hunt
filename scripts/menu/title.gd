@@ -73,6 +73,7 @@ static func grouped(number: int) -> String:
 
 func show_menu() -> void:
 	var menu := MenuList.new()
+	menu.carved = true
 	var saved := SaveFile.peek(save_path)
 	var depth: int = saved.get("depth", 0)
 	if depth > 0:
@@ -99,6 +100,7 @@ func show_settings() -> void:
 ## `saved` is what SaveFile.peek told of the game that would be lost.
 func ask_new_game(saved: Dictionary) -> void:
 	var menu := MenuList.new()
+	menu.carved = true
 	menu.add_heading("Start over? This deletes your saved game:", 24)
 	menu.add_note("Depth %d   ·   %s gold   ·   all your loot and runes" % [saved["depth"], grouped(saved["gold"])], Color(0.9, 0.92, 0.95))
 	if saved["bracer"] != "":
@@ -109,10 +111,7 @@ func ask_new_game(saved: Dictionary) -> void:
 		# Set aside, not destroyed: a wrong press can still be undone by hand.
 		DirAccess.rename_absolute(save_path, save_path + OLD)
 		play())
-	for state: String in ["font_color", "font_pressed_color"]:
-		delete.add_theme_color_override(state, DANGER.darkened(0.15))
-	for state: String in ["font_hover_color", "font_focus_color", "font_hover_pressed_color"]:
-		delete.add_theme_color_override(state, DANGER)
+	menu.tint(delete, DANGER.darkened(0.15), DANGER)
 	_open(menu)
 
 
@@ -124,6 +123,7 @@ func spar(kind: String) -> void:
 
 func show_sparring() -> void:
 	var menu := SparMenu.new()
+	menu.carved = true
 	menu.closed.connect(show_menu)
 	menu.chosen.connect(spar)
 	_open(menu)
