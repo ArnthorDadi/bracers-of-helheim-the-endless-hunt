@@ -1,7 +1,7 @@
 extends SceneTree
 ## Scripted checks. Parts are independent, so they can run at the same time.
 ## godot --headless --fixed-fps 60 --script tests/playtest.gd -- <part> [output folder]
-## <part> is a build name below, "climb" plus a seed (three maps in a row, wearing better loot as it drops), "screen", "save", "title", or "quit". Without --headless it saves screenshots.
+## <part> is a build name below, "climb" plus a seed (three maps in a row, wearing better loot as it drops), "screen", "home", "save", "title", or "quit". Without --headless it saves screenshots.
 ## Trust pass or fail only with --headless: in a window, the real mouse interrupts scripted clicks.
 
 const BUILDS := {
@@ -62,6 +62,9 @@ func _run() -> void:
 		await _check_swarm()
 		await _check_dodge()
 		await _check_torches()
+	if _part == "home":
+		await _check_home()
+		await _check_offers()
 	if _part == "save":
 		await _check_save()
 	if _part == "title":
@@ -118,7 +121,7 @@ func _check_bodies(runes: Array) -> void:
 	if _main.level.depth == 1:
 		return
 	_expect("bodies on the cleared map: %d" % _bodies, _bodies < 10 if runes.has(&"nifl") or runes.has(&"rime") else _bodies > 20)
-	_expect("bodies are gone on the next map", not _main.level.actors.get_children().any(func(node: Node) -> bool: return node is Corpse))
+	_expect("bodies are gone at home", not _main.level.actors.get_children().any(func(node: Node) -> bool: return node is Corpse))
 
 
 ## A finished map must have made these sounds.
@@ -126,7 +129,10 @@ func _check_fight_sounds() -> void:
 	var expected: Array[StringName] = [&"hit", &"draugr_die", &"draugr_wake", &"step", &"pickup"]
 	if _part == "still":
 		expected = [&"throw", &"hit", &"swipe", &"hurt", &"death"]
-	elif _part != "start":
+	elif _part == "start":
+		# He may fall before he gets to any loot.
+		expected.erase(&"pickup")
+	else:
 		expected.append_array([&"boss_roar", &"boss_slam", &"boss_fall", &"portal", &"portal_enter", &"land", &"drop_rare", &"pickup_rare", &"chest"])
 		expected.append({&"mjolnir": &"throw", &"jotunn": &"slam", &"nifl": &"frost"}[BUILDS[_part][0]])
 	var silent := expected.filter(func(id: StringName) -> bool: return not Sound.play_counts.has(id))
@@ -134,7 +140,7 @@ func _check_fight_sounds() -> void:
 	# With the starting runes, time can run out in the middle of the boss fight.
 	var level := _main.level
 	var fighting := level.boss != null and level.awake.has(level.boss) and not _main.player.is_dead()
-	_expect("boss music plays for the boss only", Sound.music_playing == (&"boss" if fighting else &"dungeon"))
+	_expect("boss music plays for the boss only", Sound.music_playing == (&"title" if level.is_home else &"boss" if fighting else &"dungeon"))
 
 
 func _climb(map_seed: int) -> void:
@@ -143,6 +149,8 @@ func _climb(map_seed: int) -> void:
 	_main.player.inventory.rng.seed = map_seed
 	_main.start_map(1, map_seed)
 	for depth: int in range(1, 4):
+		if depth > 1:
+			_main.start_map(depth)
 		var time := await _play_map(false)
 		var bag := _main.player.inventory
 		print("depth %d: %s after %.0fs, power %d, wearing %s, %d runes, %d stashed, %d threads, %d embers" % [depth,
@@ -1078,7 +1086,7 @@ func _check_travel() -> void:
 		if level.depth == 2:
 			break
 		await process_frame
-	_expect("he arrives one map deeper", level.depth == 2 and level.portal == null and not player._taken and _main.hud._card.is_shown())
+	_expect("he arrives at home, ready for a deeper map", level.is_home and level.depth == 2 and level.portal == null and not player._taken and _main.hud._card.is_shown())
 	_expect("and is saved there", SaveFile.peek_depth(path) == 2)
 	_main.save_path = ""
 	DirAccess.remove_absolute(path)
@@ -1288,7 +1296,8 @@ func _check_title() -> void:
 		await process_frame
 	_expect("the picture comes closer", art.scale.x > 1.0 and art._light() > 0.0)
 	_main = await _wait_for_main()
-	_expect("New game starts with the keyboard", _main != null and _main.level.depth == 1)
+	_expect("New game starts at home, with the keyboard", _main != null and _main.level.is_home and _main.level.depth == 1)
+	_main.start_map(1)
 	var number := DamageNumber.create(Vector2.ZERO, 5.0, Color.WHITE)
 	_expect("dungeon music takes over", Sound.music_playing == &"dungeon")
 	_expect("hidden damage numbers stay hidden", not number.visible)
@@ -1309,7 +1318,7 @@ func _check_title() -> void:
 		and is_equal_approx(AudioServer.get_bus_volume_db(AudioServer.get_bus_index(&"Music")), Sound.BOOST))
 	_expect("dungeon light changes at once", _main._darkness.color != before)
 	await _press(&"ui_cancel")
-	_expect("Esc leaves settings first", paused and _has_button("Back to the hunt"))
+	_expect("Esc leaves settings first", paused and _has_button("Continue"))
 	await _press(&"ui_cancel")
 	_expect("Esc resumes", not paused and not _main.pause_menu.visible)
 	await _press(&"bracer")
@@ -1382,7 +1391,7 @@ func _check_save() -> void:
 	DirAccess.remove_absolute(path)
 	await _open(path)
 	var bag := _main.player.inventory
-	_expect("new game starts at depth 1", _main.level.depth == 1 and bag.owned_runes().size() == 1)
+	_expect("new game starts at depth 1", _main.level.is_home and _main.level.depth == 1 and bag.owned_runes().size() == 1)
 	_main.start_map(4)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 8
@@ -1420,6 +1429,196 @@ func _check_save() -> void:
 			_main.start_map(4)
 			await _close()
 	DirAccess.remove_absolute(path)
+
+
+## The way around: table, portal, map, portal, home. And what each station does.
+func _check_home() -> void:
+	await _open()
+	var level := _main.level
+	var player := _main.player
+	var bag := player.inventory
+	_expect("the game starts at home, in peace", level.is_home and level.enemies.is_empty() and level.ambushes.is_empty() and level.stations.size() == 3)
+	for i: int in 40:
+		await process_frame
+	await _screenshot("home")
+	_expect("he can walk to every station", level.stations.all(func(station: Station) -> bool:
+		return range(16).any(func(i: int) -> bool:
+			var at := station.ground + Vector2.from_angle(TAU * i / 16.0) * 70.0
+			return level.map.constrain(at, Player.RADIUS).distance_to(at) < 1.0)))
+	player.place(level.map.start_at())
+	await _press(&"use")
+	_expect("nothing opens away from a station", _main._open_view() == null and not paused)
+	# Straight at the fire, which stands in the way.
+	var fire := DungeonMap.to_ground(Level.HEARTH)
+	_walk(player.ground.direction_to(fire))
+	for i: int in 90:
+		await process_frame
+	_walk(Vector2.ZERO)
+	_expect("he can't stand in the fire", player.ground.distance_to(fire) >= DungeonMap.PROP_RADIUS + Player.RADIUS - 1.0)
+
+	await _go_to(Station.Kind.MAPS)
+	await _press(&"use")
+	var table: MapTableView = _main._views[Station.Kind.MAPS]
+	_expect("the table opens and pauses", table.visible and paused and table._cards.size() == 3)
+	await _press(&"bracer")
+	_expect("the bracer stays shut meanwhile", not _main.bracer_screen.visible)
+	await _press(&"ui_cancel")
+	_expect("Esc closes it without a choice", not table.visible and not paused and not _main.pause_menu.visible and level.portal == null)
+	await _press(&"use")
+	await _screenshot("home_maps")
+	await _click(table._cards[0])
+	_expect("a choice opens the portal", not table.visible and not paused and level.portal != null)
+	await _press(&"use")
+	await _click(table._cards[2])
+	_expect("he can change his mind", _main._chosen == _main._offers[2] and _main._chosen.dangers.size() == 2)
+	var offer := _main._chosen
+	var path := "user://playtest_home_%d.json" % OS.get_process_id()
+	_main.save_path = path
+	await _enter_portal()
+	_expect("the portal leads to the map he chose", not level.is_home and level.offer == offer and level.depth == 1 and not level.enemies.is_empty() and level.stations.is_empty())
+	_expect("the way out is not a cleared map", SaveFile.peek_depth(path) == 1)
+
+	level.wake(level.boss)
+	player._grace_left = 100.0
+	level.boss.take_hit({&"physical": 1e9}, Vector2.ZERO)
+	level.portal._age = Portal.DELAY
+	await _enter_portal()
+	_expect("a cleared map leads home, one deeper", level.is_home and level.depth == 2 and level.portal == null and SaveFile.peek_depth(path) == 2)
+	_main.start_map(2)
+	player._grace_left = 0.0
+	player.take_damage(1e9)
+	await process_frame
+	await _press(&"restart")
+	_expect("death leads home, no deeper", level.is_home and level.depth == 2 and not player.is_dead())
+	_main.start_map(2)
+	level.portal = Portal.create(level, player.ground)
+	level.add_effect(level.portal)
+	level.portal._taking = 0.1
+	_main._save()
+	await _press(&"ui_cancel")
+	await _choose("Give up")
+	_expect("giving up inside the portal keeps the cleared map", level.is_home and level.depth == 3 and SaveFile.peek_depth(path) == 3)
+	_main.start_map(2)
+	await _press(&"ui_cancel")
+	await _choose("Give up")
+	_expect("so does giving up", level.is_home and level.depth == 2 and not paused and not _main.pause_menu.visible)
+	await _press(&"ui_cancel")
+	_expect("there is nothing to give up at home", _main.pause_menu.visible and not _has_button("Give up"))
+	await _press(&"ui_cancel")
+	_main.save_path = ""
+	DirAccess.remove_absolute(path)
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8
+	for rarity: Bracer.Rarity in [Bracer.Rarity.NORMAL, Bracer.Rarity.MAGIC, Bracer.Rarity.RARE, Bracer.Rarity.MYTHIC]:
+		bag.pick_up(Loot.of_bracer(BracerForge.roll(rarity, 2, rng)))
+	bag.add_orbs(Orb.Kind.EMBER, 10)
+	await _go_to(Station.Kind.FORGE)
+	await _press(&"use")
+	await _screenshot("home_forge")
+	await _choose("Break down normal")
+	_expect("a second press breaks nothing more", (root.gui_get_focus_owner() as Button).text == "Done")
+	_expect("the forge breaks down the simple ones", _spare().size() == 2 and _orbs(Orb.Kind.THREAD) == 1 and _orbs(Orb.Kind.EMBER) == 11)
+	await _choose("Add a socket")
+	_expect("and adds a linked socket", bag.bracer.socket_count == 3 and bag.bracer.links.has(Vector2i(1, 2)) and _orbs(Orb.Kind.EMBER) == 1)
+	_expect("what he can't pay for is greyed out", _button("Add a socket").disabled)
+	await _choose("Break down rare")
+	_expect("mythics are never broken down", _spare().size() == 1 and (_spare()[0] as Bracer).rarity == Bracer.Rarity.MYTHIC)
+	await _choose("Done")
+	_expect("Done leaves", _main._open_view() == null and not paused)
+
+	for id: StringName in [&"splinter", &"leap", &"nifl"]:
+		bag.pick_up(Loot.of_rune(RuneLibrary.find(id)))
+	bag.find_rune(&"leap").level = 3
+	await _go_to(Station.Kind.RUNES)
+	await _press(&"use")
+	var stone: RuneStoneView = _main._views[Station.Kind.RUNES]
+	var tile := func(id: StringName) -> RuneTile:
+		return stone._tiles.filter(func(one: RuneTile) -> bool: return (one.item as Rune).id == id)[0]
+	await _click(tile.call(&"splinter"))
+	await _click(tile.call(&"mjolnir"))
+	_expect("a worn rune is not food", stone._target.id == &"splinter" and stone._food.is_empty() and stone._feed.disabled)
+	await _click(tile.call(&"leap"))
+	await _click(tile.call(&"nifl"))
+	await _screenshot("home_runes")
+	await _click(tile.call(&"nifl"))
+	_expect("a second click spares a rune", stone._food.size() == 1)
+	await _click(stone._feed)
+	_expect("the stone feeds one rune to another", bag.find_rune(&"splinter").level == 3 and bag.find_rune(&"leap") == null and bag.find_rune(&"nifl") != null)
+	for i: int in 4:
+		if stone._target != null:
+			await _click(tile.call(stone._target.id))
+	(tile.call(&"splinter") as RuneTile).grab_focus()
+	await _press(&"ui_accept")
+	await _press(&"ui_right")
+	_expect("keys choose runes too", stone._target.id == &"splinter" and root.gui_get_focus_owner() is RuneTile and (root.gui_get_focus_owner() as RuneTile).item != stone._target)
+	await _press(&"ui_cancel")
+	_expect("Esc leaves the stone", _main._open_view() == null and not paused)
+	await _close()
+
+
+## The same map with one danger or prize at a time.
+func _check_offers() -> void:
+	await _open()
+	var level := _main.level
+	var measure := func(offer: MapOffer) -> Dictionary:
+		seed(5)
+		_main.start_map(1, 11, offer)
+		var draugr := level.enemies.filter(func(enemy: Draugr) -> bool: return enemy != level.boss and enemy.elite_name == "")
+		return {"draugr": draugr.size(), "ambushes": level.ambushes.size(), "health": draugr[0].max_health,
+			"speed": draugr.reduce(func(most: float, enemy: Draugr) -> float: return maxf(most, enemy._speed), 0.0), "boss": level.boss.max_health,
+			"chests": level.actors.get_children().filter(func(node: Node) -> bool: return node is Chest).size(), "loot": offer.boss_loot(level.rng).size()}
+	var plain: Dictionary = measure.call(MapOffer.new())
+	for case: Array in [[MapOffer.Danger.SWARM, "draugr", 1.3], [MapOffer.Danger.GRAVES, "ambushes", 1.7], [MapOffer.Danger.TOUGH, "health", 1.39],
+			[MapOffer.Danger.HASTE, "speed", 1.15], [MapOffer.Danger.WRATH, "boss", 1.59]]:
+		var offer := MapOffer.new()
+		offer.dangers.append(case[0])
+		var got: Dictionary = measure.call(offer)
+		_expect("%s: %s from %s to %s" % [MapOffer.DANGERS[case[0]], case[1], plain[case[1]], got[case[1]]], got[case[1]] >= plain[case[1]] * case[2])
+	for case: Array in [[MapOffer.Prize.HOARD, "chests", 3], [MapOffer.Prize.RUNES, "loot", 3], [MapOffer.Prize.SMITH, "loot", 10]]:
+		var offer := MapOffer.new()
+		offer.prizes.append(case[0])
+		var got: Dictionary = measure.call(offer)
+		_expect("%s: %s from %s to %s" % [MapOffer.PRIZES[case[0]], case[1], plain[case[1]], got[case[1]]], got[case[1]] == plain[case[1]] + case[2])
+	var rares := func(offer: MapOffer) -> int:
+		measure.call(offer)
+		for i: int in 300:
+			level.drop_loot(Loot.Source.CHEST, _main.player.ground)
+		return level.actors.get_children().filter(func(node: Node) -> bool:
+			return node is Drop and (node as Drop).loot.kind == Loot.Kind.BRACER and (node as Drop).loot.bracer.rarity >= Bracer.Rarity.RARE).size()
+	var lucky := MapOffer.new()
+	lucky.prizes.append(MapOffer.Prize.FORTUNE)
+	var usual: int = rares.call(MapOffer.new())
+	var better: int = rares.call(lucky)
+	_expect("%s: %d to %d" % [MapOffer.PRIZES[MapOffer.Prize.FORTUNE], usual, better], better > usual * 1.25)
+	await _close()
+
+
+## Puts him within reach of a station.
+func _go_to(kind: Station.Kind) -> void:
+	var level := _main.level
+	for station: Station in level.stations:
+		if station.kind == kind:
+			_main.player.place(level.map.constrain(station.ground + Vector2(0, 60), Player.RADIUS))
+	await process_frame
+
+
+## Walks into the open portal and waits until he is through.
+func _enter_portal() -> void:
+	var level := _main.level
+	var from := level.map
+	_main.player.place(level.map.constrain(level.portal.ground + Vector2(0, 110), Player.RADIUS))
+	for i: int in 300:
+		if level.map != from:
+			break
+		_walk(_main.player.ground.direction_to(level.portal.ground))
+		await process_frame
+	_walk(Vector2.ZERO)
+
+
+func _button(text: String) -> Button:
+	return root.find_children("*", "Button", true, false).filter(func(button: Node) -> bool:
+		return (button as Button).is_visible_in_tree() and (button as Button).text.begins_with(text) and not button.get_parent().is_queued_for_deletion())[0]
 
 
 ## Everything a save must keep, as text.

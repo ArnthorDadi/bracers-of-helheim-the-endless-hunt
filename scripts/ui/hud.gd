@@ -67,13 +67,16 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	# The summary after a fall has its own count, which no longer changes.
 	if not player.is_dead():
-		_text("Depth %d    Kills %d" % [level.depth, level.kills], Vector2(24, 36), 20)
-	_text("WASD move    Space dodge    mouse aim    Tab bracer and loot    Esc menu", Vector2(24, 62), 15, Color(1, 1, 1, 0.55))
+		_text("Home" if level.is_home else "Depth %d    Kills %d" % [level.depth, level.kills], Vector2(24, 36), 20)
+	var use := "F use    " if level.is_home else ""
+	_text("WASD move    Space dodge    mouse aim    %sTab bracer and loot    Esc menu" % use, Vector2(24, 62), 15, Color(1, 1, 1, 0.55))
 	_draw_health()
 	_draw_dodges()
 	_draw_skills()
 	if _boss_awake():
 		_draw_boss_bar()
+	if level.is_home:
+		_centered("Choose your next map at the map table" if level.portal == null else "Walk into the portal", size.y - 116, 20, Color(1.0, 0.85, 0.55))
 	for i: int in _messages.size():
 		var message := _messages[_messages.size() - 1 - i]
 		_text(message[0], Vector2(24, size.y - 72 - i * 24), 17, Color(message[1], minf(1.0, message[2])))

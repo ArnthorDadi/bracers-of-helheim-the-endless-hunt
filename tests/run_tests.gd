@@ -25,6 +25,7 @@ func _initialize() -> void:
 	# The tree takes nodes only once it runs.
 	await process_frame
 	_test_hit_stop()
+	_test_home()
 	print("%d passed, %d failed" % [_passed, _failed])
 	quit(1 if _failed > 0 else 0)
 
@@ -458,3 +459,47 @@ func _test_reading() -> void:
 		var rows: Array = RuneArt.PICTURES[id]
 		_check("picture of %s is square" % id, rows.size() == RuneArt.SIDE and rows.all(func(row: String) -> bool: return row.length() == RuneArt.SIDE), true)
 	_check("every rune has a picture and a tag", RuneLibrary.all().all(func(rune: Rune) -> bool: return RuneArt.PICTURES.has(rune.id) and rune.short != ""), true)
+
+
+func _test_home() -> void:
+	var hall := DungeonMap.new(DungeonMap.HALL)
+	var reached := hall.distance_field(hall.start)
+	_check("the hall is one room", range(DungeonMap.SIZE * DungeonMap.SIZE).filter(func(i: int) -> bool: return reached[i] != DungeonMap.UNREACHED).size(), DungeonMap.HALL_FLOOR.get_area())
+	var rng := RandomNumberGenerator.new()
+	var fair := true
+	var dangers := {}
+	var prizes := {}
+	for i: int in 200:
+		rng.seed = i
+		var offers := MapOffer.three(rng)
+		for count: int in 3:
+			var offer := offers[count]
+			fair = fair and offer.dangers.size() == count and offer.prizes.size() == count
+			for danger: MapOffer.Danger in offer.dangers:
+				dangers[danger] = true
+			for prize: MapOffer.Prize in offer.prizes:
+				prizes[prize] = true
+	_check("each danger brings a prize", fair, true)
+	_check("every danger and prize turns up", [dangers.size(), prizes.size()], [MapOffer.Danger.size(), MapOffer.Prize.size()])
+	_check("every danger and prize has words", [MapOffer.DANGERS.size(), MapOffer.PRIZES.size()], [MapOffer.Danger.size(), MapOffer.Prize.size()])
+	_check("a plain map drops nothing extra", MapOffer.new().boss_loot(rng).size(), 0)
+
+	var bag := Inventory.new()
+	_check("no socket without embers", bag.add_socket(), false)
+	bag.add_orbs(Orb.Kind.EMBER, 95)
+	_check("sockets up to five", [bag.add_socket(), bag.add_socket(), bag.add_socket(), bag.add_socket()], [true, true, true, false])
+	_check("all paid, all linked", [bag.find_orb(Orb.Kind.EMBER), bag.bracer.linked_sockets()], [null, 5])
+	bag.slots[0] = RuneLibrary.find(&"leap")
+	var worn := bag.bracer.sockets[0]
+	bag.feed_rune(bag.slots[0], [bag.slots[0], worn])
+	_check("a rune eats neither itself nor worn ones", [bag.slots[0].level, bag.bracer.sockets[0]], [1, worn])
+	bag.slots[1] = worn
+	bag.bracer.sockets[0] = null
+	bag.feed_rune(bag.slots[0], [worn])
+	_check("his last skill is never eaten", bag.slots[1], worn)
+	bag.slots[2] = RuneLibrary.find(&"nifl")
+	bag.feed_rune(bag.slots[0], [worn, bag.slots[2]])
+	_check("one of two skills may be", [bag.slots[1] == null, bag.slots[2] == null], [true, false])
+	for i: int in Inventory.SLOTS:
+		bag.slots[i] = BracerForge.roll(Bracer.Rarity.MAGIC, 1, rng)
+	_check("a full bag can be broken down", [bag.salvage_all(Bracer.Rarity.MAGIC), bag.find_orb(Orb.Kind.EMBER).count], [Inventory.SLOTS, Inventory.SLOTS])

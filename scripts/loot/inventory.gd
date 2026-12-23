@@ -5,6 +5,8 @@ extends RefCounted
 signal changed
 
 const SLOTS := 24
+## Embers for a bracer's third, fourth and fifth socket.
+const SOCKET_COSTS := {3: 10, 4: 25, 5: 60}
 
 ## The worn one. There always is one, so it can only be swapped.
 var bracer := Bracer.new()
@@ -159,10 +161,85 @@ func preview(other: Bracer) -> Bracer:
 
 ## Breaks the bracer in a slot down into orbs. False when they would not fit.
 func salvage(slot: int) -> bool:
+	if not _break_down(slot):
+		return false
+	changed.emit()
+	return true
+
+
+## Slots with bracers up to this rarity.
+func scrap_slots(highest: Bracer.Rarity) -> Array[int]:
+	var found: Array[int] = []
+	for i: int in SLOTS:
+		if slots[i] is Bracer and (slots[i] as Bracer).rarity <= highest:
+			found.append(i)
+	return found
+
+
+## Orbs of each kind that a bracer breaks into.
+static func scrap_value(scrap: Bracer) -> Dictionary:
+	return {Orb.Kind.THREAD: [1, 0, 0, 1][scrap.rarity], Orb.Kind.EMBER: [0, 1, 1, 3][scrap.rarity]}
+
+
+## Breaks down every bracer in the bag up to this rarity. Returns how many.
+func salvage_all(highest: Bracer.Rarity) -> int:
+	var broken := 0
+	for slot: int in scrap_slots(highest):
+		broken += int(_break_down(slot))
+	if broken > 0:
+		changed.emit()
+	return broken
+
+
+## Embers for one more socket on the worn bracer, or 0 when it has them all.
+func socket_cost() -> int:
+	return SOCKET_COSTS.get(bracer.socket_count + 1, 0)
+
+
+## The new socket comes linked to the one above it. False when he can't pay.
+func add_socket() -> bool:
+	var embers := find_orb(Orb.Kind.EMBER)
+	var cost := socket_cost()
+	if cost == 0 or embers == null or embers.count < cost:
+		return false
+	_spend(embers, cost)
+	bracer.links.append(Vector2i(bracer.socket_count - 1, bracer.socket_count))
+	bracer.socket_count += 1
+	changed.emit()
+	return true
+
+
+## Levels a rune gives to another: half its own, but at least one.
+static func rune_worth(rune: Rune) -> int:
+	return ceili(rune.level / 2.0)
+
+
+## Whether he would have no skill left without this rune and those in `gone`.
+func is_last_skill(rune: Rune, gone: Array[Rune] = []) -> bool:
+	return rune.is_skill() and not runes().any(func(other: Rune) -> bool: return other != rune and other.is_skill() and not gone.has(other))
+
+
+## Uses up runes from the bag to raise another. Worn runes and his last skill are left alone.
+func feed_rune(target: Rune, food: Array[Rune]) -> void:
+	for rune: Rune in food:
+		var slot := slots.find(rune)
+		if rune != target and slot >= 0 and not is_last_skill(rune):
+			slots[slot] = null
+			target.level += rune_worth(rune)
+	changed.emit()
+
+
+func _spend(orb: Orb, count: int) -> void:
+	orb.count -= count
+	if orb.count <= 0:
+		slots[slots.find(orb)] = null
+
+
+func _break_down(slot: int) -> bool:
 	var scrap := slots[slot] as Bracer
 	if scrap == null:
 		return false
-	var gains := {Orb.Kind.THREAD: [1, 0, 0, 1][scrap.rarity], Orb.Kind.EMBER: [0, 1, 1, 3][scrap.rarity]}
+	var gains := scrap_value(scrap)
 	var stacks := 0
 	for kind: Orb.Kind in gains:
 		stacks += int(gains[kind] > 0 and find_orb(kind) == null)
@@ -173,7 +250,6 @@ func salvage(slot: int) -> bool:
 	for kind: Orb.Kind in gains:
 		if gains[kind] > 0:
 			add_orbs(kind, gains[kind])
-	changed.emit()
 	return true
 
 
@@ -182,9 +258,7 @@ func use_orb(kind: Orb.Kind, target: Bracer, depth: int) -> bool:
 	var orb := find_orb(kind)
 	if orb == null or orb.problem(target) != "":
 		return false
-	orb.count -= 1
-	if orb.count <= 0:
-		slots[slots.find(orb)] = null
+	_spend(orb, 1)
 	if kind == Orb.Kind.THREAD:
 		var before := target.links.duplicate()
 		while target.links == before:

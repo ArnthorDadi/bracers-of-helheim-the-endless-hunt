@@ -1,0 +1,74 @@
+class_name MapOffer
+extends RefCounted
+## A map to choose at the table: what makes it harder, and what it pays for that.
+
+enum Danger { SWARM, GRAVES, TOUGH, HASTE, WRATH }
+enum Prize { FORTUNE, HOARD, RUNES, SMITH }
+
+const TITLES: Array[String] = ["Quiet barrow", "Restless barrow", "Cursed barrow"]
+const COLORS: Array[Color] = [Color(0.55, 0.85, 1.0), Color(1.0, 0.8, 0.4), Color(1.0, 0.45, 0.35)]
+const DANGERS: Array[String] = [
+	"Packs are 40% larger",
+	"Twice as many ambushes",
+	"Draugr have 40% more health",
+	"Draugr are 20% faster",
+	"Hrodvar has 60% more health"]
+const PRIZES: Array[String] = [
+	"Twice the odds of rare and mythic bracers",
+	"3 more chests",
+	"Hrodvar drops 3 more runes",
+	"Hrodvar drops 5 embers and 5 threads"]
+const LARGER := 1.4
+const TOUGHER := 1.4
+const FASTER := 1.2
+const WRATH := 1.6
+const EXTRA_CHESTS := 3
+const EXTRA_RUNES := 3
+const EXTRA_ORBS := 5
+
+var dangers: Array[Danger] = []
+var prizes: Array[Prize] = []
+
+
+## One plain map, one with a danger, and one with two. Each danger brings a prize.
+static func three(rng: RandomNumberGenerator) -> Array[MapOffer]:
+	var offers: Array[MapOffer] = []
+	for count: int in 3:
+		var offer := MapOffer.new()
+		while offer.dangers.size() < count:
+			var danger := rng.randi() % Danger.size() as Danger
+			if not offer.dangers.has(danger):
+				offer.dangers.append(danger)
+		while offer.prizes.size() < count:
+			var prize := rng.randi() % Prize.size() as Prize
+			if not offer.prizes.has(prize):
+				offer.prizes.append(prize)
+		offers.append(offer)
+	return offers
+
+
+func title() -> String:
+	return TITLES[dangers.size()]
+
+
+func color() -> Color:
+	return COLORS[dangers.size()]
+
+
+## `amount` when the map has this danger, else 1.
+func times(danger: Danger, amount: float) -> float:
+	return amount if dangers.has(danger) else 1.0
+
+
+## What the boss drops on top of his own loot.
+func boss_loot(rng: RandomNumberGenerator) -> Array[Loot]:
+	var drops: Array[Loot] = []
+	if prizes.has(Prize.RUNES):
+		var runes := RuneLibrary.all()
+		for i: int in EXTRA_RUNES:
+			drops.append(Loot.of_rune(runes[rng.randi() % runes.size()]))
+	if prizes.has(Prize.SMITH):
+		for i: int in EXTRA_ORBS:
+			drops.append(Loot.of(Loot.Kind.EMBER))
+			drops.append(Loot.of(Loot.Kind.THREAD))
+	return drops

@@ -31,7 +31,7 @@ var _warning: Telegraph
 
 func setup(p_level: Level, at: Vector2) -> void:
 	super(p_level, at)
-	max_health = 1000.0 * pow(1.32, level.depth - 1)
+	max_health = 1000.0 * pow(1.32, level.depth - 1) * level.offer.times(MapOffer.Danger.WRATH, MapOffer.WRATH)
 	health = max_health
 	damage = 20.0 * pow(1.12, level.depth - 1)
 	_speed = 125.0

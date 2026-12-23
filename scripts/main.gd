@@ -1,6 +1,6 @@
 class_name Main
 extends Node
-## The loop: clear a map, take the portal, go one map deeper.
+## The loop: choose a map at home, clear it, bring the loot home, go one map deeper.
 
 ## Set before the scene enters the tree. Empty turns saving off, as scripted playtests need.
 var save_path := "user://save.json"
@@ -11,7 +11,13 @@ var save_path := "user://save.json"
 @onready var bracer_screen: BracerScreen = $Interface/BracerScreen
 @onready var pause_menu: PauseMenu = $Interface/PauseMenu
 @onready var _travel_view: TravelView = $Interface/TravelView
+@onready var _views: Dictionary[Station.Kind, StationView] = {
+	Station.Kind.MAPS: MapTableView.new(), Station.Kind.FORGE: ForgeView.new(), Station.Kind.RUNES: RuneStoneView.new()}
 @onready var _darkness: CanvasModulate = $Level/Darkness
+
+## What the map table offers on this visit, and what he chose.
+var _offers: Array[MapOffer] = []
+var _chosen: MapOffer
 
 
 func _ready() -> void:
@@ -21,11 +27,18 @@ func _ready() -> void:
 	pause_menu.settings_changed.connect(_apply_settings)
 	pause_menu.resumed.connect(func() -> void: get_tree().paused = false)
 	pause_menu.left.connect(leave)
+	pause_menu.gave_up.connect(_give_up)
+	for kind: Station.Kind in _views:
+		var view := _views[kind]
+		view.inventory = player.inventory
+		view.closed.connect(func() -> void: get_tree().paused = false)
+		$Interface.add_child(view)
+	(_views[Station.Kind.MAPS] as MapTableView).chosen.connect(_choose)
 	level.message.connect(hud.show_message)
 	level.announced.connect(hud.announce)
 	level.leaving.connect(_save)
 	# Deferred, because the portal that asks for the next map is part of the old one.
-	level.finished.connect(_go_deeper, CONNECT_DEFERRED)
+	level.finished.connect(_travel, CONNECT_DEFERRED)
 	player.died.connect(func() -> void:
 		Sound.play(&"death")
 		Sound.play_music(&"dungeon"))
@@ -33,7 +46,7 @@ func _ready() -> void:
 	if save_path != "":
 		loaded = SaveFile.read(save_path, player.inventory)
 		player.inventory.changed.connect(_save)
-	start_map(loaded["depth"])
+	go_home(loaded["depth"])
 	if loaded["result"] == SaveFile.Result.BROKEN:
 		hud.show_message("Save could not be read. It was set aside and a new game started.", Color(1.0, 0.5, 0.4))
 
@@ -42,32 +55,86 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"ui_cancel"):
 		_step_back()
 		get_viewport().set_input_as_handled()
-	elif pause_menu.visible:
+	elif pause_menu.visible or _open_view() != null:
 		return
 	elif event.is_action_pressed(&"bracer"):
 		toggle_bracer()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"restart") and player.is_dead() and not bracer_screen.visible:
 		restart()
+	elif event.is_action_pressed(&"use") and level.is_home and not bracer_screen.visible and not (level.portal != null and level.portal.is_taking()):
+		var station := level.station_near()
+		if station != null:
+			open_station(station.kind)
+			get_viewport().set_input_as_handled()
 
 
-func start_map(depth: int, map_seed: int = randi()) -> void:
-	level.build(depth, map_seed)
-	hud.clear_for_new_map()
-	player.arrive()
-	_travel_view.open()
+func start_map(depth: int, map_seed: int = randi(), offer := MapOffer.new()) -> void:
+	level.build(depth, map_seed, offer)
+	_arrive()
 	Sound.play_music(&"dungeon")
 	hud.show_message("Depth %d" % depth, Color(0.8, 0.9, 1.0))
 	_save()
 
 
-func _go_deeper() -> void:
+## The hall, with three new maps on the table. `depth` is how deep they are.
+func go_home(depth: int) -> void:
+	level.build_home(depth)
+	_chosen = null
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	_offers = MapOffer.three(rng)
+	_arrive()
+	Sound.play_music(&"title")
+	_save()
+
+
+func open_station(kind: Station.Kind) -> void:
+	if kind == Station.Kind.MAPS:
+		(_views[kind] as MapTableView).set_offers(_offers, level.depth)
+	Sound.play(&"open")
+	get_tree().paused = true
+	_views[kind].open()
+
+
+func _arrive() -> void:
+	hud.clear_for_new_map()
+	player.arrive()
+	_travel_view.open()
+
+
+func _open_view() -> StationView:
+	for view: StationView in _views.values():
+		if view.visible:
+			return view
+	return null
+
+
+## He can still change his mind until he walks in.
+func _choose(offer: MapOffer) -> void:
+	_chosen = offer
+	level.open_portal()
+	hud.show_message("The portal leads to a %s" % offer.title().to_lower(), offer.color())
+
+
+## Through a portal: from home to a map, or from a map to home.
+func _travel() -> void:
 	# The player may have left for the title in the same frame.
 	if is_queued_for_deletion():
 		return
-	start_map(level.depth + 1)
-	# A point below the player, so the words go above him.
-	hud.announce("Depth %d" % level.depth, "The dead grow stronger", Color(0.65, 0.9, 1.0), player.position + Vector2.DOWN)
+	# A point below the player puts the words above him.
+	if level.is_home:
+		start_map(level.depth, randi(), _chosen)
+		hud.announce("Depth %d" % level.depth, _chosen.title(), _chosen.color(), player.position + Vector2.DOWN)
+	else:
+		go_home(_next_depth())
+		hud.announce("Home", "Depth %d awaits" % level.depth, Color(1.0, 0.8, 0.45), player.position + Vector2.DOWN)
+
+
+func _give_up() -> void:
+	pause_menu.visible = false
+	get_tree().paused = false
+	go_home(_next_depth())
 
 
 func toggle_bracer() -> void:
@@ -87,9 +154,9 @@ func leave() -> void:
 	queue_free()
 
 
-## A new map at the same depth. Death costs the map, never the loot.
+## Death costs the map, never the loot.
 func restart() -> void:
-	start_map(level.depth)
+	go_home(level.depth)
 
 
 ## Esc closes whatever is open. With nothing open, it pauses.
@@ -97,20 +164,26 @@ func _step_back() -> void:
 	if bracer_screen.visible:
 		if not bracer_screen.put_back():
 			toggle_bracer()
+	elif _open_view() != null:
+		_open_view().close()
 	elif pause_menu.visible:
 		pause_menu.back()
 	else:
 		get_tree().paused = true
-		pause_menu.open()
+		pause_menu.open(not level.is_home)
 
 
 func _apply_settings() -> void:
 	_darkness.color = Settings.darkness()
 
 
+## The map counts as cleared once the portal has him, even if he leaves the game on the way.
+func _next_depth() -> int:
+	var cleared := not level.is_home and level.portal != null and level.portal.is_taking()
+	return level.depth + int(cleared)
+
+
 ## Runs on every inventory change and every new map, so quitting at any time is safe.
 func _save() -> void:
-	# The map counts as cleared once the portal has him, even if the game is left on the way.
-	var depth := level.depth + (1 if level.portal != null and level.portal.is_taking() else 0)
-	if save_path != "" and not SaveFile.write(save_path, player.inventory, depth):
+	if save_path != "" and not SaveFile.write(save_path, player.inventory, _next_depth()):
 		hud.show_message("Could not save the game!", Color(1.0, 0.5, 0.4))
