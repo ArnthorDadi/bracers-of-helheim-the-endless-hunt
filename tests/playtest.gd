@@ -1,7 +1,8 @@
 extends SceneTree
 ## Scripted checks. Parts are independent, so they can run at the same time.
 ## godot --headless --fixed-fps 60 --script tests/playtest.gd -- <part> [output folder]
-## <part> is a build name below, "climb" plus a seed (three maps in a row, wearing better loot as it drops), or "screen". Without --headless it saves screenshots.
+## <part> is a build name below, "climb" plus a seed (three maps in a row, wearing better loot as it drops), "screen", or "save". Without --headless it saves screenshots.
+## Trust pass or fail only with --headless: in a window, the real mouse interrupts scripted clicks.
 
 const BUILDS := {
 	"start": [&"mjolnir", &"", &"jotunn", &""],
@@ -39,11 +40,15 @@ func _run() -> void:
 		await _climb(int(_part.trim_prefix("climb")))
 	if _part == "screen":
 		await _check_screen()
+	if _part == "save":
+		await _check_save()
 	quit(1 if _failed else 0)
 
 
-func _open() -> void:
+## Saving is off by default, so tests never touch the real save.
+func _open(save_path: String = "") -> void:
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	_main.save_path = save_path
 	root.add_child(_main)
 	await process_frame
 	_main.player.use_mouse = false
@@ -220,6 +225,68 @@ func _wear_best() -> void:
 func _axis(negative: StringName, positive: StringName, value: float) -> void:
 	Input.action_press(negative, clampf(-value, 0.0, 1.0))
 	Input.action_press(positive, clampf(value, 0.0, 1.0))
+
+
+func _check_save() -> void:
+	var path := "user://playtest_save.json"
+	DirAccess.remove_absolute(path)
+	await _open(path)
+	var bag := _main.player.inventory
+	_expect("new game starts at depth 1", _main.level.depth == 1 and bag.owned_runes().size() == 2)
+	_main.start_map(4)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8
+	for rarity: Bracer.Rarity in [Bracer.Rarity.MYTHIC, Bracer.Rarity.RARE]:
+		bag.pick_up(Loot.of_bracer(BracerForge.roll(rarity, 4, rng)))
+	bag.pick_up(Loot.of_rune(RuneLibrary.find(&"mjolnir")))
+	bag.pick_up(Loot.of_rune(RuneLibrary.find(&"nifl")))
+	bag.pick_up(Loot.of(Loot.Kind.EMBER))
+	bag.equip(1)
+	var before := _fingerprint()
+	await _close()
+
+	await _open(path)
+	_expect("relaunch restores depth and all gear", _fingerprint() == before and _main.level.depth == 4)
+	_expect("saved skills work", _main.player.skills.size() == 2 and _main.player.health == _main.player.max_health())
+	await _close()
+
+	for text: String in ["{ half a fi", "[]", "{\"version\": 1, \"depth\": 3}",
+			FileAccess.get_file_as_string(path).replace("\"socket_count\": ", "\"socket_count\": 9")]:
+		var file := FileAccess.open(path, FileAccess.WRITE)
+		file.store_string(text)
+		file.close()
+		await _open(path)
+		var kept := ""
+		for name: String in DirAccess.get_files_at("user://"):
+			if name.begins_with("playtest_save.json.broken-"):
+				kept = FileAccess.get_file_as_string("user://" + name)
+				DirAccess.remove_absolute("user://" + name)
+		_expect("damaged save is kept aside, new game starts", kept == text and _main.level.depth == 1)
+		await _close()
+		if text == "[]":
+			await _open(path)
+			_expect("game after a damaged save can be saved", _main.level.depth == 1)
+			_main.start_map(4)
+			await _close()
+	DirAccess.remove_absolute(path)
+
+
+## Everything a save must keep, as text.
+func _fingerprint() -> String:
+	var bag := _main.player.inventory
+	var parts: PackedStringArray = [str(bag.threads), str(bag.embers)]
+	for rune: Rune in bag.satchel:
+		parts.append("-" if rune == null else "%s %d" % [rune.id, rune.level])
+	for bracer: Bracer in [bag.bracer] + bag.stash:
+		if bracer == null:
+			parts.append("-")
+			continue
+		parts.append("%s %d %s" % [bracer.describe(), bracer.rarity, bracer.links])
+		for mod: StatMod in bracer.mods:
+			parts.append("%s %d %s %s" % [mod.stat, mod.kind, var_to_str(mod.value), mod.tag])
+		for rune: Rune in bracer.sockets:
+			parts.append("-" if rune == null else "%s %d" % [rune.id, rune.level])
+	return "\n".join(parts)
 
 
 func _check_screen() -> void:
