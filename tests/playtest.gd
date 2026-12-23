@@ -1399,11 +1399,14 @@ func _check_title() -> void:
 	_main.leave()
 	await process_frame
 	await _choose("New game")
+	_expect("the warning says what would be lost, and starts on the safe row", _note_shown("Depth 3") and (root.gui_get_focus_owner() as Button).text == "Keep my save")
 	await _choose("Delete it")
 	_main = await _wait_for_main()
 	_expect("starting over is a clean game", _main != null and _main.level.depth == 1 and _orbs(Orb.Kind.EMBER) == 0)
+	_expect("the old game is set aside, not destroyed", SaveFile.peek_depth(path + Title.OLD) == 3)
 	await _close()
 	DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(path + Title.OLD)
 	DirAccess.remove_absolute(Settings.path)
 
 
