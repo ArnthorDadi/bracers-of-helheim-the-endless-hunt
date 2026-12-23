@@ -19,20 +19,30 @@ var _source: Bloated
 var _body: Node2D
 var _body_scale: Vector2
 var _body_left: float
+var _color := COLOR
+var _gore: Array[Color] = Bloated.GORE
 
 
 static func create(source: Bloated, fuse: float) -> Blast:
-	var blast := Blast.new()
-	blast._level = source.level
-	blast._ground = source.ground
-	blast._radius = Bloated.BLAST_RADIUS
-	blast._damage = source.damage
-	blast._enemy_damage = source.blast_damage
-	blast._name = source.spoken_name()
-	blast._fuse = fuse
+	var blast := create_at(source.level, source.ground, Bloated.BLAST_RADIUS, source.damage, source.blast_damage, source.spoken_name(), fuse)
 	blast._source = source
-	blast.position = Iso.to_screen(source.ground)
-	blast._warning = Telegraph.create(source.ground, blast._radius, fuse)
+	return blast
+
+
+## A blast that belongs to no living enemy.
+static func create_at(level: Level, ground: Vector2, radius: float, damage: float, enemy_damage: float, name: String, fuse: float, color := COLOR, gore: Array[Color] = Bloated.GORE) -> Blast:
+	var blast := Blast.new()
+	blast._level = level
+	blast._ground = ground
+	blast._radius = radius
+	blast._damage = damage
+	blast._enemy_damage = enemy_damage
+	blast._name = name
+	blast._fuse = fuse
+	blast._color = color
+	blast._gore = gore
+	blast.position = Iso.to_screen(ground)
+	blast._warning = Telegraph.create(ground, radius, fuse)
 	return blast
 
 
@@ -70,9 +80,9 @@ func cancel() -> void:
 
 func _go_off() -> void:
 	_level.sound(&"bloat_burst", _ground)
-	_level.add_effect(Burst.create(_ground, _radius, COLOR))
-	_level.add_effect(Shards.create(_ground, 24, Bloated.GORE, Vector2.ZERO, 30.0))
-	GroundCrack.smash(_level, _ground, _radius * 0.7, COLOR)
+	_level.add_effect(Burst.create(_ground, _radius, _color))
+	_level.add_effect(Shards.create(_ground, 24, _gore, Vector2.ZERO, 30.0))
+	GroundCrack.smash(_level, _ground, _radius * 0.7, _color)
 	_level.player.camera.shake(5.0)
 	var player := _level.player
 	if player.ground.distance_to(_ground) <= _radius and not player.is_dodging() and not player.is_dead():

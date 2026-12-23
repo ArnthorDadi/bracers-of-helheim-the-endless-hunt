@@ -9,13 +9,23 @@ enum Pose { STAND, COIL, CLAW, LIFT, SMASH }
 
 const RADIUS := 16.0
 const REACH := 44.0
-## Name, colour, size, health, speed and damage multipliers.
+## Name, colour, size, health, speed and damage multipliers, and what he does when he dies.
 const ELITES: Array[Array] = [
-	["Swift", Color(1.0, 0.95, 0.4), 1.25, 4.8, 1.4, 1.9],
-	["Hulking", Color(1.0, 0.5, 0.45), 1.7, 9.7, 0.85, 3.2],
-	["Ancient", Color(0.7, 0.6, 1.0), 1.4, 7.3, 1.1, 2.4],
+	["Swift", Color(1.0, 0.95, 0.4), 1.25, 4.8, 1.4, 1.9, &""],
+	["Hulking", Color(1.0, 0.5, 0.45), 1.7, 9.7, 0.85, 3.2, &""],
+	["Ancient", Color(0.7, 0.6, 1.0), 1.4, 7.3, 1.1, 2.4, &""],
+	["Volatile", Color(1.0, 0.6, 0.2), 1.35, 5.5, 1.05, 2.0, &"bursts"],
+	["Twin-souled", Color(0.5, 1.0, 0.75), 1.35, 5.5, 1.0, 2.0, &"splits"],
 ]
 const WINDUP := 0.35
+## A Volatile elite's blast: how far it reaches and how long after his death it comes.
+const VOLATILE_RADIUS := 125.0
+const VOLATILE_FUSE := 0.9
+const VOLATILE_COLOR := Color(1.0, 0.55, 0.15)
+## To other enemies, in healths of his own kind.
+const VOLATILE_SHARE := 1.1
+## How many rise from a Twin-souled elite.
+const TWINS := 2
 const RECOVER := 0.7
 ## Seconds to climb out of a grave.
 const RISE_TIME := 0.35
@@ -67,6 +77,10 @@ var tip_title := ""
 var tip := ""
 var elite_name := ""
 var elite_color := Color.WHITE
+## &"bursts", &"splits" or nothing.
+var elite_trait := &""
+## Health of his kind before he was made an elite.
+var _plain_health := 0.0
 var ailments := Ailments.new()
 ## Seconds a Chanter's ward still holds. While it does, blows do less.
 var ward_left := 0.0
@@ -129,6 +143,14 @@ func make_elite(index: int) -> void:
 	var elite: Array = ELITES[index]
 	elite_name = "%s %s" % [elite[0], kind_name]
 	elite_color = elite[1]
+	elite_trait = elite[6]
+	_plain_health = max_health
+	if elite_trait == &"bursts":
+		tip_title = "Volatile elites"
+		tip = "They burst a moment after they die. Step back, or kill them chilled."
+	elif elite_trait == &"splits":
+		tip_title = "Twin-souled elites"
+		tip = "Two more rise where they fall."
 	_full_scale *= float(elite[2])
 	_body.scale = _full_scale
 	max_health *= elite[3]
@@ -373,8 +395,22 @@ func _lose_health(amount: float, fling := Vector2.ZERO) -> void:
 	if health > 0.0:
 		return
 	level.on_enemy_died(self)
+	_die_as_elite()
 	_leave_body(fling.normalized() * fling_taken * clampf(180.0 + 260.0 * amount / max_health, 180.0, 440.0))
 	queue_free()
+
+
+func _die_as_elite() -> void:
+	# Frozen through, a Volatile elite shatters like a bloated draugr and nothing bursts.
+	if elite_trait == &"bursts" and not ailments.is_chilled():
+		level.add_effect(Blast.create_at(level, ground, VOLATILE_RADIUS, damage, _plain_health * VOLATILE_SHARE, spoken_name(), VOLATILE_FUSE, VOLATILE_COLOR, BONE))
+		level.sound(&"bloat_swell", ground)
+	elif elite_trait == &"splits":
+		for i: int in TWINS:
+			var at := ground + Vector2.from_angle(TAU * i / TWINS + 0.6) * 34.0
+			var twin := level.spawn(load(scene_file_path) as PackedScene, at if level.map.has_line(ground, at) else ground)
+			twin.rise()
+			level.wake(twin)
 
 
 ## Chilled enemies shatter. The rest leave a corpse, thrown by the killing blow.

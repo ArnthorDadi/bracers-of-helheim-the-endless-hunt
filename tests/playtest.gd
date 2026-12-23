@@ -71,6 +71,7 @@ func _run() -> void:
 		await _check_garm()
 		await _check_shield_bearer()
 		await _check_tips()
+		await _check_elite_deaths()
 		await _check_dodge()
 		await _check_torches()
 	if _part == "home":
@@ -2490,6 +2491,72 @@ func _check_marks() -> void:
 	await _close()
 
 
+## Two kinds of elite do something when they die.
+func _check_elite_deaths() -> void:
+	await _open()
+	var level := _main.level
+	var player := _main.player
+	_main.start_map(2, 11)
+	await process_frame
+	var kind := func(trait_name: StringName) -> int:
+		for i: int in Draugr.ELITES.size():
+			if Draugr.ELITES[i][6] == trait_name:
+				return i
+		return -1
+	var blasts := func() -> Array:
+		return level.actors.get_children().filter(func(node: Node) -> bool: return node is Blast and not node.is_queued_for_deletion())
+	var place := func(trait_name: StringName, way: Vector2, scene: PackedScene) -> Draugr:
+		for enemy: Draugr in level.enemies.duplicate():
+			level.enemies.erase(enemy)
+			level.awake.erase(enemy)
+			enemy.queue_free()
+		level.ambushes.clear()
+		level.boss = null
+		player._grace_left = 0.0
+		player.has_last_stand = false
+		player.health = player.max_health()
+		var elite := level.spawn(scene, player.ground + way)
+		elite.make_elite(kind.call(trait_name))
+		elite._speed = 0.0
+		return elite
+	var wait := func(frames: int) -> void:
+		for i: int in frames:
+			await process_frame
+
+	var volatile: Draugr = place.call(&"bursts", Vector2(Draugr.VOLATILE_RADIUS - 20.0, 0), Level.DRAUGR)
+	var friend := level.spawn(Level.DRAUGR, volatile.ground + Vector2(60, 0))
+	friend._speed = 0.0
+	volatile.take_hit({&"physical": 1e6}, Vector2(200, 0))
+	await wait.call(10)
+	_expect("a Volatile elite warns before he bursts", blasts.call().size() == 1 and player.health == player.max_health() and is_instance_valid(friend))
+	await wait.call(60)
+	_expect("the blast hurts the player and kills a draugr beside it", player.health < player.max_health() and not is_instance_valid(friend) and blasts.call().is_empty())
+
+	volatile = place.call(&"bursts", Vector2(Draugr.VOLATILE_RADIUS + 40.0, 0), Level.DRAUGR)
+	volatile.take_hit({&"physical": 1e6}, Vector2(200, 0))
+	await wait.call(70)
+	_expect("a step back is enough", player.health == player.max_health())
+
+	volatile = place.call(&"bursts", Vector2(80, 0), Level.DRAUGR)
+	volatile.take_hit({&"ice": 1e6}, Vector2(200, 0))
+	await wait.call(70)
+	_expect("killed chilled, he does not burst", blasts.call().is_empty() and player.health == player.max_health())
+
+	for scene: PackedScene in [Level.DRAUGR, Level.WOLF]:
+		var twin_souled: Draugr = place.call(&"splits", Vector2(200, 0), scene)
+		var kills := level.kills
+		twin_souled.take_hit({&"physical": 1e6}, Vector2(200, 0))
+		await wait.call(5)
+		var risen := level.enemies.filter(func(enemy: Draugr) -> bool: return is_instance_valid(enemy) and enemy.health > 0.0)
+		_expect("two of his kind rise from a Twin-souled elite: %d" % risen.size(), risen.size() == Draugr.TWINS and level.kills == kills + 1
+			and risen.all(func(enemy: Draugr) -> bool: return enemy.elite_name == "" and enemy.scene_file_path == scene.resource_path and level.awake.has(enemy)))
+		for enemy: Draugr in risen:
+			enemy.take_hit({&"physical": 1e6}, Vector2(200, 0))
+		await wait.call(5)
+		_expect("and they do not rise again", level.enemies.is_empty())
+	await _close()
+
+
 ## Each kind with a trick is explained once, the first time it wakes.
 func _check_tips() -> void:
 	await _open()
@@ -2505,21 +2572,22 @@ func _check_tips() -> void:
 	for enemy: Draugr in level.enemies:
 		if enemy.tip != "":
 			kinds[enemy.tip_title] = enemy
-	_expect("every kind with a trick has a tip: %s" % [kinds.keys()], kinds.size() == 5)
+	_expect("every kind with a trick has a tip: %s" % [kinds.keys()], ["Archers", "Bloated draugr", "Wolves", "Chanters", "Shield-bearers"].all(func(title: String) -> bool: return kinds.has(title)))
 	for enemy: Draugr in kinds.values():
 		level.wake(enemy)
-	_expect("each is told once, however many wake", hud._tips.size() == 5 and _main.player.inventory.met.size() == 5)
+	_expect("each is told once, however many wake", hud._tips.size() == kinds.size() and _main.player.inventory.met.size() == kinds.size())
 	for i: int in 3:
 		await process_frame
 	var first: String = hud._tips[0][0]
 	for i: int in int(Hud.TIP_TIME * 60.0) + 5:
 		await process_frame
-	_expect("they take turns on screen", hud._tips.size() == 4 and hud._tips[0][0] != first)
+	_expect("they take turns on screen", hud._tips.size() == kinds.size() - 1 and hud._tips[0][0] != first)
 	_main.start_map(6, 12)
 	await process_frame
 	for enemy: Draugr in level.enemies:
 		level.wake(enemy)
-	_expect("and are not told again on the next map", hud._tips.size() <= 4)
+	var known := kinds.keys()
+	_expect("and are not told again on the next map", hud._tips.all(func(tip: Array) -> bool: return tip[0] != first) and hud._tips.filter(func(tip: Array) -> bool: return known.has(tip[0])).size() == kinds.size() - 1)
 	await _close()
 
 
