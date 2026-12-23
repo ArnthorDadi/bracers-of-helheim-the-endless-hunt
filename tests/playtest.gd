@@ -13,7 +13,7 @@ const BUILDS := {
 	"slam_echo": [&"jotunn", &"echo", &"rime", &"oath"],
 	"still": [&"mjolnir", &""],
 }
-const MAP_SECONDS := 200.0
+const MAP_SECONDS := 260.0
 const STEP := 1.0 / 60.0
 
 var _part := "screen"
@@ -1991,6 +1991,11 @@ func _check_armor_effects() -> void:
 	wear.call(Armor.Slot.CHEST, &"max_health", 30.0, StatMod.Kind.FLAT)
 	var paint := func(part: Sprite2D) -> Color: return (part.material as ShaderMaterial).get_shader_parameter(&"metal")
 	_expect("his body shows it", paint.call(player._body._torso) == Gear.COLORS[Gear.Rarity.MAGIC] and paint.call(player._body._head).a == 0.0)
+	var views: Array[bool] = []
+	for facing: Vector2 in [Vector2.UP, Vector2(1, -1), Vector2(1, -0.25), Vector2.RIGHT, Vector2(1, -0.25), Vector2.DOWN]:
+		player._body.animate(0.02, Vector2.ZERO, facing)
+		views.append(player._body._head.texture == VikingBody.BACK and player._body._torso.material.get_shader_parameter(&"back"))
+	_expect("he turns his back when he looks up, and doesn't flicker at the edge", views == [true, true, true, false, false, false])
 	await _close()
 
 
