@@ -490,19 +490,35 @@ func _test_home() -> void:
 	_check("the hall is one room", range(DungeonMap.SIZE * DungeonMap.SIZE).filter(func(i: int) -> bool: return reached[i] != DungeonMap.UNREACHED).size(), DungeonMap.HALL_FLOOR.get_area())
 	var rng := RandomNumberGenerator.new()
 	var fair := true
+	var mixed := true
+	var places := {}
 	var dangers := {}
 	var prizes := {}
 	for i: int in 200:
 		rng.seed = i
 		var offers := MapOffer.three(rng)
+		mixed = mixed and (offers[0].biome != offers[1].biome or offers[1].biome != offers[2].biome)
 		for count: int in 3:
 			var offer := offers[count]
+			places[offer.biome] = true
 			fair = fair and offer.dangers.size() == count and offer.prizes.size() == count
 			for danger: MapOffer.Danger in offer.dangers:
 				dangers[danger] = true
 			for prize: MapOffer.Prize in offer.prizes:
 				prizes[prize] = true
 	_check("each danger brings a prize", fair, true)
+	_check("the table never offers three of the same kind of place", mixed, true)
+	_check("every biome turns up", places.size(), Biome.Kind.size())
+	var looks := {}
+	for kind: int in Biome.Kind.size():
+		var biome := Biome.of(kind as Biome.Kind)
+		looks[[biome.noun, biome.floor_low, biome.wall_left]] = true
+		_check("biome %d knows which it is" % kind, biome.kind, kind)
+	_check("each biome has its own name, floor and walls", looks.size(), Biome.Kind.size())
+	var cold := MapOffer.new()
+	cold.biome = Biome.Kind.ICE
+	cold.dangers.append(MapOffer.Danger.SWARM)
+	_check("a map is named for its dangers and its biome", [MapOffer.new().title(), cold.title()], ["Quiet barrow", "Restless ice cave"])
 	_check("every danger and prize turns up", [dangers.size(), prizes.size()], [MapOffer.Danger.size(), MapOffer.Prize.size()])
 	_check("every danger and prize has words", [MapOffer.DANGERS.size(), MapOffer.PRIZES.size()], [MapOffer.Danger.size(), MapOffer.Prize.size()])
 	_check("a plain map drops nothing extra", MapOffer.new().boss_loot(rng).size(), 0)

@@ -2124,6 +2124,18 @@ func _check_offers() -> void:
 	var usual: int = rares.call(MapOffer.new())
 	var better: int = rares.call(lucky)
 	_expect("%s: %d to %d" % [MapOffer.PRIZES[MapOffer.Prize.FORTUNE], usual, better], better > usual * 1.25)
+	var stone_light := _main._darkness.color
+	var cold := MapOffer.new()
+	cold.biome = Biome.Kind.ICE
+	_main.start_map(1, 11, cold)
+	for i: int in 5:
+		await process_frame
+	var ambience: Ambience = level.get_node("Ambience")
+	_expect("an ice cave is built of ice, in colder light, with snow in the air", level.biome.kind == Biome.Kind.ICE and _main._darkness.color.b > stone_light.b
+			and ambience._biome == level.biome and level.map.is_floor(DungeonMap.to_cell(_main.player.ground)))
+	_main.go_home(2)
+	await process_frame
+	_expect("the hall is the hall, whatever map he came from", level.biome.kind == Biome.Kind.BARROW and _main._darkness.color.is_equal_approx(stone_light))
 	await _close()
 
 

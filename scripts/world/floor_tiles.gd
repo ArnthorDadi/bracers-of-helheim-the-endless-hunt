@@ -1,6 +1,6 @@
 class_name FloorTiles
 extends Node2D
-## A square piece of the floor: worn flagstones of different sizes in the dungeon, planks at home.
+## A square piece of the floor: what the map's biome lays in the dungeon, planks at home.
 ## Everything about a cell follows from its place, so it looks the same each time it is drawn.
 
 ## Along each side of a piece.
@@ -18,21 +18,26 @@ const PLANKS := 3
 ## Of a cell: the gap between stones, and the lit and shaded edges inside it.
 const GAP := 0.014
 const EDGE := 0.026
-const MOSS := Color(0.3, 0.42, 0.3)
 const CRACKED := 0.13
+## Ice lies in whole sheets or halves, cracks more often, and is all snow where this much has drifted.
+const SHEETS := 4
+const ICE_CRACKED := 0.3
+const SNOWED_IN := 0.42
 
 var _map: DungeonMap
 var _from: Vector2i
 var _noise: FastNoiseLite
 var _is_home: bool
+var _biome: Biome
 
 
-static func create(map: DungeonMap, from: Vector2i, noise: FastNoiseLite, is_home: bool) -> FloorTiles:
+static func create(map: DungeonMap, from: Vector2i, noise: FastNoiseLite, is_home: bool, biome: Biome) -> FloorTiles:
 	var tiles := FloorTiles.new()
 	tiles._map = map
 	tiles._from = from
 	tiles._noise = noise
 	tiles._is_home = is_home
+	tiles._biome = biome
 	# Under everything else in the level.
 	tiles.show_behind_parent = true
 	return tiles
@@ -51,28 +56,64 @@ func _draw() -> void:
 				_add_planks(shape, cell, Color(0.34, 0.22, 0.14).lerp(Color(0.5, 0.34, 0.21), grain))
 				continue
 			var shade := clampf(0.5 + _noise.get_noise_2d(x, y) * 0.8, 0.0, 1.0)
-			var color := Color(0.27, 0.33, 0.4).lerp(Color(0.42, 0.48, 0.54), shade)
+			var color := _biome.floor_low.lerp(_biome.floor_high, shade)
 			var damp := _noise.get_noise_2d(x * 0.6 + 200.0, y * 0.6) * 1.4
 			if _map.in_arena(cell):
 				color = color.lerp(Color(0.55, 0.22, 0.2), 0.45)
 				damp = 0.0
+			if _biome.ground == Biome.Ground.ICE:
+				_add_ice(shape, cell, color, damp)
+				continue
 			# Between the stones.
 			shape.add_quad(_quad(cell, Vector2.ZERO, Vector2.ONE), color.darkened(0.62))
 			_add_stones(shape, cell, color, damp)
 	shape.draw_on(self)
 
 
-static func _add_stones(shape: Triangles, cell: Vector2i, color: Color, damp: float) -> void:
+func _add_stones(shape: Triangles, cell: Vector2i, color: Color, damp: float) -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = hash(cell)
 	for part: Rect2 in SPLITS[dice.randi() % SPLITS.size()]:
 		var stone := color.lightened(dice.randf_range(0.0, 0.07)) if dice.randf() < 0.5 else color.darkened(dice.randf_range(0.0, 0.1))
 		# Moss grows in patches, on some of the stones there.
 		if damp > 0.15 and dice.randf() < 0.7:
-			stone = stone.lerp(MOSS, minf(0.32, damp))
+			stone = stone.lerp(_biome.patch, minf(0.32, damp))
 		_add_block(shape, cell, part, stone)
 		if part.get_area() > 0.4 and dice.randf() < CRACKED:
 			_add_crack(shape, cell, part, stone.darkened(0.45), dice)
+
+
+## Sheets of ice with light caught in them. Where `damp` is high, snow has drifted over.
+func _add_ice(shape: Triangles, cell: Vector2i, color: Color, damp: float) -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash(cell)
+	if damp > SNOWED_IN:
+		# No joints in snow: one soft cover, a little uneven.
+		var snow := _biome.patch.darkened(dice.randf_range(0.0, 0.08))
+		shape.add_quad(_quad(cell, Vector2.ZERO, Vector2.ONE), snow)
+		if dice.randf() < 0.5:
+			var from := Vector2(dice.randf_range(0.1, 0.5), dice.randf_range(0.1, 0.5))
+			shape.add_quad(_quad(cell, from, from + Vector2(dice.randf_range(0.2, 0.4), dice.randf_range(0.15, 0.3))), snow.lightened(0.25))
+		return
+	shape.add_quad(_quad(cell, Vector2.ZERO, Vector2.ONE), color.darkened(0.5))
+	for part: Rect2 in SPLITS[dice.randi() % SHEETS]:
+		var sheet := color.lightened(dice.randf_range(0.0, 0.08)) if dice.randf() < 0.5 else color.darkened(dice.randf_range(0.0, 0.12))
+		# Frost creeps in from the drifts.
+		if damp > 0.1:
+			sheet = sheet.lerp(_biome.patch, minf(0.45, damp * 1.1))
+		_add_block(shape, cell, part, sheet)
+		if dice.randf() < 0.55:
+			_add_glint(shape, cell, part, sheet.lightened(0.2), dice)
+		if dice.randf() < ICE_CRACKED:
+			_add_crack(shape, cell, part, sheet.lightened(0.45), dice)
+
+
+## A streak of light across a sheet, slanted the same way on all of them.
+static func _add_glint(shape: Triangles, cell: Vector2i, part: Rect2, color: Color, dice: RandomNumberGenerator) -> void:
+	var from := part.position + part.size * Vector2(dice.randf_range(0.15, 0.55), 0.14)
+	var to := from + part.size * Vector2(0.22, 0.7)
+	var width := Vector2(dice.randf_range(0.015, 0.045), 0)
+	shape.add_quad([_point(cell, from), _point(cell, from + width), _point(cell, to + width), _point(cell, to)], color)
 
 
 static func _add_planks(shape: Triangles, cell: Vector2i, color: Color) -> void:

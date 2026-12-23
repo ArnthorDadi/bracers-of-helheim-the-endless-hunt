@@ -83,6 +83,8 @@ var depth := 1
 var is_home := false
 ## The choice this map came from.
 var offer := MapOffer.new()
+## What this map is made of. The hall is always the same.
+var biome := Biome.of(Biome.Kind.BARROW)
 ## Only at home.
 var stations: Array[Station] = []
 var map: DungeonMap
@@ -136,7 +138,7 @@ func _lay_floor() -> void:
 	noise.frequency = 0.16
 	for x: int in range(0, DungeonMap.SIZE, FloorTiles.CELLS):
 		for y: int in range(0, DungeonMap.SIZE, FloorTiles.CELLS):
-			var tiles := FloorTiles.create(map, Vector2i(x, y), noise, is_home)
+			var tiles := FloorTiles.create(map, Vector2i(x, y), noise, is_home, biome)
 			_floor.append(tiles)
 			add_child(tiles)
 
@@ -188,6 +190,7 @@ func station_near() -> Station:
 func _clear(p_depth: int, map_seed: int) -> void:
 	depth = p_depth
 	is_home = map_seed == DungeonMap.HALL
+	biome = Biome.of(Biome.Kind.BARROW if is_home else offer.biome)
 	stations.clear()
 	hit_stop.cancel()
 	_end_streak()
@@ -485,7 +488,7 @@ func _build_walls() -> void:
 			var hides := false
 			for behind: Vector2i in [Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1), Vector2i(-2, -1), Vector2i(-1, -2), Vector2i(-2, -2)]:
 				hides = hides or map.is_floor(cell + behind)
-			var wall := Wall.create(cell, 14.0 if hides else TALL_WALL)
+			var wall := Wall.create(cell, 14.0 if hides else TALL_WALL, biome)
 			actors.add_child(wall)
 			if not hides:
 				tall[cell] = wall

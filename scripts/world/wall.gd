@@ -10,12 +10,14 @@ const SLAB := 0.86
 
 var _height: float
 var _tint: float
+var _biome: Biome
 
 
-static func create(cell: Vector2i, height: float) -> Wall:
+static func create(cell: Vector2i, height: float, biome: Biome) -> Wall:
 	var wall := Wall.new()
 	wall.position = Iso.to_screen(DungeonMap.to_ground(Vector2(cell)))
 	wall._height = height
+	wall._biome = biome
 	wall._tint = float(posmod(cell.x * 7 + cell.y * 13, 5)) * 0.012
 	return wall
 
@@ -32,11 +34,15 @@ func _draw() -> void:
 	var shape := Triangles.new()
 	var dice := RandomNumberGenerator.new()
 	dice.seed = hash(Vector2i(position))
-	_add_face(shape, left, front, Color(0.3 + _tint, 0.36 + _tint, 0.45 + _tint), dice)
-	_add_face(shape, front, right, Color(0.2 + _tint, 0.25 + _tint, 0.33 + _tint), dice)
-	shape.add_quad([left + up, front + up, right + up, back + up], Color(0.13, 0.16, 0.22))
-	shape.add_quad([(left + up) * SLAB + up * (1.0 - SLAB), (front + up) * SLAB + up * (1.0 - SLAB), (right + up) * SLAB + up * (1.0 - SLAB), (back + up) * SLAB + up * (1.0 - SLAB)], Color(0.16 + _tint, 0.19 + _tint, 0.26 + _tint))
-	_add_line(shape, _height, Color(0.5, 0.58, 0.68))
+	var tint := Color(_tint, _tint, _tint, 0)
+	_add_face(shape, left, front, _biome.wall_left + tint, dice)
+	_add_face(shape, front, right, _biome.wall_right + tint, dice)
+	shape.add_quad([left + up, front + up, right + up, back + up], _biome.wall_top)
+	shape.add_quad([(left + up) * SLAB + up * (1.0 - SLAB), (front + up) * SLAB + up * (1.0 - SLAB), (right + up) * SLAB + up * (1.0 - SLAB), (back + up) * SLAB + up * (1.0 - SLAB)], _biome.wall_slab + tint)
+	_add_line(shape, _height, _biome.wall_line)
+	if _biome.icicles.a > 0.0:
+		_add_icicles(shape, left + up, front + up, dice)
+		_add_icicles(shape, front + up, right + up, dice)
 	shape.draw_on(self)
 
 
@@ -58,10 +64,25 @@ func _add_face(shape: Triangles, from: Vector2, to: Vector2, color: Color, dice:
 			var b := from.lerp(to, ends[i + 1] - (0.0 if ends[i + 1] == 1.0 else JOINT))
 			var stone := base.lightened(dice.randf_range(0.0, 0.1)) if dice.randf() < 0.5 else base.darkened(dice.randf_range(0.0, 0.14))
 			if course == 0 and dice.randf() < 0.3:
-				stone = stone.lerp(FloorTiles.MOSS, 0.35)
+				stone = stone.lerp(_biome.patch, 0.35)
 			shape.add_quad([a + low, b + low, b + high, a + high], stone)
 			# The upper edge catches the light.
 			shape.add_quad([a + high + Vector2(0, 2.5), b + high + Vector2(0, 2.5), b + high, a + high], stone.lightened(0.14))
+
+
+## Hang from the edge between `from` and `to`, never further down than half the wall.
+func _add_icicles(shape: Triangles, from: Vector2, to: Vector2, dice: RandomNumberGenerator) -> void:
+	var at := dice.randf_range(0.05, 0.3)
+	while at < 0.95:
+		var wide := dice.randf_range(0.035, 0.07)
+		var long := minf(dice.randf_range(5.0, 17.0), _height * 0.5)
+		var a := from.lerp(to, at - wide)
+		var b := from.lerp(to, minf(1.0, at + wide))
+		var tip := (a + b) / 2.0 + Vector2(0, long)
+		shape.add_quad([a, b, tip, tip], _biome.icicles)
+		# Lit down one side.
+		shape.add_quad([a, a.lerp(b, 0.35), tip, tip], _biome.icicles.lightened(0.5))
+		at += dice.randf_range(0.14, 0.42)
 
 
 ## Around both faces, this far above the floor.
