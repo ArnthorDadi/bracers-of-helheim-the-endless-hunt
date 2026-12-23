@@ -18,8 +18,13 @@ var _boss_health := TrailBar.new()
 var _boss_filled := 0.0
 var _card := TitleCard.new()
 var _streak := StreakView.new()
+var _fall := FallView.new()
 ## Share of the screen height.
 var _card_height := 0.0
+
+
+func _ready() -> void:
+	player.died.connect(func() -> void: _fall.show(level, player.last_hit_by))
 
 
 func show_message(text: String, color: Color) -> void:
@@ -48,6 +53,8 @@ func _process(delta: float) -> void:
 		_card.update(level.hit_stop.real_delta)
 		_boss_filled = minf(1.0, _boss_filled + delta / BOSS_BAR_TIME) if _boss_awake() else 0.0
 		_streak.update(level.streak, delta)
+		if player.is_dead():
+			_fall.update(level.hit_stop.real_delta)
 		_health.update(player.health, player.max_health(), delta)
 		if level.boss != null:
 			_boss_health.update(level.boss.health, level.boss.max_health, delta)
@@ -55,7 +62,9 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	_text("Depth %d    Kills %d" % [level.depth, level.kills], Vector2(24, 36), 20)
+	# The summary after a fall has its own count, which no longer changes.
+	if not player.is_dead():
+		_text("Depth %d    Kills %d" % [level.depth, level.kills], Vector2(24, 36), 20)
 	_text("WASD move    mouse aim    Tab bracer and loot    Esc menu", Vector2(24, 62), 15, Color(1, 1, 1, 0.55))
 	_draw_health()
 	_draw_skills()
@@ -69,9 +78,7 @@ func _draw() -> void:
 		_streak.draw(self, Vector2(size.x - 24, 250))
 		_card.draw(self, Vector2(size.x / 2.0, size.y * _card_height))
 	else:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.1, 0, 0, 0.55))
-		_centered("You fell at depth %d" % level.depth, size.y / 2.0 - 10, 36)
-		_centered("R: try a new map, loot kept    Tab: change your build", size.y / 2.0 + 30, 18)
+		_fall.draw(self, size)
 
 
 func _boss_awake() -> bool:

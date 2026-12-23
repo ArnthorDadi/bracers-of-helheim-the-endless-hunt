@@ -28,6 +28,8 @@ var cooldowns: PackedFloat32Array = []
 var aim := Vector2.DOWN * 100.0
 ## Turned off by scripted playtests, which set `aim` themselves.
 var use_mouse := true
+## Who landed the last hit, as in "slain by". Empty when unknown.
+var last_hit_by := ""
 
 var _facing := Vector2.RIGHT
 var _face_aim_left := 0.0
@@ -145,10 +147,11 @@ func heal(amount: float) -> void:
 
 
 ## `heavy` hits freeze time for a moment. Only elites and the boss land them.
-func take_damage(amount: float, heavy := false) -> void:
+func take_damage(amount: float, heavy := false, attacker := "") -> void:
 	if is_dead() or _taken or _grace_left > 0.0:
 		return
 	_grace_left = HIT_GRACE
+	last_hit_by = attacker
 	health = maxf(0.0, health - amount)
 	hurt.emit(amount / max_health())
 	camera.shake(5.0)

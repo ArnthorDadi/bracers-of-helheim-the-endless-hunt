@@ -44,6 +44,10 @@ func setup(p_level: Level, at: Vector2) -> void:
 	_timer = PAUSE
 
 
+func spoken_name() -> String:
+	return TITLE
+
+
 func wake() -> void:
 	super()
 	_roar()
@@ -129,7 +133,7 @@ func _strike() -> void:
 	level.player.camera.shake(9.0)
 	level.sound(&"boss_slam", _strike_at)
 	if level.player.ground.distance_to(_strike_at) <= _strike_radius():
-		level.player.take_damage(damage, true)
+		level.player.take_damage(damage, true, spoken_name())
 
 
 ## The attack he was winding up dies with him, and so does its warning.

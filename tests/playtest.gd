@@ -53,6 +53,7 @@ func _run() -> void:
 		await _check_enemy_attacks()
 		await _check_travel()
 		await _check_kill_streak()
+		await _check_fall()
 		await _check_torches()
 	if _part == "save":
 		await _check_save()
@@ -586,6 +587,55 @@ func _check_boss_moments() -> void:
 	await wait.call(20)
 	_expect("the camera stays put with screen effects off", camera.zoom == Vector2.ONE and camera.offset == Vector2.ZERO)
 	Settings.screen_effects = 1.0
+	await _close()
+
+
+## Falling shows who did it and what was achieved, but never keeps the player from going again.
+func _check_fall() -> void:
+	await _open()
+	_main.start_map(3, 11)
+	var level := _main.level
+	var player := _main.player
+	var fall := _main.hud._fall
+	for i: int in 5:
+		level.raise_draugr(player.ground + Vector2(60, 0))
+		level.awake.back().take_hit({&"physical": 1e9}, Vector2.ZERO)
+	level.wake(level.boss)
+	level.boss.health = level.boss.max_health * 0.231
+	level.raise_draugr(player.ground + Vector2(40, 0))
+	var elite: Draugr = level.awake.back()
+	elite.make_elite(2)
+	elite.damage = 1e9
+	for i: int in 200:
+		await process_frame
+		if player.is_dead():
+			break
+	_expect("the killer is named", fall._killer == "Slain by an Ancient Draugr" and fall._title == "You fell at depth 3")
+	_expect("the end is summed up: %s" % [fall._rows], fall._rows.map(func(row: Array) -> Array: return [row[1], row[2]]) == [[5, ""], [5, ""], [24, "%"]])
+	level.kills += 10
+	for i: int in 150:
+		await process_frame
+	_expect("rows come one by one, and what happens later doesn't count", fall._rows_heard == 3 and fall._rows[0][1] == 5)
+	_main.restart()
+	await process_frame
+	player._grace_left = 0.0
+	player.take_damage(1e9)
+	_expect("a new map starts a new count", fall._rows.size() == 1 and fall._rows[0][1] == 0 and fall._killer == "" and fall._age == 0.0)
+	for i: int in 60:
+		await process_frame
+	var press := InputEventAction.new()
+	press.action = &"restart"
+	press.pressed = true
+	Input.parse_input_event(press)
+	await process_frame
+	await process_frame
+	_expect("he can go again before the rows are done", not player.is_dead() and fall._age < 1.5)
+	# At this depth, rounding used to give 101.
+	_main.start_map(20, 11)
+	level.wake(level.boss)
+	player._grace_left = 0.0
+	player.take_damage(1e9)
+	_expect("an unhurt boss has 100% left", fall._rows.back()[1] == 100)
 	await _close()
 
 
