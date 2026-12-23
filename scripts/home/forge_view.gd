@@ -38,7 +38,7 @@ func _refresh() -> void:
 	add_child(_menu)
 	_add_scrap("Break down normal and magic", Bracer.Rarity.MAGIC)
 	_add_scrap("Break down rare too", Bracer.Rarity.RARE)
-	_menu.add_heading("Mythic gear is never broken down here.", 16)
+	_menu.add_heading("Mythic and locked gear is never broken down here.", 16)
 	var cost := inventory.socket_cost()
 	var embers := inventory.find_orb(Orb.Kind.EMBER)
 	if cost == 0:

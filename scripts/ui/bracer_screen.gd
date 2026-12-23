@@ -48,11 +48,15 @@ var _shining: Tween
 ## What the screen showed last, to tell what changed.
 var _shown_bracer: Bracer
 var _shown_links: Array[Vector2i] = []
+var _gold := Label.new()
+var _filter := Button.new()
+var _junk := Button.new()
 
 
 func _ready() -> void:
 	_build()
 	player.inventory.changed.connect(_refresh)
+	player.inventory.gold_changed.connect(_show_gold)
 	visibility_changed.connect(_stop_effects)
 	_refresh()
 
@@ -62,6 +66,13 @@ func _draw() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if is_visible_in_tree() and event.is_action_pressed(&"use"):
+		var tile := _hovered as ItemTile
+		if tile != null and tile.item is Gear:
+			player.inventory.toggle_lock(tile.item as Gear)
+			Sound.play(&"socket")
+		get_viewport().set_input_as_handled()
+		return
 	if _held == null:
 		return
 	if event is InputEventMouseMotion:
@@ -134,6 +145,20 @@ func _build() -> void:
 	hint.text = "Esc: close"
 	hint.modulate.a = 0.6
 	_add_label(hint, Vector2(BAG_AT.x, 688), 15)
+	_add_label(_gold, Vector2(BAG_AT.x + 380, 198), 18)
+	_gold.modulate = Loot.GOLD_COLOR
+	var sort := Button.new()
+	sort.text = "Sort"
+	_add_button(sort, Rect2(BAG_AT.x + 502, 196, 80, 28), func() -> void:
+		player.inventory.sort(player.inventory.slots)
+		Sound.play(&"socket"))
+	_add_button(_filter, Rect2(BAG_AT.x + 86, 684, 262, 28), func() -> void:
+		Settings.pickup = ((Settings.pickup + 1) % Gear.Rarity.MYTHIC) as Gear.Rarity
+		_change_filter())
+	_add_button(_junk, Rect2(BAG_AT.x + 354, 684, 228, 28), func() -> void:
+		Settings.break_junk = not Settings.break_junk
+		_change_filter())
+	_show_filter()
 
 	_power.position = Vector2(1020, 58)
 	_power.size = Vector2(200, 80)
@@ -147,6 +172,38 @@ func _build() -> void:
 		if _held != null:
 			ItemArt.draw_orb(_cursor, Rect2(-26, -26, 52, 52), _held))
 	add_child(_cursor)
+
+
+func _add_button(button: Button, place: Rect2, action: Callable) -> void:
+	button.position = place.position
+	button.size = place.size
+	button.add_theme_font_size_override("font_size", 14)
+	for state: String in ["normal", "hover", "pressed", "disabled"]:
+		var box := StyleBoxFlat.new()
+		box.bg_color = StationView.PANEL.lightened(0.08 if state == "hover" else 0.0)
+		box.border_color = StationView.GOLD if state == "hover" else StationView.BORDER
+		box.set_border_width_all(2)
+		button.add_theme_stylebox_override(state, box)
+	# So Space and Enter never press it by surprise.
+	button.focus_mode = Control.FOCUS_NONE
+	button.pressed.connect(action)
+	add_child(button)
+
+
+func _change_filter() -> void:
+	Settings.save()
+	Sound.play(&"ui_move")
+	_show_filter()
+
+
+func _show_filter() -> void:
+	_filter.text = "Pick up gear: %s" % ["everything", "magic or better", "rare or better"][Settings.pickup]
+	_junk.text = "The rest: %s" % ("break it down" if Settings.break_junk else "leave it")
+	_junk.visible = Settings.pickup > Gear.Rarity.NORMAL
+
+
+func _show_gold() -> void:
+	_gold.text = "%d gold" % player.inventory.gold
 
 
 func _add_label(label: Label, at: Vector2, font_size: int) -> void:
@@ -221,6 +278,9 @@ func _wear(slot: int) -> void:
 
 
 func _salvage(tile: ItemTile) -> void:
+	if (tile.item as Gear).locked:
+		_say("It is locked. Press F on it to unlock.", ItemTile.WORSE)
+		return
 	var color := (tile.item as Gear).color()
 	var done := player.inventory.salvage(tile.index)
 	if done:
@@ -301,11 +361,13 @@ func _refresh() -> void:
 	_put(_worn_tile, bracer)
 	for tile: ItemTile in _armor_tiles:
 		_put(tile, inventory.armor[tile.index])
+	_show_gold()
 	var power := bracer.power()
 	for tile: ItemTile in _bag_tiles:
 		_put(tile, inventory.slots[tile.index])
+		tile.is_new = inventory.fresh.has(tile.item)
 		if tile.item is Bracer:
-			tile.change = 0 if power <= 0.0 else roundi(100.0 * (inventory.preview(tile.item as Bracer).power() / power - 1.0))
+			tile.change = inventory.gain(tile.item as Bracer)
 	for view: LinkView in _link_views:
 		view.visible = bracer.links.has(view.link)
 		view.bracer = bracer
@@ -367,6 +429,11 @@ func _glow(label: Label) -> void:
 ## When the screen opens or closes, nothing old plays on.
 func _stop_effects() -> void:
 	put_back()
+	if not visible:
+		player.inventory.fresh.clear()
+	# Some may have been looked at in the stash.
+	for tile: ItemTile in _bag_tiles:
+		tile.is_new = player.inventory.fresh.has(tile.item)
 	_effects.clear()
 	_hovered = null
 	_card.visible = false
@@ -439,7 +506,7 @@ func _update_card() -> void:
 	elif item is Armor:
 		var piece := item as Armor
 		var worn := inventory.armor[piece.slot]
-		var words := BuildText.worn_armor(piece) if piece == worn else BuildText.armor(piece, worn)
+		var words := BuildText.worn_armor(piece) if piece == worn else BuildText.armor(piece, worn, BuildText.wear_hint(piece))
 		_card.show_card(_clear_of(tile), piece.title, piece.color(), BuildText.orb_use(_held, piece) if _held != null else words, RuneArt.picture(Armor.PICTURES[piece.slot], piece.color()))
 	elif item is Bracer:
 		var bracer := item as Bracer
@@ -449,7 +516,7 @@ func _update_card() -> void:
 		elif bracer == inventory.bracer:
 			text = BuildText.worn_bracer(bracer)
 		else:
-			text = BuildText.bracer(inventory.preview(bracer), inventory.bracer, inventory.lost_runes(bracer))
+			text = BuildText.bracer(inventory.preview(bracer), inventory.bracer, inventory.lost_runes(bracer), BuildText.wear_hint(bracer))
 		_card.show_card(_clear_of(tile), bracer.title, bracer.color(), text, RuneArt.picture(&"cuff", bracer.color()))
 	elif _hovered is LinkView and _hovered.visible:
 		_card.show_card(_clear_of(_hovered), "Link", Color(0.75, 0.8, 0.88), BuildText.link((_hovered as LinkView).link, inventory.bracer))
@@ -468,6 +535,9 @@ func _clear_of(control: Control) -> Rect2:
 func _watch(control: Control) -> void:
 	control.mouse_entered.connect(func() -> void:
 		_hovered = control
+		if control is ItemTile and (control as ItemTile).is_new:
+			player.inventory.fresh.erase((control as ItemTile).item)
+			(control as ItemTile).is_new = false
 		_update_card())
 	control.mouse_exited.connect(func() -> void:
 		if _hovered == control:

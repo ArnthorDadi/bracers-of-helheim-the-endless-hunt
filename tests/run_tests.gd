@@ -27,6 +27,8 @@ func _initialize() -> void:
 	_test_hit_stop()
 	_test_home()
 	_test_armor()
+	_test_stash()
+	_test_loot_pack()
 	print("%d passed, %d failed" % [_passed, _failed])
 	quit(1 if _failed > 0 else 0)
 
@@ -339,6 +341,7 @@ func _test_old_save() -> void:
 	SaveFile.write(path, bag, 6)
 	var again := Inventory.new()
 	SaveFile.read(path, again)
+	_check("an old save has a stash and no gold", [again.gold, again.stash.size(), again.stash[0].count(null)], [0, 1, Inventory.SLOTS])
 	_check("and saved again in the new form", again.slots.map(SaveFile._pack_item), bag.slots.map(SaveFile._pack_item))
 	DirAccess.remove_absolute(path)
 
@@ -546,3 +549,125 @@ func _test_armor() -> void:
 		usual += Loot.roll(Loot.Source.DRAUGR, 1, 0.0, [], rng).size()
 		lucky += Loot.roll(Loot.Source.DRAUGR, 1, 0.0, [], rng, 2.0).size()
 	_check("luck makes draugr drop more", lucky > usual * 1.6, true)
+
+
+func _test_stash() -> void:
+	var bag := Inventory.new()
+	var tab: Array = bag.stash[0]
+	bag.slots[0] = Bracer.new()
+	bag.slots[1] = RuneLibrary.find(&"splinter")
+	bag.add_orbs(Orb.Kind.EMBER, 5)
+	var bracer := bag.slots[0]
+	_check("into the first empty place", [bag.move_item(bag.slots, 0, tab), tab[0] == bracer, bag.slots[0]], [true, true, null])
+	bag.move_item(bag.slots, 1, tab, 0)
+	_check("dropping on an item swaps them", [(tab[0] as Rune).id, bag.slots[1] == bracer], [&"splinter", true])
+	bag.pick_up(Loot.of_rune(RuneLibrary.find(&"splinter")))
+	_check("a rune in the stash still levels up", [(tab[0] as Rune).level, bag.slots.any(func(item: RefCounted) -> bool: return item is Rune)], [2, false])
+	_check("and the boss knows of it", bag.owned_runes().has(&"splinter"), true)
+	bag.move_item(bag.slots, 2, tab, 5)
+	_check("orbs in the stash can't be spent", bag.find_orb(Orb.Kind.EMBER), null)
+	bag.add_orbs(Orb.Kind.EMBER, 2)
+	bag.move_item(bag.slots, bag.slots.find(bag.find_orb(Orb.Kind.EMBER)), tab, 9)
+	_check("orbs join their stack", [(tab[5] as Orb).count, tab[9], bag.find_orb(Orb.Kind.EMBER)], [7, null, null])
+	bag.add_orbs(Orb.Kind.EMBER, 1)
+	var armor := Armor.new()
+	bag.slots[10] = armor
+	bag.move_item(bag.slots, 10, tab, 5)
+	_check("orbs that are swapped out join theirs too", [bag.find_orb(Orb.Kind.EMBER).count, tab[5] == armor, bag.slots.filter(func(item: RefCounted) -> bool: return item is Orb).size()], [8, true, 1])
+	tab.fill(armor)
+	_check("a full tab takes nothing", [bag.move_item(bag.slots, 1, tab), bag.slots[1] == bracer], [false, true])
+	_check("but a swap needs no room", [bag.move_item(bag.slots, 1, tab, 3), tab[3] == bracer, bag.slots[1] == armor], [true, true, true])
+	_check("moving nothing does nothing", [bag.move_item(bag.slots, 20, tab, 3), bag.move_item(tab, 3, tab, 3)], [false, false])
+
+	var hammer := Inventory.new()
+	var chest: Array = hammer.stash[0]
+	hammer.unsocket_rune(0, 0)
+	chest[1] = Bracer.new()
+	chest[2] = RuneLibrary.find(&"nifl")
+	_check("his only skill can't be stashed", [hammer.move_item(hammer.slots, 0, chest), hammer.move_item(chest, 1, hammer.slots, 0), hammer.find_rune(&"mjolnir") == hammer.slots[0]], [false, false, true])
+	_check("but it can be swapped for another", [hammer.move_item(chest, 2, hammer.slots, 0), (hammer.slots[0] as Rune).id, (chest[2] as Rune).id], [true, &"nifl", &"mjolnir"])
+
+	bag.gold = Inventory.TAB_COSTS[0] - 1
+	_check("a tab must be paid for", [bag.buy_tab(), bag.stash.size()], [false, 1])
+	bag.add_gold(11)
+	_check("gold buys one", [bag.buy_tab(), bag.gold, bag.stash.size(), bag.stash[1].size()], [true, 10, 2, Inventory.SLOTS])
+	bag.gold = 1000000
+	while bag.buy_tab():
+		pass
+	_check("until he has them all", [bag.stash.size(), bag.tab_cost()], [Inventory.TAB_COSTS.size() + 1, 0])
+
+	armor.locked = true
+	var path := "user://stash_save_%d.json" % OS.get_process_id()
+	SaveFile.write(path, bag, 2)
+	var again := Inventory.new()
+	_check("the stash is saved", [SaveFile.read(path, again)["result"], again.gold, again.stash.map(func(one: Array) -> Array: return one.map(SaveFile._pack_item))],
+		[SaveFile.Result.LOADED, bag.gold, bag.stash.map(func(one: Array) -> Array: return one.map(SaveFile._pack_item))])
+	_check("with its locks", [(again.stash[0][0] as Gear).locked, (again.stash[0][3] as Gear).locked], [true, false])
+	var good: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var refused := 0
+	for harm: Array in [["gold", -5], ["gold", "much"], ["stash", []], ["stash", [[null]]], ["stash", null], ["gold", 1e300]]:
+		var bad := good.duplicate(true)
+		bad[harm[0]] = harm[1]
+		refused += int(not SaveFile._is_valid(bad))
+	for odd: Variant in [1, "x", [], null]:
+		for index: int in [0, 3]:
+			var bad := good.duplicate(true)
+			bad["stash"][0][index]["locked"] = odd
+			refused += int(not SaveFile._is_valid(bad))
+	_check("a damaged stash is refused", refused, 14)
+	# As the game wrote them before there were locks and a stash.
+	for version: int in [2, 3]:
+		var old := good.duplicate(true)
+		old["version"] = version
+		old["slots"] = old["stash"][0]
+		for item: Variant in old["slots"] + old["armor"] + [old["bracer"]]:
+			if item != null:
+				item.erase("locked")
+		for key: String in ["gold", "stash"] + (["armor"] if version == 2 else []):
+			old.erase(key)
+		var file := FileAccess.open(path, FileAccess.WRITE)
+		file.store_string(JSON.stringify(old))
+		file.close()
+		var upgraded := Inventory.new()
+		upgraded.gold = 7
+		_check("a version %d save keeps its gear" % version, [SaveFile.read(path, upgraded)["result"], upgraded.slots.count(null), upgraded.slots[3] is Bracer, (upgraded.slots[3] as Gear).locked, upgraded.gold, upgraded.stash.size()],
+			[SaveFile.Result.LOADED, 0, true, false, 0, 1])
+	DirAccess.remove_absolute(path)
+
+
+func _test_loot_pack() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9
+	var bag := Inventory.new()
+	for rarity: Gear.Rarity in [Gear.Rarity.MAGIC, Gear.Rarity.MYTHIC, Gear.Rarity.NORMAL, Gear.Rarity.RARE]:
+		bag.pick_up(Loot.of_bracer(BracerForge.roll(rarity, 1, rng)))
+		bag.pick_up(Loot.of_armor(ArmorForge.roll(rarity, 1, rng)))
+	bag.pick_up(Loot.of_rune(RuneLibrary.find(&"splinter")))
+	bag.pick_up(Loot.of_rune(RuneLibrary.find(&"nifl")))
+	bag.pick_up(Loot.of(Loot.Kind.EMBER))
+	_check("finds are new, orbs are not", bag.fresh.size(), 10)
+	var before := bag.slots.duplicate()
+	bag.sort(bag.slots)
+	_check("sorting keeps every item", [before.all(func(item: RefCounted) -> bool: return bag.slots.has(item)), bag.slots.count(null)], [true, before.count(null)])
+	_check("orbs, then skills, then supports", [bag.slots[0] is Orb, (bag.slots[1] as Rune).id, (bag.slots[2] as Rune).id], [true, &"nifl", &"splinter"])
+	_check("then bracers, the best first", bag.slots.slice(3, 7).map(func(item: RefCounted) -> int: return (item as Bracer).rarity), [3, 2, 1, 0])
+	_check("then armor", bag.slots.slice(7, 11).all(func(item: RefCounted) -> bool: return item is Armor), true)
+	var kept := bag.slots[5] as Gear
+	bag.toggle_lock(kept)
+	_check("locked gear can't be broken down", [bag.salvage(5), bag.scrap_slots(Gear.Rarity.MYTHIC).has(5)], [false, false])
+	bag.salvage_all(Gear.Rarity.RARE)
+	_check("not even in bulk", [bag.slots[5] == kept, bag.slots.filter(func(item: RefCounted) -> bool: return item is Gear).size()], [true, 3])
+	bag.toggle_lock(kept)
+	_check("unlocked it can", bag.salvage(5), true)
+	var embers := bag.find_orb(Orb.Kind.EMBER).count
+	_check("gear from the ground breaks down", [bag.break_found(BracerForge.roll(Gear.Rarity.MAGIC, 1, rng)), bag.find_orb(Orb.Kind.EMBER).count], [true, embers + 1])
+	var full := Inventory.new()
+	full.slots.fill(Bracer.new())
+	_check("but not without room", full.break_found(BracerForge.roll(Gear.Rarity.MAGIC, 1, rng)), false)
+	var gold := {}
+	for depth: int in [1, 10]:
+		for i: int in 300:
+			for loot: Loot in Loot.roll(Loot.Source.BOSS, depth, 0.0, [], rng):
+				gold[depth] = gold.get(depth, 0) + loot.amount
+	_check("deeper bosses have more gold", gold[10] > gold[1] * 1.8, true)
+

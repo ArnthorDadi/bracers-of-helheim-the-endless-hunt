@@ -2,6 +2,8 @@ class_name Main
 extends Node
 ## The loop: choose a map at home, clear it, bring the loot home, go one map deeper.
 
+const GOLD_SAVE_TIME := 3.0
+
 ## Set before the scene enters the tree. Empty turns saving off, as scripted playtests need.
 var save_path := "user://save.json"
 
@@ -12,7 +14,8 @@ var save_path := "user://save.json"
 @onready var pause_menu: PauseMenu = $Interface/PauseMenu
 @onready var _travel_view: TravelView = $Interface/TravelView
 @onready var _views: Dictionary[Station.Kind, StationView] = {
-	Station.Kind.MAPS: MapTableView.new(), Station.Kind.FORGE: ForgeView.new(), Station.Kind.RUNES: RuneStoneView.new()}
+	Station.Kind.MAPS: MapTableView.new(), Station.Kind.FORGE: ForgeView.new(), Station.Kind.RUNES: RuneStoneView.new(),
+	Station.Kind.STASH: StashView.new()}
 @onready var stats_view := StatsView.new()
 @onready var minimap: Minimap = $Interface/Minimap
 @onready var menu_tabs := MenuTabs.new()
@@ -21,6 +24,8 @@ var save_path := "user://save.json"
 ## What the map table offers on this visit, and what he chose.
 var _offers: Array[MapOffer] = []
 var _chosen: MapOffer
+## Seconds since he took gold that is not saved yet, or -1. Coins come too fast to save each.
+var _gold_age := -1.0
 
 
 func _ready() -> void:
@@ -55,9 +60,22 @@ func _ready() -> void:
 	if save_path != "":
 		loaded = SaveFile.read(save_path, player.inventory)
 		player.inventory.changed.connect(_save)
+		player.inventory.gold_changed.connect(func() -> void: _gold_age = maxf(_gold_age, 0.0))
 	go_home(loaded["depth"])
 	if loaded["result"] == SaveFile.Result.BROKEN:
 		hud.show_message("Save could not be read. It was set aside and a new game started.", Color(1.0, 0.5, 0.4))
+
+
+func _process(delta: float) -> void:
+	if _gold_age >= 0.0:
+		_gold_age += delta
+		if _gold_age > GOLD_SAVE_TIME:
+			_save()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_node_ready():
+		_save()
 
 
 func _input(event: InputEvent) -> void:
@@ -262,5 +280,6 @@ func _next_depth() -> int:
 
 ## Runs on every inventory change and every new map, so quitting at any time is safe.
 func _save() -> void:
+	_gold_age = -1.0
 	if save_path != "" and not SaveFile.write(save_path, player.inventory, _next_depth()):
 		hud.show_message("Could not save the game!", Color(1.0, 0.5, 0.4))

@@ -1,11 +1,11 @@
 class_name ItemTile
 extends Control
-## One place for an item: a socket, a slot for worn gear, or a slot in the bag.
+## One place for an item: a socket, a slot for worn gear, or a slot in the bag or stash.
 
 signal clicked(tile: ItemTile, button: MouseButton, shift: bool)
 signal item_dropped(from: ItemTile, to: ItemTile)
 
-enum Place { SOCKET, WORN, ARMOR, BAG }
+enum Place { SOCKET, WORN, ARMOR, BAG, STASH }
 
 const BETTER := Color(0.55, 0.94, 0.55)
 const WORSE := Color(1.0, 0.54, 0.45)
@@ -43,6 +43,12 @@ var change := 0:
 var orb: Orb:
 	set(value):
 		orb = value
+		queue_redraw()
+
+## Found since he last looked.
+var is_new := false:
+	set(value):
+		is_new = value
 		queue_redraw()
 
 var _settling: Tween
@@ -97,18 +103,26 @@ func _ready() -> void:
 	mouse_exited.connect(queue_redraw)
 
 
+## Lets the keyboard reach it, for screens that are not only for the mouse.
+func take_focus() -> void:
+	focus_mode = Control.FOCUS_ALL
+	mouse_entered.connect(grab_focus)
+	focus_entered.connect(queue_redraw)
+	focus_exited.connect(queue_redraw)
+
+
 func _draw() -> void:
 	var rect := Rect2(Vector2.ZERO, size)
 	if closed:
 		_draw_cover(rect)
 		return
-	var boxed := place == Place.BAG or place == Place.ARMOR
+	var boxed := place == Place.BAG or place == Place.ARMOR or place == Place.STASH
 	if boxed:
 		draw_rect(rect, Color(0.09, 0.11, 0.15))
 		draw_rect(rect, (item as Gear).color().darkened(0.25) if item is Gear else Color(0.2, 0.25, 0.32), false, 2.0)
 	var picture := Rect2((size.x - PICTURE) / 2.0, 7.0, PICTURE, PICTURE) if boxed else rect
 	if item is Rune:
-		ItemArt.draw_rune(self, picture.grow(-6.0) if place == Place.BAG else picture, item as Rune)
+		ItemArt.draw_rune(self, picture.grow(-6.0) if boxed else picture, item as Rune)
 	elif item is Bracer:
 		ItemArt.draw_bracer(self, picture, item as Bracer)
 	elif item is Armor:
@@ -129,6 +143,19 @@ func _draw() -> void:
 			draw_rect(rect, Color(0.02, 0.03, 0.05, 0.65))
 	if is_visible_in_tree() and rect.has_point(get_local_mouse_position()):
 		draw_rect(rect, Color(1, 1, 1, 0.12))
+	if item is Gear and (item as Gear).locked:
+		_draw_lock(Vector2(size.x - 15.0, 14.0))
+	if is_new:
+		draw_circle(Vector2(11, 11), 6.0, Color(0.02, 0.03, 0.05))
+		draw_circle(Vector2(11, 11), 4.5, StationView.GOLD)
+	if has_focus():
+		draw_rect(rect.grow(2.0), Color.WHITE, false, 2.0)
+
+
+func _draw_lock(at: Vector2) -> void:
+	draw_rect(Rect2(at - Vector2(9, 10), Vector2(18, 20)), Color(0.02, 0.03, 0.05, 0.85))
+	draw_arc(at - Vector2(0, 2), 4.0, PI, TAU, 10, Color.WHITE, 2.0)
+	draw_rect(Rect2(at + Vector2(-6, -2), Vector2(12, 9)), StationView.GOLD)
 
 
 ## A word or two along the bottom.
@@ -163,6 +190,10 @@ func _draw_cover(rect: Rect2) -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if focus_mode == Control.FOCUS_ALL and event.is_action_pressed(&"ui_accept"):
+		clicked.emit(self, MOUSE_BUTTON_LEFT, false)
+		accept_event()
+		return
 	var button := event as InputEventMouseButton
 	if button == null:
 		return

@@ -10,7 +10,8 @@ const RARITIES: Array[String] = ["Normal", "Magic", "Rare", "Mythic"]
 const NEEDS := {&"projectile": "a skill that throws", &"area": "a skill that hits an area"}
 
 
-static func rune(p_rune: Rune, socket: int, p_bracer: Bracer) -> String:
+## `hint` says what the mouse and keys do with it, when that is not the usual.
+static func rune(p_rune: Rune, socket: int, p_bracer: Bracer, hint := "") -> String:
 	var lines: PackedStringArray = [
 		quiet("%s, level %d" % ["Skill" if p_rune.is_skill() else "Support for linked skills", p_rune.level]),
 		p_rune.description, ""]
@@ -18,8 +19,9 @@ static func rune(p_rune: Rune, socket: int, p_bracer: Bracer) -> String:
 		lines.append_array(skill(p_rune, socket, p_bracer))
 	else:
 		lines.append_array(_support(p_rune, socket, p_bracer))
-	var hint := "Click to take it out"
-	if socket < 0:
+	if hint == "" and socket >= 0:
+		hint = "Click to take it out"
+	elif hint == "":
 		hint = "Click or drag to put it in" if p_bracer.first_empty() >= 0 else "Drag onto a socket to swap it in"
 	lines.append(quiet("\n" + hint))
 	return "\n".join(lines)
@@ -37,7 +39,7 @@ static func link(p_link: Vector2i, p_bracer: Bracer) -> String:
 
 
 ## `next` is the bracer as it would be with the player's runes in it.
-static func bracer(next: Bracer, worn: Bracer, lost: int) -> String:
+static func bracer(next: Bracer, worn: Bracer, lost: int, hint: String) -> String:
 	var lines := _bonuses(next)
 	lines.append("")
 	lines.append(change("Attack power", roundi(worn.power()), roundi(next.power())))
@@ -46,7 +48,7 @@ static func bracer(next: Bracer, worn: Bracer, lost: int) -> String:
 	lines.append(quiet("\nYou wear: %s" % worn.title))
 	for mod: StatMod in worn.mods:
 		lines.append(quiet(mod.describe()))
-	lines.append(quiet("\nClick to wear it\nShift + right click to break it down"))
+	lines.append(quiet("\n" + hint))
 	return "\n".join(lines)
 
 
@@ -57,7 +59,7 @@ static func worn_bracer(worn: Bracer) -> String:
 
 
 ## `worn` is what he wears in the same place, or null.
-static func armor(piece: Armor, worn: Armor) -> String:
+static func armor(piece: Armor, worn: Armor, hint: String) -> String:
 	var lines := _armor_bonuses(piece)
 	if worn == null:
 		lines.append(quiet("\nYou wear nothing there"))
@@ -65,7 +67,7 @@ static func armor(piece: Armor, worn: Armor) -> String:
 		lines.append(quiet("\nYou wear: %s" % worn.title))
 		for mod: StatMod in worn.mods:
 			lines.append(quiet(mod.describe()))
-	lines.append(quiet("\nClick to wear it\nShift + right click to break it down"))
+	lines.append(quiet("\n" + hint))
 	return "\n".join(lines)
 
 
@@ -75,9 +77,9 @@ static func worn_armor(piece: Armor) -> String:
 	return "\n".join(lines)
 
 
-static func orb(p_orb: Orb) -> String:
+static func orb(p_orb: Orb, hint := "Right click or Esc puts it back") -> String:
 	return "\n".join([quiet("You have %d" % p_orb.count), Orb.TEXTS[p_orb.kind], "",
-		"Right click, then left click a bracer%s." % (" or armor" if p_orb.kind == Orb.Kind.EMBER else ""), "Hold Shift to use several.", quiet("\nRight click or Esc puts it back")])
+		"Right click, then left click a bracer%s." % (" or armor" if p_orb.kind == Orb.Kind.EMBER else ""), "Hold Shift to use several.", quiet("\n" + hint)])
 
 
 ## What the orb on the mouse would do to a bracer or armor.
@@ -140,6 +142,14 @@ static func _armor_bonuses(piece: Armor) -> PackedStringArray:
 	for mod: StatMod in piece.mods:
 		lines.append(mod.describe())
 	return lines
+
+
+static func lock_hint(gear: Gear) -> String:
+	return "Locked against breaking down\nF: unlock it" if gear.locked else "F: lock it against breaking down"
+
+
+static func wear_hint(gear: Gear) -> String:
+	return "Click to wear it\n%s%s" % ["" if gear.locked else "Shift + right click to break it down\n", lock_hint(gear)]
 
 
 static func quiet(text: String) -> String:

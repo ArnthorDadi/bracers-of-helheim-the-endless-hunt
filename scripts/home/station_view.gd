@@ -45,6 +45,14 @@ func _draw() -> void:
 
 ## A box that lights up under the mouse or the keys.
 static func style_card(button: Button, color: Color) -> void:
+	color_card(button, color)
+	# One highlight for mouse and keys.
+	button.mouse_entered.connect(button.grab_focus)
+	button.focus_entered.connect(func() -> void: Sound.play(&"ui_move"))
+
+
+## Only the colors, so it can be called again.
+static func color_card(button: Button, color: Color) -> void:
 	for state: String in ["normal", "hover", "focus", "pressed", "disabled"]:
 		var box := StyleBoxFlat.new()
 		var lit := state in ["hover", "focus", "pressed"]
@@ -52,6 +60,3 @@ static func style_card(button: Button, color: Color) -> void:
 		box.border_color = color if lit else color.darkened(0.5)
 		box.set_border_width_all(3)
 		button.add_theme_stylebox_override(state, box)
-	# One highlight for mouse and keys.
-	button.mouse_entered.connect(button.grab_focus)
-	button.focus_entered.connect(func() -> void: Sound.play(&"ui_move"))

@@ -7,7 +7,10 @@ enum Result { LOADED, MISSING, BROKEN }
 
 ## 1 had separate lists for runes and bracers, orbs as plain numbers, and four sockets.
 ## 2 had no armor.
-const VERSION := 3
+## 3 had no gold and no stash.
+const VERSION := 4
+## More than anyone can earn, and still safe to add to.
+const MAX_GOLD := 1000000000
 
 
 ## Returns false when the file could not be written.
@@ -18,6 +21,8 @@ static func write(path: String, inventory: Inventory, depth: int) -> bool:
 		"bracer": _pack_bracer(inventory.bracer),
 		"armor": inventory.armor.map(_pack_item),
 		"slots": inventory.slots.map(_pack_item),
+		"gold": inventory.gold,
+		"stash": inventory.stash.map(func(tab: Array) -> Array: return tab.map(_pack_item)),
 	}
 	# Written beside the old save and then swapped in, so a crash can't leave half a file.
 	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
@@ -41,6 +46,12 @@ static func read(path: String, inventory: Inventory) -> Dictionary:
 		inventory.armor[i] = _unpack_item(data["armor"][i])
 	for i: int in Inventory.SLOTS:
 		inventory.slots[i] = _unpack_item(data["slots"][i])
+	inventory.gold = int(data["gold"])
+	inventory.stash.clear()
+	for tab: Array in data["stash"]:
+		inventory.stash.append(Inventory.empty_tab())
+		for i: int in Inventory.SLOTS:
+			inventory.stash[-1][i] = _unpack_item(tab[i])
 	inventory.changed.emit()
 	return {"result": Result.LOADED, "depth": maxi(1, int(data["depth"]))}
 
@@ -63,6 +74,10 @@ static func _parse(path: String) -> Dictionary:
 		data = _upgrade(data)
 	if _in_range(data.get("version"), 2, 2):
 		data["armor"] = [null, null, null]
+		data["version"] = 3
+	if _in_range(data.get("version"), 3, 3):
+		data["gold"] = 0
+		data["stash"] = [Inventory.empty_tab()]
 		data["version"] = VERSION
 	return data if _is_valid(data) else {}
 
@@ -90,7 +105,7 @@ static func _pack_item(item: RefCounted) -> Variant:
 		return {"orb": (item as Orb).kind, "count": (item as Orb).count}
 	if item is Armor:
 		var armor := item as Armor
-		return {"slot": armor.slot, "title": armor.title, "rarity": armor.rarity, "mods": armor.mods.map(_pack_mod)}
+		return {"slot": armor.slot, "title": armor.title, "rarity": armor.rarity, "mods": armor.mods.map(_pack_mod), "locked": armor.locked}
 	return _pack_bracer(item as Bracer) if item is Bracer else _pack_rune(item as Rune)
 
 
@@ -105,6 +120,7 @@ static func _unpack_item(data: Variant) -> RefCounted:
 		armor.title = data["title"]
 		armor.rarity = int(data["rarity"]) as Gear.Rarity
 		armor.mods.assign(data["mods"].map(_unpack_mod))
+		armor.locked = data.get("locked", false)
 		return armor
 	return _unpack_bracer(data) if data.has("sockets") else _unpack_rune(data)
 
@@ -140,6 +156,7 @@ static func _pack_bracer(bracer: Bracer) -> Variant:
 		"socket_count": bracer.socket_count,
 		"links": bracer.links.map(func(link: Vector2i) -> Array: return [link.x, link.y]),
 		"mods": bracer.mods.map(_pack_mod),
+		"locked": bracer.locked,
 		"sockets": bracer.sockets.map(_pack_rune),
 	}
 
@@ -155,6 +172,7 @@ static func _unpack_bracer(data: Variant) -> Bracer:
 	for link: Array in data["links"]:
 		bracer.links.append(Vector2i(int(link[0]), int(link[1])))
 	bracer.mods.assign(data["mods"].map(_unpack_mod))
+	bracer.locked = data.get("locked", false)
 	for i: int in Bracer.MAX_SOCKETS:
 		bracer.sockets[i] = _unpack_rune(data["sockets"][i])
 	return bracer
@@ -163,7 +181,13 @@ static func _unpack_bracer(data: Variant) -> Bracer:
 static func _is_valid(data: Dictionary) -> bool:
 	return _in_range(data.get("version"), VERSION, VERSION) and _is_number(data.get("depth")) and data.get("bracer") != null and _is_bracer(data["bracer"]) \
 		and _is_list(data.get("armor"), Armor.Slot.size(), _is_armor) and range(Armor.Slot.size()).all(func(i: int) -> bool: return data["armor"][i] == null or int(data["armor"][i]["slot"]) == i) \
-		and _is_list(data.get("slots"), Inventory.SLOTS, _is_item)
+		and _is_list(data.get("slots"), Inventory.SLOTS, _is_item) \
+		and _in_range(data.get("gold"), 0, MAX_GOLD) and _is_list(data.get("stash"), -1, _is_tab) \
+		and _in_range(data["stash"].size(), 1, Inventory.TAB_COSTS.size() + 1)
+
+
+static func _is_tab(data: Variant) -> bool:
+	return _is_list(data, Inventory.SLOTS, _is_item)
 
 
 static func _is_item(data: Variant) -> bool:
@@ -176,7 +200,7 @@ static func _is_item(data: Variant) -> bool:
 
 static func _is_armor(data: Variant) -> bool:
 	return data == null or (data is Dictionary and not data.has("orb") and _in_range(data.get("slot"), 0, Armor.Slot.size() - 1) and data.get("title") is String \
-		and _in_range(data.get("rarity"), 0, Gear.Rarity.size() - 1) and _is_list(data.get("mods"), -1, _is_mod))
+		and _in_range(data.get("rarity"), 0, Gear.Rarity.size() - 1) and _is_list(data.get("mods"), -1, _is_mod) and data.get("locked", false) is bool)
 
 
 static func _is_rune(data: Variant) -> bool:
@@ -188,7 +212,7 @@ static func _is_bracer(data: Variant) -> bool:
 		return true
 	return data is Dictionary and data.get("title") is String \
 		and _in_range(data.get("rarity"), 0, Bracer.Rarity.size() - 1) \
-		and _in_range(data.get("socket_count"), 1, Bracer.MAX_SOCKETS) \
+		and _in_range(data.get("socket_count"), 1, Bracer.MAX_SOCKETS) and data.get("locked", false) is bool \
 		and _is_list(data.get("links"), -1, _is_link) and _is_list(data.get("mods"), -1, _is_mod) \
 		and _is_list(data.get("sockets"), Bracer.MAX_SOCKETS, _is_rune)
 

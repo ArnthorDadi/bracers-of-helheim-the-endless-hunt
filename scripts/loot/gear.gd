@@ -9,6 +9,8 @@ const COLORS: Array[Color] = [Color("c8ccd4"), Color("7d9bff"), Color("ffe066"),
 var title := ""
 var rarity := Rarity.NORMAL
 var mods: Array[StatMod] = []
+## Never broken down while this is on.
+var locked := false
 
 
 func color() -> Color:
