@@ -177,6 +177,7 @@ func _cast(index: int) -> void:
 	var toward := Iso.to_screen(direction).normalized()
 	_body.swing(spec.rune.shape, toward)
 	Sound.play(CAST_SOUNDS[spec.rune.shape])
+	level.add_effect(RuneMark.create(ground, spec.rune))
 	match spec.rune.shape:
 		Rune.Shape.PROJECTILE:
 			# Sorted behind him when he throws away from the viewer.
