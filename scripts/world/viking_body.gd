@@ -102,7 +102,8 @@ func animate(delta: float, move: Vector2, facing: Vector2) -> void:
 	if absf(facing.x) > 0.01:
 		_side = signf(facing.x)
 	_turn = lerpf(_turn, _side, 1.0 - exp(-16.0 * delta))
-	_walk = _walk + delta if moving else 0.0
+	# Longer strides when `move` is more than a walk.
+	_walk = _walk + delta * maxf(1.0, move.length()) if moving else 0.0
 	_bump = maxf(0.0, _bump - delta * 6.0)
 	var pulse := 1.0 + sin(_time * 3.0) * 0.025 + _bump * 0.12
 	scale = Vector2(_base_scale.x * _turn * (pulse - _stretch * 0.7), _base_scale.y * (pulse + _stretch))

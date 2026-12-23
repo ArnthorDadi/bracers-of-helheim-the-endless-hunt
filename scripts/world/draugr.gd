@@ -8,12 +8,20 @@ const RADIUS := 16.0
 const REACH := 44.0
 ## Name, colour, size, health, speed and damage multipliers.
 const ELITES: Array[Array] = [
-	["Swift", Color(1.0, 0.95, 0.4), 1.25, 3.0, 1.45, 1.2],
-	["Hulking", Color(1.0, 0.5, 0.45), 1.7, 6.0, 0.85, 2.0],
-	["Ancient", Color(0.7, 0.6, 1.0), 1.4, 4.5, 1.1, 1.5],
+	["Swift", Color(1.0, 0.95, 0.4), 1.25, 4.8, 1.4, 1.9],
+	["Hulking", Color(1.0, 0.5, 0.45), 1.7, 9.7, 0.85, 3.2],
+	["Ancient", Color(0.7, 0.6, 1.0), 1.4, 7.3, 1.1, 2.4],
 ]
 const WINDUP := 0.35
 const RECOVER := 0.7
+## Seconds to climb out of a grave.
+const RISE_TIME := 0.35
+## How fast a call reaches the others, in ground units a second.
+const CALL_SPEED := 650.0
+## They spread out from this far away, so they come from all sides.
+const FAN_RANGE := 380.0
+## Seconds between looks for a clear way to the player. Looking is slow, and a swarm looks a lot.
+const LOOK_TIME := 0.15
 ## Looks only: the lunge ends as the strike lands, so a hit-stop freezes it at its longest.
 const LUNGE_TIME := 0.07
 const LUNGE_BACK := 0.35
@@ -44,8 +52,20 @@ var loot_source := Loot.Source.DRAUGR
 var elite_name := ""
 var elite_color := Color.WHITE
 var ailments := Ailments.new()
+## Everyone who comes when one of them is woken, including itself. Shared by them all, and
+## empty once the call has gone out.
+var pack: Array[Draugr] = []
 
 var _asleep := true
+## Seconds until a call reaches it. Below 0 nobody called.
+var _called := -1.0
+var _rising := 0.0
+## Which side it comes from, from -1 to 1.
+var _fan := 0.0
+var _sees_player := false
+var _look_left := 0.0
+## Half of a swarm makes room in one frame, the other half in the next.
+var _odd := false
 var _state := State.CHASE
 var _timer := 0.0
 var _speed := 0.0
@@ -68,10 +88,11 @@ func setup(p_level: Level, at: Vector2) -> void:
 	level = p_level
 	ground = at
 	position = Iso.to_screen(at)
-	max_health = 42.0 * pow(1.27, level.depth - 1)
+	max_health = 26.0 * pow(1.27, level.depth - 1)
 	health = max_health
-	damage = 8.0 * pow(1.12, level.depth - 1)
-	_speed = randf_range(135.0, 185.0)
+	damage = 5.0 * pow(1.12, level.depth - 1)
+	_speed = randf_range(150.0, 205.0)
+	_fan = randf_range(-1.0, 1.0)
 	_walk = randf() * TAU
 
 
@@ -96,6 +117,9 @@ func make_elite(index: int) -> void:
 
 func _ready() -> void:
 	_full_scale = _body.scale
+	_odd = get_index() % 2 == 1
+	# Sleepers cost nothing until they are called.
+	set_process(not _asleep)
 
 
 ## As in "slain by".
@@ -107,13 +131,44 @@ func spoken_name() -> String:
 
 func wake() -> void:
 	_asleep = false
+	set_process(true)
+
+
+## Another draugr howled, `distance` away.
+func call_over(distance: float) -> void:
+	_called = distance / CALL_SPEED + randf() * 0.2
+	set_process(true)
+
+
+## Climbs out of the ground first.
+func rise() -> void:
+	_rising = RISE_TIME
+	_body.scale.y = 0.0
+
+
+## Pushed by the player. It does no damage.
+func shove(push: Vector2) -> void:
+	level.wake(self)
+	_knockback += push * knockback_taken
+	_recoil = maxf(_recoil, 0.8 * recoil_taken)
+	if push.x != 0.0:
+		_recoil_side = signf(push.x)
 
 
 func _process(delta: float) -> void:
 	_tick_burn(delta)
-	if health <= 0.0 or _asleep:
+	if health <= 0.0:
 		return
-	_think(delta * ailments.speed_factor())
+	if _asleep:
+		if _called >= 0.0:
+			_called -= delta
+			if _called < 0.0:
+				level.wake(self)
+		return
+	if _rising > 0.0:
+		_rising -= delta
+	else:
+		_think(delta * ailments.speed_factor())
 	ground += _knockback * delta
 	_knockback *= exp(-9.0 * delta)
 	_separate()
@@ -208,20 +263,28 @@ func _show_swipe(color: Color) -> void:
 func _walk_to_player(delta: float) -> void:
 	var target := level.player.ground
 	var direction := ground.direction_to(target)
-	if not level.map.has_line(ground, target):
+	_look_left -= delta
+	if _look_left <= 0.0:
+		_look_left = LOOK_TIME * randf_range(0.8, 1.2)
+		_sees_player = level.map.has_line(ground, target)
+	if not _sees_player:
 		direction = level.map.follow(level.player_field, ground)
+	else:
+		direction = direction.rotated(_fan * smoothstep(REACH * 2.0, FAN_RANGE, ground.distance_to(target)))
 	ground += direction * _speed * delta
 	_walk += delta * 13.0
 
 
 func _separate() -> void:
+	if (Engine.get_process_frames() % 2 == 1) != _odd:
+		return
 	for other: Draugr in level.awake:
 		if other == self:
 			continue
 		var gap := ground - other.ground
 		var distance := gap.length()
 		if distance > 0.0 and distance < radius + other.radius:
-			ground += gap / distance * (radius + other.radius - distance) * 0.25
+			ground += gap / distance * (radius + other.radius - distance) * 0.5
 
 
 func _tick_burn(delta: float) -> void:
@@ -274,6 +337,8 @@ func _animate() -> void:
 	var facing := 1.0 if level.player.ground.x >= ground.x else -1.0
 	_body.scale = _full_scale * Vector2(facing * (1.0 + 0.22 * _recoil), 1.0 - 0.2 * _recoil)
 	_stretch_body(0.14 * thrust)
+	if _rising > 0.0:
+		_body.scale.y *= 1.0 - _rising / RISE_TIME
 	var tint := Color(0.55, 0.85, 1.25) if ailments.is_chilled() else elite_color
 	tint = tint.lerp(tint * ANGER, maxf(0.0, -thrust))
 	_body.modulate = tint.lerp(Color(4, 4, 4), _flash)

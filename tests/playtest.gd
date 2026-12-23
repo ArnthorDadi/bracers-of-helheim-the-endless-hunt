@@ -59,6 +59,8 @@ func _run() -> void:
 		await _check_fall()
 		await _check_skill_bar()
 		await _check_packs()
+		await _check_swarm()
+		await _check_dodge()
 		await _check_torches()
 	if _part == "save":
 		await _check_save()
@@ -83,7 +85,7 @@ func _open(save_path: String = "") -> void:
 
 func _close() -> void:
 	paused = false
-	for action: StringName in [&"move_left", &"move_right", &"move_up", &"move_down", &"skill_1"]:
+	for action: StringName in [&"move_left", &"move_right", &"move_up", &"move_down", &"skill_1", &"dodge"]:
 		Input.action_release(action)
 	_main.queue_free()
 	await process_frame
@@ -245,6 +247,11 @@ func _fight_from(enemy: Draugr, still: bool) -> void:
 						move = gap.normalized() + away.orthogonal() * 0.2
 	_walk(move)
 	Input.action_press(&"skill_1")
+	var close := _main.level.awake.filter(func(other: Draugr) -> bool: return other.ground.distance_to(player.ground) < 85.0).size()
+	if not still and close >= 4 and player.dodges >= 1.0 and not Input.is_action_pressed(&"dodge"):
+		Input.action_press(&"dodge")
+	else:
+		Input.action_release(&"dodge")
 
 
 func _walk(move: Vector2) -> void:
@@ -511,7 +518,10 @@ func _hits_on_row(runes: Array[StringName], way: Vector2, gap: float, twice := f
 		var target := level.spawn(Level.DRAUGR, player.ground + way * gap * (i + 1))
 		target.max_health = 100000.0
 		target.health = target.max_health
-		target.set_process(false)
+		# They stand still and do no harm.
+		target._speed = 0.0
+		target.knockback_taken = 0.0
+		target.damage = 0.0
 		row.append(target)
 	player.health = 50.0
 	player.aim = player.ground + way * gap
@@ -696,17 +706,191 @@ func _check_packs() -> void:
 	var in_arena := 0
 	var nearest := INF
 	var fewest := 1000
+	var hidden := 1000
 	# Draugr stood in the arena of the first three, and one woke at once in the next two.
 	for map_seed: int in [5, 45, 144, 226, 1342] + range(1, 25):
 		_main.start_map(1, map_seed)
 		fewest = mini(fewest, level.enemies.size())
+		hidden = mini(hidden, level.ambushes.size())
 		for enemy: Draugr in level.enemies:
 			if enemy != level.boss:
 				in_arena += int(level.map.in_arena(DungeonMap.to_cell(enemy.ground)))
 				nearest = minf(nearest, enemy.ground.distance_to(_main.player.ground))
 	_expect("the boss is alone in his arena", in_arena == 0)
 	_expect("the start is safe, nearest enemy at %d" % nearest, nearest > Level.WAKE_RANGE + 150.0)
-	_expect("every map has a crowd: %d or more" % fewest, fewest > 60)
+	_expect("every map has a crowd: %d or more" % fewest, fewest > 120)
+	_expect("every map has ambushes: %d or more" % hidden, hidden >= 6)
+	await _close()
+
+
+## One draugr sees him and the whole pack comes. Others climb out of the ground.
+func _check_swarm() -> void:
+	await _open()
+	_main.start_map(1, 11)
+	var level := _main.level
+	var player := _main.player
+	# The nearest pack.
+	var nearest := level.enemies[1]
+	for enemy: Draugr in level.enemies:
+		if enemy != level.boss and enemy.ground.distance_to(player.ground) < nearest.ground.distance_to(player.ground):
+			nearest = enemy
+	var pack: Array[Draugr] = nearest.pack.duplicate()
+	pack.erase(nearest)
+	pack.push_front(nearest)
+	_expect("packs are big: %d" % pack.size(), pack.size() >= Level.PACK_SIZE)
+	# Alone in sight, with the rest too far off to see him.
+	var scout := pack[0]
+	for i: int in range(1, pack.size()):
+		_expect_quiet(pack[i].ground.distance_to(player.ground) > Level.WAKE_RANGE, "the pack starts out of sight")
+	scout.ground = player.ground + Vector2(Level.WAKE_RANGE - 60.0, 0)
+	if not level.map.has_line(scout.ground, player.ground):
+		scout.ground = player.ground + Vector2(90, 0)
+	var far: Array = pack.slice(1).map(func(enemy: Draugr) -> float: return enemy.ground.distance_to(player.ground))
+	player.health = 1e6
+	for i: int in 20:
+		await process_frame
+	_expect("the one who sees him howls", level.awake.has(scout) and level.actors.get_children().any(func(node: Node) -> bool: return node is Howl))
+	_expect("the call takes time to reach the others", level.awake.size() < pack.size())
+	for i: int in 280:
+		await process_frame
+	_expect("then the whole pack is awake", pack.all(func(enemy: Draugr) -> bool: return level.awake.has(enemy)))
+	_expect("and only that pack", level.awake.size() == pack.size())
+	var closer := 0
+	for i: int in range(1, pack.size()):
+		closer += int(pack[i].ground.distance_to(player.ground) < far[i - 1] - 60.0)
+	_expect("and all of them come: %d of %d" % [closer, pack.size() - 1], closer == pack.size() - 1)
+
+	_main.start_map(1, 11)
+	for enemy: Draugr in level.enemies.duplicate():
+		enemy.ground = Vector2(-9999, -9999)
+	var before := level.enemies.size()
+	level.ambushes.assign([player.ground + Vector2(40, 0)])
+	for i: int in 20:
+		await process_frame
+	var graves := level.actors.get_children().filter(func(node: Node) -> bool: return node is Grave)
+	_expect("graves open around him: %d" % graves.size(), graves.size() >= 5 and level.ambushes.is_empty())
+	_expect("never right under him", graves.all(func(grave: Grave) -> bool: return grave._ground.distance_to(player.ground) > 100.0))
+	_expect("nobody is there without a warning", level.enemies.size() == before)
+	for i: int in 110:
+		await process_frame
+	_expect("each lets out one draugr, awake", level.enemies.size() == before + graves.size() and level.awake.size() == graves.size())
+	# A new map must not get the old one's dead.
+	level.ambushes.assign([player.ground])
+	for i: int in 15:
+		await process_frame
+	_main.start_map(1, 12)
+	before = level.enemies.size()
+	for i: int in 120:
+		await process_frame
+	_expect("graves stay on their own map", level.enemies.size() == before)
+	await _close()
+
+
+func _expect_quiet(passed: bool, what: String) -> void:
+	if not passed:
+		_expect(what, false)
+
+
+## The dodge is quick, safe and limited, and a long run becomes a sprint.
+func _check_dodge() -> void:
+	await _open()
+	_main.start_map(1, 11)
+	var level := _main.level
+	var player := _main.player
+	for enemy: Draugr in level.enemies.duplicate():
+		enemy.ground = Vector2(-9999, -9999)
+	for i: int in 40:
+		await process_frame
+	var way := Vector2.ZERO
+	for i: int in 16:
+		var ray := Vector2.from_angle(TAU * i / 16.0)
+		if way == Vector2.ZERO and level.map.has_line(player.ground, player.ground + ray * 700.0):
+			way = ray
+	player.aim = player.ground + way * 300.0
+	level.raise_draugr(player.ground + way * 90.0)
+	var target := level.awake[0]
+	target._speed = 0.0
+	var from := player.ground
+	var target_from := target.ground
+	Input.action_press(&"dodge")
+	await process_frame
+	await process_frame
+	_expect("a dodge starts at once, the way he looks", player.is_dodging() and way.dot(from.direction_to(player.ground)) > 0.99)
+	player.take_damage(50.0)
+	_expect("nothing hurts him in it", player.health == player.max_health())
+	_expect("it leaves an image behind", level.actors.get_children().any(func(node: Node) -> bool: return node is Ghost))
+	for i: int in 30:
+		await process_frame
+	var length := from.distance_to(player.ground)
+	_expect("it is long but not endless: %d" % length, length > 190.0 and length < 260.0 and not player.is_dodging())
+	_expect("enemies in the way are pushed aside, unhurt", target.ground.distance_to(target_from) > 30.0 and target.health == target.max_health)
+	Input.action_release(&"dodge")
+	await process_frame
+	Input.action_press(&"dodge")
+	await process_frame
+	await process_frame
+	_expect("he has a second one", player.is_dodging())
+	for i: int in 15:
+		await process_frame
+	Input.action_release(&"dodge")
+	await process_frame
+	Input.action_press(&"dodge")
+	await process_frame
+	await process_frame
+	_expect("but not a third", not player.is_dodging() and player.dodges < 1.0)
+	Input.action_release(&"dodge")
+	for i: int in ceili(Player.DODGE_RECHARGE * Player.DODGES * 60.0):
+		await process_frame
+	_expect("they come back", player.dodges == Player.DODGES)
+
+	player.place(from)
+	var speed := func() -> float: return player._velocity.length()
+	_walk(way)
+	await process_frame
+	await process_frame
+	var walking: float = speed.call()
+	for i: int in 55:
+		await process_frame
+	_expect("a long run becomes a sprint", speed.call() > walking * 1.3 and player.sprint() == 1.0)
+	player._cast(0)
+	await process_frame
+	await process_frame
+	_expect("an attack ends it", is_equal_approx(speed.call(), walking))
+	# Against walls all around, at a normal and at a very low frame rate.
+	var thrown := 0
+	var walls := 0
+	for time: float in [STEP, 0.1]:
+		for i: int in 32:
+			player.place(from)
+			player._dodge_way = Vector2.from_angle(TAU * i / 32.0)
+			for step: int in 150:
+				player._dodge_left = Player.DODGE_TIME
+				var before := player.ground
+				player._dodge(time)
+				var moved := player.ground - before
+				walls += int(moved.length() < 1.0)
+				# Slipping off a corner may push him back a pixel or two.
+				thrown += int(moved.length() > Player.DODGE_SPEED * time + 1.0 or moved.dot(player._dodge_way) < -3.0)
+				if moved.length() < 1.0:
+					break
+	_expect("dodges reach the walls: %d" % walls, walls > 20)
+	_expect("and are never thrown about by them: %d" % thrown, thrown == 0)
+	# Runs on against the last wall.
+	player._dodge_left = 0.0
+	player._run_time = 0.0
+	_walk(player._dodge_way)
+	for i: int in 70:
+		await process_frame
+	_expect("nobody sprints against a wall", player.sprint() < 0.1)
+	_walk(way)
+	player.place(from)
+	for i: int in 60:
+		await process_frame
+	_expect("the view looks ahead", player.camera._ahead.length() > 20.0)
+	player.take_damage(1e6)
+	for i: int in 200:
+		await process_frame
+	_expect("and comes back when he falls", player.camera._ahead.length() < 2.0)
 	await _close()
 
 
@@ -998,7 +1182,7 @@ func _check_viking_moves() -> void:
 	Input.action_release(&"move_left")
 	var stopped := player.ground
 	await wait.call(60)
-	_expect("he stops at once and settles", player.ground.distance_to(stopped) < 5.0 and absf(body._lean) < 0.005 and absf(body._stretch) < 0.005)
+	_expect("he slides a little and settles", player.ground.distance_to(stopped) > 5.0 and player.ground.distance_to(stopped) < 30.0 and absf(body._lean) < 0.005 and absf(body._stretch) < 0.005)
 	for shape: Rune.Shape in Player.CAST_SOUNDS:
 		body.swing(shape, Vector2.RIGHT)
 		var most := 0.0

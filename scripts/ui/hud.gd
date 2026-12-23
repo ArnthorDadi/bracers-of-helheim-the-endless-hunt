@@ -4,6 +4,8 @@ extends Control
 const MESSAGE_TIME := 3.5
 const MAX_MESSAGES := 6
 const BOSS_BAR_TIME := 0.9
+const DODGE_READY := Color(0.32, 0.81, 1.0)
+const DODGE_FILLING := Color(0.09, 0.25, 0.31)
 
 @export var player: Player
 @export var level: Level
@@ -66,8 +68,9 @@ func _draw() -> void:
 	# The summary after a fall has its own count, which no longer changes.
 	if not player.is_dead():
 		_text("Depth %d    Kills %d" % [level.depth, level.kills], Vector2(24, 36), 20)
-	_text("WASD move    mouse aim    Tab bracer and loot    Esc menu", Vector2(24, 62), 15, Color(1, 1, 1, 0.55))
+	_text("WASD move    Space dodge    mouse aim    Tab bracer and loot    Esc menu", Vector2(24, 62), 15, Color(1, 1, 1, 0.55))
 	_draw_health()
+	_draw_dodges()
 	_draw_skills()
 	if _boss_awake():
 		_draw_boss_bar()
@@ -89,6 +92,17 @@ func _boss_awake() -> bool:
 func _draw_health() -> void:
 	var bar := _health.draw(self, Rect2(24, size.y - 50, 280, 24), Color(0.72, 0.13, 0.16), Color(0.6, 0.65, 0.7))
 	_text("%d / %d" % [ceili(player.health), int(player.max_health())], bar.position + Vector2(10, 18), 16)
+
+
+## Slanted bars beside the health that fill as dodges come back.
+func _draw_dodges() -> void:
+	for i: int in Player.DODGES:
+		var filled := clampf(player.dodges - i, 0.0, 1.0)
+		var at := Vector2(318 + i * 34, size.y - 50)
+		for one: Array in [[1.0, Color(0, 0, 0, 0.7)], [filled, DODGE_READY if filled >= 1.0 else DODGE_FILLING]]:
+			var width: float = 26.0 * one[0]
+			if width > 0.1:
+				draw_colored_polygon([at + Vector2(8, 0), at + Vector2(8 + width, 0), at + Vector2(width, 24), at + Vector2(0, 24)], one[1])
 
 
 func _draw_skills() -> void:
