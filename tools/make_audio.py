@@ -316,6 +316,7 @@ EFFECTS = {
     "ui_press": lambda r: mixed((0, drum(r, 95, 0.2, 0.4), 0.7), (0, pluck(note(12), 0.35), 0.7)),
     "open": lambda r: mixed((0, whoosh(r, 0.2, 300, 1500), 0.6), (0.1, hiss(r, 0.1, 900, 3500, 50), 0.6)),
     "socket": lambda r: mixed((0, hiss(r, 0.05, 1500, 6000, 80), 1.0), (0.01, ring([1318, 2090, 3270], 0.4, 13), 0.5)),
+    "power_up": lambda r: mixed((0, sweep(260, 780, 0.5, 5) * np.sin(np.pi * seconds(0.5) / 0.5), 0.35), (0.08, arpeggio((12, 16, 19, 24), 0.055, 0.9, 1.8), 0.6)),
     "equip": lambda r: mixed((0, hiss(r, 0.1, 400, 2600, 40), 1.0), (0.06, ring([523, 1130, 1720, 2590], 0.6, 9), 0.5), (0, drum(r, 90, 0.25, 0.3), 0.6)),
     "salvage": lambda r: mixed(*[(i * 0.06, ring([r.uniform(700, 1900), r.uniform(2000, 4200)], 0.35, 16), 0.5) for i in range(4)], (0, hiss(r, 0.3, 500, 3000, 14), 0.7)),
     "reroll": lambda r: mixed(*[(at, ring([1046, 2410, 3890], 0.5, 12), 0.6) for at in (0, 0.16, 0.36)], (0.36, arpeggio((12, 17, 19), 0.05, 0.8), 0.6)),

@@ -241,7 +241,7 @@ func _walk(move: Vector2) -> void:
 func _power() -> int:
 	var sum := 0.0
 	for spec: SkillSpec in _main.player.skills:
-		sum += spec.hit_damage() * maxi(1, spec.projectiles) * (1.0 + 0.5 * spec.chains) / spec.cooldown
+		sum += spec.power()
 	return roundi(sum)
 
 
@@ -548,6 +548,9 @@ func _check_boss_moments() -> void:
 	_expect("the boss gets an entrance", card.is_shown() and camera.zoom.x > 1.05 and _main.hud._boss_filled > 0.2 and _main.hud._boss_filled < 1.0)
 	await wait.call(170)
 	_expect("the entrance ends", not card.is_shown() and camera.zoom.x < 1.005 and _main.hud._boss_filled == 1.0)
+	# Far apart, or the player picks loot up before it is counted.
+	player.place(level.map.room_center(level.map.start_room))
+	level.boss.ground = level.map.room_center(level.map.boss_room)
 	level.boss._begin_attack(false)
 	var killer := InFrame.new()
 	killer.act = func() -> void: level.boss.take_hit({&"physical": 1e9}, Vector2.RIGHT)
@@ -794,8 +797,15 @@ func _check_screen() -> void:
 	for rarity: Bracer.Rarity in [Bracer.Rarity.MYTHIC, Bracer.Rarity.RARE, Bracer.Rarity.MAGIC, Bracer.Rarity.NORMAL]:
 		bag.pick_up(Loot.of_bracer(BracerForge.roll(rarity, 3, rng)))
 	# Real mouse events, so clicks and drags go through the tiles themselves.
+	var shown := screen._power._shown
 	await _click(screen._satchel_tiles[0])
 	_expect("click fills the first empty socket", bag.bracer.sockets[1] != null)
+	_expect("the rune drops in with a flash", screen._socket_tiles[1].scale.x > 1.0 and not screen._effects.is_idle())
+	_expect("attack power counts up", screen._power._power == _power() and screen._power._shown > shown and screen._power._shown < _power())
+	await _screenshot("screen_flash")
+	for i: int in 60:
+		await process_frame
+	_expect("then all is still", screen._socket_tiles[1].scale == Vector2.ONE and screen._effects.is_idle() and screen._power._shown == _power())
 	await _drag(screen._satchel_tiles[1], screen._socket_tiles[3])
 	_expect("drag fills a socket", bag.bracer.sockets[3] != null)
 	await _click(screen._socket_tiles[1])
@@ -805,13 +815,28 @@ func _check_screen() -> void:
 	_expect("click wears a bracer", bag.bracer.rarity == Bracer.Rarity.MYTHIC and bag.owned_runes().size() == 5)
 	await _click(screen._stash_tiles[2], MOUSE_BUTTON_RIGHT)
 	_expect("right click salvages", bag.stash[2] == null and bag.embers == 1)
+	_expect("another bracer shines", float(screen._shine.get_shader_parameter(&"place")) > -0.2)
 	await _screenshot("screen_mythic")
 	await _click(screen._stash_tiles[1])
 	await _click(screen._ember_button)
+	_expect("rerolled bonuses light up", not screen._effects._glows.is_empty())
 	_expect("ember rerolls bonuses", bag.embers == 0)
 	_expect("menu sounds play", [&"open", &"socket", &"equip", &"salvage", &"reroll"].all(func(id: StringName) -> bool: return Sound.play_counts.has(id)))
 	await _screenshot("screen_rare")
+	for i: int in 60:
+		await process_frame
+	bag.threads += 1
+	bag.changed.emit()
+	await _click(screen._thread_button)
+	_expect("rerolled links light up, each once", screen._effects._flows.size() == bag.bracer.links.size())
+	screen.quick_move(screen._socket_tiles[0])
+	screen.quick_move(screen._satchel_tiles[bag.satchel.find_custom(func(rune: Rune) -> bool: return rune != null)])
+	screen._wear(0)
+	await process_frame
 	_main.toggle_bracer()
+	_expect("closing the screen ends its effects", screen._effects.is_idle() and screen._power._shown == _power()
+		and screen._socket_tiles.all(func(tile: RuneTile) -> bool: return tile.scale == Vector2.ONE)
+		and float(screen._shine.get_shader_parameter(&"place")) == -1.0 and not screen._shining.is_valid())
 	_main.player.take_damage(1000.0)
 	await process_frame
 	_expect("player dies", _main.player.is_dead())

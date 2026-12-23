@@ -46,3 +46,8 @@ func hit_damage() -> float:
 	for amount: float in parts.values():
 		sum += amount
 	return sum
+
+
+## Rough damage a second against a small group. Leaves out area and what bonuses do on a kill.
+func power() -> float:
+	return hit_damage() * maxi(1, projectiles) * (1.0 + 0.5 * chains) / cooldown
