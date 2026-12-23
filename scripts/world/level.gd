@@ -22,6 +22,12 @@ const MASS_KILL := 4
 const TALL_WALL := 74.0
 ## Cells between two torches, at least.
 const TORCH_GAP := 7.0
+const PACKS := 11
+const CHESTS := 3
+## Cells between two packs.
+const PACK_GAP := 10.0
+## No pack within this many cells from the start, so none is awake or in plain view there.
+const SAFE_CELLS := 14.0
 
 @export var player: Player
 
@@ -79,7 +85,7 @@ func _draw() -> void:
 				continue
 			var shade := clampf(0.5 + noise.get_noise_2d(x, y) * 0.8 + (0.07 if (x + y) % 2 == 0 else 0.0), 0.0, 1.0)
 			var color := Color(0.27, 0.33, 0.4).lerp(Color(0.42, 0.48, 0.54), shade)
-			if map.rooms[map.boss_room].has_point(Vector2i(x, y)):
+			if map.in_arena(Vector2i(x, y)):
 				color = color.lerp(Color(0.55, 0.22, 0.2), 0.45)
 			shape.add_quad(_diamond(Vector2(x, y), 0.485), color)
 	shape.draw_on(self)
@@ -105,7 +111,7 @@ func build(p_depth: int, map_seed: int) -> void:
 	kills = 0
 	best_streak = 0
 	_player_cell = Vector2i(-1, -1)
-	player.place(map.room_center(map.start_room))
+	player.place(map.start_at())
 	_build_walls()
 	_populate()
 	queue_redraw()
@@ -199,7 +205,7 @@ func on_enemy_died(enemy: Draugr) -> void:
 		player.camera.look(enemy.position, 0.18, 0.7)
 		add_effect(LastLight.create(self, enemy.ground))
 		announced.emit("Hrodvar has fallen", "Depth %d cleared" % depth, Color(1.0, 0.85, 0.45), enemy.position)
-		portal = Portal.create(self, map.room_center(map.boss_room))
+		portal = Portal.create(self, map.boss_at())
 		add_effect(portal)
 		Sound.play(&"portal")
 		Sound.play_music(&"dungeon")
@@ -245,24 +251,18 @@ func _wake_nearby() -> void:
 
 
 func _populate() -> void:
-	var chest_rooms: Array[int] = []
-	for room: int in map.rooms.size():
-		if room == map.start_room:
-			continue
-		if room == map.boss_room:
-			boss = spawn(JARL, map.room_center(room)) as Jarl
-			continue
-		chest_rooms.append(room)
-		var pack_at := map.random_spot(room, rng)
+	boss = spawn(JARL, map.boss_at()) as Jarl
+	for spot: Vector2i in map.spread_spots(PACKS, PACK_GAP, SAFE_CELLS, rng):
+		var pack_at := DungeonMap.to_ground(Vector2(spot))
 		for i: int in rng.randi_range(5, 8) + mini(depth, 6):
 			spawn(DRAUGR, pack_at + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(10.0, 130.0))
 		if rng.randf() < 0.45:
 			spawn(DRAUGR, pack_at).make_elite(rng.randi() % Draugr.ELITES.size())
-	for i: int in 3:
-		if chest_rooms.is_empty():
-			return
-		var room: int = chest_rooms.pop_at(rng.randi() % chest_rooms.size())
-		add_effect(Chest.create(self, map.random_spot(room, rng)))
+	# Side places always hold a chest, so they are worth the walk.
+	var chests := map.nooks.duplicate()
+	chests.append_array(map.spread_spots(CHESTS - chests.size(), PACK_GAP, SAFE_CELLS, rng))
+	for spot: Vector2i in chests:
+		add_effect(Chest.create(self, DungeonMap.to_ground(Vector2(spot))))
 
 
 func _build_walls() -> void:
@@ -283,7 +283,7 @@ func _build_walls() -> void:
 	_hang_torches(tall)
 
 
-## `tall` has a wall for each cell. The boss's room chooses first, so it always gets its own.
+## `tall` has a wall for each cell. The boss's arena chooses first, so it always gets its own.
 func _hang_torches(tall: Dictionary) -> void:
 	var taken: Array[Vector2i] = []
 	for cold: bool in [true, false]:
@@ -292,7 +292,7 @@ func _hang_torches(tall: Dictionary) -> void:
 			if side == 0.0 or taken.any(func(other: Vector2i) -> bool: return Vector2(cell - other).length() < TORCH_GAP):
 				continue
 			var front := cell + (Vector2i(0, 1) if side < 0.0 else Vector2i(1, 0))
-			if map.rooms[map.boss_room].has_point(front) != cold:
+			if map.in_arena(front) != cold:
 				continue
 			var torch := Torch.create(player, side, Torch.COLD_FIRE if cold else Torch.FIRE)
 			(tall[cell] as Wall).add_child(torch)

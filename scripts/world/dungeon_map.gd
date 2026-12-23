@@ -1,31 +1,55 @@
 class_name DungeonMap
 extends RefCounted
-## A generated dungeon: rooms joined by corridors, on a grid of cells.
+## A generated map: one wide space from the start to the boss, on a grid of cells.
 ## The same seed always gives the same dungeon.
 
-const SIZE := 76
+const SIZE := 92
 ## Half the diagonal of a cell on the ground.
 const HALF := 44.0
 ## Length of a cell's side on the ground.
 const SIDE := HALF * 1.41421356
 const UNREACHED := -1
 
-var rooms: Array[Rect2i] = []
-var start_room := 0
-var boss_room := 0
+## Shapes are laid out in blocks of 2x2 cells, so nothing is ever too thin to walk through.
+const BLOCK := 2
+const BLOCKS := SIZE / BLOCK
+## Blocks around the edge that always stay solid.
+const RIM := 2
+## Radius of the boss's arena, and of the solid ring around it. In blocks, like all sizes below.
+const ARENA := 5.4
+const ARENA_WALL := 2.0
+const ROCKS := 18
+
+enum Shape {
+	## Bends from side to side across the map.
+	WINDING,
+	## Nearly straight, with the boss at the far end.
+	STRAND,
+	## Around a solid middle. Both ways lead to the boss.
+	RING,
+}
+
+var shape: Shape
+## Cells.
+var start: Vector2i
+var arena: Vector2i
+## Small side places behind a short passage.
+var nooks: Array[Vector2i] = []
 var _floor: PackedByteArray = []
 
 
-func _init(map_seed: int, room_count: int = 11) -> void:
+func _init(map_seed: int) -> void:
 	_floor.resize(SIZE * SIZE)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = map_seed
-	_place_rooms(rng, room_count)
-	for room: Rect2i in rooms:
-		_carve(room)
-		_add_pillars(room)
-	_connect_rooms(rng)
-	_choose_ends()
+	shape = rng.randi() % Shape.size() as Shape
+	var path := _lay_path(rng)
+	_open_ground(path, rng)
+	_smooth()
+	_close_arena(path)
+	_add_nooks(rng)
+	_fill_unreached()
+	_add_rocks(rng)
 
 
 static func to_ground(cell: Vector2) -> Vector2:
@@ -49,18 +73,32 @@ func is_blocked(ground: Vector2) -> bool:
 	return not is_floor(to_cell(ground))
 
 
-func room_center(index: int) -> Vector2:
-	return to_ground(Vector2(rooms[index].get_center()))
+func start_at() -> Vector2:
+	return to_ground(Vector2(start))
 
 
-## Random spot on open floor in a room.
-func random_spot(index: int, rng: RandomNumberGenerator) -> Vector2:
-	var room := rooms[index]
-	for attempt: int in 30:
-		var cell := Vector2i(rng.randi_range(room.position.x + 1, room.end.x - 2), rng.randi_range(room.position.y + 1, room.end.y - 2))
-		if is_floor(cell):
-			return to_ground(Vector2(cell))
-	return room_center(index)
+func boss_at() -> Vector2:
+	return to_ground(Vector2(arena))
+
+
+func in_arena(cell: Vector2i) -> bool:
+	return is_floor(cell) and Vector2(cell / BLOCK - arena / BLOCK).length() <= ARENA
+
+
+## Up to `count` open spots, at least `gap` cells apart and `from_start` cells from the start.
+## They keep off the arena and its gates, so a pack around a spot stays outside.
+func spread_spots(count: int, gap: float, from_start: float, rng: RandomNumberGenerator) -> Array[Vector2i]:
+	var from_arena := (ARENA + ARENA_WALL) * BLOCK + 2.0
+	var spots: Array[Vector2i] = []
+	for attempt: int in 900:
+		if spots.size() >= count:
+			break
+		var cell := Vector2i(rng.randi_range(0, SIZE - 1), rng.randi_range(0, SIZE - 1))
+		if not is_floor(cell) or Vector2(cell - arena).length() < from_arena or Vector2(cell - start).length() < from_start:
+			continue
+		if not spots.any(func(other: Vector2i) -> bool: return Vector2(cell - other).length() < gap):
+			spots.append(cell)
+	return spots
 
 
 ## Pushes a circle out of any walls it touches.
@@ -136,77 +174,173 @@ func follow(field: PackedInt32Array, ground: Vector2) -> Vector2:
 	return ground.direction_to(to_ground(Vector2(best)))
 
 
-func _place_rooms(rng: RandomNumberGenerator, count: int) -> void:
-	for attempt: int in 600:
-		if rooms.size() >= count:
+## Points in blocks from the start to the boss.
+func _lay_path(rng: RandomNumberGenerator) -> PackedVector2Array:
+	var path: PackedVector2Array = []
+	var middle := Vector2(BLOCKS, BLOCKS) / 2.0
+	match shape:
+		Shape.WINDING:
+			var side := 1.0 if rng.randf() < 0.5 else -1.0
+			for i: int in 5:
+				path.append(Vector2(lerpf(6.0, BLOCKS - 8.5, i / 4.0), middle.y + side * rng.randf_range(10.0, 14.0)))
+				side = -side
+		Shape.STRAND:
+			for i: int in 6:
+				var along := lerpf(6.0, BLOCKS - 8.5, i / 5.0)
+				path.append(Vector2(along, along + (rng.randf_range(-6.0, 6.0) if i in range(1, 5) else 0.0)))
+		Shape.RING:
+			for i: int in 5:
+				path.append(middle + Vector2.from_angle(PI * i / 4.0) * rng.randf_range(13.5, 15.0))
+	# Turned and mirrored, so the way on is never known beforehand.
+	var turn := (rng.randi() % 4) * PI / 2.0
+	var flip := Vector2(1.0, 1.0 if rng.randf() < 0.5 else -1.0)
+	for i: int in path.size():
+		path[i] = middle + ((path[i] - middle) * flip).rotated(turn)
+	start = Vector2i(path[0].round()) * BLOCK
+	arena = Vector2i(path[-1].round()) * BLOCK
+	return path
+
+
+## One wide space along the path, with a ragged edge.
+func _open_ground(path: PackedVector2Array, rng: RandomNumberGenerator) -> void:
+	var noise := FastNoiseLite.new()
+	noise.seed = rng.randi()
+	noise.frequency = 0.13
+	var legs: Array[PackedVector2Array] = []
+	for i: int in path.size() - 1:
+		legs.append([path[i], path[i + 1]])
+		if shape == Shape.RING:
+			# The other half of the ring.
+			var middle := Vector2(BLOCKS, BLOCKS) / 2.0
+			var across := (path[0] - path[-1]).normalized()
+			legs.append([middle + (path[i] - middle).reflect(across), middle + (path[i + 1] - middle).reflect(across)])
+	var widths: PackedFloat32Array = []
+	for leg: PackedVector2Array in legs:
+		widths.append(rng.randf_range(4.4, 6.4) if shape == Shape.STRAND else rng.randf_range(3.4, 4.8))
+	for x: int in range(RIM, BLOCKS - RIM):
+		for y: int in range(RIM, BLOCKS - RIM):
+			var at := Vector2(x, y)
+			for i: int in legs.size():
+				var gap := at.distance_to(Geometry2D.get_closest_point_to_segment(at, legs[i][0], legs[i][1]))
+				if gap < widths[i] + noise.get_noise_2d(x, y) * 3.0:
+					_set_block(Vector2i(x, y), 1)
+					break
+
+
+## The boss waits behind a solid ring with a narrow gate, or two when the map is a ring.
+func _close_arena(path: PackedVector2Array) -> void:
+	var center := Vector2(arena) / BLOCK
+	for x: int in range(RIM, BLOCKS - RIM):
+		for y: int in range(RIM, BLOCKS - RIM):
+			var gap := center.distance_to(Vector2(x, y))
+			if gap <= ARENA + ARENA_WALL:
+				_set_block(Vector2i(x, y), 1 if gap <= ARENA else 0)
+	var outside := _first_outside(path, center)
+	_dig(center, outside)
+	if shape == Shape.RING:
+		var middle := Vector2(BLOCKS, BLOCKS) / 2.0
+		_dig(center, middle + (outside - middle).reflect((path[0] - path[-1]).normalized()))
+
+
+## The last point of the path that is clear of the arena and its wall.
+func _first_outside(path: PackedVector2Array, center: Vector2) -> Vector2:
+	for i: int in range(path.size() - 2, 0, -1):
+		if path[i].distance_to(center) > ARENA + ARENA_WALL + 2.0:
+			return path[i]
+	return path[0]
+
+
+## Takes away spurs and notches of a single block.
+func _smooth() -> void:
+	var blocks: Array[Vector2i] = []
+	for x: int in range(RIM, BLOCKS - RIM):
+		for y: int in range(RIM, BLOCKS - RIM):
+			blocks.append(Vector2i(x, y))
+	for value: int in [0, 1]:
+		var changed := blocks.filter(func(block: Vector2i) -> bool: return not _is_all(Rect2i(block, Vector2i.ONE), value) and _is_thin(block, 1 - value))
+		for block: Vector2i in changed:
+			_set_block(block, value)
+
+
+## Whether no 2x2 of the same value covers a block.
+func _is_thin(block: Vector2i, value: int) -> bool:
+	for corner: Vector2i in [Vector2i(0, 0), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1)]:
+		if _is_all(Rect2i(block + corner, Vector2i(2, 2)), value):
+			return false
+	return true
+
+
+## Looks for solid places next to open ground.
+func _add_nooks(rng: RandomNumberGenerator) -> void:
+	for attempt: int in 200:
+		if nooks.size() >= 2:
 			return
-		var size := Vector2i(rng.randi_range(7, 11), rng.randi_range(7, 11))
-		var at := Vector2i(rng.randi_range(4, SIZE - size.x - 5), rng.randi_range(4, SIZE - size.y - 5))
-		var room := Rect2i(at, size)
-		if not rooms.any(func(other: Rect2i) -> bool: return other.grow(4).intersects(room)):
-			rooms.append(room)
+		var at := Vector2i(rng.randi_range(RIM + 2, BLOCKS - RIM - 3), rng.randi_range(RIM + 2, BLOCKS - RIM - 3))
+		# Solid with a wall around it.
+		if not _is_all(Rect2i(at, Vector2i.ONE).grow(3), 0):
+			continue
+		var way := Vector2i.ZERO
+		for side: Vector2i in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]:
+			for length: int in range(4, 7):
+				if way == Vector2i.ZERO and _is_all(Rect2i(at + side * length, Vector2i(2, 2)), 1) and not in_arena((at + side * length) * BLOCK):
+					way = side * length
+		if way == Vector2i.ZERO:
+			continue
+		_set_blocks(Rect2i(at, Vector2i.ONE).grow(1).grow_side(SIDE_RIGHT, 1), 1)
+		_dig(Vector2(at), Vector2(at + way))
+		nooks.append(at * BLOCK)
 
 
-func _carve(area: Rect2i) -> void:
+## Rocks to fight around. At least a gate's width stays open on every side.
+func _add_rocks(rng: RandomNumberGenerator) -> void:
+	var placed := 0
+	for attempt: int in 500:
+		if placed >= ROCKS:
+			return
+		var size := Vector2i(1, 1) if rng.randf() < 0.6 else [Vector2i(2, 1), Vector2i(1, 2), Vector2i(2, 2)][rng.randi() % 3] as Vector2i
+		var rock := Rect2i(Vector2i(rng.randi_range(RIM, BLOCKS - RIM - 2), rng.randi_range(RIM, BLOCKS - RIM - 2)), size)
+		var near := Vector2(rock.get_center() * BLOCK)
+		if near.distance_to(Vector2(start)) < 7.0 or near.distance_to(Vector2(arena)) < (ARENA + 1.0) * BLOCK or not _is_all(rock.grow(2), 1):
+			continue
+		_set_blocks(rock, 0)
+		placed += 1
+
+
+## Leaves only what can be walked to.
+func _fill_unreached() -> void:
+	var steps := distance_field(start)
+	for i: int in steps.size():
+		if steps[i] == UNREACHED:
+			_floor[i] = 0
+
+
+## A narrow way, two blocks wide.
+func _dig(from: Vector2, to: Vector2) -> void:
+	var steps := ceili(from.distance_to(to) * 2.0)
+	for i: int in steps + 1:
+		_set_blocks(Rect2i(Vector2i(from.lerp(to, float(i) / steps).round()), Vector2i(2, 2)), 1)
+
+
+func _set_blocks(area: Rect2i, value: int) -> void:
 	for x: int in range(area.position.x, area.end.x):
 		for y: int in range(area.position.y, area.end.y):
-			_floor[y * SIZE + x] = 1
+			_set_block(Vector2i(x, y), value)
 
 
-func _add_pillars(room: Rect2i) -> void:
-	if mini(room.size.x, room.size.y) < 9:
+func _set_block(block: Vector2i, value: int) -> void:
+	if block.x < 1 or block.y < 1 or block.x >= BLOCKS - 1 or block.y >= BLOCKS - 1:
 		return
-	for x: int in [room.position.x + 2, room.end.x - 3]:
-		for y: int in [room.position.y + 2, room.end.y - 3]:
-			_floor[y * SIZE + x] = 0
+	for x: int in BLOCK:
+		for y: int in BLOCK:
+			_floor[(block.y * BLOCK + y) * SIZE + block.x * BLOCK + x] = value
 
 
-## Joins every room to its nearest joined neighbour, then adds a few loops.
-func _connect_rooms(rng: RandomNumberGenerator) -> void:
-	var joined: Array[int] = [0]
-	while joined.size() < rooms.size():
-		var best := Vector2i(-1, -1)
-		var best_distance := INF
-		for a: int in joined:
-			for b: int in rooms.size():
-				var distance := Vector2(rooms[a].get_center()).distance_to(rooms[b].get_center())
-				if not joined.has(b) and distance < best_distance:
-					best = Vector2i(a, b)
-					best_distance = distance
-		joined.append(best.y)
-		_dig(rooms[best.x].get_center(), rooms[best.y].get_center(), rng.randf() < 0.5)
-	for i: int in 2:
-		_dig(rooms[rng.randi() % rooms.size()].get_center(), rooms[rng.randi() % rooms.size()].get_center(), true)
-
-
-func _dig(from: Vector2i, to: Vector2i, x_first: bool) -> void:
-	var turn := Vector2i(to.x, from.y) if x_first else Vector2i(from.x, to.y)
-	for leg: Array in [[from, turn], [turn, to]]:
-		var a: Vector2i = leg[0]
-		var b: Vector2i = leg[1]
-		_carve(Rect2i(mini(a.x, b.x), mini(a.y, b.y), absi(a.x - b.x) + 1, absi(a.y - b.y) + 1).grow(1))
-
-
-## Start and boss go as far apart as the dungeon allows.
-func _choose_ends() -> void:
-	start_room = _farthest_room(0)
-	boss_room = _farthest_room(start_room)
-	var bounds := Rect2i(3, 3, SIZE - 6, SIZE - 6)
-	rooms[boss_room] = rooms[boss_room].grow(2).intersection(bounds)
-	_carve(rooms[boss_room])
-
-
-func _farthest_room(from: int) -> int:
-	var field := distance_field(rooms[from].get_center())
-	var best := from
-	var best_steps := 0
-	for i: int in rooms.size():
-		var center := rooms[i].get_center()
-		var steps := field[center.y * SIZE + center.x]
-		if steps > best_steps:
-			best = i
-			best_steps = steps
-	return best
+func _is_all(area: Rect2i, value: int) -> bool:
+	for x: int in range(area.position.x, area.end.x):
+		for y: int in range(area.position.y, area.end.y):
+			if int(is_floor(Vector2i(x, y) * BLOCK)) != value:
+				return false
+	return true
 
 
 func _nearest_floor(cell: Vector2i) -> Vector2i:

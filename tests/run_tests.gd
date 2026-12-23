@@ -110,35 +110,74 @@ func _test_ailments() -> void:
 func _test_dungeons() -> void:
 	var unreachable := 0
 	var too_close := 0
-	var too_few := 0
+	var narrow := 0.0
+	var few_spots := 0
+	var bad_gates := 0
+	var bad_nooks := 0
+	var shapes := {}
 	for map_seed: int in 150:
 		var map := DungeonMap.new(map_seed)
-		var start := map.rooms[map.start_room].get_center()
-		var field := map.distance_field(start)
+		var field := map.distance_field(map.start)
+		var floor_cells := 0
+		var narrow_cells := 0
 		for cell_index: int in field.size():
 			var cell := Vector2i(cell_index % DungeonMap.SIZE, cell_index / DungeonMap.SIZE)
 			if map.is_floor(cell) and field[cell_index] == DungeonMap.UNREACHED:
 				unreachable += 1
-		var boss := map.rooms[map.boss_room].get_center()
+			if map.is_floor(cell):
+				floor_cells += 1
+				narrow_cells += int(mini(_width(map, cell, Vector2i.RIGHT), _width(map, cell, Vector2i.DOWN)) <= 4)
+		var boss := map.arena
+		narrow = maxf(narrow, float(narrow_cells) / floor_cells)
+		few_spots += int(map.spread_spots(Level.PACKS, Level.PACK_GAP, Level.SAFE_CELLS, RandomNumberGenerator.new()).size() < Level.PACKS)
+		bad_gates += int(_count_gates(map) != (2 if map.shape == DungeonMap.Shape.RING else 1))
+		bad_nooks += int(map.nooks.any(func(nook: Vector2i) -> bool: return not map.is_floor(nook)))
+		shapes[map.shape] = true
 		too_close += int(field[boss.y * DungeonMap.SIZE + boss.x] < 35)
-		too_few += int(map.rooms.size() < 8)
 	_check("every floor cell can be reached", unreachable, 0)
 	_check("boss is far from the start", too_close, 0)
-	_check("enough rooms", too_few, 0)
+	_check("every map is mostly open, narrowest %.2f" % narrow, narrow < 0.15, true)
+	_check("room for the packs", few_spots, 0)
+	_check("a ring has two gates to the boss, other maps one", bad_gates, 0)
+	_check("nooks can be entered", bad_nooks, 0)
+	_check("all shapes come up", shapes.size(), DungeonMap.Shape.size())
 
 	var first := DungeonMap.new(5)
-	_check("same seed, same dungeon", first.rooms, DungeonMap.new(5).rooms)
+	_check("same seed, same dungeon", first._floor, DungeonMap.new(5)._floor)
 	var cell := Vector2(12.25, 30.75)
 	_check("grid and ground agree", DungeonMap.to_grid(DungeonMap.to_ground(cell)).is_equal_approx(cell), true)
-	# Walk a circle straight at walls from every room and check it never gets inside one.
+	# Walk a circle straight at walls from many spots and check it never gets inside one.
 	var inside := 0
-	for room: int in first.rooms.size():
+	for spot: Vector2i in first.spread_spots(12, 6.0, 0, RandomNumberGenerator.new()):
 		for i: int in 16:
-			var at := first.room_center(room)
+			var at := DungeonMap.to_ground(Vector2(spot))
 			for step: int in 200:
 				at = first.constrain(at + Vector2.from_angle(TAU * i / 16.0) * 8.0, 16.0)
 				inside += int(first.is_blocked(at))
 	_check("walls stop walkers", inside, 0)
+
+
+## Separate groups of open cells in the wall around the arena.
+func _count_gates(map: DungeonMap) -> int:
+	var gates := 0
+	var radius := (DungeonMap.ARENA + DungeonMap.ARENA_WALL / 2.0) * DungeonMap.BLOCK
+	var was_open := map.is_floor(Vector2i((Vector2(map.arena) + Vector2(0.5, 0.5) + Vector2.from_angle(0.0) * radius).round()))
+	for i: int in range(1, 361):
+		var open := map.is_floor(Vector2i((Vector2(map.arena) + Vector2(0.5, 0.5) + Vector2.from_angle(TAU * i / 360.0) * radius).round()))
+		gates += int(open and not was_open)
+		was_open = open
+	return gates
+
+
+## Open cells in a row through `cell`.
+func _width(map: DungeonMap, cell: Vector2i, along: Vector2i) -> int:
+	var width := 1
+	for way: int in [-1, 1]:
+		var at := cell + along * way
+		while map.is_floor(at):
+			width += 1
+			at += along * way
+	return width
 
 
 func _test_bracer_rolls() -> void:
@@ -235,7 +274,7 @@ func _test_corpses() -> void:
 		body.scale = Vector2(2.25, 2.25)
 		holder.add_child(body)
 		var fling := Vector2.from_angle(TAU * i / 24.0) * (0.0 if i == 0 else 440.0)
-		var corpse := Corpse.create(map, map.room_center(map.start_room), body, fling, Color.WHITE)
+		var corpse := Corpse.create(map, map.start_at(), body, fling, Color.WHITE)
 		for frame: int in 240:
 			if corpse.z_index == 0:
 				var before := corpse._ground
