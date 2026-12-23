@@ -1,28 +1,19 @@
 class_name Bracer
-extends RefCounted
+extends Gear
 ## Sockets plus the links between them. Runes support each other when a chain of
 ## links connects them, directly or through other sockets.
 
-enum Rarity { NORMAL, MAGIC, RARE, MYTHIC }
-
 const MAX_SOCKETS := 5
-const COLORS: Array[Color] = [Color("c8ccd4"), Color("7d9bff"), Color("ffe066"), Color("ff8a3c")]
 
-var title := "Worn Bracer"
-var rarity := Rarity.NORMAL
 ## Set by its creator. Runes fit in the first `socket_count` sockets.
 var socket_count := MAX_SOCKETS
 var links: Array[Vector2i] = [Vector2i(0, 1), Vector2i(2, 3)]
-var mods: Array[StatMod] = []
 var sockets: Array[Rune] = []
 
 
 func _init() -> void:
+	title = "Worn Bracer"
 	sockets.resize(MAX_SOCKETS)
-
-
-func color() -> Color:
-	return COLORS[rarity]
 
 
 func first_empty() -> int:

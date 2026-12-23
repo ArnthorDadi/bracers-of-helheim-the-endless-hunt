@@ -10,7 +10,9 @@ const SOCKET_COSTS := {3: 10, 4: 25, 5: 60}
 
 ## The worn one. There always is one, so it can only be swapped.
 var bracer := Bracer.new()
-## Runes, bracers and orbs, in any order. Null is an empty slot.
+## Worn armor by Armor.Slot. Null when he wears none there.
+var armor: Array[Armor] = [null, null, null]
+## Runes, bracers, armor and orbs, in any order. Null is an empty slot.
 var slots: Array[RefCounted] = []
 var rng := RandomNumberGenerator.new()
 
@@ -41,6 +43,9 @@ func pick_up(loot: Loot) -> String:
 				return ""
 		Loot.Kind.BRACER:
 			if not _store(loot.bracer):
+				return ""
+		Loot.Kind.ARMOR:
+			if not _store(loot.armor):
 				return ""
 	changed.emit()
 	return message
@@ -142,6 +147,29 @@ func equip(slot: int) -> bool:
 	return true
 
 
+## Puts on the armor in a slot of the bag. What he wore there takes its place.
+func wear_armor(slot: int) -> bool:
+	var next := slots[slot] as Armor
+	if next == null:
+		return false
+	slots[slot] = armor[next.slot]
+	armor[next.slot] = next
+	changed.emit()
+	return true
+
+
+## Takes armor off, into this slot of the bag or else the first empty one. False when there is no room.
+func take_off(piece: Armor.Slot, slot: int = -1) -> bool:
+	if slot < 0 or slots[slot] != null:
+		slot = slots.find(null)
+	if slot < 0 or armor[piece] == null:
+		return false
+	slots[slot] = armor[piece]
+	armor[piece] = null
+	changed.emit()
+	return true
+
+
 ## How many worn runes have no socket in another bracer.
 func lost_runes(other: Bracer) -> int:
 	return _fit_runes(other).count(null) - bracer.sockets.count(null)
@@ -159,7 +187,7 @@ func preview(other: Bracer) -> Bracer:
 	return next
 
 
-## Breaks the bracer in a slot down into orbs. False when they would not fit.
+## Breaks the gear in a slot down into orbs. False when they would not fit.
 func salvage(slot: int) -> bool:
 	if not _break_down(slot):
 		return false
@@ -167,22 +195,22 @@ func salvage(slot: int) -> bool:
 	return true
 
 
-## Slots with bracers up to this rarity.
-func scrap_slots(highest: Bracer.Rarity) -> Array[int]:
+## Slots with gear up to this rarity.
+func scrap_slots(highest: Gear.Rarity) -> Array[int]:
 	var found: Array[int] = []
 	for i: int in SLOTS:
-		if slots[i] is Bracer and (slots[i] as Bracer).rarity <= highest:
+		if slots[i] is Gear and (slots[i] as Gear).rarity <= highest:
 			found.append(i)
 	return found
 
 
-## Orbs of each kind that a bracer breaks into.
-static func scrap_value(scrap: Bracer) -> Dictionary:
+## Orbs of each kind that gear breaks into.
+static func scrap_value(scrap: Gear) -> Dictionary:
 	return {Orb.Kind.THREAD: [1, 0, 0, 1][scrap.rarity], Orb.Kind.EMBER: [0, 1, 1, 3][scrap.rarity]}
 
 
-## Breaks down every bracer in the bag up to this rarity. Returns how many.
-func salvage_all(highest: Bracer.Rarity) -> int:
+## Breaks down all gear in the bag up to this rarity. Returns how many.
+func salvage_all(highest: Gear.Rarity) -> int:
 	var broken := 0
 	for slot: int in scrap_slots(highest):
 		broken += int(_break_down(slot))
@@ -236,14 +264,14 @@ func _spend(orb: Orb, count: int) -> void:
 
 
 func _break_down(slot: int) -> bool:
-	var scrap := slots[slot] as Bracer
+	var scrap := slots[slot] as Gear
 	if scrap == null:
 		return false
 	var gains := scrap_value(scrap)
 	var stacks := 0
 	for kind: Orb.Kind in gains:
 		stacks += int(gains[kind] > 0 and find_orb(kind) == null)
-	# The bracer's own slot becomes free.
+	# Its own slot becomes free.
 	if stacks > slots.count(null) + 1:
 		return false
 	slots[slot] = null
@@ -253,24 +281,31 @@ func _break_down(slot: int) -> bool:
 	return true
 
 
-## Spends one orb on a bracer, worn or not. False when it can't be used there.
-func use_orb(kind: Orb.Kind, target: Bracer, depth: int) -> bool:
+## Spends one orb on gear, worn or not. False when it can't be used there.
+func use_orb(kind: Orb.Kind, target: Gear, depth: int) -> bool:
 	var orb := find_orb(kind)
 	if orb == null or orb.problem(target) != "":
 		return false
 	_spend(orb, 1)
 	if kind == Orb.Kind.THREAD:
-		var before := target.links.duplicate()
-		while target.links == before:
-			BracerForge.reroll_links(target, rng)
+		var linked := target as Bracer
+		var before := linked.links.duplicate()
+		while linked.links == before:
+			BracerForge.reroll_links(linked, rng)
+	elif target is Armor:
+		ArmorForge.reroll_mods(target as Armor, depth, rng)
 	else:
-		BracerForge.reroll_mods(target, depth, rng)
+		BracerForge.reroll_mods(target as Bracer, depth, rng)
 	changed.emit()
 	return true
 
 
 func stat(id: StringName, base: float) -> float:
-	return StatMod.total(base, id, bracer.mods, [])
+	var mods := bracer.mods.duplicate()
+	for piece: Armor in armor:
+		if piece != null:
+			mods.append_array(piece.mods)
+	return StatMod.total(base, id, mods, [])
 
 
 ## The worn runes as they would sit in another bracer. Each keeps its socket if it can,

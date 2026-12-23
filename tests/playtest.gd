@@ -1,7 +1,7 @@
 extends SceneTree
 ## Scripted checks. Parts are independent, so they can run at the same time.
 ## godot --headless --fixed-fps 60 --script tests/playtest.gd -- <part> [output folder]
-## <part> is a build name below, "climb" plus a seed (three maps in a row, wearing better loot as it drops), "screen", "home", "save", "title", or "quit". Without --headless it saves screenshots.
+## <part> is a build name below, "climb" plus a seed (three maps in a row, wearing better loot as it drops), "screen", "home", "armor", "save", "title", or "quit". Without --headless it saves screenshots.
 ## Trust pass or fail only with --headless: in a window, the real mouse interrupts scripted clicks.
 
 const BUILDS := {
@@ -65,6 +65,9 @@ func _run() -> void:
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
+	if _part == "armor":
+		await _check_armor_screen()
+		await _check_armor_effects()
 	if _part == "save":
 		await _check_save()
 	if _part == "title":
@@ -282,6 +285,10 @@ func _wear_best() -> void:
 	for i: int in Inventory.SLOTS:
 		if bag.slots[i] is Bracer and bag.preview(bag.slots[i] as Bracer).power() > bag.bracer.power():
 			bag.equip(i)
+		elif bag.slots[i] is Armor:
+			var worn := bag.armor[(bag.slots[i] as Armor).slot]
+			if worn == null or (bag.slots[i] as Armor).rarity > worn.rarity:
+				bag.wear_armor(i)
 
 
 ## Bracers in the bag.
@@ -1400,6 +1407,9 @@ func _check_save() -> void:
 	bag.pick_up(Loot.of_rune(RuneLibrary.find(&"mjolnir")))
 	bag.pick_up(Loot.of_rune(RuneLibrary.find(&"nifl")))
 	bag.pick_up(Loot.of(Loot.Kind.EMBER))
+	for i: int in 6:
+		bag.pick_up(Loot.of_armor(ArmorForge.roll(Gear.Rarity.RARE, 4, rng)))
+	bag.wear_armor(bag.slots.find_custom(func(item: RefCounted) -> bool: return item is Armor))
 	bag.equip(1)
 	bag.socket_rune(bag.slots.find(bag.find_rune(&"nifl")), bag.bracer.first_empty())
 	var before := _fingerprint()
@@ -1410,7 +1420,11 @@ func _check_save() -> void:
 	_expect("saved skills work", _main.player.skills.size() == 2 and _main.player.health == _main.player.max_health())
 	await _close()
 
-	for text: String in ["{ half a fi", "[]", "{\"version\": 1, \"depth\": 3}",
+	var odd: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	odd["armor"][0] = {"orb": 0, "slot": 0, "title": "Odd", "rarity": 1, "mods": []}
+	var short: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	short["armor"] = [null]
+	for text: String in [JSON.stringify(odd), JSON.stringify(short), "{ half a fi", "[]", "{\"version\": 1, \"depth\": 3}",
 			FileAccess.get_file_as_string(path).replace("\"socket_count\": ", "\"socket_count\": 9")]:
 		var file := FileAccess.open(path, FileAccess.WRITE)
 		file.store_string(text)
@@ -1557,6 +1571,174 @@ func _check_home() -> void:
 	await _close()
 
 
+func _armor(slot: Armor.Slot, stat: StringName, value: float, kind := StatMod.Kind.FLAT) -> Armor:
+	var piece := Armor.new()
+	piece.slot = slot
+	piece.title = Armor.NAMES[slot]
+	piece.rarity = Gear.Rarity.MAGIC
+	piece.mods = [StatMod.make(stat, kind, value)]
+	return piece
+
+
+func _check_armor_screen() -> void:
+	await _open()
+	var screen := _main.bracer_screen
+	var bag := _main.player.inventory
+	_main.toggle_bracer()
+	var helmet := _armor(Armor.Slot.HELMET, &"find", 0.3, StatMod.Kind.INCREASED)
+	var other := _armor(Armor.Slot.HELMET, &"warn", 1.0)
+	var boots := _armor(Armor.Slot.BOOTS, &"dodges", 1.0)
+	for piece: Armor in [helmet, other, boots]:
+		bag.pick_up(Loot.of_armor(piece))
+	var tiles := screen._bag_tiles
+	var worn := screen._armor_tiles
+	await _click(tiles[0])
+	_expect("a click wears armor", bag.armor[Armor.Slot.HELMET] == helmet and bag.slots[0] == null and worn[0].item == helmet)
+	await _click(tiles[1])
+	_expect("another helmet swaps with it", bag.armor[Armor.Slot.HELMET] == other and bag.slots[1] == helmet)
+	await _drag(tiles[2], worn[Armor.Slot.CHEST])
+	_expect("boots don't go on the chest", bag.armor[Armor.Slot.CHEST] == null and bag.slots[2] == boots)
+	await _drag(tiles[2], worn[Armor.Slot.BOOTS])
+	_expect("they go on the feet", bag.armor[Armor.Slot.BOOTS] == boots and _main.player.max_dodges() == 3)
+	await _hover(tiles[1])
+	_expect("the card compares with what he wears", screen._card.visible and screen._card._text.text.contains("You wear: Helmet"))
+	await _drag(worn[Armor.Slot.BOOTS], tiles[1])
+	_expect("boots don't swap with a helmet", bag.armor[Armor.Slot.BOOTS] == boots)
+	await _drag(worn[Armor.Slot.BOOTS], tiles[9])
+	_expect("armor comes off into the bag", bag.armor[Armor.Slot.BOOTS] == null and bag.slots[9] == boots and _main.player.max_dodges() == 2 and _main.player.dodges <= 2.0)
+	await _click(worn[Armor.Slot.HELMET])
+	_expect("a click takes it off", bag.armor[Armor.Slot.HELMET] == null and bag.slots.has(other))
+	await _click(tiles[1])
+	bag.add_orbs(Orb.Kind.EMBER, 2)
+	bag.add_orbs(Orb.Kind.THREAD, 1)
+	bag.changed.emit()
+	var before := helmet.mods
+	before = before.duplicate()
+	await _click(tiles[bag.slots.find(bag.find_orb(Orb.Kind.EMBER))], MOUSE_BUTTON_RIGHT)
+	await _click(worn[Armor.Slot.HELMET])
+	_expect("an ember rerolls worn armor", helmet.mods != before and _orbs(Orb.Kind.EMBER) == 1)
+	await _click(tiles[bag.slots.find(bag.find_orb(Orb.Kind.THREAD))], MOUSE_BUTTON_RIGHT)
+	await _click(worn[Armor.Slot.HELMET])
+	_expect("a thread does not work on armor", _orbs(Orb.Kind.THREAD) == 1 and screen._note.text.begins_with("Armor has no sockets"))
+	screen.put_back()
+	await _click(tiles[9], MOUSE_BUTTON_RIGHT, true)
+	_expect("armor breaks down too", bag.slots[9] == null and _orbs(Orb.Kind.EMBER) == 2)
+	await _close()
+
+
+## What armor does in a fight, one bonus at a time.
+func _check_armor_effects() -> void:
+	await _open()
+	_main.start_map(1, 11)
+	var level := _main.level
+	var player := _main.player
+	var wear := func(slot: Armor.Slot, stat: StringName, value: float, kind := StatMod.Kind.INCREASED) -> void:
+		player.inventory.armor = [null, null, null]
+		player.inventory.armor[slot] = _armor(slot, stat, value, kind)
+		player.inventory.changed.emit()
+	var hit := func() -> float:
+		player.health = 100.0
+		player._grace_left = 0.0
+		player.take_damage(20.0)
+		return 100.0 - player.health
+	for i: int in 40:
+		await process_frame
+	_expect("a hit without armor", is_equal_approx(hit.call(), 20.0))
+	wear.call(Armor.Slot.CHEST, &"damage_taken", -0.25)
+	_expect("a chest softens hits", is_equal_approx(hit.call(), 15.0))
+	wear.call(Armor.Slot.CHEST, &"damage_taken", -3.0)
+	_expect("but never stops them", is_equal_approx(hit.call(), 8.0))
+	wear.call(Armor.Slot.CHEST, &"regen", 6.0, StatMod.Kind.FLAT)
+	player.health = 50.0
+	for i: int in 60:
+		await process_frame
+	_expect("wounds close by themselves: %.1f" % player.health, absf(player.health - 56.0) < 0.3)
+	var pulled := func() -> bool:
+		var far := player.ground + Vector2(180, 0)
+		var drop := Drop.create(level, Loot.of(Loot.Kind.THREAD), far, far)
+		level.actors.add_child(drop)
+		for i: int in 60:
+			await process_frame
+		var moved := not is_instance_valid(drop) or drop.ground.distance_to(far) > 5.0
+		if is_instance_valid(drop):
+			drop.free()
+		return moved
+	var near_only: bool = await pulled.call()
+	wear.call(Armor.Slot.HELMET, &"pickup", 1.0)
+	_expect("loot comes from further away", not near_only and await pulled.call())
+	var minimap: Minimap = _main.find_children("*", "Minimap", true, false)[0]
+	var seen := func() -> int:
+		var cells := 0
+		for x: int in DungeonMap.SIZE:
+			for y: int in DungeonMap.SIZE:
+				cells += int(minimap._image.get_pixel(x, y).a > 0.0)
+		return cells
+	var seen_before: int = seen.call()
+	wear.call(Armor.Slot.HELMET, &"sight", 1.0)
+	await process_frame
+	await process_frame
+	_expect("the map opens up at once: %d to %d" % [seen_before, seen.call()], seen.call() > seen_before)
+	wear.call(Armor.Slot.CHEST, &"blood", 1.0)
+	player.health = 10.0
+	level.actors.add_child(Drop.create(level, Loot.of(Loot.Kind.BLOOD), player.ground, player.ground))
+	for i: int in 60:
+		await process_frame
+	_expect("blood heals twice as much: %d" % player.health, is_equal_approx(player.health, 10.0 + 2.0 * Loot.HEAL))
+
+	var dodge := func() -> float:
+		var from := player.ground
+		player._run_time = 0.0
+		player.dodges = player.max_dodges()
+		player.aim = player.ground + Vector2(-300, 0) if level.map.has_line(player.ground, player.ground + Vector2(-420, 0)) else player.ground + Vector2(300, 0)
+		await _tap(&"dodge")
+		while player.is_dodging():
+			await process_frame
+		return from.distance_to(player.ground)
+	player.inventory.armor = [null, null, null]
+	player.inventory.changed.emit()
+	var usual: float = await dodge.call()
+	wear.call(Armor.Slot.BOOTS, &"dodge_length", 0.4)
+	var longer: float = await dodge.call()
+	_expect("boots lengthen the dodge: %d to %d" % [usual, longer], longer > usual * 1.25)
+	wear.call(Armor.Slot.BOOTS, &"dodge_recharge", 1.0)
+	player.dodges = 0.0
+	for i: int in 45:
+		await process_frame
+	_expect("and bring it back sooner", player.dodges > 0.9)
+	wear.call(Armor.Slot.BOOTS, &"fire_trail", 0.5, StatMod.Kind.FLAT)
+	var start := player.ground
+	level.raise_draugr(start)
+	var burning: Draugr = level.awake.back()
+	burning.max_health = 1000.0
+	burning.health = 1000.0
+	burning.set_process(false)
+	await dodge.call()
+	await _screenshot("armor_fire")
+	for i: int in 125:
+		await process_frame
+	var share := (1000.0 - burning.health) / player.skills[0].hit_damage()
+	_expect("fire on the ground burns for what it says: %.2f of 0.50" % share, absf(share - 0.5) < 0.02)
+	_expect("and goes out", not level.actors.get_children().any(func(node: Node) -> bool: return node is FireTrail))
+
+	await dodge.call()
+	_main.start_map(1, 12)
+	for i: int in 30:
+		await process_frame
+	_expect("a new map puts the fire out", not level.actors.get_children().any(func(node: Node) -> bool: return node is FireTrail))
+
+	# The body shows what he wears.
+	wear.call(Armor.Slot.CHEST, &"max_health", 30.0, StatMod.Kind.FLAT)
+	var paint := func(part: Sprite2D) -> Color: return (part.material as ShaderMaterial).get_shader_parameter(&"metal")
+	_expect("his body shows it", paint.call(player._body._torso) == Gear.COLORS[Gear.Rarity.MAGIC] and paint.call(player._body._head).a == 0.0)
+	await _close()
+
+
+func _tap(action: StringName) -> void:
+	Input.action_press(action)
+	await process_frame
+	Input.action_release(action)
+
+
 ## The same map with one danger or prize at a time.
 func _check_offers() -> void:
 	await _open()
@@ -1624,7 +1806,7 @@ func _button(text: String) -> Button:
 ## Everything a save must keep, as text.
 func _fingerprint() -> String:
 	var bag := _main.player.inventory
-	return str(([bag.bracer] + bag.slots).map(SaveFile._pack_item))
+	return str(([bag.bracer] + bag.armor + bag.slots).map(SaveFile._pack_item))
 
 
 func _check_screen() -> void:

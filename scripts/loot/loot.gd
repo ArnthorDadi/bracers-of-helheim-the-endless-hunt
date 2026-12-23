@@ -2,7 +2,7 @@ class_name Loot
 extends RefCounted
 ## One thing that can lie on the ground, and the tables that decide what drops.
 
-enum Kind { BLOOD, THREAD, EMBER, RUNE, BRACER }
+enum Kind { BLOOD, THREAD, EMBER, RUNE, BRACER, ARMOR }
 enum Source { DRAUGR, ELITE, CHEST, BOSS }
 
 const HEAL := 20.0
@@ -10,7 +10,9 @@ const HEAL := 20.0
 const FIRST_RUNE_CHANCE := 0.4
 ## For each draugr. Low, because they come in swarms.
 const DRAUGR_CHANCE := 0.08
-## Weights for normal, magic, rare and mythic bracers.
+## Of all gear that drops.
+const ARMOR_SHARE := 0.45
+## Weights for normal, magic, rare and mythic gear.
 const RARITY_WEIGHTS := {
 	Source.DRAUGR: [55.0, 34.0, 10.0, 1.0],
 	Source.ELITE: [15.0, 50.0, 30.0, 5.0],
@@ -21,6 +23,7 @@ const RARITY_WEIGHTS := {
 var kind: Kind
 var rune: Rune
 var bracer: Bracer
+var armor: Armor
 
 
 static func of(p_kind: Kind) -> Loot:
@@ -41,14 +44,20 @@ static func of_bracer(p_bracer: Bracer) -> Loot:
 	return loot
 
 
-## `find` is the player's bonus to better loot, where 0.5 means 50%.
-static func roll(source: Source, depth: int, find: float, owned: Array[StringName], rng: RandomNumberGenerator) -> Array[Loot]:
+static func of_armor(p_armor: Armor) -> Loot:
+	var loot := of(Kind.ARMOR)
+	loot.armor = p_armor
+	return loot
+
+
+## `find` is the player's bonus to better loot, where 0.5 means 50%. `luck` multiplies how often draugr drop something.
+static func roll(source: Source, depth: int, find: float, owned: Array[StringName], rng: RandomNumberGenerator, luck := 1.0) -> Array[Loot]:
 	var drops: Array[Loot] = []
 	match source:
 		Source.DRAUGR:
 			if owned.size() == 1 and rng.randf() < FIRST_RUNE_CHANCE:
 				drops.append(of_rune(_fitting_support(owned[0], rng)))
-			elif rng.randf() < DRAUGR_CHANCE:
+			elif rng.randf() < DRAUGR_CHANCE * luck:
 				drops.append(_roll_one(source, depth, find, rng))
 		Source.ELITE:
 			for i: int in 3:
@@ -64,8 +73,8 @@ static func roll(source: Source, depth: int, find: float, owned: Array[StringNam
 				drops.append(_roll_one(source, depth, find, rng))
 		Source.BOSS:
 			drops.append(of_rune(_new_rune(owned, rng)))
-			for i: int in 2:
-				drops.append(of_bracer(_roll_bracer(source, depth, find, rng)))
+			drops.append(of_bracer(_roll_bracer(source, depth, find, rng)))
+			drops.append(of_armor(ArmorForge.roll(_roll_rarity(source, find, rng), depth, rng)))
 			for i: int in 5:
 				drops.append(_roll_one(source, depth, find, rng))
 	return drops
@@ -81,7 +90,7 @@ func title() -> String:
 			return Orb.TITLES[Orb.Kind.EMBER]
 		Kind.RUNE:
 			return rune.title
-	return bracer.title
+	return gear().title
 
 
 func color() -> Color:
@@ -94,12 +103,17 @@ func color() -> Color:
 			return Orb.COLORS[Orb.Kind.EMBER]
 		Kind.RUNE:
 			return Color(0.4, 0.95, 0.85)
-	return bracer.color()
+	return gear().color()
+
+
+## The bracer or armor, or null.
+func gear() -> Gear:
+	return armor if kind == Kind.ARMOR else bracer
 
 
 ## Worth a light beam and a shout.
 func is_special() -> bool:
-	return kind == Kind.RUNE or (kind == Kind.BRACER and bracer.rarity >= Bracer.Rarity.RARE)
+	return kind == Kind.RUNE or (gear() != null and gear().rarity >= Gear.Rarity.RARE)
 
 
 static func _roll_one(source: Source, depth: int, find: float, rng: RandomNumberGenerator) -> Loot:
@@ -113,14 +127,20 @@ static func _roll_one(source: Source, depth: int, find: float, rng: RandomNumber
 	if at < 0.64:
 		var runes := RuneLibrary.all()
 		return of_rune(runes[rng.randi() % runes.size()])
+	if rng.randf() < ARMOR_SHARE:
+		return of_armor(ArmorForge.roll(_roll_rarity(source, find, rng), depth, rng))
 	return of_bracer(_roll_bracer(source, depth, find, rng))
 
 
 static func _roll_bracer(source: Source, depth: int, find: float, rng: RandomNumberGenerator) -> Bracer:
+	return BracerForge.roll(_roll_rarity(source, find, rng), depth, rng)
+
+
+static func _roll_rarity(source: Source, find: float, rng: RandomNumberGenerator) -> Gear.Rarity:
 	var weights: Array = RARITY_WEIGHTS[source].duplicate()
 	weights[2] *= 1.0 + find
 	weights[3] *= 1.0 + find
-	return BracerForge.roll(rng.rand_weighted(PackedFloat32Array(weights)) as Bracer.Rarity, depth, rng)
+	return rng.rand_weighted(PackedFloat32Array(weights)) as Gear.Rarity
 
 
 static func _fitting_support(skill: StringName, rng: RandomNumberGenerator) -> Rune:

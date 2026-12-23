@@ -26,6 +26,7 @@ func _initialize() -> void:
 	await process_frame
 	_test_hit_stop()
 	_test_home()
+	_test_armor()
 	print("%d passed, %d failed" % [_passed, _failed])
 	quit(1 if _failed > 0 else 0)
 
@@ -234,6 +235,12 @@ func _test_loot() -> void:
 		early.append_array(Loot.roll(Loot.Source.DRAUGR, 1, 0.0, [&"mjolnir"], rng))
 	var hammer := RuneLibrary.find(&"mjolnir")
 	_check("early kills give a support for the hammer", early.any(func(loot: Loot) -> bool: return loot.rune != null and loot.rune.supports(hammer)), true)
+	var kinds := {}
+	for i: int in 400:
+		for loot: Loot in Loot.roll(Loot.Source.ELITE, 1, 0.0, [], rng):
+			kinds[loot.kind] = kinds.get(loot.kind, 0) + 1
+	_check("armor and bracers both drop often", kinds.get(Loot.Kind.ARMOR, 0) > 60 and kinds.get(Loot.Kind.BRACER, 0) > 60, true)
+	_check("the boss drops armor", Loot.roll(Loot.Source.BOSS, 1, 0.0, [], rng).any(func(loot: Loot) -> bool: return loot.armor != null), true)
 	var plain := _count_top_rolls(0.0)
 	_check("better loot bonus helps", _count_top_rolls(2.0) > plain, true)
 
@@ -503,3 +510,39 @@ func _test_home() -> void:
 	for i: int in Inventory.SLOTS:
 		bag.slots[i] = BracerForge.roll(Bracer.Rarity.MAGIC, 1, rng)
 	_check("a full bag can be broken down", [bag.salvage_all(Bracer.Rarity.MAGIC), bag.find_orb(Orb.Kind.EMBER).count], [Inventory.SLOTS, Inventory.SLOTS])
+
+
+func _test_armor() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 6
+	var bad := 0
+	var unnamed := {}
+	for i: int in 600:
+		var piece := ArmorForge.roll(i % 4 as Gear.Rarity, 1 + i % 20, rng)
+		var low: int = [1, 1, 3, 2][i % 4]
+		var high: int = [2, 2, 4, 3][i % 4]
+		bad += int(piece.title == "" or piece.rarity == Gear.Rarity.NORMAL or piece.mods.size() < low or piece.mods.size() > high)
+		for mod: StatMod in piece.mods:
+			if mod.brief().ends_with(" ") or mod.describe().contains("_") or TitleCard.width_of(mod.brief(), 13) > ItemTile.BAG_SIZE.x:
+				unnamed[mod.stat] = mod.brief()
+	_check("rolled armor is valid", bad, 0)
+	_check("every bonus has words that fit", unnamed, {})
+	var bracer_stats := BracerForge.AFFIXES.map(func(affix: Array) -> StringName: return affix[0])
+	_check("bracers and armor share no bonus", ArmorForge.AFFIXES.any(func(table: Array) -> bool: return table.any(func(affix: Array) -> bool: return bracer_stats.has(affix[0]))), false)
+	var bag := Inventory.new()
+	var mail := Armor.new()
+	mail.slot = Armor.Slot.CHEST
+	mail.mods = [StatMod.make(&"max_health", StatMod.Kind.FLAT, 30.0)]
+	bag.slots[0] = mail
+	var power := bag.bracer.power()
+	_check("worn armor counts", [bag.wear_armor(0), bag.stat(&"max_health", 100.0), bag.bracer.power()], [true, 130.0, power])
+	bag.slots.fill(Bracer.new())
+	_check("no room to take it off", bag.take_off(Armor.Slot.CHEST), false)
+	bag.slots[3] = null
+	_check("off again", [bag.take_off(Armor.Slot.CHEST), bag.slots[3], bag.stat(&"max_health", 100.0)], [true, mail, 100.0])
+	var lucky := 0
+	var usual := 0
+	for i: int in 4000:
+		usual += Loot.roll(Loot.Source.DRAUGR, 1, 0.0, [], rng).size()
+		lucky += Loot.roll(Loot.Source.DRAUGR, 1, 0.0, [], rng, 2.0).size()
+	_check("luck makes draugr drop more", lucky > usual * 1.6, true)

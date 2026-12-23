@@ -255,7 +255,7 @@ func drop_loot(source: Loot.Source, at: Vector2, wait: float = 0.0) -> void:
 	var find := player.inventory.stat(&"find", 1.0) - 1.0
 	if offer.prizes.has(MapOffer.Prize.FORTUNE):
 		find = (1.0 + find) * 2.0 - 1.0
-	var drops := Loot.roll(source, depth, find, _known_runes(), rng)
+	var drops := Loot.roll(source, depth, find, _known_runes(), rng, player.inventory.stat(&"drop_chance", 1.0))
 	if source == Loot.Source.BOSS:
 		drops.append_array(offer.boss_loot(rng))
 	for loot: Loot in drops:

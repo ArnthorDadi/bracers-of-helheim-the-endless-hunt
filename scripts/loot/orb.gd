@@ -8,7 +8,7 @@ const TITLES: Array[String] = ["Norn's Thread", "Dwarven Ember"]
 const SHORTS: Array[String] = ["New links", "New bonuses"]
 const TEXTS: Array[String] = [
 	"Rerolls which sockets of a bracer are linked.",
-	"Rerolls the bonuses of a magic or rare bracer."]
+	"Rerolls the bonuses of a magic or rare bracer or piece of armor."]
 const COLORS: Array[Color] = [Color(0.75, 0.6, 1.0), Color(1.0, 0.6, 0.25)]
 ## Pictures in RuneArt.
 const PICTURES: Array[StringName] = [&"thread", &"coal"]
@@ -36,12 +36,14 @@ func texture() -> ImageTexture:
 	return RuneArt.picture(PICTURES[kind], color())
 
 
-## Why it can't be used on this bracer, or "" when it can.
-func problem(bracer: Bracer) -> String:
-	if kind == Kind.THREAD and bracer.socket_count <= 2:
+## Why it can't be used on this, or "" when it can.
+func problem(gear: Gear) -> String:
+	if kind == Kind.THREAD and gear is Armor:
+		return "Armor has no sockets to link."
+	if kind == Kind.THREAD and (gear as Bracer).socket_count <= 2:
 		return "Two sockets can only be linked one way."
-	if kind == Kind.EMBER and bracer.rarity == Bracer.Rarity.NORMAL:
-		return "A normal bracer has no bonuses to reroll."
-	if kind == Kind.EMBER and bracer.rarity == Bracer.Rarity.MYTHIC:
-		return "The bonuses of a mythic bracer never change."
+	if kind == Kind.EMBER and gear.rarity == Gear.Rarity.NORMAL:
+		return "It has no bonuses to reroll."
+	if kind == Kind.EMBER and gear.rarity == Gear.Rarity.MYTHIC:
+		return "Mythic bonuses never change."
 	return ""

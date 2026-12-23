@@ -69,7 +69,7 @@ func _draw() -> void:
 	if not player.is_dead():
 		_text("Home" if level.is_home else "Depth %d    Kills %d" % [level.depth, level.kills], Vector2(24, 36), 20)
 	var use := "F use    " if level.is_home else ""
-	_text("WASD move    Space dodge    mouse aim    %sTab bracer and loot    Esc menu" % use, Vector2(24, 62), 15, Color(1, 1, 1, 0.55))
+	_text("WASD move    Space dodge    mouse aim    %sTab gear and loot    Esc menu" % use, Vector2(24, 62), 15, Color(1, 1, 1, 0.55))
 	_draw_health()
 	_draw_dodges()
 	_draw_skills()
@@ -99,7 +99,7 @@ func _draw_health() -> void:
 
 ## Slanted bars beside the health that fill as dodges come back.
 func _draw_dodges() -> void:
-	for i: int in Player.DODGES:
+	for i: int in player.max_dodges():
 		var filled := clampf(player.dodges - i, 0.0, 1.0)
 		var at := Vector2(318 + i * 34, size.y - 50)
 		for one: Array in [[1.0, Color(0, 0, 0, 0.7)], [filled, DODGE_READY if filled >= 1.0 else DODGE_FILLING]]:

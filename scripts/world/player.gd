@@ -25,6 +25,9 @@ const LONGEST_STEP := 12.0
 ## How far the camera looks ahead, in seconds of running.
 const LOOK_AHEAD := 0.2
 const RADIUS := 16.0
+const PICKUP_RANGE := 120.0
+## Share of a hit that always gets through his armor.
+const LEAST_DAMAGE := 0.4
 const BASE_HEALTH := 100.0
 const HIT_GRACE := 0.25
 const STEP_TIME := 0.29
@@ -48,6 +51,7 @@ var aim := Vector2.DOWN * 100.0
 var use_mouse := true
 ## Dodges ready, where the fraction is how far the next one has recharged.
 var dodges := float(DODGES)
+var pickup_range := PICKUP_RANGE
 ## Who landed the last hit, as in "slain by". Empty when unknown.
 var last_hit_by := ""
 
@@ -62,6 +66,8 @@ var _ghost_left := 0.0
 ## Each enemy is pushed aside once per dodge.
 var _shoved: Array[Draugr] = []
 var _unpaused_at := -1
+## Only when his boots leave one.
+var _trail: FireTrail
 var _grace_left := 0.0
 var _step_left := 0.0
 var _last_move := Vector2.ZERO
@@ -92,7 +98,8 @@ func _process(delta: float) -> void:
 	if use_mouse:
 		aim = Iso.to_ground(level.get_local_mouse_position())
 	var move := Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
-	dodges = minf(DODGES, dodges + delta / DODGE_RECHARGE)
+	dodges = minf(max_dodges(), dodges + inventory.stat(&"dodge_recharge", delta / DODGE_RECHARGE))
+	heal(inventory.stat(&"regen", 0.0) * delta)
 	# The key press that closed a menu is not a dodge.
 	if Input.is_action_just_pressed(&"dodge") and Engine.get_process_frames() != _unpaused_at:
 		_start_dodge(move)
@@ -152,6 +159,10 @@ func max_health() -> float:
 	return maxf(1.0, inventory.stat(&"max_health", BASE_HEALTH))
 
 
+func max_dodges() -> int:
+	return int(inventory.stat(&"dodges", DODGES))
+
+
 ## Moves to the start of a map with full health.
 func place(at: Vector2) -> void:
 	ground = at
@@ -168,7 +179,7 @@ func place(at: Vector2) -> void:
 	_velocity = Vector2.ZERO
 	_run_time = 0.0
 	_dodge_left = 0.0
-	dodges = DODGES
+	dodges = max_dodges()
 	cooldowns.fill(0.0)
 	camera.reset_smoothing()
 
@@ -210,6 +221,7 @@ func take_damage(amount: float, heavy := false, attacker := "") -> void:
 		return
 	_grace_left = HIT_GRACE
 	last_hit_by = attacker
+	amount *= maxf(LEAST_DAMAGE, inventory.stat(&"damage_taken", 1.0))
 	health = maxf(0.0, health - amount)
 	hurt.emit(amount / max_health())
 	camera.shake(5.0)
@@ -261,7 +273,7 @@ func _start_dodge(move: Vector2) -> void:
 	if dodges < 1.0 or is_dodging() or _arrive_left > 0.0:
 		return
 	dodges -= 1.0
-	_dodge_left = DODGE_TIME
+	_dodge_left = inventory.stat(&"dodge_length", DODGE_TIME)
 	_dodge_way = (move if move != Vector2.ZERO else ground.direction_to(aim)).normalized()
 	if _dodge_way == Vector2.ZERO:
 		_dodge_way = Vector2.RIGHT
@@ -269,6 +281,12 @@ func _start_dodge(move: Vector2) -> void:
 	_face_aim_left = 0.0
 	_ghost_left = 0.0
 	_shoved.clear()
+	_trail = null
+	var fire := inventory.stat(&"fire_trail", 0.0)
+	if fire > 0.0 and not skills.is_empty():
+		_trail = FireTrail.create(level, fire * skills.map(func(spec: SkillSpec) -> float: return spec.hit_damage()).max())
+		level.add_effect(_trail)
+		_trail.light(ground)
 	Sound.play(&"dodge")
 	level.add_effect(Dust.create(ground, 9, _dodge_way * -190.0))
 
@@ -284,6 +302,8 @@ func _dodge(delta: float) -> void:
 	if _ghost_left <= 0.0:
 		_ghost_left = GHOST_GAP
 		level.add_effect(Ghost.create(Iso.to_screen(ground), _body))
+		if _trail != null:
+			_trail.light(ground)
 	for enemy: Draugr in level.enemies_within(ground, DODGE_WIDTH):
 		if not _shoved.has(enemy):
 			_shoved.append(enemy)
@@ -397,4 +417,7 @@ func _refresh() -> void:
 		cooldowns[i] = minf(running.get(skills[i].rune.id, 0.0), skills[i].cooldown)
 	if not is_dead():
 		health = minf(health, max_health())
+	dodges = minf(dodges, max_dodges())
+	pickup_range = inventory.stat(&"pickup", PICKUP_RANGE)
+	_body.wear(inventory.armor)
 	skills_changed.emit()

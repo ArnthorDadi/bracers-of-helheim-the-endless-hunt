@@ -38,12 +38,42 @@ func describe() -> String:
 			return "Adds %s of damage as fire" % percent
 		&"explode":
 			return "Slain enemies explode for %s of their max health" % percent
+		&"regen":
+			return "%.1f health a second" % value
+		&"warn":
+			return "Shows ambushes on the map"
+		&"dodges":
+			return "+%d %s" % [int(value), "dodge" if value == 1.0 else "dodges"]
+		&"fire_trail":
+			return "Dodging leaves fire that burns for %s of your skill damage" % percent
 	var word := "increased" if value >= 0.0 else "reduced"
 	if kind == Kind.MORE:
 		word = "more" if value >= 0.0 else "less"
-	var names := {&"speed": "attack speed", &"move_speed": "movement speed", &"find": "better loot"}
+	var names := {&"speed": "attack speed", &"move_speed": "movement speed", &"find": "better loot", &"damage_taken": "damage taken",
+		&"blood": "healing from blood", &"drop_chance": "loot from draugr", &"pickup": "pickup range", &"sight": "map sight",
+		&"dodge_recharge": "dodge recharge", &"dodge_length": "dodge length"}
 	var label: String = names.get(stat, String(stat))
 	return "%s %s %s%s" % [percent, word, "" if tag == &"" else String(tag) + " ", label]
+
+
+## A word or two for a small tile. Only for bonuses that armor has.
+func brief() -> String:
+	var percent := "%+d%%" % roundi(value * 100.0)
+	match stat:
+		&"max_health":
+			return "%+d health" % int(value)
+		&"life_on_kill":
+			return "+%d per kill" % int(value)
+		&"regen":
+			return "+%.1f a second" % value
+		&"warn":
+			return "Sees graves"
+		&"dodges":
+			return "+%d %s" % [int(value), "dodge" if value == 1.0 else "dodges"]
+		&"fire_trail":
+			return "Fire trail"
+	return "%s %s" % [percent, {&"find": "rarity", &"drop_chance": "loot", &"pickup": "reach", &"sight": "sight", &"damage_taken": "hurt",
+		&"blood": "blood", &"move_speed": "speed", &"dodge_recharge": "refill", &"dodge_length": "dodge"}.get(stat, "")]
 
 
 static func total(base: float, p_stat: StringName, mods: Array[StatMod], tags: Array[StringName]) -> float:
