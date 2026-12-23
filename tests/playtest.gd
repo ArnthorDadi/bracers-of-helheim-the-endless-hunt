@@ -44,6 +44,7 @@ func _run() -> void:
 	if _part == "screen":
 		await _check_screen()
 		await _check_hit_stops()
+		await _check_hit_reactions()
 	if _part == "save":
 		await _check_save()
 	if _part == "title":
@@ -339,6 +340,42 @@ func _check_hit_stops() -> void:
 	_expect("the player dies in slow motion", player.is_dead() and frozen.call())
 	_main.restart()
 	_expect("a restart runs at full speed", not frozen.call())
+	await _close()
+
+
+## A hit must rock the body away from the blow, and it must recover fully.
+func _check_hit_reactions() -> void:
+	await _open()
+	_main.start_map(5, 11)
+	var level := _main.level
+	for elite: int in [-1, 1]:
+		# On the left it faces right, on the right it faces left.
+		var side := 1.0 if elite < 0 else -1.0
+		var enemy := level.spawn(Level.DRAUGR, _main.player.ground + Vector2(200 * side, 0))
+		var asleep := enemy._body.scale.y
+		if elite >= 0:
+			enemy.make_elite(elite)
+			asleep *= float(Draugr.ELITES[elite][2])
+		_expect("sleepers are drawn at full size", is_equal_approx(enemy._body.scale.y, asleep))
+		level.wake(enemy)
+		await process_frame
+		await process_frame
+		var height := enemy._body.scale.y
+		enemy._walk = 0.0
+		enemy.take_hit({&"physical": enemy.max_health * 0.3}, Vector2(90 * side, 0))
+		await process_frame
+		await process_frame
+		_expect("a hit squashes the body and tips it away", enemy._body.scale.y < height * 0.95 and enemy._body.rotation * side > 0.05)
+		_expect("a hit throws sparks", level.actors.get_children().any(func(node: Node) -> bool: return node is Sparks))
+		for i: int in 40:
+			await process_frame
+		_expect("the body recovers", is_equal_approx(enemy._body.scale.y, height))
+		var facing := signf(enemy._body.scale.x)
+		enemy.take_hit({&"physical": 1e6}, Vector2(90 * side, 0))
+		var corpses := level.actors.get_children().filter(func(node: Node) -> bool: return node is Corpse)
+		var body := (corpses.back() as Corpse)._body
+		_expect("the corpse keeps its size and facing", is_equal_approx(body.scale.y, height) and signf(body.scale.x) == facing and facing == -side)
+		await process_frame
 	await _close()
 
 
