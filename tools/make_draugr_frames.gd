@@ -107,6 +107,8 @@ const JARL_BACK: Array[Array] = [
 	[Vector2i(10, 15), Vector2i(5, 9), Vector2i(21, 15), Vector2i(27, 12), Vector2(8, 17), Vector2(-0.3, -1)],
 	[Vector2i(13, 15), Vector2i(24, 9), Vector2i(21, 16), Vector2i(28, 13)],
 ]
+const SHIELD_SHEET := "res://assets/sprites/shield_bearer_frames.png"
+const RUST := {"4a3b32": Color("5e2a24"), "524137": Color("4b211d"), "514037": Color("6b6f78"), "5f4c40": Color("585c66")}
 const CHANTER_SHEET := "res://assets/sprites/chanter_frames.png"
 const TEAL := {"4a3b32": Color("1f5a5c"), "524137": Color("184849"), "514037": Color("2e7d78"), "5f4c40": Color("276b68")}
 const SKULL := Color("e6e0cc")
@@ -159,6 +161,7 @@ func _init() -> void:
 	for column: int in 10:
 		_skull(chanter, Vector2i(column * FRAME, 0), column >= 5)
 	chanter.save_png(CHANTER_SHEET)
+	_sheet(_recolored(front, RUST), _recolored(back, RUST), FRONT_POSES, BACK_POSES, false).save_png(SHIELD_SHEET)
 	_sheet(_recolored(front, PALE), _recolored(back, PALE), ARCHER_FRONT, ARCHER_BACK, true).save_png(ARCHER_SHEET)
 	quit()
 

@@ -69,6 +69,7 @@ func _run() -> void:
 		await _check_wolves()
 		await _check_chanter()
 		await _check_garm()
+		await _check_shield_bearer()
 		await _check_dodge()
 		await _check_torches()
 	if _part == "home":
@@ -2485,6 +2486,54 @@ func _check_marks() -> void:
 		before = now
 	_expect("an attack, a burn and a shock are drawn: %d changes" % changes, changes >= 5 and drawn[0] >= changes)
 	_expect("and not every frame: %d of 240" % drawn[0], drawn[0] < 40)
+	await _close()
+
+
+## A shield-bearer blocks from the front until he swings, and turns slowly.
+func _check_shield_bearer() -> void:
+	await _open()
+	var level := _main.level
+	var player := _main.player
+	_main.start_map(5, 11)
+	_expect("no shield-bearers before the sixth map", not level.enemies.any(func(enemy: Draugr) -> bool: return enemy is ShieldBearer))
+	_main.start_map(6, 11)
+	await process_frame
+	var bearers := level.enemies.filter(func(enemy: Draugr) -> bool: return enemy is ShieldBearer)
+	_expect("then some packs have them: %d" % bearers.size(), bearers.size() >= Level.SHIELDS_EACH * 2
+		and bearers.all(func(enemy: Draugr) -> bool: return not enemy.pack.any(func(other: Draugr) -> bool: return other is Wolf or other is Chanter)))
+	for enemy: Draugr in level.enemies.duplicate():
+		level.enemies.erase(enemy)
+		enemy.queue_free()
+	level.ambushes.clear()
+	level.boss = null
+	var home := level.map.boss_at()
+	player.place(home + Vector2(0, 300))
+	player._grace_left = 100.0
+	var bearer := level.spawn(Level.SHIELD_BEARER, home) as ShieldBearer
+	bearer.max_health = 1000.0
+	bearer.health = 1000.0
+	bearer._speed = 0.0
+	var lost := func(way: Vector2) -> float:
+		var before := bearer.health
+		bearer.take_hit({&"physical": 100.0}, Vector2.ZERO, way)
+		return before - bearer.health
+	_expect("asleep, his guard is down", is_equal_approx(lost.call(Vector2.UP), 100.0))
+	level.wake(bearer)
+	for i: int in 30:
+		await process_frame
+	_expect("a blow from the front glances off", is_equal_approx(lost.call(Vector2.UP), 100.0 * ShieldBearer.LET_THROUGH))
+	_expect("one from behind lands", is_equal_approx(lost.call(Vector2.DOWN), 100.0))
+	_expect("fire on the ground gets under the shield", is_equal_approx(lost.call(Vector2.ZERO), 100.0))
+	player.place(home + Vector2(0, -300))
+	for i: int in 6:
+		await process_frame
+	_expect("he turns slowly, so getting past him opens his back", is_equal_approx(lost.call(Vector2.DOWN), 100.0))
+	for i: int in 110:
+		await process_frame
+	_expect("but he does turn", is_equal_approx(lost.call(Vector2.DOWN), 100.0 * ShieldBearer.LET_THROUGH))
+	bearer._state = Draugr.State.WINDUP
+	bearer._timer = 10.0
+	_expect("his own swing opens him", is_equal_approx(lost.call(Vector2.DOWN), 100.0))
 	await _close()
 
 
