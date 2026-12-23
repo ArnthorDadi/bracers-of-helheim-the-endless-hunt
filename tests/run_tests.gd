@@ -735,6 +735,15 @@ func _test_draugr_poses() -> void:
 	jarl._state = Draugr.State.RECOVER
 	jarl._timer = Jarl.REST
 	_check("and smashes as he lands", jarl._pose(), Draugr.Pose.SMASH)
+	var frames := (jarl.get_node("Body/Torso") as Sprite2D).texture.get_image()
+	var size := frames.get_height() / 3
+	var cut_off := false
+	for x: int in frames.get_width():
+		for y: int in frames.get_height():
+			# Only the feet may touch the edge, at the bottom.
+			if (x % size == 0 or x % size == size - 1 or y % size == 0) and frames.get_pixel(x, y).a > 0.0:
+				cut_off = true
+	_check("his axe fits in the frame", cut_off, false)
 	# Only gets a parent in a level.
 	jarl._bar.free()
 	jarl.free()
