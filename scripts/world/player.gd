@@ -30,6 +30,9 @@ const PICKUP_RANGE := 120.0
 const LEAST_DAMAGE := 0.4
 const BASE_HEALTH := 100.0
 const HIT_GRACE := 0.25
+## Over the horns.
+const BAR_HEIGHT := 108.0
+const HURT_COLOR := Color(1.0, 0.3, 0.25)
 const STEP_TIME := 0.29
 ## The fall onto a new map.
 const ARRIVE_TIME := 0.32
@@ -75,12 +78,21 @@ var _hurt_tint: Tween
 ## A portal has him. He can neither act nor be hurt.
 var _taken := false
 var _arrive_left := 0.0
+var _bar := HealthBar.new()
 
 @onready var _body: VikingBody = $Body
 @onready var camera: ShakeCamera = $Camera
 
 
 func _ready() -> void:
+	_bar.position.y = -BAR_HEIGHT
+	_bar.width = 58.0
+	_bar.color = HealthBar.PLAYER
+	_bar.low_color = HealthBar.PLAYER_LOW
+	_bar.unhurt_alpha = 0.8
+	# Over the bars of the enemies around him.
+	_bar.z_index += 1
+	add_child(_bar)
 	inventory.changed.connect(_refresh)
 	_refresh()
 
@@ -124,6 +136,9 @@ func _process(delta: float) -> void:
 	position = Iso.to_screen(ground)
 	camera.look_ahead(Iso.to_screen(_velocity.limit_length(SPEED * 2.0)) * LOOK_AHEAD, sprint())
 	_body.animate(delta, _dodge_way * 2.5 if is_dodging() else move * (1.0 + sprint()), _facing)
+	# Nothing can hurt him at home.
+	_bar.visible = not level.is_home and _arrive_left <= 0.0
+	_bar.update(health, max_health(), delta)
 	queue_redraw()
 	if _arrive_left > 0.0:
 		_fall_in(delta)
@@ -192,6 +207,7 @@ func fire_damage() -> float:
 
 ## Moves to the start of a map with full health.
 func place(at: Vector2) -> void:
+	_bar.hide()
 	ground = at
 	position = Iso.to_screen(at)
 	health = max_health()
@@ -220,6 +236,7 @@ func arrive() -> void:
 ## Called every frame while a portal takes him, with `share` going from 0 to 1.
 func pull_in(at: Vector2, share: float) -> void:
 	_taken = true
+	_bar.hide()
 	_dodge_left = 0.0
 	camera.look_ahead(Vector2.ZERO, 0.0)
 	if _hurt_tint != null:
@@ -250,7 +267,10 @@ func take_damage(amount: float, heavy := false, attacker := "") -> void:
 	last_hit_by = attacker
 	amount *= damage_taken()
 	health = maxf(0.0, health - amount)
-	hurt.emit(amount / max_health())
+	var share := amount / max_health()
+	hurt.emit(share)
+	# With a minus, so it is not mistaken for damage he deals.
+	level.add_effect(DamageNumber.create(position + Vector2(0, -BAR_HEIGHT), -amount, HURT_COLOR, lerpf(1.1, 1.6, minf(1.0, share * 3.0))))
 	camera.shake(5.0)
 	_body.modulate = Color(3.0, 0.6, 0.6)
 	_hurt_tint = create_tween()
@@ -261,6 +281,7 @@ func take_damage(amount: float, heavy := false, attacker := "") -> void:
 			level.hit_stop.strike(0.06)
 	else:
 		_body.fall()
+		_bar.hide()
 		camera.look_ahead(Vector2.ZERO, 0.0)
 		level.hit_stop.strike(0.12, 0.9)
 		died.emit()

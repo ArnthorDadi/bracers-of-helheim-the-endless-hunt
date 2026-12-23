@@ -88,6 +88,7 @@ var _from_behind := false
 var _column := 0
 var _burn_shown := 0.0
 var _burn_timer := 0.0
+var _bar := HealthBar.new()
 
 @onready var _body: Node2D = $Body
 
@@ -116,6 +117,7 @@ func make_elite(index: int) -> void:
 	damage *= elite[5]
 	radius *= elite[2]
 	bar_height *= elite[2]
+	_place_bar()
 	knockback_taken = 0.3
 	fling_taken = 0.6
 	recoil_taken = 0.75
@@ -126,6 +128,8 @@ func make_elite(index: int) -> void:
 func _ready() -> void:
 	_full_scale = _body.scale
 	_odd = get_index() % 2 == 1
+	add_child(_bar)
+	_place_bar()
 	# Sleepers cost nothing until they are called.
 	set_process(not _asleep)
 
@@ -185,6 +189,8 @@ func _process(delta: float) -> void:
 	_flash = maxf(0.0, _flash - delta * 7.0)
 	_recoil = maxf(0.0, _recoil - delta * 5.0)
 	_animate()
+	_bar.visible = _rising <= 0.0
+	_bar.update(health, max_health, delta)
 	queue_redraw()
 
 
@@ -194,15 +200,17 @@ func _draw() -> void:
 	if _state == State.WINDUP:
 		draw_arc(Vector2.ZERO, radius * 1.6, 0.0, TAU, 24, Color(1.0, 0.25, 0.2, 0.9), 3.0)
 	draw_set_transform(Vector2.ZERO)
-	if health < max_health:
-		draw_rect(Rect2(-20, -bar_height, 40, 5), Color(0, 0, 0, 0.7))
-		draw_rect(Rect2(-19, 1.0 - bar_height, 38.0 * health / max_health, 3), Color(0.85, 0.2, 0.2))
 	for i: int in ailments.burn_stacks():
 		draw_circle(Vector2(-14 + i * 7, -bar_height - 6.0), 2.5, Color(1.0, 0.5, 0.15))
 	if ailments.shock > 0.0:
 		draw_circle(Vector2(10, -bar_height - 6.0), 2.5, Color(0.5, 0.75, 1.0))
 	if elite_name != "":
 		draw_string(ThemeDB.fallback_font, Vector2(-80, -bar_height - 12.0), elite_name, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, elite_color)
+
+
+func _place_bar() -> void:
+	_bar.position.y = -bar_height
+	_bar.width = 40.0 * radius / RADIUS
 
 
 ## `fling` throws the body if this hit kills. It defaults to the knockback.
