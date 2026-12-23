@@ -78,9 +78,14 @@ static func changes(before: SkillSpec, after: SkillSpec) -> PackedStringArray:
 	var lines: PackedStringArray = []
 	for one: Array in [["Damage", roundi(before.hit_damage()), roundi(after.hit_damage())],
 			["Thrown at once", before.projectiles, after.projectiles], ["Jumps", before.chains, after.chains],
+			["Passes through", before.pierces, after.pierces],
+			["Second hit", roundi(before.hit_damage() * before.aftershock), roundi(after.hit_damage() * after.aftershock)],
+			["Health for each enemy hit", roundi(before.life_on_hit), roundi(after.life_on_hit)],
 			["Radius", roundi(before.radius) if _hits_area(before) else 0, roundi(after.radius) if _hits_area(after) else 0]]:
 		if one[1] != one[2]:
 			lines.append(change(one[0], one[1], one[2]))
+	if after.returns and not before.returns:
+		lines.append(colored("Comes back and hits again", BETTER))
 	if not is_equal_approx(before.cooldown, after.cooldown):
 		lines.append(change("Uses a second", snappedf(1.0 / before.cooldown, 0.1), snappedf(1.0 / after.cooldown, 0.1)))
 	return lines
@@ -131,8 +136,16 @@ static func _skill(p_rune: Rune, socket: int, p_bracer: Bracer) -> PackedStringA
 		lines.append("Throws %d at once" % spec.projectiles)
 	if spec.chains > 0:
 		lines.append("Jumps to %d more enemies" % spec.chains)
+	if spec.pierces > 0:
+		lines.append("Passes through %d enemies" % spec.pierces)
+	if spec.returns:
+		lines.append("Comes back and hits again")
 	if _hits_area(spec):
 		lines.append("Radius %d" % roundi(spec.radius))
+	if spec.aftershock > 0.0:
+		lines.append("Hits again for %d" % roundi(spec.hit_damage() * spec.aftershock))
+	if spec.life_on_hit > 0.0:
+		lines.append("Heals %d for each enemy hit, up to %d each use" % [roundi(spec.life_on_hit), roundi(SkillUse.MAX_HEALING)])
 	for support: Rune in spec.supports:
 		lines.append(quiet("Helped by ") + _name(support))
 	return lines

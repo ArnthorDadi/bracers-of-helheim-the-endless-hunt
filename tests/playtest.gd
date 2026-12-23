@@ -9,6 +9,8 @@ const BUILDS := {
 	"hammer_storm": [&"mjolnir", &"splinter", &"leap", &"ember"],
 	"wide_slam": [&"jotunn", &"reach", &"haste", &"ember"],
 	"frost_nova": [&"nifl", &"reach", &"haste", &"ember"],
+	"hammer_return": [&"mjolnir", &"recall", &"fang", &"weight"],
+	"slam_echo": [&"jotunn", &"echo", &"rime", &"oath"],
 	"still": [&"mjolnir", &""],
 }
 const MAP_SECONDS := 200.0
@@ -47,6 +49,7 @@ func _run() -> void:
 		await _check_hit_reactions()
 		await _check_skill_looks()
 		await _check_loot_reveal()
+		await _check_supports()
 		await _check_danger()
 		await _check_boss_moments()
 		await _check_viking_moves()
@@ -112,7 +115,7 @@ func _one_map(runes: Array) -> void:
 func _check_bodies(runes: Array) -> void:
 	if _main.level.depth == 1:
 		return
-	_expect("bodies on the cleared map: %d" % _bodies, _bodies < 10 if runes.has(&"nifl") else _bodies > 20)
+	_expect("bodies on the cleared map: %d" % _bodies, _bodies < 10 if runes.has(&"nifl") or runes.has(&"rime") else _bodies > 20)
 	_expect("bodies are gone on the next map", not _main.level.actors.get_children().any(func(node: Node) -> bool: return node is Corpse))
 
 
@@ -123,7 +126,7 @@ func _check_fight_sounds() -> void:
 		expected = [&"throw", &"hit", &"swipe", &"hurt", &"death"]
 	elif _part != "start":
 		expected.append_array([&"boss_roar", &"boss_slam", &"boss_fall", &"portal", &"portal_enter", &"land", &"drop_rare", &"pickup_rare", &"chest"])
-		expected.append({"hammer_storm": &"throw", "wide_slam": &"slam", "frost_nova": &"frost"}[_part])
+		expected.append({&"mjolnir": &"throw", &"jotunn": &"slam", &"nifl": &"frost"}[BUILDS[_part][0]])
 	var silent := expected.filter(func(id: StringName) -> bool: return not Sound.play_counts.has(id))
 	_expect("sounds were heard, missing: %s" % [silent], silent.is_empty())
 	# With the starting runes, time can run out in the middle of the boss fight.
@@ -444,6 +447,90 @@ func _check_skill_looks() -> void:
 		hammer._process(0.0005)
 	_expect("the trail keeps its length during a freeze", length > 60.0 and hammer.position.distance_to(hammer._trail[0]) > length - 12.0)
 	await _close()
+
+
+## Supports that change how a skill hits, against still targets in a row.
+func _check_supports() -> void:
+	await _open()
+	_main.start_map(1, 11)
+	var level := _main.level
+	var player := _main.player
+	for enemy: Draugr in level.enemies.duplicate():
+		enemy.ground = Vector2(-9999, -9999)
+	var way := Vector2.ZERO
+	for i: int in 16:
+		var ray := Vector2.from_angle(TAU * i / 16.0)
+		if way == Vector2.ZERO and level.map.has_line(player.ground, player.ground + ray * 520.0):
+			way = ray
+	_expect("there is room to throw", way != Vector2.ZERO)
+	var plain := await _hits_on_row([&"mjolnir"], way, 130.0)
+	_expect("a plain hammer stops at the first", plain[0] > 0.0 and plain[1] == 0.0)
+	var fang := await _hits_on_row([&"mjolnir", &"fang"], way, 130.0)
+	_expect("fang passes through two", fang.min() > 0.0)
+	var recall := await _hits_on_row([&"mjolnir", &"recall"], way, 130.0)
+	_expect("recall hits the first twice", recall[0] > plain[0] * 1.2)
+	_expect("the hammer is caught", not level.actors.get_children().any(func(node: Node) -> bool: return node is Hammer))
+	var both := await _hits_on_row([&"mjolnir", &"fang", &"recall"], way, 130.0)
+	_expect("fang and recall hit all three both ways", both.min() > fang.min() * 1.1)
+	await _hits_on_row([&"mjolnir", &"fang", &"oath"], way, 130.0)
+	_expect("oath heals for each hit", is_equal_approx(player.health, 53.0))
+	await _hits_on_row([&"mjolnir", &"fang", &"recall", &"oath"], way, 130.0)
+	_expect("but only so much for each use", is_equal_approx(player.health, 50.0 + SkillUse.MAX_HEALING))
+	var slam := await _hits_on_row([&"jotunn"], way, 60.0)
+	var echo := await _hits_on_row([&"jotunn", &"echo"], way, 60.0)
+	_expect("echo hits the ground again", slam[0] > 0.0 and is_equal_approx(echo[0], slam[0] * 0.9 * 1.5))
+	# Another skill must not refill what one use can heal.
+	await _hits_on_row([&"jotunn", &"echo", &"oath"], way, 1.0, true)
+	_expect("each use has its own limit", is_equal_approx(player.health, 50.0 + SkillUse.MAX_HEALING))
+	# Leaving the map before the second hit. The same map again, so it would land on the target.
+	player._cast(0)
+	_main.start_map(1, 11)
+	for enemy: Draugr in level.enemies.duplicate():
+		enemy.ground = Vector2(-9999, -9999)
+	var target := level.spawn(Level.DRAUGR, player.ground)
+	target.set_process(false)
+	for i: int in 40:
+		await process_frame
+	_expect("an aftershock does not follow to the next map", target.health == target.max_health)
+	await _close()
+
+
+## Uses the first rune once on three still targets, and with `twice` a plain skill after it. Returns the health each lost.
+func _hits_on_row(runes: Array[StringName], way: Vector2, gap: float, twice := false) -> Array[float]:
+	var level := _main.level
+	var player := _main.player
+	var bag := player.inventory
+	bag.bracer.links = [Vector2i(0, 1), Vector2i(1, 2), Vector2i(2, 3)]
+	bag.bracer.socket_count = 4
+	bag.bracer.sockets.fill(null)
+	for i: int in runes.size():
+		bag.bracer.sockets[i] = RuneLibrary.find(runes[i])
+	bag.changed.emit()
+	var row: Array[Draugr] = []
+	for i: int in 3:
+		var target := level.spawn(Level.DRAUGR, player.ground + way * gap * (i + 1))
+		target.max_health = 100000.0
+		target.health = target.max_health
+		target.set_process(false)
+		row.append(target)
+	player.health = 50.0
+	player.aim = player.ground + way * gap
+	player._cast(0)
+	if twice:
+		# A plain skill used before the second hit lands.
+		await process_frame
+		player.skills.append(SkillSpec.build(RuneLibrary.find(&"nifl"), [], []))
+		player.cooldowns.append(0.0)
+		player._cast(player.skills.size() - 1)
+	for i: int in 150:
+		await process_frame
+	var hits: Array[float] = []
+	for target: Draugr in row:
+		hits.append(target.max_health - target.health)
+		level.enemies.erase(target)
+		level.awake.erase(target)
+		target.queue_free()
+	return hits
 
 
 ## A chest rattles first, then its loot comes out piece by piece and can all be taken.

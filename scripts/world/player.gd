@@ -14,6 +14,7 @@ const STEP_TIME := 0.29
 ## The fall onto a new map.
 const ARRIVE_TIME := 0.32
 const ARRIVE_HEIGHT := 330.0
+const AFTERSHOCK_DELAY := 0.4
 const CAST_SOUNDS := {Rune.Shape.PROJECTILE: &"throw", Rune.Shape.SLAM: &"slam", Rune.Shape.NOVA: &"frost"}
 const SKILL_ACTIONS: Array[StringName] = [&"skill_1", &"skill_2", &"skill_3", &"skill_4"]
 
@@ -171,6 +172,7 @@ func take_damage(amount: float, heavy := false, attacker := "") -> void:
 func _cast(index: int) -> void:
 	var spec := skills[index]
 	cooldowns[index] = spec.cooldown
+	var use := SkillUse.of(spec)
 	var direction := ground.direction_to(aim) if aim.distance_to(ground) > 1.0 else _facing.normalized()
 	_facing = direction
 	_face_aim_left = 0.25
@@ -185,17 +187,19 @@ func _cast(index: int) -> void:
 			level.add_effect(Sparks.create(Iso.to_screen(ground) - behind, Vector2(0, -40) + toward * 20.0 + behind, toward, spec.rune.color, 0.6))
 			for i: int in spec.projectiles:
 				var spread := (i - (spec.projectiles - 1) / 2.0) * 0.22
-				level.add_effect(Hammer.create(level, spec, ground, direction.rotated(spread)))
+				level.add_effect(Hammer.create(level, use, ground, direction.rotated(spread)))
 		Rune.Shape.SLAM:
 			var at := ground + direction * minf(75.0, ground.distance_to(aim))
 			if not level.map.has_line(ground, at):
 				at = ground
 			GroundCrack.smash(level, at, spec.radius, spec.rune.color)
-			_hit_area(spec, at, 150.0)
+			_hit_area(use, at, 150.0)
+			_aftershock(use, at)
 			camera.shake(4.0)
 		Rune.Shape.NOVA:
 			IceSpike.burst(level, ground, spec.radius)
-			_hit_area(spec, ground, 60.0)
+			_hit_area(use, ground, 60.0)
+			_aftershock(use, ground)
 
 
 func _fall_in(delta: float) -> void:
@@ -218,10 +222,29 @@ func _kick_up_dust(move: Vector2) -> void:
 	_last_move = move
 
 
-func _hit_area(spec: SkillSpec, at: Vector2, knockback: float) -> void:
+## Hits the same ground again a moment later.
+func _aftershock(use: SkillUse, at: Vector2) -> void:
+	if use.spec.aftershock <= 0.0:
+		return
+	var hit_on := level.map
+	await get_tree().create_timer(AFTERSHOCK_DELAY, false).timeout
+	if level.map != hit_on:
+		return
+	Sound.play(CAST_SOUNDS[use.spec.rune.shape])
+	_hit_area(use, at, 0.0, use.spec.aftershock)
+
+
+## `share` is how much of the skill's damage lands.
+func _hit_area(use: SkillUse, at: Vector2, knockback: float, share := 1.0) -> void:
+	var spec := use.spec
+	var parts := {}
+	for element: StringName in spec.parts:
+		parts[element] = spec.parts[element] * share
 	level.add_effect(Burst.create(at, spec.radius, spec.rune.color))
 	for enemy: Draugr in level.enemies_within(at, spec.radius):
-		enemy.take_hit(spec.parts, ground.direction_to(enemy.ground) * knockback)
+		var away := ground.direction_to(enemy.ground)
+		enemy.take_hit(parts, away * knockback, away)
+		heal(use.healing())
 
 
 func _refresh() -> void:
