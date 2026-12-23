@@ -95,6 +95,8 @@ var _walk_shown := 0.0
 var _burn_shown := 0.0
 var _burn_timer := 0.0
 var _bar := HealthBar.new()
+## What _draw last showed that can change: the ring of an attack, burns and shock.
+var _marks := Vector3i.ZERO
 
 @onready var _body: Node2D = $Body
 @onready var _legs: Sprite2D = $Body/Legs
@@ -132,6 +134,7 @@ func make_elite(index: int) -> void:
 	recoil_taken = 0.75
 	shard_count = 18
 	loot_source = Loot.Source.ELITE
+	queue_redraw()
 
 
 func _ready() -> void:
@@ -200,7 +203,11 @@ func _process(delta: float) -> void:
 	_animate()
 	_bar.visible = _rising <= 0.0
 	_bar.update(health, max_health, delta)
-	queue_redraw()
+	# Drawing again every frame would be over a quarter of the work in a swarm.
+	var marks := Vector3i(int(_state == State.WINDUP), ailments.burn_stacks(), int(ailments.shock > 0.0))
+	if marks != _marks:
+		_marks = marks
+		queue_redraw()
 
 
 func _draw() -> void:
