@@ -54,6 +54,7 @@ func _run() -> void:
 		await _check_travel()
 		await _check_kill_streak()
 		await _check_fall()
+		await _check_skill_bar()
 		await _check_torches()
 	if _part == "save":
 		await _check_save()
@@ -587,6 +588,55 @@ func _check_boss_moments() -> void:
 	await wait.call(20)
 	_expect("the camera stays put with screen effects off", camera.zoom == Vector2.ONE and camera.offset == Vector2.ZERO)
 	Settings.screen_effects = 1.0
+	await _close()
+
+
+## Using a skill shows its rune on the floor, and the bar tells when a slow one is ready again.
+func _check_skill_bar() -> void:
+	await _open()
+	var player := _main.player
+	var bar := _main.hud._skills
+	player.inventory.bracer.sockets[1] = RuneLibrary.find(&"nifl")
+	player.inventory.changed.emit()
+	var skill := -1
+	for i: int in player.skills.size():
+		if player.skills[i].cooldown >= SkillBar.SLOW:
+			skill = i
+	_expect("there is a slow skill to test", skill >= 0)
+	if skill < 0:
+		await _close()
+		return
+	var id := player.skills[skill].rune.id
+	await process_frame
+	player._cast(skill)
+	await process_frame
+	await process_frame
+	var marks := _main.level.actors.get_children().filter(func(child: Node) -> bool: return child is RuneMark)
+	_expect("his rune burns on the floor, under enemy warnings", marks.size() == 1 and marks[0].z_index < -1)
+	_expect("the skill kicks", bar._kicks[id] > 0.0 and bar._flashes[id] == 0.0)
+	var flashed := 0.0
+	for i: int in ceili(player.skills[skill].cooldown * 60.0) + 3:
+		await process_frame
+		if player.cooldowns[skill] > 0.0:
+			flashed = maxf(flashed, bar._flashes[id])
+	_expect("it flashes when ready, not before", flashed == 0.0 and bar._flashes[id] > 0.0)
+	_expect("the rune on the floor is gone", not is_instance_valid(marks[0]))
+	player._cast(skill)
+	await process_frame
+	var rune := player.inventory.bracer.sockets[1]
+	player.inventory.bracer.sockets[1] = null
+	player.inventory.changed.emit()
+	await process_frame
+	player.inventory.bracer.sockets[1] = rune
+	player.inventory.changed.emit()
+	await process_frame
+	_expect("a rune put back doesn't flash", bar._flashes[id] == 0.0)
+	player._cast(skill)
+	await process_frame
+	_main.restart()
+	for i: int in 5:
+		await process_frame
+	_expect("a new map doesn't flash", bar._flashes.values().max() == 0.0)
 	await _close()
 
 

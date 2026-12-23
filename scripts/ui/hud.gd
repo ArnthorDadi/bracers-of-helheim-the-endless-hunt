@@ -1,8 +1,6 @@
 class_name Hud
 extends Control
 
-const KEYS: Array[String] = ["LMB", "RMB", "Q", "E"]
-const ICON := 58.0
 const MESSAGE_TIME := 3.5
 const MAX_MESSAGES := 6
 const BOSS_BAR_TIME := 0.9
@@ -19,6 +17,7 @@ var _boss_filled := 0.0
 var _card := TitleCard.new()
 var _streak := StreakView.new()
 var _fall := FallView.new()
+var _skills := SkillBar.new()
 ## Share of the screen height.
 var _card_height := 0.0
 
@@ -42,6 +41,7 @@ func announce(title: String, line: String, color: Color, at: Vector2) -> void:
 func clear_for_new_map() -> void:
 	_card.clear()
 	_streak.clear()
+	_skills.clear()
 
 
 func _process(delta: float) -> void:
@@ -53,6 +53,7 @@ func _process(delta: float) -> void:
 		_card.update(level.hit_stop.real_delta)
 		_boss_filled = minf(1.0, _boss_filled + delta / BOSS_BAR_TIME) if _boss_awake() else 0.0
 		_streak.update(level.streak, delta)
+		_skills.update(player.skills, player.cooldowns, delta)
 		if player.is_dead():
 			_fall.update(level.hit_stop.real_delta)
 		_health.update(player.health, player.max_health(), delta)
@@ -91,12 +92,7 @@ func _draw_health() -> void:
 
 
 func _draw_skills() -> void:
-	for i: int in player.skills.size():
-		var spec := player.skills[i]
-		var rect := Rect2(size.x / 2.0 + (i - player.skills.size() / 2.0) * (ICON + 12), size.y - 92, ICON, ICON)
-		RuneTile.draw_rune(self, rect, spec.rune)
-		draw_rect(Rect2(rect.position, Vector2(ICON, ICON * player.cooldowns[i] / spec.cooldown)), Color(0, 0, 0, 0.65))
-		_text(KEYS[i], rect.position + Vector2(0, ICON + 20), 15)
+	_skills.draw(self, size, player.skills, player.cooldowns)
 	if player.skills.is_empty():
 		_centered("No skill rune! Press Tab.", size.y - 50, 18, Color(1, 0.5, 0.4))
 
