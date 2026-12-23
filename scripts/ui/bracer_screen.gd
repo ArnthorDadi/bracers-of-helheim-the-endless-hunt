@@ -130,7 +130,7 @@ func _build() -> void:
 	_add_label(armor_label, Vector2(ARMOR_X, 180), 18)
 	_add_label(_note, Vector2(BAG_AT.x + 60, 182), 16)
 	var hint := Label.new()
-	hint.text = "Tab: close"
+	hint.text = "Tab: close    C: stats"
 	hint.modulate.a = 0.6
 	_add_label(hint, Vector2(BAG_AT.x, 676), 15)
 

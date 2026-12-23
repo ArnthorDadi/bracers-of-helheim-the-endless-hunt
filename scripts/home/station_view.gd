@@ -12,6 +12,7 @@ const GOLD := Color(1.0, 0.8, 0.45)
 var inventory: Inventory
 var _title := ""
 var _line := ""
+var _footer := "Esc: back"
 
 
 func _init() -> void:
@@ -39,7 +40,7 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.05, 0.96))
 	TitleCard.draw_text(self, _title, Vector2(80, 88), 38, GOLD, 6)
 	TitleCard.draw_text(self, _line, Vector2(80, 122), 18, QUIET, 4)
-	TitleCard.draw_text(self, "Esc: back", Vector2(80, size.y - 32), 15, Color(QUIET, 0.8), 4)
+	TitleCard.draw_text(self, _footer, Vector2(80, size.y - 32), 15, Color(QUIET, 0.8), 4)
 
 
 ## A box that lights up under the mouse or the keys.

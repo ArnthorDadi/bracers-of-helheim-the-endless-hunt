@@ -1,0 +1,219 @@
+class_name StatsView
+extends StationView
+## The character sheet: what he can do now, with everything he wears. Opens anywhere, not only at home.
+
+const BODY: PackedScene = preload("res://scenes/viking_body.tscn")
+const FEET := Vector2(196, 560)
+const LEFT := 340.0
+const RIGHT := 700.0
+const TOP := 176.0
+const LEFT_WIDTH := 300.0
+const RIGHT_WIDTH := 500.0
+const STEP := 29.0
+const SKILL_STEP := 46.0
+const GROUP_GAP := 42.0
+
+## One line of the sheet. Hovering it shows where the number comes from.
+class Row extends Control:
+	var label := ""
+	var value := ""
+	var color := Color.WHITE
+	var picture: Texture2D
+	var detail := ""
+	var card_title := ""
+	var card := ""
+	var lit := false
+
+	func _draw() -> void:
+		if lit:
+			draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.07))
+		var base := size.y / 2.0 + 6.0
+		var x := 8.0
+		if picture != null:
+			draw_texture_rect(picture, Rect2(6, size.y / 2.0 - 18.0, 36, 36), false)
+			x = 54.0
+		if detail != "":
+			TitleCard.draw_text(self, detail, Vector2(x, base + 11.0), 14, StationView.QUIET, 0)
+			base -= 8.0
+		TitleCard.draw_text(self, label, Vector2(x, base), 17, Color(0.85, 0.89, 0.95), 0)
+		TitleCard.draw_text(self, value, Vector2(size.x - 8.0 - TitleCard.width_of(value, 17), size.y / 2.0 + 6.0), 17, color, 0)
+
+var player: Player
+var _rows: Array[Row] = []
+var _headings: Array[Array] = []
+var _body: VikingBody
+var _card := HoverCard.new()
+
+
+func _init() -> void:
+	super()
+	_title = "Your stats"
+	_line = "Everything you wear, added up. Point at a line to see where it comes from."
+	_footer = "C: close    Tab: gear"
+
+
+func _ready() -> void:
+	_body = BODY.instantiate()
+	_body.position = FEET
+	_body.scale = Vector2(9, 9)
+	add_child(_body)
+	add_child(_card)
+
+
+func close() -> void:
+	_card.visible = false
+	super()
+
+
+func _process(delta: float) -> void:
+	if visible:
+		_body.animate(delta, Vector2.ZERO, Vector2.RIGHT)
+
+
+func _refresh() -> void:
+	_card.visible = false
+	for row: Row in _rows:
+		row.free()
+	_rows.clear()
+	_headings.clear()
+	_body.wear(inventory.armor)
+
+	var at := Vector2(LEFT, TOP)
+	at = _add_group("Survive", at, LEFT_WIDTH, [
+		_number("Health", &"max_health", player.max_health(), Player.BASE_HEALTH),
+		_number("Damage you take", &"damage_taken", player.damage_taken() * 100.0, 100.0, "%d%%", true, "At least %d%% of a hit always gets through." % roundi(Player.LEAST_DAMAGE * 100.0)),
+		_number("Health a second", &"regen", inventory.stat(&"regen", 0.0), 0.0, "%.1f"),
+		_number("Health per kill", &"life_on_kill", inventory.stat(&"life_on_kill", 0.0), 0.0),
+		_number("Healing from blood", &"blood", inventory.stat(&"blood", Loot.HEAL), Loot.HEAL),
+	])
+	_add_group("Move", at + Vector2(0, GROUP_GAP), LEFT_WIDTH, [
+		_number("Run speed", &"move_speed", player.run_speed(), Player.SPEED, "%d", false, "Running without attacking builds up to a sprint, %d%% faster." % roundi(Player.SPRINT * 100.0)),
+		_number("Dodges", &"dodges", player.max_dodges(), Player.DODGES),
+		_number("Seconds to refill a dodge", &"dodge_recharge", player.dodge_refill(), Player.DODGE_RECHARGE, "%.2f", true),
+		_number("Dodge length", &"dodge_length", player.dodge_time() * Player.DODGE_SPEED, Player.DODGE_TIME * Player.DODGE_SPEED),
+		_number("Fire behind a dodge", &"fire_trail", player.fire_damage(), 0.0, "%d damage", false, "Damage to an enemy that stands in it until it goes out. It grows with your strongest skill."),
+	])
+
+	var attacks: Array[Row] = []
+	var bracer := inventory.bracer
+	for socket: int in bracer.socket_count:
+		if bracer.sockets[socket] != null and bracer.sockets[socket].is_skill():
+			attacks.append(_skill(socket))
+	at = _add_group("Kill", Vector2(RIGHT, TOP), RIGHT_WIDTH, attacks, SKILL_STEP)
+	var explode := _number("Slain enemies explode", &"explode", inventory.stat(&"explode", 0.0) * 100.0, 0.0, "%d%% of their health")
+	at = _add_rows(at, RIGHT_WIDTH, [explode], STEP)
+	_add_group("Find", at + Vector2(0, GROUP_GAP), RIGHT_WIDTH, [
+		_number("Rarer loot", &"find", inventory.stat(&"find", 1.0) * 100.0 - 100.0, 0.0, "%+d%%"),
+		_number("Loot from draugr", &"drop_chance", inventory.stat(&"drop_chance", 1.0) * 100.0 - 100.0, 0.0, "%+d%%"),
+		_number("Pickup range", &"pickup", player.pickup_range, Player.PICKUP_RANGE),
+		_number("Map sight", &"sight", inventory.stat(&"sight", Minimap.SIGHT), Minimap.SIGHT),
+		_yes_no("Ambushes on the map", &"warn"),
+	])
+	# Over the rows.
+	move_child(_card, -1)
+
+
+func _draw() -> void:
+	super()
+	# The figure is black, so it needs light behind it.
+	for i: int in 8:
+		draw_circle(FEET - Vector2(0, 140), 180.0 - i * 18.0, Color(0.6, 0.8, 1.0, 0.035))
+	draw_set_transform(FEET, 0.0, Iso.SQUASH)
+	draw_circle(Vector2.ZERO, 66.0, Color(0, 0, 0, 0.4))
+	draw_arc(Vector2.ZERO, 72.0, 0.0, TAU, 48, Color(0.5, 0.85, 1.0, 0.6), 4.0)
+	draw_set_transform(Vector2.ZERO)
+	for heading: Array in _headings:
+		var at: Vector2 = heading[1]
+		TitleCard.draw_text(self, heading[0], at + Vector2(8, 0), 21, GOLD, 4)
+		draw_line(at + Vector2(0, 10), at + Vector2(heading[2], 10), BORDER, 2.0)
+	var power := "Attack power %d" % roundi(inventory.bracer.power())
+	TitleCard.draw_text(self, power, Vector2(RIGHT + RIGHT_WIDTH - 8.0 - TitleCard.width_of(power, 17), TOP), 17, Color.WHITE, 4)
+
+
+## A heading with rows under it. Returns where the next one can start.
+func _add_group(title: String, at: Vector2, width: float, rows: Array[Row], step := STEP) -> Vector2:
+	_headings.append([title, at, width])
+	return _add_rows(at + Vector2(0, 14), width, rows, step)
+
+
+func _add_rows(at: Vector2, width: float, rows: Array[Row], step: float) -> Vector2:
+	for row: Row in rows:
+		row.position = at
+		row.size = Vector2(width, step)
+		row.mouse_entered.connect(_point_at.bind(row, true))
+		row.mouse_exited.connect(_point_at.bind(row, false))
+		add_child(row)
+		_rows.append(row)
+		at.y += step
+	return at
+
+
+func _point_at(row: Row, on: bool) -> void:
+	row.lit = on
+	row.queue_redraw()
+	if on:
+		_card.show_card(Rect2(row.position, row.size), row.card_title, row.color, row.card, row.picture)
+	elif not _rows.any(func(other: Row) -> bool: return other.lit):
+		_card.visible = false
+
+
+## `base` is what he has with no gear at all.
+func _number(label: String, stat: StringName, now: float, base: float, format := "%d", less_is_better := false, note := "") -> Row:
+	var row := Row.new()
+	row.label = label
+	# "None" where a zero would need words after it.
+	row.value = "None" if is_zero_approx(now) and format.contains(" ") else _write(format, now)
+	var gain := (base - now) if less_is_better else (now - base)
+	if not is_zero_approx(gain):
+		row.color = Color(BuildText.BETTER if gain > 0.0 else BuildText.WORSE)
+	row.card_title = label
+	row.card = _origin(stat, "None" if is_zero_approx(base) and format.contains(" ") else _write(format, base), note)
+	return row
+
+
+func _yes_no(label: String, stat: StringName) -> Row:
+	var row := _number(label, stat, inventory.stat(stat, 0.0), 0.0)
+	row.value = "Shown" if inventory.stat(stat, 0.0) > 0.0 else "Hidden"
+	row.card = _origin(stat, "Hidden", "")
+	return row
+
+
+func _skill(socket: int) -> Row:
+	var bracer := inventory.bracer
+	var spec := bracer.spec_at(socket)
+	var row := Row.new()
+	row.label = spec.rune.title
+	row.detail = "%s    %s%d damage, %.1f times a second" % [BuildText.key(bracer.skill_number(socket)), "%d x " % spec.projectiles if spec.projectiles > 1 else "", roundi(spec.hit_damage()), 1.0 / spec.cooldown]
+	row.value = "%d a second" % roundi(spec.hit_damage() / spec.cooldown)
+	row.color = spec.rune.color
+	row.picture = RuneArt.texture(spec.rune)
+	row.card_title = spec.rune.title
+	var lines := BuildText.skill(spec.rune, socket, bracer)
+	lines.append(BuildText.quiet("%s counts one hit on one enemy each time." % row.value))
+	if spec.parts.size() > 1:
+		for element: StringName in spec.parts:
+			lines.append("%d of the damage is %s" % [roundi(spec.parts[element]), element])
+	if not bracer.mods.is_empty():
+		lines.append(BuildText.quiet("\n" + bracer.title))
+		for mod: StatMod in bracer.mods:
+			lines.append(mod.describe())
+	row.card = "\n".join(lines)
+	return row
+
+
+## Each worn piece that changes this number.
+func _origin(stat: StringName, base: String, note: String) -> String:
+	var lines: PackedStringArray = ["Without gear: %s" % base]
+	for gear: Gear in inventory.worn():
+		for mod: StatMod in gear.mods:
+			if mod.stat == stat:
+				lines.append("%s: %s" % [BuildText.colored(gear.title, gear.color().to_html(false)), mod.describe()])
+	if lines.size() == 1:
+		lines.append(BuildText.quiet("Nothing you wear changes it."))
+	if note != "":
+		lines.append(BuildText.quiet("\n" + note))
+	return "\n".join(lines)
+
+
+static func _write(format: String, amount: float) -> String:
+	return format % (amount if format.contains(".") else float(roundi(amount)))
