@@ -1,0 +1,10 @@
+# Original LÖVE2D prototype, kept locally only
+/version_one/
+
+# Godot
+.godot/
+/android/
+
+# Editor and OS files
+.idea/
+.DS_Store
