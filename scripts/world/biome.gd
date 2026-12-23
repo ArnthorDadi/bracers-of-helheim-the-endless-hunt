@@ -5,6 +5,8 @@ extends RefCounted
 enum Kind { BARROW, ICE }
 ## How the floor is laid.
 enum Ground { FLAGSTONES, ICE }
+## Small things that lie flat on the floor.
+enum Litter { BONES, RUBBLE, SNOW, SHARDS }
 
 var kind: Kind
 ## In the name of a map: "Quiet barrow".
@@ -21,6 +23,9 @@ var wall_right: Color
 var wall_top: Color
 var wall_slab: Color
 var wall_line: Color
+## What lies about on the floor, and what stands at the foot of walls.
+var litter: Array[Litter] = []
+var props: Array[Prop.Kind] = []
 ## Hang from the upper edge of a wall. None when clear.
 var icicles := Color(0, 0, 0, 0)
 ## Multiplies the light away from the player.
@@ -56,6 +61,8 @@ static func _barrow() -> Biome:
 	biome.wall_top = Color(0.13, 0.16, 0.22)
 	biome.wall_slab = Color(0.16, 0.19, 0.26)
 	biome.wall_line = Color(0.5, 0.58, 0.68)
+	biome.litter = [Litter.BONES, Litter.BONES, Litter.RUBBLE]
+	biome.props = [Prop.Kind.URN, Prop.Kind.URN, Prop.Kind.PILLAR, Prop.Kind.RUNE_STONE]
 	return biome
 
 
@@ -82,4 +89,6 @@ static func _ice() -> Biome:
 	# Snow falls, and faster than dust rises.
 	biome.mote_drift = Vector2(1.6, -3.2)
 	biome.map_floor = Color(0.5, 0.74, 0.86, 0.85)
+	biome.litter = [Litter.SNOW, Litter.SNOW, Litter.SHARDS, Litter.BONES]
+	biome.props = [Prop.Kind.ICE_SPIKES, Prop.Kind.ICE_SPIKES, Prop.Kind.BOULDER]
 	return biome
