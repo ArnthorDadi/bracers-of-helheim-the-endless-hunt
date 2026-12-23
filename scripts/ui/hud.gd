@@ -74,6 +74,7 @@ func _draw() -> void:
 	_text("WASD move    Space dodge    mouse aim    %sI gear    C stats    %sEsc menu" % [use, map], Vector2(24, 62), 15, Color(1, 1, 1, 0.55))
 	_health.draw(self, Rect2(24, size.y - 50, 280, 24))
 	_draw_dodges()
+	_draw_last_stand()
 	_draw_skills()
 	if _boss_awake():
 		_draw_boss_bar()
@@ -103,6 +104,21 @@ func _draw_dodges() -> void:
 			var width: float = 26.0 * one[0]
 			if width > 0.1:
 				draw_colored_polygon([at + Vector2(8, 0), at + Vector2(8 + width, 0), at + Vector2(width, 24), at + Vector2(0, 24)], one[1])
+
+
+## A rune after the dodges, lit until it has saved him.
+func _draw_last_stand() -> void:
+	var at := Vector2(338 + player.max_dodges() * 34, size.y - 38)
+	var ready := player.has_last_stand
+	var color := Player.STAND_COLOR if ready else Color(0.45, 0.47, 0.52, 0.7)
+	if ready:
+		draw_circle(at, 19.0, Color(color, 0.16))
+	draw_circle(at, 14.0, Color(0, 0, 0, 0.7))
+	draw_arc(at, 14.0, 0.0, TAU, 32, color, 2.0)
+	# Algiz, for protection.
+	draw_line(at + Vector2(0, 9), at + Vector2(0, -9), color, 2.5)
+	for side: float in [-1.0, 1.0]:
+		draw_line(at + Vector2(0, -1), at + Vector2(6 * side, -8), color, 2.5)
 
 
 func _draw_skills() -> void:
