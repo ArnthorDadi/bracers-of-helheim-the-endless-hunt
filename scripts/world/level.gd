@@ -75,6 +75,9 @@ const SAFE_CELLS := 16.0
 const STATIONS := {Station.Kind.FORGE: Vector2(41.6, 46), Station.Kind.RUNES: Vector2(46.5, 41.6), Station.Kind.MAPS: Vector2(49, 44), Station.Kind.STASH: Vector2(41.6, 49)}
 const HEARTH := Vector2(45, 45)
 const HALL_PORTAL := Vector2(42, 42)
+## Share of the cells in front of a wall where something stands, and how far from the start the first may be.
+const PROPPED := 0.16
+const PROP_FREE := 3.0
 
 @export var player: Player
 
@@ -99,6 +102,8 @@ var streak := KillStreak.new()
 ## Longest on this map.
 var best_streak := 0
 var torches: Array[Torch] = []
+## Only to look at.
+var props: Array[Prop] = []
 ## Steps to the player from nearby cells. Enemies follow it around corners.
 var player_field: PackedInt32Array = []
 var rng := RandomNumberGenerator.new()
@@ -213,6 +218,7 @@ func _clear(p_depth: int, map_seed: int) -> void:
 	player.place(map.start_at())
 	_build_walls()
 	_lay_floor()
+	_stand_props()
 
 
 func spawn(scene: PackedScene, at: Vector2) -> Draugr:
@@ -493,6 +499,31 @@ func _build_walls() -> void:
 			if not hides:
 				tall[cell] = wall
 	_hang_torches(tall)
+
+
+## Things to look at, against the walls at the back of the floor so nothing in front hides them.
+## Their own dice: looks never change how a map plays.
+func _stand_props() -> void:
+	props.clear()
+	if is_home or biome.props.is_empty():
+		return
+	var dice := RandomNumberGenerator.new()
+	for x: int in DungeonMap.SIZE:
+		for y: int in DungeonMap.SIZE:
+			var cell := Vector2i(x, y)
+			if not map.is_floor(cell) or map.in_arena(cell) or Vector2(cell - map.start).length() < PROP_FREE:
+				continue
+			var back := Vector2.ZERO
+			for side: Vector2i in [Vector2i(-1, 0), Vector2i(0, -1)]:
+				if not map.is_floor(cell + side):
+					back += Vector2(side)
+			dice.seed = hash(cell) + rng.seed
+			if back == Vector2.ZERO or dice.randf() > PROPPED:
+				continue
+			var kind := biome.props[dice.randi() % biome.props.size()]
+			var prop := Prop.create(kind, DungeonMap.to_ground(Vector2(cell) + back * 0.22), biome, dice.randi())
+			props.append(prop)
+			actors.add_child(prop)
 
 
 ## `tall` has a wall for each cell. The boss's arena chooses first, so it always gets its own.

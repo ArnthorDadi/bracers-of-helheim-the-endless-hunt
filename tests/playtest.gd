@@ -2133,8 +2133,17 @@ func _check_offers() -> void:
 	var ambience: Ambience = level.get_node("Ambience")
 	_expect("an ice cave is built of ice, in colder light, with snow in the air", level.biome.kind == Biome.Kind.ICE and _main._darkness.color.b > stone_light.b
 			and ambience._biome == level.biome and level.map.is_floor(DungeonMap.to_cell(_main.player.ground)))
+	var fits := func(prop: Prop) -> bool:
+		var cell := DungeonMap.to_cell(Iso.to_ground(prop.position))
+		return level.biome.props.has(prop.kind) and prop.get_parent() == level.actors and not level.map.in_arena(cell) and level.map.is_floor(cell)
+	_expect("%d things of the ice cave stand by its walls, none in the arena" % level.props.size(), level.props.size() > 25 and level.props.all(fits))
+	var stood: Array = level.props.map(func(prop: Prop) -> Vector2: return prop.position)
+	_main.start_map(1, 11, cold)
+	await process_frame
+	_expect("the same map has them in the same places", stood == level.props.map(func(prop: Prop) -> Vector2: return prop.position))
 	_main.go_home(2)
 	await process_frame
+	_expect("nothing of a map is left standing in the hall", level.props.is_empty() and level.actors.get_children().all(func(node: Node) -> bool: return not node is Prop))
 	_expect("the hall is the hall, whatever map he came from", level.biome.kind == Biome.Kind.BARROW and _main._darkness.color.is_equal_approx(stone_light))
 	await _close()
 

@@ -23,6 +23,10 @@ const CRACKED := 0.13
 const SHEETS := 4
 const ICE_CRACKED := 0.3
 const SNOWED_IN := 0.42
+## Share of cells with something lying on them.
+const LITTERED := 0.1
+const BONE := Color(0.74, 0.7, 0.58)
+const SHADE := Color(0.0, 0.0, 0.02, 0.3)
 
 var _map: DungeonMap
 var _from: Vector2i
@@ -63,10 +67,11 @@ func _draw() -> void:
 				damp = 0.0
 			if _biome.ground == Biome.Ground.ICE:
 				_add_ice(shape, cell, color, damp)
-				continue
-			# Between the stones.
-			shape.add_quad(_quad(cell, Vector2.ZERO, Vector2.ONE), color.darkened(0.62))
-			_add_stones(shape, cell, color, damp)
+			else:
+				# Between the stones.
+				shape.add_quad(_quad(cell, Vector2.ZERO, Vector2.ONE), color.darkened(0.62))
+				_add_stones(shape, cell, color, damp)
+			_add_litter(shape, cell)
 	shape.draw_on(self)
 
 
@@ -114,6 +119,71 @@ static func _add_glint(shape: Triangles, cell: Vector2i, part: Rect2, color: Col
 	var to := from + part.size * Vector2(0.22, 0.7)
 	var width := Vector2(dice.randf_range(0.015, 0.045), 0)
 	shape.add_quad([_point(cell, from), _point(cell, from + width), _point(cell, to + width), _point(cell, to)], color)
+
+
+## Whether something lies on this cell, and what. The same answer every time.
+static func litter_on(cell: Vector2i, biome: Biome) -> int:
+	if biome.litter.is_empty():
+		return -1
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash(cell * 7 + Vector2i(31, 17))
+	return biome.litter[dice.randi() % biome.litter.size()] if dice.randf() < LITTERED else -1
+
+
+func _add_litter(shape: Triangles, cell: Vector2i) -> void:
+	var what := litter_on(cell, _biome)
+	if what < 0:
+		return
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash(cell) + 5
+	var at := Vector2(dice.randf_range(0.28, 0.72), dice.randf_range(0.28, 0.72))
+	match what:
+		Biome.Litter.BONES:
+			for i: int in dice.randi_range(2, 4):
+				var from := at + Vector2(dice.randf_range(-0.192, 0.192), dice.randf_range(-0.192, 0.192))
+				var to := from + Vector2.from_angle(dice.randf() * TAU) * dice.randf_range(0.192, 0.32)
+				_add_stick(shape, cell, from + Vector2(0.019, 0.019), to + Vector2(0.019, 0.019), 0.022, 0.022, SHADE)
+				_add_stick(shape, cell, from, to, 0.019, 0.019, BONE.darkened(dice.randf_range(0.0, 0.2)))
+				_add_spot(shape, cell, from, 0.027, BONE)
+				_add_spot(shape, cell, to, 0.027, BONE)
+			if dice.randf() < 0.45:
+				var skull := at + Vector2(dice.randf_range(-0.256, 0.256), dice.randf_range(-0.256, 0.256))
+				_add_spot(shape, cell, skull + Vector2(0.024, 0.024), 0.08, SHADE)
+				_add_spot(shape, cell, skull, 0.074, BONE.lightened(0.1))
+				_add_spot(shape, cell, skull + Vector2(0.042, -0.01), 0.019, BONE.darkened(0.75))
+				_add_spot(shape, cell, skull + Vector2(-0.01, 0.042), 0.019, BONE.darkened(0.75))
+		Biome.Litter.RUBBLE:
+			for i: int in dice.randi_range(4, 7):
+				var stone := at + Vector2(dice.randf_range(-0.32, 0.32), dice.randf_range(-0.32, 0.32))
+				var size := dice.randf_range(0.029, 0.08)
+				var color := _biome.wall_left.darkened(dice.randf_range(0.0, 0.25))
+				_add_spot(shape, cell, stone + Vector2(0.022, 0.022), size, SHADE)
+				_add_spot(shape, cell, stone, size, color)
+				_add_spot(shape, cell, stone - Vector2(size, size) * 0.35, size * 0.55, color.lightened(0.2))
+		Biome.Litter.SNOW:
+			for i: int in dice.randi_range(2, 4):
+				var heap := at + Vector2(dice.randf_range(-0.224, 0.224), dice.randf_range(-0.224, 0.224))
+				var size := dice.randf_range(0.112, 0.224)
+				_add_spot(shape, cell, heap + Vector2(0.032, 0.032), size, _biome.patch.darkened(0.3))
+				_add_spot(shape, cell, heap, size, _biome.patch)
+				_add_spot(shape, cell, heap - Vector2(size, size) * 0.3, size * 0.5, _biome.patch.lightened(0.3))
+		Biome.Litter.SHARDS:
+			for i: int in dice.randi_range(3, 5):
+				var from := at + Vector2(dice.randf_range(-0.256, 0.256), dice.randf_range(-0.256, 0.256))
+				var to := from + Vector2.from_angle(dice.randf() * TAU) * dice.randf_range(0.128, 0.288)
+				_add_stick(shape, cell, from + Vector2(0.019, 0.019), to + Vector2(0.019, 0.019), 0.035, 0.0, SHADE)
+				_add_stick(shape, cell, from, to, 0.035, 0.0, _biome.icicles.lightened(dice.randf_range(0.0, 0.4)))
+
+
+## A small square on the floor around `at`, in the cell from 0 to 1.
+static func _add_spot(shape: Triangles, cell: Vector2i, at: Vector2, half: float, color: Color) -> void:
+	shape.add_quad(_quad(cell, at - Vector2(half, half), at + Vector2(half, half)), color)
+
+
+## A bar on the floor, this wide at each end.
+static func _add_stick(shape: Triangles, cell: Vector2i, from: Vector2, to: Vector2, wide_from: float, wide_to: float, color: Color) -> void:
+	var across := (to - from).orthogonal().normalized()
+	shape.add_quad([_point(cell, from - across * wide_from), _point(cell, from + across * wide_from), _point(cell, to + across * wide_to), _point(cell, to - across * wide_to)], color)
 
 
 static func _add_planks(shape: Triangles, cell: Vector2i, color: Color) -> void:

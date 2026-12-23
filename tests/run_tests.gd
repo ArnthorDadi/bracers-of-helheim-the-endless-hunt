@@ -515,6 +515,17 @@ func _test_home() -> void:
 		looks[[biome.noun, biome.floor_low, biome.wall_left]] = true
 		_check("biome %d knows which it is" % kind, biome.kind, kind)
 	_check("each biome has its own name, floor and walls", looks.size(), Biome.Kind.size())
+	for kind: int in Biome.Kind.size():
+		var biome := Biome.of(kind as Biome.Kind)
+		var littered := 0
+		var same := true
+		for x: int in 60:
+			for y: int in 60:
+				var what := FloorTiles.litter_on(Vector2i(x, y), biome)
+				littered += int(what >= 0)
+				same = same and what == FloorTiles.litter_on(Vector2i(x, y), biome) and (what < 0 or biome.litter.has(what))
+		_check("%s: things lie on about a tenth of the floor, the same each time: %d of 3600" % [biome.noun, littered], same and littered > 250 and littered < 470, true)
+		_check("%s has things to stand by its walls" % biome.noun, biome.props.is_empty(), false)
 	var cold := MapOffer.new()
 	cold.biome = Biome.Kind.ICE
 	cold.dangers.append(MapOffer.Danger.SWARM)

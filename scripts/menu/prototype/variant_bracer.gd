@@ -40,8 +40,8 @@ func paint(c: CanvasItem, s: Vector2) -> void:
 	var wrist := mid.x + 112.0
 	var fist := Vector2(wrist + 40.0, mid.y - 2.0)
 	# The light of the chosen rune gathers in the fist.
-	for ring: int in 7:
-		c.draw_circle(fist, 120.0 - ring * 15.0, Color(_color, 0.035 + ring * 0.006))
+	for ring: int in 20:
+		c.draw_circle(fist, 130.0 - ring * 6.0, Color(_color, 0.014))
 	for k: int in 18:
 		var t := fposmod(age * (0.25 + 0.03 * (k % 5)) + k * 0.37, 1.0)
 		var at := fist + Vector2(sin(k * 12.9) * 26.0 + sin(age + k) * 4.0, 10.0 - t * 95.0)
@@ -110,9 +110,9 @@ func paint(c: CanvasItem, s: Vector2) -> void:
 		var cut: PackedVector2Array = []
 		for corner: int in 8:
 			cut.append(stone + Vector2.from_angle(corner * TAU / 8.0 + TAU / 16.0) * 13.0)
-		c.draw_colored_polygon(cut, color.darkened(0.78).lerp(color.darkened(0.45), lit))
+		c.draw_colored_polygon(cut, color.darkened(0.78).lerp(color.darkened(0.62), lit))
 		c.draw_polyline([cut[4], cut[5], cut[6], cut[7]], color.darkened(0.3).lerp(Color.WHITE, lit * 0.5), 1.0)
-		c.draw_texture(RuneArt.picture(RUNES[i][0], color.darkened(0.25).lerp(color.lightened(0.35), lit)), stone - Vector2(6, 6), Color(1, 1, 1, 0.55 + 0.45 * lit))
+		c.draw_texture(RuneArt.picture(RUNES[i][0], color.darkened(0.25).lerp(color.lightened(0.5), lit)), stone - Vector2(6, 6), Color(1, 1, 1, 0.55 + 0.45 * lit))
 	if chosen_for >= 0.0:
 		var at := _socket(picked)
 		c.draw_arc(at, 12.0 + chosen_for * 260.0, 0.0, TAU, 40, Color(_color, maxf(0.0, 1.0 - chosen_for * 1.6)), 3.0)
