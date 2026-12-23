@@ -62,6 +62,7 @@ func _run() -> void:
 		await _check_swarm()
 		await _check_archers()
 		await _check_marks()
+		await _check_axe()
 		await _check_dodge()
 		await _check_torches()
 	if _part == "home":
@@ -688,14 +689,14 @@ func _check_boss_moments() -> void:
 	# Far apart, or the player picks loot up before it is counted.
 	player.place(level.map.start_at())
 	level.boss.ground = level.map.boss_at()
-	level.boss._begin_attack(false)
+	level.boss._begin_attack(Jarl.Attack.SLAM)
 	var killer := InFrame.new()
 	killer.act = func() -> void: level.boss.take_hit({&"physical": 1e9}, Vector2.RIGHT)
 	level.add_effect(killer)
 	await wait.call(2)
 	_expect("the words land, they don't just appear", card.is_shown() and card._age < TitleCard.LAND)
 	await wait.call(18)
-	_expect("a dead boss warns of no attack", not level.actors.get_children().any(func(node: Node) -> bool: return node is Telegraph))
+	_expect("a dead boss warns of no attack", not level.actors.get_children().any(func(node: Node) -> bool: return node is Telegraph or node is Lane))
 	_expect("the boss's loot waits for the burst", card.is_shown() and drops.call(false) == 9 and drops.call(true) == 0)
 	await wait.call(150)
 	_expect("then all of it comes out", drops.call(true) == 9 and drops.call(false) == 9 and Sound.play_counts.has(&"boss_fall"))
@@ -1167,7 +1168,7 @@ func _check_enemy_attacks() -> void:
 	var boss := level.boss
 	level.wake(boss)
 	for leap: bool in [false, true]:
-		boss._begin_attack(leap)
+		boss._begin_attack(Jarl.Attack.LEAP if leap else Jarl.Attack.SLAM)
 		var least := INF
 		var most := 0.0
 		for i: int in 200:
@@ -2285,6 +2286,59 @@ class InFrame extends Node2D:
 	func _process(_delta: float) -> void:
 		act.call()
 		queue_free()
+
+
+## The Jarl's axe flies out and back, and a step aside avoids it both ways.
+func _check_axe() -> void:
+	await _open()
+	var level := _main.level
+	var player := _main.player
+	_main.start_map(1, 11)
+	await process_frame
+	var boss := level.boss
+	for enemy: Draugr in level.enemies.duplicate():
+		if enemy != boss:
+			level.enemies.erase(enemy)
+			enemy.queue_free()
+	var flying := func(kind: Variant) -> Array:
+		return level.actors.get_children().filter(func(node: Node) -> bool: return is_instance_of(node, kind) and not node.is_queued_for_deletion())
+	var home := level.map.boss_at()
+	for step_aside: bool in [false, true]:
+		boss.ground = home
+		player.place(home + Vector2(0, 220))
+		player.health = player.max_health()
+		level.wake(boss)
+		boss._summons_left = 0
+		boss._begin_attack(Jarl.Attack.THROW)
+		var hits := 0
+		var last := player.health
+		var empty_handed := 0
+		var warned_back := false
+		for i: int in 240:
+			# He stands still for a while after the lane shows, like someone who has to notice it.
+			player.ground = home + Vector2(110.0 if step_aside and i > 20 else 0.0, 220)
+			await process_frame
+			hits += int(player.health < last)
+			player.health = player.max_health()
+			last = player.health
+			empty_handed += int(boss._pose() == Draugr.Pose.CLAW)
+			warned_back = warned_back or (not flying.call(ThrownAxe).is_empty() and not flying.call(Lane).is_empty())
+			if i > 60 and flying.call(ThrownAxe).is_empty() and boss._state == Draugr.State.CHASE:
+				break
+		if step_aside:
+			_expect("a step aside avoids the axe both ways", hits == 0)
+		else:
+			_expect("the axe hits once each way: %d" % hits, hits == 2)
+		_expect("it shows the way back", warned_back)
+		_expect("his hands are empty meanwhile: %d frames" % empty_handed, empty_handed > 60)
+		_expect("and he gets it back", flying.call(ThrownAxe).is_empty() and boss._pose() != Draugr.Pose.CLAW)
+	boss._begin_attack(Jarl.Attack.THROW)
+	while flying.call(ThrownAxe).is_empty() or flying.call(Lane).is_empty():
+		await process_frame
+	boss.take_hit({&"physical": 1e9}, Vector2.RIGHT)
+	await process_frame
+	_expect("the axe and its warning die with him", flying.call(ThrownAxe).is_empty() and flying.call(Lane).is_empty())
+	await _close()
 
 
 ## Enemies only draw again when something about them changed, so check that it is noticed.
