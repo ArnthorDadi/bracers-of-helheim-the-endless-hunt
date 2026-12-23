@@ -13,6 +13,8 @@ var save_path := "user://save.json"
 ## True once this run of the game has gone sparring, so that leaving it comes back to the menu.
 static var _sparred := false
 
+## Set when Sparring is chosen from the menu.
+var _spar_chosen := ""
 var _page: MenuList
 var _leaving := false
 var _art := TitleArt.new()
@@ -60,6 +62,7 @@ func show_menu() -> void:
 	if depth > 0:
 		menu.add_item("Continue  (depth %d)" % depth, play)
 	menu.add_item("New game", play if depth == 0 else ask_new_game.bind(depth))
+	menu.add_item("Sparring", spar)
 	menu.add_item("Settings", show_settings)
 	menu.add_item("Quit", get_tree().quit)
 	_open(menu)
@@ -81,6 +84,12 @@ func ask_new_game(depth: int) -> void:
 	_open(menu)
 
 
+## Fights against one kind of enemy at a time, with the saved gear. Nothing is saved there.
+func spar() -> void:
+	_spar_chosen = "draugr"
+	play()
+
+
 ## Loads the save if there is one, else starts at depth 1.
 func play() -> void:
 	if _leaving:
@@ -95,7 +104,7 @@ func play() -> void:
 	tween.tween_callback(func() -> void:
 		var main: Main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 		main.save_path = save_path
-		main.spar = _spar_request()
+		main.spar = _spar_chosen if _spar_chosen != "" else _spar_request()
 		_sparred = _sparred or main.spar != ""
 		get_tree().root.add_child(main)
 		get_tree().current_scene = main

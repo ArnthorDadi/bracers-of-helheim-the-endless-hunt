@@ -2533,6 +2533,15 @@ func _check_sparring() -> void:
 	_main.save_path = ""
 	DirAccess.remove_absolute(path)
 	await _close()
+	await _open_title("")
+	await _choose("Sparring")
+	for i: int in 150:
+		await process_frame
+	var mains := root.find_children("*", "Main", true, false)
+	_expect("the title menu leads to sparring", mains.size() == 1 and (mains[0] as Main).sparring != null and (mains[0] as Main).sparring.title() == "Draugr")
+	for main: Node in mains:
+		main.queue_free()
+	await process_frame
 
 
 ## A hexer lays curses under the player from a distance.
