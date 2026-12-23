@@ -17,6 +17,9 @@ const EXPLODE_RANGE := 120.0
 const LOOT_GAP := 0.07
 ## Kills in one frame that count as a big moment.
 const MASS_KILL := 4
+const TALL_WALL := 74.0
+## Cells between two torches, at least.
+const TORCH_GAP := 7.0
 
 @export var player: Player
 
@@ -28,6 +31,7 @@ var awake: Array[Draugr] = []
 var boss: Jarl
 var portal: Portal
 var kills := 0
+var torches: Array[Torch] = []
 ## Steps to the player from nearby cells. Enemies follow it around corners.
 var player_field: PackedInt32Array = []
 var rng := RandomNumberGenerator.new()
@@ -84,6 +88,7 @@ func build(p_depth: int, map_seed: int) -> void:
 			child.queue_free()
 	enemies.clear()
 	awake.clear()
+	torches.clear()
 	boss = null
 	portal = null
 	kills = 0
@@ -237,6 +242,7 @@ func _populate() -> void:
 
 
 func _build_walls() -> void:
+	var tall := {}
 	for x: int in range(-1, DungeonMap.SIZE + 1):
 		for y: int in range(-1, DungeonMap.SIZE + 1):
 			var cell := Vector2i(x, y)
@@ -246,7 +252,35 @@ func _build_walls() -> void:
 			var hides := false
 			for behind: Vector2i in [Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1), Vector2i(-2, -1), Vector2i(-1, -2), Vector2i(-2, -2)]:
 				hides = hides or map.is_floor(cell + behind)
-			actors.add_child(Wall.create(cell, 14.0 if hides else 74.0))
+			var wall := Wall.create(cell, 14.0 if hides else TALL_WALL)
+			actors.add_child(wall)
+			if not hides:
+				tall[cell] = wall
+	_hang_torches(tall)
+
+
+## `tall` has a wall for each cell. The boss's room chooses first, so it always gets its own.
+func _hang_torches(tall: Dictionary) -> void:
+	var taken: Array[Vector2i] = []
+	for cold: bool in [true, false]:
+		for cell: Vector2i in tall:
+			var side := _open_side(cell)
+			if side == 0.0 or taken.any(func(other: Vector2i) -> bool: return Vector2(cell - other).length() < TORCH_GAP):
+				continue
+			var front := cell + (Vector2i(0, 1) if side < 0.0 else Vector2i(1, 0))
+			if map.rooms[map.boss_room].has_point(front) != cold:
+				continue
+			var torch := Torch.create(player, side, Torch.COLD_FIRE if cold else Torch.FIRE)
+			(tall[cell] as Wall).add_child(torch)
+			torches.append(torch)
+			taken.append(cell)
+
+
+## Which face of a wall looks onto floor: -1 for the left, 1 for the right, 0 for neither.
+func _open_side(cell: Vector2i) -> float:
+	if map.is_floor(cell + Vector2i(0, 1)):
+		return -1.0
+	return 1.0 if map.is_floor(cell + Vector2i(1, 0)) else 0.0
 
 
 func _touches_floor(cell: Vector2i) -> bool:

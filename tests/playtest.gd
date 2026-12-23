@@ -50,6 +50,7 @@ func _run() -> void:
 		await _check_danger()
 		await _check_boss_moments()
 		await _check_viking_moves()
+		await _check_torches()
 	if _part == "save":
 		await _check_save()
 	if _part == "title":
@@ -628,6 +629,42 @@ func _check_viking_moves() -> void:
 	_main.restart()
 	await wait.call(3)
 	_expect("he gets up without a trace of it", body.modulate == Color.WHITE and absf(body.rotation) < 0.01)
+	await _close()
+
+
+## Every map has torches, but never more lights than the renderer takes on the floor.
+func _check_torches() -> void:
+	await _open()
+	var level := _main.level
+	var fewest := 1000
+	var cold_everywhere := true
+	# On map 58 the other torches used to crowd out the boss's.
+	for map_seed: int in [1, 2, 3, 4, 58]:
+		_main.start_map(1, map_seed)
+		fewest = mini(fewest, level.torches.size())
+		cold_everywhere = cold_everywhere and level.torches.any(func(torch: Torch) -> bool: return torch._color == Torch.COLD_FIRE)
+	_expect("every map has torches: %d or more" % fewest, fewest >= 12)
+	_expect("every boss room has cold fire", cold_everywhere)
+	var most := 0
+	var lit_beside := true
+	for room: int in level.map.rooms.size():
+		_main.player.place(level.map.room_center(room))
+		_main.player._grace_left = 100.0
+		for i: int in 45:
+			await process_frame
+		most = maxi(most, level.torches.filter(func(torch: Torch) -> bool: return torch._light.enabled).size())
+		lit_beside = lit_beside and level.torches.any(func(torch: Torch) -> bool: return torch._strength == 1.0 and torch.visible)
+	_expect("torches near the player shine: %d at most" % most, lit_beside and most <= 15)
+	var mist: ColorRect = _main.get_node("Level/Ambience")._mist
+	var covered := true
+	var before := root.size
+	for shape: Vector2i in [Vector2i(1720, 720), Vector2i(1024, 768), before]:
+		root.size = shape
+		for i: int in 3:
+			await process_frame
+		var seen := root.get_canvas_transform().affine_inverse() * root.get_visible_rect()
+		covered = covered and mist.get_global_rect().encloses(seen)
+	_expect("mist fills the view in any window", covered)
 	await _close()
 
 
