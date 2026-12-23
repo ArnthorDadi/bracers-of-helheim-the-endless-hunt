@@ -26,6 +26,9 @@ const FIXED: Array[StringName] = [&"chains", &"projectiles"]
 const FIRST: Array[String] = ["Grim", "Raven", "Blood", "Frost", "Doom", "Wolf", "Storm", "Grave"]
 const LAST: Array[String] = ["Grasp", "Clasp", "Oath", "Ward", "Bite", "Shackle", "Hold", "Vow"]
 
+## For rare and mythic bracers.
+const FIFTH_SOCKET_CHANCE := 0.15
+
 ## title, links, mods as [stat, kind, tag, value]
 const MYTHICS: Array[Array] = [
 	["Gungnir's Promise", [Vector2i(0, 1), Vector2i(1, 2), Vector2i(2, 3)], [
@@ -47,9 +50,11 @@ const MYTHICS: Array[Array] = [
 static func roll(rarity: Bracer.Rarity, depth: int, rng: RandomNumberGenerator) -> Bracer:
 	var bracer := Bracer.new()
 	bracer.rarity = rarity
+	bracer.socket_count = 4
 	if rarity == Bracer.Rarity.MYTHIC:
 		return _mythic(bracer, rng)
-	bracer.socket_count = clampi(rng.randi_range(2, 4) + (1 if rarity == Bracer.Rarity.RARE else 0), 2, Bracer.MAX_SOCKETS)
+	bracer.socket_count = rng.randi_range(3, 4) if rarity == Bracer.Rarity.RARE else rng.randi_range(2, 4)
+	_maybe_fifth_socket(bracer, rng)
 	reroll_links(bracer, rng)
 	reroll_mods(bracer, depth, rng)
 	match rarity:
@@ -109,4 +114,11 @@ static func _mythic(bracer: Bracer, rng: RandomNumberGenerator) -> Bracer:
 	bracer.links.assign(recipe[1])
 	for mod: Array in recipe[2]:
 		bracer.mods.append(StatMod.make(mod[0], mod[1], mod[3], mod[2]))
+	_maybe_fifth_socket(bracer, rng)
 	return bracer
+
+
+## A mythic's fifth socket starts without a link.
+static func _maybe_fifth_socket(bracer: Bracer, rng: RandomNumberGenerator) -> void:
+	if bracer.rarity >= Bracer.Rarity.RARE and rng.randf() < FIFTH_SOCKET_CHANCE:
+		bracer.socket_count = Bracer.MAX_SOCKETS

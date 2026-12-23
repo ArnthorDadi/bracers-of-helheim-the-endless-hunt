@@ -174,7 +174,7 @@ func add_effect(effect: Node2D) -> void:
 ## `wait` is the time until the first drop comes out.
 func drop_loot(source: Loot.Source, at: Vector2, wait: float = 0.0) -> void:
 	var find := player.inventory.stat(&"find", 1.0) - 1.0
-	for loot: Loot in Loot.roll(source, depth, find, player.inventory.owned_runes(), rng):
+	for loot: Loot in Loot.roll(source, depth, find, _known_runes(), rng):
 		var landing := map.constrain(at + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(30.0, 110.0), 20.0)
 		if not map.has_line(at, landing):
 			landing = at
@@ -318,3 +318,12 @@ func _touches_floor(cell: Vector2i) -> bool:
 static func _diamond(cell: Vector2, half: float) -> PackedVector2Array:
 	return [Iso.to_screen(DungeonMap.to_ground(cell + Vector2(-half, -half))), Iso.to_screen(DungeonMap.to_ground(cell + Vector2(half, -half))),
 		Iso.to_screen(DungeonMap.to_ground(cell + Vector2(half, half))), Iso.to_screen(DungeonMap.to_ground(cell + Vector2(-half, half)))]
+
+
+## Runes he has, and those that lie on the ground for him.
+func _known_runes() -> Array[StringName]:
+	var known := player.inventory.owned_runes()
+	for node: Node in actors.get_children():
+		if node is Drop and (node as Drop).loot.kind == Loot.Kind.RUNE:
+			known.append((node as Drop).loot.rune.id)
+	return known

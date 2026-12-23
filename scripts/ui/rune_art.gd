@@ -1,6 +1,6 @@
 class_name RuneArt
 extends RefCounted
-## Small pixel pictures that show what a rune does.
+## Small pixel pictures of runes and other items, which show what they do.
 
 const SIDE := 12
 ## o is the rune's color, w is light, d is dark, s is wood.
@@ -37,15 +37,32 @@ const PICTURES := {
 	&"ember": [
 		".....o......", ".....oo.....", "....ooo..o..", "...oooo.oo..", "..ooooooooo.", "..ooowooooo.",
 		".oooowwoooo.", ".ooowwwwooo.", ".ooowwwwooo.", "..oowwwwoo..", "...oowwoo...", "............"],
+	# A spool of thread.
+	&"thread": [
+		"............", "..ssssssss..", "..ssssssss..", "...owoooo...", "...oowooo...", "...dddddd...",
+		"...owoooo.o.", "...oowooo..o", "...dddddd..o", "..sssssssso.", "..ssssssss..", "............"],
+	# A glowing coal.
+	&"coal": [
+		"............", "............", "....dddd....", "..ddooddd...", ".ddowwodddd.", ".dowwwoodod.",
+		".doowoddood.", ".ddoodddwod.", ".dddoddoood.", "..ddddddod..", "...ddddd....", "............"],
+	# An arm guard.
+	&"cuff": [
+		"............", "wwwwwwwwwwww", "wooooooooood", ".wddddddddd.", ".wooooooood.", ".wooowwoood.",
+		".wooowwoood.", ".wooooooood.", "..wddddddd..", "..wooooood..", "..wwwwwwww..", "............"],
 }
 
 static var _textures: Dictionary[StringName, ImageTexture] = {}
 
 
 static func texture(rune: Rune) -> ImageTexture:
-	if not _textures.has(rune.id):
-		_textures[rune.id] = _paint(PICTURES[rune.id], rune.color)
-	return _textures[rune.id]
+	return picture(rune.id, rune.color)
+
+
+static func picture(id: StringName, color: Color) -> ImageTexture:
+	var key := StringName(String(id) + color.to_html())
+	if not _textures.has(key):
+		_textures[key] = _paint(PICTURES[id], color)
+	return _textures[key]
 
 
 static func _paint(rows: Array, color: Color) -> ImageTexture:

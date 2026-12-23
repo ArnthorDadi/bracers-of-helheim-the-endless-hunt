@@ -95,7 +95,8 @@ func restart() -> void:
 ## Esc closes whatever is open. With nothing open, it pauses.
 func _step_back() -> void:
 	if bracer_screen.visible:
-		toggle_bracer()
+		if not bracer_screen.put_back():
+			toggle_bracer()
 	elif pause_menu.visible:
 		pause_menu.back()
 	else:

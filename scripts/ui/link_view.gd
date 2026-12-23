@@ -3,9 +3,9 @@ extends Control
 ## One link between two sockets. Color runs along it from a support to the skill it helps.
 ## A link that helps nothing is broken iron, or dim iron while a socket beside it is empty.
 
-const LANE := 7.0
-const SPEED := 46.0
-const IRON := Color(0.36, 0.41, 0.48)
+const LANE := 8.0
+const SPEED := 30.0
+const IRON := Color(0.5, 0.56, 0.64)
 const EDGE := Color(0.02, 0.03, 0.05)
 
 var link: Vector2i
@@ -20,16 +20,16 @@ var bracer: Bracer:
 					_lanes.append(lane)
 		queue_redraw()
 
-## Each is [color, whether it runs to the right].
+## Each is [color, whether it runs down].
 var _lanes: Array[Array] = []
 var _time := 0.0
 
 
-static func create(p_link: Vector2i, place: Rect2) -> LinkView:
+static func create(p_link: Vector2i, p_place: Rect2) -> LinkView:
 	var view := LinkView.new()
 	view.link = p_link
-	view.position = place.position
-	view.size = place.size
+	view.position = p_place.position
+	view.size = p_place.size
 	return view
 
 
@@ -46,26 +46,25 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if bracer == null:
 		return
-	var middle := size.y / 2.0
+	var middle := size.x / 2.0
 	if not is_live():
 		var broken := bracer.sockets[link.x] != null and bracer.sockets[link.y] != null
-		draw_rect(Rect2(0, middle - 7, size.x, 14), EDGE)
-		draw_rect(Rect2(0, middle - 4, size.x, 8), IRON if broken else IRON.darkened(0.45))
+		draw_rect(Rect2(middle - 9, 0, 18, size.y), EDGE)
+		draw_rect(Rect2(middle - 5, 0, 10, size.y), IRON if broken else IRON.darkened(0.5))
 		if broken:
-			draw_colored_polygon([Vector2(size.x * 0.42, middle - 8), Vector2(size.x * 0.66, middle - 8),
-				Vector2(size.x * 0.58, middle + 8), Vector2(size.x * 0.34, middle + 8)], EDGE)
+			draw_colored_polygon([Vector2(middle - 9, size.y * 0.56), Vector2(middle + 9, size.y * 0.24),
+				Vector2(middle + 9, size.y * 0.5), Vector2(middle - 9, size.y * 0.82)], EDGE)
 		return
-	var height := _lanes.size() * (LANE + 3.0) + 3.0
-	draw_rect(Rect2(0, middle - height / 2.0 - 2.0, size.x, height + 4.0), EDGE)
+	var width := _lanes.size() * (LANE + 3.0) + 3.0
+	draw_rect(Rect2(middle - width / 2.0 - 2.0, 0, width + 4.0, size.y), EDGE)
 	for i: int in _lanes.size():
-		var y := middle - height / 2.0 + 3.0 + i * (LANE + 3.0)
+		var x := middle - width / 2.0 + 3.0 + i * (LANE + 3.0)
 		var color: Color = _lanes[i][0]
-		draw_rect(Rect2(0, y, size.x, LANE), color.darkened(0.35))
+		draw_rect(Rect2(x, 0, LANE, size.y), color.darkened(0.35))
 		# Arrowheads that travel towards the skill.
-		for k: int in 3:
-			var along := fposmod(_time * SPEED + k * size.x / 3.0, size.x)
-			var tip := along if _lanes[i][1] else size.x - along
-			var back := -LANE if _lanes[i][1] else LANE
-			var tail := clampf(tip + back, 0.0, size.x)
+		for k: int in 2:
+			var along := fposmod(_time * SPEED + k * size.y / 2.0, size.y)
+			var tip := along if _lanes[i][1] else size.y - along
+			var tail := clampf(tip + (-LANE if _lanes[i][1] else LANE), 0.0, size.y)
 			if absf(tail - tip) > 1.0:
-				draw_colored_polygon([Vector2(tip, y + LANE / 2.0), Vector2(tail, y), Vector2(tail, y + LANE)], color.lightened(0.55))
+				draw_colored_polygon([Vector2(x + LANE / 2.0, tip), Vector2(x, tail), Vector2(x + LANE, tail)], color.lightened(0.55))

@@ -1,35 +1,42 @@
 class_name BracerScreen
 extends Control
-## Build screen: socket runes, wear and salvage bracers, and reforge the worn one.
+## Build screen: the worn bracer and its runes on the left, everything else in the bag.
+## Orbs work like in other loot games: right click picks one up, left click uses it.
 
 const ARM: Texture2D = preload("res://assets/ui/bracer_arm.png")
 const ARM_SHINE: Shader = preload("res://shaders/arm_shine.gdshader")
 ## How large one pixel of the arm is drawn.
 const ARM_PIXEL := 6.0
-## The arm reaches in from the left edge of the screen.
-const ARM_AT := Vector2(0, 118)
-## Socket centres, measured from ARM_AT.
-const SOCKET_CENTERS: Array[Vector2] = [Vector2(246, 90), Vector2(390, 90), Vector2(534, 90), Vector2(678, 90)]
-## Where the sockets and the satchel end, and where the stash begins.
-const RUNES_LEFT := 75.0
-const RUNES_RIGHT := 768.0
-const STASH_LEFT := 790.0
-const SOCKET_SIZE := 84.0
+const ARM_AT := Vector2(24, 0)
+## The first socket and the slot for the bracer, in pixels of the arm.
+const SOCKET_AT := Vector2(17, 24)
+const SOCKET_STEP := 16.0
+const WORN_AT := Vector2(17, 106)
+const SOCKET_SIZE := Vector2(72, 72)
+const CAPTION_X := 276.0
+const BAG_AT := Vector2(640, 212)
+const BAG_COLUMNS := 6
+const BAG_STEP := Vector2(98, 112)
 
 @export var player: Player
 
-var _socket_tiles: Array[RuneTile] = []
-var _satchel_tiles: Array[RuneTile] = []
-var _stash_tiles: Array[BracerTile] = []
+var _socket_tiles: Array[ItemTile] = []
+var _worn_tile: ItemTile
+var _bag_tiles: Array[ItemTile] = []
 var _title := Label.new()
 var _bonuses := Label.new()
-var _thread_button := Button.new()
-var _ember_button := Button.new()
+var _note := Label.new()
+var _noting: Tween
 var _link_views: Array[LinkView] = []
 var _captions := Control.new()
 var _card := HoverCard.new()
 ## What the mouse is on.
 var _hovered: Control
+## The orb on the mouse, or null.
+var _held: Orb
+## It has been used with Shift down, so letting go of Shift puts it back.
+var _held_by_shift := false
+var _cursor := Control.new()
 var _power := PowerView.new()
 var _effects := ForgeEffects.new()
 var _shine := ShaderMaterial.new()
@@ -50,29 +57,37 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.05, 0.93))
 
 
-func move_rune(from: RuneTile, to: RuneTile) -> void:
-	if from != to and from.rune != null:
-		player.inventory.swap_runes(from.in_bracer, from.index, to.in_bracer, to.index)
-		Sound.play(&"socket")
+func _input(event: InputEvent) -> void:
+	if _held == null:
+		return
+	if event is InputEventMouseMotion:
+		_cursor.position = (event as InputEventMouseMotion).position
+	elif event is InputEventKey and (event as InputEventKey).keycode == KEY_SHIFT and not event.is_pressed() and _held_by_shift:
+		put_back()
 
 
-func quick_move(tile: RuneTile) -> void:
-	var inventory := player.inventory
-	var free := inventory.satchel.find(null) if tile.in_bracer else inventory.bracer.first_empty()
-	if free >= 0:
-		move_rune(tile, _satchel_tiles[free] if tile.in_bracer else _socket_tiles[free])
+## A click beside every item.
+func _gui_input(event: InputEvent) -> void:
+	var button := event as InputEventMouseButton
+	if button != null and button.pressed and button.button_index == MOUSE_BUTTON_RIGHT:
+		put_back()
+
+
+## Lets go of the orb on the mouse. False when there is none.
+func put_back() -> bool:
+	if _held == null:
+		return false
+	_hold(null)
+	return true
 
 
 func _build() -> void:
-	_add_label(_title, Vector2(75, 40), 30)
-
-	_add_label(_bonuses, Vector2(800, 28), 16)
-
 	var arm := TextureRect.new()
 	arm.texture = ARM
 	arm.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	arm.position = ARM_AT
 	arm.size = ARM.get_size() * ARM_PIXEL
+	arm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_shine.shader = ARM_SHINE
 	_shine.set_shader_parameter(&"size", arm.size)
 	# A tween can only move a value that has been set.
@@ -81,14 +96,17 @@ func _build() -> void:
 	add_child(arm)
 
 	for i: int in Bracer.MAX_SOCKETS:
-		var tile := _add_tile(i, true, SOCKET_SIZE)
-		tile.position = ARM_AT + SOCKET_CENTERS[i] - tile.size / 2.0
-		_socket_tiles.append(tile)
+		_socket_tiles.append(_add_tile(ItemTile.Place.SOCKET, i, ARM_AT + (SOCKET_AT + Vector2(0, SOCKET_STEP * i)) * ARM_PIXEL, SOCKET_SIZE))
+	_worn_tile = _add_tile(ItemTile.Place.WORN, 0, ARM_AT + WORN_AT * ARM_PIXEL, SOCKET_SIZE)
+	for i: int in Inventory.SLOTS:
+		_bag_tiles.append(_add_tile(ItemTile.Place.BAG, i, BAG_AT + BAG_STEP * Vector2(i % BAG_COLUMNS, i / BAG_COLUMNS), ItemTile.BAG_SIZE))
 
 	for i: int in Bracer.MAX_SOCKETS - 1:
 		var link := Vector2i(i, i + 1)
 		var from := _link_start(link)
-		var view := LinkView.create(link, Rect2(from - Vector2(0, 24), Vector2(_link_end(link).x - from.x, 48)))
+		var view := LinkView.create(link, Rect2(from - Vector2(SOCKET_SIZE.x / 2.0, 0), Vector2(SOCKET_SIZE.x, _link_end(link).y - from.y)))
+		# Clicks go on to the screen, which puts back an orb.
+		view.mouse_filter = Control.MOUSE_FILTER_PASS
 		add_child(view)
 		_watch(view)
 		_link_views.append(view)
@@ -97,66 +115,29 @@ func _build() -> void:
 	_captions.draw.connect(_draw_captions)
 	add_child(_captions)
 
-	var satchel_label := Label.new()
-	satchel_label.text = "Your runes: click or drag into a socket"
-	_add_label(satchel_label, Vector2(75, 402), 16)
-	for i: int in Inventory.SATCHEL_SLOTS:
-		var tile := _add_tile(i, false, 72.0)
-		tile.position = Vector2(120 + (i % 4) * 168, 434 + (i / 4) * 122)
-		_satchel_tiles.append(tile)
-
-	var stash_label := Label.new()
-	stash_label.text = "Your bracers, and attack power if worn"
-	_add_label(stash_label, Vector2(790, 402), 16)
-	for i: int in Inventory.STASH_SLOTS:
-		var tile := BracerTile.new()
-		tile.slot = i
-		tile.size = Vector2(64, 52)
-		tile.position = Vector2(790 + (i % 6) * 69, 432 + (i / 6) * 60)
-		tile.equip_requested.connect(_wear)
-		tile.salvage_requested.connect(_salvage)
-		add_child(tile)
-		_watch(tile)
-		_stash_tiles.append(tile)
-	_add_button(_thread_button, Vector2(790, 566), func() -> void:
-		player.inventory.reforge_links()
-		_light_links(player.inventory.bracer.links)
-		Sound.play(&"reroll"))
-	_add_button(_ember_button, Vector2(790, 608), func() -> void:
-		player.inventory.reforge_mods(player.level.depth)
-		_glow(_bonuses)
-		Sound.play(&"reroll"))
-
+	_add_label(_title, Vector2(BAG_AT.x, 22), 28)
+	_add_label(_bonuses, Vector2(BAG_AT.x, 64), 16)
+	var bag_label := Label.new()
+	bag_label.text = "Bag"
+	_add_label(bag_label, Vector2(BAG_AT.x, 180), 18)
+	_add_label(_note, Vector2(BAG_AT.x + 60, 182), 16)
 	var hint := Label.new()
 	hint.text = "Tab: back to the fight"
-	_add_label(hint, Vector2(75, 685), 16)
+	hint.modulate.a = 0.6
+	_add_label(hint, Vector2(BAG_AT.x, 676), 15)
 
-	_power.position = Vector2(560, 26)
+	_power.position = Vector2(1020, 22)
 	_power.size = Vector2(200, 80)
 	add_child(_power)
 	# Last, so they are drawn over everything else.
 	add_child(_effects)
 	add_child(_card)
-
-
-func _wear(slot: int) -> void:
-	player.inventory.equip(slot)
-	Sound.play(&"equip")
-
-
-func _salvage(slot: int) -> void:
-	var tile := _stash_tiles[slot]
-	_effects.flash(tile.position + tile.size / 2.0, tile.size.x, tile.bracer.color())
-	player.inventory.salvage(slot)
-	Sound.play(&"salvage")
-
-
-func _add_button(button: Button, at: Vector2, action: Callable) -> void:
-	button.position = at
-	button.size = Vector2(408, 34)
-	button.focus_mode = Control.FOCUS_NONE
-	button.pressed.connect(action)
-	add_child(button)
+	_cursor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cursor.z_index = 6
+	_cursor.draw.connect(func() -> void:
+		if _held != null:
+			ItemArt.draw_orb(_cursor, Rect2(-26, -26, 52, 52), _held))
+	add_child(_cursor)
 
 
 func _add_label(label: Label, at: Vector2, font_size: int) -> void:
@@ -165,13 +146,126 @@ func _add_label(label: Label, at: Vector2, font_size: int) -> void:
 	add_child(label)
 
 
-func _add_tile(index: int, in_bracer: bool, side: float) -> RuneTile:
-	var tile := RuneTile.create(index, in_bracer, side)
-	tile.clicked.connect(quick_move)
-	tile.rune_dropped.connect(move_rune)
+func _add_tile(place: ItemTile.Place, index: int, at: Vector2, tile_size: Vector2) -> ItemTile:
+	var tile := ItemTile.create(place, index, tile_size)
+	tile.position = at
+	tile.clicked.connect(_click)
+	tile.item_dropped.connect(_move)
 	add_child(tile)
 	_watch(tile)
 	return tile
+
+
+func _click(tile: ItemTile, button: MouseButton, shift: bool) -> void:
+	if button == MOUSE_BUTTON_RIGHT:
+		if put_back():
+			return
+		if tile.item is Orb:
+			_hold(tile.item as Orb)
+		elif tile.place == ItemTile.Place.BAG and tile.item is Bracer and shift:
+			_salvage(tile)
+	elif _held != null:
+		_use_held(tile, shift)
+	elif tile.place == ItemTile.Place.SOCKET and tile.item != null:
+		_report(player.inventory.unsocket_rune(tile.index), &"socket", "Your bag is full.")
+	elif tile.place == ItemTile.Place.BAG and tile.item is Rune:
+		var free := player.inventory.bracer.first_empty()
+		_report(free >= 0 and player.inventory.socket_rune(tile.index, free), &"socket", "No empty socket. Drag it onto a rune to swap.")
+	elif tile.place == ItemTile.Place.BAG and tile.item is Bracer:
+		_wear(tile.index)
+	elif tile.item is Orb:
+		_say("Right click it, then left click a bracer.", ItemTile.QUIET)
+
+
+func _move(from: ItemTile, to: ItemTile) -> void:
+	var inventory := player.inventory
+	match [from.place, to.place]:
+		[ItemTile.Place.SOCKET, ItemTile.Place.SOCKET]:
+			inventory.swap_sockets(from.index, to.index)
+			Sound.play(&"socket")
+		[ItemTile.Place.SOCKET, ItemTile.Place.BAG]:
+			# Another rune there takes the socket.
+			var swapped := to.item is Rune and inventory.socket_rune(to.index, from.index)
+			_report(swapped or inventory.unsocket_rune(from.index, to.index), &"socket", "Your bag is full.")
+		[ItemTile.Place.BAG, ItemTile.Place.SOCKET]:
+			inventory.socket_rune(from.index, to.index)
+			Sound.play(&"socket")
+		[ItemTile.Place.BAG, ItemTile.Place.WORN]:
+			_wear(from.index)
+		[ItemTile.Place.WORN, ItemTile.Place.BAG]:
+			_wear(to.index)
+		[ItemTile.Place.BAG, ItemTile.Place.BAG]:
+			inventory.swap_slots(from.index, to.index)
+			Sound.play(&"socket")
+
+
+func _wear(slot: int) -> void:
+	_report(player.inventory.equip(slot), &"equip", "Runes that don't fit need more room in your bag.")
+
+
+func _salvage(tile: ItemTile) -> void:
+	var color := (tile.item as Bracer).color()
+	var done := player.inventory.salvage(tile.index)
+	if done:
+		_effects.flash(tile.position + tile.size / 2.0, tile.size.x, color)
+	_report(done, &"salvage", "No room for what it breaks into.")
+
+
+func _hold(orb: Orb) -> void:
+	_held = orb
+	_held_by_shift = false
+	_cursor.position = get_local_mouse_position()
+	_cursor.queue_redraw()
+	for tile: ItemTile in _socket_tiles + _bag_tiles + [_worn_tile]:
+		tile.orb = orb
+	if orb != null:
+		Sound.play(&"socket")
+	_update_card()
+
+
+## The sockets are part of the worn bracer, so an orb works there too.
+func _use_held(tile: ItemTile, shift: bool) -> void:
+	var worn := tile.place != ItemTile.Place.BAG
+	var target := player.inventory.bracer if worn else tile.item as Bracer
+	if target == null:
+		_say("%s only works on a bracer." % _held.title(), ItemTile.WORSE)
+		return
+	var problem := _held.problem(target)
+	if problem != "":
+		_say(problem, ItemTile.WORSE)
+		return
+	var kind := _held.kind
+	var color := _held.color()
+	player.inventory.use_orb(kind, target, player.level.depth)
+	Sound.play(&"reroll")
+	var shown := _worn_tile if worn else tile
+	_effects.flash(shown.position + shown.size / 2.0, shown.size.x, color)
+	if worn and kind == Orb.Kind.THREAD:
+		_light_links(target.links)
+	elif worn:
+		_glow(_bonuses)
+	if not shift or player.inventory.find_orb(kind) == null:
+		put_back()
+	else:
+		_held_by_shift = true
+
+
+## Plays the sound of something that worked, or says why it did not.
+func _report(worked: bool, sound: StringName, reason: String) -> void:
+	if worked:
+		Sound.play(sound)
+	else:
+		_say(reason, ItemTile.WORSE)
+
+
+## A line beside the bag that fades.
+func _say(text: String, color: Color) -> void:
+	_note.text = text
+	_note.modulate = color
+	if _noting != null:
+		_noting.kill()
+	_noting = create_tween()
+	_noting.tween_property(_note, "modulate:a", 0.0, 0.6).set_delay(3.0)
 
 
 func _refresh() -> void:
@@ -182,41 +276,37 @@ func _refresh() -> void:
 	var bonuses: PackedStringArray = []
 	for mod: StatMod in bracer.mods:
 		bonuses.append(mod.describe())
-	_bonuses.text = "\n".join(bonuses)
-	for tile: RuneTile in _socket_tiles:
+	_bonuses.text = "No bonuses" if bonuses.is_empty() else "\n".join(bonuses)
+	for tile: ItemTile in _socket_tiles:
 		tile.closed = tile.index >= bracer.socket_count
 		_put(tile, null if tile.closed else bracer.sockets[tile.index])
-		tile.idle = tile.rune != null and not tile.rune.is_skill() and BuildText.problem(tile.index, bracer) != ""
-	for tile: RuneTile in _satchel_tiles:
-		_put(tile, inventory.satchel[tile.index])
+		tile.idle = tile.item != null and not (tile.item as Rune).is_skill() and BuildText.problem(tile.index, bracer) != ""
+	_put(_worn_tile, bracer)
 	var power := bracer.power()
-	for tile: BracerTile in _stash_tiles:
-		tile.bracer = inventory.stash[tile.slot]
-		if tile.bracer != null:
-			tile.change = 0 if power <= 0.0 else roundi(100.0 * (inventory.preview(tile.slot).power() / power - 1.0))
-	_thread_button.text = "Reroll links (Norn's Threads: %d)" % inventory.threads
-	_thread_button.disabled = inventory.threads <= 0
-	_ember_button.text = "Reroll bonuses (Dwarven Embers: %d)" % inventory.embers
-	_ember_button.disabled = not inventory.can_reforge_mods()
+	for tile: ItemTile in _bag_tiles:
+		_put(tile, inventory.slots[tile.index])
+		if tile.item is Bracer:
+			tile.change = 0 if power <= 0.0 else roundi(100.0 * (inventory.preview(tile.item as Bracer).power() / power - 1.0))
 	for view: LinkView in _link_views:
 		view.visible = bracer.links.has(view.link)
 		view.bracer = bracer
 	_captions.queue_redraw()
+	_cursor.queue_redraw()
 	_power.show_power(roundi(power))
 	_update_card()
 	_show_new_bracer(bracer)
 	_show_new_links(bracer)
 
 
-## A rune that is new in this place drops in.
-func _put(tile: RuneTile, rune: Rune) -> void:
-	var is_new := rune != null and rune != tile.rune
-	tile.rune = rune
-	if not is_new or not is_visible_in_tree():
+## Something new in a place on the arm drops in.
+func _put(tile: ItemTile, item: RefCounted) -> void:
+	var is_new := item != null and item != tile.item
+	# Also when it is the same item, since its level or count may have changed.
+	tile.item = item
+	if not is_new or tile.place == ItemTile.Place.BAG or not is_visible_in_tree():
 		return
 	tile.settle()
-	if tile.in_bracer:
-		_effects.flash(tile.position + tile.size / 2.0, tile.size.x, rune.color)
+	_effects.flash(tile.position + tile.size / 2.0, tile.size.x, (item as Rune).color if item is Rune else (item as Bracer).color())
 
 
 func _show_new_bracer(bracer: Bracer) -> void:
@@ -257,80 +347,98 @@ func _glow(label: Label) -> void:
 
 ## When the screen opens or closes, nothing old plays on.
 func _stop_effects() -> void:
+	put_back()
 	_effects.clear()
 	_hovered = null
 	_card.visible = false
+	_note.text = ""
 	_power.settle()
 	if _shining != null:
 		_shining.kill()
 	_shine.set_shader_parameter(&"place", -1.0)
-	for tile: RuneTile in _socket_tiles + _satchel_tiles:
+	for tile: ItemTile in _socket_tiles + _bag_tiles + [_worn_tile]:
 		tile.rest()
 
 
-## What is under each socket and each rune in the satchel, readable without hovering.
+## What is in each socket, readable without hovering.
 func _draw_captions() -> void:
 	var bracer := player.inventory.bracer
-	if bracer.resolve().is_empty():
-		TitleCard.draw_text(_captions, "No skill rune in the bracer. You can't attack.", Vector2(75, 98), 17, BracerTile.WORSE, 4)
-	for tile: RuneTile in _socket_tiles:
-		if tile.rune == null:
+	for tile: ItemTile in _socket_tiles:
+		var y := tile.position.y
+		if tile.closed:
 			continue
-		var first := tile.rune.short
+		if tile.item == null:
+			_caption("Empty socket", y + 42, 15, Color(ItemTile.QUIET, 0.6))
+			continue
+		var rune := tile.item as Rune
+		var first := rune.short
 		var second := ""
-		var color := Color(0.62, 0.69, 0.77)
-		if tile.rune.is_skill():
+		var color := ItemTile.QUIET
+		if rune.is_skill():
 			var spec := bracer.spec_at(tile.index)
 			first = "%d damage" % roundi(spec.hit_damage()) + ("  x%d" % spec.projectiles if spec.projectiles > 1 else "")
 			second = BuildText.KEYS[bracer.skill_number(tile.index)]
 		elif tile.idle:
-			second = BuildText.problem(tile.index, bracer)
-			color = BracerTile.WORSE
+			second = {"Not linked": "Not linked to a skill", "No skill": "No skill to help", "Wrong skill": "Doesn't fit the linked skill"}[BuildText.problem(tile.index, bracer)]
+			color = ItemTile.WORSE
 		else:
-			second = "Helps"
-		# On the dark name plate that the arm has under each socket.
-		var x := tile.position.x + tile.size.x / 2.0
-		var y := tile.position.y + tile.size.y
-		_caption(first, x, y + 35, 16, tile.rune.color)
-		_caption(second, x, y + 53, 14, color)
-	for tile: RuneTile in _satchel_tiles:
-		if tile.rune != null:
-			var x := tile.position.x + tile.size.x / 2.0
-			_caption(tile.rune.title, x, tile.position.y + tile.size.y + 17, 14, Color.WHITE)
-			_caption(tile.rune.short, x, tile.position.y + tile.size.y + 35, 14, tile.rune.color)
+			var helped := bracer.resolve().filter(func(spec: SkillSpec) -> bool: return spec.supports.has(rune))
+			second = "Helps " + (helped[0] as SkillSpec).rune.title if helped.size() == 1 else "Helps %d skills" % helped.size()
+		_caption(rune.title, y + 17, 15, Color.WHITE)
+		_caption(first, y + 41, 20, rune.color)
+		_caption(second, y + 63, 15, color)
+	_caption("Your bracer", _worn_tile.position.y + 32, 15, ItemTile.QUIET)
+	_caption(bracer.title, _worn_tile.position.y + 56, 18, bracer.color())
+	if bracer.resolve().is_empty():
+		_caption("No skill rune. You can't attack!", 90, 18, ItemTile.WORSE)
 
 
-func _caption(text: String, x: float, y: float, font_size: int, color: Color) -> void:
-	TitleCard.draw_text(_captions, text, Vector2(x - TitleCard.width_of(text, font_size) / 2.0, y), font_size, color, 3)
+func _caption(text: String, y: float, font_size: int, color: Color) -> void:
+	TitleCard.draw_text(_captions, text, Vector2(CAPTION_X, y), font_size, color, 3)
 
 
 ## Opens the card for whatever the mouse is on, or closes it.
 func _update_card() -> void:
-	var bracer := player.inventory.bracer
+	var inventory := player.inventory
 	if get_viewport().gui_is_dragging():
 		return
-	if _hovered is RuneTile and (_hovered as RuneTile).rune != null:
-		var tile := _hovered as RuneTile
-		_card.show_card(_clear_of(tile, RUNES_LEFT, RUNES_RIGHT), tile.rune.title, tile.rune.color,
-			BuildText.rune(tile.rune, tile.index if tile.in_bracer else -1, bracer), RuneArt.texture(tile.rune))
-	elif _hovered is BracerTile and (_hovered as BracerTile).bracer != null:
-		var tile := _hovered as BracerTile
-		_card.show_card(_clear_of(tile, STASH_LEFT, size.x), tile.bracer.title, tile.bracer.color(), BuildText.bracer(player.inventory.preview(tile.slot), bracer, _lost_runes(tile.bracer)))
+	var tile := _hovered as ItemTile
+	var item := tile.item if tile != null else null
+	if _held != null:
+		# An orb is about bracers only, and the sockets belong to the worn one.
+		if tile != null and tile.place == ItemTile.Place.SOCKET:
+			item = inventory.bracer
+		if not item is Bracer:
+			_card.visible = false
+			return
+	if item is Rune:
+		var rune := item as Rune
+		_card.show_card(_clear_of(tile), rune.title, rune.color, BuildText.rune(rune, tile.index if tile.place == ItemTile.Place.SOCKET else -1, inventory.bracer), RuneArt.texture(rune))
+	elif item is Orb:
+		var orb := item as Orb
+		_card.show_card(_clear_of(tile), orb.title(), orb.color(), BuildText.orb(orb), orb.texture())
+	elif item is Bracer:
+		var bracer := item as Bracer
+		var text := ""
+		if _held != null:
+			text = BuildText.orb_use(_held, bracer)
+		elif bracer == inventory.bracer:
+			text = BuildText.worn_bracer(bracer)
+		else:
+			text = BuildText.bracer(inventory.preview(bracer), inventory.bracer, inventory.lost_runes(bracer))
+		_card.show_card(_clear_of(tile), bracer.title, bracer.color(), text, RuneArt.picture(&"cuff", bracer.color()))
 	elif _hovered is LinkView and _hovered.visible:
-		_card.show_card(_clear_of(_hovered, RUNES_LEFT, RUNES_RIGHT), "Link", Color(0.75, 0.8, 0.88), BuildText.link((_hovered as LinkView).link, bracer))
+		_card.show_card(_clear_of(_hovered), "Link", Color(0.75, 0.8, 0.88), BuildText.link((_hovered as LinkView).link, inventory.bracer))
 	else:
 		_card.visible = false
 
 
-## The whole width of an area at the height of one thing in it. The card stays beside
-## that, so it never covers what the player wants to compare.
-static func _clear_of(control: Control, left: float, right: float) -> Rect2:
-	return Rect2(left, control.position.y, right - left, control.size.y)
-
-
-## How many runes have no socket in another bracer.
-func _lost_runes(other: Bracer) -> int:
-	return player.inventory.bracer.sockets.slice(other.socket_count).filter(func(rune: Rune) -> bool: return rune != null).size()
+## The whole width of the bag or the arm with its captions, at the height of one thing in
+## it. The card stays beside that, so it never covers what the player wants to compare.
+func _clear_of(control: Control) -> Rect2:
+	if control.position.x >= BAG_AT.x:
+		return Rect2(BAG_AT.x, control.position.y, size.x - BAG_AT.x, control.size.y)
+	return Rect2(0, control.position.y, BAG_AT.x - HoverCard.GAP, control.size.y)
 
 
 func _watch(control: Control) -> void:
@@ -343,7 +451,7 @@ func _watch(control: Control) -> void:
 			_update_card())
 
 
-## The card would be in the way of a dragged rune.
+## The card would be in the way of a dragged item.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_DRAG_BEGIN:
 		_hovered = null
@@ -351,8 +459,8 @@ func _notification(what: int) -> void:
 
 
 static func _link_start(link: Vector2i) -> Vector2:
-	return ARM_AT + SOCKET_CENTERS[link.x] + Vector2(SOCKET_SIZE / 2.0, 0)
+	return ARM_AT + (SOCKET_AT + Vector2(6, SOCKET_STEP * link.x + 12)) * ARM_PIXEL
 
 
 static func _link_end(link: Vector2i) -> Vector2:
-	return ARM_AT + SOCKET_CENTERS[link.y] - Vector2(SOCKET_SIZE / 2.0, 0)
+	return ARM_AT + (SOCKET_AT + Vector2(6, SOCKET_STEP * link.y)) * ARM_PIXEL

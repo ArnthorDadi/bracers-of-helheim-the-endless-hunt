@@ -16,6 +16,8 @@ func _initialize() -> void:
 	_test_bracer_rolls()
 	_test_loot()
 	_test_inventory()
+	_test_fitting()
+	_test_old_save()
 	_test_audio_files()
 	_test_corpses()
 	_test_triangles()
@@ -130,7 +132,9 @@ func _test_dungeons() -> void:
 				narrow_cells += int(mini(_width(map, cell, Vector2i.RIGHT), _width(map, cell, Vector2i.DOWN)) <= 4)
 		var boss := map.arena
 		narrow = maxf(narrow, float(narrow_cells) / floor_cells)
-		few_spots += int(map.spread_spots(Level.PACKS, Level.PACK_GAP, Level.SAFE_CELLS, RandomNumberGenerator.new()).size() < Level.PACKS)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = map_seed
+		few_spots += int(map.spread_spots(Level.PACKS, Level.PACK_GAP, Level.SAFE_CELLS, rng).size() < Level.PACKS)
 		bad_gates += int(_count_gates(map) != (2 if map.shape == DungeonMap.Shape.RING else 1))
 		bad_nooks += int(map.nooks.any(func(nook: Vector2i) -> bool: return not map.is_floor(nook)))
 		shapes[map.shape] = true
@@ -190,7 +194,7 @@ func _test_bracer_rolls() -> void:
 		var last := 0
 		for link: Vector2i in bracer.links:
 			last = maxi(last, link.y)
-		bad += int(bracer.links.is_empty() or last >= bracer.socket_count or bracer.socket_count > 4)
+		bad += int(bracer.links.is_empty() or last >= bracer.socket_count or bracer.socket_count > (5 if bracer.rarity >= Bracer.Rarity.RARE else 4))
 		var low: int = [0, 1, 3, 2][bracer.rarity]
 		var high: int = [0, 2, 4, 3][bracer.rarity]
 		bad += int(bracer.mods.size() < low or bracer.mods.size() > high)
@@ -205,6 +209,13 @@ func _test_loot() -> void:
 	for i: int in 50:
 		repeats += int(owned.has(Loot.roll(Loot.Source.BOSS, 1, 0.0, owned, rng)[0].rune.id))
 	_check("boss gives a rune you lack", repeats, 0)
+	var chest := Loot.roll(Loot.Source.CHEST, 1, 0.0, [&"mjolnir", &"leap"], rng)
+	_check("the first chest has a second skill", chest.any(func(loot: Loot) -> bool: return loot.rune != null and loot.rune.is_skill() and loot.rune.id != &"mjolnir"), true)
+	var early := []
+	for i: int in 40:
+		early.append_array(Loot.roll(Loot.Source.DRAUGR, 1, 0.0, [&"mjolnir"], rng))
+	var hammer := RuneLibrary.find(&"mjolnir")
+	_check("early kills give a support for the hammer", early.any(func(loot: Loot) -> bool: return loot.rune != null and loot.rune.supports(hammer)), true)
 	var plain := _count_top_rolls(0.0)
 	_check("better loot bonus helps", _count_top_rolls(2.0) > plain, true)
 
@@ -221,34 +232,90 @@ func _count_top_rolls(find: float) -> int:
 
 func _test_inventory() -> void:
 	var bag := Inventory.new()
+	_check("he starts with the hammer only", bag.owned_runes(), [&"mjolnir"] as Array[StringName])
 	bag.pick_up(Loot.of_rune(RuneLibrary.find(&"splinter")))
-	_check("new rune goes in the satchel", bag.satchel[0].id, &"splinter")
+	_check("new rune goes in the bag", (bag.slots[0] as Rune).id, &"splinter")
 	bag.pick_up(Loot.of_rune(RuneLibrary.find(&"mjolnir")))
 	_check("repeat rune levels up", bag.bracer.sockets[0].level, 2)
 	_check("levels add damage", bag.bracer.resolve()[0].hit_damage(), 22.0 * 1.15)
-	bag.swap_runes(false, 0, true, 3)
-	_check("rune moves to a socket", bag.bracer.sockets[3].id, &"splinter")
+	_check("closed sockets take no runes", bag.socket_rune(0, 3), false)
+	_check("rune moves to a socket", bag.socket_rune(0, 1) and bag.bracer.sockets[1].id == &"splinter" and bag.slots[0] == null, true)
 
 	var small := Bracer.new()
-	small.socket_count = 2
-	small.links = [Vector2i(0, 1)]
+	small.socket_count = 1
 	bag.pick_up(Loot.of_bracer(small))
-	bag.equip(0)
-	_check("equipping keeps every rune", bag.owned_runes().size(), 3)
-	_check("runes that fit stay in", small.sockets[0].id, &"mjolnir")
-	_check("old bracer is emptied", bag.stash[0].sockets.count(null), 4)
-	bag.swap_runes(false, 0, true, 3)
-	_check("closed sockets take no runes", small.sockets[3], null)
-	for i: int in Inventory.STASH_SLOTS:
+	for i: int in Inventory.SLOTS - 1:
 		bag.pick_up(Loot.of_bracer(Bracer.new()))
-	_check("full stash refuses", bag.pick_up(Loot.of_bracer(Bracer.new())), "")
-	bag.salvage(0)
-	_check("salvage gives a thread", bag.threads, 1)
-	_check("thread is spent", bag.reforge_links() and bag.threads == 0, true)
-	_check("no thread, no reroll", bag.reforge_links(), false)
-	var bad := StatMod.make(&"max_health", StatMod.Kind.FLAT, -40.0)
-	small.mods = [bad]
+	_check("full bag refuses", bag.pick_up(Loot.of_bracer(Bracer.new())), "")
+	_check("no room for runes, no swap", bag.equip(0) or bag.bracer == small, false)
+	_check("no room to take a rune out", bag.unsocket_rune(0), false)
+	(bag.slots[5] as Bracer).rarity = Bracer.Rarity.MYTHIC
+	_check("breaking down needs room for both orbs", bag.salvage(5), false)
+	_check("breaking down gives a thread", bag.salvage(6) and bag.find_orb(Orb.Kind.THREAD).count == 1, true)
+	_check("a thread fits on its stack", bag.salvage(5) and bag.find_orb(Orb.Kind.THREAD).count == 2 and bag.find_orb(Orb.Kind.EMBER).count == 3, true)
+	bag.salvage(7)
+	_check("swapping bracers keeps every rune", bag.equip(0) and bag.bracer == small and bag.owned_runes().size() == 2, true)
+	_check("runes that fit stay in", small.sockets[0].id, &"mjolnir")
+	_check("old bracer is emptied", (bag.slots[0] as Bracer).sockets.count(null), Bracer.MAX_SOCKETS)
+
+	var target := BracerForge.roll(Bracer.Rarity.RARE, 5, bag.rng)
+	for i: int in 3:
+		bag.use_orb(Orb.Kind.THREAD, target, 5)
+	_check("threads reroll links until they run out", [bag.find_orb(Orb.Kind.THREAD), bag.use_orb(Orb.Kind.THREAD, target, 5)], [null, false])
+	_check("embers need a bracer with bonuses", bag.use_orb(Orb.Kind.EMBER, small, 5), false)
+	var tight := Bracer.new()
+	tight.socket_count = 2
+	_check("a thread is not wasted on two sockets", Orb.create(Orb.Kind.THREAD).problem(tight) != "", true)
+	var mods := target.mods.duplicate()
+	_check("an ember rerolls bonuses", bag.use_orb(Orb.Kind.EMBER, target, 5) and target.mods != mods and bag.find_orb(Orb.Kind.EMBER).count == 2, true)
+	small.mods = [StatMod.make(&"max_health", StatMod.Kind.FLAT, -40.0)]
 	_check("mythic drawback lowers health", bag.stat(&"max_health", 100.0), 60.0)
+
+
+## Runes from closed sockets move up into empty ones.
+func _test_fitting() -> void:
+	var bag := Inventory.new()
+	bag.bracer = _bracer(ALL, [&"", &"haste", &"", &"mjolnir"])
+	var small := Bracer.new()
+	small.socket_count = 2
+	bag.slots.fill(Bracer.new())
+	bag.slots[0] = small
+	_check("a rune finds an empty socket", [bag.lost_runes(small), bag.preview(small).power() > 0.0, bag.equip(0)], [0, true, true])
+	_check("in the right order", small.sockets.map(func(rune: Rune) -> StringName: return &"" if rune == null else rune.id), [&"mjolnir", &"haste", &"", &"", &""])
+	var links := _bracer(ALL.duplicate(), [])
+	bag.slots[1] = Orb.create(Orb.Kind.THREAD, 20)
+	var same := 0
+	for i: int in 20:
+		var before := links.links.duplicate()
+		bag.use_orb(Orb.Kind.THREAD, links, 1)
+		same += int(links.links == before)
+	_check("a thread always changes the links", same, 0)
+
+
+## A save from before there was one bag must keep everything.
+func _test_old_save() -> void:
+	var rune := func(id: String, level: int) -> Dictionary: return {"id": id, "level": level}
+	var worn := {"title": "Old", "rarity": 0, "socket_count": 4, "links": [[0, 1], [2, 3]], "mods": [], "sockets": [rune.call("mjolnir", 3), null, rune.call("jotunn", 1), null]}
+	var satchel := [rune.call("leap", 2)]
+	satchel.resize(8)
+	var stash := []
+	for i: int in 12:
+		stash.append({"title": "B%d" % i, "rarity": 2, "socket_count": 3, "links": [[0, 1]], "mods": [["damage", 1, 0.2, ""]], "sockets": [null, null, null, null]})
+	var path := "user://old_save_%d.json" % OS.get_process_id()
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(JSON.stringify({"version": 1, "depth": 6, "threads": 4, "embers": 7, "bracer": worn, "satchel": satchel, "stash": stash}))
+	file.close()
+	var bag := Inventory.new()
+	var loaded := SaveFile.read(path, bag)
+	_check("an old save loads", [loaded["result"], loaded["depth"]], [SaveFile.Result.LOADED, 6])
+	_check("its runes and levels are kept", [bag.find_rune(&"mjolnir").level, bag.find_rune(&"leap").level, bag.owned_runes().size()], [3, 2, 3])
+	_check("its bracers are kept", bag.slots.filter(func(item: RefCounted) -> bool: return item is Bracer).size(), 12)
+	_check("its orbs are kept", [bag.find_orb(Orb.Kind.THREAD).count, bag.find_orb(Orb.Kind.EMBER).count], [4, 7])
+	SaveFile.write(path, bag, 6)
+	var again := Inventory.new()
+	SaveFile.read(path, again)
+	_check("and saved again in the new form", again.slots.map(SaveFile._pack_item), bag.slots.map(SaveFile._pack_item))
+	DirAccess.remove_absolute(path)
 
 
 func _test_audio_files() -> void:
@@ -367,9 +434,9 @@ func _test_reading() -> void:
 	_check("the card shows what a support changes", BuildText.rune(build.sockets[2], 2, build).contains("Thrown at once: 1 to"), true)
 	_check("the card warns about a useless support", BuildText.rune(RuneLibrary.find(&"splinter"), 1, _bracer(PAIRS, [&"jotunn", &"splinter"])).contains("Does nothing here"), true)
 	var bag := Inventory.new()
-	bag.stash[0] = BracerForge.roll(Bracer.Rarity.NORMAL, 1, bag.rng)
-	bag.preview(0)
-	_check("a preview changes nothing", [bag.stash[0].sockets.count(null), bag.bracer.sockets.count(null)], [4, 2])
+	var other := BracerForge.roll(Bracer.Rarity.NORMAL, 1, bag.rng)
+	bag.preview(other)
+	_check("a preview changes nothing", [other.sockets.count(null), bag.bracer.sockets.count(null)], [5, 4])
 	for id: StringName in RuneArt.PICTURES:
 		var rows: Array = RuneArt.PICTURES[id]
 		_check("picture of %s is square" % id, rows.size() == RuneArt.SIDE and rows.all(func(row: String) -> bool: return row.length() == RuneArt.SIDE), true)

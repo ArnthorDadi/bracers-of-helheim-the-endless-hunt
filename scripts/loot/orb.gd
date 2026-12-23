@@ -1,0 +1,47 @@
+class_name Orb
+extends RefCounted
+## A stack of crafting items. Used on a bracer, one is spent each time.
+
+enum Kind { THREAD, EMBER }
+
+const TITLES: Array[String] = ["Norn's Thread", "Dwarven Ember"]
+const SHORTS: Array[String] = ["New links", "New bonuses"]
+const TEXTS: Array[String] = [
+	"Rerolls which sockets of a bracer are linked.",
+	"Rerolls the bonuses of a magic or rare bracer."]
+const COLORS: Array[Color] = [Color(0.75, 0.6, 1.0), Color(1.0, 0.6, 0.25)]
+## Pictures in RuneArt.
+const PICTURES: Array[StringName] = [&"thread", &"coal"]
+
+var kind: Kind
+var count := 1
+
+
+static func create(p_kind: Kind, p_count := 1) -> Orb:
+	var orb := Orb.new()
+	orb.kind = p_kind
+	orb.count = p_count
+	return orb
+
+
+func title() -> String:
+	return TITLES[kind]
+
+
+func color() -> Color:
+	return COLORS[kind]
+
+
+func texture() -> ImageTexture:
+	return RuneArt.picture(PICTURES[kind], color())
+
+
+## Why it can't be used on this bracer, or "" when it can.
+func problem(bracer: Bracer) -> String:
+	if kind == Kind.THREAD and bracer.socket_count <= 2:
+		return "Two sockets can only be linked one way."
+	if kind == Kind.EMBER and bracer.rarity == Bracer.Rarity.NORMAL:
+		return "A normal bracer has no bonuses to reroll."
+	if kind == Kind.EMBER and bracer.rarity == Bracer.Rarity.MYTHIC:
+		return "The bonuses of a mythic bracer never change."
+	return ""
