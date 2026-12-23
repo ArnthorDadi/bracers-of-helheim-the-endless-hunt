@@ -22,6 +22,7 @@ var closed := false:
 		queue_redraw()
 
 var _pressed := false
+var _settling: Tween
 
 
 static func create(p_index: int, p_in_bracer: bool, side: float) -> RuneTile:
@@ -49,6 +50,25 @@ static func draw_rune(canvas: CanvasItem, rect: Rect2, p_rune: Rune) -> void:
 	if p_rune.level > 1:
 		canvas.draw_string(ThemeDB.fallback_font, rect.position + Vector2(4, rect.size.y - 4), str(p_rune.level),
 			HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(10, int(rect.size.x * 0.24)), Color.WHITE)
+
+
+## The rune drops into place.
+func settle() -> void:
+	rest()
+	pivot_offset = size / 2.0
+	scale = Vector2.ONE * 1.4
+	# Over its neighbours while it is larger than its place.
+	z_index = 1
+	_settling = create_tween()
+	_settling.tween_property(self, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_settling.tween_callback(rest)
+
+
+func rest() -> void:
+	if _settling != null:
+		_settling.kill()
+	scale = Vector2.ONE
+	z_index = 0
 
 
 func _ready() -> void:
@@ -90,6 +110,8 @@ func _get_drag_data(_at: Vector2) -> Variant:
 	var preview := RuneTile.create(0, false, size.x)
 	preview.rune = rune
 	preview.modulate.a = 0.8
+	# Over the effects of the last move.
+	preview.z_index = 3
 	set_drag_preview(preview)
 	return self
 

@@ -3,6 +3,7 @@ extends Control
 ## Build screen: socket runes, wear and salvage bracers, and reforge the worn one.
 
 const ARM: Texture2D = preload("res://assets/ui/bracer_arm.png")
+const ARM_SHINE: Shader = preload("res://shaders/arm_shine.gdshader")
 const ARM_REGION := Rect2(180, 320, 1130, 300)
 const ARM_AT := Vector2(75, 95)
 ## Socket centres, measured from ARM_AT.
@@ -21,11 +22,19 @@ var _thread_button := Button.new()
 var _ember_button := Button.new()
 var _summary := RichTextLabel.new()
 var _links := Control.new()
+var _power := PowerView.new()
+var _effects := ForgeEffects.new()
+var _shine := ShaderMaterial.new()
+var _shining: Tween
+## What the screen showed last, to tell what changed.
+var _shown_bracer: Bracer
+var _shown_links: Array[Vector2i] = []
 
 
 func _ready() -> void:
 	_build()
 	player.inventory.changed.connect(_refresh)
+	visibility_changed.connect(_stop_effects)
 	_refresh()
 
 
@@ -57,6 +66,11 @@ func _build() -> void:
 	region.region = ARM_REGION
 	arm.texture = region
 	arm.position = ARM_AT
+	_shine.shader = ARM_SHINE
+	_shine.set_shader_parameter(&"size", ARM_REGION.size)
+	# A tween can only move a value that has been set.
+	_shine.set_shader_parameter(&"place", -1.0)
+	arm.material = _shine
 	add_child(arm)
 
 	for i: int in Bracer.MAX_SOCKETS:
@@ -84,15 +98,17 @@ func _build() -> void:
 		tile.slot = i
 		tile.size = Vector2(64, 52)
 		tile.position = Vector2(790 + (i % 6) * 69, 432 + (i / 6) * 60)
-		tile.equip_requested.connect(_then_sound(player.inventory.equip, &"equip"))
-		tile.salvage_requested.connect(_then_sound(player.inventory.salvage, &"salvage"))
+		tile.equip_requested.connect(_wear)
+		tile.salvage_requested.connect(_salvage)
 		add_child(tile)
 		_stash_tiles.append(tile)
 	_add_button(_thread_button, Vector2(790, 566), func() -> void:
 		player.inventory.reforge_links()
+		_light_links(player.inventory.bracer.links)
 		Sound.play(&"reroll"))
 	_add_button(_ember_button, Vector2(790, 608), func() -> void:
 		player.inventory.reforge_mods(player.level.depth)
+		_glow(_bonuses)
 		Sound.play(&"reroll"))
 
 	_summary.bbcode_enabled = true
@@ -105,11 +121,23 @@ func _build() -> void:
 	hint.text = "Tab: back to the fight"
 	_add_label(hint, Vector2(75, 685), 16)
 
+	_power.position = Vector2(560, 26)
+	_power.size = Vector2(200, 80)
+	add_child(_power)
+	# Last, so it is drawn over everything else.
+	add_child(_effects)
 
-func _then_sound(action: Callable, id: StringName) -> Callable:
-	return func(slot: int) -> void:
-		action.call(slot)
-		Sound.play(id)
+
+func _wear(slot: int) -> void:
+	player.inventory.equip(slot)
+	Sound.play(&"equip")
+
+
+func _salvage(slot: int) -> void:
+	var tile := _stash_tiles[slot]
+	_effects.flash(tile.position + tile.size / 2.0, tile.size.x, tile.bracer.color())
+	player.inventory.salvage(slot)
+	Sound.play(&"salvage")
 
 
 func _add_button(button: Button, at: Vector2, action: Callable) -> void:
@@ -145,9 +173,9 @@ func _refresh() -> void:
 	_bonuses.text = "\n".join(bonuses)
 	for tile: RuneTile in _socket_tiles:
 		tile.closed = tile.index >= bracer.socket_count
-		tile.rune = bracer.sockets[tile.index]
+		_put(tile, bracer.sockets[tile.index])
 	for tile: RuneTile in _satchel_tiles:
-		tile.rune = inventory.satchel[tile.index]
+		_put(tile, inventory.satchel[tile.index])
 	for tile: BracerTile in _stash_tiles:
 		tile.bracer = inventory.stash[tile.slot]
 	_thread_button.text = "Reroll links (Norn's Threads: %d)" % inventory.threads
@@ -155,7 +183,69 @@ func _refresh() -> void:
 	_ember_button.text = "Reroll bonuses (Dwarven Embers: %d)" % inventory.embers
 	_ember_button.disabled = not inventory.can_reforge_mods()
 	_links.queue_redraw()
-	_summary.text = _describe(bracer.resolve())
+	var specs := bracer.resolve()
+	_summary.text = _describe(specs)
+	var power := 0.0
+	for spec: SkillSpec in specs:
+		power += spec.power()
+	_power.show_power(roundi(power))
+	_show_new_bracer(bracer)
+	_show_new_links(bracer)
+
+
+## A rune that is new in this place drops in.
+func _put(tile: RuneTile, rune: Rune) -> void:
+	var is_new := rune != null and rune != tile.rune
+	tile.rune = rune
+	if not is_new or not is_visible_in_tree():
+		return
+	tile.settle()
+	if tile.in_bracer:
+		_effects.flash(tile.position + tile.size / 2.0, tile.size.x, rune.color)
+
+
+func _show_new_bracer(bracer: Bracer) -> void:
+	if bracer == _shown_bracer:
+		return
+	_shown_bracer = bracer
+	if not is_visible_in_tree():
+		return
+	_glow(_title)
+	_glow(_bonuses)
+	if _shining != null:
+		_shining.kill()
+	_shine.set_shader_parameter(&"shine", bracer.color())
+	_shining = create_tween()
+	_shining.tween_property(_shine, "shader_parameter/place", 1.2, 0.55).from(-0.2)
+
+
+## Light runs along links that just got a rune at both ends.
+func _show_new_links(bracer: Bracer) -> void:
+	var live: Array[Vector2i] = bracer.links.filter(func(link: Vector2i) -> bool: return _is_live(bracer, link))
+	if is_visible_in_tree():
+		_light_links(live.filter(func(link: Vector2i) -> bool: return not _shown_links.has(link)))
+	_shown_links = live
+
+
+func _light_links(links: Array[Vector2i]) -> void:
+	for link: Vector2i in links:
+		_effects.flow(_link_start(link), _link_end(link), 0.1)
+
+
+func _glow(label: Label) -> void:
+	if label.text != "":
+		_effects.glow(Rect2(label.position, label.get_minimum_size()).grow(6.0))
+
+
+## When the screen opens or closes, nothing old plays on.
+func _stop_effects() -> void:
+	_effects.clear()
+	_power.settle()
+	if _shining != null:
+		_shining.kill()
+	_shine.set_shader_parameter(&"place", -1.0)
+	for tile: RuneTile in _socket_tiles + _satchel_tiles:
+		tile.rest()
 
 
 func _describe(specs: Array[SkillSpec]) -> String:
@@ -182,8 +272,20 @@ func _describe(specs: Array[SkillSpec]) -> String:
 
 func _draw_links() -> void:
 	for link: Vector2i in player.inventory.bracer.links:
-		var a := ARM_AT + SOCKET_CENTERS[link.x] + Vector2(SOCKET_SIZE / 2.0 - 6.0, 0)
-		var b := ARM_AT + SOCKET_CENTERS[link.y] - Vector2(SOCKET_SIZE / 2.0 - 6.0, 0)
-		var live := player.inventory.bracer.sockets[link.x] != null and player.inventory.bracer.sockets[link.y] != null
+		var a := _link_start(link)
+		var b := _link_end(link)
+		var live := _is_live(player.inventory.bracer, link)
 		_links.draw_line(a, b, Color(0.05, 0.04, 0.02), 18.0)
 		_links.draw_line(a, b, Color(1.0, 0.78, 0.3) if live else Color(0.6, 0.45, 0.2), 10.0)
+
+
+static func _is_live(bracer: Bracer, link: Vector2i) -> bool:
+	return bracer.sockets[link.x] != null and bracer.sockets[link.y] != null
+
+
+static func _link_start(link: Vector2i) -> Vector2:
+	return ARM_AT + SOCKET_CENTERS[link.x] + Vector2(SOCKET_SIZE / 2.0 - 6.0, 0)
+
+
+static func _link_end(link: Vector2i) -> Vector2:
+	return ARM_AT + SOCKET_CENTERS[link.y] - Vector2(SOCKET_SIZE / 2.0 - 6.0, 0)
