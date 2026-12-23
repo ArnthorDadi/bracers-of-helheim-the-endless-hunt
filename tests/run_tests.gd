@@ -29,6 +29,7 @@ func _initialize() -> void:
 	_test_armor()
 	_test_stash()
 	_test_loot_pack()
+	_test_slices()
 	print("%d passed, %d failed" % [_passed, _failed])
 	quit(1 if _failed > 0 else 0)
 
@@ -671,3 +672,25 @@ func _test_loot_pack() -> void:
 				gold[depth] = gold.get(depth, 0) + loot.amount
 	_check("deeper bosses have more gold", gold[10] > gold[1] * 1.8, true)
 
+
+func _test_slices() -> void:
+	var angles := {}
+	for x: int in 12:
+		var chest := Chest.new()
+		chest.ground = DungeonMap.to_ground(Vector2(20 + x * 3, 40))
+		chest._ready()
+		angles[chest._angle] = true
+		chest._light.free()
+		chest.free()
+	_check("chests stand at every angle", angles.size(), Chest.ANGLES.size())
+
+	# A hollow box, two slices high.
+	var hollow := func(x: int, y: int, _z: int) -> Color:
+		return Color.GRAY if x in [0, 4] or y in [0, 4] else Color.TRANSPARENT
+	var box := Slices.build(Vector3i(5, 5, 2), 3.0, 0.0, hollow)
+	var picture := box._picture.get_image()
+	_check("slices lie side by side", picture.get_size(), Vector2i(10, 5))
+	_check("a hollow stays open", picture.get_pixel(2, 2).a, 0.0)
+	_check("the side towards the light is brighter", picture.get_pixel(0, 2).v > picture.get_pixel(4, 2).v, true)
+	for kind: Station.Kind in Level.STATIONS:
+		_check("%s is built from slices, or is the rune stone" % Station.NAMES[kind], StationModels.of(kind) == null, kind == Station.Kind.RUNES)
