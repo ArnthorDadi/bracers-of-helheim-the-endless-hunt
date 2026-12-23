@@ -130,9 +130,13 @@ func _cast(index: int) -> void:
 				level.add_effect(Hammer.create(level, spec, ground, direction.rotated(spread)))
 		Rune.Shape.SLAM:
 			var at := ground + direction * minf(75.0, ground.distance_to(aim))
-			_hit_area(spec, at if level.map.has_line(ground, at) else ground, 150.0)
+			if not level.map.has_line(ground, at):
+				at = ground
+			GroundCrack.smash(level, at, spec.radius, spec.rune.color)
+			_hit_area(spec, at, 150.0)
 			camera.shake(4.0)
 		Rune.Shape.NOVA:
+			IceSpike.burst(level, ground, spec.radius)
 			_hit_area(spec, ground, 60.0)
 
 

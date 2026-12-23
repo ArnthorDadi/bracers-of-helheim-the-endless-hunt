@@ -71,6 +71,7 @@ func _strike() -> void:
 	_state = State.RECOVER
 	_timer = 0.5
 	level.add_effect(Burst.create(_strike_at, _strike_radius(), Color(1.0, 0.45, 0.25)))
+	GroundCrack.smash(level, _strike_at, _strike_radius(), Color(1.0, 0.45, 0.25))
 	level.player.camera.shake(9.0)
 	level.sound(&"boss_slam", _strike_at)
 	if level.player.ground.distance_to(_strike_at) <= _strike_radius():

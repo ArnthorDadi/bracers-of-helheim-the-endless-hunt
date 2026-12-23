@@ -45,6 +45,7 @@ func _run() -> void:
 		await _check_screen()
 		await _check_hit_stops()
 		await _check_hit_reactions()
+		await _check_skill_looks()
 	if _part == "save":
 		await _check_save()
 	if _part == "title":
@@ -376,6 +377,51 @@ func _check_hit_reactions() -> void:
 		var body := (corpses.back() as Corpse)._body
 		_expect("the corpse keeps its size and facing", is_equal_approx(body.scale.y, height) and signf(body.scale.x) == facing and facing == -side)
 		await process_frame
+	await _close()
+
+
+## Every skill leaves its own mark. Marks stay in the area, off the walls, and clean up.
+func _check_skill_looks() -> void:
+	await _open()
+	_main.start_map(1, 11)
+	var level := _main.level
+	# In a corner of the first room, where most of the area is wall.
+	var room := level.map.rooms[level.map.start_room]
+	var at := DungeonMap.to_ground(Vector2(room.position))
+	var before := level.actors.get_child_count()
+	GroundCrack.smash(level, at, 140.0, Color.WHITE)
+	IceSpike.burst(level, at, 240.0)
+	var spikes := 0
+	var outside := 0
+	for node: Node in level.actors.get_children():
+		if node is GroundCrack:
+			for point: Vector2 in (node as GroundCrack)._lines:
+				outside += int(point.length() > 140.5 or level.map.is_blocked(at + point))
+		if node is IceSpike:
+			spikes += 1
+			var spot := Iso.to_ground((node as IceSpike).position)
+			outside += int(spot.distance_to(at) > 240.5 or level.map.is_blocked(spot))
+	_expect("spikes also rise in a corner", spikes > 4)
+	_expect("marks stay in the area and off the walls", outside == 0)
+	for i: int in 180:
+		await process_frame
+	_expect("marks clean up", level.actors.get_child_count() <= before)
+
+	var bag := _main.player.inventory
+	for id: StringName in [&"jotunn", &"nifl", &"mjolnir"]:
+		bag.bracer.sockets.fill(null)
+		bag.bracer.sockets[0] = RuneLibrary.find(id)
+		bag.changed.emit()
+		_main.player._cast(0)
+	var made := func(type: Variant) -> Array: return level.actors.get_children().filter(func(node: Node) -> bool: return is_instance_of(node, type))
+	_expect("each skill shows its own mark", made.call(GroundCrack).size() == 1 and made.call(IceSpike).size() > 8 and made.call(Hammer).size() == 1)
+	var hammer: Hammer = made.call(Hammer)[0]
+	for i: int in 12:
+		await process_frame
+	var length := hammer.position.distance_to(hammer._trail[0])
+	for i: int in 30:
+		hammer._process(0.0005)
+	_expect("the trail keeps its length during a freeze", length > 60.0 and hammer.position.distance_to(hammer._trail[0]) > length - 12.0)
 	await _close()
 
 
