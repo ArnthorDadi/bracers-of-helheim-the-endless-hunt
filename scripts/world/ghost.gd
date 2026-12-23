@@ -13,6 +13,8 @@ var _age := 0.0
 static func create(at: Vector2, body: Node2D) -> Ghost:
 	var ghost := Ghost.new()
 	ghost.position = at
+	# Never in front of the one who leaves it.
+	ghost.z_index = -1
 	ghost._paint.shader = SHADER
 	# Without its script, so the copy stays as it is.
 	var copy := body.duplicate(0) as Node2D

@@ -11,7 +11,7 @@ signal announced(title: String, line: String, color: Color, at: Vector2)
 
 const DRAUGR: PackedScene = preload("res://scenes/draugr.tscn")
 const JARL: PackedScene = preload("res://scenes/jarl.tscn")
-const WAKE_RANGE := 430.0
+const WAKE_RANGE := 520.0
 const WAKE_CHECK := 0.2
 ## In cells. Further away, a pack loses his trail.
 const FIELD_LIMIT := 40
@@ -34,12 +34,12 @@ const GROWTH := 2
 const MOST_GROWTH := 10
 const AMBUSH_RANGE := 230.0
 ## Cells between an ambush and a pack.
-const AMBUSH_GAP := 7.0
+const AMBUSH_GAP := 6.0
 const CHESTS := 3
 ## Cells between two packs.
 const PACK_GAP := 10.0
 ## No pack within this many cells from the start, so none is awake or in plain view there.
-const SAFE_CELLS := 14.0
+const SAFE_CELLS := 16.0
 
 @export var player: Player
 
