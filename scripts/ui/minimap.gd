@@ -1,27 +1,46 @@
 class_name Minimap
 extends Control
-## Shows the parts of the dungeon the player has been near.
+## Shows the parts of the dungeon the player has been near. Sits in a corner, or large and see-through over the whole screen.
 
 const SIGHT := 12
 const CELL := 2.3
+const LARGE_CELL := 7.0
+const LARGE_ALPHA := 0.75
+## The floor nearly vanishes on the large map, where lines show the walls.
+const LARGE_FLOOR := 0.3
+const WALL := Color(0.72, 0.88, 1.0)
+## Seconds to move between the corner and the middle.
+const MOVE_TIME := 0.16
 
 @export var level: Level
 
+var large := false
+## 0 in the corner, 1 over the whole screen.
+var _grown := 0.0
+var _corner: Rect2
 var _map: DungeonMap
 var _image: Image
+## Pairs of points on the grid, along the walls he has been near.
+var _walls: PackedVector2Array = []
 var _texture: ImageTexture
 var _cell := Vector2i(-1, -1)
 ## In cells. A helmet can add to it.
 var _sight := SIGHT
 
 
-func _process(_delta: float) -> void:
+func _ready() -> void:
+	_corner = Rect2(offset_left, offset_top, offset_right - offset_left, offset_bottom - offset_top)
+
+
+func _process(delta: float) -> void:
+	_move(delta)
 	visible = not level.is_home
 	if level.map == null or level.is_home:
 		return
 	if level.map != _map:
 		_map = level.map
 		_cell = Vector2i(-1, -1)
+		_walls.clear()
 		_image = Image.create(DungeonMap.SIZE, DungeonMap.SIZE, false, Image.FORMAT_RGBA8)
 		_texture = ImageTexture.create_from_image(_image)
 	var cell := DungeonMap.to_cell(level.player.ground)
@@ -31,6 +50,20 @@ func _process(_delta: float) -> void:
 		_sight = sight
 		_reveal()
 	queue_redraw()
+
+
+## Out of the way when he falls, so the summary can be read.
+func _move(delta: float) -> void:
+	_grown = move_toward(_grown, float(large and not level.player.is_dead()), delta / MOVE_TIME)
+	var room := get_parent_area_size()
+	var share := smoothstep(0.0, 1.0, _grown)
+	position = Vector2(room.x + _corner.position.x, _corner.position.y).lerp(Vector2.ZERO, share)
+	size = _corner.size.lerp(room, share)
+	modulate.a = lerpf(1.0, LARGE_ALPHA, share)
+
+
+func _cell_size() -> float:
+	return lerpf(CELL, LARGE_CELL, smoothstep(0.0, 1.0, _grown))
 
 
 func is_seen(ground: Vector2) -> bool:
@@ -44,12 +77,15 @@ func _draw() -> void:
 	# Centred on the player, tilted the same way as the world.
 	var center := size / 2.0
 	var at := DungeonMap.to_grid(level.player.ground)
-	var tilt := Transform2D(Vector2(CELL, CELL / 2.0), Vector2(-CELL, CELL / 2.0), Vector2.ZERO)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.02, 0.04, 0.55))
+	var cell := _cell_size()
+	var tilt := Transform2D(Vector2(cell, cell / 2.0), Vector2(-cell, cell / 2.0), Vector2.ZERO)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.02, 0.04, 0.55 * (1.0 - _grown)))
 	tilt.origin = center - tilt.basis_xform(at + Vector2(0.5, 0.5))
 	draw_set_transform_matrix(tilt)
-	draw_texture(_texture, Vector2.ZERO)
+	draw_texture(_texture, Vector2.ZERO, Color(1, 1, 1, lerpf(1.0, LARGE_FLOOR, _grown)))
 	draw_set_transform_matrix(Transform2D.IDENTITY)
+	if _grown > 0.0 and not _walls.is_empty():
+		draw_multiline(tilt * _walls, Color(WALL, _grown), 2.0)
 	for node: Node in level.actors.get_children():
 		if node is Chest and not (node as Chest).opened and is_seen((node as Chest).ground):
 			_mark(center, (node as Chest).ground, Color(1.0, 0.8, 0.3))
@@ -63,13 +99,14 @@ func _draw() -> void:
 		_mark(center, level.boss.ground, Color(1.0, 0.25, 0.2), 4.5)
 	if level.portal != null:
 		_mark(center, level.portal.ground, Color(0.4, 0.8, 1.0), 4.5)
-	draw_circle(center, 3.0, Color.WHITE)
+	draw_circle(center, lerpf(3.0, 6.0, _grown), Color.WHITE)
 
 
 func _mark(center: Vector2, ground: Vector2, color: Color, radius: float = 3.0) -> void:
-	var offset := (ground - level.player.ground) / DungeonMap.HALF * CELL * Vector2(1.0, 0.5)
+	var offset := (ground - level.player.ground) / DungeonMap.HALF * _cell_size() * Vector2(1.0, 0.5)
 	# Things off the map sit on its edge, so they still show the way.
-	draw_circle((center + offset).clamp(Vector2(5, 5), size - Vector2(5, 5)), radius, color)
+	var edge := Vector2.ONE * lerpf(5.0, 14.0, _grown)
+	draw_circle((center + offset).clamp(edge, size - edge), radius * lerpf(1.0, 2.0, _grown), color)
 
 
 func _reveal() -> void:
@@ -77,6 +114,18 @@ func _reveal() -> void:
 		for dy: int in range(-_sight, _sight + 1):
 			var cell := _cell + Vector2i(dx, dy)
 			if dx * dx + dy * dy <= _sight * _sight and _map.is_floor(cell):
+				if _image.get_pixelv(cell).a == 0.0:
+					_add_walls(cell)
 				var boss_floor := _map.in_arena(cell)
 				_image.set_pixelv(cell, Color(0.65, 0.32, 0.3, 0.85) if boss_floor else Color(0.45, 0.55, 0.68, 0.85))
 	_texture.update(_image)
+
+
+## The sides of a floor cell that have no floor behind them.
+func _add_walls(cell: Vector2i) -> void:
+	var corner := Vector2(cell)
+	for side: Array in [[Vector2i.UP, Vector2.ZERO, Vector2.RIGHT], [Vector2i.DOWN, Vector2.DOWN, Vector2.ONE],
+			[Vector2i.LEFT, Vector2.ZERO, Vector2.DOWN], [Vector2i.RIGHT, Vector2.RIGHT, Vector2.ONE]]:
+		if not _map.is_floor(cell + side[0]):
+			_walls.append(corner + side[1])
+			_walls.append(corner + side[2])
