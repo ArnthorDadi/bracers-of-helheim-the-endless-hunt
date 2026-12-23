@@ -367,6 +367,12 @@ func _press(action: StringName) -> void:
 		await process_frame
 
 
+## True when the menu on screen has a small line that starts like this.
+func _note_shown(text: String) -> bool:
+	return root.find_children("*", "Label", true, false).any(func(label: Node) -> bool:
+		return (label as Label).is_visible_in_tree() and (label as Label).text.begins_with(text) and not label.get_parent().is_queued_for_deletion())
+
+
 func _has_button(text: String) -> bool:
 	return root.find_children("*", "Button", true, false).any(func(button: Node) -> bool:
 		return (button as Button).is_visible_in_tree() and (button as Button).text.begins_with(text) and not button.get_parent().is_queued_for_deletion())
@@ -1376,7 +1382,7 @@ func _check_title() -> void:
 	await _choose("Save and leave")
 	await process_frame
 	_expect("title music returns", Sound.music_playing == &"title")
-	_expect("leaving shows the title, unpaused", not paused and _has_button("Continue  (depth 3)"))
+	_expect("leaving shows the title, unpaused", not paused and _has_button("Continue") and _note_shown("Depth 3"))
 
 	await _choose("New game")
 	for i: int in 30:

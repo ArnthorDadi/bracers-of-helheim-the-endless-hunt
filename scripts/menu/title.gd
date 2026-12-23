@@ -56,11 +56,29 @@ func _unhandled_input(event: InputEvent) -> void:
 		show_menu()
 
 
+## 1240 as "1,240".
+static func grouped(number: int) -> String:
+	var digits := str(number)
+	var out := ""
+	for i: int in digits.length():
+		if i > 0 and (digits.length() - i) % 3 == 0:
+			out += ","
+		out += digits[i]
+	return out
+
+
 func show_menu() -> void:
 	var menu := MenuList.new()
-	var depth := SaveFile.peek_depth(save_path)
+	var saved := SaveFile.peek(save_path)
+	var depth: int = saved.get("depth", 0)
 	if depth > 0:
-		menu.add_item("Continue  (depth %d)" % depth, play)
+		menu.add_item("Continue", play)
+		menu.add_note("Depth %d   ·   %s gold   ·   saved %s" % [depth, grouped(saved["gold"]), SaveFile.ago(saved["age"])])
+		if saved["bracer"] != "":
+			var runes: int = saved["runes"]
+			menu.add_note("%s   ·   %d rune%s" % [saved["bracer"], runes, "" if runes == 1 else "s"], (saved["color"] as Color).lerp(MenuList.NOTE, 0.25))
+		# A little air before the next row.
+		menu.add_note("").custom_minimum_size.y = 6
 	menu.add_item("New game", play if depth == 0 else ask_new_game.bind(depth))
 	menu.add_item("Sparring", spar)
 	menu.add_item("Settings", show_settings)
