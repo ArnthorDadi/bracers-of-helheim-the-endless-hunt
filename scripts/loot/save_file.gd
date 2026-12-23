@@ -5,7 +5,8 @@ extends RefCounted
 
 enum Result { LOADED, MISSING, BROKEN }
 
-const VERSION := 1
+## 1 had separate lists for runes and bracers, orbs as plain numbers, and four sockets.
+const VERSION := 2
 
 
 ## Returns false when the file could not be written.
@@ -13,11 +14,8 @@ static func write(path: String, inventory: Inventory, depth: int) -> bool:
 	var data := {
 		"version": VERSION,
 		"depth": depth,
-		"threads": inventory.threads,
-		"embers": inventory.embers,
 		"bracer": _pack_bracer(inventory.bracer),
-		"satchel": inventory.satchel.map(_pack_rune),
-		"stash": inventory.stash.map(_pack_bracer),
+		"slots": inventory.slots.map(_pack_item),
 	}
 	# Written beside the old save and then swapped in, so a crash can't leave half a file.
 	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
@@ -36,13 +34,9 @@ static func read(path: String, inventory: Inventory) -> Dictionary:
 	if data.is_empty():
 		DirAccess.rename_absolute(path, "%s.broken-%d" % [path, int(Time.get_unix_time_from_system())])
 		return {"result": Result.BROKEN, "depth": 1}
-	inventory.threads = int(data["threads"])
-	inventory.embers = int(data["embers"])
 	inventory.bracer = _unpack_bracer(data["bracer"])
-	for i: int in Inventory.SATCHEL_SLOTS:
-		inventory.satchel[i] = _unpack_rune(data["satchel"][i])
-	for i: int in Inventory.STASH_SLOTS:
-		inventory.stash[i] = _unpack_bracer(data["stash"][i])
+	for i: int in Inventory.SLOTS:
+		inventory.slots[i] = _unpack_item(data["slots"][i])
 	inventory.changed.emit()
 	return {"result": Result.LOADED, "depth": maxi(1, int(data["depth"]))}
 
@@ -58,9 +52,44 @@ static func _parse(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return {}
 	var json := JSON.new()
-	if json.parse(FileAccess.get_file_as_string(path)) != OK or not json.data is Dictionary or not _is_valid(json.data):
+	if json.parse(FileAccess.get_file_as_string(path)) != OK or not json.data is Dictionary:
 		return {}
-	return json.data
+	var data: Dictionary = json.data
+	if data.get("version") == 1:
+		data = _upgrade(data)
+	return data if _is_valid(data) else {}
+
+
+## Turns a version 1 save into version 2. Empty when it is damaged.
+static func _upgrade(old: Dictionary) -> Dictionary:
+	if not (old.get("satchel") is Array and old.get("stash") is Array and _is_number(old.get("threads")) and _is_number(old.get("embers"))):
+		return {}
+	var slots: Array = old["satchel"] + old["stash"]
+	for bracer: Variant in old["stash"] + [old.get("bracer")]:
+		if bracer is Dictionary and bracer.get("sockets") is Array:
+			while bracer["sockets"].size() < Bracer.MAX_SOCKETS:
+				bracer["sockets"].append(null)
+	for orb: Array in [[Orb.Kind.THREAD, old["threads"]], [Orb.Kind.EMBER, old["embers"]]]:
+		if orb[1] >= 1:
+			slots.append({"orb": orb[0], "count": orb[1]})
+	if slots.size() > Inventory.SLOTS:
+		return {}
+	slots.resize(Inventory.SLOTS)
+	return {"version": VERSION, "depth": old.get("depth"), "bracer": old.get("bracer"), "slots": slots}
+
+
+static func _pack_item(item: RefCounted) -> Variant:
+	if item is Orb:
+		return {"orb": (item as Orb).kind, "count": (item as Orb).count}
+	return _pack_bracer(item as Bracer) if item is Bracer else _pack_rune(item as Rune)
+
+
+static func _unpack_item(data: Variant) -> RefCounted:
+	if data == null:
+		return null
+	if data.has("orb"):
+		return Orb.create(int(data["orb"]) as Orb.Kind, int(data["count"]))
+	return _unpack_bracer(data) if data.has("sockets") else _unpack_rune(data)
 
 
 static func _pack_rune(rune: Rune) -> Variant:
@@ -108,10 +137,14 @@ static func _unpack_bracer(data: Variant) -> Bracer:
 
 
 static func _is_valid(data: Dictionary) -> bool:
-	return data.get("version") == VERSION and _is_number(data.get("depth")) and _is_number(data.get("threads")) \
-		and _is_number(data.get("embers")) and data.get("bracer") != null and _is_bracer(data["bracer"]) \
-		and _is_list(data.get("satchel"), Inventory.SATCHEL_SLOTS, _is_rune) \
-		and _is_list(data.get("stash"), Inventory.STASH_SLOTS, _is_bracer)
+	return data.get("version") == VERSION and _is_number(data.get("depth")) and data.get("bracer") != null and _is_bracer(data["bracer"]) \
+		and _is_list(data.get("slots"), Inventory.SLOTS, _is_item)
+
+
+static func _is_item(data: Variant) -> bool:
+	if data is Dictionary and data.has("orb"):
+		return _in_range(data["orb"], 0, Orb.Kind.size() - 1) and _in_range(data.get("count"), 1, INF)
+	return _is_rune(data) or _is_bracer(data)
 
 
 static func _is_rune(data: Variant) -> bool:

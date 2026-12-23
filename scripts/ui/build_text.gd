@@ -38,19 +38,38 @@ static func link(p_link: Vector2i, p_bracer: Bracer) -> String:
 
 ## `next` is the bracer as it would be with the player's runes in it.
 static func bracer(next: Bracer, worn: Bracer, lost: int) -> String:
-	var lines: PackedStringArray = [quiet("%s bracer, %d sockets" % [RARITIES[next.rarity], next.socket_count])]
-	for mod: StatMod in next.mods:
-		lines.append(mod.describe())
-	if next.mods.is_empty():
-		lines.append("No bonuses")
+	var lines := _bonuses(next)
 	lines.append("")
 	lines.append(change("Attack power", roundi(worn.power()), roundi(next.power())))
 	if lost > 0:
-		lines.append(colored("%d of your runes won't fit" % lost, WORSE))
+		lines.append(colored("%d of your runes won't fit and go to the bag" % lost, WORSE))
 	lines.append(quiet("\nYou wear: %s" % worn.title))
 	for mod: StatMod in worn.mods:
 		lines.append(quiet(mod.describe()))
-	lines.append(quiet("\nLeft click to wear, right click to salvage"))
+	lines.append(quiet("\nClick to wear it\nShift + right click to break it down"))
+	return "\n".join(lines)
+
+
+static func worn_bracer(worn: Bracer) -> String:
+	var lines := _bonuses(worn)
+	lines.append(quiet("\nYou wear this. Drag another bracer here to swap."))
+	return "\n".join(lines)
+
+
+static func orb(p_orb: Orb) -> String:
+	return "\n".join([quiet("You have %d" % p_orb.count), Orb.TEXTS[p_orb.kind], "",
+		"Right click, then left click a bracer.", "Hold Shift to use several.", quiet("\nRight click or Esc puts it back")])
+
+
+## What the orb on the mouse would do to a bracer.
+static func orb_use(p_orb: Orb, target: Bracer) -> String:
+	var lines := _bonuses(target)
+	var trouble := p_orb.problem(target)
+	lines.append("")
+	if trouble == "":
+		lines.append(colored("Click: %s" % Orb.SHORTS[p_orb.kind].to_lower(), p_orb.color().to_html(false)))
+	else:
+		lines.append(colored(trouble, WORSE))
 	return "\n".join(lines)
 
 
@@ -81,6 +100,15 @@ static func problem(socket: int, p_bracer: Bracer) -> String:
 	if group.size() == 1:
 		return "Not linked"
 	return "Wrong skill" if group.any(func(other: int) -> bool: return p_bracer.sockets[other] != null and p_bracer.sockets[other].is_skill()) else "No skill"
+
+
+static func _bonuses(p_bracer: Bracer) -> PackedStringArray:
+	var lines: PackedStringArray = [quiet("%s bracer, %d sockets, %d linked" % [RARITIES[p_bracer.rarity], p_bracer.socket_count, p_bracer.linked_sockets()])]
+	for mod: StatMod in p_bracer.mods:
+		lines.append(mod.describe())
+	if p_bracer.mods.is_empty():
+		lines.append("No bonuses")
+	return lines
 
 
 static func quiet(text: String) -> String:

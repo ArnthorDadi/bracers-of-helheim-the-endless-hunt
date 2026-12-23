@@ -5,11 +5,11 @@ extends SceneTree
 ## Trust pass or fail only with --headless: in a window, the real mouse interrupts scripted clicks.
 
 const BUILDS := {
-	"start": [&"mjolnir", &"", &"jotunn", &""],
+	"start": [&"mjolnir", &""],
 	"hammer_storm": [&"mjolnir", &"splinter", &"leap", &"ember"],
 	"wide_slam": [&"jotunn", &"reach", &"haste", &"ember"],
 	"frost_nova": [&"nifl", &"reach", &"haste", &"ember"],
-	"still": [&"mjolnir", &"", &"jotunn", &""],
+	"still": [&"mjolnir", &""],
 }
 const MAP_SECONDS := 200.0
 const STEP := 1.0 / 60.0
@@ -90,7 +90,8 @@ func _one_map(runes: Array) -> void:
 	await _open()
 	var inventory := _main.player.inventory
 	inventory.bracer.links = [Vector2i(0, 1), Vector2i(1, 2), Vector2i(2, 3)]
-	for i: int in Bracer.MAX_SOCKETS:
+	inventory.bracer.socket_count = runes.size()
+	for i: int in runes.size():
 		inventory.bracer.sockets[i] = null if runes[i] == &"" else RuneLibrary.find(runes[i])
 	inventory.changed.emit()
 	_main.start_map(1, 11)
@@ -141,7 +142,7 @@ func _climb(map_seed: int) -> void:
 		var bag := _main.player.inventory
 		print("depth %d: %s after %.0fs, power %d, wearing %s, %d runes, %d stashed, %d threads, %d embers" % [depth,
 			"cleared" if _main.level.depth > depth else ("died" if _main.player.is_dead() else "ran out of time"), time, _power(), bag.bracer.title,
-			bag.owned_runes().size(), Inventory.STASH_SLOTS - bag.stash.count(null), bag.threads, bag.embers])
+			bag.owned_runes().size(), _spare().size(), _orbs(Orb.Kind.THREAD), _orbs(Orb.Kind.EMBER)])
 		if _main.level.depth == depth:
 			break
 	_main.toggle_bracer()
@@ -168,14 +169,14 @@ func _play_map(still: bool) -> float:
 		time += STEP
 		if fmod(time, 1.0) < STEP and _part.begins_with("climb"):
 			_wear_best()
-		if not _main.player.inventory.stash.has(null):
-			for i: int in Inventory.STASH_SLOTS:
+		if _main.player.inventory.slots.count(null) < 2:
+			for i: int in Inventory.SLOTS:
 				_main.player.inventory.salvage(i)
 		await _capture_moments(time)
 	if time >= MAP_SECONDS:
 		var bag := _main.player.inventory
-		print("stuck at %s, goal %s, %d free stash slots, enemy in sight: %s" % [DungeonMap.to_grid(_main.player.ground), _field_goal,
-			bag.stash.count(null), level.nearest_enemy(_main.player.ground, 420.0)])
+		print("stuck at %s, goal %s, %d free slots, enemy in sight: %s" % [DungeonMap.to_grid(_main.player.ground), _field_goal,
+			bag.slots.count(null), level.nearest_enemy(_main.player.ground, 420.0)])
 	return time
 
 
@@ -257,21 +258,22 @@ func _power() -> int:
 
 func _wear_best() -> void:
 	var bag := _main.player.inventory
-	for i: int in Inventory.SATCHEL_SLOTS:
-		if bag.satchel[i] != null and not bag.satchel[i].is_skill() and bag.bracer.first_empty() >= 0:
-			bag.swap_runes(false, i, true, bag.bracer.first_empty())
-	for i: int in Inventory.STASH_SLOTS:
-		if bag.stash[i] == null:
-			continue
-		var before := _power()
-		var sockets := bag.bracer.sockets.duplicate()
-		var satchel := bag.satchel.duplicate()
-		bag.equip(i)
-		if _power() < before or _main.player.skills.is_empty():
+	for i: int in Inventory.SLOTS:
+		if bag.slots[i] is Rune and not (bag.slots[i] as Rune).is_skill() and bag.bracer.first_empty() >= 0:
+			bag.socket_rune(i, bag.bracer.first_empty())
+	for i: int in Inventory.SLOTS:
+		if bag.slots[i] is Bracer and bag.preview(bag.slots[i] as Bracer).power() > bag.bracer.power():
 			bag.equip(i)
-			bag.bracer.sockets.assign(sockets)
-			bag.satchel.assign(satchel)
-			bag.changed.emit()
+
+
+## Bracers in the bag.
+func _spare() -> Array:
+	return _main.player.inventory.slots.filter(func(item: RefCounted) -> bool: return item is Bracer)
+
+
+func _orbs(kind: Orb.Kind) -> int:
+	var orb := _main.player.inventory.find_orb(kind)
+	return 0 if orb == null else orb.count
 
 
 func _axis(negative: StringName, positive: StringName, value: float) -> void:
@@ -459,9 +461,9 @@ func _check_loot_reveal() -> void:
 	_expect("a touched chest rattles first", chest.opened and drops.call(false) == 0)
 	for i: int in 24:
 		await process_frame
-	_expect("loot comes out piece by piece", drops.call(false) == 4 and drops.call(true) < 4)
+	_expect("loot comes out piece by piece", drops.call(false) == 5 and drops.call(true) < 5)
 	var bag := player.inventory
-	var owned := func() -> Array: return [bag.threads, bag.embers, Inventory.STASH_SLOTS - bag.stash.count(null)]
+	var owned := func() -> Array: return [_orbs(Orb.Kind.THREAD), _orbs(Orb.Kind.EMBER), _spare().size()]
 	var expected: Array = owned.call()
 	for node: Node in level.actors.get_children():
 		if node is Drop:
@@ -1059,13 +1061,13 @@ func _check_title() -> void:
 	await _screenshot("title_continue")
 	await _choose("Continue")
 	_main = await _wait_for_main()
-	_expect("Continue restores the game", _main != null and _main.level.depth == 3 and _main.player.inventory.embers == 1)
+	_expect("Continue restores the game", _main != null and _main.level.depth == 3 and _orbs(Orb.Kind.EMBER) == 1)
 	_main.leave()
 	await process_frame
 	await _choose("New game")
 	await _choose("Delete it")
 	_main = await _wait_for_main()
-	_expect("starting over is a clean game", _main != null and _main.level.depth == 1 and _main.player.inventory.embers == 0)
+	_expect("starting over is a clean game", _main != null and _main.level.depth == 1 and _orbs(Orb.Kind.EMBER) == 0)
 	await _close()
 	DirAccess.remove_absolute(path)
 	DirAccess.remove_absolute(Settings.path)
@@ -1109,7 +1111,7 @@ func _check_save() -> void:
 	DirAccess.remove_absolute(path)
 	await _open(path)
 	var bag := _main.player.inventory
-	_expect("new game starts at depth 1", _main.level.depth == 1 and bag.owned_runes().size() == 2)
+	_expect("new game starts at depth 1", _main.level.depth == 1 and bag.owned_runes().size() == 1)
 	_main.start_map(4)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 8
@@ -1119,6 +1121,7 @@ func _check_save() -> void:
 	bag.pick_up(Loot.of_rune(RuneLibrary.find(&"nifl")))
 	bag.pick_up(Loot.of(Loot.Kind.EMBER))
 	bag.equip(1)
+	bag.socket_rune(bag.slots.find(bag.find_rune(&"nifl")), bag.bracer.first_empty())
 	var before := _fingerprint()
 	await _close()
 
@@ -1151,19 +1154,7 @@ func _check_save() -> void:
 ## Everything a save must keep, as text.
 func _fingerprint() -> String:
 	var bag := _main.player.inventory
-	var parts: PackedStringArray = [str(bag.threads), str(bag.embers)]
-	for rune: Rune in bag.satchel:
-		parts.append("-" if rune == null else "%s %d" % [rune.id, rune.level])
-	for bracer: Bracer in [bag.bracer] + bag.stash:
-		if bracer == null:
-			parts.append("-")
-			continue
-		parts.append("%s %d %s" % [bracer.title + ", ".join(bracer.mods.map(func(mod: StatMod) -> String: return mod.describe())), bracer.rarity, bracer.links])
-		for mod: StatMod in bracer.mods:
-			parts.append("%s %d %s %s" % [mod.stat, mod.kind, var_to_str(mod.value), mod.tag])
-		for rune: Rune in bracer.sockets:
-			parts.append("-" if rune == null else "%s %d" % [rune.id, rune.level])
-	return "\n".join(parts)
+	return str(([bag.bracer] + bag.slots).map(SaveFile._pack_item))
 
 
 func _check_screen() -> void:
@@ -1184,59 +1175,105 @@ func _check_screen() -> void:
 	rng.seed = 8
 	for rarity: Bracer.Rarity in [Bracer.Rarity.MYTHIC, Bracer.Rarity.RARE, Bracer.Rarity.MAGIC, Bracer.Rarity.NORMAL]:
 		bag.pick_up(Loot.of_bracer(BracerForge.roll(rarity, 3, rng)))
+	var tiles := screen._bag_tiles
 	# Real mouse events, so clicks and drags go through the tiles themselves.
 	var shown := screen._power._shown
-	await _click(screen._satchel_tiles[0])
-	_expect("the card closes when its rune is gone", not screen._card.visible)
-	await _hover(screen._socket_tiles[0])
-	_expect("hover opens a card clear of the runes", screen._card.visible and not screen._card.get_rect().intersects(screen._socket_tiles[3].get_rect()))
-	await _hover(screen._stash_tiles[1])
-	_expect("hover compares a bracer, clear of the stash", screen._card.visible and screen._card.get_rect().end.x < screen._stash_tiles[0].position.x)
-	_expect("click fills the first empty socket", bag.bracer.sockets[1] != null)
+	await _click(tiles[0])
+	_expect("click fills the first empty socket", bag.bracer.sockets[1] != null and bag.slots[0] == null)
+	_expect("the card closes when its item is gone", not screen._card.visible)
 	_expect("the rune drops in with a flash", screen._socket_tiles[1].scale.x > 1.0 and not screen._effects.is_idle())
 	_expect("attack power counts up", screen._power._power == _power() and screen._power._shown > shown and screen._power._shown < _power())
 	await _screenshot("screen_flash")
 	for i: int in 60:
 		await process_frame
 	_expect("then all is still", screen._socket_tiles[1].scale == Vector2.ONE and screen._effects.is_idle() and screen._power._shown == _power())
-	await _drag(screen._satchel_tiles[1], screen._socket_tiles[3])
-	_expect("drag fills a socket", bag.bracer.sockets[3] != null)
+	await _hover(screen._socket_tiles[0])
+	_expect("hover opens a card clear of the arm", screen._card.visible and screen._card.position.x > screen._socket_tiles[0].get_rect().end.x + 300.0)
+	await _hover(tiles[4])
+	_expect("hover compares a bracer, clear of the bag", screen._card.visible and screen._card.get_rect().end.x < tiles[0].position.x)
+	await _click(tiles[1])
+	_expect("a full bracer takes no click, and says so", bag.slots[1] is Rune and screen._note.text != "")
+	await _drag(tiles[1], screen._socket_tiles[1])
+	_expect("a dragged rune swaps with the one there", bag.bracer.sockets[1].id == &"leap" and (bag.slots[1] as Rune).id == &"splinter")
+	await _drag(tiles[1], tiles[20])
+	_expect("items move around the bag", bag.slots[1] == null and bag.slots[20] is Rune)
+	await _drag(tiles[20], screen._worn_tile)
+	_expect("a rune does not go in the bracer slot", bag.slots[20] is Rune)
 	await _click(screen._socket_tiles[1])
 	_expect("click empties a socket", bag.bracer.sockets[1] == null)
-	_expect("no rune lost or copied", bag.owned_runes().size() == 5)
-	await _click(screen._stash_tiles[0])
-	_expect("click wears a bracer", bag.bracer.rarity == Bracer.Rarity.MYTHIC and bag.owned_runes().size() == 5)
-	await _click(screen._stash_tiles[2], MOUSE_BUTTON_RIGHT)
-	_expect("right click salvages", bag.stash[2] == null and bag.embers == 1)
+	await _drag(tiles[3], screen._worn_tile)
+	_expect("a dragged bracer is worn", bag.bracer.rarity == Bracer.Rarity.MYTHIC and bag.slots[3] is Bracer)
+	_expect("no rune lost or copied", bag.owned_runes().size() == 4)
 	_expect("another bracer shines", float(screen._shine.get_shader_parameter(&"place")) > -0.2)
+	await _drag(screen._worn_tile, tiles[21])
+	_expect("the worn bracer never leaves an empty slot", bag.bracer != null and bag.slots[21] == null)
 	await _screenshot("screen_mythic")
-	await _click(screen._stash_tiles[1])
-	await _click(screen._ember_button)
-	_expect("rerolled bonuses light up", not screen._effects._glows.is_empty())
-	_expect("ember rerolls bonuses", bag.embers == 0)
-	_expect("a link that helps shows it", screen._link_views.any(func(view: LinkView) -> bool: return view.visible and view.is_live()) == not bag.bracer.flows().is_empty())
+	await _click(tiles[4])
+	_expect("click wears a bracer", bag.bracer.rarity == Bracer.Rarity.RARE)
+	await _check_orbs(screen)
 	_expect("menu sounds play", [&"open", &"socket", &"equip", &"salvage", &"reroll"].all(func(id: StringName) -> bool: return Sound.play_counts.has(id)))
 	await _screenshot("screen_rare")
-	for i: int in 60:
-		await process_frame
-	bag.threads += 1
-	bag.changed.emit()
-	await _click(screen._thread_button)
-	_expect("rerolled links light up, each once", screen._effects._flows.size() == bag.bracer.links.size())
-	screen.quick_move(screen._socket_tiles[0])
-	screen.quick_move(screen._satchel_tiles[bag.satchel.find_custom(func(rune: Rune) -> bool: return rune != null)])
-	screen._wear(0)
+	await _drag(tiles[3], screen._worn_tile)
 	await process_frame
 	_main.toggle_bracer()
 	_expect("closing the screen ends its effects", screen._effects.is_idle() and screen._power._shown == _power()
-		and screen._socket_tiles.all(func(tile: RuneTile) -> bool: return tile.scale == Vector2.ONE)
+		and screen._socket_tiles.all(func(tile: ItemTile) -> bool: return tile.scale == Vector2.ONE)
 		and float(screen._shine.get_shader_parameter(&"place")) == -1.0 and not screen._shining.is_valid())
 	_main.player.take_damage(1000.0)
 	await process_frame
 	_expect("player dies", _main.player.is_dead())
 	_main.restart()
-	_expect("restart revives and keeps loot", not _main.player.is_dead() and bag.owned_runes().size() == 5)
+	_expect("restart revives and keeps loot", not _main.player.is_dead() and bag.owned_runes().size() == 4)
 	await _close()
+
+
+## Right click picks an orb up, left click uses it, Shift keeps it.
+func _check_orbs(screen: BracerScreen) -> void:
+	var bag := _main.player.inventory
+	var tiles := screen._bag_tiles
+	await _click(tiles[5], MOUSE_BUTTON_RIGHT)
+	_expect("right click alone breaks nothing", bag.slots[5] is Bracer)
+	await _click(tiles[5], MOUSE_BUTTON_RIGHT, true)
+	_expect("Shift and right click break a bracer down", _orbs(Orb.Kind.EMBER) == 1 and not bag.slots.any(func(item: RefCounted) -> bool: return item is Bracer and (item as Bracer).rarity == Bracer.Rarity.MAGIC))
+	bag.add_orbs(Orb.Kind.EMBER, 3)
+	bag.add_orbs(Orb.Kind.THREAD, 1)
+	bag.changed.emit()
+	for i: int in 60:
+		await process_frame
+	var ember: ItemTile = tiles[bag.slots.find(bag.find_orb(Orb.Kind.EMBER))]
+	await _click(ember, MOUSE_BUTTON_RIGHT)
+	_expect("right click takes an orb", screen._held != null and _orbs(Orb.Kind.EMBER) == 4)
+	await _screenshot("screen_orb")
+	await _click(tiles[23])
+	await _click(tiles[6])
+	_expect("a wrong target spends nothing and keeps the orb", screen._held != null and _orbs(Orb.Kind.EMBER) == 4 and bag.bracer.rarity == Bracer.Rarity.RARE)
+	await _press(&"ui_cancel")
+	_expect("Esc puts the orb back and stays", screen._held == null and screen.visible)
+	await _click(ember, MOUSE_BUTTON_RIGHT)
+	await _click(ember, MOUSE_BUTTON_RIGHT)
+	_expect("so does another right click", screen._held == null)
+	await _click(ember, MOUSE_BUTTON_RIGHT)
+	var mods := bag.bracer.mods.duplicate()
+	await _click(screen._worn_tile)
+	_expect("an ember rerolls the worn bonuses once", bag.bracer.mods != mods and _orbs(Orb.Kind.EMBER) == 3 and screen._held == null)
+	_expect("rerolled bonuses light up", not screen._effects._glows.is_empty())
+	await _click(ember, MOUSE_BUTTON_RIGHT)
+	await _click(screen._worn_tile, MOUSE_BUTTON_LEFT, true)
+	await _click(screen._worn_tile, MOUSE_BUTTON_LEFT, true)
+	_expect("Shift keeps the orb", screen._held != null and _orbs(Orb.Kind.EMBER) == 1)
+	var up := InputEventKey.new()
+	up.keycode = KEY_SHIFT
+	root.push_input(up, true)
+	await process_frame
+	_expect("letting go of Shift puts it back", screen._held == null)
+	await _click(tiles[bag.slots.find(bag.find_orb(Orb.Kind.THREAD))], MOUSE_BUTTON_RIGHT)
+	var runes := bag.bracer.sockets.duplicate()
+	await _click(screen._socket_tiles[0])
+	_expect("a thread works on the sockets and leaves the runes", _orbs(Orb.Kind.THREAD) == 0 and bag.bracer.sockets == runes)
+	_expect("rerolled links light up, each once", screen._effects._flows.size() == bag.bracer.links.size())
+	_expect("a spent stack leaves the bag and the mouse", screen._held == null and bag.find_orb(Orb.Kind.THREAD) == null)
+	var link := screen._link_views.any(func(view: LinkView) -> bool: return view.visible and view.is_live())
+	_expect("a link that helps shows it", link == not bag.bracer.flows().is_empty())
 
 
 func _expect(label: String, ok: bool) -> void:
@@ -1244,8 +1281,9 @@ func _expect(label: String, ok: bool) -> void:
 	print("%s: %s" % ["ok" if ok else "FAIL", label])
 
 
-func _mouse(at: Vector2, pressed: bool, button: MouseButton = MOUSE_BUTTON_LEFT) -> void:
+func _mouse(at: Vector2, pressed: bool, button: MouseButton = MOUSE_BUTTON_LEFT, shift := false) -> void:
 	var event := InputEventMouseButton.new()
+	event.shift_pressed = shift
 	event.button_index = button
 	event.pressed = pressed
 	event.position = at
@@ -1274,13 +1312,13 @@ func _hover(tile: Control) -> void:
 	await process_frame
 
 
-func _click(tile: Control, button: MouseButton = MOUSE_BUTTON_LEFT) -> void:
+func _click(tile: Control, button: MouseButton = MOUSE_BUTTON_LEFT, shift := false) -> void:
 	var at := tile.get_global_rect().get_center()
-	await _mouse(at, true, button)
-	await _mouse(at, false, button)
+	await _mouse(at, true, button, shift)
+	await _mouse(at, false, button, shift)
 
 
-func _drag(from: RuneTile, to: RuneTile) -> void:
+func _drag(from: ItemTile, to: ItemTile) -> void:
 	var a := from.get_global_rect().get_center()
 	var b := to.get_global_rect().get_center()
 	await _mouse(a, true)

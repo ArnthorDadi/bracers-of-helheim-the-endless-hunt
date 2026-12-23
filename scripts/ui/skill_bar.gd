@@ -50,7 +50,7 @@ func draw(canvas: CanvasItem, size: Vector2, skills: Array[SkillSpec], cooldowns
 		var kick: float = _kicks.get(id, 0.0)
 		var flash: float = _flashes.get(id, 0.0)
 		var rect := place.grow(-6.0 * kick + 5.0 * flash * flash)
-		RuneTile.draw_rune(canvas, rect, skills[i].rune)
+		ItemArt.draw_rune(canvas, rect, skills[i].rune)
 		canvas.draw_rect(Rect2(rect.position, Vector2(rect.size.x, rect.size.y * cooldowns[i] / skills[i].cooldown)), Color(0, 0, 0, 0.65))
 		if kick > 0.0:
 			canvas.draw_rect(rect, Color(skills[i].rune.color, 0.6 * kick))

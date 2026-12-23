@@ -5,7 +5,7 @@ extends RefCounted
 
 enum Rarity { NORMAL, MAGIC, RARE, MYTHIC }
 
-const MAX_SOCKETS := 4
+const MAX_SOCKETS := 5
 const COLORS: Array[Color] = [Color("c8ccd4"), Color("7d9bff"), Color("ffe066"), Color("ff8a3c")]
 
 var title := "Worn Bracer"
@@ -48,6 +48,11 @@ func group_of(index: int) -> Array[int]:
 			if other >= 0 and not group.has(other):
 				group.append(other)
 	return group
+
+
+## The longest row of sockets linked together.
+func linked_sockets() -> int:
+	return range(socket_count).map(func(i: int) -> int: return group_of(i).size()).max()
 
 
 ## Usable skills, in socket order.

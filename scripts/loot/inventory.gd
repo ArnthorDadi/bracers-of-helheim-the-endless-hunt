@@ -4,87 +4,133 @@ extends RefCounted
 
 signal changed
 
-const SATCHEL_SLOTS := 8
-const STASH_SLOTS := 12
+const SLOTS := 24
 
+## The worn one. There always is one, so it can only be swapped.
 var bracer := Bracer.new()
-var satchel: Array[Rune] = []
-var stash: Array[Bracer] = []
-## Rerolls links.
-var threads := 0
-## Rerolls bonuses.
-var embers := 0
+## Runes, bracers and orbs, in any order. Null is an empty slot.
+var slots: Array[RefCounted] = []
 var rng := RandomNumberGenerator.new()
 
 
 func _init() -> void:
-	satchel.resize(SATCHEL_SLOTS)
-	stash.resize(STASH_SLOTS)
+	slots.resize(SLOTS)
 	rng.randomize()
+	bracer.socket_count = 2
+	bracer.links = [Vector2i(0, 1)]
 	bracer.sockets[0] = RuneLibrary.find(&"mjolnir")
-	bracer.sockets[2] = RuneLibrary.find(&"jotunn")
 
 
 ## Returns a message for the player, or "" when there was no room.
 func pick_up(loot: Loot) -> String:
 	var message := "+ " + loot.title()
 	match loot.kind:
-		Loot.Kind.THREAD:
-			threads += 1
-		Loot.Kind.EMBER:
-			embers += 1
+		Loot.Kind.THREAD, Loot.Kind.EMBER:
+			if not add_orbs(Orb.Kind.THREAD if loot.kind == Loot.Kind.THREAD else Orb.Kind.EMBER, 1):
+				return ""
 		Loot.Kind.RUNE:
 			var owned := find_rune(loot.rune.id)
 			if owned != null:
 				owned.level += loot.rune.level
 				message = "%s is now level %d!" % [owned.title, owned.level]
-			else:
-				satchel[satchel.find(null)] = loot.rune
+			elif _store(loot.rune):
 				message = "New rune: %s!" % loot.rune.title
-		Loot.Kind.BRACER:
-			var free := stash.find(null)
-			if free < 0:
+			else:
 				return ""
-			stash[free] = loot.bracer
+		Loot.Kind.BRACER:
+			if not _store(loot.bracer):
+				return ""
 	changed.emit()
 	return message
 
 
+func runes() -> Array[Rune]:
+	var found: Array[Rune] = []
+	for item: RefCounted in bracer.sockets + slots:
+		if item is Rune:
+			found.append(item)
+	return found
+
+
 func find_rune(id: StringName) -> Rune:
-	for rune: Rune in bracer.sockets + satchel:
-		if rune != null and rune.id == id:
+	for rune: Rune in runes():
+		if rune.id == id:
 			return rune
 	return null
 
 
 func owned_runes() -> Array[StringName]:
 	var ids: Array[StringName] = []
-	for rune: Rune in bracer.sockets + satchel:
-		if rune != null:
-			ids.append(rune.id)
+	for rune: Rune in runes():
+		ids.append(rune.id)
 	return ids
 
 
-## Swaps two rune places. Each place is the bracer or the satchel, plus a number.
-func swap_runes(a_in_bracer: bool, a: int, b_in_bracer: bool, b: int) -> void:
-	if (a_in_bracer and a >= bracer.socket_count) or (b_in_bracer and b >= bracer.socket_count):
-		return
-	var from := bracer.sockets if a_in_bracer else satchel
-	var to := bracer.sockets if b_in_bracer else satchel
-	var held := from[a]
-	from[a] = to[b]
-	to[b] = held
+## The stack of this kind, or null.
+func find_orb(kind: Orb.Kind) -> Orb:
+	for item: RefCounted in slots:
+		if item is Orb and (item as Orb).kind == kind:
+			return item
+	return null
+
+
+## Returns false when there is no room for a new stack.
+func add_orbs(kind: Orb.Kind, count: int) -> bool:
+	var stack := find_orb(kind)
+	if stack != null:
+		stack.count += count
+		return true
+	return _store(Orb.create(kind, count))
+
+
+func swap_slots(a: int, b: int) -> void:
+	var held := slots[a]
+	slots[a] = slots[b]
+	slots[b] = held
 	changed.emit()
 
 
-## Wears a stashed bracer. Runes move over, and any that don't fit go to the satchel.
-func equip(slot: int) -> void:
-	var next := stash[slot]
-	if next == null:
+func swap_sockets(a: int, b: int) -> void:
+	if a >= bracer.socket_count or b >= bracer.socket_count:
 		return
+	var held := bracer.sockets[a]
+	bracer.sockets[a] = bracer.sockets[b]
+	bracer.sockets[b] = held
+	changed.emit()
+
+
+## Puts the rune in a slot into a socket. A rune that was there takes its place.
+func socket_rune(slot: int, socket: int) -> bool:
+	if socket >= bracer.socket_count or not slots[slot] is Rune:
+		return false
+	var held := bracer.sockets[socket]
+	bracer.sockets[socket] = slots[slot]
+	slots[slot] = held
+	changed.emit()
+	return true
+
+
+## Takes a rune out, into this slot or else the first empty one. False when there is no room.
+func unsocket_rune(socket: int, slot: int = -1) -> bool:
+	if slot < 0 or slots[slot] != null:
+		slot = slots.find(null)
+	if slot < 0 or bracer.sockets[socket] == null:
+		return false
+	slots[slot] = bracer.sockets[socket]
+	bracer.sockets[socket] = null
+	changed.emit()
+	return true
+
+
+## Wears the bracer in a slot. The old one takes its slot, runes move over, and any
+## that don't fit need empty slots. False when there are too few.
+func equip(slot: int) -> bool:
+	var next := slots[slot] as Bracer
+	if next == null or lost_runes(next) > slots.count(null):
+		return false
 	var old := bracer
 	bracer = next
-	stash[slot] = old
+	slots[slot] = old
 	for i: int in Bracer.MAX_SOCKETS:
 		var rune := old.sockets[i]
 		old.sockets[i] = null
@@ -93,56 +139,74 @@ func equip(slot: int) -> void:
 		if i < bracer.socket_count:
 			bracer.sockets[i] = rune
 		else:
-			satchel[satchel.find(null)] = rune
+			_store(rune)
 	changed.emit()
+	return true
 
 
-## How a stashed bracer would be with the worn one's runes in it. Changes nothing.
-func preview(slot: int) -> Bracer:
+## How many worn runes have no socket in another bracer.
+func lost_runes(other: Bracer) -> int:
+	var lost := 0
+	for i: int in range(other.socket_count, Bracer.MAX_SOCKETS):
+		lost += int(bracer.sockets[i] != null)
+	return lost
+
+
+## How a bracer would be with the worn one's runes in it. Changes nothing.
+func preview(other: Bracer) -> Bracer:
 	var next := Bracer.new()
-	next.title = stash[slot].title
-	next.rarity = stash[slot].rarity
-	next.socket_count = stash[slot].socket_count
-	next.links = stash[slot].links
-	next.mods = stash[slot].mods
+	next.title = other.title
+	next.rarity = other.rarity
+	next.socket_count = other.socket_count
+	next.links = other.links
+	next.mods = other.mods
 	for i: int in next.socket_count:
 		next.sockets[i] = bracer.sockets[i]
 	return next
 
 
-## Breaks a stashed bracer down into crafting materials.
-func salvage(slot: int) -> void:
-	var scrap := stash[slot]
+## Breaks the bracer in a slot down into orbs. False when they would not fit.
+func salvage(slot: int) -> bool:
+	var scrap := slots[slot] as Bracer
 	if scrap == null:
-		return
-	stash[slot] = null
-	threads += [1, 0, 0, 1][scrap.rarity]
-	embers += [0, 1, 1, 3][scrap.rarity]
-	changed.emit()
-
-
-func reforge_links() -> bool:
-	if threads <= 0:
 		return false
-	threads -= 1
-	BracerForge.reroll_links(bracer, rng)
+	var gains := {Orb.Kind.THREAD: [1, 0, 0, 1][scrap.rarity], Orb.Kind.EMBER: [0, 1, 1, 3][scrap.rarity]}
+	var stacks := 0
+	for kind: Orb.Kind in gains:
+		stacks += int(gains[kind] > 0 and find_orb(kind) == null)
+	# The bracer's own slot becomes free.
+	if stacks > slots.count(null) + 1:
+		return false
+	slots[slot] = null
+	for kind: Orb.Kind in gains:
+		if gains[kind] > 0:
+			add_orbs(kind, gains[kind])
 	changed.emit()
 	return true
 
 
-## Mythic bonuses are fixed, and normal bracers have none.
-func can_reforge_mods() -> bool:
-	return embers > 0 and bracer.rarity in [Bracer.Rarity.MAGIC, Bracer.Rarity.RARE]
-
-
-func reforge_mods(depth: int) -> bool:
-	if not can_reforge_mods():
+## Spends one orb on a bracer, worn or not. False when it can't be used there.
+func use_orb(kind: Orb.Kind, target: Bracer, depth: int) -> bool:
+	var orb := find_orb(kind)
+	if orb == null or orb.problem(target) != "":
 		return false
-	embers -= 1
-	BracerForge.reroll_mods(bracer, depth, rng)
+	orb.count -= 1
+	if orb.count <= 0:
+		slots[slots.find(orb)] = null
+	if kind == Orb.Kind.THREAD:
+		BracerForge.reroll_links(target, rng)
+	else:
+		BracerForge.reroll_mods(target, depth, rng)
 	changed.emit()
 	return true
 
 
 func stat(id: StringName, base: float) -> float:
 	return StatMod.total(base, id, bracer.mods, [])
+
+
+func _store(item: RefCounted) -> bool:
+	var free := slots.find(null)
+	if free >= 0:
+		slots[free] = item
+	return free >= 0

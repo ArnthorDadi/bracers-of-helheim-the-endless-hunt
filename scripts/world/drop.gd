@@ -79,27 +79,16 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO)
 	match loot.kind:
 		Loot.Kind.RUNE:
-			RuneTile.draw_rune(self, Rect2(lift - Vector2(13, 13), Vector2(26, 26)), loot.rune)
+			ItemArt.draw_rune(self, Rect2(lift - Vector2(13, 13), Vector2(26, 26)), loot.rune)
 		Loot.Kind.BRACER:
-			draw_bracer(self, Rect2(lift - Vector2(15, 10), Vector2(30, 20)), loot.bracer)
+			ItemArt.draw_bracer(self, Rect2(lift - Vector2(18, 22), Vector2(36, 36)), loot.bracer)
+		Loot.Kind.THREAD, Loot.Kind.EMBER:
+			ItemArt.draw_orb(self, Rect2(lift - Vector2(12, 14), Vector2(24, 24)), Orb.create(Orb.Kind.THREAD if loot.kind == Loot.Kind.THREAD else Orb.Kind.EMBER))
 		_:
 			draw_circle(lift, 7.0, color.darkened(0.4))
 			draw_circle(lift, 5.0, color)
 	if progress >= 1.0 and loot.kind != Loot.Kind.BLOOD:
 		_draw_label(lift + Vector2(0, -20), color)
-
-
-## `foot` is the height at the bottom that the sockets keep clear of.
-static func draw_bracer(canvas: CanvasItem, rect: Rect2, bracer: Bracer, foot := 0.0) -> void:
-	canvas.draw_rect(rect, Color(0.2, 0.25, 0.33))
-	canvas.draw_rect(rect, bracer.color(), false, 2.0)
-	var step := rect.size.x / (bracer.socket_count + 1)
-	var middle := (rect.size.y - foot) / 2.0
-	for link: Vector2i in bracer.links:
-		canvas.draw_line(rect.position + Vector2(step * (link.x + 1), middle),
-			rect.position + Vector2(step * (link.y + 1), middle), Color(1.0, 0.78, 0.3), 2.0)
-	for i: int in bracer.socket_count:
-		canvas.draw_circle(rect.position + Vector2(step * (i + 1), middle), rect.size.x * 0.07, bracer.color())
 
 
 ## Blood stays on the ground until it's needed.
@@ -119,7 +108,7 @@ func _take() -> void:
 		return
 	var text := _level.player.inventory.pick_up(loot)
 	if text == "":
-		_level.message.emit("Stash full. Salvage a bracer (Tab)", Color(1.0, 0.5, 0.4))
+		_level.message.emit("Bag full. Break down a bracer (Tab)", Color(1.0, 0.5, 0.4))
 		_retry_left = 4.0
 		_pull = PULL_START
 		return

@@ -6,6 +6,8 @@ enum Kind { BLOOD, THREAD, EMBER, RUNE, BRACER }
 enum Source { DRAUGR, ELITE, CHEST, BOSS }
 
 const HEAL := 20.0
+## For each draugr while he has only the rune he started with, so the empty socket fills soon.
+const FIRST_RUNE_CHANCE := 0.3
 ## Weights for normal, magic, rare and mythic bracers.
 const RARITY_WEIGHTS := {
 	Source.DRAUGR: [55.0, 34.0, 10.0, 1.0],
@@ -42,13 +44,20 @@ static func roll(source: Source, depth: int, find: float, owned: Array[StringNam
 	var drops: Array[Loot] = []
 	match source:
 		Source.DRAUGR:
-			if rng.randf() < 0.16:
+			if owned.size() == 1 and rng.randf() < FIRST_RUNE_CHANCE:
+				drops.append(of_rune(_fitting_support(owned[0], rng)))
+			elif rng.randf() < 0.16:
 				drops.append(_roll_one(source, depth, find, rng))
 		Source.ELITE:
 			for i: int in 3:
 				drops.append(_roll_one(source, depth, find, rng))
 		Source.CHEST:
 			drops.append(of_bracer(_roll_bracer(source, depth, find, rng)))
+			var skills := RuneLibrary.all().filter(func(rune: Rune) -> bool: return rune.is_skill())
+			var missing := skills.filter(func(rune: Rune) -> bool: return not owned.has(rune.id))
+			# He starts with one skill. The first chest always has a second.
+			if missing.size() >= skills.size() - 1:
+				drops.append(of_rune(missing[rng.randi() % missing.size()]))
 			for i: int in 3:
 				drops.append(_roll_one(source, depth, find, rng))
 		Source.BOSS:
@@ -65,9 +74,9 @@ func title() -> String:
 		Kind.BLOOD:
 			return "Blood"
 		Kind.THREAD:
-			return "Norn's Thread"
+			return Orb.TITLES[Orb.Kind.THREAD]
 		Kind.EMBER:
-			return "Dwarven Ember"
+			return Orb.TITLES[Orb.Kind.EMBER]
 		Kind.RUNE:
 			return rune.title
 	return bracer.title
@@ -78,9 +87,9 @@ func color() -> Color:
 		Kind.BLOOD:
 			return Color(0.95, 0.25, 0.3)
 		Kind.THREAD:
-			return Color(0.75, 0.6, 1.0)
+			return Orb.COLORS[Orb.Kind.THREAD]
 		Kind.EMBER:
-			return Color(1.0, 0.6, 0.25)
+			return Orb.COLORS[Orb.Kind.EMBER]
 		Kind.RUNE:
 			return Color(0.4, 0.95, 0.85)
 	return bracer.color()
@@ -110,6 +119,11 @@ static func _roll_bracer(source: Source, depth: int, find: float, rng: RandomNum
 	weights[2] *= 1.0 + find
 	weights[3] *= 1.0 + find
 	return BracerForge.roll(rng.rand_weighted(PackedFloat32Array(weights)) as Bracer.Rarity, depth, rng)
+
+
+static func _fitting_support(skill: StringName, rng: RandomNumberGenerator) -> Rune:
+	var fits := RuneLibrary.all().filter(func(rune: Rune) -> bool: return rune.supports(RuneLibrary.find(skill)))
+	return fits[rng.randi() % fits.size()]
 
 
 ## A rune the player lacks, or any rune once they have them all.
