@@ -23,6 +23,8 @@ var _lowered := 0.0
 
 func setup(p_level: Level, at: Vector2) -> void:
 	super(p_level, at)
+	tip_title = "Shield-bearers"
+	tip = "They block from the front. Strike as they swing, or get behind."
 	kind_name = "Shield-bearer"
 	max_health *= TOUGHER
 	health = max_health

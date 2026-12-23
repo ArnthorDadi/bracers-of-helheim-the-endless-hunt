@@ -70,6 +70,7 @@ func _run() -> void:
 		await _check_chanter()
 		await _check_garm()
 		await _check_shield_bearer()
+		await _check_tips()
 		await _check_dodge()
 		await _check_torches()
 	if _part == "home":
@@ -2486,6 +2487,39 @@ func _check_marks() -> void:
 		before = now
 	_expect("an attack, a burn and a shock are drawn: %d changes" % changes, changes >= 5 and drawn[0] >= changes)
 	_expect("and not every frame: %d of 240" % drawn[0], drawn[0] < 40)
+	await _close()
+
+
+## Each kind with a trick is explained once, the first time it wakes.
+func _check_tips() -> void:
+	await _open()
+	var level := _main.level
+	var hud := _main.hud
+	_main.player._grace_left = 100.0
+	_main.start_map(6, 11)
+	await process_frame
+	var plain := level.enemies.filter(func(enemy: Draugr) -> bool: return enemy.tip == "" and not enemy is Boss)
+	level.wake(plain[0])
+	_expect("a plain draugr needs no tip", hud._tips.is_empty())
+	var kinds := {}
+	for enemy: Draugr in level.enemies:
+		if enemy.tip != "":
+			kinds[enemy.tip_title] = enemy
+	_expect("every kind with a trick has a tip: %s" % [kinds.keys()], kinds.size() == 5)
+	for enemy: Draugr in kinds.values():
+		level.wake(enemy)
+	_expect("each is told once, however many wake", hud._tips.size() == 5 and _main.player.inventory.met.size() == 5)
+	for i: int in 3:
+		await process_frame
+	var first: String = hud._tips[0][0]
+	for i: int in int(Hud.TIP_TIME * 60.0) + 5:
+		await process_frame
+	_expect("they take turns on screen", hud._tips.size() == 4 and hud._tips[0][0] != first)
+	_main.start_map(6, 12)
+	await process_frame
+	for enemy: Draugr in level.enemies:
+		level.wake(enemy)
+	_expect("and are not told again on the next map", hud._tips.size() <= 4)
 	await _close()
 
 

@@ -62,6 +62,9 @@ var body_middle := 16.0
 var lies_at := PI / 2.0
 var loot_source := Loot.Source.DRAUGR
 var kind_name := "Draugr"
+## Shown the first time the player meets this kind. Kinds without a trick have none.
+var tip_title := ""
+var tip := ""
 var elite_name := ""
 var elite_color := Color.WHITE
 var ailments := Ailments.new()

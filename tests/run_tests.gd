@@ -602,14 +602,16 @@ func _test_stash() -> void:
 
 	armor.locked = true
 	var path := "user://stash_save_%d.json" % OS.get_process_id()
+	_check("a kind of enemy is met once", [bag.meet("Wolves"), bag.meet("Wolves"), bag.met], [true, false, ["Wolves"] as Array[String]])
 	SaveFile.write(path, bag, 2)
 	var again := Inventory.new()
 	_check("the stash is saved", [SaveFile.read(path, again)["result"], again.gold, again.stash.map(func(one: Array) -> Array: return one.map(SaveFile._pack_item))],
 		[SaveFile.Result.LOADED, bag.gold, bag.stash.map(func(one: Array) -> Array: return one.map(SaveFile._pack_item))])
+	_check("and which tips he has seen", again.met, ["Wolves"] as Array[String])
 	_check("with its locks", [(again.stash[0][0] as Gear).locked, (again.stash[0][3] as Gear).locked], [true, false])
 	var good: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
 	var refused := 0
-	for harm: Array in [["gold", -5], ["gold", "much"], ["stash", []], ["stash", [[null]]], ["stash", null], ["gold", 1e300]]:
+	for harm: Array in [["gold", -5], ["gold", "much"], ["stash", []], ["stash", [[null]]], ["stash", null], ["gold", 1e300], ["met", null], ["met", [3]]]:
 		var bad := good.duplicate(true)
 		bad[harm[0]] = harm[1]
 		refused += int(not SaveFile._is_valid(bad))
@@ -618,7 +620,7 @@ func _test_stash() -> void:
 			var bad := good.duplicate(true)
 			bad["stash"][0][index]["locked"] = odd
 			refused += int(not SaveFile._is_valid(bad))
-	_check("a damaged stash is refused", refused, 14)
+	_check("a damaged stash is refused", refused, 16)
 	# As the game wrote them before there were locks and a stash.
 	for version: int in [2, 3]:
 		var old := good.duplicate(true)
@@ -627,7 +629,7 @@ func _test_stash() -> void:
 		for item: Variant in old["slots"] + old["armor"] + [old["bracer"]]:
 			if item != null:
 				item.erase("locked")
-		for key: String in ["gold", "stash"] + (["armor"] if version == 2 else []):
+		for key: String in ["met", "gold", "stash"] + (["armor"] if version == 2 else []):
 			old.erase(key)
 		var file := FileAccess.open(path, FileAccess.WRITE)
 		file.store_string(JSON.stringify(old))
@@ -636,6 +638,16 @@ func _test_stash() -> void:
 		upgraded.gold = 7
 		_check("a version %d save keeps its gear" % version, [SaveFile.read(path, upgraded)["result"], upgraded.slots.count(null), upgraded.slots[3] is Bracer, (upgraded.slots[3] as Gear).locked, upgraded.gold, upgraded.stash.size()],
 			[SaveFile.Result.LOADED, 0, true, false, 0, 1])
+	# As the game wrote it before there were tips.
+	var before_tips := good.duplicate(true)
+	before_tips["version"] = 4
+	before_tips.erase("met")
+	var tipless := FileAccess.open(path, FileAccess.WRITE)
+	tipless.store_string(JSON.stringify(before_tips))
+	tipless.close()
+	var unmet := Inventory.new()
+	unmet.met.append("Wolves")
+	_check("a version 4 save has seen no tips yet", [SaveFile.read(path, unmet)["result"], unmet.met.size(), unmet.gold], [SaveFile.Result.LOADED, 0, bag.gold])
 	DirAccess.remove_absolute(path)
 
 

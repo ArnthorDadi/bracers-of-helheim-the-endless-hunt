@@ -22,6 +22,8 @@ var slots: Array[RefCounted] = []
 ## The chest at home. Each tab is a list like `slots`.
 var stash: Array[Array] = []
 var gold := 0
+## Titles of the enemy tips he has been shown. Kept here so they are saved with his things.
+var met: Array[String] = []
 ## Items in the bag he has not looked at yet. Not saved.
 var fresh: Array[RefCounted] = []
 var rng := RandomNumberGenerator.new()
@@ -483,3 +485,12 @@ func _store(item: RefCounted) -> bool:
 	if free >= 0:
 		slots[free] = item
 	return free >= 0
+
+
+## True the first time, and only then.
+func meet(kind: String) -> bool:
+	if met.has(kind):
+		return false
+	met.append(kind)
+	changed.emit()
+	return true

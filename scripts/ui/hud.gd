@@ -4,6 +4,8 @@ extends Control
 const MESSAGE_TIME := 3.5
 const MAX_MESSAGES := 6
 const BOSS_BAR_TIME := 0.9
+const TIP_TIME := 6.0
+const TIP_COLOR := Color(1.0, 0.85, 0.55)
 const DODGE_READY := Color(0.32, 0.81, 1.0)
 const DODGE_FILLING := Color(0.09, 0.25, 0.31)
 
@@ -12,6 +14,9 @@ const DODGE_FILLING := Color(0.09, 0.25, 0.31)
 
 ## Each is [text, color, seconds left].
 var _messages: Array[Array] = []
+## Each is [title, text]. The first is on screen; the rest wait their turn.
+var _tips: Array[Array] = []
+var _tip_left := 0.0
 var _health := LifeBar.new()
 var _boss_health := TrailBar.new()
 ## From 0 to 1 while the boss bar appears.
@@ -34,6 +39,12 @@ func show_message(text: String, color: Color) -> void:
 		_messages.pop_front()
 
 
+func show_tip(title: String, text: String) -> void:
+	_tips.append([title, text])
+	if _tips.size() == 1:
+		_tip_left = TIP_TIME
+
+
 ## The words stay off whatever they are about: low when it is above the player, else high.
 func announce(title: String, line: String, color: Color, at: Vector2) -> void:
 	_card_height = 0.72 if at.y <= player.position.y else 0.2
@@ -50,6 +61,11 @@ func _process(delta: float) -> void:
 	for message: Array in _messages:
 		message[2] -= delta
 	_messages = _messages.filter(func(message: Array) -> bool: return message[2] > 0.0)
+	if not _tips.is_empty() and not get_tree().paused:
+		_tip_left -= delta
+		if _tip_left <= 0.0:
+			_tips.pop_front()
+			_tip_left = TIP_TIME
 	if not get_tree().paused:
 		# Real seconds, so the words land hard even in slow motion.
 		_card.update(level.hit_stop.real_delta)
@@ -83,12 +99,29 @@ func _draw() -> void:
 	for i: int in _messages.size():
 		var message := _messages[_messages.size() - 1 - i]
 		_text(message[0], Vector2(24, size.y - 128 - i * 24), 17, Color(message[1], minf(1.0, message[2])))
+	if not _tips.is_empty() and not player.is_dead():
+		_draw_tip()
 	if not player.is_dead():
 		# Under the minimap.
 		_streak.draw(self, Vector2(size.x - 24, 250))
 		_card.draw(self, Vector2(size.x / 2.0, size.y * _card_height))
 	else:
 		_fall.draw(self, size)
+
+
+## One line low in the middle, on a dark band so it reads over a fight.
+func _draw_tip() -> void:
+	var font := ThemeDB.fallback_font
+	var title: String = _tips[0][0] + "  "
+	var title_width := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
+	var width := title_width + font.get_string_size(_tips[0][1], HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
+	var alpha := minf(1.0, minf(_tip_left, TIP_TIME - _tip_left) * 3.0)
+	var left := (size.x - width) / 2.0
+	var y := size.y - 150.0
+	draw_rect(Rect2(left - 18, y - 24, width + 36, 36), Color(0.04, 0.03, 0.05, 0.78 * alpha))
+	draw_rect(Rect2(left - 18, y - 24, 4, 36), Color(TIP_COLOR, alpha))
+	_text(title, Vector2(left, y), 19, Color(TIP_COLOR, alpha))
+	_text(_tips[0][1], Vector2(left + title_width, y), 19, Color(1, 1, 1, alpha))
 
 
 func _boss_awake() -> bool:

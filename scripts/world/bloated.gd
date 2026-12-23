@@ -22,6 +22,8 @@ var _blast: Blast
 
 func setup(p_level: Level, at: Vector2) -> void:
 	super(p_level, at)
+	tip_title = "Bloated draugr"
+	tip = "They burst when they die. Stand back, or kill them chilled."
 	blast_damage = max_health * BLAST_SHARE
 	max_health *= TOUGHER
 	health = max_health

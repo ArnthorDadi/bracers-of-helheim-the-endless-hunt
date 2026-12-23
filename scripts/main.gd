@@ -50,6 +50,7 @@ func _ready() -> void:
 	(_views[Station.Kind.MAPS] as MapTableView).chosen.connect(_choose)
 	level.message.connect(hud.show_message)
 	level.announced.connect(hud.announce)
+	level.tip.connect(hud.show_tip)
 	level.leaving.connect(_save)
 	# Deferred, because the portal that asks for the next map is part of the old one.
 	level.finished.connect(_travel, CONNECT_DEFERRED)

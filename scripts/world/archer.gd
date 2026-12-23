@@ -27,6 +27,8 @@ var _aim_line := Node2D.new()
 
 func setup(p_level: Level, at: Vector2) -> void:
 	super(p_level, at)
+	tip_title = "Archers"
+	tip = "Step off the red line before they loose."
 	max_health *= FRAILER
 	health = max_health
 	damage *= HARDER
