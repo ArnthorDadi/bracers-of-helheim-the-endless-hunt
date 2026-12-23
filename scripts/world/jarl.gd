@@ -26,6 +26,7 @@ func setup(p_level: Level, at: Vector2) -> void:
 	bar_height = 150.0
 	hit_flash = 0.25
 	fling_taken = 0.35
+	recoil_taken = 0.25
 	shard_count = 45
 	loot_source = Loot.Source.BOSS
 	_timer = PAUSE

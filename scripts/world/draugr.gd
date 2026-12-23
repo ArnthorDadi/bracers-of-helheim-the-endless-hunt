@@ -27,6 +27,8 @@ var knockback_taken := 1.0
 var bar_height := 80.0
 ## How white a hit turns the body.
 var hit_flash := 1.0
+## How much a hit rocks the body.
+var recoil_taken := 1.0
 ## How far a killing blow throws the body, and how many bits fly off.
 var fling_taken := 1.0
 var shard_count := 9
@@ -42,6 +44,10 @@ var _speed := 0.0
 var _knockback := Vector2.ZERO
 var _walk := 0.0
 var _flash := 0.0
+## From 1 down to 0 after a hit, and which side the blow pushes the body.
+var _recoil := 0.0
+var _recoil_side := 1.0
+var _full_scale := Vector2.ONE
 var _burn_shown := 0.0
 var _burn_timer := 0.0
 
@@ -63,7 +69,8 @@ func make_elite(index: int) -> void:
 	var elite: Array = ELITES[index]
 	elite_name = "%s Draugr" % elite[0]
 	elite_color = elite[1]
-	_body.scale *= float(elite[2])
+	_full_scale *= float(elite[2])
+	_body.scale = _full_scale
 	max_health *= elite[3]
 	health = max_health
 	_speed *= elite[4]
@@ -72,8 +79,13 @@ func make_elite(index: int) -> void:
 	bar_height *= elite[2]
 	knockback_taken = 0.3
 	fling_taken = 0.6
+	recoil_taken = 0.75
 	shard_count = 18
 	loot_source = Loot.Source.ELITE
+
+
+func _ready() -> void:
+	_full_scale = _body.scale
 
 
 func wake() -> void:
@@ -91,6 +103,7 @@ func _process(delta: float) -> void:
 	ground = level.map.constrain(ground, radius)
 	position = Iso.to_screen(ground)
 	_flash = maxf(0.0, _flash - delta * 7.0)
+	_recoil = maxf(0.0, _recoil - delta * 5.0)
 	_animate()
 	queue_redraw()
 
@@ -125,8 +138,19 @@ func take_hit(parts: Dictionary, knockback: Vector2, fling := knockback) -> void
 	_knockback += knockback * knockback_taken
 	_flash = hit_flash
 	level.sound(&"hit", ground)
-	level.add_effect(DamageNumber.create(position + Vector2(0, 10.0 - bar_height), dealt, _strongest_color(parts)))
+	_show_hit(dealt, fling, _strongest_color(parts))
 	_lose_health(dealt, fling)
+
+
+## Harder hits, measured against full health, look bigger.
+func _show_hit(dealt: float, push: Vector2, color: Color) -> void:
+	var weight := clampf(dealt / max_health, 0.0, 1.0)
+	var direction := Iso.to_screen(push).normalized()
+	_recoil = maxf(_recoil, lerpf(0.5, 1.0, weight) * recoil_taken)
+	if direction.x != 0.0:
+		_recoil_side = signf(direction.x)
+	level.add_effect(Sparks.create(position, Vector2(0, _body.position.y - bar_height * 0.45) - direction * radius * 0.6, direction, color, lerpf(0.7, 1.3, weight)))
+	level.add_effect(DamageNumber.create(position + Vector2(0, 10.0 - bar_height), dealt, color, lerpf(0.8, 1.25, weight)))
 
 
 func _think(delta: float) -> void:
@@ -204,6 +228,7 @@ func _lose_health(amount: float, fling := Vector2.ZERO) -> void:
 ## Chilled enemies shatter. The rest leave a corpse, thrown by the killing blow.
 func _leave_body(fling: Vector2) -> void:
 	var middle := bar_height * 0.45
+	_body.scale = _full_scale * Vector2(signf(_body.scale.x), 1.0)
 	if ailments.is_chilled():
 		level.add_effect(Burst.create(ground, radius * 2.6, ICE[0]))
 		level.add_effect(Shards.create(ground, shard_count * 2, ICE, fling * 0.5, middle))
@@ -217,8 +242,10 @@ func _animate() -> void:
 	var lean := sin(_walk) * 0.12
 	if _state == State.WINDUP:
 		lean = -0.3 * signf(level.player.ground.x - ground.x)
-	_body.rotation = lean
-	_body.scale.x = absf(_body.scale.x) * (1.0 if level.player.ground.x >= ground.x else -1.0)
+	# Rocks away from the blow and is squashed by it, then springs back.
+	_body.rotation = lean + _recoil_side * _recoil * 0.4
+	var facing := 1.0 if level.player.ground.x >= ground.x else -1.0
+	_body.scale = _full_scale * Vector2(facing * (1.0 + 0.22 * _recoil), 1.0 - 0.2 * _recoil)
 	var tint := Color(0.55, 0.85, 1.25) if ailments.is_chilled() else elite_color
 	_body.modulate = tint.lerp(Color(4, 4, 4), _flash)
 
