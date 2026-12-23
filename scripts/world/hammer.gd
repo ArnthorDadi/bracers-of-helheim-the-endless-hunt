@@ -1,10 +1,14 @@
 class_name Hammer
 extends Node2D
-## Thrown projectile. With chains left, it jumps to the next enemy after a hit.
+## Thrown projectile. After a hit it passes through, then jumps to the next enemy, then flies
+## back to the player, as far as its skill allows.
 
 const SPEED := 640.0
 const RANGE := 620.0
 const CHAIN_RANGE := 260.0
+## How far it flies on after its last hit before it turns back.
+const OVERSHOOT := 110.0
+const CATCH_RANGE := 24.0
 ## Drawn above the ground, at chest height.
 const LIFT := Vector2(0, -26)
 ## Points in the trail and pixels between them. Counted by distance, so the trail
@@ -20,6 +24,10 @@ var _ground: Vector2
 var _direction: Vector2
 var _distance_left := RANGE
 var _chains_left: int
+var _pierces_left: int
+## Past its last hit. It hits nothing until it turns.
+var _spent := false
+var _returning := false
 var _hit: Array[Draugr] = []
 ## Where it just was on screen, newest last.
 var _trail: PackedVector2Array = []
@@ -32,6 +40,7 @@ static func create(level: Level, spec: SkillSpec, at: Vector2, direction: Vector
 	hammer._ground = at
 	hammer._direction = direction
 	hammer._chains_left = spec.chains
+	hammer._pierces_left = spec.pierces
 	hammer.material = Iso.glow()
 	hammer.position = Iso.to_screen(at) + LIFT
 	hammer._trail.append(hammer.position)
@@ -40,6 +49,12 @@ static func create(level: Level, spec: SkillSpec, at: Vector2, direction: Vector
 
 func _process(delta: float) -> void:
 	var step := SPEED * delta
+	if _returning:
+		var home := _level.player.ground
+		if _ground.distance_to(home) <= step + CATCH_RANGE:
+			queue_free()
+			return
+		_direction = _ground.direction_to(home)
 	_ground += _direction * step
 	_distance_left -= step
 	position = Iso.to_screen(_ground) + LIFT
@@ -49,8 +64,14 @@ func _process(delta: float) -> void:
 		_trail.remove_at(0)
 	rotation += delta * 18.0
 	queue_redraw()
-	if _distance_left <= 0.0 or _level.map.is_blocked(_ground):
-		queue_free()
+	if _level.map.is_blocked(_ground):
+		_ground -= _direction * step
+		_turn_back()
+		return
+	if _distance_left <= 0.0 and not _returning:
+		_turn_back()
+		return
+	if _spent:
 		return
 	var target := _level.nearest_enemy(_ground, _spec.radius, _hit)
 	if target != null:
@@ -65,6 +86,8 @@ func _draw() -> void:
 	draw_rect(Rect2(-10, -11, 20, 10), Color(0.75, 0.85, 1.0))
 	if _spec.parts.has(&"fire"):
 		draw_circle(Vector2(0, -6), 5.0, Color(1.0, 0.5, 0.15))
+	if _spec.parts.has(&"ice"):
+		draw_rect(Rect2(-10, -11, 20, 10), Color(0.6, 1.0, 1.0), false, 3.0)
 
 
 ## A streak with lightning flickering along it.
@@ -87,13 +110,36 @@ func _draw_trail() -> void:
 func _strike(target: Draugr) -> void:
 	_hit.append(target)
 	target.take_hit(_spec.parts, _direction * 90.0)
-	if _chains_left <= 0:
-		queue_free()
+	_level.player.heal_from_hit(_spec)
+	if _returning:
 		return
-	_chains_left -= 1
-	var next := _level.nearest_enemy(_ground, CHAIN_RANGE, _hit)
+	if _pierces_left > 0:
+		_pierces_left -= 1
+		return
+	var next: Draugr = null
+	if _chains_left > 0:
+		_chains_left -= 1
+		next = _level.nearest_enemy(_ground, CHAIN_RANGE, _hit)
 	if next == null:
-		queue_free()
+		_end_flight()
 		return
 	_direction = _ground.direction_to(next.ground)
 	_distance_left = CHAIN_RANGE * 1.5
+
+
+func _end_flight() -> void:
+	if not _spec.returns:
+		queue_free()
+		return
+	_spent = true
+	_distance_left = OVERSHOOT
+
+
+## On the way back it can hit everyone once more. A wall in the way stops it.
+func _turn_back() -> void:
+	if _returning or not _spec.returns:
+		queue_free()
+		return
+	_returning = true
+	_spent = false
+	_hit.clear()

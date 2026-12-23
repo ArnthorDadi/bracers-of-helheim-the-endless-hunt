@@ -37,6 +37,30 @@ const PICTURES := {
 	&"ember": [
 		".....o......", ".....oo.....", "....ooo..o..", "...oooo.oo..", "..ooooooooo.", "..ooowooooo.",
 		".oooowwoooo.", ".ooowwwwooo.", ".ooowwwwooo.", "..oowwwwoo..", "...oowwoo...", "............"],
+	# Out and back again.
+	&"recall": [
+		"............", "...oooooo...", "..oooooooo..", ".........oo.", "..........oo", "...w......oo",
+		"..ww......oo", ".wwwwwwwwoo.", "wwwwwwwwwo..", ".www........", "..ww........", "...w........"],
+	# A spear through two rings.
+	&"fang": [
+		"............", "...oo...oo..", "..o..o.o..o.", "..o..o.o..o.", "..o..o.o..ow", "wwwwwwwwwwww",
+		"wwwwwwwwwwww", "..o..o.o..ow", "..o..o.o..o.", "..o..o.o..o.", "...oo...oo..", "............"],
+	# One blow, two rings on the ground.
+	&"echo": [
+		".....ww.....", ".....ww.....", "...wwwwww...", "....wwww....", ".....ww.....", "...oooooo...",
+		"..o......o..", "...oooooo...", ".dd......dd.", "d..........d", ".dd......dd.", "...dddddd..."],
+	# A weight with a ring on top.
+	&"weight": [
+		"....wwww....", "...ww..ww...", "...ww..ww...", "....wwww....", "..oooooooo..", "..oooooooo..",
+		".oooooooooo.", ".oooooooooo.", ".oooooooooo.", "oooooooooooo", "dddddddddddd", "............"],
+	# Icicles.
+	&"rime": [
+		"wwwwwwwwwwww", "oooooooooooo", "owoo.owo.owo", "owoo.owo.owo", "owoo.owo.owo", ".wo..owo..w.",
+		".wo..owo..w.", ".wo...w...w.", "..o...w.....", "......w.....", "......w.....", "............"],
+	# A drop of blood.
+	&"oath": [
+		".....oo.....", ".....oo.....", "....oooo....", "....oooo....", "...oooooo...", "..oowooooo..",
+		"..owwooooo..", ".oowwoooooo.", ".oowooooooo.", ".ooooooooodo", "..ooooooddo.", "....oooo...."],
 	# A spool of thread.
 	&"thread": [
 		"............", "..ssssssss..", "..ssssssss..", "...owoooo...", "...oowooo...", "...dddddd...",

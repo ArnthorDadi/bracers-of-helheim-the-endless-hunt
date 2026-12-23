@@ -11,7 +11,14 @@ var parts: Dictionary = {}
 var cooldown: float
 var projectiles: int
 var chains: int
+## Enemies a projectile passes through before it stops or jumps.
+var pierces: int
+## Projectiles fly back to the player.
+var returns: bool
 var radius: float
+## Share of the damage that hits the same ground again.
+var aftershock: float
+var life_on_hit: float
 
 
 static func build(p_rune: Rune, linked: Array[Rune], character_mods: Array[StatMod]) -> SkillSpec:
@@ -30,14 +37,20 @@ static func build(p_rune: Rune, linked: Array[Rune], character_mods: Array[StatM
 	var tags := p_rune.tags
 	var main := StatMod.total(p_rune.damage, &"damage", mods, tags)
 	spec.parts[p_rune.element] = main
-	var added_fire := StatMod.total(0.0, &"added_fire", mods, tags)
-	if added_fire > 0.0:
-		spec.parts[&"fire"] = float(spec.parts.get(&"fire", 0.0)) + main * added_fire
+	for element: StringName in [&"fire", &"ice"]:
+		var added := StatMod.total(0.0, StringName("added_%s" % element), mods, tags)
+		if added > 0.0:
+			spec.parts[element] = float(spec.parts.get(element, 0.0)) + main * added
+	spec.life_on_hit = StatMod.total(0.0, &"life_on_hit", mods, tags)
 	spec.cooldown = p_rune.cooldown / maxf(0.1, StatMod.total(1.0, &"speed", mods, tags))
 	spec.radius = StatMod.total(p_rune.radius, &"radius", mods, tags)
 	if p_rune.shape == Rune.Shape.PROJECTILE:
 		spec.projectiles = roundi(StatMod.total(1.0, &"projectiles", mods, tags))
 		spec.chains = roundi(StatMod.total(0.0, &"chains", mods, tags))
+		spec.pierces = roundi(StatMod.total(0.0, &"pierces", mods, tags))
+		spec.returns = StatMod.total(0.0, &"returns", mods, tags) > 0.0
+	else:
+		spec.aftershock = StatMod.total(0.0, &"aftershock", mods, tags)
 	return spec
 
 
@@ -50,4 +63,6 @@ func hit_damage() -> float:
 
 ## Rough damage a second against a small group. Leaves out area and what bonuses do on a kill.
 func power() -> float:
-	return hit_damage() * maxi(1, projectiles) * (1.0 + 0.5 * chains) / cooldown
+	var hits := maxi(1, projectiles) * (1.0 + 0.5 * (chains + pierces)) * (1.0 + aftershock)
+	# Some of the enemies move out of the way before it comes back.
+	return hit_damage() * hits * (1.7 if returns else 1.0) / cooldown

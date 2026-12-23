@@ -90,6 +90,20 @@ func _test_supports() -> void:
 	_check("ignored support has no penalty", slam.hit_damage(), 34.0 * 0.85)
 	_check("reach widens", slam.radius, 95.0 * 1.45)
 	_check("haste shortens cooldown", slam.cooldown, 0.5)
+	var flight := _bracer(ALL, [&"mjolnir", &"recall", &"fang", &"oath"]).resolve()[0]
+	_check("recall, fang and oath work together", [flight.returns, flight.pierces, flight.life_on_hit], [true, 2, 1.0])
+	_check("each takes some damage", flight.hit_damage(), 22.0 * 0.7 * 0.9 * 0.9)
+	var quake := _bracer(ALL, [&"jotunn", &"echo", &"weight", &"rime"]).resolve()[0]
+	_check("echo hits again", quake.aftershock, 0.5)
+	_check("weight hits harder", float(quake.parts[&"physical"]), 34.0 * 0.9 * 1.9)
+	_check("weight is slower", quake.cooldown, 0.75 / 0.7)
+	_check("rime adds ice", float(quake.parts[&"ice"]), 34.0 * 0.9 * 1.9 * 0.25)
+	for id: StringName in [&"mjolnir", &"jotunn", &"nifl"]:
+		var skill := RuneLibrary.find(id)
+		var fits := RuneLibrary.all().filter(func(rune: Rune) -> bool: return rune.supports(skill))
+		_check("%s has more supports than sockets" % id, fits.size() > Bracer.MAX_SOCKETS, true)
+		_check("the card says what each does for %s" % id, fits.all(func(support: Rune) -> bool:
+			return BuildText.changes(SkillSpec.build(skill, [], []), SkillSpec.build(skill, [support], [])).size() > 0), true)
 
 
 func _test_ailments() -> void:
