@@ -17,6 +17,7 @@ func _initialize() -> void:
 	_test_inventory()
 	_test_audio_files()
 	_test_corpses()
+	_test_triangles()
 	# The tree takes nodes only once it runs.
 	await process_frame
 	_test_hit_stop()
@@ -257,6 +258,15 @@ func _stop_length(stop: HitStop) -> float:
 		stop._process(Engine.time_scale / 60.0)
 		frames += 1
 	return frames / 60.0
+
+
+func _test_triangles() -> void:
+	var shape := Triangles.new()
+	shape.add_quad([Vector2(0, 0), Vector2(4, 0), Vector2(4, 4), Vector2(0, 4)], Color.RED)
+	shape.add_quad([Vector2(8, 0), Vector2(9, 0), Vector2(9, 1), Vector2(8, 1)], Color.BLUE)
+	_check("each corner is kept once", shape._points.size(), 8)
+	_check("the second shape uses its own corners", Array(shape._indices.slice(6)), [4, 5, 6, 4, 6, 7])
+	_check("each shape keeps its color", [shape._colors[3], shape._colors[4]], [Color.RED, Color.BLUE])
 
 
 func _test_hit_stop() -> void:

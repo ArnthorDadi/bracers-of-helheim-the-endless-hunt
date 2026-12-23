@@ -64,6 +64,8 @@ func _draw() -> void:
 	var noise := FastNoiseLite.new()
 	noise.seed = rng.seed
 	noise.frequency = 0.16
+	# All cells in one go. One polygon each would cost the renderer over a thousand draw calls a frame.
+	var shape := Triangles.new()
 	for x: int in DungeonMap.SIZE:
 		for y: int in DungeonMap.SIZE:
 			if not map.is_floor(Vector2i(x, y)):
@@ -72,7 +74,8 @@ func _draw() -> void:
 			var color := Color(0.27, 0.33, 0.4).lerp(Color(0.42, 0.48, 0.54), shade)
 			if map.rooms[map.boss_room].has_point(Vector2i(x, y)):
 				color = color.lerp(Color(0.55, 0.22, 0.2), 0.45)
-			draw_colored_polygon(_diamond(Vector2(x, y), 0.485), color)
+			shape.add_quad(_diamond(Vector2(x, y), 0.485), color)
+	shape.draw_on(self)
 
 
 ## Builds a new map and puts the player at its start.
