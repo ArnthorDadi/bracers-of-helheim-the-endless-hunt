@@ -52,45 +52,35 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Iso.SQUASH)
 	draw_circle(Vector2.ZERO, 58.0, Color(0, 0, 0, 0.3))
 	draw_set_transform(Vector2.ZERO)
+	var model := StationModels.of(kind)
+	if model != null:
+		model.draw_on(self, Vector2.ZERO, StationModels.ANGLE)
+		return
+	# The rune stone, on a low step.
 	var shape := Triangles.new()
-	match kind:
-		Kind.MAPS:
-			_add_box(shape, 26.0, 0.0, 30.0, Color(0.33, 0.2, 0.11))
-			_add_box(shape, 52.0, 30.0, 38.0, Color(0.52, 0.33, 0.18))
-			_add_top(shape, 40.0, 38.5, Color(0.85, 0.77, 0.58))
-		Kind.FORGE:
-			_add_box(shape, 48.0, 0.0, 44.0, Color(0.4, 0.42, 0.47))
-			_add_top(shape, 38.0, 44.5, Color(0.12, 0.08, 0.07))
-		Kind.RUNES:
-			_add_box(shape, 38.0, 0.0, 12.0, Color(0.36, 0.41, 0.48))
-			shape.add_quad([Vector2(-26, -8), Vector2(6, 2), Vector2(4, -138), Vector2(-20, -122)], Color(0.42, 0.48, 0.56))
-			shape.add_quad([Vector2(6, 2), Vector2(26, -8), Vector2(20, -116), Vector2(4, -138)], Color(0.26, 0.31, 0.38))
-		Kind.STASH:
-			_add_box(shape, 44.0, 0.0, 30.0, Color(0.42, 0.26, 0.14))
-			_add_box(shape, 47.0, 30.0, 36.0, Color(0.75, 0.6, 0.28))
-			_add_box(shape, 44.0, 36.0, 50.0, Color(0.5, 0.32, 0.17))
+	_add_box(shape, 38.0, 0.0, 12.0, Color(0.36, 0.41, 0.48))
+	shape.add_quad([Vector2(-26, -8), Vector2(6, 2), Vector2(4, -138), Vector2(-20, -122)], Color(0.42, 0.48, 0.56))
+	shape.add_quad([Vector2(6, 2), Vector2(26, -8), Vector2(20, -116), Vector2(4, -138)], Color(0.26, 0.31, 0.38))
 	shape.draw_on(self)
-	if kind == Kind.STASH:
-		draw_rect(Rect2(-6, -22, 12, 13), Color(0.85, 0.7, 0.35))
-		draw_rect(Rect2(-1.5, -18, 3, 6), Color(0.12, 0.08, 0.05))
-	if kind == Kind.MAPS:
-		# Hills, a trail and where to dig.
-		draw_polyline([Vector2(-26, -40), Vector2(-12, -36), Vector2(-4, -43), Vector2(10, -37)], Color(0.45, 0.32, 0.2), 2.0)
-		for way: Vector2 in [Vector2(5, 3), Vector2(5, -3)]:
-			draw_line(Vector2(17, -41) - way, Vector2(17, -41) + way, Color(0.75, 0.15, 0.1), 3.0)
 
 
 func _draw_light() -> void:
 	match kind:
 		Kind.FORGE:
-			for i: int in 7:
-				var at := Vector2(sin(i * 2.4) * 22.0, -45.0 + cos(i * 1.7) * 7.0)
+			var model := StationModels.of(kind)
+			for i: int in 9:
+				var at := StationModels.screen_at(model, 11.5 + sin(i * 2.4) * 7.0, 12.0 + cos(i * 1.7) * 5.0, StationModels.FORGE_TOP - 1)
 				var heat := 0.65 + 0.35 * sin(_age * (2.0 + i * 0.3) + i)
 				_light.draw_circle(at, 6.0, Color(COAL.darkened(0.45), heat))
 				_light.draw_circle(at, 3.0, Color(COAL.lightened(0.3), heat))
 			for i: int in 4:
 				var rise := fposmod(_age * 0.7 + i * 0.25, 1.0)
-				_light.draw_rect(Rect2(Vector2(sin(_age + i * 2.0) * 14.0, -50.0 - 50.0 * rise), Vector2(2, 2)), Color(COAL, 1.0 - rise))
+				_light.draw_rect(Rect2(Vector2(sin(_age + i * 2.0) * 14.0 + 4.0, -42.0 - 50.0 * rise), Vector2(2, 2)), Color(COAL, 1.0 - rise))
+		Kind.MAPS:
+			var flame := StationModels.screen_at(StationModels.of(kind), StationModels.CANDLE.x, StationModels.CANDLE.y, StationModels.TABLE.z)
+			_light.draw_circle(flame, 13.0 + sin(_age * 9.0), Color(COAL, 0.16))
+			_light.draw_circle(flame, 3.0, Color(COAL.lightened(0.2), 0.9))
+			_light.draw_circle(flame + Vector2(sin(_age * 7.0) * 0.6, -2.5), 2.0, LIT.lightened(0.4))
 		Kind.RUNES:
 			var glow := 0.65 + 0.35 * sin(_age * 1.8)
 			for line: Array in [[Vector2(-10, -104), Vector2(-9, -64)], [Vector2(-10, -104), Vector2(-1, -92)], [Vector2(-10, -90), Vector2(-1, -78)],
