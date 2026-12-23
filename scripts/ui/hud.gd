@@ -11,6 +11,8 @@ const MAX_MESSAGES := 6
 
 ## Each is [text, color, seconds left].
 var _messages: Array[Array] = []
+var _health := TrailBar.new()
+var _boss_health := TrailBar.new()
 
 
 func show_message(text: String, color: Color) -> void:
@@ -23,6 +25,10 @@ func _process(delta: float) -> void:
 	for message: Array in _messages:
 		message[2] -= delta
 	_messages = _messages.filter(func(message: Array) -> bool: return message[2] > 0.0)
+	if not get_tree().paused:
+		_health.update(player.health, player.max_health(), delta)
+		if level.boss != null:
+			_boss_health.update(level.boss.health, level.boss.max_health, delta)
 	queue_redraw()
 
 
@@ -32,7 +38,7 @@ func _draw() -> void:
 	_draw_health()
 	_draw_skills()
 	if level.boss != null and level.awake.has(level.boss):
-		_draw_boss_bar(level.boss)
+		_draw_boss_bar()
 	for i: int in _messages.size():
 		var message := _messages[_messages.size() - 1 - i]
 		_text(message[0], Vector2(24, size.y - 72 - i * 24), 17, Color(message[1], minf(1.0, message[2])))
@@ -43,10 +49,7 @@ func _draw() -> void:
 
 
 func _draw_health() -> void:
-	var bar := Rect2(24, size.y - 50, 280, 24)
-	draw_rect(bar, Color(0, 0, 0, 0.7))
-	draw_rect(Rect2(bar.position, Vector2(bar.size.x * player.health / player.max_health(), bar.size.y)), Color(0.72, 0.13, 0.16))
-	draw_rect(bar, Color(0.6, 0.65, 0.7), false, 2.0)
+	var bar := _health.draw(self, Rect2(24, size.y - 50, 280, 24), Color(0.72, 0.13, 0.16), Color(0.6, 0.65, 0.7))
 	_text("%d / %d" % [ceili(player.health), int(player.max_health())], bar.position + Vector2(10, 18), 16)
 
 
@@ -61,12 +64,9 @@ func _draw_skills() -> void:
 		_centered("No skill rune! Press Tab.", size.y - 50, 18, Color(1, 0.5, 0.4))
 
 
-func _draw_boss_bar(boss: Jarl) -> void:
-	var bar := Rect2(size.x / 2.0 - 240, 52, 480, 16)
+func _draw_boss_bar() -> void:
 	_centered(Jarl.TITLE, 42, 20, Color(1.0, 0.75, 0.6))
-	draw_rect(bar, Color(0, 0, 0, 0.75))
-	draw_rect(Rect2(bar.position, Vector2(bar.size.x * maxf(0.0, boss.health) / boss.max_health, bar.size.y)), Color(0.8, 0.18, 0.14))
-	draw_rect(bar, Color(0.75, 0.6, 0.45), false, 2.0)
+	_boss_health.draw(self, Rect2(size.x / 2.0 - 240, 52, 480, 16), Color(0.8, 0.18, 0.14), Color(0.75, 0.6, 0.45))
 
 
 func _centered(text: String, y: float, font_size: int, color: Color = Color.WHITE) -> void:

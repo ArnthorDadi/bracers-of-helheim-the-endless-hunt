@@ -297,6 +297,7 @@ EFFECTS = {
     "draugr_wake": lambda r: growl(r, 74, 0.85),
     "swipe": lambda r: whoosh(r, 0.16, 350, 1700),
     "hurt": lambda r: mixed((0, drum(r, 80, 0.3, 0.6), 1.0), (0.02, growl(r, 150, 0.26, 0.3), 0.6)),
+    "heartbeat": lambda r: mixed((0, drum(r, 58, 0.3, 0.15), 1.0), (0, sweep(210, 120, 0.12, 14) * np.exp(-seconds(0.12) * 26), 0.7), (0.17, drum(r, 50, 0.35, 0.1), 0.75), (0.17, sweep(180, 105, 0.12, 14) * np.exp(-seconds(0.12) * 26), 0.5)),
     "death": lambda r: mixed((0, drum(r, 38, 2.4, 0.3), 1.2), (0.1, choir(r, note(-12), 1.2, 0.1, 1.6), 0.12), (0.1, choir(r, note(-11), 1.2, 0.1, 1.6), 0.12)),
     "explode": lambda r: mixed((0, drum(r, 58, 0.6, 0.8), 0.9), (0, hiss(r, 0.55, 200, 2600, 8), 2.6)),
     "step": lambda r: mixed((0, hiss(r, 0.09, 180, 1300, 48), 1.0), (0.03, hiss(r, 0.06, 1500, 4500, 60), 0.2)),
