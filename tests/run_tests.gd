@@ -347,7 +347,16 @@ func _test_old_save() -> void:
 	SaveFile.read(path, again)
 	_check("an old save has a stash and no gold", [again.gold, again.stash.size(), again.stash[0].count(null)], [0, 1, Inventory.SLOTS])
 	_check("and saved again in the new form", again.slots.map(SaveFile._pack_item), bag.slots.map(SaveFile._pack_item))
+	bag.gold = 1240
+	SaveFile.write(path, bag, 6)
+	var seen := SaveFile.peek(path)
+	_check("a menu can tell of a save without loading it", [seen["depth"], seen["gold"], seen["bracer"], seen["runes"], seen["color"], seen["age"] < 60],
+		[6, 1240, "Old", 2, Gear.COLORS[0], true])
+	_check("how long ago is said in the largest whole unit", [SaveFile.ago(0), SaveFile.ago(59), SaveFile.ago(60), SaveFile.ago(7300), SaveFile.ago(86400), SaveFile.ago(400000)],
+		["just now", "just now", "1 minute ago", "2 hours ago", "1 day ago", "4 days ago"])
+	_check("numbers are grouped in threes", [Title.grouped(0), Title.grouped(999), Title.grouped(1240), Title.grouped(1000000)], ["0", "999", "1,240", "1,000,000"])
 	DirAccess.remove_absolute(path)
+	_check("no save tells nothing", [SaveFile.peek(path), SaveFile.peek_depth(path)], [{}, 0])
 
 
 func _test_audio_files() -> void:

@@ -61,8 +61,33 @@ static func read(path: String, inventory: Inventory) -> Dictionary:
 
 ## Depth of the saved game, or 0 when there is no readable save.
 static func peek_depth(path: String) -> int:
+	return peek(path).get("depth", 0)
+
+
+## What a menu tells of the saved game without loading it: "depth", "gold", "runes" on the bracer,
+## its "bracer" title and "color", and "age" in seconds since it was written. Empty with no readable save.
+static func peek(path: String) -> Dictionary:
 	var data := _parse(path)
-	return 0 if data.is_empty() else maxi(1, int(data["depth"]))
+	if data.is_empty():
+		return {}
+	var bracer := _unpack_bracer(data["bracer"])
+	return {
+		"depth": maxi(1, int(data["depth"])),
+		"gold": int(data["gold"]),
+		"bracer": "" if bracer == null else bracer.title,
+		"color": Color.WHITE if bracer == null else bracer.color(),
+		"runes": 0 if bracer == null else bracer.sockets.filter(func(rune: Rune) -> bool: return rune != null).size(),
+		"age": maxi(0, int(Time.get_unix_time_from_system()) - int(FileAccess.get_modified_time(path))),
+	}
+
+
+## "just now", "3 hours ago", "2 days ago".
+static func ago(seconds: int) -> String:
+	for unit: Array in [[86400, "day"], [3600, "hour"], [60, "minute"]]:
+		var count: int = seconds / (unit[0] as int)
+		if count > 0:
+			return "%d %s%s ago" % [count, unit[1], "" if count == 1 else "s"]
+	return "just now"
 
 
 ## Empty when the file is missing or damaged.

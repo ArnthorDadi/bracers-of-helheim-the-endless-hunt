@@ -4,6 +4,7 @@ extends VBoxContainer
 
 const IDLE := Color(0.7, 0.8, 0.88)
 const LIT := Color(1.0, 0.76, 0.4)
+const NOTE := Color(0.62, 0.72, 0.8)
 ## Rows fade in one after another, and buttons also glide in from the right. They can be used from the start.
 const ROW_DELAY := 0.045
 const ROW_TIME := 0.22
@@ -67,6 +68,22 @@ func add_heading(text: String, font_size: int = 30) -> Label:
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_constant_override("outline_size", 6)
 	label.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.05, 0.9))
+	add_child(label)
+	label.modulate.a = 0.0
+	return label
+
+
+## Small words under the row before it, set in as far as that row's text.
+func add_note(text: String, color: Color = NOTE) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", 15)
+	label.add_theme_color_override("font_color", color)
+	label.add_theme_constant_override("outline_size", 5)
+	label.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.05, 0.9))
+	var inset := StyleBoxEmpty.new()
+	inset.content_margin_left = MARGIN + STEP
+	label.add_theme_stylebox_override("normal", inset)
 	add_child(label)
 	label.modulate.a = 0.0
 	return label
