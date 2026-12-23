@@ -14,7 +14,6 @@ var bracer: Bracer:
 		bracer = value
 		queue_redraw()
 
-
 ## Attack power with this one on, compared with now. In percent.
 var change := 0:
 	set(value):

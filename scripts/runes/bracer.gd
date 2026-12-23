@@ -111,10 +111,3 @@ func power() -> float:
 	for spec: SkillSpec in resolve():
 		sum += spec.power()
 	return sum
-
-
-func describe() -> String:
-	var lines: PackedStringArray = [title, "%d sockets, %d links" % [socket_count, links.size()]]
-	for mod: StatMod in mods:
-		lines.append(mod.describe())
-	return "\n".join(lines)

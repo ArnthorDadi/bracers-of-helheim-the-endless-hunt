@@ -186,14 +186,14 @@ func _refresh() -> void:
 	_bonuses.text = "\n".join(bonuses)
 	for tile: RuneTile in _socket_tiles:
 		tile.closed = tile.index >= bracer.socket_count
-		_put(tile, bracer.sockets[tile.index])
+		_put(tile, null if tile.closed else bracer.sockets[tile.index])
 		tile.idle = tile.rune != null and not tile.rune.is_skill() and BuildText.problem(tile.index, bracer) != ""
 	for tile: RuneTile in _satchel_tiles:
 		_put(tile, inventory.satchel[tile.index])
+	var power := bracer.power()
 	for tile: BracerTile in _stash_tiles:
 		tile.bracer = inventory.stash[tile.slot]
 		if tile.bracer != null:
-			var power := bracer.power()
 			tile.change = 0 if power <= 0.0 else roundi(100.0 * (inventory.preview(tile.slot).power() / power - 1.0))
 	_thread_button.text = "Reroll links (Norn's Threads: %d)" % inventory.threads
 	_thread_button.disabled = inventory.threads <= 0
@@ -203,7 +203,7 @@ func _refresh() -> void:
 		view.visible = bracer.links.has(view.link)
 		view.bracer = bracer
 	_captions.queue_redraw()
-	_power.show_power(roundi(bracer.power()))
+	_power.show_power(roundi(power))
 	_update_card()
 	_show_new_bracer(bracer)
 	_show_new_links(bracer)
@@ -272,6 +272,8 @@ func _stop_effects() -> void:
 ## What is under each socket and each rune in the satchel, readable without hovering.
 func _draw_captions() -> void:
 	var bracer := player.inventory.bracer
+	if bracer.resolve().is_empty():
+		TitleCard.draw_text(_captions, "No skill rune in the bracer. You can't attack.", Vector2(75, 98), 17, BracerTile.WORSE, 4)
 	for tile: RuneTile in _socket_tiles:
 		if tile.rune == null:
 			continue

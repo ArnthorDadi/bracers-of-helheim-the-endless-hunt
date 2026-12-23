@@ -10,23 +10,26 @@ const RARITIES: Array[String] = ["Normal", "Magic", "Rare", "Mythic"]
 const NEEDS := {&"projectile": "a skill that throws", &"area": "a skill that hits an area"}
 
 
-static func rune(rune_: Rune, socket: int, bracer: Bracer) -> String:
+static func rune(p_rune: Rune, socket: int, p_bracer: Bracer) -> String:
 	var lines: PackedStringArray = [
-		quiet("%s, level %d" % ["Skill" if rune_.is_skill() else "Support for linked skills", rune_.level]),
-		rune_.description, ""]
-	if rune_.is_skill():
-		lines.append_array(_skill(rune_, socket, bracer))
+		quiet("%s, level %d" % ["Skill" if p_rune.is_skill() else "Support for linked skills", p_rune.level]),
+		p_rune.description, ""]
+	if p_rune.is_skill():
+		lines.append_array(_skill(p_rune, socket, p_bracer))
 	else:
-		lines.append_array(_support(rune_, socket, bracer))
-	lines.append(quiet("\nClick to take it out" if socket >= 0 else "\nClick or drag to put it in"))
+		lines.append_array(_support(p_rune, socket, p_bracer))
+	var hint := "Click to take it out"
+	if socket < 0:
+		hint = "Click or drag to put it in" if p_bracer.first_empty() >= 0 else "Drag onto a socket to swap it in"
+	lines.append(quiet("\n" + hint))
 	return "\n".join(lines)
 
 
-static func link(link_: Vector2i, bracer: Bracer) -> String:
+static func link(p_link: Vector2i, p_bracer: Bracer) -> String:
 	var lines: PackedStringArray = []
-	for flow: Array in bracer.flows():
-		if flow[0] == link_:
-			lines.append("%s helps %s" % [_name(bracer.sockets[flow[1]]), _name(bracer.sockets[flow[2]])])
+	for flow: Array in p_bracer.flows():
+		if flow[0] == p_link:
+			lines.append("%s helps %s" % [_name(p_bracer.sockets[flow[1]]), _name(p_bracer.sockets[flow[2]])])
 	if lines.is_empty():
 		lines.append("Does nothing now.")
 		lines.append(quiet("A link lets support runes help skill runes. They also reach through other linked sockets."))
@@ -71,11 +74,13 @@ static func change(label: String, before: Variant, after: Variant) -> String:
 
 
 ## Why a support in the bracer helps nothing, or "" when it does help.
-static func problem(socket: int, bracer_: Bracer) -> String:
-	if bracer_.flows().any(func(flow: Array) -> bool: return flow[1] == socket):
+static func problem(socket: int, p_bracer: Bracer) -> String:
+	if p_bracer.flows().any(func(flow: Array) -> bool: return flow[1] == socket):
 		return ""
-	var linked_skill := bracer_.group_of(socket).any(func(other: int) -> bool: return bracer_.sockets[other] != null and bracer_.sockets[other].is_skill())
-	return "Wrong skill" if linked_skill else "Not linked"
+	var group := p_bracer.group_of(socket)
+	if group.size() == 1:
+		return "Not linked"
+	return "Wrong skill" if group.any(func(other: int) -> bool: return p_bracer.sockets[other] != null and p_bracer.sockets[other].is_skill()) else "No skill"
 
 
 static func quiet(text: String) -> String:
@@ -86,11 +91,11 @@ static func colored(text: String, color: String) -> String:
 	return "[color=#%s]%s[/color]" % [color, text]
 
 
-static func _skill(rune_: Rune, socket: int, bracer_: Bracer) -> PackedStringArray:
-	var spec := bracer_.spec_at(socket) if socket >= 0 else SkillSpec.build(rune_, [], bracer_.mods)
+static func _skill(p_rune: Rune, socket: int, p_bracer: Bracer) -> PackedStringArray:
+	var spec := p_bracer.spec_at(socket) if socket >= 0 else SkillSpec.build(p_rune, [], p_bracer.mods)
 	var lines: PackedStringArray = []
 	if socket >= 0:
-		lines.append("Key: %s" % KEYS[bracer_.skill_number(socket)])
+		lines.append("Key: %s" % KEYS[p_bracer.skill_number(socket)])
 	else:
 		lines.append("In this bracer, without supports:")
 	lines.append("%d damage, %.1f times a second" % [roundi(spec.hit_damage()), 1.0 / spec.cooldown])
@@ -105,25 +110,25 @@ static func _skill(rune_: Rune, socket: int, bracer_: Bracer) -> PackedStringArr
 	return lines
 
 
-static func _support(rune_: Rune, socket: int, bracer_: Bracer) -> PackedStringArray:
+static func _support(p_rune: Rune, socket: int, p_bracer: Bracer) -> PackedStringArray:
 	var lines: PackedStringArray = []
-	for i: int in bracer_.socket_count:
-		if bracer_.sockets[i] == null or not bracer_.sockets[i].is_skill() or not rune_.supports(bracer_.sockets[i]):
+	for i: int in p_bracer.socket_count:
+		if p_bracer.sockets[i] == null or not p_bracer.sockets[i].is_skill() or not p_rune.supports(p_bracer.sockets[i]):
 			continue
-		var spec := bracer_.spec_at(i)
-		var helps := spec.supports.has(rune_)
+		var spec := p_bracer.spec_at(i)
+		var helps := spec.supports.has(p_rune)
 		if socket >= 0 and not helps:
 			continue
 		var supports := spec.supports.duplicate()
-		supports.erase(rune_)
-		var without := SkillSpec.build(spec.rune, supports, bracer_.mods)
-		supports.append(rune_)
-		var with := SkillSpec.build(spec.rune, supports, bracer_.mods)
+		supports.erase(p_rune)
+		var without := SkillSpec.build(spec.rune, supports, p_bracer.mods)
+		supports.append(p_rune)
+		var with := SkillSpec.build(spec.rune, supports, p_bracer.mods)
 		lines.append(("Helps %s:" if helps else "If linked to %s:") % _name(spec.rune))
 		lines.append_array(changes(without, with))
 	if not lines.is_empty():
 		return lines
-	var need: String = NEEDS.get(rune_.needs_tag, "a skill")
+	var need: String = NEEDS.get(p_rune.needs_tag, "a skill")
 	return [colored("Does nothing here. It needs a link to %s." % need if socket >= 0 else "You have no skill in the bracer that it can help. It needs %s." % need, WORSE)]
 
 
@@ -131,5 +136,5 @@ static func _hits_area(spec: SkillSpec) -> bool:
 	return spec.rune.shape != Rune.Shape.PROJECTILE
 
 
-static func _name(rune_: Rune) -> String:
-	return colored(rune_.title, rune_.color.to_html(false))
+static func _name(p_rune: Rune) -> String:
+	return colored(p_rune.title, p_rune.color.to_html(false))

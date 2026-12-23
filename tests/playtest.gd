@@ -1158,7 +1158,7 @@ func _fingerprint() -> String:
 		if bracer == null:
 			parts.append("-")
 			continue
-		parts.append("%s %d %s" % [bracer.describe(), bracer.rarity, bracer.links])
+		parts.append("%s %d %s" % [bracer.title + ", ".join(bracer.mods.map(func(mod: StatMod) -> String: return mod.describe())), bracer.rarity, bracer.links])
 		for mod: StatMod in bracer.mods:
 			parts.append("%s %d %s %s" % [mod.stat, mod.kind, var_to_str(mod.value), mod.tag])
 		for rune: Rune in bracer.sockets:
