@@ -11,6 +11,8 @@ const WAKE_RANGE := 430.0
 const WAKE_CHECK := 0.2
 const FIELD_LIMIT := 26
 const EXPLODE_RANGE := 120.0
+## Seconds between two drops from the same pile.
+const LOOT_GAP := 0.07
 ## Kills in one frame that count as a big moment.
 const MASS_KILL := 4
 
@@ -143,11 +145,13 @@ func add_effect(effect: Node2D) -> void:
 
 func drop_loot(source: Loot.Source, at: Vector2) -> void:
 	var find := player.inventory.stat(&"find", 1.0) - 1.0
+	var wait := 0.0
 	for loot: Loot in Loot.roll(source, depth, find, player.inventory.owned_runes(), rng):
 		var landing := map.constrain(at + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(30.0, 110.0), 20.0)
 		if not map.has_line(at, landing):
 			landing = at
-		add_effect(Drop.create(self, loot, at, landing))
+		add_effect(Drop.create(self, loot, at, landing, wait))
+		wait += LOOT_GAP
 
 
 func on_enemy_died(enemy: Draugr) -> void:

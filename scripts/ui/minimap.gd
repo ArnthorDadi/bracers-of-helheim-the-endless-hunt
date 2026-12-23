@@ -48,7 +48,7 @@ func _draw() -> void:
 	for node: Node in level.actors.get_children():
 		if node is Chest and not (node as Chest).opened and is_seen((node as Chest).ground):
 			_mark(center, (node as Chest).ground, Color(1.0, 0.8, 0.3))
-		elif node is Drop and (node as Drop).loot.is_special():
+		elif node is Drop and (node as Drop).visible and (node as Drop).loot.is_special():
 			_mark(center, (node as Drop).ground, (node as Drop).loot.color())
 	if level.boss != null and is_seen(level.boss.ground):
 		_mark(center, level.boss.ground, Color(1.0, 0.25, 0.2), 4.5)

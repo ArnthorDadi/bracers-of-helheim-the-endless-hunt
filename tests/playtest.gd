@@ -46,6 +46,7 @@ func _run() -> void:
 		await _check_hit_stops()
 		await _check_hit_reactions()
 		await _check_skill_looks()
+		await _check_loot_reveal()
 	if _part == "save":
 		await _check_save()
 	if _part == "title":
@@ -422,6 +423,40 @@ func _check_skill_looks() -> void:
 	for i: int in 30:
 		hammer._process(0.0005)
 	_expect("the trail keeps its length during a freeze", length > 60.0 and hammer.position.distance_to(hammer._trail[0]) > length - 12.0)
+	await _close()
+
+
+## A chest rattles first, then its loot comes out piece by piece and can all be taken.
+func _check_loot_reveal() -> void:
+	await _open()
+	_main.start_map(1, 11)
+	var level := _main.level
+	var player := _main.player
+	var drops := func(shown: bool) -> int: return level.actors.get_children().filter(func(node: Node) -> bool: return node is Drop and (node.visible or not shown)).size()
+	level.actors.get_children().filter(func(node: Node) -> bool: return node is Chest).map(func(node: Node) -> void: node.free())
+	var chest := Chest.create(level, player.ground)
+	level.add_effect(chest)
+	for i: int in 5:
+		await process_frame
+	_expect("a touched chest rattles first", chest.opened and drops.call(false) == 0)
+	for i: int in 24:
+		await process_frame
+	_expect("loot comes out piece by piece", drops.call(false) == 4 and drops.call(true) < 4)
+	var bag := player.inventory
+	var owned := func() -> Array: return [bag.threads, bag.embers, Inventory.STASH_SLOTS - bag.stash.count(null)]
+	var expected: Array = owned.call()
+	for node: Node in level.actors.get_children():
+		if node is Drop:
+			var slot := [Loot.Kind.THREAD, Loot.Kind.EMBER, Loot.Kind.BRACER].find((node as Drop).loot.kind)
+			if slot >= 0:
+				expected[slot] += 1
+	player.health = 1.0
+	for i: int in 90:
+		await process_frame
+	_expect("all of it ends up with the player", drops.call(false) == 0 and owned.call() == expected)
+	Drop._streak_ends = 0
+	var first := Drop._streak_pitch()
+	_expect("quick pickups climb in pitch", first == 1.0 and Drop._streak_pitch() > first)
 	await _close()
 
 

@@ -24,9 +24,10 @@ const EFFECTS := {
 	&"death": [-2.0, 0.0, 0.5],
 	&"explode": [-8.0, 0.15, 0.07],
 	&"step": [-25.0, 0.2, 0.1],
+	&"rattle": [-9.0, 0.05, 0.2],
 	&"chest": [-6.0, 0.0, 0.1],
 	&"drop_rare": [-7.0, 0.03, 0.25],
-	&"pickup": [-15.0, 0.08, 0.06],
+	&"pickup": [-15.0, 0.01, 0.06],
 	&"pickup_rare": [-7.0, 0.0, 0.2],
 	&"heal": [-12.0, 0.05, 0.1],
 	&"portal": [-5.0, 0.0, 0.5],
@@ -59,8 +60,8 @@ var _music: AudioStreamPlayer
 var _rng := RandomNumberGenerator.new()
 
 
-static func play(id: StringName, quieter: float = 0.0) -> void:
-	_instance()._play(id, quieter)
+static func play(id: StringName, quieter: float = 0.0, pitch: float = 1.0) -> void:
+	_instance()._play(id, quieter, pitch)
 
 
 ## An effect somewhere in the level. Quieter further from the listener.
@@ -119,7 +120,7 @@ func _exit_tree() -> void:
 	_streams.clear()
 
 
-func _play(id: StringName, quieter: float) -> void:
+func _play(id: StringName, quieter: float, pitch: float) -> void:
 	if not is_inside_tree():
 		return
 	var effect: Array = EFFECTS[id]
@@ -131,7 +132,7 @@ func _play(id: StringName, quieter: float) -> void:
 	_next = (_next + 1) % PLAYERS
 	player.stream = _streams[id]
 	player.volume_db = effect[0] - quieter
-	player.pitch_scale = 1.0 + _rng.randf_range(-effect[1], effect[1])
+	player.pitch_scale = pitch * (1.0 + _rng.randf_range(-effect[1], effect[1]))
 	player.play()
 
 

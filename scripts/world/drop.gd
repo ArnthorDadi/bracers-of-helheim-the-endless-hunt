@@ -1,10 +1,20 @@
 class_name Drop
 extends Node2D
-## Loot on the ground. It pops out, lands, and flies to a nearby player.
+## Loot on the ground. It pops out, bounces, and flies to a nearby player.
 
 const POP_TIME := 0.45
 const PULL_RANGE := 120.0
-const PULL_SPEED := 620.0
+const BOUNCE_TIME := 0.2
+## It starts slowly and speeds up, as if pulled in.
+const PULL_START := 160.0
+const PULL_GAIN := 2600.0
+const PULL_MAX := 950.0
+## Pickups in quick succession climb this scale, in semitones.
+const SCALE: Array[int] = [0, 2, 4, 7, 9, 12]
+const STREAK_TIME := 0.7
+
+static var _streak := 0
+static var _streak_ends := 0
 
 var loot: Loot
 var ground: Vector2
@@ -13,9 +23,11 @@ var _from: Vector2
 var _landing: Vector2
 var _age := 0.0
 var _retry_left := 0.0
+var _pull := PULL_START
 
 
-static func create(level: Level, p_loot: Loot, from: Vector2, landing: Vector2) -> Drop:
+## `wait` holds it back, so a pile comes out one by one.
+static func create(level: Level, p_loot: Loot, from: Vector2, landing: Vector2, wait: float = 0.0) -> Drop:
 	var drop := Drop.new()
 	drop._level = level
 	drop.loot = p_loot
@@ -24,6 +36,8 @@ static func create(level: Level, p_loot: Loot, from: Vector2, landing: Vector2) 
 	drop.ground = from
 	drop.position = Iso.to_screen(from)
 	drop.material = Iso.glow()
+	drop._age = -wait
+	drop.visible = wait <= 0.0
 	return drop
 
 
@@ -32,15 +46,21 @@ func _process(delta: float) -> void:
 		_level.sound(&"drop_rare", _landing)
 	_age += delta
 	_retry_left -= delta
+	if _age < 0.0:
+		return
+	visible = true
 	if _age < POP_TIME:
 		ground = _from.lerp(_landing, _age / POP_TIME)
 	elif _wanted():
 		var player := _level.player
 		var distance := ground.distance_to(player.ground)
 		if distance < PULL_RANGE:
-			ground = ground.move_toward(player.ground, PULL_SPEED * delta)
+			_pull = minf(PULL_MAX, _pull + PULL_GAIN * delta)
+			ground = ground.move_toward(player.ground, _pull * delta)
 			if distance < 22.0:
 				_take()
+		else:
+			_pull = PULL_START
 	position = Iso.to_screen(ground)
 	queue_redraw()
 
@@ -48,7 +68,8 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var color := loot.color()
 	var progress := minf(1.0, _age / POP_TIME)
-	var lift := Vector2(0, -10.0 - sin(progress * PI) * 70.0)
+	var bounce := clampf((_age - POP_TIME) / BOUNCE_TIME, 0.0, 1.0)
+	var lift := Vector2(0, -10.0 - sin(progress * PI) * 70.0 - sin(bounce * PI) * 14.0)
 	if loot.is_special() and progress >= 1.0:
 		var pulse := 0.75 + sin(_age * 4.0) * 0.25
 		draw_rect(Rect2(-9, -230, 18, 230), Color(color, 0.12 * pulse))
@@ -91,18 +112,35 @@ func _take() -> void:
 	if loot.kind == Loot.Kind.BLOOD:
 		_level.player.heal(Loot.HEAL)
 		Sound.play(&"heal")
+		_show_taken()
 		queue_free()
 		return
 	var text := _level.player.inventory.pick_up(loot)
 	if text == "":
 		_level.message.emit("Stash full. Salvage a bracer (Tab)", Color(1.0, 0.5, 0.4))
 		_retry_left = 4.0
+		_pull = PULL_START
 		return
 	_level.message.emit(text, loot.color())
-	Sound.play(&"pickup_rare" if loot.is_special() else &"pickup")
+	_show_taken()
 	if loot.is_special():
+		Sound.play(&"pickup_rare")
 		_level.add_effect(Burst.create(_level.player.ground, 60.0, loot.color()))
+	else:
+		Sound.play(&"pickup", 0.0, _streak_pitch())
 	queue_free()
+
+
+func _show_taken() -> void:
+	_level.player.bump()
+	_level.add_effect(Sparks.create(_level.player.position, Vector2(0, -40), Vector2.ZERO, loot.color(), 0.6))
+
+
+static func _streak_pitch() -> float:
+	var now := Time.get_ticks_msec()
+	_streak = _streak + 1 if now < _streak_ends else 0
+	_streak_ends = now + int(STREAK_TIME * 1000.0)
+	return pow(2.0, SCALE[mini(_streak, SCALE.size() - 1)] / 12.0)
 
 
 func _draw_label(at: Vector2, color: Color) -> void:
