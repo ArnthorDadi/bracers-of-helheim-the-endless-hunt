@@ -69,6 +69,7 @@ func _strike() -> void:
 	_timer = 0.5
 	level.add_effect(Burst.create(_strike_at, _strike_radius(), Color(1.0, 0.45, 0.25)))
 	level.player.camera.shake(9.0)
+	level.sound(&"boss_slam", _strike_at)
 	if level.player.ground.distance_to(_strike_at) <= _strike_radius():
 		level.player.take_damage(damage)
 
@@ -78,6 +79,7 @@ func _strike_radius() -> float:
 
 
 func _summon() -> void:
+	level.sound(&"boss_roar", ground)
 	level.message.emit("Hrodvar calls the dead!", Color(1.0, 0.45, 0.35))
 	for i: int in 5:
 		var at := ground + Vector2.from_angle(TAU * i / 5.0) * 150.0

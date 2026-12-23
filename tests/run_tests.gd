@@ -15,6 +15,7 @@ func _initialize() -> void:
 	_test_bracer_rolls()
 	_test_loot()
 	_test_inventory()
+	_test_audio_files()
 	print("%d passed, %d failed" % [_passed, _failed])
 	quit(1 if _failed > 0 else 0)
 
@@ -202,3 +203,14 @@ func _test_inventory() -> void:
 	var bad := StatMod.make(&"max_health", StatMod.Kind.FLAT, -40.0)
 	small.mods = [bad]
 	_check("mythic drawback lowers health", bag.stat(&"max_health", 100.0), 60.0)
+
+
+func _test_audio_files() -> void:
+	var missing: Array[StringName] = []
+	for id: StringName in Sound.EFFECTS:
+		if not ResourceLoader.exists("res://assets/audio/sfx/%s.ogg" % id):
+			missing.append(id)
+	for id: StringName in Sound.MUSIC:
+		if not ResourceLoader.exists("res://assets/audio/music/%s.ogg" % id):
+			missing.append(id)
+	_check("every sound has a file", missing.size(), 0)

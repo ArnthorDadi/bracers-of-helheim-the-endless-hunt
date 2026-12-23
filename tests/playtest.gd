@@ -84,9 +84,23 @@ func _one_map(runes: Array) -> void:
 	elif _part != "start":
 		# The starting runes alone may fail: picked up loot is meant to be worn.
 		_expect("map finished", _main.level.depth == 2)
+	_check_fight_sounds()
 	print("%s: %.0fs, %d health, %d kills, boss %s" % [_part, time, int(_main.player.health), _main.level.kills,
 		"%d%%" % roundi(100.0 * _main.level.boss.health / _main.level.boss.max_health) if _main.level.boss != null else "dead"])
 	await _close()
+
+
+## A finished map must have made these sounds.
+func _check_fight_sounds() -> void:
+	var expected: Array[StringName] = [&"hit", &"draugr_die", &"draugr_wake", &"step", &"pickup"]
+	if _part == "still":
+		expected = [&"throw", &"hit", &"swipe", &"hurt", &"death"]
+	elif _part != "start":
+		expected.append_array([&"boss_roar", &"boss_slam", &"portal", &"portal_enter", &"drop_rare", &"pickup_rare", &"chest"])
+		expected.append({"hammer_storm": &"throw", "wide_slam": &"slam", "frost_nova": &"frost"}[_part])
+	var silent := expected.filter(func(id: StringName) -> bool: return not Sound.play_counts.has(id))
+	_expect("sounds were heard, missing: %s" % [silent], silent.is_empty())
+	_expect("boss music gives way to the dungeon again", Sound.music_playing == &"dungeon")
 
 
 func _climb(map_seed: int) -> void:
@@ -281,6 +295,7 @@ func _check_title() -> void:
 	DirAccess.remove_absolute(path)
 	DirAccess.remove_absolute(Settings.path)
 	await _open_title(path)
+	_expect("title music plays", Sound.music_playing == &"title" and Sound._node._music != null and Sound._node._music.playing)
 	_expect("no Continue without a save", not _has_button("Continue"))
 	for i: int in 240:
 		await process_frame
@@ -304,6 +319,7 @@ func _check_title() -> void:
 	_main = await _wait_for_main()
 	_expect("New game starts with the keyboard", _main != null and _main.level.depth == 1)
 	var number := DamageNumber.create(Vector2.ZERO, 5.0, Color.WHITE)
+	_expect("dungeon music takes over", Sound.music_playing == &"dungeon")
 	_expect("hidden damage numbers stay hidden", not number.visible)
 	number.free()
 	_main.start_map(3)
@@ -318,6 +334,8 @@ func _check_title() -> void:
 	for slider: Node in root.find_children("*", "HSlider", true, false):
 		if (slider as HSlider).is_visible_in_tree():
 			(slider as HSlider).value = 1.0
+	_expect("volume sliders reach the mixer", Sound.play_counts.has(&"ui_press")
+		and is_equal_approx(AudioServer.get_bus_volume_db(AudioServer.get_bus_index(&"Music")), Sound.BOOST))
 	_expect("dungeon light changes at once", _main._darkness.color != before)
 	await _press(&"ui_cancel")
 	_expect("Esc leaves settings first", paused and _has_button("Back to the hunt"))
@@ -329,6 +347,7 @@ func _check_title() -> void:
 	await _press(&"ui_cancel")
 	await _choose("Save and leave")
 	await process_frame
+	_expect("title music returns", Sound.music_playing == &"title")
 	_expect("leaving shows the title, unpaused", not paused and _has_button("Continue  (depth 3)"))
 
 	await _choose("New game")
@@ -451,6 +470,7 @@ func _check_screen() -> void:
 	await _click(screen._stash_tiles[1])
 	await _click(screen._ember_button)
 	_expect("ember rerolls bonuses", bag.embers == 0)
+	_expect("menu sounds play", [&"open", &"socket", &"equip", &"salvage", &"reroll"].all(func(id: StringName) -> bool: return Sound.play_counts.has(id)))
 	await _screenshot("screen_rare")
 	_main.toggle_bracer()
 	_main.player.take_damage(1000.0)

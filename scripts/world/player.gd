@@ -8,6 +8,8 @@ const SPEED := 235.0
 const RADIUS := 16.0
 const BASE_HEALTH := 100.0
 const HIT_GRACE := 0.25
+const STEP_TIME := 0.29
+const CAST_SOUNDS := {Rune.Shape.PROJECTILE: &"throw", Rune.Shape.SLAM: &"slam", Rune.Shape.NOVA: &"frost"}
 const SKILL_ACTIONS: Array[StringName] = [&"skill_1", &"skill_2", &"skill_3", &"skill_4"]
 
 @export var level: Level
@@ -25,6 +27,7 @@ var use_mouse := true
 var _facing := Vector2.RIGHT
 var _face_aim_left := 0.0
 var _grace_left := 0.0
+var _step_left := 0.0
 
 @onready var _body: VikingBody = $Body
 @onready var camera: ShakeCamera = $Camera
@@ -51,6 +54,10 @@ func _process(delta: float) -> void:
 			_cast(i)
 	if move != Vector2.ZERO and _face_aim_left <= 0.0:
 		_facing = move
+	_step_left -= delta
+	if move != Vector2.ZERO and _step_left <= 0.0:
+		_step_left = STEP_TIME
+		Sound.play(&"step")
 	position = Iso.to_screen(ground)
 	_body.animate(delta, move != Vector2.ZERO, _facing)
 
@@ -97,7 +104,9 @@ func take_damage(amount: float) -> void:
 	camera.shake(5.0)
 	_body.modulate = Color(3.0, 0.6, 0.6)
 	create_tween().tween_property(_body, "modulate", Color.WHITE, 0.2)
-	if is_dead():
+	if not is_dead():
+		Sound.play(&"hurt")
+	else:
 		_body.rotation = PI / 2.0
 		died.emit()
 
@@ -109,6 +118,7 @@ func _cast(index: int) -> void:
 	_facing = direction
 	_face_aim_left = 0.25
 	_body.swing()
+	Sound.play(CAST_SOUNDS[spec.rune.shape])
 	match spec.rune.shape:
 		Rune.Shape.PROJECTILE:
 			for i: int in spec.projectiles:

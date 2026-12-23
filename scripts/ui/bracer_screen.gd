@@ -36,6 +36,7 @@ func _draw() -> void:
 func move_rune(from: RuneTile, to: RuneTile) -> void:
 	if from != to and from.rune != null:
 		player.inventory.swap_runes(from.in_bracer, from.index, to.in_bracer, to.index)
+		Sound.play(&"socket")
 
 
 func quick_move(tile: RuneTile) -> void:
@@ -83,12 +84,16 @@ func _build() -> void:
 		tile.slot = i
 		tile.size = Vector2(64, 52)
 		tile.position = Vector2(790 + (i % 6) * 69, 432 + (i / 6) * 60)
-		tile.equip_requested.connect(player.inventory.equip)
-		tile.salvage_requested.connect(player.inventory.salvage)
+		tile.equip_requested.connect(_then_sound(player.inventory.equip, &"equip"))
+		tile.salvage_requested.connect(_then_sound(player.inventory.salvage, &"salvage"))
 		add_child(tile)
 		_stash_tiles.append(tile)
-	_add_button(_thread_button, Vector2(790, 566), player.inventory.reforge_links)
-	_add_button(_ember_button, Vector2(790, 608), func() -> void: player.inventory.reforge_mods(player.level.depth))
+	_add_button(_thread_button, Vector2(790, 566), func() -> void:
+		player.inventory.reforge_links()
+		Sound.play(&"reroll"))
+	_add_button(_ember_button, Vector2(790, 608), func() -> void:
+		player.inventory.reforge_mods(player.level.depth)
+		Sound.play(&"reroll"))
 
 	_summary.bbcode_enabled = true
 	_summary.position = Vector2(75, 525)
@@ -99,6 +104,12 @@ func _build() -> void:
 	var hint := Label.new()
 	hint.text = "Tab: back to the fight"
 	_add_label(hint, Vector2(75, 685), 16)
+
+
+func _then_sound(action: Callable, id: StringName) -> Callable:
+	return func(slot: int) -> void:
+		action.call(slot)
+		Sound.play(id)
 
 
 func _add_button(button: Button, at: Vector2, action: Callable) -> void:

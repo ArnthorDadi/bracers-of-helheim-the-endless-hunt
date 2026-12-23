@@ -28,6 +28,8 @@ static func create(level: Level, p_loot: Loot, from: Vector2, landing: Vector2) 
 
 
 func _process(delta: float) -> void:
+	if loot.is_special() and _age < POP_TIME and _age + delta >= POP_TIME:
+		_level.sound(&"drop_rare", _landing)
 	_age += delta
 	_retry_left -= delta
 	if _age < POP_TIME:
@@ -88,6 +90,7 @@ func _wanted() -> bool:
 func _take() -> void:
 	if loot.kind == Loot.Kind.BLOOD:
 		_level.player.heal(Loot.HEAL)
+		Sound.play(&"heal")
 		queue_free()
 		return
 	var text := _level.player.inventory.pick_up(loot)
@@ -96,6 +99,7 @@ func _take() -> void:
 		_retry_left = 4.0
 		return
 	_level.message.emit(text, loot.color())
+	Sound.play(&"pickup_rare" if loot.is_special() else &"pickup")
 	if loot.is_special():
 		_level.add_effect(Burst.create(_level.player.ground, 60.0, loot.color()))
 	queue_free()

@@ -6,6 +6,11 @@ const IDLE := Color(0.7, 0.8, 0.88)
 const LIT := Color(1.0, 0.76, 0.4)
 
 
+var row_height := 46.0
+## True while focus moves by itself, which should make no sound.
+var _quiet := false
+
+
 func _init() -> void:
 	add_theme_constant_override("separation", 6)
 
@@ -24,7 +29,8 @@ func add_item(text: String, action: Callable = Callable()) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.custom_minimum_size = Vector2(330, 46)
+	button.custom_minimum_size = Vector2(330, row_height)
+	button.pressed.connect(func() -> void: Sound.play(&"ui_press"))
 	if action.is_valid():
 		button.pressed.connect(action)
 	_style(button)
@@ -46,7 +52,7 @@ func add_switch(text: String, on: bool, action: Callable) -> Button:
 
 func add_slider(text: String, value: float, action: Callable) -> HSlider:
 	var row := HBoxContainer.new()
-	row.custom_minimum_size = Vector2(430, 46)
+	row.custom_minimum_size = Vector2(430, row_height)
 	var label := Label.new()
 	label.text = text
 	label.custom_minimum_size = Vector2(190, 0)
@@ -65,6 +71,7 @@ func add_slider(text: String, value: float, action: Callable) -> HSlider:
 	slider.focus_entered.connect(func() -> void: label.add_theme_color_override("font_color", LIT))
 	slider.focus_exited.connect(func() -> void: label.add_theme_color_override("font_color", IDLE))
 	slider.mouse_entered.connect(slider.grab_focus)
+	slider.focus_entered.connect(_tick)
 	slider.value_changed.connect(action)
 	for part: Control in [inset, label, slider]:
 		row.add_child(part)
@@ -76,8 +83,15 @@ func add_slider(text: String, value: float, action: Callable) -> HSlider:
 func focus_first() -> void:
 	for control: Node in find_children("*", "Control", true, false):
 		if (control is Button and not (control as Button).disabled) or control is HSlider:
+			_quiet = true
 			(control as Control).grab_focus()
+			_quiet = false
 			return
+
+
+func _tick() -> void:
+	if not _quiet:
+		Sound.play(&"ui_move")
 
 
 func _style(button: Button) -> void:
@@ -99,3 +113,4 @@ func _style(button: Button) -> void:
 	button.add_theme_stylebox_override("focus", lit)
 	# One highlight for mouse and keys.
 	button.mouse_entered.connect(button.grab_focus)
+	button.focus_entered.connect(_tick)

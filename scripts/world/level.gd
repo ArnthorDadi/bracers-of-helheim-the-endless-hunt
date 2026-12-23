@@ -100,6 +100,11 @@ func wake(enemy: Draugr) -> void:
 	if not awake.has(enemy):
 		awake.append(enemy)
 		enemy.wake()
+		if enemy == boss:
+			sound(&"boss_roar", enemy.ground)
+			Sound.play_music(&"boss")
+		else:
+			sound(&"draugr_wake", enemy.ground)
 
 
 ## Enemies a circle touches, unless a wall is in between.
@@ -122,6 +127,10 @@ func nearest_enemy(at: Vector2, radius: float, skip: Array[Draugr] = []) -> Drau
 	return best
 
 
+func sound(id: StringName, at: Vector2) -> void:
+	Sound.play_at(id, at, player.ground)
+
+
 func add_effect(effect: Node2D) -> void:
 	actors.add_child(effect)
 
@@ -139,6 +148,7 @@ func on_enemy_died(enemy: Draugr) -> void:
 	enemies.erase(enemy)
 	awake.erase(enemy)
 	kills += 1
+	sound(&"draugr_die", enemy.ground)
 	player.heal(player.inventory.stat(&"life_on_kill", 0.0))
 	drop_loot(enemy.loot_source, enemy.ground)
 	var explode := player.inventory.stat(&"explode", 0.0)
@@ -148,6 +158,8 @@ func on_enemy_died(enemy: Draugr) -> void:
 		boss = null
 		portal = Portal.create(self, map.room_center(map.boss_room))
 		add_effect(portal)
+		Sound.play(&"portal")
+		Sound.play_music(&"dungeon")
 		message.emit("The way deeper is open", Color(0.5, 0.9, 1.0))
 
 
@@ -158,6 +170,7 @@ func _explode(at: Vector2, damage: float) -> void:
 	if map != exploded_on:
 		return
 	add_effect(Burst.create(at, EXPLODE_RANGE, Color(0.5, 1.0, 0.6)))
+	sound(&"explode", at)
 	for enemy: Draugr in enemies_within(at, EXPLODE_RANGE):
 		enemy.take_hit({&"physical": damage}, Vector2.ZERO)
 

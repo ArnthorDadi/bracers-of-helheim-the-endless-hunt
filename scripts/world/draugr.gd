@@ -116,6 +116,7 @@ func take_hit(parts: Dictionary, knockback: Vector2) -> void:
 	ailments.apply_hit(parts, max_health)
 	_knockback += knockback * knockback_taken
 	_flash = hit_flash
+	level.sound(&"hit", ground)
 	level.add_effect(DamageNumber.create(position + Vector2(0, 10.0 - bar_height), dealt, _strongest_color(parts)))
 	_lose_health(dealt)
 
@@ -135,6 +136,7 @@ func _think(delta: float) -> void:
 		State.WINDUP:
 			_timer -= delta
 			if _timer <= 0.0:
+				level.sound(&"swipe", ground)
 				# A little extra reach, but stepping back in time still dodges it.
 				if gap.length() <= REACH + radius - RADIUS + 14.0:
 					target.take_damage(damage)

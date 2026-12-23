@@ -15,13 +15,19 @@ var save_path := "user://save.json"
 
 func _ready() -> void:
 	Settings.load_once()
+	Sound.apply_settings()
 	_apply_settings()
 	pause_menu.settings_changed.connect(_apply_settings)
 	pause_menu.resumed.connect(func() -> void: get_tree().paused = false)
 	pause_menu.left.connect(leave)
 	level.message.connect(hud.show_message)
 	# Deferred, because the portal that asks for the next map is part of the old one.
-	level.finished.connect(func() -> void: start_map.call_deferred(level.depth + 1))
+	level.finished.connect(func() -> void:
+		Sound.play(&"portal_enter")
+		start_map.call_deferred(level.depth + 1))
+	player.died.connect(func() -> void:
+		Sound.play(&"death")
+		Sound.play_music(&"dungeon"))
 	var loaded := {"result": SaveFile.Result.MISSING, "depth": 1}
 	if save_path != "":
 		loaded = SaveFile.read(save_path, player.inventory)
@@ -46,12 +52,14 @@ func _input(event: InputEvent) -> void:
 
 func start_map(depth: int, map_seed: int = randi()) -> void:
 	level.build(depth, map_seed)
+	Sound.play_music(&"dungeon")
 	hud.show_message("Depth %d" % depth, Color(0.8, 0.9, 1.0))
 	_save()
 
 
 func toggle_bracer() -> void:
 	bracer_screen.visible = not bracer_screen.visible
+	Sound.play(&"open")
 	get_tree().paused = bracer_screen.visible
 
 

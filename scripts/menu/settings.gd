@@ -7,9 +7,11 @@ static var path := "user://settings.cfg"
 static var fullscreen := false
 static var vsync := true
 static var damage_numbers := true
-## Both go from 0 to 1.
+## This and the ones below go from 0 to 1.
 static var screen_shake := 1.0
 static var brightness := 0.5
+static var sound_volume := 0.8
+static var music_volume := 0.7
 
 static var _loaded := false
 
@@ -25,6 +27,8 @@ static func load_once() -> void:
 	fullscreen = bool(file.get_value("video", "fullscreen", fullscreen))
 	vsync = bool(file.get_value("video", "vsync", vsync))
 	brightness = clampf(float(file.get_value("video", "brightness", brightness)), 0.0, 1.0)
+	sound_volume = clampf(float(file.get_value("audio", "sound_volume", sound_volume)), 0.0, 1.0)
+	music_volume = clampf(float(file.get_value("audio", "music_volume", music_volume)), 0.0, 1.0)
 	damage_numbers = bool(file.get_value("game", "damage_numbers", damage_numbers))
 	screen_shake = clampf(float(file.get_value("game", "screen_shake", screen_shake)), 0.0, 1.0)
 
@@ -36,6 +40,8 @@ static func save() -> void:
 	file.set_value("video", "fullscreen", fullscreen)
 	file.set_value("video", "vsync", vsync)
 	file.set_value("video", "brightness", brightness)
+	file.set_value("audio", "sound_volume", sound_volume)
+	file.set_value("audio", "music_volume", music_volume)
 	file.set_value("game", "damage_numbers", damage_numbers)
 	file.set_value("game", "screen_shake", screen_shake)
 	file.save(path)

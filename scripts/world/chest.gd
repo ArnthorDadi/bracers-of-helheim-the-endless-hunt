@@ -21,6 +21,7 @@ func _process(_delta: float) -> void:
 	if opened or _level.player.is_dead() or ground.distance_to(_level.player.ground) > REACH:
 		return
 	opened = true
+	Sound.play(&"chest")
 	_level.drop_loot(Loot.Source.CHEST, ground)
 	_level.add_effect(Burst.create(ground, 70.0, Color(1.0, 0.85, 0.4)))
 	queue_redraw()

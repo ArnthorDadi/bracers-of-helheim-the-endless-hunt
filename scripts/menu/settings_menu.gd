@@ -7,7 +7,17 @@ signal changed
 
 
 func _ready() -> void:
+	# Tighter than other pages, so everything fits below the title.
+	row_height = 38.0
+	add_theme_constant_override("separation", 3)
 	add_heading("Settings")
+	add_slider("Sound", Settings.sound_volume, func(value: float) -> void:
+		Settings.sound_volume = value
+		_commit()
+		Sound.play(&"hit"))
+	add_slider("Music", Settings.music_volume, func(value: float) -> void:
+		Settings.music_volume = value
+		_commit())
 	add_switch("Fullscreen", Settings.fullscreen, func(on: bool) -> void:
 		Settings.fullscreen = on
 		_commit())
@@ -28,5 +38,6 @@ func _ready() -> void:
 
 func _commit() -> void:
 	Settings.apply_to_window(get_window())
+	Sound.apply_settings()
 	Settings.save()
 	changed.emit()
