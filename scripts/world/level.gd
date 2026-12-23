@@ -82,6 +82,7 @@ var torches: Array[Torch] = []
 var player_field: PackedInt32Array = []
 var rng := RandomNumberGenerator.new()
 
+var _floor: Array[FloorTiles] = []
 var _player_cell := Vector2i(-1, -1)
 var _wake_left := 0.0
 var _kill_frame := -1
@@ -106,27 +107,19 @@ func _process(delta: float) -> void:
 		_wake_nearby()
 
 
-func _draw() -> void:
-	if map == null:
-		return
+## In squares, so the renderer can skip those out of sight.
+func _lay_floor() -> void:
+	for tiles: FloorTiles in _floor:
+		tiles.queue_free()
+	_floor.clear()
 	var noise := FastNoiseLite.new()
 	noise.seed = rng.seed
 	noise.frequency = 0.16
-	# All cells in one go. One polygon each would cost the renderer over a thousand draw calls a frame.
-	var shape := Triangles.new()
-	for x: int in DungeonMap.SIZE:
-		for y: int in DungeonMap.SIZE:
-			if not map.is_floor(Vector2i(x, y)):
-				continue
-			var shade := clampf(0.5 + noise.get_noise_2d(x, y) * 0.8 + (0.07 if (x + y) % 2 == 0 else 0.0), 0.0, 1.0)
-			var color := Color(0.27, 0.33, 0.4).lerp(Color(0.42, 0.48, 0.54), shade)
-			if is_home:
-				# Planks.
-				color = Color(0.34, 0.22, 0.14).lerp(Color(0.5, 0.34, 0.21), clampf(0.5 + noise.get_noise_2d(x * 9.0, y) * 0.9, 0.0, 1.0))
-			if map.in_arena(Vector2i(x, y)):
-				color = color.lerp(Color(0.55, 0.22, 0.2), 0.45)
-			shape.add_quad(_diamond(Vector2(x, y), 0.485), color)
-	shape.draw_on(self)
+	for x: int in range(0, DungeonMap.SIZE, FloorTiles.CELLS):
+		for y: int in range(0, DungeonMap.SIZE, FloorTiles.CELLS):
+			var tiles := FloorTiles.create(map, Vector2i(x, y), noise, is_home)
+			_floor.append(tiles)
+			add_child(tiles)
 
 
 ## Builds a new map and puts the player at its start.
@@ -197,7 +190,7 @@ func _clear(p_depth: int, map_seed: int) -> void:
 	_player_cell = Vector2i(-1, -1)
 	player.place(map.start_at())
 	_build_walls()
-	queue_redraw()
+	_lay_floor()
 
 
 func spawn(scene: PackedScene, at: Vector2) -> Draugr:
@@ -478,11 +471,6 @@ func _touches_floor(cell: Vector2i) -> bool:
 			if map.is_floor(cell + Vector2i(dx, dy)):
 				return true
 	return false
-
-
-static func _diamond(cell: Vector2, half: float) -> PackedVector2Array:
-	return [Iso.to_screen(DungeonMap.to_ground(cell + Vector2(-half, -half))), Iso.to_screen(DungeonMap.to_ground(cell + Vector2(half, -half))),
-		Iso.to_screen(DungeonMap.to_ground(cell + Vector2(half, half))), Iso.to_screen(DungeonMap.to_ground(cell + Vector2(-half, half)))]
 
 
 ## Runes he has, and those that lie on the ground for him.
