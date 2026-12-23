@@ -53,7 +53,7 @@ func _input(event: InputEvent) -> void:
 
 func start_map(depth: int, map_seed: int = randi()) -> void:
 	level.build(depth, map_seed)
-	hud.clear_card()
+	hud.clear_for_new_map()
 	player.arrive()
 	_travel_view.open()
 	Sound.play_music(&"dungeon")

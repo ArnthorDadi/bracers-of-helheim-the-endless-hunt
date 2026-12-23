@@ -52,6 +52,7 @@ func _run() -> void:
 		await _check_viking_moves()
 		await _check_enemy_attacks()
 		await _check_travel()
+		await _check_kill_streak()
 		await _check_torches()
 	if _part == "save":
 		await _check_save()
@@ -585,6 +586,44 @@ func _check_boss_moments() -> void:
 	await wait.call(20)
 	_expect("the camera stays put with screen effects off", camera.zoom == Vector2.ONE and camera.offset == Vector2.ZERO)
 	Settings.screen_effects = 1.0
+	await _close()
+
+
+## Quick kills count up on the screen until the player takes too long.
+func _check_kill_streak() -> void:
+	await _open()
+	_main.start_map(1, 11)
+	var level := _main.level
+	var view := _main.hud._streak
+	var slay := func(kills: int) -> void:
+		for i: int in kills:
+			level.raise_draugr(_main.player.ground + Vector2(60, 0))
+			level.awake.back().take_hit({&"physical": 1e9}, Vector2.ZERO)
+		await process_frame
+		await process_frame
+	await slay.call(2)
+	_expect("two kills are no streak", level.streak.count == 2 and not view.is_shown())
+	var chimes := int(Sound.play_counts.get(&"streak", 0))
+	await slay.call(9)
+	_expect("eleven are", view.is_shown() and view._count == 11 and view._tier_pop > 0.0 and int(Sound.play_counts.get(&"streak", 0)) == chimes + 1)
+	_main.toggle_bracer()
+	for i: int in 400:
+		await process_frame
+	_expect("a streak waits while the game is paused", level.streak.count == 11)
+	_main.toggle_bracer()
+	for i: int in 320:
+		await process_frame
+	_expect("then it runs out", level.streak.count == 0 and _main.hud._messages.any(func(message: Array) -> bool: return message[0] == "Bloodlust: 11 kills in a row"))
+	await slay.call(1)
+	_expect("a new kill doesn't cut its end short", view.is_shown() and view._count == 11 and view._ended > 0.0)
+	for i: int in 60:
+		await process_frame
+	_expect("and leaves the screen", not view.is_shown())
+	await slay.call(11)
+	_expect("the next streak reaches its tier anew", view._count == 12 and view._tier_pop > 0.0)
+	_main.restart()
+	_expect("a new map ends it, but not in silence", level.streak.count == 0 and not view.is_shown()
+		and _main.hud._messages.any(func(message: Array) -> bool: return message[0] == "Bloodlust: 12 kills in a row"))
 	await _close()
 
 

@@ -17,6 +17,7 @@ var _boss_health := TrailBar.new()
 ## From 0 to 1 while the boss bar appears.
 var _boss_filled := 0.0
 var _card := TitleCard.new()
+var _streak := StreakView.new()
 ## Share of the screen height.
 var _card_height := 0.0
 
@@ -33,8 +34,9 @@ func announce(title: String, line: String, color: Color, at: Vector2) -> void:
 	_card.show(title, line, color)
 
 
-func clear_card() -> void:
+func clear_for_new_map() -> void:
 	_card.clear()
+	_streak.clear()
 
 
 func _process(delta: float) -> void:
@@ -45,6 +47,7 @@ func _process(delta: float) -> void:
 		# Real seconds, so the words land hard even in slow motion.
 		_card.update(level.hit_stop.real_delta)
 		_boss_filled = minf(1.0, _boss_filled + delta / BOSS_BAR_TIME) if _boss_awake() else 0.0
+		_streak.update(level.streak, delta)
 		_health.update(player.health, player.max_health(), delta)
 		if level.boss != null:
 			_boss_health.update(level.boss.health, level.boss.max_health, delta)
@@ -62,6 +65,8 @@ func _draw() -> void:
 		var message := _messages[_messages.size() - 1 - i]
 		_text(message[0], Vector2(24, size.y - 72 - i * 24), 17, Color(message[1], minf(1.0, message[2])))
 	if not player.is_dead():
+		# Under the minimap.
+		_streak.draw(self, Vector2(size.x - 24, 250))
 		_card.draw(self, Vector2(size.x / 2.0, size.y * _card_height))
 	else:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.1, 0, 0, 0.55))
