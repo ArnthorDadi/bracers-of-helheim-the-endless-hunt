@@ -33,14 +33,14 @@ var _pivot := Node2D.new()
 
 
 ## Takes over `body`, whose origin is at its feet. `fling` is ground speed.
-static func create(map: DungeonMap, at: Vector2, body: Node2D, fling: Vector2, tint: Color) -> Corpse:
+static func create(map: DungeonMap, at: Vector2, body: Node2D, fling: Vector2, tint: Color, middle := 16.0, lies_at := PI / 2.0) -> Corpse:
 	var corpse := Corpse.new()
 	corpse._map = map
 	corpse._ground = at
 	corpse.position = Iso.to_screen(at)
 	corpse._velocity = fling
 	corpse._tint = tint * DEAD_TINT
-	corpse._take(body)
+	corpse._take(body, middle, lies_at)
 	return corpse
 
 
@@ -72,14 +72,14 @@ func _draw() -> void:
 	draw_circle(Vector2.ZERO, _width, Color(0, 0, 0, 0.35))
 
 
-func _take(body: Node2D) -> void:
+func _take(body: Node2D, half: float, lies_at: float) -> void:
 	_body = body
 	# The boss can die in the middle of a leap.
 	var lifted := -body.position.y
 	# A draugr can die in the middle of a lunge.
 	_pivot.position.x = body.position.x
 	var size := absf(body.scale.y)
-	var middle := 16.0 * size
+	var middle := half * size
 	_width = 9.0 * size
 	_rest_height = 6.0 * size
 	# At most one cell, because the map only checks walls that close.
@@ -99,7 +99,7 @@ func _take(body: Node2D) -> void:
 	_rise = 60.0 + speed * 0.65
 	var side := signf(_velocity.x) if absf(_velocity.x) > 1.0 else (1.0 if _rng.randf() < 0.5 else -1.0)
 	var flips := 1.0 if speed > 300.0 else 0.0
-	_turn_to = side * (PI / 2.0 + flips * TAU + _rng.randf_range(-0.25, 0.25))
+	_turn_to = side * (lies_at + flips * TAU + _rng.randf_range(-0.25, 0.25))
 	# Time until it lands, so the turn ends with the body lying flat.
 	_air_time = (_rise + sqrt(_rise * _rise + 2.0 * GRAVITY * (_height - _rest_height))) / GRAVITY
 

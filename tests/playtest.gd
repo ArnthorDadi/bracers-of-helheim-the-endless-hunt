@@ -66,6 +66,7 @@ func _run() -> void:
 		await _check_bloated()
 		await _check_last_stand()
 		await _check_seer()
+		await _check_wolves()
 		await _check_dodge()
 		await _check_torches()
 	if _part == "home":
@@ -2479,6 +2480,103 @@ func _check_marks() -> void:
 		before = now
 	_expect("an attack, a burn and a shock are drawn: %d changes" % changes, changes >= 5 and drawn[0] >= changes)
 	_expect("and not every frame: %d of 240" % drawn[0], drawn[0] < 40)
+	await _close()
+
+
+## Wolves show where they will leap, a step aside avoids it, and few leap at once.
+func _check_wolves() -> void:
+	await _open()
+	var level := _main.level
+	var player := _main.player
+	_main.start_map(3, 11)
+	_expect("no wolves on the first maps", not level.enemies.any(func(enemy: Draugr) -> bool: return enemy is Wolf))
+	_main.start_map(4, 11)
+	await process_frame
+	var packs := {}
+	for enemy: Draugr in level.enemies:
+		if enemy != level.boss:
+			packs[enemy.pack] = true
+	var mixed := packs.keys().filter(func(pack: Array) -> bool:
+		return pack.any(func(enemy: Draugr) -> bool: return enemy is Wolf) and not pack.all(func(enemy: Draugr) -> bool: return enemy is Wolf))
+	var wolf_packs := packs.keys().filter(func(pack: Array) -> bool: return pack[0] is Wolf)
+	_expect("later some packs are wolves only: %d of %d" % [wolf_packs.size(), packs.size()], mixed.is_empty() and wolf_packs.size() >= 2 and wolf_packs.size() <= 4)
+	var elite := level.enemies.filter(func(enemy: Draugr) -> bool: return enemy is Wolf and enemy.elite_name != "")
+	_expect("their leader is a wolf too", elite.is_empty() or (elite[0] as Draugr).elite_name.ends_with("Wolf"))
+	for enemy: Draugr in level.enemies.duplicate():
+		level.enemies.erase(enemy)
+		enemy.queue_free()
+	level.ambushes.clear()
+	level.boss = null
+	var home := level.map.boss_at()
+	var lanes := func() -> Array:
+		return level.actors.get_children().filter(func(node: Node) -> bool: return node is Lane and not node.is_queued_for_deletion())
+	for step_aside: bool in [false, true]:
+		player.place(home)
+		player.health = player.max_health()
+		var wolf := level.spawn(Level.WOLF, home + Vector2(190, 0)) as Wolf
+		level.wake(wolf)
+		wolf._timer = 0.0
+		var crouched := 0.0
+		var seen_lane := false
+		var farthest := 0.0
+		for i: int in 150:
+			await process_frame
+			if wolf._state == Draugr.State.WINDUP and not wolf._in_air():
+				crouched += STEP
+				seen_lane = seen_lane or not lanes.call().is_empty()
+				if step_aside:
+					player.ground = home + Vector2(0, minf(70.0, Player.SPEED * crouched))
+			if wolf._state == Draugr.State.RECOVER:
+				farthest = wolf.ground.distance_to(home + Vector2(190, 0))
+				break
+		if not step_aside:
+			_expect("a wolf crouches first, and shows where it will leap: %.2f s" % crouched, seen_lane and crouched > 0.45 and crouched < 0.7)
+			_expect("it leaps past where he stood", farthest > 230.0 and lanes.call().is_empty())
+		_expect("its leap %s" % ("misses who steps aside" if step_aside else "bites who stands still"), (player.health >= player.max_health()) == step_aside)
+		wolf.take_hit({&"physical": 1e9}, Vector2.RIGHT)
+		await process_frame
+	# He runs on in a straight line, and the wolf is ready for it.
+	player.place(home + Vector2(-300, 0))
+	player.health = player.max_health()
+	var hunter := level.spawn(Level.WOLF, home + Vector2(-300, 200)) as Wolf
+	level.wake(hunter)
+	Input.action_press(&"move_right")
+	for i: int in 60:
+		await process_frame
+	hunter.ground = player.ground + Vector2(0, 200)
+	hunter._timer = 0.0
+	hunter._side = 1.0
+	for i: int in 120:
+		await process_frame
+		if hunter._state == Draugr.State.RECOVER:
+			break
+	Input.action_release(&"move_right")
+	_expect("it bites who runs on without turning", player.health < player.max_health())
+	hunter.take_hit({&"physical": 1e9}, Vector2.RIGHT)
+	player.place(home)
+	await process_frame
+	for i: int in 12:
+		level.wake(level.spawn(Level.WOLF, home + Vector2.from_angle(TAU * i / 12.0) * 200.0))
+	var most := 0
+	var gaps := 0.0
+	var counted := 0
+	for i: int in 360:
+		await process_frame
+		player.health = player.max_health()
+		player.has_last_stand = true
+		most = maxi(most, level.wolves_pouncing())
+		for enemy: Draugr in level.enemies:
+			if (enemy as Wolf)._state == Draugr.State.CHASE:
+				gaps += enemy.ground.distance_to(player.ground)
+				counted += 1
+	_expect("few wolves leap at once: %d" % most, most > 0 and most <= Wolf.MOST_POUNCING)
+	_expect("the rest run around him at a distance: %.0f" % (gaps / counted), gaps / counted > 140.0 and gaps / counted < 230.0)
+	var killed: Wolf = level.enemies[0]
+	killed._crouch()
+	killed.take_hit({&"physical": 1e9}, Vector2.RIGHT)
+	await process_frame
+	var corpses := level.actors.get_children().filter(func(node: Node) -> bool: return node is Corpse)
+	_expect("a dead wolf leaves a body and no warning", corpses.size() >= 4 and lanes.call().size() <= Wolf.MOST_POUNCING)
 	await _close()
 
 

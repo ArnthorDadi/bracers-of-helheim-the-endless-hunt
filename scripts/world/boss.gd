@@ -94,14 +94,6 @@ func _call_the_dead() -> void:
 			level.raise_draugr(at)
 
 
-## Up to the first wall, or as far as `reach`.
-func _line_end(way: Vector2, reach: float) -> Vector2:
-	var end := ground
-	while end.distance_to(ground) < reach and not level.map.is_blocked(end + way * 20.0):
-		end += way * 10.0
-	return end
-
-
 func _leave_body(fling: Vector2) -> void:
 	for warning: Variant in _warnings:
 		if is_instance_valid(warning):

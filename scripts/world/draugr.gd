@@ -57,7 +57,11 @@ var recoil_taken := 1.0
 ## How far a killing blow throws the body, and how many bits fly off.
 var fling_taken := 1.0
 var shard_count := 9
+## Looks of its corpse: the middle of the sprite above its feet, and how far it turns as it falls.
+var body_middle := 16.0
+var lies_at := PI / 2.0
 var loot_source := Loot.Source.DRAUGR
+var kind_name := "Draugr"
 var elite_name := ""
 var elite_color := Color.WHITE
 var ailments := Ailments.new()
@@ -118,7 +122,7 @@ func setup(p_level: Level, at: Vector2) -> void:
 
 func make_elite(index: int) -> void:
 	var elite: Array = ELITES[index]
-	elite_name = "%s Draugr" % elite[0]
+	elite_name = "%s %s" % [elite[0], kind_name]
 	elite_color = elite[1]
 	_full_scale *= float(elite[2])
 	_body.scale = _full_scale
@@ -149,7 +153,7 @@ func _ready() -> void:
 ## As in "slain by".
 func spoken_name() -> String:
 	if elite_name == "":
-		return "a Draugr"
+		return "a " + kind_name
 	return ("an " if elite_name[0] in "AEIOU" else "a ") + elite_name
 
 
@@ -303,6 +307,14 @@ func _walk_to_player(delta: float) -> void:
 	_walk_along(direction, delta)
 
 
+## Up to the first wall, or as far as `reach`.
+func _line_end(way: Vector2, reach: float) -> Vector2:
+	var end := ground
+	while end.distance_to(ground) < reach and not level.map.is_blocked(end + way * 20.0):
+		end += way * 10.0
+	return end
+
+
 func _look(delta: float) -> void:
 	_look_left -= delta
 	if _look_left <= 0.0:
@@ -362,7 +374,7 @@ func _leave_body(fling: Vector2) -> void:
 		return
 	level.add_effect(Burst.create(ground, radius * 2.1, BONE[2]))
 	level.add_effect(Shards.create(ground, shard_count, BONE, fling * 0.7, middle))
-	level.add_effect(Corpse.create(level.map, ground, _body, fling, elite_color))
+	level.add_effect(Corpse.create(level.map, ground, _body, fling, elite_color, body_middle, lies_at))
 
 
 func _animate() -> void:
