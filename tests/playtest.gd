@@ -50,6 +50,7 @@ func _run() -> void:
 		await _check_danger()
 		await _check_boss_moments()
 		await _check_viking_moves()
+		await _check_enemy_attacks()
 		await _check_torches()
 	if _part == "save":
 		await _check_save()
@@ -583,6 +584,64 @@ func _check_boss_moments() -> void:
 	await wait.call(20)
 	_expect("the camera stays put with screen effects off", camera.zoom == Vector2.ONE and camera.offset == Vector2.ZERO)
 	Settings.screen_effects = 1.0
+	await _close()
+
+
+## Enemies coil before they strike and lunge when they do.
+func _check_enemy_attacks() -> void:
+	await _open()
+	_main.start_map(1, 11)
+	var level := _main.level
+	var player := _main.player
+	var claws := func() -> Array: return level.actors.get_children().filter(func(node: Node) -> bool: return node is Claw)
+	level.raise_draugr(player.ground + Vector2(40, 0))
+	var enemy := level.awake[0]
+	# Runs until that state, and returns how far the body went to the right and to the left.
+	var until := func(state: Draugr.State) -> Vector2:
+		var went := Vector2.ZERO
+		for i: int in 200:
+			if enemy._state == state:
+				break
+			went = Vector2(maxf(went.x, enemy._body.position.x), minf(went.y, enemy._body.position.x))
+			await process_frame
+		return went
+	await until.call(Draugr.State.WINDUP)
+	# The player is to the left, so coiling moves the body right.
+	var went: Vector2 = await until.call(Draugr.State.RECOVER)
+	_expect("a draugr coils before it strikes", went.x > 8.0)
+	_expect("the strike lands at the end of its lunge", enemy._body.position.x < -12.0)
+	_expect("its claws leave marks", claws.call().size() == 1 and claws.call()[0]._color == Claw.BLOOD)
+	await until.call(Draugr.State.CHASE)
+	_expect("then it stands where it is", enemy._body.position.length() < 0.01 and claws.call().is_empty())
+	await until.call(Draugr.State.WINDUP)
+	player.place(player.ground + Vector2(-90, 0))
+	await until.call(Draugr.State.RECOVER)
+	_expect("a dodged strike draws no blood", claws.call()[0]._color == Claw.MISS)
+	enemy.make_elite(1)
+	await until.call(Draugr.State.WINDUP)
+	player.health = player.max_health()
+	await until.call(Draugr.State.RECOVER)
+	_expect("an elite's hit freezes the lunge, not the coil", Engine.time_scale < 0.5 and enemy._thrust() > 0.9 and claws.call().back()._color == Claw.BLOOD)
+	var reached := enemy._body.position.x
+	enemy.take_hit({&"physical": 1e9}, Vector2.RIGHT)
+	var corpse: Corpse = level.actors.get_children().filter(func(node: Node) -> bool: return node is Corpse).back()
+	_expect("a body falls from where it lunged", reached < -12.0 and corpse._pivot.position.x == reached)
+	player._grace_left = 100.0
+	var boss := level.boss
+	level.wake(boss)
+	for leap: bool in [false, true]:
+		boss._begin_attack(leap)
+		var least := INF
+		var most := 0.0
+		for i: int in 200:
+			if boss._state != Draugr.State.WINDUP:
+				break
+			await process_frame
+			if boss._roar_left <= 0.0:
+				least = minf(least, boss._body.scale.y / boss._full_scale.y)
+				most = maxf(most, boss._body.scale.y / boss._full_scale.y)
+		_expect("the boss %s" % ("crouches, then leaps" if leap else "rears up before a slam"), most > 1.1 and (least < 0.85 or not leap))
+		_expect("the landing squashes him", boss._body.scale.y < boss._full_scale.y * 0.85 and boss._body.position.y == 0.0)
 	await _close()
 
 

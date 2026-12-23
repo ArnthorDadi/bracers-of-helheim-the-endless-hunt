@@ -7,6 +7,12 @@ const SLAM_RADIUS := 135.0
 const SLAM_TIME := 0.85
 const LEAP_RADIUS := 110.0
 const LEAP_TIME := 1.0
+## The last part of the leap, in the air.
+const AIR_TIME := 0.4
+const REST := 0.5
+const CROUCH := -0.22
+## Time to stretch out when he jumps.
+const TAKE_OFF := 0.07
 const PAUSE := 1.5
 const ROAR_TIME := 0.8
 
@@ -16,6 +22,8 @@ var _strike_at: Vector2
 var _summons_left := 2
 ## Looks only: he swells while roaring.
 var _roar_left := 0.0
+## Height of his feet in a leap.
+var _lift := 0.0
 var _warning: Telegraph
 
 
@@ -49,6 +57,26 @@ func _process(delta: float) -> void:
 func _animate() -> void:
 	super()
 	_body.scale *= 1.0 + 0.22 * sin(_roar_left / ROAR_TIME * PI)
+	_body.position.y = -_lift
+	_stretch_body(_stretch())
+
+
+## He strikes the ground, not the player.
+func _thrust() -> float:
+	return 0.0
+
+
+## Rears up before a slam, crouches before a leap, and is squashed when either lands.
+func _stretch() -> float:
+	if _state == State.RECOVER:
+		return -0.26 * pow(_timer / REST, 3.0)
+	if _state != State.WINDUP:
+		return 0.0
+	if not _leaping:
+		return 0.2 * ease(1.0 - _timer / SLAM_TIME, 0.5)
+	if _timer > AIR_TIME:
+		return CROUCH * ease(1.0 - (_timer - AIR_TIME) / (LEAP_TIME - AIR_TIME), 0.5)
+	return lerpf(CROUCH, 0.16 * _timer / AIR_TIME, minf(1.0, (AIR_TIME - _timer) / TAKE_OFF))
 
 
 func _roar() -> void:
@@ -71,9 +99,9 @@ func _think(delta: float) -> void:
 				_begin_attack(gap > 150.0 or randf() < 0.25)
 		State.WINDUP:
 			if _leaping:
-				var progress := clampf(1.0 - _timer / (LEAP_TIME * 0.4), 0.0, 1.0)
+				var progress := clampf(1.0 - _timer / AIR_TIME, 0.0, 1.0)
 				ground = _leap_from.lerp(_strike_at, progress)
-				_body.position.y = -sin(progress * PI) * 120.0
+				_lift = sin(progress * PI) * 120.0
 			if _timer <= 0.0:
 				_strike()
 		State.RECOVER:
@@ -93,9 +121,9 @@ func _begin_attack(leap: bool) -> void:
 
 
 func _strike() -> void:
-	_body.position.y = 0.0
+	_lift = 0.0
 	_state = State.RECOVER
-	_timer = 0.5
+	_timer = REST
 	level.add_effect(Burst.create(_strike_at, _strike_radius(), Color(1.0, 0.45, 0.25)))
 	GroundCrack.smash(level, _strike_at, _strike_radius(), Color(1.0, 0.45, 0.25))
 	level.player.camera.shake(9.0)
