@@ -55,6 +55,7 @@ func _run() -> void:
 		await _check_kill_streak()
 		await _check_fall()
 		await _check_skill_bar()
+		await _check_packs()
 		await _check_torches()
 	if _part == "save":
 		await _check_save()
@@ -124,7 +125,10 @@ func _check_fight_sounds() -> void:
 		expected.append({"hammer_storm": &"throw", "wide_slam": &"slam", "frost_nova": &"frost"}[_part])
 	var silent := expected.filter(func(id: StringName) -> bool: return not Sound.play_counts.has(id))
 	_expect("sounds were heard, missing: %s" % [silent], silent.is_empty())
-	_expect("boss music gives way to the dungeon again", Sound.music_playing == &"dungeon")
+	# With the starting runes, time can run out in the middle of the boss fight.
+	var level := _main.level
+	var fighting := level.boss != null and level.awake.has(level.boss) and not _main.player.is_dead()
+	_expect("boss music plays for the boss only", Sound.music_playing == (&"boss" if fighting else &"dungeon"))
 
 
 func _climb(map_seed: int) -> void:
@@ -194,7 +198,7 @@ func _steer() -> void:
 		_fight_from(enemy, false)
 		return
 	Input.action_release(&"skill_1")
-	var goal := level.map.room_center(level.map.boss_room)
+	var goal := level.map.boss_at()
 	var best := INF
 	for node: Node in level.actors.get_children():
 		var at := Vector2.INF
@@ -395,9 +399,14 @@ func _check_skill_looks() -> void:
 	await _open()
 	_main.start_map(1, 11)
 	var level := _main.level
-	# In a corner of the first room, where most of the area is wall.
-	var room := level.map.rooms[level.map.start_room]
-	var at := DungeonMap.to_ground(Vector2(room.position))
+	# In a corner, where much of the area is wall.
+	var corner := Vector2i.ZERO
+	for i: int in DungeonMap.SIZE * DungeonMap.SIZE:
+		var cell := Vector2i(i % DungeonMap.SIZE, i / DungeonMap.SIZE)
+		if level.map.is_floor(cell) and not level.map.is_floor(cell + Vector2i.LEFT) and not level.map.is_floor(cell + Vector2i.UP):
+			corner = cell
+			break
+	var at := DungeonMap.to_ground(Vector2(corner))
 	var before := level.actors.get_child_count()
 	GroundCrack.smash(level, at, 140.0, Color.WHITE)
 	IceSpike.burst(level, at, 240.0)
@@ -555,8 +564,8 @@ func _check_boss_moments() -> void:
 	await wait.call(170)
 	_expect("the entrance ends", not card.is_shown() and camera.zoom.x < 1.005 and _main.hud._boss_filled == 1.0)
 	# Far apart, or the player picks loot up before it is counted.
-	player.place(level.map.room_center(level.map.start_room))
-	level.boss.ground = level.map.room_center(level.map.boss_room)
+	player.place(level.map.start_at())
+	level.boss.ground = level.map.boss_at()
 	level.boss._begin_attack(false)
 	var killer := InFrame.new()
 	killer.act = func() -> void: level.boss.take_hit({&"physical": 1e9}, Vector2.RIGHT)
@@ -588,6 +597,27 @@ func _check_boss_moments() -> void:
 	await wait.call(20)
 	_expect("the camera stays put with screen effects off", camera.zoom == Vector2.ONE and camera.offset == Vector2.ZERO)
 	Settings.screen_effects = 1.0
+	await _close()
+
+
+## The boss is alone in his arena, and nobody is awake or near when a map starts.
+func _check_packs() -> void:
+	await _open()
+	var level := _main.level
+	var in_arena := 0
+	var nearest := INF
+	var fewest := 1000
+	# Draugr stood in the arena of the first three, and one woke at once in the next two.
+	for map_seed: int in [5, 45, 144, 226, 1342] + range(1, 25):
+		_main.start_map(1, map_seed)
+		fewest = mini(fewest, level.enemies.size())
+		for enemy: Draugr in level.enemies:
+			if enemy != level.boss:
+				in_arena += int(level.map.in_arena(DungeonMap.to_cell(enemy.ground)))
+				nearest = minf(nearest, enemy.ground.distance_to(_main.player.ground))
+	_expect("the boss is alone in his arena", in_arena == 0)
+	_expect("the start is safe, nearest enemy at %d" % nearest, nearest > Level.WAKE_RANGE + 150.0)
+	_expect("every map has a crowd: %d or more" % fewest, fewest > 60)
 	await _close()
 
 
@@ -912,8 +942,8 @@ func _check_torches() -> void:
 	_expect("every boss room has cold fire", cold_everywhere)
 	var most := 0
 	var lit_beside := true
-	for room: int in level.map.rooms.size():
-		_main.player.place(level.map.room_center(room))
+	for spot: Vector2i in level.map.spread_spots(10, 10.0, 0, RandomNumberGenerator.new()):
+		_main.player.place(DungeonMap.to_ground(Vector2(spot)))
 		_main.player._grace_left = 100.0
 		for i: int in 45:
 			await process_frame

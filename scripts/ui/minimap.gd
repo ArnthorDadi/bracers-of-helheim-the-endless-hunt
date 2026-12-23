@@ -2,7 +2,7 @@ class_name Minimap
 extends Control
 ## Shows the parts of the dungeon the player has been near.
 
-const SIGHT := 8
+const SIGHT := 12
 const CELL := 2.3
 
 @export var level: Level
@@ -68,6 +68,6 @@ func _reveal() -> void:
 		for dy: int in range(-SIGHT, SIGHT + 1):
 			var cell := _cell + Vector2i(dx, dy)
 			if dx * dx + dy * dy <= SIGHT * SIGHT and _map.is_floor(cell):
-				var boss_floor := _map.rooms[_map.boss_room].has_point(cell)
+				var boss_floor := _map.in_arena(cell)
 				_image.set_pixelv(cell, Color(0.65, 0.32, 0.3, 0.85) if boss_floor else Color(0.45, 0.55, 0.68, 0.85))
 	_texture.update(_image)
