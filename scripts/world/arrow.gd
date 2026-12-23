@@ -18,6 +18,9 @@ var _direction: Vector2
 var _damage: float
 var _shooter: String
 var _distance_left := RANGE
+var _speed := SPEED
+## A bone spear, longer and pale.
+var _is_spear := false
 ## Seconds since it hit a wall, or -1 in flight.
 var _lodged := -1.0
 
@@ -34,6 +37,15 @@ static func create(level: Level, at: Vector2, direction: Vector2, damage: float,
 	return arrow
 
 
+## Flies as far as `target`.
+static func create_spear(level: Level, at: Vector2, target: Vector2, damage: float, thrower: String, speed: float) -> Arrow:
+	var spear := create(level, at, at.direction_to(target), damage, thrower)
+	spear._is_spear = true
+	spear._speed = speed
+	spear._distance_left = at.distance_to(target)
+	return spear
+
+
 func _process(delta: float) -> void:
 	if _lodged >= 0.0:
 		_lodged += delta
@@ -42,8 +54,8 @@ func _process(delta: float) -> void:
 			queue_free()
 		return
 	var from := _ground
-	_ground += _direction * SPEED * delta
-	_distance_left -= SPEED * delta
+	_ground += _direction * _speed * delta
+	_distance_left -= _speed * delta
 	position = Iso.to_screen(_ground)
 	var player := _level.player
 	# The whole step counts, so a slow frame can't carry it through him.
@@ -63,12 +75,14 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Iso.SQUASH)
 	draw_circle(Vector2.ZERO, 7.0, Color(0, 0, 0, 0.35))
-	draw_set_transform(LIFT, Iso.to_screen(_direction).angle())
+	draw_set_transform(LIFT, Iso.to_screen(_direction).angle(), Vector2.ONE * (1.7 if _is_spear else 1.0))
 	if _lodged < 0.0:
 		for i: int in 4:
 			draw_line(Vector2(-LENGTH - i * 11.0, 0), Vector2(-LENGTH - (i + 1) * 11.0, 0), Color(TIP, 0.5 - 0.12 * i), 4.0 - i * 0.7)
 	draw_line(Vector2(-LENGTH, 0), Vector2.ZERO, Color(0, 0, 0, 0.8), 5.0)
-	draw_line(Vector2(-LENGTH, 0), Vector2.ZERO, Color(0.8, 0.66, 0.45), 2.5)
+	draw_line(Vector2(-LENGTH, 0), Vector2.ZERO, Color(0.93, 0.9, 0.8) if _is_spear else Color(0.8, 0.66, 0.45), 2.5)
 	draw_colored_polygon([Vector2(9, 0), Vector2(-3, -5), Vector2(-3, 5)], TIP)
+	if _is_spear:
+		return
 	for side: float in [-1.0, 1.0]:
 		draw_line(Vector2(-LENGTH + 7, 0), Vector2(-LENGTH, 5 * side), Color(0.9, 0.9, 0.85), 2.0)

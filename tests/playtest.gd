@@ -65,6 +65,7 @@ func _run() -> void:
 		await _check_axe()
 		await _check_bloated()
 		await _check_last_stand()
+		await _check_seer()
 		await _check_dodge()
 		await _check_torches()
 	if _part == "home":
@@ -266,6 +267,18 @@ func _fight_from(enemy: Draugr, still: bool) -> void:
 					var gap := player.ground - Iso.to_ground((node as Telegraph).position)
 					if gap.length() < (node as Telegraph)._radius + 25.0:
 						move = gap.normalized() + away.orthogonal() * 0.2
+				elif node is Curse:
+					# They follow him, so he keeps running the same way, until one lies ahead.
+					var to_curse := Iso.to_ground((node as Curse).position) - player.ground
+					if to_curse.length() < Curse.RADIUS + 40.0:
+						move = away.orthogonal() * (-1.0 if to_curse.dot(away.orthogonal()) > 35.0 else 1.0)
+				elif node is Lane:
+					# Off to the nearest side.
+					var lane := node as Lane
+					var from := Iso.to_ground(lane.position)
+					var side := player.ground - Geometry2D.get_closest_point_to_segment(player.ground, from, from + lane._to)
+					if side.length() < lane._radius + 22.0:
+						move = side.normalized() if side.length() > 1.0 else lane._to.orthogonal().normalized()
 	_walk(move)
 	Input.action_press(&"skill_1")
 	var close := _main.level.awake.filter(func(other: Draugr) -> bool: return other.ground.distance_to(player.ground) < 85.0).size()
@@ -691,7 +704,7 @@ func _check_boss_moments() -> void:
 	# Far apart, or the player picks loot up before it is counted.
 	player.place(level.map.start_at())
 	level.boss.ground = level.map.boss_at()
-	level.boss._begin_attack(Jarl.Attack.SLAM)
+	(level.boss as Jarl)._begin_attack(Jarl.Attack.SLAM)
 	var killer := InFrame.new()
 	killer.act = func() -> void: level.boss.take_hit({&"physical": 1e9}, Vector2.RIGHT)
 	level.add_effect(killer)
@@ -1167,7 +1180,7 @@ func _check_enemy_attacks() -> void:
 	var corpse: Corpse = level.actors.get_children().filter(func(node: Node) -> bool: return node is Corpse).back()
 	_expect("a body falls from where it lunged", reached < -12.0 and corpse._pivot.position.x == reached)
 	player._grace_left = 100.0
-	var boss := level.boss
+	var boss := level.boss as Jarl
 	level.wake(boss)
 	for leap: bool in [false, true]:
 		boss._begin_attack(Jarl.Attack.LEAP if leap else Jarl.Attack.SLAM)
@@ -2398,7 +2411,7 @@ func _check_axe() -> void:
 	var player := _main.player
 	_main.start_map(1, 11)
 	await process_frame
-	var boss := level.boss
+	var boss := level.boss as Jarl
 	for enemy: Draugr in level.enemies.duplicate():
 		if enemy != boss:
 			level.enemies.erase(enemy)
@@ -2466,6 +2479,70 @@ func _check_marks() -> void:
 		before = now
 	_expect("an attack, a burn and a shock are drawn: %d changes" % changes, changes >= 5 and drawn[0] >= changes)
 	_expect("and not every frame: %d of 240" % drawn[0], drawn[0] < 40)
+	await _close()
+
+
+## The second boss: her attacks can be walked out of, and she does not run away forever.
+func _check_seer() -> void:
+	await _open()
+	var level := _main.level
+	var player := _main.player
+	_main.start_map(1, 11)
+	_expect("the Jarl rules the first map", level.boss is Jarl)
+	_main.start_map(2, 11)
+	await process_frame
+	_expect("the Seer rules the second", level.boss is Seer)
+	var seer := level.boss as Seer
+	for enemy: Draugr in level.enemies.duplicate():
+		if enemy != seer:
+			level.enemies.erase(enemy)
+			enemy.queue_free()
+	var home := level.map.boss_at()
+	var shown := func(kind: Variant) -> Array:
+		return level.actors.get_children().filter(func(node: Node) -> bool: return is_instance_of(node, kind) and not node.is_queued_for_deletion())
+	seer.ground = home
+	player.place(home + Vector2(0, 260))
+	level.wake(seer)
+	for attack: Seer.Attack in [Seer.Attack.SPEARS, Seer.Attack.CURSES]:
+		var what: String = Seer.Attack.keys()[attack].to_lower()
+		for step_aside: bool in [false, true]:
+			seer.ground = home
+			player.place(home + Vector2(0, 260))
+			player.health = player.max_health()
+			seer._begin_attack(attack)
+			for i: int in 230:
+				seer._timer = minf(seer._timer, 5.0) if seer._state == Draugr.State.WINDUP else 5.0
+				if step_aside:
+					# Spears leave gaps between them. Curses land where he was, so he keeps walking.
+					if attack == Seer.Attack.CURSES:
+						var turn := TAU * i / 230.0
+						player.ground = home + Vector2(0, 260).rotated(turn)
+					elif i < 40:
+						player.ground = home + Vector2(0, 260).rotated(Seer.SPREAD / 2.0)
+				else:
+					player.ground = home + Vector2(0, 260)
+				await process_frame
+			_expect("%s %s" % [what, "miss who moves out of the way" if step_aside else "hurt who stands still"], (player.health >= player.max_health()) == step_aside)
+	_expect("nothing is left on the ground", shown.call(Curse).is_empty() and shown.call(Arrow).is_empty() and shown.call(Lane).is_empty())
+	seer._state = Draugr.State.CHASE
+	seer._blink_wait = 0.0
+	seer.ground = home
+	player.place(home + Vector2(0, 70))
+	await process_frame
+	await process_frame
+	_expect("she blinks away from him", seer.ground.distance_to(player.ground) > 250.0 and seer._state == Draugr.State.RECOVER)
+	player.place(seer.ground + (home - seer.ground).normalized() * 70.0)
+	seer._timer = 0.0
+	await process_frame
+	await process_frame
+	await process_frame
+	_expect("but not again at once", seer.ground.distance_to(player.ground) < 120.0)
+	seer._begin_attack(Seer.Attack.SPEARS)
+	seer._lay_curse()
+	await process_frame
+	seer.take_hit({&"physical": 1e9}, Vector2.RIGHT)
+	await process_frame
+	_expect("her curses die with her", shown.call(Curse).is_empty() and shown.call(Lane).is_empty())
 	await _close()
 
 

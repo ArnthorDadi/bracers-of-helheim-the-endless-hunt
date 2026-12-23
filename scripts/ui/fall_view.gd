@@ -32,7 +32,7 @@ func show(level: Level, killer: String) -> void:
 		_rows.append(["Longest streak", level.best_streak, "", KillStreak.color_of(level.best_streak)])
 	if level.boss != null and level.awake.has(level.boss):
 		# Never 0, because he is still standing. Divided first, or rounding can make it 101.
-		_rows.append(["Hrodvar's health left", ceili(100.0 * (level.boss.health / level.boss.max_health)), "%", GOLD])
+		_rows.append(["%s's health left" % level.boss.short_name, ceili(100.0 * (level.boss.health / level.boss.max_health)), "%", GOLD])
 
 
 func update(delta: float) -> void:

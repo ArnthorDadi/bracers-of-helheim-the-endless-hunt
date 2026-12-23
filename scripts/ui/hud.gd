@@ -129,7 +129,7 @@ func _draw_skills() -> void:
 
 func _draw_boss_bar() -> void:
 	if not _card.is_shown():
-		_centered(Jarl.TITLE, 42, 20, Color(1.0, 0.75, 0.6))
+		_centered(level.boss.title, 42, 20, Color(1.0, 0.75, 0.6))
 	_boss_health.draw(self, Rect2(size.x / 2.0 - 240, 52, 480, 16), Color(0.8, 0.18, 0.14), Color(0.75, 0.6, 0.45), _boss_filled)
 
 
