@@ -1,7 +1,7 @@
 extends SceneTree
 ## Scripted checks. Parts are independent, so they can run at the same time.
 ## godot --headless --fixed-fps 60 --script tests/playtest.gd -- <part> [output folder]
-## <part> is a build name below, "climb" plus a seed (three maps in a row, wearing better loot as it drops), "screen", "home", "armor", "stats", "save", "title", or "quit". Without --headless it saves screenshots.
+## <part> is a build name below, "climb" plus a seed (three maps in a row, wearing better loot as it drops), "screen", "home", "armor", "stats", "stash", "save", "title", or "quit". Without --headless it saves screenshots.
 ## Trust pass or fail only with --headless: in a window, the real mouse interrupts scripted clicks.
 
 const BUILDS := {
@@ -70,6 +70,9 @@ func _run() -> void:
 		await _check_armor_effects()
 	if _part == "stats":
 		await _check_stats()
+	if _part == "stash":
+		await _check_stash()
+		await _check_filter()
 	if _part == "save":
 		await _check_save()
 	if _part == "title":
@@ -158,9 +161,9 @@ func _climb(map_seed: int) -> void:
 			_main.start_map(depth)
 		var time := await _play_map(false)
 		var bag := _main.player.inventory
-		print("depth %d: %s after %.0fs, power %d, wearing %s, %d runes, %d stashed, %d threads, %d embers" % [depth,
+		print("depth %d: %s after %.0fs, power %d, wearing %s, %d runes, %d stashed, %d gold, %d threads, %d embers" % [depth,
 			"cleared" if _main.level.depth > depth else ("died" if _main.player.is_dead() else "ran out of time"), time, _power(), bag.bracer.title,
-			bag.owned_runes().size(), _spare().size(), _orbs(Orb.Kind.THREAD), _orbs(Orb.Kind.EMBER)])
+			bag.owned_runes().size(), _spare().size(), bag.gold, _orbs(Orb.Kind.THREAD), _orbs(Orb.Kind.EMBER)])
 		if _main.level.depth == depth:
 			break
 	_main.toggle_bracer()
@@ -575,7 +578,7 @@ func _check_loot_reveal() -> void:
 	_expect("a touched chest rattles first", chest.opened and drops.call(false) == 0)
 	for i: int in 24:
 		await process_frame
-	_expect("loot comes out piece by piece", drops.call(false) == 5 and drops.call(true) < 5)
+	_expect("loot comes out piece by piece", drops.call(false) == 6 and drops.call(true) < 6)
 	var bag := player.inventory
 	var owned := func() -> Array: return [_orbs(Orb.Kind.THREAD), _orbs(Orb.Kind.EMBER), _spare().size()]
 	var expected: Array = owned.call()
@@ -690,9 +693,9 @@ func _check_boss_moments() -> void:
 	_expect("the words land, they don't just appear", card.is_shown() and card._age < TitleCard.LAND)
 	await wait.call(18)
 	_expect("a dead boss warns of no attack", not level.actors.get_children().any(func(node: Node) -> bool: return node is Telegraph))
-	_expect("the boss's loot waits for the burst", card.is_shown() and drops.call(false) == 8 and drops.call(true) == 0)
+	_expect("the boss's loot waits for the burst", card.is_shown() and drops.call(false) == 9 and drops.call(true) == 0)
 	await wait.call(150)
-	_expect("then all of it comes out", drops.call(true) == 8 and drops.call(false) == 8 and Sound.play_counts.has(&"boss_fall"))
+	_expect("then all of it comes out", drops.call(true) == 9 and drops.call(false) == 9 and Sound.play_counts.has(&"boss_fall"))
 	level.build(1, 11)
 	player.place(level.map.constrain(level.boss.ground + Vector2(-400, 0), 14.0))
 	level.wake(level.boss)
@@ -1453,7 +1456,7 @@ func _check_home() -> void:
 	var level := _main.level
 	var player := _main.player
 	var bag := player.inventory
-	_expect("the game starts at home, in peace", level.is_home and level.enemies.is_empty() and level.ambushes.is_empty() and level.stations.size() == 3)
+	_expect("the game starts at home, in peace", level.is_home and level.enemies.is_empty() and level.ambushes.is_empty() and level.stations.size() == 4)
 	for i: int in 40:
 		await process_frame
 	await _screenshot("home")
@@ -1745,6 +1748,142 @@ func _check_stats() -> void:
 	await _hover(last)
 	_expect("and only one line is lit", sheet._rows.filter(func(row: StatsView.Row) -> bool: return row.lit).size() == 1)
 	await _press(&"stats")
+	await _close()
+
+
+func _check_stash() -> void:
+	await _open()
+	var bag := _main.player.inventory
+	var view: StashView = _main._views[Station.Kind.STASH]
+	bag.pick_up(Loot.of_bracer(BracerForge.roll(Gear.Rarity.RARE, 1, RandomNumberGenerator.new())))
+	bag.pick_up(Loot.of_rune(RuneLibrary.find(&"splinter")))
+	var bracer := bag.slots[0]
+	await _go_to(Station.Kind.STASH)
+	await _press(&"use")
+	_expect("F opens the stash", view.visible and paused)
+	await _press(&"use")
+	_expect("a second F locks nothing", not (bracer as Gear).locked and view.visible and bag.fresh.size() == 2)
+	await _hover(view._bag_tiles[0])
+	_expect("pointing at a new item looks at it", view._card.visible and bag.fresh.size() == 1 and not view._bag_tiles[0].is_new and view._bag_tiles[1].is_new)
+	await _press(&"use")
+	_expect("F there locks it", (bracer as Gear).locked and view.visible)
+	await _click(view._bag_tiles[0])
+	_expect("a click puts it in the stash", bag.stash[0][0] == bracer and bag.slots[0] == null)
+	await _drag(view._stash_tiles[0], view._bag_tiles[7])
+	_expect("a drag takes it back", bag.slots[7] == bracer and bag.stash[0][0] == null)
+	_expect("no gold, no tab", view._buy.disabled)
+	bag.gold = Inventory.TAB_COSTS[0]
+	view._refresh()
+	await _click(view._buy)
+	_expect("gold buys a tab and opens it", bag.stash.size() == 2 and view._tab == 1 and bag.gold == 0 and view._tabs.size() == 2 and view._buy.disabled)
+	await _click(view._bag_tiles[7])
+	_expect("items go to the open tab", bag.stash[1][0] == bracer)
+	await _click(view._tabs[0])
+	_expect("tabs switch", view._tab == 0 and view._stash_tiles[0].item == null)
+	var from := view._bag_tiles[1].get_global_rect().get_center()
+	var tab := view._tabs[1].get_global_rect().get_center()
+	await _mouse(from, true)
+	await _move_mouse(from.lerp(tab, 0.5), (tab - from) * 0.5)
+	await _move_mouse(tab, (tab - from) * 0.5)
+	await _mouse(tab, false)
+	_expect("dropping on a tab puts it there", bag.stash[1][1] is Rune and bag.slots[1] == null)
+	view._bag_tiles[0].grab_focus()
+	await _press(&"ui_accept")
+	await _click(view._tabs[1])
+	view._stash_tiles[1].grab_focus()
+	await _press(&"ui_accept")
+	_expect("Enter moves items too", bag.slots[0] is Rune and bag.stash[1][1] == null)
+	bag.pick_up(Loot.of_bracer(BracerForge.roll(Gear.Rarity.RARE, 1, RandomNumberGenerator.new())))
+	var found := bag.slots.find(bag.fresh[-1])
+	_main.bracer_screen._refresh()
+	view._refresh()
+	await _hover(view._bag_tiles[found])
+	await _press(&"ui_cancel")
+	_expect("Esc closes the stash", not view.visible and not paused)
+	await _press(&"bracer")
+	_expect("what he looked at there is not new in the bag", not _main.bracer_screen._bag_tiles[found].is_new)
+	await _press(&"bracer")
+
+	var forge := DungeonMap.to_ground(Level.STATIONS[Station.Kind.FORGE])
+	var chest := DungeonMap.to_ground(Level.STATIONS[Station.Kind.STASH])
+	_main.player.ground = forge.lerp(chest, 0.53)
+	_expect("F opens the closest station", _main.level.station_near().kind == Station.Kind.STASH)
+
+	var path := "user://playtest_gold_%d.json" % OS.get_process_id()
+	await _close()
+	await _open(path)
+	bag = _main.player.inventory
+	_main._save()
+	var saved := func() -> int:
+		var read := Inventory.new()
+		SaveFile.read(path, read)
+		return read.gold
+	bag.add_gold(5)
+	await process_frame
+	_expect("a coin is not saved at once", saved.call() == 0)
+	for i: int in ceili(Main.GOLD_SAVE_TIME * 60.0) + 5:
+		await process_frame
+	_expect("but soon after", saved.call() == bag.gold and bag.gold == 5)
+	bag.add_gold(5)
+	_main.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	_expect("and when the window closes", saved.call() == 10)
+	_main.save_path = ""
+	DirAccess.remove_absolute(path)
+	await _close()
+
+
+## Gear he does not want stays down or breaks. Locks and sorting work from the gear screen.
+func _check_filter() -> void:
+	await _open()
+	_main.start_map(1, 11)
+	for i: int in 40:
+		await process_frame
+	var level := _main.level
+	var player := _main.player
+	var bag := player.inventory
+	var rng := RandomNumberGenerator.new()
+	var drop := func(loot: Loot) -> Drop:
+		var one := Drop.create(level, loot, player.ground, player.ground)
+		level.add_effect(one)
+		for i: int in 50:
+			await process_frame
+		return one if is_instance_valid(one) and not one.is_queued_for_deletion() else null
+	var screen := _main.bracer_screen
+	_main.toggle_bracer()
+	await _click(screen._filter)
+	_expect("the filter is a click away", Settings.pickup == Gear.Rarity.MAGIC and screen._filter.text.contains("magic") and screen._junk.visible)
+	_main.toggle_bracer()
+	var left: Drop = await drop.call(Loot.of_bracer(BracerForge.roll(Gear.Rarity.NORMAL, 1, rng)))
+	_expect("junk stays on the ground", left != null and _spare().is_empty())
+	_expect("better gear does not", await drop.call(Loot.of_bracer(BracerForge.roll(Gear.Rarity.MAGIC, 1, rng))) == null and _spare().size() == 1)
+	_expect("runes always come along", await drop.call(Loot.of_rune(RuneLibrary.find(&"leap"))) == null and bag.find_rune(&"leap") != null)
+	_main.toggle_bracer()
+	await _click(screen._junk)
+	_main.toggle_bracer()
+	for i: int in 50:
+		await process_frame
+	_expect("or it breaks down at once", not is_instance_valid(left) and _spare().size() == 1 and _orbs(Orb.Kind.THREAD) == 1)
+	var changes := [0]
+	bag.changed.connect(func() -> void: changes[0] += 1)
+	_expect("gold comes along and is counted", await drop.call(Loot.of_gold(12)) == null and bag.gold == 12)
+	_expect("without a save for every coin", changes[0] == 0)
+
+	await drop.call(Loot.of_bracer(BracerForge.roll(Gear.Rarity.RARE, 1, rng)))
+	_main.toggle_bracer()
+	var gear := bag.slots.rfind_custom(func(item: RefCounted) -> bool: return item is Gear)
+	_expect("new items are marked", screen._bag_tiles[gear].is_new)
+	await _hover(screen._bag_tiles[gear])
+	await _press(&"use")
+	_expect("F locks gear", (bag.slots[gear] as Gear).locked and not screen._bag_tiles[gear].is_new)
+	await _click(screen._bag_tiles[gear], MOUSE_BUTTON_RIGHT, true)
+	_expect("so it can't be broken down", bag.slots[gear] is Gear and screen._note.text.contains("locked"))
+	var sort: Button = screen.find_children("*", "Button", true, false).filter(func(one: Button) -> bool: return one.text == "Sort")[0]
+	await _click(sort)
+	_expect("Sort puts orbs first", bag.slots[0] is Orb and bag.slots[1] is Rune and bag.slots[2] is Gear and bag.slots[3] is Gear)
+	_main.toggle_bracer()
+	_expect("closing the bag forgets what was new", bag.fresh.is_empty())
+	Settings.pickup = Gear.Rarity.NORMAL
+	Settings.break_junk = false
 	await _close()
 
 

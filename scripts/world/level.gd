@@ -41,7 +41,7 @@ const PACK_GAP := 10.0
 ## No pack within this many cells from the start, so none is awake or in plain view there.
 const SAFE_CELLS := 16.0
 ## Cells in the hall.
-const STATIONS := {Station.Kind.FORGE: Vector2(41.6, 46), Station.Kind.RUNES: Vector2(46.5, 41.6), Station.Kind.MAPS: Vector2(49, 44)}
+const STATIONS := {Station.Kind.FORGE: Vector2(41.6, 46), Station.Kind.RUNES: Vector2(46.5, 41.6), Station.Kind.MAPS: Vector2(49, 44), Station.Kind.STASH: Vector2(41.6, 49)}
 const HEARTH := Vector2(45, 45)
 const HALL_PORTAL := Vector2(42, 42)
 
@@ -151,12 +151,13 @@ func open_portal() -> void:
 		Sound.play(&"portal")
 
 
-## The station he stands at, or null.
+## The closest station he can reach, or null.
 func station_near() -> Station:
+	var nearest: Station = null
 	for station: Station in stations:
-		if station.is_near():
-			return station
-	return null
+		if station.is_near() and (nearest == null or station.ground.distance_to(player.ground) < nearest.ground.distance_to(player.ground)):
+			nearest = station
+	return nearest
 
 
 ## Takes away the old map and lays the floor and walls of the next.

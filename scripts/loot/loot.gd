@@ -2,10 +2,20 @@ class_name Loot
 extends RefCounted
 ## One thing that can lie on the ground, and the tables that decide what drops.
 
-enum Kind { BLOOD, THREAD, EMBER, RUNE, BRACER, ARMOR }
+enum Kind { BLOOD, THREAD, EMBER, RUNE, BRACER, ARMOR, GOLD }
 enum Source { DRAUGR, ELITE, CHEST, BOSS }
 
 const HEAL := 20.0
+const GOLD_COLOR := Color(1.0, 0.82, 0.3)
+## Lowest and highest amount of gold on the first map, and how often it drops.
+const GOLD := {
+	Source.DRAUGR: [1.0, 3.0, 0.22],
+	Source.ELITE: [6.0, 12.0, 1.0],
+	Source.CHEST: [12.0, 22.0, 1.0],
+	Source.BOSS: [45.0, 70.0, 1.0],
+}
+## More on each deeper map.
+const GOLD_GROWTH := 0.12
 ## For each draugr while he has only the rune he started with, so the empty socket fills soon.
 const FIRST_RUNE_CHANCE := 0.4
 ## For each draugr. Low, because they come in swarms.
@@ -24,6 +34,8 @@ var kind: Kind
 var rune: Rune
 var bracer: Bracer
 var armor: Armor
+## Only for gold.
+var amount := 0
 
 
 static func of(p_kind: Kind) -> Loot:
@@ -47,6 +59,12 @@ static func of_bracer(p_bracer: Bracer) -> Loot:
 static func of_armor(p_armor: Armor) -> Loot:
 	var loot := of(Kind.ARMOR)
 	loot.armor = p_armor
+	return loot
+
+
+static func of_gold(p_amount: int) -> Loot:
+	var loot := of(Kind.GOLD)
+	loot.amount = p_amount
 	return loot
 
 
@@ -77,6 +95,9 @@ static func roll(source: Source, depth: int, find: float, owned: Array[StringNam
 			drops.append(of_armor(ArmorForge.roll(_roll_rarity(source, find, rng), depth, rng)))
 			for i: int in 5:
 				drops.append(_roll_one(source, depth, find, rng))
+	var gold: Array = GOLD[source]
+	if rng.randf() < gold[2] * luck:
+		drops.append(of_gold(maxi(1, roundi(rng.randf_range(gold[0], gold[1]) * (1.0 + GOLD_GROWTH * (depth - 1))))))
 	return drops
 
 
@@ -84,6 +105,8 @@ func title() -> String:
 	match kind:
 		Kind.BLOOD:
 			return "Blood"
+		Kind.GOLD:
+			return "%d gold" % amount
 		Kind.THREAD:
 			return Orb.TITLES[Orb.Kind.THREAD]
 		Kind.EMBER:
@@ -97,6 +120,8 @@ func color() -> Color:
 	match kind:
 		Kind.BLOOD:
 			return Color(0.95, 0.25, 0.3)
+		Kind.GOLD:
+			return GOLD_COLOR
 		Kind.THREAD:
 			return Orb.COLORS[Orb.Kind.THREAD]
 		Kind.EMBER:

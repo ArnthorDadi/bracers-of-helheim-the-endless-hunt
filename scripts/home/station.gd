@@ -2,10 +2,10 @@ class_name Station
 extends Node2D
 ## A place at home where the player can do something. Its name floats above it.
 
-enum Kind { MAPS, FORGE, RUNES }
+enum Kind { MAPS, FORGE, RUNES, STASH }
 
-const NAMES: Array[String] = ["Map table", "Forge", "Rune stone"]
-const LABEL_HEIGHTS: Array[float] = [78.0, 104.0, 168.0]
+const NAMES: Array[String] = ["Map table", "Forge", "Rune stone", "Stash"]
+const LABEL_HEIGHTS: Array[float] = [78.0, 104.0, 168.0, 92.0]
 const REACH := 105.0
 const LIT := Color(1.0, 0.8, 0.45)
 const QUIET := Color(0.75, 0.8, 0.88, 0.75)
@@ -65,7 +65,14 @@ func _draw() -> void:
 			_add_box(shape, 38.0, 0.0, 12.0, Color(0.36, 0.41, 0.48))
 			shape.add_quad([Vector2(-26, -8), Vector2(6, 2), Vector2(4, -138), Vector2(-20, -122)], Color(0.42, 0.48, 0.56))
 			shape.add_quad([Vector2(6, 2), Vector2(26, -8), Vector2(20, -116), Vector2(4, -138)], Color(0.26, 0.31, 0.38))
+		Kind.STASH:
+			_add_box(shape, 44.0, 0.0, 30.0, Color(0.42, 0.26, 0.14))
+			_add_box(shape, 47.0, 30.0, 36.0, Color(0.75, 0.6, 0.28))
+			_add_box(shape, 44.0, 36.0, 50.0, Color(0.5, 0.32, 0.17))
 	shape.draw_on(self)
+	if kind == Kind.STASH:
+		draw_rect(Rect2(-6, -22, 12, 13), Color(0.85, 0.7, 0.35))
+		draw_rect(Rect2(-1.5, -18, 3, 6), Color(0.12, 0.08, 0.05))
 	if kind == Kind.MAPS:
 		# Hills, a trail and where to dig.
 		draw_polyline([Vector2(-26, -40), Vector2(-12, -36), Vector2(-4, -43), Vector2(10, -37)], Color(0.45, 0.32, 0.2), 2.0)
@@ -93,7 +100,7 @@ func _draw_light() -> void:
 
 
 func _draw_words(words: Node2D) -> void:
-	var near := is_near()
+	var near := _level.station_near() == self
 	var title := "F: %s" % NAMES[kind] if near else NAMES[kind]
 	var font_size := 22 if near else 17
 	TitleCard.draw_text(words, title, Vector2(-TitleCard.width_of(title, font_size) / 2.0, -LABEL_HEIGHTS[kind]), font_size, LIT if near else QUIET, 6)

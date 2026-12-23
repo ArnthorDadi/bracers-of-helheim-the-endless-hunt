@@ -76,7 +76,20 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO, 0.0, Iso.SQUASH)
 		draw_arc(Vector2.ZERO, 24.0 * pulse, 0.0, TAU, 32, color, 3.0)
 		draw_set_transform(Vector2.ZERO)
+	# What he chose not to pick up stays dim and nameless.
+	if _is_junk() and not Settings.break_junk:
+		color.a = 0.35
+		draw_circle(lift, 6.0, color)
+		return
 	match loot.kind:
+		Loot.Kind.GOLD:
+			for i: int in clampi(2 + loot.amount / 6, 2, 6):
+				var at := lift + Vector2((i % 3 - 1) * 8.0 + (i / 3) * 4.0, 5.0 - (i / 3) * 6.0)
+				draw_set_transform(at, 0.0, Vector2(1.0, 0.6))
+				draw_circle(Vector2(0, 3), 6.0, color.darkened(0.55))
+				draw_circle(Vector2.ZERO, 6.0, color)
+				draw_circle(Vector2(-1.5, -1.5), 2.5, color.lightened(0.6))
+			draw_set_transform(Vector2.ZERO)
 		Loot.Kind.RUNE:
 			ItemArt.draw_rune(self, Rect2(lift - Vector2(13, 13), Vector2(26, 26)), loot.rune)
 		Loot.Kind.BRACER:
@@ -88,19 +101,34 @@ func _draw() -> void:
 		_:
 			draw_circle(lift, 7.0, color.darkened(0.4))
 			draw_circle(lift, 5.0, color)
-	if progress >= 1.0 and loot.kind != Loot.Kind.BLOOD:
+	if progress >= 1.0 and loot.kind != Loot.Kind.BLOOD and loot.kind != Loot.Kind.GOLD:
 		_draw_label(lift + Vector2(0, -20), color)
 
 
 ## Blood stays on the ground until it's needed.
 func _wanted() -> bool:
 	var player := _level.player
-	if player.is_dead() or _retry_left > 0.0:
+	if player.is_dead() or _retry_left > 0.0 or (_is_junk() and not Settings.break_junk):
 		return false
 	return loot.kind != Loot.Kind.BLOOD or player.health < player.max_health()
 
 
+func _is_junk() -> bool:
+	return loot.gear() != null and loot.gear().rarity < Settings.pickup
+
+
 func _take() -> void:
+	if loot.kind == Loot.Kind.GOLD:
+		_level.player.inventory.add_gold(loot.amount)
+		Sound.play(&"pickup", 0.0, _streak_pitch())
+		_show_taken()
+		queue_free()
+		return
+	if _is_junk() and _level.player.inventory.break_found(loot.gear()):
+		Sound.play(&"salvage", -8.0)
+		_show_taken()
+		queue_free()
+		return
 	if loot.kind == Loot.Kind.BLOOD:
 		_level.player.heal(_level.player.inventory.stat(&"blood", Loot.HEAL))
 		Sound.play(&"heal")

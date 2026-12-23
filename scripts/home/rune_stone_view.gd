@@ -76,7 +76,8 @@ func _refresh() -> void:
 		if tile.item == focused_rune:
 			tile.grab_focus()
 			return
-	_tiles[0].grab_focus()
+	if not _tiles.is_empty():
+		_tiles[0].grab_focus()
 
 
 func _gain() -> int:

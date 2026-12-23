@@ -18,15 +18,8 @@ static func make(rune: Rune, at: Vector2) -> RuneTile:
 	tile.size = BAG_SIZE
 	tile.position = at
 	tile.item = rune
-	tile.focus_mode = Control.FOCUS_ALL
+	tile.take_focus()
 	return tile
-
-
-func _ready() -> void:
-	super()
-	mouse_entered.connect(grab_focus)
-	focus_entered.connect(queue_redraw)
-	focus_exited.connect(queue_redraw)
 
 
 func _draw() -> void:
@@ -43,16 +36,6 @@ func _draw() -> void:
 	elif is_food:
 		draw_rect(rect, Color(BETTER, 0.15))
 		draw_rect(rect, BETTER, false, 4.0)
-	if has_focus():
-		draw_rect(rect.grow(4.0), Color.WHITE, false, 2.0)
-
-
-func _gui_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"ui_accept"):
-		clicked.emit(self, MOUSE_BUTTON_LEFT, false)
-		accept_event()
-	else:
-		super(event)
 
 
 func _get_drag_data(_at: Vector2) -> Variant:

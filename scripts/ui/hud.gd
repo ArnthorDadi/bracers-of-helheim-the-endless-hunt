@@ -68,6 +68,7 @@ func _draw() -> void:
 	# The summary after a fall has its own count, which no longer changes.
 	if not player.is_dead():
 		_text("Home" if level.is_home else "Depth %d    Kills %d" % [level.depth, level.kills], Vector2(24, 36), 20)
+		_text("%d gold" % player.inventory.gold, Vector2(24, 88), 17, Loot.GOLD_COLOR)
 	var use := "F use    " if level.is_home else ""
 	var map := "" if level.is_home else "Tab map    "
 	_text("WASD move    Space dodge    mouse aim    %sI gear    C stats    %sEsc menu" % [use, map], Vector2(24, 62), 15, Color(1, 1, 1, 0.55))
