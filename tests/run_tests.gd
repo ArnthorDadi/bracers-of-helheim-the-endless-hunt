@@ -16,6 +16,7 @@ func _initialize() -> void:
 	_test_loot()
 	_test_inventory()
 	_test_audio_files()
+	_test_corpses()
 	print("%d passed, %d failed" % [_passed, _failed])
 	quit(1 if _failed > 0 else 0)
 
@@ -214,3 +215,33 @@ func _test_audio_files() -> void:
 		if not ResourceLoader.exists("res://assets/audio/music/%s.ogg" % id):
 			missing.append(id)
 	_check("every sound has a file", missing.size(), 0)
+
+
+## Thrown at every wall of a room, a body must lie down clear of the walls.
+func _test_corpses() -> void:
+	var map := DungeonMap.new(11)
+	var jumps := 0
+	var hidden := 0
+	var restless := 0
+	var upright := 0
+	for i: int in 24:
+		var holder := Node2D.new()
+		var body := Node2D.new()
+		body.scale = Vector2(2.25, 2.25)
+		holder.add_child(body)
+		var fling := Vector2.from_angle(TAU * i / 24.0) * (0.0 if i == 0 else 440.0)
+		var corpse := Corpse.create(map, map.room_center(map.start_room), body, fling, Color.WHITE)
+		for frame: int in 240:
+			if corpse.z_index == 0:
+				var before := corpse._ground
+				corpse._process(1.0 / 60.0)
+				jumps += int(corpse._ground.distance_to(before) > 12.0)
+		hidden += int(map.constrain(corpse._ground, 40.0).distance_to(corpse._ground) > 1.0)
+		restless += int(corpse.z_index == 0)
+		upright += int(absf(sin(corpse._pivot.rotation)) < 0.9)
+		corpse.free()
+		holder.free()
+	_check("corpses never jump", jumps, 0)
+	_check("corpses rest clear of walls", hidden, 0)
+	_check("corpses come to rest", restless, 0)
+	_check("corpses end up lying down", upright, 0)

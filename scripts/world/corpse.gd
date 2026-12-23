@@ -1,0 +1,107 @@
+class_name Corpse
+extends Node2D
+## A dead enemy's body. The killing blow throws it, then it stays on the ground
+## until the next map. Looks only: nothing in the game reacts to it.
+
+const GRAVITY := 900.0
+## Enemies can die this close to a wall.
+const START_GAP := 14.0
+const GAP_TIME := 0.7
+const BOUNCE := 0.3
+const DEAD_TINT := Color(0.5, 0.52, 0.58)
+## Its own dice, so looks never change how a fight plays out.
+static var _rng := RandomNumberGenerator.new()
+
+var _map: DungeonMap
+var _ground: Vector2
+var _velocity: Vector2
+## Of the middle of the body above the ground.
+var _height: float
+var _rest_height: float
+var _rise: float
+## Kept from walls once it lies still, or the wall behind would cover it.
+var _wall_gap: float
+var _turn_from: float
+var _turn_to: float
+var _air_time: float
+var _age := 0.0
+var _bounced := false
+var _width: float
+var _tint: Color
+var _body: Node2D
+var _pivot := Node2D.new()
+
+
+## Takes over `body`, whose origin is at its feet. `fling` is ground speed.
+static func create(map: DungeonMap, at: Vector2, body: Node2D, fling: Vector2, tint: Color) -> Corpse:
+	var corpse := Corpse.new()
+	corpse._map = map
+	corpse._ground = at
+	corpse.position = Iso.to_screen(at)
+	corpse._velocity = fling
+	corpse._tint = tint * DEAD_TINT
+	corpse._take(body)
+	return corpse
+
+
+func _process(delta: float) -> void:
+	_age += delta
+	# The gap grows over time, so a body next to a wall slides out instead of jumping.
+	var gap := lerpf(START_GAP, _wall_gap, minf(1.0, _age / GAP_TIME))
+	# Small steps, so a slow frame can't carry the body through a wall.
+	_ground = _map.constrain(_ground + (_velocity * delta).limit_length(30.0), gap)
+	_rise -= GRAVITY * delta
+	_height += _rise * delta
+	if _height <= _rest_height:
+		_height = _rest_height
+		_rise = 0.0 if _bounced else -_rise * BOUNCE
+		_bounced = true
+		_velocity *= 0.5
+	var turned := minf(1.0, _age / _air_time)
+	_pivot.rotation = lerpf(_turn_from, _turn_to, turned)
+	_body.modulate = _body.modulate.lerp(_tint, 1.0 - exp(-8.0 * delta))
+	position = Iso.to_screen(_ground)
+	_pivot.position.y = -_height
+	queue_redraw()
+	if _bounced and _height <= _rest_height and _velocity.length() < 8.0 and _age > 1.0:
+		_settle()
+
+
+func _draw() -> void:
+	draw_set_transform(Vector2.ZERO, 0.0, Iso.SQUASH)
+	draw_circle(Vector2.ZERO, _width, Color(0, 0, 0, 0.35))
+
+
+func _take(body: Node2D) -> void:
+	_body = body
+	# The boss can die in the middle of a leap.
+	var lifted := -body.position.y
+	var size := absf(body.scale.y)
+	var middle := 16.0 * size
+	_width = 9.0 * size
+	_rest_height = 6.0 * size
+	# At most one cell, because the map only checks walls that close.
+	_wall_gap = minf(20.0 * size, DungeonMap.SIDE)
+	_height = middle + lifted
+	_turn_from = body.rotation
+	body.get_parent().remove_child(body)
+	body.position = Vector2(0, middle)
+	body.rotation = 0.0
+	_pivot.add_child(body)
+	_pivot.position.y = -_height
+	_pivot.rotation = _turn_from
+	add_child(_pivot)
+	var speed := _velocity.length()
+	_rise = 60.0 + speed * 0.65
+	var side := signf(_velocity.x) if absf(_velocity.x) > 1.0 else (1.0 if _rng.randf() < 0.5 else -1.0)
+	var flips := 1.0 if speed > 300.0 else 0.0
+	_turn_to = side * (PI / 2.0 + flips * TAU + _rng.randf_range(-0.25, 0.25))
+	# Time until it lands, so the turn ends with the body lying flat.
+	_air_time = (_rise + sqrt(_rise * _rise + 2.0 * GRAVITY * (_height - _rest_height))) / GRAVITY
+
+
+## Under everything that still matters, and no more work per frame.
+func _settle() -> void:
+	z_index = -1
+	_body.modulate = _tint
+	set_process(false)
