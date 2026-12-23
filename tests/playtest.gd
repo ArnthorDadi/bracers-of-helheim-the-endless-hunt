@@ -908,8 +908,32 @@ func _check_title() -> void:
 	_expect("settings are read back", not Settings.damage_numbers)
 	await _choose("Back")
 
+	await process_frame
+	var page := _main_menu_page()
+	var first := page.get_child(0) as Button
+	var margin := func(button: Button) -> float: return button.get_theme_stylebox(&"normal").content_margin_left
+	_expect("rows come in one after another", first.modulate.a > (page.get_child(2) as Control).modulate.a and margin.call(first) > MenuList.MARGIN + MenuList.STEP)
+	for i: int in 60:
+		await process_frame
+	_expect("only the chosen button steps out", margin.call(first) > MenuList.MARGIN + 13.0 and is_equal_approx(margin.call(page.get_child(1)), MenuList.MARGIN)
+		and (page.get_child(2) as Control).modulate.a == 1.0)
+	var redraws := [0]
+	first.draw.connect(func() -> void: redraws[0] += 1)
+	for i: int in 20:
+		await process_frame
+	_expect("a still menu draws nothing anew", redraws[0] == 0)
+	var highlight := first.get_theme_stylebox(&"focus") as StyleBoxFlat
+	page._flashes[first] = 1.0
+	await process_frame
+	_expect("a press lights the button up", highlight.bg_color.a > 0.4)
+	await _check_lightning()
+
 	# Keys only: focus starts on the first button.
 	await _press(&"ui_accept")
+	var art := (root.find_children("*", "Title", true, false).back() as Title)._art
+	for i: int in 15:
+		await process_frame
+	_expect("the picture comes closer", art.scale.x > 1.0 and art._light() > 0.0)
 	_main = await _wait_for_main()
 	_expect("New game starts with the keyboard", _main != null and _main.level.depth == 1)
 	var number := DamageNumber.create(Vector2.ZERO, 5.0, Color.WHITE)
@@ -965,6 +989,38 @@ func _check_title() -> void:
 	await _close()
 	DirAccess.remove_absolute(path)
 	DirAccess.remove_absolute(Settings.path)
+
+
+## Pressing during natural lightning must not add up to more than three flashes.
+func _check_lightning() -> void:
+	var art := (root.find_children("*", "Title", true, false).back() as Title)._art
+	var peaks := func(press_at: int) -> int:
+		art._flash = 1.0
+		art._glow = 0.0
+		var count := 1
+		var last := 1.0
+		var rising := false
+		for i: int in 60:
+			if i == press_at:
+				art.strike()
+			art._process(1.0 / 60.0)
+			var light := art._light()
+			if rising and light < last:
+				count += 1
+			rising = light > last
+			last = light
+		return count
+	var counts := range(0, 60, 3).map(peaks)
+	_expect("at most three flashes a second, whenever he presses: %s" % [counts], counts.max() <= 3)
+	art._flash = 0.0
+	art._glow = 0.0
+	art.strike()
+	_expect("starting a game brings lightning", art._light() > 0.0)
+	art._glow = 0.0
+
+
+func _main_menu_page() -> MenuList:
+	return (root.find_children("*", "Title", true, false).back() as Title)._page
 
 
 func _check_save() -> void:

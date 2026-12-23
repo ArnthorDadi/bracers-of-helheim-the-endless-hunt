@@ -14,6 +14,8 @@ var _ledge := Node2D.new()
 var _viking: VikingBody
 var _drift := Vector2.ZERO
 var _flash := 0.0
+## A strike on demand. It flashes once and fades, without beats.
+var _glow := 0.0
 var _next_flash := 4.0
 
 
@@ -47,12 +49,28 @@ func _process(delta: float) -> void:
 		_next_flash = randf_range(5.0, 11.0)
 		_flash = 1.0
 	_flash *= exp(-4.5 * delta)
+	_glow *= exp(-4.5 * delta)
 	_sky.set_shader_parameter(&"size", _painting.size)
 	_sky.set_shader_parameter(&"drift", _drift)
-	# Two quick beats, like real lightning.
-	_sky.set_shader_parameter(&"flash", _flash * (0.6 + 0.4 * sin(_flash * 22.0)))
-	_ledge.position = Vector2(size.x / 2.0 + VIKING_AT.x * size.y, VIKING_AT.y * size.y)
+	_sky.set_shader_parameter(&"flash", _light())
+	_ledge.position = viking_at()
 	_viking.animate(delta, Vector2.ZERO, Vector2.LEFT)
+
+
+func _light() -> float:
+	# Two quick beats, like real lightning.
+	return maxf(_flash * (0.6 + 0.4 * sin(_flash * 14.0)), _glow) * Settings.screen_effects
+
+
+## Lightning on demand. Left out right after other lightning, because more than three flashes a second can harm.
+func strike() -> void:
+	if maxf(_flash, _glow) < 0.01:
+		_glow = 1.0
+	_next_flash = randf_range(5.0, 11.0)
+
+
+func viking_at() -> Vector2:
+	return Vector2(size.x / 2.0 + VIKING_AT.x * size.y, VIKING_AT.y * size.y)
 
 
 ## Sparks rising from the bracer hand.
