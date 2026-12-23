@@ -61,7 +61,7 @@ func _process(delta: float) -> void:
 	_pivot.rotation = lerpf(_turn_from, _turn_to, turned)
 	_body.modulate = _body.modulate.lerp(_tint, 1.0 - exp(-8.0 * delta))
 	position = Iso.to_screen(_ground)
-	_pivot.position.y = -_height
+	_pivot.position = Vector2(_pivot.position.x * exp(-8.0 * delta), -_height)
 	queue_redraw()
 	if _bounced and _height <= _rest_height and _velocity.length() < 8.0 and _age > 1.0:
 		_settle()
@@ -76,6 +76,8 @@ func _take(body: Node2D) -> void:
 	_body = body
 	# The boss can die in the middle of a leap.
 	var lifted := -body.position.y
+	# A draugr can die in the middle of a lunge.
+	_pivot.position.x = body.position.x
 	var size := absf(body.scale.y)
 	var middle := 16.0 * size
 	_width = 9.0 * size

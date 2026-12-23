@@ -14,6 +14,14 @@ const ELITES: Array[Array] = [
 ]
 const WINDUP := 0.35
 const RECOVER := 0.7
+## Looks only: the lunge ends as the strike lands, so a hit-stop freezes it at its longest.
+const LUNGE_TIME := 0.07
+const LUNGE_BACK := 0.35
+## The same for elites, who would hide the player if they went further.
+const LUNGE := 14.0
+## Less up and down, where the attacker would cover the player.
+const LUNGE_SHAPE := Vector2(1.0, 0.5)
+const ANGER := Color(2.0, 0.75, 0.55)
 const BONE: Array[Color] = [Color(0.86, 0.84, 0.74), Color(0.62, 0.62, 0.56), Color(0.35, 0.7, 0.45)]
 const ICE: Array[Color] = [Color(0.75, 0.95, 1.0), Color(0.45, 0.75, 1.0), Color(0.9, 1.0, 1.0)]
 
@@ -48,6 +56,8 @@ var _flash := 0.0
 var _recoil := 0.0
 var _recoil_side := 1.0
 var _full_scale := Vector2.ONE
+## Toward the player on screen. Kept from the strike until the next attack.
+var _attack_way := Vector2.RIGHT
 var _burn_shown := 0.0
 var _burn_timer := 0.0
 
@@ -149,7 +159,7 @@ func _show_hit(dealt: float, push: Vector2, color: Color) -> void:
 	_recoil = maxf(_recoil, lerpf(0.5, 1.0, weight) * recoil_taken)
 	if direction.x != 0.0:
 		_recoil_side = signf(direction.x)
-	level.add_effect(Sparks.create(position, Vector2(0, _body.position.y - bar_height * 0.45) - direction * radius * 0.6, direction, color, lerpf(0.7, 1.3, weight)))
+	level.add_effect(Sparks.create(position, _body.position + Vector2(0, -bar_height * 0.45) - direction * radius * 0.6, direction, color, lerpf(0.7, 1.3, weight)))
 	level.add_effect(DamageNumber.create(position + Vector2(0, 10.0 - bar_height), dealt, color, lerpf(0.8, 1.25, weight)))
 
 
@@ -170,14 +180,21 @@ func _think(delta: float) -> void:
 			if _timer <= 0.0:
 				level.sound(&"swipe", ground)
 				# A little extra reach, but stepping back in time still dodges it.
+				var health_before := target.health
 				if gap.length() <= REACH + radius - RADIUS + 14.0:
 					target.take_damage(damage, elite_name != "")
+				_show_swipe(Claw.BLOOD if target.health < health_before else Claw.MISS)
 				_state = State.RECOVER
 				_timer = RECOVER
 		State.RECOVER:
 			_timer -= delta
 			if _timer <= 0.0:
 				_state = State.CHASE
+
+
+func _show_swipe(color: Color) -> void:
+	var middle := Vector2(0, -bar_height * 0.4)
+	level.add_effect(Claw.create(position, middle + _attack_way * LUNGE_SHAPE * radius * 1.9, _attack_way, radius / RADIUS, color))
 
 
 ## Straight there when nothing is in the way, else around the walls.
@@ -239,15 +256,36 @@ func _leave_body(fling: Vector2) -> void:
 
 
 func _animate() -> void:
-	var lean := sin(_walk) * 0.12
 	if _state == State.WINDUP:
-		lean = -0.3 * signf(level.player.ground.x - ground.x)
+		_attack_way = position.direction_to(level.player.position)
+	var thrust := _thrust()
+	# Coils away from the player, then lunges.
+	_body.position = _attack_way * LUNGE_SHAPE * thrust * (LUNGE if thrust > 0.0 else radius * 0.6)
+	var lean := sin(_walk) * 0.12 * (1.0 - absf(thrust)) + _attack_way.x * thrust * (0.25 if thrust > 0.0 else 0.45)
 	# Rocks away from the blow and is squashed by it, then springs back.
 	_body.rotation = lean + _recoil_side * _recoil * 0.4
 	var facing := 1.0 if level.player.ground.x >= ground.x else -1.0
 	_body.scale = _full_scale * Vector2(facing * (1.0 + 0.22 * _recoil), 1.0 - 0.2 * _recoil)
+	_stretch_body(0.14 * thrust)
 	var tint := Color(0.55, 0.85, 1.25) if ailments.is_chilled() else elite_color
+	tint = tint.lerp(tint * ANGER, maxf(0.0, -thrust))
 	_body.modulate = tint.lerp(Color(4, 4, 4), _flash)
+
+
+## The attack as a movement: down to -1 while coiling, up to 1 in the lunge, 0 at rest.
+func _thrust() -> float:
+	if _state == State.WINDUP:
+		if _timer < LUNGE_TIME:
+			return lerpf(1.0, -1.0, _timer / LUNGE_TIME)
+		return -ease((WINDUP - _timer) / (WINDUP - LUNGE_TIME), 0.4)
+	if _state == State.RECOVER:
+		return 1.0 - smoothstep(0.0, LUNGE_BACK, RECOVER - _timer)
+	return 0.0
+
+
+## Taller and thinner above 0, lower and wider below.
+func _stretch_body(amount: float) -> void:
+	_body.scale *= Vector2(1.0 - amount, 1.0 + amount)
 
 
 func _strongest_color(parts: Dictionary) -> Color:
