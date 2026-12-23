@@ -317,6 +317,7 @@ EFFECTS = {
     "last_stand": lambda r: mixed((0, drum(r, 44, 1.2, 0.5), 1.1), (0, choir(r, note(0), 1.6, 0.05, 1.3), 0.3), (0, choir(r, note(7), 1.6, 0.05, 1.3), 0.25), (0.05, ring([587, 880, 1318], 1.4, 3), 0.4)),
     "axe_spin": lambda r: whoosh(r, 0.3, 180, 900),
     "axe_catch": lambda r: mixed((0, drum(r, 90, 0.3, 0.4), 1.0), (0, ring([620, 1130, 1870], 0.5, 9), 0.3)),
+    "block": lambda r: mixed((0, ring((620, 930, 1480), 0.3, 16), 0.8), (0, hiss(r, 0.08, 1500, 6000, 60), 0.7)),
     "chant": lambda r: mixed((0, choir(r, note(-12), 1.4, 0.15, 0.9), 0.5), (0, choir(r, note(-5), 1.4, 0.15, 0.9), 0.35), (0.3, choir(r, note(-9), 1.0, 0.1, 0.7), 0.3)),
     "wolf_growl": lambda r: mixed((0, growl(r, 92, 0.6, 0.9), 0.9), (0.03, growl(r, 141, 0.5, 0.7), 0.5), (0.42, growl(r, 210, 0.22, 0.4), 0.8)),
     "hex": lambda r: mixed((0, bowed(r, note(-5), 0.5, 0.05), 0.5), (0, bowed(r, note(1), 0.5, 0.05), 0.4), (0, ring([410, 733, 1211], 0.6, 8), 0.3)),

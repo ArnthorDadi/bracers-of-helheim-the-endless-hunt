@@ -12,6 +12,7 @@ signal announced(title: String, line: String, color: Color, at: Vector2)
 const DRAUGR: PackedScene = preload("res://scenes/draugr.tscn")
 const ARCHER: PackedScene = preload("res://scenes/archer.tscn")
 const BLOATED: PackedScene = preload("res://scenes/bloated.tscn")
+const SHIELD_BEARER: PackedScene = preload("res://scenes/shield_bearer.tscn")
 const CHANTER: PackedScene = preload("res://scenes/chanter.tscn")
 const WOLF: PackedScene = preload("res://scenes/wolf.tscn")
 ## They take turns, map by map.
@@ -44,6 +45,9 @@ const WOLF_PACK_EACH := 4
 const WOLF_PACK_SHARE := 0.6
 ## From here on, every other pack of draugr has a chanter in its middle.
 const CHANTERS_FROM := 5
+## From here on, the other packs of draugr march behind shield-bearers.
+const SHIELDS_FROM := 6
+const SHIELDS_EACH := 3
 ## On the first map, the packs nearest the start are smaller and have no elite. He meets them
 ## with one rune and no loot, and often two or three packs at once.
 const FIRST_PACKS := 3
@@ -378,6 +382,10 @@ func wolves_pouncing() -> int:
 	return awake.filter(func(enemy: Draugr) -> bool: return enemy is Wolf and (enemy as Wolf).is_pouncing()).size()
 
 
+func has_shields(pack: int) -> bool:
+	return depth >= SHIELDS_FROM and pack % 2 == 1
+
+
 func has_chanter(pack: int) -> bool:
 	return depth >= CHANTERS_FROM and pack % 2 == 0
 
@@ -433,6 +441,9 @@ func _populate() -> void:
 			pack.back().make_elite(rng.randi() % Draugr.ELITES.size())
 		if has_chanter(packs.find(spot)) and not wolves:
 			pack.append(spawn(CHANTER, pack_at))
+		if has_shields(packs.find(spot)) and not wolves and not first.has(spot):
+			for i: int in SHIELDS_EACH:
+				pack.append(spawn(SHIELD_BEARER, pack_at + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(10.0, PACK_SPREAD)))
 		for enemy: Draugr in pack:
 			enemy.pack = pack
 	var wanted := roundi(AMBUSHES * offer.times(MapOffer.Danger.GRAVES, 2.0))
