@@ -4,6 +4,10 @@ extends Control
 
 const MENU_AT := Vector2(78, 372)
 const FADE := 0.6
+## Of a row that destroys something.
+const DANGER := Color(1.0, 0.42, 0.36)
+## Added to the name of a save that New game replaced. Only the last one is kept.
+const OLD := ".old"
 ## How far the picture comes closer when the game starts.
 const ZOOM := 1.18
 
@@ -79,7 +83,7 @@ func show_menu() -> void:
 			menu.add_note("%s   ·   %d rune%s" % [saved["bracer"], runes, "" if runes == 1 else "s"], (saved["color"] as Color).lerp(MenuList.NOTE, 0.25))
 		# A little air before the next row.
 		menu.add_note("").custom_minimum_size.y = 6
-	menu.add_item("New game", play if depth == 0 else ask_new_game.bind(depth))
+	menu.add_item("New game", play if depth == 0 else ask_new_game.bind(saved))
 	menu.add_item("Sparring", show_sparring)
 	menu.add_item("Settings", show_settings)
 	menu.add_item("Quit", get_tree().quit)
@@ -92,13 +96,23 @@ func show_settings() -> void:
 	_open(menu)
 
 
-func ask_new_game(depth: int) -> void:
+## `saved` is what SaveFile.peek told of the game that would be lost.
+func ask_new_game(saved: Dictionary) -> void:
 	var menu := MenuList.new()
-	menu.add_heading("This deletes your saved game:\ndepth %d and all your loot." % depth, 24)
+	menu.add_heading("Start over? This deletes your saved game:", 24)
+	menu.add_note("Depth %d   ·   %s gold   ·   all your loot and runes" % [saved["depth"], grouped(saved["gold"])], Color(0.9, 0.92, 0.95))
+	if saved["bracer"] != "":
+		menu.add_note(saved["bracer"], saved["color"])
+	menu.add_note("").custom_minimum_size.y = 6
 	menu.add_item("Keep my save", show_menu)
-	menu.add_item("Delete it and start over", func() -> void:
-		DirAccess.remove_absolute(save_path)
+	var delete := menu.add_item("Delete it and start over", func() -> void:
+		# Set aside, not destroyed: a wrong press can still be undone by hand.
+		DirAccess.rename_absolute(save_path, save_path + OLD)
 		play())
+	for state: String in ["font_color", "font_pressed_color"]:
+		delete.add_theme_color_override(state, DANGER.darkened(0.15))
+	for state: String in ["font_hover_color", "font_focus_color", "font_hover_pressed_color"]:
+		delete.add_theme_color_override(state, DANGER)
 	_open(menu)
 
 
