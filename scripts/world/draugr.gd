@@ -147,7 +147,7 @@ func _think(delta: float) -> void:
 				level.sound(&"swipe", ground)
 				# A little extra reach, but stepping back in time still dodges it.
 				if gap.length() <= REACH + radius - RADIUS + 14.0:
-					target.take_damage(damage)
+					target.take_damage(damage, elite_name != "")
 				_state = State.RECOVER
 				_timer = RECOVER
 		State.RECOVER:

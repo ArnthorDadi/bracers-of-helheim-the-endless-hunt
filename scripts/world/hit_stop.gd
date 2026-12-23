@@ -1,0 +1,68 @@
+class_name HitStop
+extends Node
+## Freezes time for a moment on big impacts, so they land harder.
+## Small hits never use it: in a crowd that would only feel like stutter.
+
+const FROZEN := 0.05
+const SLOW := 0.2
+## Real seconds after a stop before the next plain freeze, so chain kills don't stutter.
+const REST := 0.35
+
+## All in real seconds.
+var _freeze_left := 0.0
+var _slow_left := 0.0
+var _slow_time := 0.0
+var _rest_left := 0.0
+
+
+func _init() -> void:
+	# Runs while paused, and before anything that could start a new stop this frame.
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	process_priority = -100
+
+
+## Time freezes, then speeds back up over `slow` seconds.
+## Call it from _process or a timer. Earlier in the frame, the freeze comes out too short.
+func strike(freeze: float, slow: float = 0.0) -> void:
+	if slow <= 0.0 and _rest_left > 0.0:
+		return
+	_freeze_left = maxf(_freeze_left, freeze)
+	_slow_left = maxf(_slow_left, slow)
+	_slow_time = _slow_left
+	_rest_left = REST
+	Engine.time_scale = FROZEN
+
+
+func cancel() -> void:
+	_freeze_left = 0.0
+	_slow_left = 0.0
+	_rest_left = 0.0
+	Engine.time_scale = 1.0
+
+
+func _process(delta: float) -> void:
+	# Menus open at full speed. The rest of the stop waits for the game.
+	if get_tree().paused:
+		Engine.time_scale = 1.0
+		return
+	var real := delta / Engine.time_scale
+	if _freeze_left > 0.0:
+		_freeze_left -= real
+	elif _slow_left > 0.0:
+		_slow_left -= real
+	else:
+		_rest_left = maxf(0.0, _rest_left - real)
+	Engine.time_scale = _scale()
+
+
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
+
+
+func _scale() -> float:
+	if _freeze_left > 0.0:
+		return FROZEN
+	if _slow_left > 0.0:
+		var progress := 1.0 - _slow_left / _slow_time
+		return lerpf(SLOW, 1.0, progress * progress)
+	return 1.0

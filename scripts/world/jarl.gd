@@ -73,7 +73,7 @@ func _strike() -> void:
 	level.player.camera.shake(9.0)
 	level.sound(&"boss_slam", _strike_at)
 	if level.player.ground.distance_to(_strike_at) <= _strike_radius():
-		level.player.take_damage(damage)
+		level.player.take_damage(damage, true)
 
 
 func _strike_radius() -> float:

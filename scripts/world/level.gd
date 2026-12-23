@@ -11,6 +11,8 @@ const WAKE_RANGE := 430.0
 const WAKE_CHECK := 0.2
 const FIELD_LIMIT := 26
 const EXPLODE_RANGE := 120.0
+## Kills in one frame that count as a big moment.
+const MASS_KILL := 4
 
 @export var player: Player
 
@@ -28,8 +30,11 @@ var rng := RandomNumberGenerator.new()
 
 var _player_cell := Vector2i(-1, -1)
 var _wake_left := 0.0
+var _kill_frame := -1
+var _kills_this_frame := 0
 
 @onready var actors: Node2D = $Actors
+@onready var hit_stop: HitStop = $HitStop
 
 
 func _process(delta: float) -> void:
@@ -65,6 +70,7 @@ func _draw() -> void:
 ## Builds a new map and puts the player at its start.
 func build(p_depth: int, map_seed: int) -> void:
 	depth = p_depth
+	hit_stop.cancel()
 	rng.seed = map_seed
 	map = DungeonMap.new(map_seed)
 	for child: Node in actors.get_children():
@@ -148,6 +154,7 @@ func on_enemy_died(enemy: Draugr) -> void:
 	enemies.erase(enemy)
 	awake.erase(enemy)
 	kills += 1
+	_mark_big_kills(enemy)
 	sound(&"draugr_die", enemy.ground)
 	player.heal(player.inventory.stat(&"life_on_kill", 0.0))
 	drop_loot(enemy.loot_source, enemy.ground)
@@ -157,11 +164,24 @@ func on_enemy_died(enemy: Draugr) -> void:
 	if enemy == boss:
 		boss = null
 		player.camera.shake(12.0)
+		hit_stop.strike(0.15, 1.1)
 		portal = Portal.create(self, map.room_center(map.boss_room))
 		add_effect(portal)
 		Sound.play(&"portal")
 		Sound.play_music(&"dungeon")
 		message.emit("The way deeper is open", Color(0.5, 0.9, 1.0))
+
+
+## Freezes time for an elite, or for many kills at once.
+func _mark_big_kills(enemy: Draugr) -> void:
+	if _kill_frame != Engine.get_process_frames():
+		_kill_frame = Engine.get_process_frames()
+		_kills_this_frame = 0
+	_kills_this_frame += 1
+	if enemy.loot_source == Loot.Source.ELITE:
+		hit_stop.strike(0.09)
+	elif _kills_this_frame == MASS_KILL:
+		hit_stop.strike(0.07)
 
 
 func _explode(at: Vector2, damage: float) -> void:

@@ -43,6 +43,7 @@ func _run() -> void:
 		await _climb(int(_part.trim_prefix("climb")))
 	if _part == "screen":
 		await _check_screen()
+		await _check_hit_stops()
 	if _part == "save":
 		await _check_save()
 	if _part == "title":
@@ -300,6 +301,45 @@ func _wait_for_main() -> Main:
 		await process_frame
 	var found := root.find_children("*", "Main", false, false)
 	return found[0] as Main if found.size() == 1 and root.find_children("*", "Title", false, false).is_empty() else null
+
+
+## Which moments freeze time, and that nothing leaves it slow.
+func _check_hit_stops() -> void:
+	await _open()
+	_main.start_map(10, 11)
+	var level := _main.level
+	var player := _main.player
+	var near := player.ground + Vector2(60, 0)
+	var frozen := func() -> bool: return Engine.time_scale < 1.0
+	player.take_damage(player.max_health() * 0.3)
+	_expect("a plain hit never freezes time", not frozen.call())
+	level.spawn(Level.DRAUGR, near).take_hit({&"physical": 1e6}, Vector2.RIGHT)
+	_expect("one plain kill never freezes time", not frozen.call())
+	player.place(player.ground)
+	player._grace_left = 0.0
+	player.take_damage(1.0, true)
+	_expect("a heavy hit freezes time", frozen.call())
+	level.hit_stop.cancel()
+	var elite := level.spawn(Level.DRAUGR, near)
+	elite.make_elite(0)
+	elite.take_hit({&"physical": 1e6}, Vector2.RIGHT)
+	_expect("an elite kill freezes time", frozen.call())
+	level.hit_stop.cancel()
+	await process_frame
+	for i: int in Level.MASS_KILL:
+		level.spawn(Level.DRAUGR, near).take_hit({&"physical": 1e6}, Vector2.RIGHT)
+	_expect("many kills at once freeze time", frozen.call())
+	level.hit_stop.cancel()
+	level.boss.take_hit({&"physical": 1e9}, Vector2.RIGHT)
+	_expect("the boss dies in slow motion", frozen.call() and level.hit_stop._slow_left > 0.5)
+	_main.start_map(10, 11)
+	_expect("a new map runs at full speed", not frozen.call())
+	player._grace_left = 0.0
+	player.take_damage(1e6)
+	_expect("the player dies in slow motion", player.is_dead() and frozen.call())
+	_main.restart()
+	_expect("a restart runs at full speed", not frozen.call())
+	await _close()
 
 
 func _check_title() -> void:

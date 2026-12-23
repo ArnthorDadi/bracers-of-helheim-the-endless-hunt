@@ -149,8 +149,9 @@ func _start_music(id: StringName) -> void:
 	_music.volume_db = SILENT if old != null else -12.0
 	add_child(_music)
 	_music.play()
-	create_tween().tween_property(_music, "volume_db", 0.0, CROSSFADE).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	# Music keeps its pace during slow motion.
+	create_tween().set_ignore_time_scale().tween_property(_music, "volume_db", 0.0, CROSSFADE).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	if old != null:
-		var tween := create_tween()
+		var tween := create_tween().set_ignore_time_scale()
 		tween.tween_property(old, "volume_db", SILENT, CROSSFADE).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 		tween.tween_callback(old.queue_free)
