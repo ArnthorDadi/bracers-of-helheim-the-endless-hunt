@@ -1,6 +1,6 @@
 class_name ForgeView
 extends StationView
-## Turns spare bracers into orbs, and embers into sockets.
+## Turns spare gear into orbs, and embers into sockets.
 
 const ART := Rect2(910, 190, 260, 260)
 
@@ -38,7 +38,7 @@ func _refresh() -> void:
 	add_child(_menu)
 	_add_scrap("Break down normal and magic", Bracer.Rarity.MAGIC)
 	_add_scrap("Break down rare too", Bracer.Rarity.RARE)
-	_menu.add_heading("Mythic bracers are never broken down here.", 16)
+	_menu.add_heading("Mythic gear is never broken down here.", 16)
 	var cost := inventory.socket_cost()
 	var embers := inventory.find_orb(Orb.Kind.EMBER)
 	if cost == 0:
@@ -59,7 +59,7 @@ func _add_scrap(text: String, highest: Bracer.Rarity) -> void:
 	var slots := inventory.scrap_slots(highest)
 	var gains := {Orb.Kind.THREAD: 0, Orb.Kind.EMBER: 0}
 	for slot: int in slots:
-		var value := Inventory.scrap_value(inventory.slots[slot] as Bracer)
+		var value := Inventory.scrap_value(inventory.slots[slot] as Gear)
 		for kind: Orb.Kind in gains:
 			gains[kind] += value[kind]
 	var result := "none" if slots.is_empty() else "%d for %d threads, %d embers" % [slots.size(), gains[Orb.Kind.THREAD], gains[Orb.Kind.EMBER]]

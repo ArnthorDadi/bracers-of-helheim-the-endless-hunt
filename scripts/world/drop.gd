@@ -3,7 +3,6 @@ extends Node2D
 ## Loot on the ground. It pops out, bounces, and flies to a nearby player.
 
 const POP_TIME := 0.45
-const PULL_RANGE := 120.0
 const BOUNCE_TIME := 0.2
 ## It starts slowly and speeds up, as if pulled in.
 const PULL_START := 160.0
@@ -54,7 +53,7 @@ func _process(delta: float) -> void:
 	elif _wanted():
 		var player := _level.player
 		var distance := ground.distance_to(player.ground)
-		if distance < PULL_RANGE:
+		if distance < player.pickup_range:
 			_pull = minf(PULL_MAX, _pull + PULL_GAIN * delta)
 			ground = ground.move_toward(player.ground, _pull * delta)
 			if distance < 22.0:
@@ -82,6 +81,8 @@ func _draw() -> void:
 			ItemArt.draw_rune(self, Rect2(lift - Vector2(13, 13), Vector2(26, 26)), loot.rune)
 		Loot.Kind.BRACER:
 			ItemArt.draw_bracer(self, Rect2(lift - Vector2(18, 22), Vector2(36, 36)), loot.bracer)
+		Loot.Kind.ARMOR:
+			ItemArt.draw_armor(self, Rect2(lift - Vector2(16, 18), Vector2(30, 30)), loot.armor)
 		Loot.Kind.THREAD, Loot.Kind.EMBER:
 			ItemArt.draw_orb(self, Rect2(lift - Vector2(12, 14), Vector2(24, 24)), Orb.create(Orb.Kind.THREAD if loot.kind == Loot.Kind.THREAD else Orb.Kind.EMBER))
 		_:
@@ -101,14 +102,14 @@ func _wanted() -> bool:
 
 func _take() -> void:
 	if loot.kind == Loot.Kind.BLOOD:
-		_level.player.heal(Loot.HEAL)
+		_level.player.heal(_level.player.inventory.stat(&"blood", Loot.HEAL))
 		Sound.play(&"heal")
 		_show_taken()
 		queue_free()
 		return
 	var text := _level.player.inventory.pick_up(loot)
 	if text == "":
-		_level.message.emit("Bag full. Break down a bracer (Tab)", Color(1.0, 0.5, 0.4))
+		_level.message.emit("Bag full. Break something down (Tab)", Color(1.0, 0.5, 0.4))
 		_retry_left = 4.0
 		_pull = PULL_START
 		return

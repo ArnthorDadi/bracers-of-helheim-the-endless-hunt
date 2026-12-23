@@ -2,7 +2,7 @@ class_name BracerForge
 extends RefCounted
 ## Makes random bracers and rerolls their links and bonuses.
 
-## stat, kind, tag, lowest, highest, weight
+## All about killing. Armor has the rest. stat, kind, tag, lowest, highest, weight
 const AFFIXES: Array[Array] = [
 	[&"damage", StatMod.Kind.INCREASED, &"", 0.12, 0.25, 10],
 	[&"damage", StatMod.Kind.INCREASED, &"lightning", 0.25, 0.5, 8],
@@ -13,16 +13,12 @@ const AFFIXES: Array[Array] = [
 	[&"added_fire", StatMod.Kind.FLAT, &"", 0.1, 0.25, 6],
 	[&"speed", StatMod.Kind.INCREASED, &"", 0.1, 0.22, 7],
 	[&"radius", StatMod.Kind.INCREASED, &"area", 0.12, 0.28, 6],
-	[&"max_health", StatMod.Kind.FLAT, &"", 15.0, 35.0, 10],
-	[&"life_on_kill", StatMod.Kind.FLAT, &"", 1.0, 3.0, 6],
-	[&"move_speed", StatMod.Kind.INCREASED, &"", 0.06, 0.15, 7],
-	[&"find", StatMod.Kind.INCREASED, &"", 0.2, 0.5, 5],
 	[&"chains", StatMod.Kind.FLAT, &"", 1.0, 1.0, 2],
 	[&"projectiles", StatMod.Kind.FLAT, &"", 1.0, 1.0, 1],
 ]
-const WHOLE_NUMBERS: Array[StringName] = [&"max_health", &"life_on_kill", &"chains", &"projectiles"]
+const WHOLE_NUMBERS: Array[StringName] = [&"max_health", &"life_on_kill", &"chains", &"projectiles", &"dodges", &"warn"]
 ## Bonuses that count things, so deeper maps don't scale them.
-const FIXED: Array[StringName] = [&"chains", &"projectiles"]
+const FIXED: Array[StringName] = [&"chains", &"projectiles", &"dodges", &"warn"]
 const FIRST: Array[String] = ["Grim", "Raven", "Blood", "Frost", "Doom", "Wolf", "Storm", "Grave"]
 const LAST: Array[String] = ["Grasp", "Clasp", "Oath", "Ward", "Bite", "Shackle", "Hold", "Vow"]
 
@@ -79,13 +75,18 @@ static func reroll_links(bracer: Bracer, rng: RandomNumberGenerator) -> void:
 
 
 static func reroll_mods(bracer: Bracer, depth: int, rng: RandomNumberGenerator) -> void:
-	bracer.mods.clear()
+	roll_mods(bracer, AFFIXES, depth, rng)
+
+
+## New bonuses from a table like AFFIXES. How many depends on the rarity.
+static func roll_mods(gear: Gear, affixes: Array, depth: int, rng: RandomNumberGenerator) -> void:
+	gear.mods.clear()
 	var count := 0
-	if bracer.rarity == Bracer.Rarity.MAGIC:
+	if gear.rarity == Gear.Rarity.MAGIC:
 		count = rng.randi_range(1, 2)
-	elif bracer.rarity == Bracer.Rarity.RARE:
+	elif gear.rarity == Gear.Rarity.RARE:
 		count = rng.randi_range(3, 4)
-	var pool := AFFIXES.duplicate()
+	var pool := affixes.duplicate()
 	for i: int in count:
 		var affix := _pick(pool, rng)
 		pool.erase(affix)
@@ -93,10 +94,10 @@ static func reroll_mods(bracer: Bracer, depth: int, rng: RandomNumberGenerator) 
 		if not FIXED.has(affix[0]):
 			value *= 1.0 + 0.06 * (mini(depth, 20) - 1)
 		value = roundf(value) if WHOLE_NUMBERS.has(affix[0]) else snappedf(value, 0.01)
-		bracer.mods.append(StatMod.make(affix[0], affix[1], value, affix[2]))
+		gear.mods.append(StatMod.make(affix[0], affix[1], value, affix[2]))
 
 
-static func _pick(pool: Array[Array], rng: RandomNumberGenerator) -> Array:
+static func _pick(pool: Array, rng: RandomNumberGenerator) -> Array:
 	var sum := 0
 	for affix: Array in pool:
 		sum += affix[5]

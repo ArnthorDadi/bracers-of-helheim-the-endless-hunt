@@ -51,6 +51,10 @@ func _draw() -> void:
 			_mark(center, (node as Chest).ground, Color(1.0, 0.8, 0.3))
 		elif node is Drop and (node as Drop).visible and (node as Drop).loot.is_special():
 			_mark(center, (node as Drop).ground, (node as Drop).loot.color())
+	if level.player.inventory.stat(&"warn", 0.0) > 0.0:
+		for spot: Vector2 in level.ambushes:
+			if is_seen(spot):
+				_mark(center, spot, Color(0.3, 0.9, 0.45), 3.5)
 	if level.boss != null and is_seen(level.boss.ground):
 		_mark(center, level.boss.ground, Color(1.0, 0.25, 0.2), 4.5)
 	if level.portal != null:
@@ -65,10 +69,11 @@ func _mark(center: Vector2, ground: Vector2, color: Color, radius: float = 3.0) 
 
 
 func _reveal() -> void:
-	for dx: int in range(-SIGHT, SIGHT + 1):
-		for dy: int in range(-SIGHT, SIGHT + 1):
+	var sight := roundi(level.player.inventory.stat(&"sight", SIGHT))
+	for dx: int in range(-sight, sight + 1):
+		for dy: int in range(-sight, sight + 1):
 			var cell := _cell + Vector2i(dx, dy)
-			if dx * dx + dy * dy <= SIGHT * SIGHT and _map.is_floor(cell):
+			if dx * dx + dy * dy <= sight * sight and _map.is_floor(cell):
 				var boss_floor := _map.in_arena(cell)
 				_image.set_pixelv(cell, Color(0.65, 0.32, 0.3, 0.85) if boss_floor else Color(0.45, 0.55, 0.68, 0.85))
 	_texture.update(_image)

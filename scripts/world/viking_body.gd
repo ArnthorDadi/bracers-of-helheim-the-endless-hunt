@@ -3,6 +3,7 @@ extends Node2D
 ## Animates the three stacked sprites: legs walk, chest breathes, eyes blink.
 ## The whole body leans and stretches on springs. Looks only: moving itself has no delay.
 
+const ARMOR: Shader = preload("res://shaders/armor.gdshader")
 const LEG_FRAMES: Array[int] = [0, 2, 1, 2]
 const LEG_TIME := 0.11
 const STRIP_FRAMES := 8
@@ -39,6 +40,19 @@ var _was_moving := false
 @onready var _legs: Sprite2D = $Legs
 @onready var _torso: Sprite2D = $Torso
 @onready var _head: Sprite2D = $Head
+
+
+## Paints worn armor onto him. By Armor.Slot, null for none.
+func wear(armor: Array[Armor]) -> void:
+	var parts: Array[Sprite2D] = [_head, _torso, _legs]
+	for slot: int in armor.size():
+		var paint := parts[slot].material as ShaderMaterial
+		if paint == null:
+			paint = ShaderMaterial.new()
+			paint.shader = ARMOR
+			paint.set_shader_parameter(&"slot", slot)
+			parts[slot].material = paint
+		paint.set_shader_parameter(&"metal", Color.TRANSPARENT if armor[slot] == null else armor[slot].color())
 
 
 ## Throws the body into an attack. `toward` is a direction on the screen.

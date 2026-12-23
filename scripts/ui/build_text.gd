@@ -56,14 +56,33 @@ static func worn_bracer(worn: Bracer) -> String:
 	return "\n".join(lines)
 
 
+## `worn` is what he wears in the same place, or null.
+static func armor(piece: Armor, worn: Armor) -> String:
+	var lines := _armor_bonuses(piece)
+	if worn == null:
+		lines.append(quiet("\nYou wear nothing there"))
+	else:
+		lines.append(quiet("\nYou wear: %s" % worn.title))
+		for mod: StatMod in worn.mods:
+			lines.append(quiet(mod.describe()))
+	lines.append(quiet("\nClick to wear it\nShift + right click to break it down"))
+	return "\n".join(lines)
+
+
+static func worn_armor(piece: Armor) -> String:
+	var lines := _armor_bonuses(piece)
+	lines.append(quiet("\nYou wear this. Click to take it off."))
+	return "\n".join(lines)
+
+
 static func orb(p_orb: Orb) -> String:
 	return "\n".join([quiet("You have %d" % p_orb.count), Orb.TEXTS[p_orb.kind], "",
-		"Right click, then left click a bracer.", "Hold Shift to use several.", quiet("\nRight click or Esc puts it back")])
+		"Right click, then left click a bracer%s." % (" or armor" if p_orb.kind == Orb.Kind.EMBER else ""), "Hold Shift to use several.", quiet("\nRight click or Esc puts it back")])
 
 
-## What the orb on the mouse would do to a bracer.
-static func orb_use(p_orb: Orb, target: Bracer) -> String:
-	var lines := _bonuses(target)
+## What the orb on the mouse would do to a bracer or armor.
+static func orb_use(p_orb: Orb, target: Gear) -> String:
+	var lines := _armor_bonuses(target as Armor) if target is Armor else _bonuses(target as Bracer)
 	var trouble := p_orb.problem(target)
 	lines.append("")
 	if trouble == "":
@@ -113,6 +132,13 @@ static func _bonuses(p_bracer: Bracer) -> PackedStringArray:
 		lines.append(mod.describe())
 	if p_bracer.mods.is_empty():
 		lines.append("No bonuses")
+	return lines
+
+
+static func _armor_bonuses(piece: Armor) -> PackedStringArray:
+	var lines: PackedStringArray = [quiet("%s %s" % [RARITIES[piece.rarity], Armor.NAMES[piece.slot].to_lower()])]
+	for mod: StatMod in piece.mods:
+		lines.append(mod.describe())
 	return lines
 
 

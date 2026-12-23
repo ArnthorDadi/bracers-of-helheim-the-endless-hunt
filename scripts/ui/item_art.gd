@@ -1,6 +1,6 @@
 class_name ItemArt
 extends RefCounted
-## Draws runes, bracers and orbs on any canvas.
+## Draws runes, gear and orbs on any canvas.
 
 
 ## Skills are bright squares, supports are dark with cut corners.
@@ -25,6 +25,10 @@ static func draw_bracer(canvas: CanvasItem, rect: Rect2, bracer: Bracer) -> void
 		canvas.draw_line(from + Vector2(step * link.x, 0), from + Vector2(step * link.y, 0), Color(1.0, 0.78, 0.3), maxf(1.0, rect.size.x * 0.04))
 	for i: int in bracer.socket_count:
 		canvas.draw_circle(from + Vector2(step * i, 0), rect.size.x * 0.065, bracer.color())
+
+
+static func draw_armor(canvas: CanvasItem, rect: Rect2, armor: Armor) -> void:
+	draw_picture(canvas, rect, RuneArt.picture(Armor.PICTURES[armor.slot], armor.color()), 0.9)
 
 
 static func draw_orb(canvas: CanvasItem, rect: Rect2, orb: Orb) -> void:
