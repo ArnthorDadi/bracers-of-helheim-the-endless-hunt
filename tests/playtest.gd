@@ -49,6 +49,7 @@ func _run() -> void:
 		await _check_loot_reveal()
 		await _check_danger()
 		await _check_boss_moments()
+		await _check_viking_moves()
 	if _part == "save":
 		await _check_save()
 	if _part == "title":
@@ -578,6 +579,52 @@ func _check_boss_moments() -> void:
 	await wait.call(20)
 	_expect("the camera stays put with screen effects off", camera.zoom == Vector2.ONE and camera.offset == Vector2.ZERO)
 	Settings.screen_effects = 1.0
+	await _close()
+
+
+## The viking's body has weight, but his feet obey at once.
+func _check_viking_moves() -> void:
+	await _open()
+	_main.start_map(1, 11)
+	for enemy: Draugr in _main.level.enemies.duplicate():
+		enemy.ground = Vector2(-9999, -9999)
+	var player := _main.player
+	var body := player._body
+	var puffs := func() -> int: return _main.level.actors.get_children().filter(func(node: Node) -> bool: return node is Dust).size()
+	var wait := func(frames: int) -> void:
+		for i: int in frames:
+			await process_frame
+	await wait.call(2)
+	var start := player.ground
+	Input.action_press(&"move_right")
+	await wait.call(2)
+	_expect("he sets off at full speed", player.ground.x - start.x > Player.SPEED / 60.0 * 2.0 * 0.95)
+	_expect("setting off kicks up extra dust", puffs.call() == 2)
+	await wait.call(28)
+	_expect("he leans into the run", body._lean > 0.08)
+	var before: int = puffs.call()
+	Input.action_release(&"move_right")
+	Input.action_press(&"move_left")
+	await wait.call(1)
+	_expect("a sharp turn kicks up dust", puffs.call() > before)
+	Input.action_release(&"move_left")
+	var stopped := player.ground
+	await wait.call(60)
+	_expect("he stops at once and settles", player.ground.distance_to(stopped) < 5.0 and absf(body._lean) < 0.005 and absf(body._stretch) < 0.005)
+	for shape: Rune.Shape in Player.CAST_SOUNDS:
+		body.swing(shape, Vector2.RIGHT)
+		var most := 0.0
+		for i: int in 60:
+			await process_frame
+			most = maxf(most, absf(body._stretch))
+		_expect("attack %d moves the whole body and settles: %.2f" % [shape, most], most > 0.03 and most < 0.3 and body._lunge.length() < 0.1 and absf(body._stretch) < 0.005)
+	body.swing(Rune.Shape.SLAM, Vector2.RIGHT)
+	await wait.call(4)
+	player.take_damage(1e6)
+	_expect("he falls flat, not squashed", is_equal_approx(body.rotation, PI / 2.0) and body.position == Vector2.ZERO and is_equal_approx(absf(body.scale.x), body.scale.y))
+	_main.restart()
+	await wait.call(3)
+	_expect("he gets up without a trace of it", body.modulate == Color.WHITE and absf(body.rotation) < 0.01)
 	await _close()
 
 

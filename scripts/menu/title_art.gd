@@ -52,7 +52,7 @@ func _process(delta: float) -> void:
 	# Two quick beats, like real lightning.
 	_sky.set_shader_parameter(&"flash", _flash * (0.6 + 0.4 * sin(_flash * 22.0)))
 	_ledge.position = Vector2(size.x / 2.0 + VIKING_AT.x * size.y, VIKING_AT.y * size.y)
-	_viking.animate(delta, false, Vector2.LEFT)
+	_viking.animate(delta, Vector2.ZERO, Vector2.LEFT)
 
 
 ## Sparks rising from the bracer hand.
