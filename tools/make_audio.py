@@ -312,6 +312,8 @@ EFFECTS = {
     "heal": lambda r: mixed((0, sweep(300, 620, 0.35, 9) * np.sin(np.pi * seconds(0.35) / 0.35), 0.6), (0.05, ring([880, 1318], 0.5, 8), 0.3)),
     "portal": lambda r: mixed((0, whoosh(r, 1.6, 200, 1400), 0.6), *[(i * 0.13, choir(r, note(n), 0.9, 0.3, 0.8), 0.09) for i, n in enumerate((0, 7, 12, 14))]),
     "portal_enter": lambda r: mixed((0, whoosh(r, 0.9, 300, 3800), 0.9), (0, sweep(90, 520, 0.9, 1.4) * np.sin(np.pi * seconds(0.9) / 0.9), 0.5)),
+    "bloat_swell": lambda r: mixed((0, sweep(70, 210, 1.0, 1.5) * np.sin(np.pi * seconds(1.0)) , 0.7), (0, hiss(r, 1.0, 400, 2200, 1), 0.35)),
+    "bloat_burst": lambda r: mixed((0, drum(r, 58, 0.7, 0.6), 1.1), (0, hiss(r, 0.5, 250, 1900, 9), 2.0), (0.03, hiss(r, 0.35, 1500, 5000, 16), 0.7)),
     "axe_spin": lambda r: whoosh(r, 0.3, 180, 900),
     "axe_catch": lambda r: mixed((0, drum(r, 90, 0.3, 0.4), 1.0), (0, ring([620, 1130, 1870], 0.5, 9), 0.3)),
     "boss_roar": lambda r: mixed((0, growl(r, 52, 1.9, 0.8), 1.0), (0, growl(r, 78, 1.7, 0.6), 0.6), (0, drum(r, 36, 1.6, 0.2), 0.6)),

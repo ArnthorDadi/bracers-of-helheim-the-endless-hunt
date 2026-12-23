@@ -63,6 +63,7 @@ func _run() -> void:
 		await _check_archers()
 		await _check_marks()
 		await _check_axe()
+		await _check_bloated()
 		await _check_dodge()
 		await _check_torches()
 	if _part == "home":
@@ -2286,6 +2287,73 @@ class InFrame extends Node2D:
 	func _process(_delta: float) -> void:
 		act.call()
 		queue_free()
+
+
+## A bloated draugr bursts a moment after he dies, unless he is chilled.
+func _check_bloated() -> void:
+	await _open()
+	var level := _main.level
+	var player := _main.player
+	for depth: int in [2, 3, 6, 9]:
+		_main.start_map(depth, 11)
+		var pack: Array = level.enemies.filter(func(enemy: Draugr) -> bool: return not enemy.pack.is_empty())[0].pack
+		var count := pack.filter(func(enemy: Draugr) -> bool: return enemy is Bloated).size()
+		_expect("bloated in a pack on map %d: %d" % [depth, count], count == {2: 0, 3: 1, 6: 2, 9: 2}[depth])
+	var blasts := func() -> Array:
+		return level.actors.get_children().filter(func(node: Node) -> bool: return (node is Blast or node is Telegraph) and not node.is_queued_for_deletion())
+	var place := func(way: Vector2) -> Bloated:
+		for enemy: Draugr in level.enemies.duplicate():
+			level.enemies.erase(enemy)
+			level.awake.erase(enemy)
+			enemy.queue_free()
+		level.ambushes.clear()
+		player.health = player.max_health()
+		var bloated := level.spawn(Level.BLOATED, player.ground + way) as Bloated
+		level.wake(bloated)
+		return bloated
+	var wait := func(frames: int) -> void:
+		for i: int in frames:
+			await process_frame
+
+	var bloated: Bloated = place.call(Vector2(260, 0))
+	var friend := level.spawn(Level.DRAUGR, bloated.ground + Vector2(60, 0))
+	var far := level.spawn(Level.DRAUGR, bloated.ground + Vector2(0, 200))
+	var kills := level.kills
+	bloated.take_hit({&"physical": 1e6}, Vector2(200, 0))
+	await wait.call(10)
+	_expect("he bursts after a warning", blasts.call().size() == 2 and is_instance_valid(friend) and level.kills == kills + 1)
+	await wait.call(50)
+	_expect("and takes a friend with him, but none far off", not is_instance_valid(friend) and far.health == far.max_health and level.kills == kills + 2)
+	_expect("the player was not near", player.health == player.max_health())
+
+	bloated = place.call(Vector2(260, 0))
+	bloated.take_hit({&"ice": 1e6}, Vector2(200, 0))
+	await wait.call(60)
+	_expect("a chilled one only shatters", blasts.call().is_empty())
+
+	bloated = place.call(Vector2(80, 0))
+	kills = level.kills
+	await wait.call(30)
+	_expect("he swells near the player", bloated._state == Draugr.State.WINDUP and blasts.call().size() == 2)
+	await wait.call(60)
+	_expect("then bursts and dies, once", not is_instance_valid(bloated) and player.health < player.max_health() and level.kills == kills + 1 and blasts.call().is_empty())
+
+	bloated = place.call(Vector2(80, 0))
+	await wait.call(30)
+	var home := player.ground
+	player.place(level.map.constrain(home + Vector2(-140, 0), 14.0))
+	await wait.call(60)
+	_expect("walking away avoids it", player.health == player.max_health())
+	player.place(home)
+
+	bloated = place.call(Vector2(80, 0))
+	await wait.call(30)
+	bloated.take_hit({&"physical": 1e6}, Vector2.ZERO)
+	await process_frame
+	_expect("killed while swelling, he bursts only once", blasts.call().size() == 2)
+	await wait.call(60)
+	_expect("and nothing is left", blasts.call().is_empty())
+	await _close()
 
 
 ## The Jarl's axe flies out and back, and a step aside avoids it both ways.

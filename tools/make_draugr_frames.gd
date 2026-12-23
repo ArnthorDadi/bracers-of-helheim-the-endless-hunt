@@ -5,6 +5,7 @@ extends SceneTree
 ## standing, and then the four steps of a walk.
 ## The archer gets a sheet of its own in the same order: pale clothes and a bow, which it draws
 ## and then lets go where the others claw.
+## The bloated one stands and lifts his arms like the draugr, with a swollen belly on top.
 ## The Jarl's sheet has larger frames, to fit his axe: a crown, a cloak with a fur collar and
 ## burning eyes. His cloak hangs behind the legs from the front and over the back from behind.
 ## Run: godot --headless --script tools/make_draugr_frames.gd
@@ -73,6 +74,10 @@ const ARCHER_BACK: Array[Array] = [
 ]
 const WOOD := Color("c08a4a")
 const STRING := Color("e8e4d4")
+const BLOATED_SHEET := "res://assets/sprites/bloated_frames.png"
+const SICKLY := {"4a3b32": Color("3d4527"), "524137": Color("30381f"), "514037": Color("5d6b3a"), "5f4c40": Color("55602f")}
+const BELLY := Color("93a35c")
+const GAS := Color("d4ff5e")
 const JARL_SHEET := "res://assets/sprites/jarl_frames.png"
 const JARL_FRAME := 48
 ## From a corner of his frame to the same corner of a draugr's in it.
@@ -127,6 +132,10 @@ func _init() -> void:
 	_stamp(back, BACK_AT + Vector2i(0, FRAME), BACK)
 
 	_sheet(front, back, FRONT_POSES, BACK_POSES, false).save_png(SHEET)
+	var bloated := _sheet(_recolored(front, SICKLY), _recolored(back, SICKLY), FRONT_POSES, BACK_POSES, false)
+	for column: int in 10:
+		_belly(bloated, Vector2i(column * FRAME, FRAME), column >= 5)
+	bloated.save_png(BLOATED_SHEET)
 	var jarl_front := _recolored(front, JARL_COLORS)
 	var jarl_back := _recolored(back, JARL_COLORS)
 	_jarl(jarl_front, jarl_back).save_png(JARL_SHEET)
@@ -205,6 +214,25 @@ func _jarl(front: Image, back: Image) -> Image:
 		if side == 0 and arms.size() > 4:
 			_axe(sheet, chest, arms[4], arms[5])
 	return sheet
+
+
+## Round, lit from above, with veins and boils that glow. From behind there are fewer of them.
+func _belly(sheet: Image, at: Vector2i, from_behind: bool) -> void:
+	for y: int in range(14, 29):
+		for x: int in range(6, 27):
+			var out := Vector2((x - 16.0) / 9.0, (y - 21.0) / 6.6).length()
+			if out > 1.0:
+				continue
+			var color := BELLY.lightened(0.18) if y < 18 and out < 0.85 else BELLY.darkened(0.45 if out > 0.84 else 0.3 * maxf(0.0, (y - 20.0) / 8.0))
+			if (x * 3 + y * 7) % 17 == 0:
+				color = BELLY.darkened(0.35)
+			sheet.set_pixelv(at + Vector2i(x, y), color)
+	var boils: Array[Vector2i] = [Vector2i(12, 17), Vector2i(20, 24)]
+	if not from_behind:
+		boils = [Vector2i(13, 19), Vector2i(19, 17), Vector2i(17, 23), Vector2i(11, 24), Vector2i(22, 21)]
+	for boil: Vector2i in boils:
+		for spot: Vector2i in [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.ONE]:
+			sheet.set_pixelv(at + boil + spot, GAS if spot != Vector2i.ONE else GAS.darkened(0.3))
 
 
 func _crown(sheet: Image, at: Vector2i) -> void:
