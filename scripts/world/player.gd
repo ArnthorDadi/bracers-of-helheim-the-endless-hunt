@@ -96,7 +96,8 @@ func heal(amount: float) -> void:
 		health = minf(max_health(), health + amount)
 
 
-func take_damage(amount: float) -> void:
+## `heavy` hits freeze time for a moment. Only elites and the boss land them.
+func take_damage(amount: float, heavy := false) -> void:
 	if is_dead() or _grace_left > 0.0:
 		return
 	_grace_left = HIT_GRACE
@@ -106,8 +107,11 @@ func take_damage(amount: float) -> void:
 	create_tween().tween_property(_body, "modulate", Color.WHITE, 0.2)
 	if not is_dead():
 		Sound.play(&"hurt")
+		if heavy:
+			level.hit_stop.strike(0.06)
 	else:
 		_body.rotation = PI / 2.0
+		level.hit_stop.strike(0.12, 0.9)
 		died.emit()
 
 

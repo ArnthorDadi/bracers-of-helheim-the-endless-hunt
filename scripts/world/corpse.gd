@@ -87,6 +87,8 @@ func _take(body: Node2D) -> void:
 	body.get_parent().remove_child(body)
 	body.position = Vector2(0, middle)
 	body.rotation = 0.0
+	# White from the killing blow, then fading to the dead tint.
+	body.modulate = Color(4, 4, 4)
 	_pivot.add_child(body)
 	_pivot.position.y = -_height
 	_pivot.rotation = _turn_from

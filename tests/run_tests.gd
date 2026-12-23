@@ -17,6 +17,9 @@ func _initialize() -> void:
 	_test_inventory()
 	_test_audio_files()
 	_test_corpses()
+	# The tree takes nodes only once it runs.
+	await process_frame
+	_test_hit_stop()
 	print("%d passed, %d failed" % [_passed, _failed])
 	quit(1 if _failed > 0 else 0)
 
@@ -245,3 +248,40 @@ func _test_corpses() -> void:
 	_check("corpses rest clear of walls", hidden, 0)
 	_check("corpses come to rest", restless, 0)
 	_check("corpses end up lying down", upright, 0)
+
+
+## Real seconds until time runs at full speed again.
+func _stop_length(stop: HitStop) -> float:
+	var frames := 0
+	while Engine.time_scale < 1.0 and frames < 600:
+		stop._process(Engine.time_scale / 60.0)
+		frames += 1
+	return frames / 60.0
+
+
+func _test_hit_stop() -> void:
+	var stop := HitStop.new()
+	root.add_child(stop)
+	stop.strike(0.1)
+	_check("a strike freezes time", Engine.time_scale, HitStop.FROZEN)
+	_check("a freeze lasts as long as asked, in real time", absf(_stop_length(stop) - 0.1) < 0.02, true)
+	stop.strike(0.1)
+	_check("chain kills don't freeze again at once", Engine.time_scale, 1.0)
+	for i: int in 25:
+		stop._process(1.0 / 60.0)
+	stop.strike(0.1)
+	_check("after a rest it freezes again", Engine.time_scale, HitStop.FROZEN)
+	_stop_length(stop)
+	stop.strike(0.1, 0.5)
+	_check("slow motion ignores the rest time", Engine.time_scale, HitStop.FROZEN)
+	paused = true
+	stop._process(1.0 / 60.0)
+	_check("menus run at full speed", Engine.time_scale, 1.0)
+	paused = false
+	stop._process(1.0 / 60.0)
+	_check("the stop goes on after the menu", Engine.time_scale, HitStop.FROZEN)
+	_check("slow motion ends on time", absf(_stop_length(stop) - 0.6) < 0.05, true)
+	stop.strike(0.1, 0.5)
+	root.remove_child(stop)
+	_check("leaving the game restores time", Engine.time_scale, 1.0)
+	stop.free()
