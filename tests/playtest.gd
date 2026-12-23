@@ -1411,7 +1411,15 @@ func _check_title() -> void:
 	await chosen.call("Continue")
 	_expect("a row that starts the hunt wakes the sparks and the shade", scene.mood() == TitleArt.Mood.READY and scene._wake == 1.0 and not scene._viking._from_behind and scene._embers.speed_scale > 2.0)
 	await chosen.call("Sparring")
-	_expect("the sparring row gets a swing, once", scene.mood() == TitleArt.Mood.SPAR and scene._wake == 0.0 and scene._viking._attack < 0.0)
+	_expect("on the sparring row he practises: two strokes, then a breath", scene.mood() == TitleArt.Mood.SPAR and scene._wake == 0.0 and scene._strokes == 2 and scene._stroke_left > 0.5)
+	for i: int in int(TitleArt.STROKE_REST * 60.0):
+		await process_frame
+	_expect("and again while the row stays chosen", scene._strokes >= 3)
+	await chosen.call("Settings")
+	var strokes := scene._strokes
+	for i: int in 150:
+		await process_frame
+	_expect("another row ends the practice", scene._strokes == strokes)
 	await _choose("New game")
 	_expect("another page calms the picture", scene.mood() == TitleArt.Mood.CALM)
 	_expect("the warning says what would be lost, and starts on the safe row", _note_shown("Depth 3") and (root.gui_get_focus_owner() as Button).text == "Keep my save")
