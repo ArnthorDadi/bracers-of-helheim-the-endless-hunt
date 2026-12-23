@@ -1,7 +1,7 @@
 [gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/world/jarl.gd" id="1"]
-[ext_resource type="Texture2D" path="res://assets/sprites/draugr.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/sprites/draugr_frames.png" id="2"]
 
 [node name="Jarl" type="Node2D"]
 script = ExtResource("1")
@@ -12,16 +12,19 @@ scale = Vector2(4.4, 4.4)
 [node name="Legs" type="Sprite2D" parent="Body"]
 position = Vector2(0, -16)
 texture = ExtResource("2")
+hframes = 10
 vframes = 3
-frame = 2
+frame = 20
 
 [node name="Torso" type="Sprite2D" parent="Body"]
 position = Vector2(0, -16)
 texture = ExtResource("2")
+hframes = 10
 vframes = 3
-frame = 1
+frame = 10
 
 [node name="Head" type="Sprite2D" parent="Body"]
 position = Vector2(0, -16)
 texture = ExtResource("2")
+hframes = 10
 vframes = 3

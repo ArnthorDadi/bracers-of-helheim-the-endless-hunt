@@ -3,6 +3,9 @@ extends Node2D
 ## Sleeps until the player is seen or something hits it.
 
 enum State { CHASE, WINDUP, RECOVER }
+## Columns in the sprite sheet, from the front and then from behind. Made by
+## tools/make_draugr_frames.gd. The Jarl lifts both arms and smashes, the others claw.
+enum Pose { STAND, COIL, CLAW, LIFT, SMASH }
 
 const RADIUS := 16.0
 const REACH := 44.0
@@ -25,6 +28,8 @@ const LOOK_TIME := 0.15
 ## Looks only: the lunge ends as the strike lands, so a hit-stop freezes it at its longest.
 const LUNGE_TIME := 0.07
 const LUNGE_BACK := 0.35
+## How long the arms stay out after a strike.
+const REACH_TIME := 0.22
 ## The same for elites, who would hide the player if they went further.
 const LUNGE := 14.0
 ## Less up and down, where the attacker would cover the player.
@@ -78,6 +83,9 @@ var _recoil_side := 1.0
 var _full_scale := Vector2.ONE
 ## Toward the player on screen. Kept from the strike until the next attack.
 var _attack_way := Vector2.RIGHT
+var _from_behind := false
+## The column of the sprite sheet on show.
+var _column := 0
 var _burn_shown := 0.0
 var _burn_timer := 0.0
 
@@ -326,6 +334,7 @@ func _leave_body(fling: Vector2) -> void:
 
 
 func _animate() -> void:
+	_show_pose()
 	if _state == State.WINDUP:
 		_attack_way = position.direction_to(level.player.position)
 	var thrust := _thrust()
@@ -342,6 +351,26 @@ func _animate() -> void:
 	var tint := Color(0.55, 0.85, 1.25) if ailments.is_chilled() else elite_color
 	tint = tint.lerp(tint * ANGER, maxf(0.0, -thrust))
 	_body.modulate = tint.lerp(Color(4, 4, 4), _flash)
+
+
+## Turns his back when the player is further up the screen, by the same rule as the hero.
+func _show_pose() -> void:
+	var up := -ground.direction_to(level.player.ground).y
+	_from_behind = up > (VikingBody.BACK_UNTIL if _from_behind else VikingBody.BACK_AT)
+	var column: int = _pose() + (Pose.size() if _from_behind else 0)
+	if column == _column:
+		return
+	_column = column
+	for row: int in 3:
+		(_body.get_child(2 - row) as Sprite2D).frame_coords = Vector2i(column, row)
+
+
+func _pose() -> Pose:
+	if _state == State.WINDUP:
+		return Pose.COIL if _timer > LUNGE_TIME else Pose.CLAW
+	if _state == State.RECOVER and RECOVER - _timer < REACH_TIME:
+		return Pose.CLAW
+	return Pose.STAND
 
 
 ## The attack as a movement: down to -1 while coiling, up to 1 in the lunge, 0 at rest.
