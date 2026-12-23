@@ -5,6 +5,8 @@ extends SceneTree
 ## standing, and then the four steps of a walk.
 ## The archer gets a sheet of its own in the same order: pale clothes and a bow, which it draws
 ## and then lets go where the others claw.
+## The Jarl's sheet has larger frames, to fit his axe: a crown, a cloak with a fur collar and
+## burning eyes. His cloak hangs behind the legs from the front and over the back from behind.
 ## Run: godot --headless --script tools/make_draugr_frames.gd
 
 const FRAME := 32
@@ -71,6 +73,31 @@ const ARCHER_BACK: Array[Array] = [
 ]
 const WOOD := Color("c08a4a")
 const STRING := Color("e8e4d4")
+const JARL_SHEET := "res://assets/sprites/jarl_frames.png"
+const JARL_FRAME := 48
+## From a corner of his frame to the same corner of a draugr's in it.
+const JARL_INSET := Vector2i(8, 16)
+const JARL_COLORS := {"4a3b32": Color("8d8f96"), "524137": Color("6f717a"), "514037": Color("3b3f4e"), "5f4c40": Color("a7a9ae")}
+const EMBER := Color("ffb03a")
+const GOLD := Color("f2c14e")
+const CLOAK := Color("8e2430")
+const FUR := Color("cfc4ae")
+const STEEL := Color("aeb9c6")
+const AXE_LENGTH := 27.0
+## Arms as above, then the end of the axe's handle and the way it points. He never claws, so
+## those two poses are the same as standing.
+const JARL_FRONT: Array[Array] = [
+	[Vector2i(21, 16), Vector2i(25, 19), Vector2i(10, 16), Vector2i(8, 21), Vector2(26, 30), Vector2(0, -1)],
+	[Vector2i(21, 15), Vector2i(22, 5), Vector2i(10, 15), Vector2i(12, 5), Vector2(23, 14), Vector2(-0.3, -1)],
+	[Vector2i(21, 16), Vector2i(23, 23), Vector2i(10, 17), Vector2i(17, 23), Vector2(9, 18), Vector2(1, 0.22)],
+]
+const JARL_BACK: Array[Array] = [
+	[Vector2i(10, 16), Vector2i(8, 21), Vector2i(21, 16), Vector2i(25, 19), Vector2(26, 30), Vector2(0, -1)],
+	[Vector2i(10, 15), Vector2i(12, 5), Vector2i(21, 15), Vector2i(22, 5), Vector2(23, 14), Vector2(-0.3, -1)],
+	[Vector2i(10, 16), Vector2i(12, 20), Vector2i(21, 16), Vector2i(25, 17), Vector2(9, 20), Vector2(1, -0.3)],
+]
+## Which of the poses above each column shows.
+const JARL_POSES: Array[int] = [0, 0, 0, 1, 2]
 ## Where the far foot and the near foot are. He drags the near one, so its step is shorter.
 const HIPS_BOTTOM := 25
 const FAR_HIP := 16
@@ -94,19 +121,25 @@ func _init() -> void:
 			back.set_pixel(x, FRAME + y, front.get_pixel(FRAME - 1 - x, FRAME + y))
 	_stamp(back, BACK_AT + Vector2i(0, FRAME), BACK)
 
-	_save(SHEET, front, back, FRONT_POSES, BACK_POSES)
-	for body: Image in [front, back]:
-		for y: int in FRAME * 2:
-			for x: int in FRAME:
-				var color := body.get_pixel(x, y)
-				if color.a > 0.0 and PALE.has(color.to_html(false)):
-					body.set_pixel(x, y, PALE[color.to_html(false)])
-	_save(ARCHER_SHEET, front, back, ARCHER_FRONT, ARCHER_BACK)
+	_sheet(front, back, FRONT_POSES, BACK_POSES, false).save_png(SHEET)
+	var jarl_front := _recolored(front, JARL_COLORS)
+	var jarl_back := _recolored(back, JARL_COLORS)
+	_jarl(jarl_front, jarl_back).save_png(JARL_SHEET)
+	_sheet(_recolored(front, PALE), _recolored(back, PALE), ARCHER_FRONT, ARCHER_BACK, true).save_png(ARCHER_SHEET)
 	quit()
 
 
-func _save(path: String, front: Image, back: Image, front_poses: Array[Array], back_poses: Array[Array]) -> void:
-	var has_bow := path == ARCHER_SHEET
+func _recolored(body: Image, colors: Dictionary) -> Image:
+	var result := body.duplicate() as Image
+	for y: int in FRAME * 2:
+		for x: int in FRAME:
+			var color := body.get_pixel(x, y)
+			if color.a > 0.0 and colors.has(color.to_html(false)):
+				result.set_pixel(x, y, colors[color.to_html(false)])
+	return result
+
+
+func _sheet(front: Image, back: Image, front_poses: Array[Array], back_poses: Array[Array], has_bow: bool) -> Image:
 	var poses := front_poses.size() + 1
 	var sheet := Image.create_empty(poses * 2 * FRAME, FRAME * 3, false, Image.FORMAT_RGBA8)
 	for pose: int in poses:
@@ -121,7 +154,87 @@ func _save(path: String, front: Image, back: Image, front_poses: Array[Array], b
 				if has_bow:
 					_bow(sheet, at + Vector2i(0, FRAME), arms[3] if side == 1 else arms[1], pose == 1)
 			_legs(sheet, at + Vector2i(0, FRAME * 2), STEPS[pose])
-	sheet.save_png(path)
+	return sheet
+
+
+func _jarl(front: Image, back: Image) -> Image:
+	var poses := JARL_POSES.size()
+	var sheet := Image.create_empty(poses * 2 * JARL_FRAME, JARL_FRAME * 3, false, Image.FORMAT_RGBA8)
+	for column: int in poses * 2:
+		var side := column / poses
+		var body := back if side == 1 else front
+		var arms: Array = (JARL_BACK if side == 1 else JARL_FRONT)[JARL_POSES[column % poses]]
+		var whole := Rect2i(0, 0, FRAME, FRAME)
+		var head := Vector2i(column * JARL_FRAME, 0) + JARL_INSET
+		var chest := head + Vector2i(0, JARL_FRAME)
+		var legs := chest + Vector2i(0, JARL_FRAME)
+
+		var part := Image.create_empty(FRAME, FRAME, false, Image.FORMAT_RGBA8)
+		part.blit_rect(body, whole, Vector2i.ZERO)
+		for y: int in FRAME:
+			for x: int in FRAME:
+				var color := part.get_pixel(x, y)
+				if color.a > 0.0 and color.g > 0.7 and color.r < 0.4:
+					part.set_pixel(x, y, EMBER)
+		sheet.blit_rect(part, whole, head)
+		_crown(sheet, head)
+
+		part.blit_rect(body, Rect2i(0, FRAME * 2, FRAME, FRAME), Vector2i.ZERO)
+		_legs(part, Vector2i.ZERO, STEPS[column % poses])
+		if side == 0:
+			_cloak(sheet, legs, [8, 7, 5, 7, 9][column % poses], 22)
+		sheet.blend_rect(part, whole, legs)
+
+		_pose(part, Vector2i.ZERO, body, arms, side == 1, false)
+		if side == 1:
+			_axe(sheet, chest, arms[4], arms[5])
+		sheet.blend_rect(part, whole, chest)
+		if side == 1:
+			_cloak(sheet, chest, 8, 23)
+		for x: int in range(9, 23):
+			for y: int in range(14, 17 if x < 12 or x > 19 else 16):
+				sheet.set_pixelv(chest + Vector2i(x, y), FUR if (x + y * 2) % 3 > 0 else FUR.darkened(0.25))
+		if side == 0:
+			_axe(sheet, chest, arms[4], arms[5])
+	return sheet
+
+
+func _crown(sheet: Image, at: Vector2i) -> void:
+	for x: int in range(11, 21):
+		sheet.set_pixelv(at + Vector2i(x, 4), GOLD.darkened(0.35))
+		sheet.set_pixelv(at + Vector2i(x, 3), GOLD)
+		var height: int = [4, 2, 0, 5, 2, 2, 5, 0, 2, 4][x - 11]
+		for y: int in height:
+			sheet.set_pixelv(at + Vector2i(x, 2 - y), GOLD if y < height - 1 else GOLD.lightened(0.4))
+
+
+## From the shoulders to a torn hem, from `left` to `right` at the bottom.
+func _cloak(sheet: Image, at: Vector2i, left: int, right: int) -> void:
+	for y: int in range(15, 31):
+		var down := (y - 15) / 14.0
+		for x: int in range(roundi(lerpf(10, left, down)), roundi(lerpf(21, right, down)) + 1):
+			if y > 28 - (x * 5) % 4:
+				continue
+			var fold := (x + y / 6) % 4 == 0
+			sheet.set_pixelv(at + Vector2i(x, y), CLOAK.darkened(0.35 if fold else 0.12 * down))
+
+
+## A long axe with a broad blade, its edge on the right of the way it points.
+func _axe(sheet: Image, at: Vector2i, end: Vector2, points: Vector2) -> void:
+	var way := points.normalized()
+	for y: int in range(-JARL_INSET.y, FRAME):
+		for x: int in range(-JARL_INSET.x, JARL_FRAME - JARL_INSET.x):
+			var along := (Vector2(x, y) - end).dot(way)
+			var out := (Vector2(x, y) - end).dot(-way.orthogonal())
+			var from_middle := absf(along - AXE_LENGTH + 4.0)
+			var curve := 7.5 - from_middle * from_middle * 0.09
+			if out > 0.9 and out <= curve and from_middle < 2.0 + out * out * 0.09:
+				sheet.set_pixelv(at + Vector2i(x, y), STEEL.lightened(0.5) if out > curve - 1.2 else STEEL.darkened(0.25 if out < 3.0 else 0.0))
+			elif out < -0.6 and out > -3.6 and from_middle < 1.6 + out * 0.25:
+				sheet.set_pixelv(at + Vector2i(x, y), STEEL.darkened(0.2))
+			elif along >= 0.0 and along <= AXE_LENGTH and out > -0.8 and out < 1.0:
+				var bound := from_middle < 3.0 or int(along) % 9 == 0
+				sheet.set_pixelv(at + Vector2i(x, y), GOLD.darkened(0.2) if bound else WOOD.darkened(0.35))
 
 
 func _pose(sheet: Image, at: Vector2i, body: Image, arms: Array, from_behind: bool, claws: bool) -> void:

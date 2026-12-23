@@ -10,7 +10,7 @@ const LEAP_TIME := 1.0
 ## The last part of the leap, in the air.
 const AIR_TIME := 0.4
 const REST := 0.5
-## How long his fists stay on the ground.
+## How long his axe stays on the ground.
 const SMASH_TIME := 0.35
 const CROUCH := -0.22
 ## Time to stretch out when he jumps.
@@ -39,7 +39,7 @@ func setup(p_level: Level, at: Vector2) -> void:
 	_speed = 125.0
 	radius = 30.0
 	knockback_taken = 0.0
-	bar_height = 150.0
+	bar_height = 168.0
 	hit_flash = 0.25
 	fling_taken = 0.35
 	recoil_taken = 0.25
@@ -75,7 +75,7 @@ func _thrust() -> float:
 	return 0.0
 
 
-## Arms up before a slam and in a leap, then both fists down.
+## Axe up before a slam and in a leap, then down on the ground.
 func _pose() -> Pose:
 	if _state == State.WINDUP and (not _leaping or _timer <= AIR_TIME):
 		return Pose.LIFT

@@ -4,7 +4,7 @@ extends Node2D
 
 enum State { CHASE, WINDUP, RECOVER }
 ## Columns of the head and chest in the sprite sheet, from the front and then from behind. Made by
-## tools/make_draugr_frames.gd. The Jarl lifts both arms and smashes, the others claw.
+## tools/make_draugr_frames.gd. The Jarl lifts his axe and smashes, the others claw.
 enum Pose { STAND, COIL, CLAW, LIFT, SMASH }
 
 const RADIUS := 16.0
