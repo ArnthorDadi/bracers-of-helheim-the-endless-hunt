@@ -80,7 +80,7 @@ func show_menu() -> void:
 		# A little air before the next row.
 		menu.add_note("").custom_minimum_size.y = 6
 	menu.add_item("New game", play if depth == 0 else ask_new_game.bind(depth))
-	menu.add_item("Sparring", spar)
+	menu.add_item("Sparring", show_sparring)
 	menu.add_item("Settings", show_settings)
 	menu.add_item("Quit", get_tree().quit)
 	_open(menu)
@@ -103,9 +103,16 @@ func ask_new_game(depth: int) -> void:
 
 
 ## Fights against one kind of enemy at a time, with the saved gear. Nothing is saved there.
-func spar() -> void:
-	_spar_chosen = "draugr"
+func spar(kind: String) -> void:
+	_spar_chosen = kind
 	play()
+
+
+func show_sparring() -> void:
+	var menu := SparMenu.new()
+	menu.closed.connect(show_menu)
+	menu.chosen.connect(spar)
+	_open(menu)
 
 
 ## Loads the save if there is one, else starts at depth 1.

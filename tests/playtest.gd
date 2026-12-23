@@ -2541,10 +2541,15 @@ func _check_sparring() -> void:
 	await _close()
 	await _open_title("")
 	await _choose("Sparring")
+	_expect("sparring asks who to fight, every kind and a way back", Sparring.KINDS.all(func(kind: Array) -> bool: return _has_button(kind[0])) and _has_button("Back"))
+	await _choose("Back")
+	_expect("back leads to the menu", _has_button("New game") and not _has_button("Hexers"))
+	await _choose("Sparring")
+	await _choose("Hexers")
 	for i: int in 150:
 		await process_frame
 	var mains := root.find_children("*", "Main", true, false)
-	_expect("the title menu leads to sparring", mains.size() == 1 and (mains[0] as Main).sparring != null and (mains[0] as Main).sparring.title() == "Draugr")
+	_expect("the title menu leads to sparring", mains.size() == 1 and (mains[0] as Main).sparring != null and (mains[0] as Main).sparring.title() == "Hexers" and SparMenu.last == Sparring.find("hexers"))
 	for main: Node in mains:
 		main.queue_free()
 	await process_frame

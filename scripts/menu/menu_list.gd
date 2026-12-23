@@ -16,6 +16,8 @@ const GLOW := 0.13
 const PRESS_GLOW := 0.6
 
 var row_height := 46.0
+## Of the rows added from now on.
+var font_size := 26
 ## True while focus moves by itself, which should make no sound.
 var _quiet := false
 var _age := 0.0
@@ -164,7 +166,7 @@ func _tick() -> void:
 
 
 func _style(button: Button) -> void:
-	button.add_theme_font_size_override("font_size", 26)
+	button.add_theme_font_size_override("font_size", font_size)
 	button.add_theme_constant_override("outline_size", 6)
 	button.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.05, 0.9))
 	for state: String in ["font_color", "font_pressed_color"]:
