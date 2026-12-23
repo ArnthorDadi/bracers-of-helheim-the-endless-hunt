@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://1ttkxcmfxsp2"
-path="res://.godot/imported/viking_idle.png-56495ac3830c11a74985a989abfb4508.ctex"
+uid="uid://cojeajmtqx26v"
+path="res://.godot/imported/viking.png-d9b1774a481f9a9cd428973881cc6cf8.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/viking_idle.png"
-dest_files=["res://.godot/imported/viking_idle.png-56495ac3830c11a74985a989abfb4508.ctex"]
+source_file="res://assets/sprites/viking.png"
+dest_files=["res://.godot/imported/viking.png-d9b1774a481f9a9cd428973881cc6cf8.ctex"]
 
 [params]
 

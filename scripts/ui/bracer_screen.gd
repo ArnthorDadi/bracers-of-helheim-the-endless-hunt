@@ -1,6 +1,6 @@
 class_name BracerScreen
 extends Control
-## Build screen: click or drag runes between the satchel and the bracer.
+## Build screen: socket runes, wear and salvage bracers, and reforge the worn one.
 
 const ARM: Texture2D = preload("res://assets/ui/bracer_arm.png")
 const ARM_REGION := Rect2(180, 320, 1130, 300)
@@ -8,26 +8,24 @@ const ARM_AT := Vector2(75, 95)
 ## Socket centres, measured from ARM_AT.
 const SOCKET_CENTERS: Array[Vector2] = [Vector2(205, 142), Vector2(345, 144), Vector2(490, 148), Vector2(622, 150)]
 const SOCKET_SIZE := 84.0
-const SATCHEL_SLOTS := 8
 const KEYS: Array[String] = ["Left click", "Right click", "Q", "E"]
 
 @export var player: Player
 
-var _satchel: Array[Rune] = []
 var _socket_tiles: Array[RuneTile] = []
 var _satchel_tiles: Array[RuneTile] = []
+var _stash_tiles: Array[BracerTile] = []
 var _title := Label.new()
+var _bonuses := Label.new()
+var _thread_button := Button.new()
+var _ember_button := Button.new()
 var _summary := RichTextLabel.new()
 var _links := Control.new()
 
 
 func _ready() -> void:
-	_satchel.resize(SATCHEL_SLOTS)
-	var spare := RuneLibrary.all().filter(func(rune: Rune) -> bool: return not _is_socketed(rune))
-	for i: int in spare.size():
-		_satchel[i] = spare[i]
 	_build()
-	player.bracer.changed.connect(_refresh)
+	player.inventory.changed.connect(_refresh)
 	_refresh()
 
 
@@ -35,50 +33,22 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.05, 0.93))
 
 
-## Moves or swaps runes between any two places.
 func move_rune(from: RuneTile, to: RuneTile) -> void:
-	if from == to or from.rune == null:
-		return
-	var bracer := player.bracer
-	if from.in_bracer and to.in_bracer:
-		bracer.swap(from.index, to.index)
-	elif to.in_bracer:
-		var moved := _satchel[from.index]
-		_satchel[from.index] = bracer.sockets[to.index]
-		bracer.set_socket(to.index, moved)
-	elif from.in_bracer:
-		var moved := bracer.sockets[from.index]
-		var swapped_in := _satchel[to.index]
-		_satchel[to.index] = moved
-		bracer.set_socket(from.index, swapped_in)
-	else:
-		var moved := _satchel[from.index]
-		_satchel[from.index] = _satchel[to.index]
-		_satchel[to.index] = moved
-		_refresh()
+	if from != to and from.rune != null:
+		player.inventory.swap_runes(from.in_bracer, from.index, to.in_bracer, to.index)
 
 
 func quick_move(tile: RuneTile) -> void:
-	if tile.rune == null:
-		return
-	var free := _satchel.find(null) if tile.in_bracer else player.bracer.first_empty()
+	var inventory := player.inventory
+	var free := inventory.satchel.find(null) if tile.in_bracer else inventory.bracer.first_empty()
 	if free >= 0:
 		move_rune(tile, _satchel_tiles[free] if tile.in_bracer else _socket_tiles[free])
-
-
-func _is_socketed(rune: Rune) -> bool:
-	return player.bracer.sockets.any(func(other: Rune) -> bool: return other != null and other.id == rune.id)
 
 
 func _build() -> void:
 	_add_label(_title, Vector2(75, 40), 30)
 
-	var swap_button := Button.new()
-	swap_button.text = "Try another bracer"
-	swap_button.position = Vector2(1010, 40)
-	swap_button.focus_mode = Control.FOCUS_NONE
-	swap_button.pressed.connect(player.bracer.next_layout)
-	add_child(swap_button)
+	_add_label(_bonuses, Vector2(800, 28), 16)
 
 	var arm := TextureRect.new()
 	var region := AtlasTexture.new()
@@ -88,7 +58,7 @@ func _build() -> void:
 	arm.position = ARM_AT
 	add_child(arm)
 
-	for i: int in Bracer.SOCKETS:
+	for i: int in Bracer.MAX_SOCKETS:
 		var tile := _add_tile(i, true, SOCKET_SIZE)
 		tile.position = ARM_AT + SOCKET_CENTERS[i] - tile.size / 2.0
 		_socket_tiles.append(tile)
@@ -98,22 +68,45 @@ func _build() -> void:
 	add_child(_links)
 
 	var satchel_label := Label.new()
-	satchel_label.text = "Satchel: click or drag. Square frames are skills, round ones are supports."
+	satchel_label.text = "Runes: click or drag. Square = skill, round = support."
 	_add_label(satchel_label, Vector2(75, 402), 16)
-	for i: int in SATCHEL_SLOTS:
+	for i: int in Inventory.SATCHEL_SLOTS:
 		var tile := _add_tile(i, false, 72.0)
 		tile.position = Vector2(75 + i * 82, 432)
 		_satchel_tiles.append(tile)
 
+	var stash_label := Label.new()
+	stash_label.text = "Stash: left click wears, right click salvages."
+	_add_label(stash_label, Vector2(790, 402), 16)
+	for i: int in Inventory.STASH_SLOTS:
+		var tile := BracerTile.new()
+		tile.slot = i
+		tile.size = Vector2(64, 52)
+		tile.position = Vector2(790 + (i % 6) * 69, 432 + (i / 6) * 60)
+		tile.equip_requested.connect(player.inventory.equip)
+		tile.salvage_requested.connect(player.inventory.salvage)
+		add_child(tile)
+		_stash_tiles.append(tile)
+	_add_button(_thread_button, Vector2(790, 566), player.inventory.reforge_links)
+	_add_button(_ember_button, Vector2(790, 608), func() -> void: player.inventory.reforge_mods(player.level.depth))
+
 	_summary.bbcode_enabled = true
 	_summary.position = Vector2(75, 525)
-	_summary.size = Vector2(1130, 150)
+	_summary.size = Vector2(690, 156)
 	_summary.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_summary)
 
 	var hint := Label.new()
 	hint.text = "Tab: back to the fight"
 	_add_label(hint, Vector2(75, 685), 16)
+
+
+func _add_button(button: Button, at: Vector2, action: Callable) -> void:
+	button.position = at
+	button.size = Vector2(408, 34)
+	button.focus_mode = Control.FOCUS_NONE
+	button.pressed.connect(action)
+	add_child(button)
 
 
 func _add_label(label: Label, at: Vector2, font_size: int) -> void:
@@ -131,14 +124,27 @@ func _add_tile(index: int, in_bracer: bool, side: float) -> RuneTile:
 
 
 func _refresh() -> void:
-	var bracer := player.bracer
-	_title.text = bracer.title()
+	var inventory := player.inventory
+	var bracer := inventory.bracer
+	_title.text = bracer.title
+	_title.modulate = bracer.color()
+	var bonuses: PackedStringArray = []
+	for mod: StatMod in bracer.mods:
+		bonuses.append(mod.describe())
+	_bonuses.text = "\n".join(bonuses)
 	for tile: RuneTile in _socket_tiles:
+		tile.closed = tile.index >= bracer.socket_count
 		tile.rune = bracer.sockets[tile.index]
 	for tile: RuneTile in _satchel_tiles:
-		tile.rune = _satchel[tile.index]
+		tile.rune = inventory.satchel[tile.index]
+	for tile: BracerTile in _stash_tiles:
+		tile.bracer = inventory.stash[tile.slot]
+	_thread_button.text = "Reroll links (Norn's Threads: %d)" % inventory.threads
+	_thread_button.disabled = inventory.threads <= 0
+	_ember_button.text = "Reroll bonuses (Dwarven Embers: %d)" % inventory.embers
+	_ember_button.disabled = not inventory.can_reforge_mods()
 	_links.queue_redraw()
-	_summary.text = _describe(bracer.resolve(player.gear_mods))
+	_summary.text = _describe(bracer.resolve())
 
 
 func _describe(specs: Array[SkillSpec]) -> String:
@@ -164,9 +170,9 @@ func _describe(specs: Array[SkillSpec]) -> String:
 
 
 func _draw_links() -> void:
-	for link: Vector2i in player.bracer.links():
+	for link: Vector2i in player.inventory.bracer.links:
 		var a := ARM_AT + SOCKET_CENTERS[link.x] + Vector2(SOCKET_SIZE / 2.0 - 6.0, 0)
 		var b := ARM_AT + SOCKET_CENTERS[link.y] - Vector2(SOCKET_SIZE / 2.0 - 6.0, 0)
-		var live := player.bracer.sockets[link.x] != null and player.bracer.sockets[link.y] != null
+		var live := player.inventory.bracer.sockets[link.x] != null and player.inventory.bracer.sockets[link.y] != null
 		_links.draw_line(a, b, Color(0.05, 0.04, 0.02), 18.0)
 		_links.draw_line(a, b, Color(1.0, 0.78, 0.3) if live else Color(0.6, 0.45, 0.2), 10.0)

@@ -1,0 +1,110 @@
+class_name Drop
+extends Node2D
+## Loot on the ground. It pops out, lands, and flies to a nearby player.
+
+const POP_TIME := 0.45
+const PULL_RANGE := 120.0
+const PULL_SPEED := 620.0
+
+var loot: Loot
+var ground: Vector2
+var _level: Level
+var _from: Vector2
+var _landing: Vector2
+var _age := 0.0
+var _retry_left := 0.0
+
+
+static func create(level: Level, p_loot: Loot, from: Vector2, landing: Vector2) -> Drop:
+	var drop := Drop.new()
+	drop._level = level
+	drop.loot = p_loot
+	drop._from = from
+	drop._landing = landing
+	drop.ground = from
+	drop.position = Iso.to_screen(from)
+	drop.material = Iso.glow()
+	return drop
+
+
+func _process(delta: float) -> void:
+	_age += delta
+	_retry_left -= delta
+	if _age < POP_TIME:
+		ground = _from.lerp(_landing, _age / POP_TIME)
+	elif _wanted():
+		var player := _level.player
+		var distance := ground.distance_to(player.ground)
+		if distance < PULL_RANGE:
+			ground = ground.move_toward(player.ground, PULL_SPEED * delta)
+			if distance < 22.0:
+				_take()
+	position = Iso.to_screen(ground)
+	queue_redraw()
+
+
+func _draw() -> void:
+	var color := loot.color()
+	var progress := minf(1.0, _age / POP_TIME)
+	var lift := Vector2(0, -10.0 - sin(progress * PI) * 70.0)
+	if loot.is_special() and progress >= 1.0:
+		var pulse := 0.75 + sin(_age * 4.0) * 0.25
+		draw_rect(Rect2(-9, -230, 18, 230), Color(color, 0.12 * pulse))
+		draw_rect(Rect2(-3, -230, 6, 230), Color(color, 0.45 * pulse))
+		draw_set_transform(Vector2.ZERO, 0.0, Iso.SQUASH)
+		draw_arc(Vector2.ZERO, 24.0 * pulse, 0.0, TAU, 32, color, 3.0)
+		draw_set_transform(Vector2.ZERO)
+	match loot.kind:
+		Loot.Kind.RUNE:
+			RuneTile.draw_rune(self, Rect2(lift - Vector2(13, 13), Vector2(26, 26)), loot.rune)
+		Loot.Kind.BRACER:
+			draw_bracer(self, Rect2(lift - Vector2(15, 10), Vector2(30, 20)), loot.bracer)
+		_:
+			draw_circle(lift, 7.0, color.darkened(0.4))
+			draw_circle(lift, 5.0, color)
+	if progress >= 1.0 and loot.kind != Loot.Kind.BLOOD:
+		_draw_label(lift + Vector2(0, -20), color)
+
+
+static func draw_bracer(canvas: CanvasItem, rect: Rect2, bracer: Bracer) -> void:
+	canvas.draw_rect(rect, Color(0.2, 0.25, 0.33))
+	canvas.draw_rect(rect, bracer.color(), false, 2.0)
+	var step := rect.size.x / (bracer.socket_count + 1)
+	for link: Vector2i in bracer.links:
+		canvas.draw_line(rect.position + Vector2(step * (link.x + 1), rect.size.y / 2.0),
+			rect.position + Vector2(step * (link.y + 1), rect.size.y / 2.0), Color(1.0, 0.78, 0.3), 2.0)
+	for i: int in bracer.socket_count:
+		canvas.draw_circle(rect.position + Vector2(step * (i + 1), rect.size.y / 2.0), rect.size.x * 0.07, bracer.color())
+
+
+## Blood stays on the ground until it's needed.
+func _wanted() -> bool:
+	var player := _level.player
+	if player.is_dead() or _retry_left > 0.0:
+		return false
+	return loot.kind != Loot.Kind.BLOOD or player.health < player.max_health()
+
+
+func _take() -> void:
+	if loot.kind == Loot.Kind.BLOOD:
+		_level.player.heal(Loot.HEAL)
+		queue_free()
+		return
+	var text := _level.player.inventory.pick_up(loot)
+	if text == "":
+		_level.message.emit("Stash full. Salvage a bracer (Tab)", Color(1.0, 0.5, 0.4))
+		_retry_left = 4.0
+		return
+	_level.message.emit(text, loot.color())
+	if loot.is_special():
+		_level.add_effect(Burst.create(_level.player.ground, 60.0, loot.color()))
+	queue_free()
+
+
+func _draw_label(at: Vector2, color: Color) -> void:
+	var font := ThemeDB.fallback_font
+	var width := font.get_string_size(loot.title(), HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+	var box := Rect2(at - Vector2(width / 2.0 + 6, 14), Vector2(width + 12, 19))
+	draw_rect(box, Color(0.02, 0.02, 0.04, 0.8))
+	draw_rect(box, Color(color, 0.6), false, 1.0)
+	draw_string(font, box.position + Vector2(6, 14), loot.title(), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, color)

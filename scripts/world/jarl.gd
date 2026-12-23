@@ -1,0 +1,86 @@
+class_name Jarl
+extends Draugr
+## Map boss. Slams around itself, leaps at the player, and raises draugr at 2/3 and 1/3 health.
+
+const TITLE := "Hrodvar, the Barrow Jarl"
+const SLAM_RADIUS := 135.0
+const SLAM_TIME := 0.85
+const LEAP_RADIUS := 110.0
+const LEAP_TIME := 1.0
+const PAUSE := 1.5
+
+var _leaping := false
+var _leap_from: Vector2
+var _strike_at: Vector2
+var _summons_left := 2
+
+
+func setup(p_level: Level, at: Vector2) -> void:
+	super(p_level, at)
+	max_health = 1000.0 * pow(1.32, level.depth - 1)
+	health = max_health
+	damage = 20.0 * pow(1.12, level.depth - 1)
+	_speed = 125.0
+	radius = 30.0
+	knockback_taken = 0.0
+	bar_height = 150.0
+	hit_flash = 0.25
+	loot_source = Loot.Source.BOSS
+	_timer = PAUSE
+
+
+func _think(delta: float) -> void:
+	_timer -= delta
+	if health < max_health * _summons_left / 3.0 and _summons_left > 0:
+		_summons_left -= 1
+		_summon()
+	match _state:
+		State.CHASE:
+			var gap := level.player.ground.distance_to(ground)
+			if gap > 70.0:
+				_walk_to_player(delta)
+			if _timer <= 0.0 and not level.player.is_dead() and gap < 520.0 and level.map.has_line(ground, level.player.ground):
+				_begin_attack(gap > 150.0 or randf() < 0.25)
+		State.WINDUP:
+			if _leaping:
+				var progress := clampf(1.0 - _timer / (LEAP_TIME * 0.4), 0.0, 1.0)
+				ground = _leap_from.lerp(_strike_at, progress)
+				_body.position.y = -sin(progress * PI) * 120.0
+			if _timer <= 0.0:
+				_strike()
+		State.RECOVER:
+			if _timer <= 0.0:
+				_state = State.CHASE
+				_timer = PAUSE
+
+
+func _begin_attack(leap: bool) -> void:
+	_state = State.WINDUP
+	_leaping = leap
+	_leap_from = ground
+	_strike_at = level.map.constrain(level.player.ground, radius) if leap else ground
+	_timer = LEAP_TIME if leap else SLAM_TIME
+	level.add_effect(Telegraph.create(_strike_at, _strike_radius(), _timer / ailments.speed_factor()))
+
+
+func _strike() -> void:
+	_body.position.y = 0.0
+	_state = State.RECOVER
+	_timer = 0.5
+	level.add_effect(Burst.create(_strike_at, _strike_radius(), Color(1.0, 0.45, 0.25)))
+	level.player.camera.shake(9.0)
+	if level.player.ground.distance_to(_strike_at) <= _strike_radius():
+		level.player.take_damage(damage)
+
+
+func _strike_radius() -> float:
+	return LEAP_RADIUS if _leaping else SLAM_RADIUS
+
+
+func _summon() -> void:
+	level.message.emit("Hrodvar calls the dead!", Color(1.0, 0.45, 0.35))
+	for i: int in 5:
+		var at := ground + Vector2.from_angle(TAU * i / 5.0) * 150.0
+		if level.map.has_line(ground, at):
+			level.add_effect(Burst.create(at, 40.0, Color(0.4, 1.0, 0.6)))
+			level.raise_draugr(at)

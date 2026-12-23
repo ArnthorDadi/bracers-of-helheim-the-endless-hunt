@@ -1,23 +1,25 @@
 extends SceneTree
 ## Scripted checks. Parts are independent, so they can run at the same time.
 ## godot --headless --fixed-fps 60 --script tests/playtest.gd -- <part> [output folder]
-## <part> is a build name below, or "screen". Without --headless it saves screenshots.
+## <part> is a build name below, "climb" plus a seed (three maps in a row, wearing better loot as it drops), or "screen". Without --headless it saves screenshots.
 
-const BUILDS: Array[Dictionary] = [
-	{"name": "start", "layout": 0, "runes": [&"mjolnir", &"", &"jotunn", &""]},
-	{"name": "hammer_storm", "layout": 2, "runes": [&"mjolnir", &"splinter", &"leap", &"ember"]},
-	{"name": "wide_slam", "layout": 2, "runes": [&"jotunn", &"reach", &"haste", &"ember"]},
-	{"name": "frost_nova", "layout": 2, "runes": [&"nifl", &"reach", &"haste", &"ember"]},
-	{"name": "unarmed_still", "layout": 0, "runes": [&"", &"", &"", &""], "still": true},
-	{"name": "start_still", "layout": 0, "runes": [&"mjolnir", &"", &"jotunn", &""], "still": true},
-]
-const FIGHT_SECONDS := 40.0
+const BUILDS := {
+	"start": [&"mjolnir", &"", &"jotunn", &""],
+	"hammer_storm": [&"mjolnir", &"splinter", &"leap", &"ember"],
+	"wide_slam": [&"jotunn", &"reach", &"haste", &"ember"],
+	"frost_nova": [&"nifl", &"reach", &"haste", &"ember"],
+	"still": [&"mjolnir", &"", &"jotunn", &""],
+}
+const MAP_SECONDS := 200.0
 const STEP := 1.0 / 60.0
 
 var _part := "screen"
 var _out := "user://"
 var _main: Main
 var _failed := false
+var _field: PackedInt32Array = []
+var _field_goal := Vector2i(-1, -1)
+var _seen := {}
 
 
 func _initialize() -> void:
@@ -31,9 +33,10 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	for build: Dictionary in BUILDS:
-		if build["name"] == _part:
-			await _fight(build)
+	if BUILDS.has(_part):
+		await _one_map(BUILDS[_part])
+	if _part.begins_with("climb"):
+		await _climb(int(_part.trim_prefix("climb")))
 	if _part == "screen":
 		await _check_screen()
 	quit(1 if _failed else 0)
@@ -54,46 +57,164 @@ func _close() -> void:
 	await process_frame
 
 
-func _fight(build: Dictionary) -> void:
+func _one_map(runes: Array) -> void:
 	await _open()
-	var player := _main.player
-	player.bracer.layout = build["layout"]
-	for i: int in Bracer.SOCKETS:
-		var id: StringName = build["runes"][i]
-		player.bracer.set_socket(i, null if id == &"" else RuneLibrary.find(id))
-	var melee := not player.skills.is_empty() and player.skills[0].rune.shape != Rune.Shape.PROJECTILE
-	var time := 0.0
-	var shot := 0
-	while time < FIGHT_SECONDS and not player.is_dead():
-		_steer(player, melee, build.get("still", false))
-		await process_frame
-		time += STEP
-		if shot < 2 and time > 7.0 + shot * 12.0:
-			await _screenshot("%s_%d" % [build["name"], shot])
-			shot += 1
-	print("%s: %.0fs, wave %d, %d kills, %d health" % [
-		build["name"], time, _main.arena.wave, _main.arena.kills, int(player.health)])
-	if player.is_dead():
-		await _screenshot("%s_dead" % build["name"])
+	var inventory := _main.player.inventory
+	inventory.bracer.links = [Vector2i(0, 1), Vector2i(1, 2), Vector2i(2, 3)]
+	for i: int in Bracer.MAX_SOCKETS:
+		inventory.bracer.sockets[i] = null if runes[i] == &"" else RuneLibrary.find(runes[i])
+	inventory.changed.emit()
+	_main.start_map(1, 11)
+	var time := await _play_map(_part == "still")
+	if _part == "still":
+		_expect("standing still gets you killed", _main.player.is_dead())
+	elif _part != "start":
+		# The starting runes alone may fail: picked up loot is meant to be worn.
+		_expect("map finished", _main.level.depth == 2)
+	print("%s: %.0fs, %d health, %d kills, boss %s" % [_part, time, int(_main.player.health), _main.level.kills,
+		"%d%%" % roundi(100.0 * _main.level.boss.health / _main.level.boss.max_health) if _main.level.boss != null else "dead"])
 	await _close()
 
 
-## Keeps away from the nearest draugr and circles, attacking all the time.
-func _steer(player: Player, melee: bool, still: bool) -> void:
-	var enemy := _main.arena.nearest_enemy(player.ground, 5000.0)
+func _climb(map_seed: int) -> void:
+	seed(map_seed)
+	await _open()
+	_main.player.inventory.rng.seed = map_seed
+	_main.start_map(1, map_seed)
+	for depth: int in range(1, 4):
+		var time := await _play_map(false)
+		var bag := _main.player.inventory
+		print("depth %d: %s after %.0fs, power %d, wearing %s, %d runes, %d stashed, %d threads, %d embers" % [depth,
+			"cleared" if _main.level.depth > depth else ("died" if _main.player.is_dead() else "ran out of time"), time, _power(), bag.bracer.title,
+			bag.owned_runes().size(), Inventory.STASH_SLOTS - bag.stash.count(null), bag.threads, bag.embers])
+		if _main.level.depth == depth:
+			break
+	_main.toggle_bracer()
+	await _screenshot(_part + "_bracer")
+	await _close()
+
+
+## Plays until the map is finished, the player dies, or time runs out.
+func _play_map(still: bool) -> float:
+	var level := _main.level
+	var depth := level.depth
+	var time := 0.0
+	while level.depth == depth and not _main.player.is_dead() and time < MAP_SECONDS:
+		if still:
+			_fight_from(level.nearest_enemy(_main.player.ground, 900.0), true)
+			if time > 1.0 and level.awake.is_empty():
+				for i: int in 8:
+					level.raise_draugr(_main.player.ground + Vector2.from_angle(TAU * i / 8.0) * 150.0)
+		else:
+			_steer()
+		await process_frame
+		time += STEP
+		if fmod(time, 1.0) < STEP and _part.begins_with("climb"):
+			_wear_best()
+		if not _main.player.inventory.stash.has(null):
+			for i: int in Inventory.STASH_SLOTS:
+				_main.player.inventory.salvage(i)
+		await _capture_moments(time)
+	if time >= MAP_SECONDS:
+		var bag := _main.player.inventory
+		print("stuck at %s, goal %s, %d free stash slots, enemy in sight: %s" % [DungeonMap.to_grid(_main.player.ground), _field_goal,
+			bag.stash.count(null), level.nearest_enemy(_main.player.ground, 420.0)])
+	return time
+
+
+func _capture_moments(time: float) -> void:
+	var level := _main.level
+	var moments := {"pack": level.awake.size() > 4, "start": time > 0.5, "boss": level.boss != null and level.awake.has(level.boss) and level.boss.health < level.boss.max_health * 0.6,
+		"loot": level.portal != null and level.portal._age > 0.6, "dead": _main.player.is_dead()}
+	for moment: String in moments:
+		if moments[moment] and not _seen.has(moment):
+			_seen[moment] = true
+			await _screenshot("%s_%s" % [_part, moment])
+
+
+## Fights what it sees, then loots, then opens chests, then heads for the boss.
+func _steer() -> void:
+	var level := _main.level
+	var player := _main.player
+	var enemy := level.nearest_enemy(player.ground, 420.0)
+	if enemy != null:
+		_fight_from(enemy, false)
+		return
+	Input.action_release(&"skill_1")
+	var goal := level.map.room_center(level.map.boss_room)
+	var best := INF
+	for node: Node in level.actors.get_children():
+		var at := Vector2.INF
+		if node is Drop and (node as Drop)._wanted():
+			at = (node as Drop).ground
+		elif node is Chest and not (node as Chest).opened and level.boss != null:
+			at = (node as Chest).ground
+		if at.is_finite() and at.distance_to(player.ground) < best:
+			best = at.distance_to(player.ground)
+			goal = at
+	var cell := DungeonMap.to_cell(goal)
+	if cell != _field_goal or level.map.is_blocked(goal):
+		_field_goal = cell
+		_field = level.map.distance_field(cell)
+	var move := level.map.follow(_field, player.ground)
+	if DungeonMap.to_cell(player.ground) == cell:
+		move = player.ground.direction_to(goal)
+		# The portal only takes players who walk into it.
+		if level.portal != null and best == INF and player.ground.distance_to(goal) < Portal.REACH and not level.portal._armed:
+			move = Vector2.RIGHT
+			_field_goal = Vector2i(-1, -1)
+	_walk(move)
+
+
+## Circles at a good distance and steps out of telegraphed attacks.
+func _fight_from(enemy: Draugr, still: bool) -> void:
+	var player := _main.player
 	var move := Vector2.ZERO
 	if enemy != null:
 		player.aim = enemy.ground
-		var away := enemy.ground.direction_to(player.ground)
-		var wanted := 85.0 if melee else 240.0
-		var gap := enemy.ground.distance_to(player.ground)
-		move = away * clampf((wanted - gap) / 40.0, -1.0, 1.0) + away.orthogonal() * 0.8
-		move -= player.ground / Arena.RADIUS * 1.2
-	if still:
-		move = Vector2.ZERO
+		if not still:
+			var melee := not player.skills.is_empty() and player.skills[0].rune.shape != Rune.Shape.PROJECTILE
+			var away := enemy.ground.direction_to(player.ground)
+			var wanted := (70.0 if melee else 230.0) + enemy.radius
+			move = away * clampf((wanted - enemy.ground.distance_to(player.ground)) / 40.0, -1.0, 1.0) + away.orthogonal() * 0.7
+			for node: Node in _main.level.actors.get_children():
+				if node is Telegraph:
+					var gap := player.ground - Iso.to_ground((node as Telegraph).position)
+					if gap.length() < (node as Telegraph)._radius + 25.0:
+						move = gap.normalized() + away.orthogonal() * 0.2
+	_walk(move)
+	Input.action_press(&"skill_1")
+
+
+func _walk(move: Vector2) -> void:
 	_axis(&"move_left", &"move_right", move.x)
 	_axis(&"move_up", &"move_down", move.y)
-	Input.action_press(&"skill_1")
+
+
+func _power() -> int:
+	var sum := 0.0
+	for spec: SkillSpec in _main.player.skills:
+		sum += spec.hit_damage() * maxi(1, spec.projectiles) * (1.0 + 0.5 * spec.chains) / spec.cooldown
+	return roundi(sum)
+
+
+func _wear_best() -> void:
+	var bag := _main.player.inventory
+	for i: int in Inventory.SATCHEL_SLOTS:
+		if bag.satchel[i] != null and not bag.satchel[i].is_skill() and bag.bracer.first_empty() >= 0:
+			bag.swap_runes(false, i, true, bag.bracer.first_empty())
+	for i: int in Inventory.STASH_SLOTS:
+		if bag.stash[i] == null:
+			continue
+		var before := _power()
+		var sockets := bag.bracer.sockets.duplicate()
+		var satchel := bag.satchel.duplicate()
+		bag.equip(i)
+		if _power() < before or _main.player.skills.is_empty():
+			bag.equip(i)
+			bag.bracer.sockets.assign(sockets)
+			bag.satchel.assign(satchel)
+			bag.changed.emit()
 
 
 func _axis(negative: StringName, positive: StringName, value: float) -> void:
@@ -112,27 +233,36 @@ func _check_screen() -> void:
 		await process_frame
 	Input.action_release(&"move_right")
 	_expect("game is paused", _main.player.ground == before)
+	var bag := _main.player.inventory
+	for id: StringName in [&"splinter", &"leap", &"nifl"]:
+		bag.pick_up(Loot.of_rune(RuneLibrary.find(id)))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8
+	for rarity: Bracer.Rarity in [Bracer.Rarity.MYTHIC, Bracer.Rarity.RARE, Bracer.Rarity.MAGIC, Bracer.Rarity.NORMAL]:
+		bag.pick_up(Loot.of_bracer(BracerForge.roll(rarity, 3, rng)))
 	# Real mouse events, so clicks and drags go through the tiles themselves.
-	await _click(screen._satchel_tiles[1])
-	_expect("click fills the first empty socket", _main.player.bracer.sockets[1] != null)
-	await _drag(screen._satchel_tiles[2], screen._socket_tiles[3])
-	_expect("drag fills a socket", _main.player.bracer.sockets[3] != null)
-	await _drag(screen._socket_tiles[3], screen._socket_tiles[1])
+	await _click(screen._satchel_tiles[0])
+	_expect("click fills the first empty socket", bag.bracer.sockets[1] != null)
+	await _drag(screen._satchel_tiles[1], screen._socket_tiles[3])
+	_expect("drag fills a socket", bag.bracer.sockets[3] != null)
 	await _click(screen._socket_tiles[1])
-	_expect("click empties a socket", _main.player.bracer.sockets[1] == null)
-	var held := screen._satchel.filter(func(r: Rune) -> bool: return r != null).size()
-	var socketed := _main.player.bracer.sockets.filter(func(r: Rune) -> bool: return r != null).size()
-	_expect("no rune lost or copied", held + socketed == RuneLibrary.all().size())
-	for i: int in 2:
-		_main.player.bracer.next_layout()
-	await _click(screen._satchel_tiles[3])
-	await _screenshot("bracer_linked")
+	_expect("click empties a socket", bag.bracer.sockets[1] == null)
+	_expect("no rune lost or copied", bag.owned_runes().size() == 5)
+	await _click(screen._stash_tiles[0])
+	_expect("click wears a bracer", bag.bracer.rarity == Bracer.Rarity.MYTHIC and bag.owned_runes().size() == 5)
+	await _click(screen._stash_tiles[2], MOUSE_BUTTON_RIGHT)
+	_expect("right click salvages", bag.stash[2] == null and bag.embers == 1)
+	await _screenshot("screen_mythic")
+	await _click(screen._stash_tiles[1])
+	await _click(screen._ember_button)
+	_expect("ember rerolls bonuses", bag.embers == 0)
+	await _screenshot("screen_rare")
 	_main.toggle_bracer()
 	_main.player.take_damage(1000.0)
 	await process_frame
 	_expect("player dies", _main.player.is_dead())
 	_main.restart()
-	_expect("restart revives", not _main.player.is_dead() and _main.arena.wave == 0)
+	_expect("restart revives and keeps loot", not _main.player.is_dead() and bag.owned_runes().size() == 5)
 	await _close()
 
 
@@ -141,9 +271,9 @@ func _expect(label: String, ok: bool) -> void:
 	print("%s: %s" % ["ok" if ok else "FAIL", label])
 
 
-func _mouse(at: Vector2, pressed: bool) -> void:
+func _mouse(at: Vector2, pressed: bool, button: MouseButton = MOUSE_BUTTON_LEFT) -> void:
 	var event := InputEventMouseButton.new()
-	event.button_index = MOUSE_BUTTON_LEFT
+	event.button_index = button
 	event.pressed = pressed
 	event.position = at
 	event.global_position = at
@@ -162,10 +292,10 @@ func _move_mouse(at: Vector2, relative: Vector2) -> void:
 	await process_frame
 
 
-func _click(tile: RuneTile) -> void:
+func _click(tile: Control, button: MouseButton = MOUSE_BUTTON_LEFT) -> void:
 	var at := tile.get_global_rect().get_center()
-	await _mouse(at, true)
-	await _mouse(at, false)
+	await _mouse(at, true, button)
+	await _mouse(at, false, button)
 
 
 func _drag(from: RuneTile, to: RuneTile) -> void:

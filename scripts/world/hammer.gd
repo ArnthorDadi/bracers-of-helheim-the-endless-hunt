@@ -8,7 +8,7 @@ const CHAIN_RANGE := 260.0
 ## Drawn above the ground, at chest height.
 const LIFT := Vector2(0, -26)
 
-var _arena: Arena
+var _level: Level
 var _spec: SkillSpec
 var _ground: Vector2
 var _direction: Vector2
@@ -17,13 +17,14 @@ var _chains_left: int
 var _hit: Array[Draugr] = []
 
 
-static func create(arena: Arena, spec: SkillSpec, at: Vector2, direction: Vector2) -> Hammer:
+static func create(level: Level, spec: SkillSpec, at: Vector2, direction: Vector2) -> Hammer:
 	var hammer := Hammer.new()
-	hammer._arena = arena
+	hammer._level = level
 	hammer._spec = spec
 	hammer._ground = at
 	hammer._direction = direction
 	hammer._chains_left = spec.chains
+	hammer.material = Iso.glow()
 	hammer.position = Iso.to_screen(at) + LIFT
 	return hammer
 
@@ -34,10 +35,10 @@ func _process(delta: float) -> void:
 	_distance_left -= step
 	position = Iso.to_screen(_ground) + LIFT
 	rotation += delta * 18.0
-	if _distance_left <= 0.0 or _arena.is_blocked(_ground):
+	if _distance_left <= 0.0 or _level.map.is_blocked(_ground):
 		queue_free()
 		return
-	var target := _arena.nearest_enemy(_ground, _spec.radius + Draugr.RADIUS, _hit)
+	var target := _level.nearest_enemy(_ground, _spec.radius, _hit)
 	if target != null:
 		_strike(target)
 
@@ -58,7 +59,7 @@ func _strike(target: Draugr) -> void:
 		queue_free()
 		return
 	_chains_left -= 1
-	var next := _arena.nearest_enemy(_ground, CHAIN_RANGE, _hit)
+	var next := _level.nearest_enemy(_ground, CHAIN_RANGE, _hit)
 	if next == null:
 		queue_free()
 		return

@@ -18,10 +18,12 @@ static func build(p_rune: Rune, linked: Array[Rune], character_mods: Array[StatM
 	var spec := SkillSpec.new()
 	spec.rune = p_rune
 	var mods: Array[StatMod] = character_mods.duplicate()
+	mods.append(p_rune.level_mod())
 	for support: Rune in linked:
 		if support.supports(p_rune):
 			spec.supports.append(support)
 			mods.append_array(support.mods)
+			mods.append(support.level_mod())
 		else:
 			spec.ignored.append(support)
 

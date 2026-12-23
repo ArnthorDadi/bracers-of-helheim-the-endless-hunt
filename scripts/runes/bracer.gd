@@ -3,55 +3,33 @@ extends RefCounted
 ## Sockets plus the links between them. Runes support each other when a chain of
 ## links connects them, directly or through other sockets.
 
-signal changed
+enum Rarity { NORMAL, MAGIC, RARE, MYTHIC }
 
-const SOCKETS := 4
+const MAX_SOCKETS := 4
+const COLORS: Array[Color] = [Color("c8ccd4"), Color("7d9bff"), Color("ffe066"), Color("ff8a3c")]
 
-## Link layouts to compare while prototyping. Later these come from loot.
-const LAYOUTS: Array[Dictionary] = [
-	{"title": "Worn Bracer", "links": [Vector2i(0, 1), Vector2i(2, 3)]},
-	{"title": "Raider's Bracer", "links": [Vector2i(0, 1), Vector2i(1, 2)]},
-	{"title": "Oathbound Bracer", "links": [Vector2i(0, 1), Vector2i(1, 2), Vector2i(2, 3)]},
-]
-
-var layout := 0
+var title := "Worn Bracer"
+var rarity := Rarity.NORMAL
+## Set by its creator. Runes fit in the first `socket_count` sockets.
+var socket_count := MAX_SOCKETS
+var links: Array[Vector2i] = [Vector2i(0, 1), Vector2i(2, 3)]
+var mods: Array[StatMod] = []
 var sockets: Array[Rune] = []
 
 
 func _init() -> void:
-	sockets.resize(SOCKETS)
+	sockets.resize(MAX_SOCKETS)
 
 
-func title() -> String:
-	return LAYOUTS[layout]["title"]
-
-
-func links() -> Array:
-	return LAYOUTS[layout]["links"]
-
-
-func next_layout() -> void:
-	layout = (layout + 1) % LAYOUTS.size()
-	changed.emit()
-
-
-## Puts a rune in a socket (or null to clear it) and returns what was there.
-func set_socket(index: int, rune: Rune) -> Rune:
-	var old := sockets[index]
-	sockets[index] = rune
-	changed.emit()
-	return old
-
-
-func swap(a: int, b: int) -> void:
-	var held := sockets[a]
-	sockets[a] = sockets[b]
-	sockets[b] = held
-	changed.emit()
+func color() -> Color:
+	return COLORS[rarity]
 
 
 func first_empty() -> int:
-	return sockets.find(null)
+	for i: int in socket_count:
+		if sockets[i] == null:
+			return i
+	return -1
 
 
 ## Every socket connected to this one, including itself.
@@ -61,7 +39,7 @@ func group_of(index: int) -> Array[int]:
 	while cursor < group.size():
 		var current := group[cursor]
 		cursor += 1
-		for link: Vector2i in links():
+		for link: Vector2i in links:
 			var other := -1
 			if link.x == current:
 				other = link.y
@@ -73,9 +51,9 @@ func group_of(index: int) -> Array[int]:
 
 
 ## Usable skills, in socket order.
-func resolve(character_mods: Array[StatMod]) -> Array[SkillSpec]:
+func resolve() -> Array[SkillSpec]:
 	var specs: Array[SkillSpec] = []
-	for i: int in SOCKETS:
+	for i: int in socket_count:
 		var rune := sockets[i]
 		if rune == null or not rune.is_skill():
 			continue
@@ -83,5 +61,12 @@ func resolve(character_mods: Array[StatMod]) -> Array[SkillSpec]:
 		for j: int in group_of(i):
 			if sockets[j] != null and not sockets[j].is_skill():
 				linked.append(sockets[j])
-		specs.append(SkillSpec.build(rune, linked, character_mods))
+		specs.append(SkillSpec.build(rune, linked, mods))
 	return specs
+
+
+func describe() -> String:
+	var lines: PackedStringArray = [title, "%d sockets, %d links" % [socket_count, links.size()]]
+	for mod: StatMod in mods:
+		lines.append(mod.describe())
+	return "\n".join(lines)

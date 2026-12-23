@@ -1,0 +1,120 @@
+class_name Loot
+extends RefCounted
+## One thing that can lie on the ground, and the tables that decide what drops.
+
+enum Kind { BLOOD, THREAD, EMBER, RUNE, BRACER }
+enum Source { DRAUGR, ELITE, CHEST, BOSS }
+
+const HEAL := 20.0
+## Weights for normal, magic, rare and mythic bracers.
+const RARITY_WEIGHTS := {
+	Source.DRAUGR: [55.0, 34.0, 10.0, 1.0],
+	Source.ELITE: [15.0, 50.0, 30.0, 5.0],
+	Source.CHEST: [15.0, 50.0, 30.0, 5.0],
+	Source.BOSS: [0.0, 20.0, 60.0, 20.0],
+}
+
+var kind: Kind
+var rune: Rune
+var bracer: Bracer
+
+
+static func of(p_kind: Kind) -> Loot:
+	var loot := Loot.new()
+	loot.kind = p_kind
+	return loot
+
+
+static func of_rune(p_rune: Rune) -> Loot:
+	var loot := of(Kind.RUNE)
+	loot.rune = p_rune
+	return loot
+
+
+static func of_bracer(p_bracer: Bracer) -> Loot:
+	var loot := of(Kind.BRACER)
+	loot.bracer = p_bracer
+	return loot
+
+
+## `find` is the player's bonus to better loot, where 0.5 means 50%.
+static func roll(source: Source, depth: int, find: float, owned: Array[StringName], rng: RandomNumberGenerator) -> Array[Loot]:
+	var drops: Array[Loot] = []
+	match source:
+		Source.DRAUGR:
+			if rng.randf() < 0.16:
+				drops.append(_roll_one(source, depth, find, rng))
+		Source.ELITE:
+			for i: int in 3:
+				drops.append(_roll_one(source, depth, find, rng))
+		Source.CHEST:
+			drops.append(of_bracer(_roll_bracer(source, depth, find, rng)))
+			for i: int in 3:
+				drops.append(_roll_one(source, depth, find, rng))
+		Source.BOSS:
+			drops.append(of_rune(_new_rune(owned, rng)))
+			for i: int in 2:
+				drops.append(of_bracer(_roll_bracer(source, depth, find, rng)))
+			for i: int in 5:
+				drops.append(_roll_one(source, depth, find, rng))
+	return drops
+
+
+func title() -> String:
+	match kind:
+		Kind.BLOOD:
+			return "Blood"
+		Kind.THREAD:
+			return "Norn's Thread"
+		Kind.EMBER:
+			return "Dwarven Ember"
+		Kind.RUNE:
+			return rune.title
+	return bracer.title
+
+
+func color() -> Color:
+	match kind:
+		Kind.BLOOD:
+			return Color(0.95, 0.25, 0.3)
+		Kind.THREAD:
+			return Color(0.75, 0.6, 1.0)
+		Kind.EMBER:
+			return Color(1.0, 0.6, 0.25)
+		Kind.RUNE:
+			return Color(0.4, 0.95, 0.85)
+	return bracer.color()
+
+
+## Worth a light beam and a shout.
+func is_special() -> bool:
+	return kind == Kind.RUNE or (kind == Kind.BRACER and bracer.rarity >= Bracer.Rarity.RARE)
+
+
+static func _roll_one(source: Source, depth: int, find: float, rng: RandomNumberGenerator) -> Loot:
+	var at := rng.randf()
+	if at < 0.3:
+		return of(Kind.BLOOD)
+	if at < 0.38:
+		return of(Kind.THREAD)
+	if at < 0.47:
+		return of(Kind.EMBER)
+	if at < 0.64:
+		var runes := RuneLibrary.all()
+		return of_rune(runes[rng.randi() % runes.size()])
+	return of_bracer(_roll_bracer(source, depth, find, rng))
+
+
+static func _roll_bracer(source: Source, depth: int, find: float, rng: RandomNumberGenerator) -> Bracer:
+	var weights: Array = RARITY_WEIGHTS[source].duplicate()
+	weights[2] *= 1.0 + find
+	weights[3] *= 1.0 + find
+	return BracerForge.roll(rng.rand_weighted(PackedFloat32Array(weights)) as Bracer.Rarity, depth, rng)
+
+
+## A rune the player lacks, or any rune once they have them all.
+static func _new_rune(owned: Array[StringName], rng: RandomNumberGenerator) -> Rune:
+	var runes := RuneLibrary.all()
+	var missing := runes.filter(func(rune: Rune) -> bool: return not owned.has(rune.id))
+	var pool: Array[Rune] = runes if missing.is_empty() else missing
+	return pool[rng.randi() % pool.size()]

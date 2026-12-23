@@ -1,0 +1,112 @@
+class_name BracerForge
+extends RefCounted
+## Makes random bracers and rerolls their links and bonuses.
+
+## stat, kind, tag, lowest, highest, weight
+const AFFIXES: Array[Array] = [
+	[&"damage", StatMod.Kind.INCREASED, &"", 0.12, 0.25, 10],
+	[&"damage", StatMod.Kind.INCREASED, &"lightning", 0.25, 0.5, 8],
+	[&"damage", StatMod.Kind.INCREASED, &"physical", 0.25, 0.5, 8],
+	[&"damage", StatMod.Kind.INCREASED, &"ice", 0.25, 0.5, 8],
+	[&"damage", StatMod.Kind.INCREASED, &"projectile", 0.2, 0.4, 6],
+	[&"damage", StatMod.Kind.INCREASED, &"area", 0.2, 0.4, 6],
+	[&"added_fire", StatMod.Kind.FLAT, &"", 0.1, 0.25, 6],
+	[&"speed", StatMod.Kind.INCREASED, &"", 0.1, 0.22, 7],
+	[&"radius", StatMod.Kind.INCREASED, &"area", 0.12, 0.28, 6],
+	[&"max_health", StatMod.Kind.FLAT, &"", 15.0, 35.0, 10],
+	[&"life_on_kill", StatMod.Kind.FLAT, &"", 1.0, 3.0, 6],
+	[&"move_speed", StatMod.Kind.INCREASED, &"", 0.06, 0.15, 7],
+	[&"find", StatMod.Kind.INCREASED, &"", 0.2, 0.5, 5],
+	[&"chains", StatMod.Kind.FLAT, &"", 1.0, 1.0, 2],
+	[&"projectiles", StatMod.Kind.FLAT, &"", 1.0, 1.0, 1],
+]
+const WHOLE_NUMBERS: Array[StringName] = [&"max_health", &"life_on_kill", &"chains", &"projectiles"]
+## Bonuses that count things, so deeper maps don't scale them.
+const FIXED: Array[StringName] = [&"chains", &"projectiles"]
+const FIRST: Array[String] = ["Grim", "Raven", "Blood", "Frost", "Doom", "Wolf", "Storm", "Grave"]
+const LAST: Array[String] = ["Grasp", "Clasp", "Oath", "Ward", "Bite", "Shackle", "Hold", "Vow"]
+
+## title, links, mods as [stat, kind, tag, value]
+const MYTHICS: Array[Array] = [
+	["Gungnir's Promise", [Vector2i(0, 1), Vector2i(1, 2), Vector2i(2, 3)], [
+		[&"projectiles", StatMod.Kind.FLAT, &"", 2.0], [&"damage", StatMod.Kind.INCREASED, &"projectile", 0.3]]],
+	["Fenrir's Shackle", [Vector2i(0, 1), Vector2i(1, 2)], [
+		[&"damage", StatMod.Kind.MORE, &"", 0.6], [&"max_health", StatMod.Kind.FLAT, &"", -40.0]]],
+	["Hel's Invitation", [Vector2i(0, 1), Vector2i(1, 2), Vector2i(2, 3)], [
+		[&"explode", StatMod.Kind.FLAT, &"", 0.35], [&"life_on_kill", StatMod.Kind.FLAT, &"", 1.0]]],
+	["Muspel's Heart", [Vector2i(0, 1), Vector2i(1, 2), Vector2i(2, 3)], [
+		[&"added_fire", StatMod.Kind.FLAT, &"", 0.7], [&"move_speed", StatMod.Kind.INCREASED, &"", 0.1]]],
+	["Ymir's Knucklebone", [Vector2i(0, 1), Vector2i(1, 2), Vector2i(2, 3)], [
+		[&"radius", StatMod.Kind.INCREASED, &"area", 0.7], [&"damage", StatMod.Kind.MORE, &"area", 0.3],
+		[&"speed", StatMod.Kind.INCREASED, &"", -0.2]]],
+	["Huginn's Errand", [Vector2i(0, 1), Vector2i(1, 2), Vector2i(2, 3)], [
+		[&"chains", StatMod.Kind.FLAT, &"", 3.0], [&"find", StatMod.Kind.INCREASED, &"", 0.6]]],
+]
+
+
+static func roll(rarity: Bracer.Rarity, depth: int, rng: RandomNumberGenerator) -> Bracer:
+	var bracer := Bracer.new()
+	bracer.rarity = rarity
+	if rarity == Bracer.Rarity.MYTHIC:
+		return _mythic(bracer, rng)
+	bracer.socket_count = clampi(rng.randi_range(2, 4) + (1 if rarity == Bracer.Rarity.RARE else 0), 2, Bracer.MAX_SOCKETS)
+	reroll_links(bracer, rng)
+	reroll_mods(bracer, depth, rng)
+	match rarity:
+		Bracer.Rarity.NORMAL:
+			bracer.title = "Iron Bracer"
+		Bracer.Rarity.MAGIC:
+			bracer.title = "Runed Bracer"
+		_:
+			bracer.title = "%s %s" % [FIRST[rng.randi() % FIRST.size()], LAST[rng.randi() % LAST.size()]]
+	return bracer
+
+
+## Always leaves at least one link.
+static func reroll_links(bracer: Bracer, rng: RandomNumberGenerator) -> void:
+	bracer.links.clear()
+	for i: int in bracer.socket_count - 1:
+		if rng.randf() < 0.6:
+			bracer.links.append(Vector2i(i, i + 1))
+	if bracer.links.is_empty():
+		var at := rng.randi_range(0, bracer.socket_count - 2)
+		bracer.links.append(Vector2i(at, at + 1))
+
+
+static func reroll_mods(bracer: Bracer, depth: int, rng: RandomNumberGenerator) -> void:
+	bracer.mods.clear()
+	var count := 0
+	if bracer.rarity == Bracer.Rarity.MAGIC:
+		count = rng.randi_range(1, 2)
+	elif bracer.rarity == Bracer.Rarity.RARE:
+		count = rng.randi_range(3, 4)
+	var pool := AFFIXES.duplicate()
+	for i: int in count:
+		var affix := _pick(pool, rng)
+		pool.erase(affix)
+		var value := rng.randf_range(affix[3], affix[4])
+		if not FIXED.has(affix[0]):
+			value *= 1.0 + 0.06 * (mini(depth, 20) - 1)
+		value = roundf(value) if WHOLE_NUMBERS.has(affix[0]) else snappedf(value, 0.01)
+		bracer.mods.append(StatMod.make(affix[0], affix[1], value, affix[2]))
+
+
+static func _pick(pool: Array[Array], rng: RandomNumberGenerator) -> Array:
+	var sum := 0
+	for affix: Array in pool:
+		sum += affix[5]
+	var roll_at := rng.randi_range(1, sum)
+	for affix: Array in pool:
+		roll_at -= affix[5]
+		if roll_at <= 0:
+			return affix
+	return pool[0]
+
+
+static func _mythic(bracer: Bracer, rng: RandomNumberGenerator) -> Bracer:
+	var recipe: Array = MYTHICS[rng.randi() % MYTHICS.size()]
+	bracer.title = recipe[0]
+	bracer.links.assign(recipe[1])
+	for mod: Array in recipe[2]:
+		bracer.mods.append(StatMod.make(mod[0], mod[1], mod[3], mod[2]))
+	return bracer

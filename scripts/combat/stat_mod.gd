@@ -22,6 +22,30 @@ static func make(p_stat: StringName, p_kind: Kind, p_value: float, p_tag: String
 	return mod
 
 
+## Text for item tooltips, such as "24% increased ice damage".
+func describe() -> String:
+	var percent := "%d%%" % roundi(absf(value) * 100.0)
+	match stat:
+		&"projectiles":
+			return "+%d projectiles" % int(value)
+		&"chains":
+			return "+%d projectile jumps" % int(value)
+		&"max_health":
+			return "%+d max health" % int(value)
+		&"life_on_kill":
+			return "%d health per kill" % int(value)
+		&"added_fire":
+			return "Adds %s of damage as fire" % percent
+		&"explode":
+			return "Slain enemies explode for %s of their max health" % percent
+	var word := "increased" if value >= 0.0 else "reduced"
+	if kind == Kind.MORE:
+		word = "more" if value >= 0.0 else "less"
+	var names := {&"speed": "attack speed", &"move_speed": "movement speed", &"find": "better loot"}
+	var label: String = names.get(stat, String(stat))
+	return "%s %s %s%s" % [percent, word, "" if tag == &"" else String(tag) + " ", label]
+
+
 static func total(base: float, p_stat: StringName, mods: Array[StatMod], tags: Array[StringName]) -> float:
 	var flat := 0.0
 	var increased := 0.0

@@ -12,6 +12,7 @@ var _age := 0.0
 static func create(at: Vector2, amount: float, color: Color, size: float = 1.0) -> DamageNumber:
 	var number := DamageNumber.new()
 	number.position = at + Vector2(randf_range(-10, 10), randf_range(-6, 6))
+	number.material = Iso.glow()
 	number.z_index = 10
 	number._text = str(roundi(amount))
 	number._color = color

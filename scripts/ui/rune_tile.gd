@@ -11,8 +11,14 @@ var in_bracer := false
 var rune: Rune:
 	set(value):
 		rune = value
-		tooltip_text = "" if rune == null else "%s (%s)\n%s" % [
-			rune.title, "skill" if rune.is_skill() else "support", rune.description]
+		tooltip_text = "" if rune == null else "%s, level %d (%s)\n%s" % [
+			rune.title, rune.level, "skill" if rune.is_skill() else "support", rune.description]
+		queue_redraw()
+
+## A socket this bracer does not have.
+var closed := false:
+	set(value):
+		closed = value
 		queue_redraw()
 
 var _pressed := false
@@ -40,6 +46,9 @@ static func draw_rune(canvas: CanvasItem, rect: Rect2, p_rune: Rune) -> void:
 	for i: int in range(0, p_rune.glyph.size(), 2):
 		canvas.draw_line(face.position + p_rune.glyph[i] * face.size,
 			face.position + p_rune.glyph[i + 1] * face.size, p_rune.color, maxf(2.0, rect.size.x * 0.07))
+	if p_rune.level > 1:
+		canvas.draw_string(ThemeDB.fallback_font, rect.position + Vector2(4, rect.size.y - 4), str(p_rune.level),
+			HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(10, int(rect.size.x * 0.24)), Color.WHITE)
 
 
 func _ready() -> void:
@@ -49,6 +58,11 @@ func _ready() -> void:
 
 func _draw() -> void:
 	var rect := Rect2(Vector2.ZERO, size)
+	if closed:
+		draw_rect(rect, Color(0.05, 0.07, 0.11))
+		draw_line(rect.position + rect.size * 0.35, rect.position + rect.size * 0.65, Color(0.25, 0.32, 0.42), 4.0)
+		draw_line(rect.position + rect.size * Vector2(0.65, 0.35), rect.position + rect.size * Vector2(0.35, 0.65), Color(0.25, 0.32, 0.42), 4.0)
+		return
 	if rune != null:
 		draw_rune(self, rect, rune)
 	elif not in_bracer:
@@ -81,7 +95,7 @@ func _get_drag_data(_at: Vector2) -> Variant:
 
 
 func _can_drop_data(_at: Vector2, data: Variant) -> bool:
-	return data is RuneTile
+	return data is RuneTile and not closed
 
 
 func _drop_data(_at: Vector2, data: Variant) -> void:

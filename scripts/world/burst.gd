@@ -12,6 +12,7 @@ var _age := 0.0
 static func create(ground: Vector2, radius: float, color: Color) -> Burst:
 	var burst := Burst.new()
 	burst.position = Iso.to_screen(ground)
+	burst.material = Iso.glow()
 	burst._radius = radius
 	burst._color = color
 	return burst
