@@ -64,6 +64,7 @@ func _run() -> void:
 		await _check_torches()
 	if _part == "home":
 		await _check_home()
+		await _check_offers()
 	if _part == "save":
 		await _check_save()
 	if _part == "title":
@@ -1317,7 +1318,7 @@ func _check_title() -> void:
 		and is_equal_approx(AudioServer.get_bus_volume_db(AudioServer.get_bus_index(&"Music")), Sound.BOOST))
 	_expect("dungeon light changes at once", _main._darkness.color != before)
 	await _press(&"ui_cancel")
-	_expect("Esc leaves settings first", paused and _has_button("Back to the hunt"))
+	_expect("Esc leaves settings first", paused and _has_button("Continue"))
 	await _press(&"ui_cancel")
 	_expect("Esc resumes", not paused and not _main.pause_menu.visible)
 	await _press(&"bracer")
@@ -1490,6 +1491,14 @@ func _check_home() -> void:
 	await _press(&"restart")
 	_expect("death leads home, no deeper", level.is_home and level.depth == 2 and not player.is_dead())
 	_main.start_map(2)
+	level.portal = Portal.create(level, player.ground)
+	level.add_effect(level.portal)
+	level.portal._taking = 0.1
+	_main._save()
+	await _press(&"ui_cancel")
+	await _choose("Give up")
+	_expect("giving up inside the portal keeps the cleared map", level.is_home and level.depth == 3 and SaveFile.peek_depth(path) == 3)
+	_main.start_map(2)
 	await _press(&"ui_cancel")
 	await _choose("Give up")
 	_expect("so does giving up", level.is_home and level.depth == 2 and not paused and not _main.pause_menu.visible)
@@ -1508,6 +1517,7 @@ func _check_home() -> void:
 	await _press(&"use")
 	await _screenshot("home_forge")
 	await _choose("Break down normal")
+	_expect("a second press breaks nothing more", (root.gui_get_focus_owner() as Button).text == "Done")
 	_expect("the forge breaks down the simple ones", _spare().size() == 2 and _orbs(Orb.Kind.THREAD) == 1 and _orbs(Orb.Kind.EMBER) == 11)
 	await _choose("Add a socket")
 	_expect("and adds a linked socket", bag.bracer.socket_count == 3 and bag.bracer.links.has(Vector2i(1, 2)) and _orbs(Orb.Kind.EMBER) == 1)
@@ -1535,8 +1545,52 @@ func _check_home() -> void:
 	_expect("a second click spares a rune", stone._food.size() == 1)
 	await _click(stone._feed)
 	_expect("the stone feeds one rune to another", bag.find_rune(&"splinter").level == 3 and bag.find_rune(&"leap") == null and bag.find_rune(&"nifl") != null)
+	for i: int in 4:
+		if stone._target != null:
+			await _click(tile.call(stone._target.id))
+	(tile.call(&"splinter") as RuneTile).grab_focus()
+	await _press(&"ui_accept")
+	await _press(&"ui_right")
+	_expect("keys choose runes too", stone._target.id == &"splinter" and root.gui_get_focus_owner() is RuneTile and (root.gui_get_focus_owner() as RuneTile).item != stone._target)
 	await _press(&"ui_cancel")
 	_expect("Esc leaves the stone", _main._open_view() == null and not paused)
+	await _close()
+
+
+## The same map with one danger or prize at a time.
+func _check_offers() -> void:
+	await _open()
+	var level := _main.level
+	var measure := func(offer: MapOffer) -> Dictionary:
+		seed(5)
+		_main.start_map(1, 11, offer)
+		var draugr := level.enemies.filter(func(enemy: Draugr) -> bool: return enemy != level.boss and enemy.elite_name == "")
+		return {"draugr": draugr.size(), "ambushes": level.ambushes.size(), "health": draugr[0].max_health,
+			"speed": draugr.reduce(func(most: float, enemy: Draugr) -> float: return maxf(most, enemy._speed), 0.0), "boss": level.boss.max_health,
+			"chests": level.actors.get_children().filter(func(node: Node) -> bool: return node is Chest).size(), "loot": offer.boss_loot(level.rng).size()}
+	var plain: Dictionary = measure.call(MapOffer.new())
+	for case: Array in [[MapOffer.Danger.SWARM, "draugr", 1.3], [MapOffer.Danger.GRAVES, "ambushes", 1.7], [MapOffer.Danger.TOUGH, "health", 1.39],
+			[MapOffer.Danger.HASTE, "speed", 1.15], [MapOffer.Danger.WRATH, "boss", 1.59]]:
+		var offer := MapOffer.new()
+		offer.dangers.append(case[0])
+		var got: Dictionary = measure.call(offer)
+		_expect("%s: %s from %s to %s" % [MapOffer.DANGERS[case[0]], case[1], plain[case[1]], got[case[1]]], got[case[1]] >= plain[case[1]] * case[2])
+	for case: Array in [[MapOffer.Prize.HOARD, "chests", 3], [MapOffer.Prize.RUNES, "loot", 3], [MapOffer.Prize.SMITH, "loot", 10]]:
+		var offer := MapOffer.new()
+		offer.prizes.append(case[0])
+		var got: Dictionary = measure.call(offer)
+		_expect("%s: %s from %s to %s" % [MapOffer.PRIZES[case[0]], case[1], plain[case[1]], got[case[1]]], got[case[1]] == plain[case[1]] + case[2])
+	var rares := func(offer: MapOffer) -> int:
+		measure.call(offer)
+		for i: int in 300:
+			level.drop_loot(Loot.Source.CHEST, _main.player.ground)
+		return level.actors.get_children().filter(func(node: Node) -> bool:
+			return node is Drop and (node as Drop).loot.kind == Loot.Kind.BRACER and (node as Drop).loot.bracer.rarity >= Bracer.Rarity.RARE).size()
+	var lucky := MapOffer.new()
+	lucky.prizes.append(MapOffer.Prize.FORTUNE)
+	var usual: int = rares.call(MapOffer.new())
+	var better: int = rares.call(lucky)
+	_expect("%s: %d to %d" % [MapOffer.PRIZES[MapOffer.Prize.FORTUNE], usual, better], better > usual * 1.25)
 	await _close()
 
 

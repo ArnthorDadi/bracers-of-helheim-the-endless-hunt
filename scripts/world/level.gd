@@ -254,7 +254,7 @@ func add_effect(effect: Node2D) -> void:
 func drop_loot(source: Loot.Source, at: Vector2, wait: float = 0.0) -> void:
 	var find := player.inventory.stat(&"find", 1.0) - 1.0
 	if offer.prizes.has(MapOffer.Prize.FORTUNE):
-		find += 1.0
+		find = (1.0 + find) * 2.0 - 1.0
 	var drops := Loot.roll(source, depth, find, _known_runes(), rng)
 	if source == Loot.Source.BOSS:
 		drops.append_array(offer.boss_loot(rng))

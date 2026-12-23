@@ -127,14 +127,14 @@ func _travel() -> void:
 		start_map(level.depth, randi(), _chosen)
 		hud.announce("Depth %d" % level.depth, _chosen.title(), _chosen.color(), player.position + Vector2.DOWN)
 	else:
-		go_home(level.depth + 1)
+		go_home(_next_depth())
 		hud.announce("Home", "Depth %d awaits" % level.depth, Color(1.0, 0.8, 0.45), player.position + Vector2.DOWN)
 
 
 func _give_up() -> void:
 	pause_menu.visible = false
 	get_tree().paused = false
-	go_home(level.depth)
+	go_home(_next_depth())
 
 
 func toggle_bracer() -> void:
@@ -177,10 +177,13 @@ func _apply_settings() -> void:
 	_darkness.color = Settings.darkness()
 
 
+## The map counts as cleared once the portal has him, even if he leaves the game on the way.
+func _next_depth() -> int:
+	var cleared := not level.is_home and level.portal != null and level.portal.is_taking()
+	return level.depth + int(cleared)
+
+
 ## Runs on every inventory change and every new map, so quitting at any time is safe.
 func _save() -> void:
-	# The map counts as cleared once the portal has him, even if the game is left on the way.
-	var cleared := not level.is_home and level.portal != null and level.portal.is_taking()
-	var depth := level.depth + int(cleared)
-	if save_path != "" and not SaveFile.write(save_path, player.inventory, depth):
+	if save_path != "" and not SaveFile.write(save_path, player.inventory, _next_depth()):
 		hud.show_message("Could not save the game!", Color(1.0, 0.5, 0.4))

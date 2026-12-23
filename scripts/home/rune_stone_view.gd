@@ -41,13 +41,15 @@ func _click(tile: ItemTile, _button: MouseButton, _shift: bool) -> void:
 		_target = rune
 	elif _food.has(rune):
 		_food.erase(rune)
-	elif inventory.slots.has(rune):
+	elif inventory.slots.has(rune) and not inventory.is_last_skill(rune, _food):
 		_food.append(rune)
 	Sound.play(&"socket")
 	_refresh()
 
 
 func _refresh() -> void:
+	var focused := get_viewport().gui_get_focus_owner()
+	var focused_rune := (focused as RuneTile).item if focused is RuneTile and _tiles.has(focused) else _target
 	for tile: RuneTile in _tiles:
 		tile.queue_free()
 	_tiles.clear()
@@ -57,7 +59,8 @@ func _refresh() -> void:
 		tile.worn = not inventory.slots.has(runes[i])
 		tile.is_target = runes[i] == _target
 		tile.is_food = _food.has(runes[i])
-		tile.worth = Inventory.rune_worth(runes[i]) if _target != null and not tile.worn and not tile.is_target else 0
+		tile.is_last_skill = not tile.is_food and not tile.is_target and inventory.is_last_skill(runes[i], _food)
+		tile.worth = Inventory.rune_worth(runes[i]) if _target != null and not tile.worn and not tile.is_target and not tile.is_last_skill else 0
 		tile.clicked.connect(_click)
 		add_child(tile)
 		_tiles.append(tile)
@@ -66,6 +69,14 @@ func _refresh() -> void:
 	_feed.disabled = _food.is_empty()
 	_feed.text = "Feed it runes" if _food.is_empty() else "Feed it: level %d to %d" % [_target.level, _target.level + _gain()]
 	queue_redraw()
+	if focused == _feed and _feed.visible and not _feed.disabled:
+		return
+	# The tiles are new, so the keyboard needs to find its place again.
+	for tile: RuneTile in _tiles:
+		if tile.item == focused_rune:
+			tile.grab_focus()
+			return
+	_tiles[0].grab_focus()
 
 
 func _gain() -> int:

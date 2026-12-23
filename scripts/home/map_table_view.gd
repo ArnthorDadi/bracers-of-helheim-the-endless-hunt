@@ -4,7 +4,7 @@ extends StationView
 
 signal chosen(offer: MapOffer)
 
-const CARD := Vector2(352, 330)
+const CARD := Vector2(352, 370)
 const GAP := 32.0
 
 var _cards: Array[Button] = []
@@ -37,6 +37,7 @@ func _add_card(offer: MapOffer, at: Vector2) -> Button:
 	add_child(card)
 	var text := RichTextLabel.new()
 	text.bbcode_enabled = true
+	text.scroll_active = false
 	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	text.position = Vector2(24, 22)
 	text.size = CARD - Vector2(48, 44)

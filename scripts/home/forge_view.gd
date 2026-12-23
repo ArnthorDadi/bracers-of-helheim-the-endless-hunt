@@ -2,7 +2,7 @@ class_name ForgeView
 extends StationView
 ## Turns spare bracers into orbs, and embers into sockets.
 
-const ART := Rect2(860, 190, 260, 260)
+const ART := Rect2(910, 190, 260, 260)
 
 var _menu: MenuList
 
@@ -46,11 +46,12 @@ func _refresh() -> void:
 	else:
 		_add_choice("Add a socket to your bracer:  %d embers" % cost, embers != null and embers.count >= cost, _add_socket)
 		_menu.add_heading("The new socket is linked to the one above it.", 16)
-	_menu.add_item("Done", close)
+	var done := _menu.add_item("Done", close)
 	if focused >= 0 and focused < _menu.get_child_count() and _menu.get_child(focused) is Button and not (_menu.get_child(focused) as Button).disabled:
 		(_menu.get_child(focused) as Button).grab_focus()
 	else:
-		_menu.focus_first()
+		# Never on another choice, or a second press would break down more than he asked for.
+		done.grab_focus()
 	queue_redraw()
 
 
@@ -71,6 +72,7 @@ func _add_choice(text: String, possible: bool, action: Callable) -> void:
 	button.disabled = not possible
 	if not possible:
 		button.focus_mode = Control.FOCUS_NONE
+		button.mouse_entered.disconnect(button.grab_focus)
 		button.mouse_default_cursor_shape = Control.CURSOR_ARROW
 		button.add_theme_color_override("font_disabled_color", Color(QUIET, 0.45))
 

@@ -36,7 +36,7 @@ func _show_list() -> void:
 	_in_settings = false
 	var menu := MenuList.new()
 	menu.add_heading("Paused")
-	menu.add_item("Back to the hunt", back)
+	menu.add_item("Continue", back)
 	menu.add_item("Settings", _show_settings)
 	if _on_map:
 		menu.add_item("Give up and go home", gave_up.emit)
