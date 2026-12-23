@@ -32,6 +32,7 @@ func _initialize() -> void:
 	_test_slices()
 	_test_draugr_poses()
 	_test_health_bar()
+	_test_life_bar()
 	print("%d passed, %d failed" % [_passed, _failed])
 	quit(1 if _failed > 0 else 0)
 
@@ -720,6 +721,8 @@ func _test_draugr_poses() -> void:
 	var sheet := (draugr.get_node("Body/Legs") as Sprite2D).texture.get_image()
 	var lowest := sheet.get_region(Rect2i(0, sheet.get_height() - 1, 32, 1))
 	_check("the feet reach the ground", lowest.is_invisible(), false)
+	# Only gets a parent in a level.
+	draugr._bar.free()
 	draugr.free()
 
 	var jarl: Jarl = load("res://scenes/jarl.tscn").instantiate()
@@ -732,6 +735,8 @@ func _test_draugr_poses() -> void:
 	jarl._state = Draugr.State.RECOVER
 	jarl._timer = Jarl.REST
 	_check("and smashes as he lands", jarl._pose(), Draugr.Pose.SMASH)
+	# Only gets a parent in a level.
+	jarl._bar.free()
 	jarl.free()
 
 
@@ -751,3 +756,23 @@ func _test_health_bar() -> void:
 	var number := DamageNumber.create(Vector2.ZERO, -12.4, Color.RED)
 	_check("damage to the player has a minus", number._text, "-12")
 	number.free()
+
+
+func _test_life_bar() -> void:
+	var bar := LifeBar.new()
+	bar.update(100.0, 100.0, 0.016)
+	_check("a new bar has not been hit", [bar._numbers.size(), bar._flash], [0, 0.0])
+	bar.update(60.0, 100.0, 0.016)
+	_check("a hit shows its number at the new edge", [bar._numbers[0][0], is_equal_approx(bar._numbers[0][2], 0.6)], ["-40", true])
+	_check("the bar slides down and the chunk waits", [bar._shown > 0.8, bar._chunk], [true, 1.0])
+	for i: int in 180:
+		bar.update(60.0, 100.0, 0.016)
+	_check("then both arrive", [snappedf(bar._shown, 0.01), snappedf(bar._chunk, 0.01), bar._numbers.size()], [0.6, 0.6, 0])
+	_check("and the swelling is over", absf(bar._swell) < 0.01, true)
+	bar.update(50.0, 100.0, 0.016)
+	bar.update(100.0, 100.0, 0.016)
+	_check("healing sparkles", bar._sparks.size() > 10, true)
+	_check("full again after being low", bar._numbers[-1][0], "Full!")
+	bar.update(100.0, 140.0, 0.016)
+	_check("more health from gear is not a hit", [bar._numbers.size(), snappedf(bar._shown, 0.01)], [2, 0.71])
+	_check("green, then red", [LifeBar.color_at(1.0), LifeBar.color_at(0.0)], [LifeBar.COLORS[-1][1], LifeBar.COLORS[0][1]])
