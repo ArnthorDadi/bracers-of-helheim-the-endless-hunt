@@ -12,7 +12,7 @@ const DODGE_FILLING := Color(0.09, 0.25, 0.31)
 
 ## Each is [text, color, seconds left].
 var _messages: Array[Array] = []
-var _health := TrailBar.new()
+var _health := LifeBar.new()
 var _boss_health := TrailBar.new()
 ## From 0 to 1 while the boss bar appears.
 var _boss_filled := 0.0
@@ -72,7 +72,7 @@ func _draw() -> void:
 	var use := "F use    " if level.is_home else ""
 	var map := "" if level.is_home else "Tab map    "
 	_text("WASD move    Space dodge    mouse aim    %sI gear    C stats    %sEsc menu" % [use, map], Vector2(24, 62), 15, Color(1, 1, 1, 0.55))
-	_draw_health()
+	_health.draw(self, Rect2(24, size.y - 50, 280, 24))
 	_draw_dodges()
 	_draw_skills()
 	if _boss_awake():
@@ -81,7 +81,7 @@ func _draw() -> void:
 		_centered("Choose your next map at the map table" if level.portal == null else "Walk into the portal", size.y - 116, 20, Color(1.0, 0.85, 0.55))
 	for i: int in _messages.size():
 		var message := _messages[_messages.size() - 1 - i]
-		_text(message[0], Vector2(24, size.y - 72 - i * 24), 17, Color(message[1], minf(1.0, message[2])))
+		_text(message[0], Vector2(24, size.y - 128 - i * 24), 17, Color(message[1], minf(1.0, message[2])))
 	if not player.is_dead():
 		# Under the minimap.
 		_streak.draw(self, Vector2(size.x - 24, 250))
@@ -92,11 +92,6 @@ func _draw() -> void:
 
 func _boss_awake() -> bool:
 	return level.boss != null and level.awake.has(level.boss)
-
-
-func _draw_health() -> void:
-	var bar := _health.draw(self, Rect2(24, size.y - 50, 280, 24), Color(0.72, 0.13, 0.16), Color(0.6, 0.65, 0.7))
-	_text("%d / %d" % [ceili(player.health), int(player.max_health())], bar.position + Vector2(10, 18), 16)
 
 
 ## Slanted bars beside the health that fill as dodges come back.

@@ -87,8 +87,7 @@ var _bar := HealthBar.new()
 func _ready() -> void:
 	_bar.position.y = -BAR_HEIGHT
 	_bar.width = 58.0
-	_bar.color = HealthBar.PLAYER
-	_bar.low_color = HealthBar.PLAYER_LOW
+	_bar.is_player = true
 	_bar.unhurt_alpha = 0.8
 	# Over the bars of the enemies around him.
 	_bar.z_index += 1

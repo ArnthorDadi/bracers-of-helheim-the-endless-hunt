@@ -5,9 +5,6 @@ extends Node2D
 
 const HEIGHT := 7.0
 const ENEMY := Color(0.9, 0.2, 0.17)
-const PLAYER := Color(0.3, 0.85, 0.35)
-const PLAYER_LOW := Color(1.0, 0.55, 0.15)
-const LOW := 0.35
 const LOST := Color(1.0, 0.92, 0.75)
 ## Shares of the bar a second.
 const CATCH_UP := 0.9
@@ -15,9 +12,8 @@ const CATCH_UP := 0.9
 const UNHURT := 0.3
 
 var width := 40.0
-var color := ENEMY
-## Below LOW, for whoever has one.
-var low_color := ENEMY
+## Green to red, like the bar in the corner. Else always red.
+var is_player := false
 var unhurt_alpha := UNHURT
 var _share := 1.0
 ## Where the pale strip ends.
@@ -46,7 +42,7 @@ func _draw() -> void:
 	draw_rect(Rect2(-width / 2.0, 0, width, HEIGHT), Color(0, 0, 0, 0.8 * alpha))
 	if _lost > _share:
 		draw_rect(Rect2(inner.position, Vector2(inner.size.x * _lost, inner.size.y)), LOST)
-	var fill := low_color if _share < LOW else color
+	var fill := LifeBar.color_at(_share) if is_player else ENEMY
 	draw_rect(Rect2(inner.position, Vector2(inner.size.x * _share, inner.size.y)), Color(fill, alpha))
 	# A lighter edge on top.
 	draw_rect(Rect2(inner.position, Vector2(inner.size.x * _share, 1.5)), Color(fill.lightened(0.35), alpha))

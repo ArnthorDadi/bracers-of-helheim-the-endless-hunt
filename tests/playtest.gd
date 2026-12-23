@@ -614,12 +614,13 @@ func _check_danger() -> void:
 	_expect("no red at full health", red.call() == 0.0)
 	player.take_damage(player.max_health() * 0.2)
 	await wait.call(3)
-	var trail := _main.hud._health
+	var life := _main.hud._health
+	var left := player.health / player.max_health()
 	_expect("a hit reddens the edges", red.call() > 0.4)
-	_expect("lost health lingers on the bar", trail._trail > trail._share + 0.15)
+	_expect("lost health lingers on the bar", life._chunk > left + 0.15)
 	var before: int = beats.call()
 	await wait.call(90)
-	_expect("both fade again", red.call() == 0.0 and is_equal_approx(trail._trail, trail._share) and beats.call() == before)
+	_expect("both fade again", red.call() == 0.0 and absf(life._chunk - player.health / player.max_health()) < 0.01 and beats.call() == before)
 	player.health = player.max_health() * 0.05
 	await wait.call(180)
 	var heard: int = beats.call() - before
