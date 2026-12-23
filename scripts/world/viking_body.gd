@@ -1,11 +1,19 @@
 class_name VikingBody
 extends Node2D
 ## Animates the three stacked sprites: legs walk, chest breathes, eyes blink.
+## The whole body leans and stretches on springs. Looks only: moving itself has no delay.
 
 const LEG_FRAMES: Array[int] = [0, 2, 1, 2]
 const LEG_TIME := 0.11
 const STRIP_FRAMES := 8
 const STRIP_TIME := 0.08
+## How far he leans into a run.
+const RUN_LEAN := 0.13
+const STIFFNESS := 260.0
+## Low enough to swing past once before it settles.
+const DAMPING := 17.0
+## Longest step the springs stay steady with.
+const SPRING_STEP := 1.0 / 60.0
 
 var _side := 1.0
 var _turn := 1.0
@@ -15,23 +23,62 @@ var _blink := -2.0
 var _breath := -4.0
 var _swing := 0.0
 var _bump := 0.0
+var _lean := 0.0
+var _lean_speed := 0.0
+## Above 0 is taller and thinner, below 0 is lower and wider.
+var _stretch := 0.0
+var _stretch_speed := 0.0
+## Offset towards an attack, in pixels.
+var _lunge := Vector2.ZERO
+var _was_moving := false
 
 @onready var _base_scale := scale
+@onready var _base_position := position
 @onready var _legs: Sprite2D = $Legs
 @onready var _torso: Sprite2D = $Torso
 @onready var _head: Sprite2D = $Head
 
 
-## Leans into an attack.
-func swing() -> void:
-	_swing = 1.0
+## Throws the body into an attack. `toward` is a direction on the screen.
+func swing(shape: Rune.Shape, toward: Vector2) -> void:
+	match shape:
+		Rune.Shape.PROJECTILE:
+			_swing = 1.0
+			_lunge = toward * 9.0
+			_stretch_speed += 1.5
+		Rune.Shape.SLAM:
+			_swing = 1.3
+			_lunge = toward * 12.0
+			_stretch_speed -= 5.0
+		Rune.Shape.NOVA:
+			_stretch_speed += 5.0
+
+
+## Upright and still, for a new map.
+func reset() -> void:
+	_rest()
+	rotation = 0.0
+	modulate = Color.WHITE
+
+
+func fall() -> void:
+	_rest()
+	rotation = PI / 2.0
 
 
 func bump() -> void:
 	_bump = 1.0
 
 
-func animate(delta: float, moving: bool, facing: Vector2) -> void:
+## `move` is where the feet go, `facing` is where he looks. Both on the ground.
+func animate(delta: float, move: Vector2, facing: Vector2) -> void:
+	var moving := move != Vector2.ZERO
+	if moving != _was_moving:
+		_was_moving = moving
+		# Springs up into a run and sinks into a stop.
+		_stretch_speed += 1.6 if moving else -2.2
+	_spring(delta, move.x * RUN_LEAN)
+	_lunge *= exp(-11.0 * delta)
 	_time += delta
 	_swing = maxf(0.0, _swing - delta * 6.0)
 	if absf(facing.x) > 0.01:
@@ -40,12 +87,35 @@ func animate(delta: float, moving: bool, facing: Vector2) -> void:
 	_walk = _walk + delta if moving else 0.0
 	_bump = maxf(0.0, _bump - delta * 6.0)
 	var pulse := 1.0 + sin(_time * 3.0) * 0.025 + _bump * 0.12
-	scale = Vector2(_base_scale.x * _turn * pulse, _base_scale.y * pulse)
-	rotation = sin(_walk * 12.0) * 0.08 + _swing * 0.3 * _side
-	position.y = -absf(sin(_walk * 12.0)) * 3.0
+	scale = Vector2(_base_scale.x * _turn * (pulse - _stretch * 0.7), _base_scale.y * (pulse + _stretch))
+	rotation = sin(_walk * 12.0) * 0.08 + _swing * 0.3 * _side + _lean
+	position = _base_position + _lunge + Vector2(0, -absf(sin(_walk * 12.0)) * 3.0)
 	_legs.frame_coords = Vector2i(LEG_FRAMES[int(_walk / LEG_TIME) % LEG_FRAMES.size()], 2)
 	_blink = _play(_head, 0, _blink, delta, 2.0)
 	_breath = _play(_torso, 1, _breath, delta, 3.0)
+
+
+func _spring(delta: float, lean: float) -> void:
+	while delta > 0.0:
+		var step := minf(delta, SPRING_STEP)
+		delta -= step
+		_lean_speed += ((lean - _lean) * STIFFNESS - _lean_speed * DAMPING) * step
+		_lean += _lean_speed * step
+		_stretch_speed += (-_stretch * STIFFNESS - _stretch_speed * DAMPING) * step
+		_stretch = clampf(_stretch + _stretch_speed * step, -0.3, 0.3)
+
+
+func _rest() -> void:
+	_swing = 0.0
+	_bump = 0.0
+	_lean = 0.0
+	_lean_speed = 0.0
+	_stretch = 0.0
+	_stretch_speed = 0.0
+	_lunge = Vector2.ZERO
+	_was_moving = false
+	scale = Vector2(_base_scale.x * _side, _base_scale.y)
+	position = _base_position
 
 
 ## Plays a strip once, then waits. Negative time is the wait.

@@ -30,6 +30,8 @@ var _facing := Vector2.RIGHT
 var _face_aim_left := 0.0
 var _grace_left := 0.0
 var _step_left := 0.0
+var _last_move := Vector2.ZERO
+var _hurt_tint: Tween
 
 @onready var _body: VikingBody = $Body
 @onready var camera: ShakeCamera = $Camera
@@ -60,8 +62,10 @@ func _process(delta: float) -> void:
 	if move != Vector2.ZERO and _step_left <= 0.0:
 		_step_left = STEP_TIME
 		Sound.play(&"step")
+		level.add_effect(Dust.create(ground, 2, move * -60.0))
+	_kick_up_dust(move)
 	position = Iso.to_screen(ground)
-	_body.animate(delta, move != Vector2.ZERO, _facing)
+	_body.animate(delta, move, _facing)
 
 
 func _draw() -> void:
@@ -87,8 +91,10 @@ func place(at: Vector2) -> void:
 	ground = at
 	position = Iso.to_screen(at)
 	health = max_health()
-	_body.rotation = 0.0
-	_body.modulate = Color.WHITE
+	if _hurt_tint != null:
+		_hurt_tint.kill()
+	_body.reset()
+	_last_move = Vector2.ZERO
 	cooldowns.fill(0.0)
 	camera.reset_smoothing()
 
@@ -112,13 +118,14 @@ func take_damage(amount: float, heavy := false) -> void:
 	hurt.emit(amount / max_health())
 	camera.shake(5.0)
 	_body.modulate = Color(3.0, 0.6, 0.6)
-	create_tween().tween_property(_body, "modulate", Color.WHITE, 0.2)
+	_hurt_tint = create_tween()
+	_hurt_tint.tween_property(_body, "modulate", Color.WHITE, 0.2)
 	if not is_dead():
 		Sound.play(&"hurt")
 		if heavy:
 			level.hit_stop.strike(0.06)
 	else:
-		_body.rotation = PI / 2.0
+		_body.fall()
 		level.hit_stop.strike(0.12, 0.9)
 		died.emit()
 
@@ -129,10 +136,14 @@ func _cast(index: int) -> void:
 	var direction := ground.direction_to(aim) if aim.distance_to(ground) > 1.0 else _facing.normalized()
 	_facing = direction
 	_face_aim_left = 0.25
-	_body.swing()
+	var toward := Iso.to_screen(direction).normalized()
+	_body.swing(spec.rune.shape, toward)
 	Sound.play(CAST_SOUNDS[spec.rune.shape])
 	match spec.rune.shape:
 		Rune.Shape.PROJECTILE:
+			# Sorted behind him when he throws away from the viewer.
+			var behind := Vector2(0, 36) if toward.y < 0.0 else Vector2.ZERO
+			level.add_effect(Sparks.create(Iso.to_screen(ground) - behind, Vector2(0, -40) + toward * 20.0 + behind, toward, spec.rune.color, 0.6))
 			for i: int in spec.projectiles:
 				var spread := (i - (spec.projectiles - 1) / 2.0) * 0.22
 				level.add_effect(Hammer.create(level, spec, ground, direction.rotated(spread)))
@@ -146,6 +157,13 @@ func _cast(index: int) -> void:
 		Rune.Shape.NOVA:
 			IceSpike.burst(level, ground, spec.radius)
 			_hit_area(spec, ground, 60.0)
+
+
+## A bigger puff when setting off or turning sharply.
+func _kick_up_dust(move: Vector2) -> void:
+	if move != Vector2.ZERO and (_last_move == Vector2.ZERO or move.dot(_last_move) < 0.0):
+		level.add_effect(Dust.create(ground, 5, move * -130.0))
+	_last_move = move
 
 
 func _hit_area(spec: SkillSpec, at: Vector2, knockback: float) -> void:
