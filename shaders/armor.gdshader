@@ -3,6 +3,8 @@ shader_type canvas_item;
 
 // 0 helmet, 1 chest, 2 boots. The same as Armor.Slot.
 uniform int slot = 0;
+// Seen from behind.
+uniform bool back = false;
 // See-through when nothing is worn.
 uniform vec4 metal : source_color = vec4(0.0);
 
@@ -22,8 +24,11 @@ void fragment() {
 	int y = at.y % FRAME;
 	float shade = 0.0;
 	if (slot == 0 && x >= 14 && x <= 19 && y >= 5 && y <= 11) {
-		// A cap with a guard for the nose and one for the cheek. The horns and eyes stay.
-		if (y <= 7) {
+		if (back) {
+			// The whole cap, with a ridge down the middle.
+			shade = y == 11 ? 0.65 : (x == 16 ? 1.15 : 0.85);
+		} else if (y <= 7) {
+			// A cap with a guard for the nose and one for the cheek. The horns and eyes stay.
 			shade = y == 5 ? 1.15 : (y == 7 ? 0.65 : 0.9);
 		} else if (x == 17 || x == 14) {
 			shade = y <= 10 ? 0.8 : 0.0;

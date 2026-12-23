@@ -3,6 +3,14 @@ extends Node2D
 ## Animates the three stacked sprites: legs walk, chest breathes, eyes blink.
 ## The whole body leans and stretches on springs. Looks only: moving itself has no delay.
 
+const FRONT: Texture2D = preload("res://assets/sprites/viking.png")
+## The same frames from behind. Made by tools/make_viking_frames.gd.
+const BACK: Texture2D = preload("res://assets/sprites/viking_back.png")
+## The chest and arms in an attack: three poses from the front, then three from behind.
+const ATTACK: Texture2D = preload("res://assets/sprites/viking_attack.png")
+const ATTACK_ROWS := {Rune.Shape.PROJECTILE: 0, Rune.Shape.SLAM: 1, Rune.Shape.NOVA: 2}
+## When each pose ends. The first is short, since the attack itself comes at once.
+const POSE_ENDS: Array[float] = [0.04, 0.14, 0.23]
 const ARMOR: Shader = preload("res://shaders/armor.gdshader")
 const LEG_FRAMES: Array[int] = [0, 2, 1, 2]
 const LEG_TIME := 0.11
@@ -17,6 +25,10 @@ const DAMPING := 17.0
 const SPRING_STEP := 1.0 / 60.0
 ## Of the sprites, above the feet.
 const MIDDLE := Vector2(0, -16)
+
+## How far up the screen he must look to show his back, and to keep showing it.
+const BACK_AT := 0.35
+const BACK_UNTIL := 0.15
 
 var _side := 1.0
 var _turn := 1.0
@@ -34,6 +46,10 @@ var _stretch_speed := 0.0
 ## Offset towards an attack, in pixels.
 var _lunge := Vector2.ZERO
 var _was_moving := false
+var _from_behind := false
+## Seconds into an attack, or -1.
+var _attack := -1.0
+var _attack_row := 0
 
 @onready var _base_scale := scale
 @onready var _base_position := position
@@ -52,11 +68,15 @@ func wear(armor: Array[Armor]) -> void:
 			paint.shader = ARMOR
 			paint.set_shader_parameter(&"slot", slot)
 			parts[slot].material = paint
+		paint.set_shader_parameter(&"back", _from_behind)
 		paint.set_shader_parameter(&"metal", Color.TRANSPARENT if armor[slot] == null else armor[slot].color())
 
 
 ## Throws the body into an attack. `toward` is a direction on the screen.
 func swing(shape: Rune.Shape, toward: Vector2) -> void:
+	if ATTACK_ROWS.has(shape):
+		_attack = 0.0
+		_attack_row = ATTACK_ROWS[shape]
 	match shape:
 		Rune.Shape.PROJECTILE:
 			_swing = 1.0
@@ -72,6 +92,7 @@ func swing(shape: Rune.Shape, toward: Vector2) -> void:
 
 ## Upright and still, for a new map.
 func reset() -> void:
+	_show_back(false)
 	_rest()
 	rotation = 0.0
 	modulate = Color.WHITE
@@ -115,6 +136,8 @@ func animate(delta: float, move: Vector2, facing: Vector2) -> void:
 	_swing = maxf(0.0, _swing - delta * 6.0)
 	if absf(facing.x) > 0.01:
 		_side = signf(facing.x)
+	var up := -facing.normalized().y
+	_show_back(up > (BACK_UNTIL if _from_behind else BACK_AT))
 	_turn = lerpf(_turn, _side, 1.0 - exp(-16.0 * delta))
 	# Longer strides when `move` is more than a walk.
 	_walk = _walk + delta * maxf(1.0, move.length()) if moving else 0.0
@@ -126,6 +149,31 @@ func animate(delta: float, move: Vector2, facing: Vector2) -> void:
 	_legs.frame_coords = Vector2i(LEG_FRAMES[int(_walk / LEG_TIME) % LEG_FRAMES.size()], 2)
 	_blink = _play(_head, 0, _blink, delta, 2.0)
 	_breath = _play(_torso, 1, _breath, delta, 3.0)
+	_pose(delta)
+
+
+## The arms of an attack, over the breathing chest.
+func _pose(delta: float) -> void:
+	var poses := POSE_ENDS.filter(func(end: float) -> bool: return end <= _attack).size()
+	if _attack < 0.0 or poses == POSE_ENDS.size():
+		_attack = -1.0
+		_torso.texture = BACK if _from_behind else FRONT
+		return
+	_torso.texture = ATTACK
+	_torso.frame_coords = Vector2i(poses + (POSE_ENDS.size() if _from_behind else 0), _attack_row)
+	_attack += delta
+
+
+func _show_back(from_behind: bool) -> void:
+	if from_behind == _from_behind:
+		return
+	_from_behind = from_behind
+	# Narrow for a moment, as when he turns to the other side.
+	_turn *= 0.3
+	for part: Sprite2D in [_legs, _torso, _head]:
+		part.texture = BACK if from_behind else FRONT
+		if part.material != null:
+			(part.material as ShaderMaterial).set_shader_parameter(&"back", from_behind)
 
 
 func _spring(delta: float, lean: float) -> void:
@@ -139,6 +187,10 @@ func _spring(delta: float, lean: float) -> void:
 
 
 func _rest() -> void:
+	_attack = -1.0
+	_torso.texture = BACK if _from_behind else FRONT
+	_torso.frame_coords = Vector2i(0, 1)
+	_turn = _side
 	_swing = 0.0
 	_bump = 0.0
 	_lean = 0.0

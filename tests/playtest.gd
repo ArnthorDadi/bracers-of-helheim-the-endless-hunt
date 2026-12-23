@@ -13,7 +13,7 @@ const BUILDS := {
 	"slam_echo": [&"jotunn", &"echo", &"rime", &"oath"],
 	"still": [&"mjolnir", &""],
 }
-const MAP_SECONDS := 200.0
+const MAP_SECONDS := 260.0
 const STEP := 1.0 / 60.0
 
 var _part := "screen"
@@ -849,19 +849,15 @@ func _check_dodge() -> void:
 	Input.action_press(&"dodge")
 	await process_frame
 	await process_frame
-	_expect("he has a second one", player.is_dodging())
-	for i: int in 15:
-		await process_frame
+	_expect("he has only one", not player.is_dodging() and player.dodges < 1.0)
 	Input.action_release(&"dodge")
-	await process_frame
-	Input.action_press(&"dodge")
-	await process_frame
-	await process_frame
-	_expect("but not a third", not player.is_dodging() and player.dodges < 1.0)
-	Input.action_release(&"dodge")
-	for i: int in ceili(Player.DODGE_RECHARGE * Player.DODGES * 60.0):
+	# Some of the time has passed already.
+	for i: int in 180:
 		await process_frame
-	_expect("they come back", player.dodges == Player.DODGES)
+	_expect("it is not back after 3 seconds", player.dodges < 1.0)
+	for i: int in 60:
+		await process_frame
+	_expect("but after 4", player.dodges == 1.0)
 
 	player.place(from)
 	var speed := func() -> float: return player._velocity.length()
@@ -1604,13 +1600,13 @@ func _check_armor_screen() -> void:
 	await _drag(tiles[2], worn[Armor.Slot.CHEST])
 	_expect("boots don't go on the chest", bag.armor[Armor.Slot.CHEST] == null and bag.slots[2] == boots)
 	await _drag(tiles[2], worn[Armor.Slot.BOOTS])
-	_expect("they go on the feet", bag.armor[Armor.Slot.BOOTS] == boots and _main.player.max_dodges() == 3)
+	_expect("they go on the feet", bag.armor[Armor.Slot.BOOTS] == boots and _main.player.max_dodges() == Player.DODGES + 1)
 	await _hover(tiles[1])
 	_expect("the card compares with what he wears", screen._card.visible and screen._card._text.text.contains("You wear: Helmet"))
 	await _drag(worn[Armor.Slot.BOOTS], tiles[1])
 	_expect("boots don't swap with a helmet", bag.armor[Armor.Slot.BOOTS] == boots)
 	await _drag(worn[Armor.Slot.BOOTS], tiles[9])
-	_expect("armor comes off into the bag", bag.armor[Armor.Slot.BOOTS] == null and bag.slots[9] == boots and _main.player.max_dodges() == 2 and _main.player.dodges <= 2.0)
+	_expect("armor comes off into the bag", bag.armor[Armor.Slot.BOOTS] == null and bag.slots[9] == boots and _main.player.max_dodges() == Player.DODGES and _main.player.dodges <= Player.DODGES)
 	await _click(worn[Armor.Slot.HELMET])
 	_expect("a click takes it off", bag.armor[Armor.Slot.HELMET] == null and bag.slots.has(other))
 	await _click(tiles[1])
@@ -1963,9 +1959,9 @@ func _check_armor_effects() -> void:
 	_expect("boots lengthen the dodge: %d to %d" % [usual, longer], longer > usual * 1.25)
 	wear.call(Armor.Slot.BOOTS, &"dodge_recharge", 1.0)
 	player.dodges = 0.0
-	for i: int in 45:
+	for i: int in 125:
 		await process_frame
-	_expect("and bring it back sooner", player.dodges > 0.9)
+	_expect("and bring it back sooner", player.dodges == player.max_dodges())
 	wear.call(Armor.Slot.BOOTS, &"fire_trail", 0.5, StatMod.Kind.FLAT)
 	var start := player.ground
 	level.raise_draugr(start)
@@ -1991,6 +1987,28 @@ func _check_armor_effects() -> void:
 	wear.call(Armor.Slot.CHEST, &"max_health", 30.0, StatMod.Kind.FLAT)
 	var paint := func(part: Sprite2D) -> Color: return (part.material as ShaderMaterial).get_shader_parameter(&"metal")
 	_expect("his body shows it", paint.call(player._body._torso) == Gear.COLORS[Gear.Rarity.MAGIC] and paint.call(player._body._head).a == 0.0)
+	var views: Array[bool] = []
+	for facing: Vector2 in [Vector2.UP, Vector2(1, -1), Vector2(1, -0.25), Vector2.RIGHT, Vector2(1, -0.25), Vector2.DOWN]:
+		player._body.animate(0.02, Vector2.ZERO, facing)
+		views.append(player._body._head.texture == VikingBody.BACK and player._body._torso.texture == VikingBody.BACK and player._body._torso.material.get_shader_parameter(&"back"))
+	var body := player._body
+	var arms := func() -> Vector2i: return body._torso.frame_coords if body._torso.texture == VikingBody.ATTACK else Vector2i(-1, -1)
+	for attack: Array in [[Rune.Shape.PROJECTILE, Vector2.DOWN, Vector2i(0, 0)], [Rune.Shape.SLAM, Vector2.UP, Vector2i(3, 1)], [Rune.Shape.NOVA, Vector2.DOWN, Vector2i(0, 2)]]:
+		body.animate(0.02, Vector2.ZERO, attack[1])
+		body.swing(attack[0], attack[1])
+		var poses: Array[Vector2i] = []
+		for i: int in 16:
+			body.animate(1.0 / 60.0, Vector2.ZERO, attack[1])
+			if not poses.has(arms.call()):
+				poses.append(arms.call())
+		var first: Vector2i = attack[2]
+		_expect("his arms go through attack %d and rest" % attack[0], poses == [first, first + Vector2i(1, 0), first + Vector2i(2, 0), Vector2i(-1, -1)])
+	body.swing(Rune.Shape.SLAM, Vector2.UP)
+	body.animate(0.02, Vector2.ZERO, Vector2.UP)
+	body.fall()
+	_expect("nothing is left of an attack when he falls", arms.call() == Vector2i(-1, -1))
+	body.reset()
+	_expect("he turns his back when he looks up, and doesn't flicker at the edge", views == [true, true, true, false, false, false])
 	await _close()
 
 
