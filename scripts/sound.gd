@@ -38,6 +38,7 @@ const EFFECTS := {
 	&"portal_enter": [-6.0, 0.0, 0.5],
 	&"bloat_swell": [-12.0, 0.1, 0.15],
 	&"bloat_burst": [-6.0, 0.1, 0.06],
+	&"last_stand": [-4.0, 0.0, 0.5],
 	&"axe_spin": [-7.0, 0.08, 0.1],
 	&"axe_catch": [-8.0, 0.05, 0.1],
 	&"boss_roar": [-3.0, 0.06, 0.8],

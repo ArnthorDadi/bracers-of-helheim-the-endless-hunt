@@ -32,6 +32,13 @@ const BASE_HEALTH := 100.0
 const HIT_GRACE := 0.25
 ## Over the horns.
 const BAR_HEIGHT := 108.0
+## Once on each map a blow that would kill him does not. For a moment nothing can hurt him, and
+## he gets this share of his health back.
+const STAND_TIME := 2.0
+const STAND_HEALTH := 0.35
+const STAND_REACH := 240.0
+const STAND_SHOVE := 1500.0
+const STAND_COLOR := Color(1.0, 0.8, 0.35)
 const HURT_COLOR := Color(1.0, 0.3, 0.25)
 const STEP_TIME := 0.29
 ## The fall onto a new map.
@@ -57,6 +64,8 @@ var dodges := float(DODGES)
 var pickup_range := PICKUP_RANGE
 ## Who landed the last hit, as in "slain by". Empty when unknown.
 var last_hit_by := ""
+## Not used yet on this map.
+var has_last_stand := true
 
 var _facing := Vector2.RIGHT
 var _face_aim_left := 0.0
@@ -72,6 +81,7 @@ var _unpaused_at := -1
 ## Only when his boots leave one.
 var _trail: FireTrail
 var _grace_left := 0.0
+var _stand_left := 0.0
 var _step_left := 0.0
 var _last_move := Vector2.ZERO
 var _hurt_tint: Tween
@@ -111,6 +121,10 @@ func _process(delta: float) -> void:
 	var move := Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
 	dodges = minf(max_dodges(), dodges + delta / dodge_refill())
 	heal(inventory.stat(&"regen", 0.0) * delta)
+	if _stand_left > 0.0:
+		heal(max_health() * STAND_HEALTH * minf(delta, _stand_left) / STAND_TIME)
+		_stand_left -= delta
+		queue_redraw()
 	# The key press that closed a menu is not a dodge.
 	if Input.is_action_just_pressed(&"dodge") and Engine.get_process_frames() != _unpaused_at:
 		_start_dodge(move)
@@ -144,6 +158,12 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if _stand_left > 0.0:
+		# Runs out like a clock.
+		draw_set_transform(Vector2.ZERO, 0.0, Iso.SQUASH)
+		draw_circle(Vector2.ZERO, 52.0, Color(STAND_COLOR, 0.25))
+		draw_arc(Vector2.ZERO, 52.0, -PI / 2.0, -PI / 2.0 + TAU * _stand_left / STAND_TIME, 40, STAND_COLOR, 6.0)
+		draw_set_transform(Vector2.ZERO)
 	_draw_wind()
 	draw_set_transform(Vector2.ZERO, 0.0, Iso.SQUASH)
 	draw_circle(Vector2.ZERO, 22.0, Color(0, 0, 0, 0.35))
@@ -210,6 +230,8 @@ func place(at: Vector2) -> void:
 	ground = at
 	position = Iso.to_screen(at)
 	health = max_health()
+	has_last_stand = true
+	_stand_left = 0.0
 	_taken = false
 	_arrive_left = 0.0
 	self_modulate.a = 1.0
@@ -258,14 +280,29 @@ func heal(amount: float) -> void:
 		health = minf(max_health(), health + amount)
 
 
+func _make_last_stand() -> void:
+	has_last_stand = false
+	health = 1.0
+	_stand_left = STAND_TIME
+	for enemy: Draugr in level.enemies_within(ground, STAND_REACH):
+		enemy.shove(ground.direction_to(enemy.ground) * STAND_SHOVE)
+	level.add_effect(Burst.create(ground, STAND_REACH, STAND_COLOR))
+	level.hit_stop.strike(0.12, 0.5)
+	camera.shake(9.0)
+	Sound.play(&"last_stand")
+	level.announced.emit("Last Stand", "It comes back on the next map", STAND_COLOR, position)
+
+
 ## `heavy` hits freeze time for a moment. Only elites and the boss land them.
 func take_damage(amount: float, heavy := false, attacker := "") -> void:
-	if is_dead() or _taken or _grace_left > 0.0 or is_dodging():
+	if is_dead() or _taken or _grace_left > 0.0 or _stand_left > 0.0 or is_dodging():
 		return
 	_grace_left = HIT_GRACE
 	last_hit_by = attacker
 	amount *= damage_taken()
 	health = maxf(0.0, health - amount)
+	if is_dead() and has_last_stand:
+		_make_last_stand()
 	var share := amount / max_health()
 	hurt.emit(share)
 	# With a minus, so it is not mistaken for damage he deals.

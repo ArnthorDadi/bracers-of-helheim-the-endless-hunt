@@ -85,6 +85,7 @@ func _refresh() -> void:
 		_number("Health a second", &"regen", inventory.stat(&"regen", 0.0), 0.0, "%.1f"),
 		_number("Health per kill", &"life_on_kill", inventory.stat(&"life_on_kill", 0.0), 0.0),
 		_number("Healing from blood", &"blood", inventory.stat(&"blood", Loot.HEAL), Loot.HEAL),
+		_last_stand(),
 	])
 	_add_group("Move", at + Vector2(0, GROUP_GAP), LEFT_WIDTH, [
 		_number("Run speed", &"move_speed", player.run_speed(), Player.SPEED, "%d", false, "Running without attacking builds up to a sprint, %d%% faster." % roundi(Player.SPRINT * 100.0)),
@@ -168,6 +169,16 @@ func _number(label: String, stat: StringName, now: float, base: float, format :=
 		row.color = Color(BuildText.BETTER if gain > 0.0 else BuildText.WORSE)
 	row.card_title = label
 	row.card = _origin(stat, "None" if is_zero_approx(base) and format.contains(" ") else _write(format, base), note)
+	return row
+
+
+func _last_stand() -> Row:
+	var row := Row.new()
+	row.label = "Last Stand"
+	row.value = "Ready" if player.has_last_stand else "Used"
+	row.color = Player.STAND_COLOR if player.has_last_stand else StationView.QUIET
+	row.card_title = row.label
+	row.card = "Once on each map, a blow that would kill you leaves you with 1 health. It throws enemies back, and for %.1f seconds nothing can hurt you while you heal %d%%." % [Player.STAND_TIME, roundi(Player.STAND_HEALTH * 100.0)]
 	return row
 
 

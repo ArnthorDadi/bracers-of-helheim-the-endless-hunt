@@ -64,6 +64,7 @@ func _run() -> void:
 		await _check_marks()
 		await _check_axe()
 		await _check_bloated()
+		await _check_last_stand()
 		await _check_dodge()
 		await _check_torches()
 	if _part == "home":
@@ -387,7 +388,7 @@ func _check_hit_stops() -> void:
 	_main.start_map(10, 11)
 	_expect("a new map runs at full speed", not frozen.call())
 	player._grace_left = 0.0
-	player.take_damage(1e6)
+	_kill(player)
 	_expect("the player dies in slow motion", player.is_dead() and frozen.call())
 	_main.restart()
 	_expect("a restart runs at full speed", not frozen.call())
@@ -918,7 +919,7 @@ func _check_dodge() -> void:
 	for i: int in 60:
 		await process_frame
 	_expect("the view looks ahead", player.camera._ahead.length() > 20.0)
-	player.take_damage(1e6)
+	_kill(player)
 	for i: int in 200:
 		await process_frame
 	_expect("and comes back when he falls", player.camera._ahead.length() < 2.0)
@@ -1003,7 +1004,7 @@ func _check_fall() -> void:
 	_main.restart()
 	await process_frame
 	player._grace_left = 0.0
-	player.take_damage(1e9)
+	_kill(player)
 	_expect("a new map starts a new count", fall._rows.size() == 1 and fall._rows[0][1] == 0 and fall._killer == "" and fall._age == 0.0)
 	for i: int in 60:
 		await process_frame
@@ -1018,7 +1019,7 @@ func _check_fall() -> void:
 	_main.start_map(20, 11)
 	level.wake(level.boss)
 	player._grace_left = 0.0
-	player.take_damage(1e9)
+	_kill(player)
 	_expect("an unhurt boss has 100% left", fall._rows.back()[1] == 100)
 	await _close()
 
@@ -1091,7 +1092,7 @@ func _check_travel() -> void:
 		await process_frame
 		if portal.is_taking():
 			break
-	player.take_damage(1e9)
+	_kill(player)
 	_expect("he is safe from the moment the portal has him", portal.taken_share() == 0.0 and not player.is_dead())
 	_expect("leaving the game on the way keeps the cleared map", SaveFile.peek_depth(path) == 2)
 	for i: int in 200:
@@ -1119,7 +1120,7 @@ func _check_travel() -> void:
 	_main.restart()
 	_expect("a new try has no title card", not _main.hud._card.is_shown())
 	await process_frame
-	player.take_damage(1e9)
+	_kill(player)
 	for i: int in 30:
 		await process_frame
 	_expect("dying in the drop leaves him on the ground", player.is_dead() and player._body.position.y > -5.0)
@@ -1223,7 +1224,7 @@ func _check_viking_moves() -> void:
 		_expect("attack %d moves the whole body and settles: %.2f" % [shape, most], most > 0.03 and most < 0.3 and body._lunge.length() < 0.1 and absf(body._stretch) < 0.005)
 	body.swing(Rune.Shape.SLAM, Vector2.RIGHT)
 	await wait.call(4)
-	player.take_damage(1e6)
+	_kill(player)
 	_expect("he falls flat, not squashed", is_equal_approx(body.rotation, PI / 2.0) and body.position == Vector2.ZERO and is_equal_approx(absf(body.scale.x), body.scale.y))
 	_main.restart()
 	await wait.call(3)
@@ -1516,7 +1517,7 @@ func _check_home() -> void:
 	_expect("a cleared map leads home, one deeper", level.is_home and level.depth == 2 and level.portal == null and SaveFile.peek_depth(path) == 2)
 	_main.start_map(2)
 	player._grace_left = 0.0
-	player.take_damage(1e9)
+	_kill(player)
 	await process_frame
 	await _press(&"restart")
 	_expect("death leads home, no deeper", level.is_home and level.depth == 2 and not player.is_dead())
@@ -2165,7 +2166,7 @@ func _check_screen() -> void:
 	_expect("closing the screen ends its effects", screen._effects.is_idle() and screen._power._shown == _power()
 		and screen._socket_tiles.all(func(tile: ItemTile) -> bool: return tile.scale == Vector2.ONE)
 		and float(screen._shine.get_shader_parameter(&"place")) == -1.0 and not screen._shining.is_valid())
-	_main.player.take_damage(1000.0)
+	_kill(_main.player)
 	await process_frame
 	_expect("player dies", _main.player.is_dead())
 	_main.restart()
@@ -2287,6 +2288,40 @@ class InFrame extends Node2D:
 	func _process(_delta: float) -> void:
 		act.call()
 		queue_free()
+
+
+## Past his last stand, so it really kills him.
+func _kill(player: Player) -> void:
+	player.has_last_stand = false
+	player.take_damage(1e9)
+
+
+## Once on each map, a killing blow leaves him alive.
+func _check_last_stand() -> void:
+	await _open()
+	var level := _main.level
+	var player := _main.player
+	_main.start_map(1, 11)
+	await process_frame
+	var draugr := level.spawn(Level.DRAUGR, player.ground + Vector2(60, 0))
+	player.take_damage(1e9)
+	_expect("a killing blow leaves him at 1 health", player.health == 1.0 and not player.has_last_stand)
+	player.take_damage(1e9)
+	_expect("nothing hurts him for a moment", player.health == 1.0)
+	for i: int in 30:
+		await process_frame
+	_expect("enemies are thrown back", draugr.ground.distance_to(player.ground) > 100.0)
+	draugr.queue_free()
+	level.enemies.erase(draugr)
+	level.awake.erase(draugr)
+	while player._stand_left > 0.0:
+		await process_frame
+	_expect("he gets a third back: %d" % player.health, absf(player.health - 1.0 - player.max_health() * Player.STAND_HEALTH) < 1.0)
+	player.take_damage(1e9)
+	_expect("the next one kills him", player.is_dead())
+	_main.start_map(1, 12)
+	_expect("each map has one", player.has_last_stand and player.health == player.max_health())
+	await _close()
 
 
 ## A bloated draugr bursts a moment after he dies, unless he is chilled.
