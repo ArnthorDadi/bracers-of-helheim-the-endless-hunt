@@ -310,6 +310,7 @@ EFFECTS = {
     "portal": lambda r: mixed((0, whoosh(r, 1.6, 200, 1400), 0.6), *[(i * 0.13, choir(r, note(n), 0.9, 0.3, 0.8), 0.09) for i, n in enumerate((0, 7, 12, 14))]),
     "portal_enter": lambda r: mixed((0, whoosh(r, 0.9, 300, 3800), 0.9), (0, sweep(90, 520, 0.9, 1.4) * np.sin(np.pi * seconds(0.9) / 0.9), 0.5)),
     "boss_roar": lambda r: mixed((0, growl(r, 52, 1.9, 0.8), 1.0), (0, growl(r, 78, 1.7, 0.6), 0.6), (0, drum(r, 36, 1.6, 0.2), 0.6)),
+    "boss_fall": lambda r: mixed((0, drum(r, 32, 2.0, 0.5), 1.3), (0, hiss(r, 1.2, 150, 1800, 4), 2.2), (0.05, choir(r, note(-12), 2.0, 0.08, 1.7), 0.2), (0.05, choir(r, note(-5), 2.0, 0.08, 1.7), 0.17), (0.05, choir(r, note(0), 2.0, 0.08, 1.7), 0.15), (0.1, ring([1174, 1760, 2637], 1.8, 2.4), 0.35)),
     "boss_slam": lambda r: mixed((0, drum(r, 34, 1.5, 0.6), 1.2), (0, sweep(330, 95, 0.6, 9) * np.exp(-seconds(0.6) * 6), 0.9), (0, hiss(r, 1.1, 150, 1100, 5), 3.4), (0.04, hiss(r, 0.5, 1200, 4000, 12), 1.0)),
     "ui_move": lambda r: pluck(note(24), 0.12, 0.6),
     "ui_press": lambda r: mixed((0, drum(r, 95, 0.2, 0.4), 0.7), (0, pluck(note(12), 0.35), 0.7)),

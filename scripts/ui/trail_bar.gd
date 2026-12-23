@@ -36,11 +36,12 @@ func update(health: float, maximum: float, delta: float) -> void:
 	_trail = maxf(_trail, share)
 
 
+## `filled` below 1 cuts the bar short, for one that fills up when it appears.
 ## Returns where the bar was drawn, so text can move with it.
-func draw(canvas: CanvasItem, bar: Rect2, fill: Color, frame: Color) -> Rect2:
+func draw(canvas: CanvasItem, bar: Rect2, fill: Color, frame: Color, filled: float = 1.0) -> Rect2:
 	bar.position.x += sin(_shake_left * 70.0) * 5.0 * _shake_left / SHAKE_TIME * Settings.screen_effects
 	canvas.draw_rect(bar, Color(0, 0, 0, 0.75))
-	canvas.draw_rect(Rect2(bar.position, Vector2(bar.size.x * _trail, bar.size.y)), Color(1.0, 0.82, 0.7))
-	canvas.draw_rect(Rect2(bar.position, Vector2(bar.size.x * _share, bar.size.y)), fill)
+	canvas.draw_rect(Rect2(bar.position, Vector2(bar.size.x * minf(_trail, filled), bar.size.y)), Color(1.0, 0.82, 0.7))
+	canvas.draw_rect(Rect2(bar.position, Vector2(bar.size.x * minf(_share, filled), bar.size.y)), fill)
 	canvas.draw_rect(bar, frame, false, 2.0)
 	return bar

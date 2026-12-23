@@ -4,6 +4,8 @@ extends Node2D
 
 signal finished
 signal message(text: String, color: Color)
+## Big words across the screen, about something at `at` on the screen plane.
+signal announced(title: String, line: String, color: Color, at: Vector2)
 
 const DRAUGR: PackedScene = preload("res://scenes/draugr.tscn")
 const JARL: PackedScene = preload("res://scenes/jarl.tscn")
@@ -73,6 +75,7 @@ func _draw() -> void:
 func build(p_depth: int, map_seed: int) -> void:
 	depth = p_depth
 	hit_stop.cancel()
+	player.camera.stop_look()
 	rng.seed = map_seed
 	map = DungeonMap.new(map_seed)
 	for child: Node in actors.get_children():
@@ -109,8 +112,10 @@ func wake(enemy: Draugr) -> void:
 		awake.append(enemy)
 		enemy.wake()
 		if enemy == boss:
-			sound(&"boss_roar", enemy.ground)
 			Sound.play_music(&"boss")
+			player.camera.shake(8.0)
+			player.camera.look(enemy.position, 0.12, 1.0)
+			announced.emit(Jarl.TITLE, "Lord of this barrow", Color(1.0, 0.72, 0.55), enemy.position)
 		else:
 			sound(&"draugr_wake", enemy.ground)
 
@@ -143,9 +148,9 @@ func add_effect(effect: Node2D) -> void:
 	actors.add_child(effect)
 
 
-func drop_loot(source: Loot.Source, at: Vector2) -> void:
+## `wait` is the time until the first drop comes out.
+func drop_loot(source: Loot.Source, at: Vector2, wait: float = 0.0) -> void:
 	var find := player.inventory.stat(&"find", 1.0) - 1.0
-	var wait := 0.0
 	for loot: Loot in Loot.roll(source, depth, find, player.inventory.owned_runes(), rng):
 		var landing := map.constrain(at + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(30.0, 110.0), 20.0)
 		if not map.has_line(at, landing):
@@ -161,7 +166,7 @@ func on_enemy_died(enemy: Draugr) -> void:
 	_mark_big_kills(enemy)
 	sound(&"draugr_die", enemy.ground)
 	player.heal(player.inventory.stat(&"life_on_kill", 0.0))
-	drop_loot(enemy.loot_source, enemy.ground)
+	drop_loot(enemy.loot_source, enemy.ground, LastLight.GATHER if enemy == boss else 0.0)
 	var explode := player.inventory.stat(&"explode", 0.0)
 	if explode > 0.0:
 		_explode(enemy.ground, enemy.max_health * explode)
@@ -169,6 +174,9 @@ func on_enemy_died(enemy: Draugr) -> void:
 		boss = null
 		player.camera.shake(12.0)
 		hit_stop.strike(0.15, 1.1)
+		player.camera.look(enemy.position, 0.18, 0.7)
+		add_effect(LastLight.create(self, enemy.ground))
+		announced.emit("Hrodvar has fallen", "Depth %d cleared" % depth, Color(1.0, 0.85, 0.45), enemy.position)
 		portal = Portal.create(self, map.room_center(map.boss_room))
 		add_effect(portal)
 		Sound.play(&"portal")

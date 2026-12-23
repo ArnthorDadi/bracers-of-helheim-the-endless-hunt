@@ -8,11 +8,15 @@ const SLAM_TIME := 0.85
 const LEAP_RADIUS := 110.0
 const LEAP_TIME := 1.0
 const PAUSE := 1.5
+const ROAR_TIME := 0.8
 
 var _leaping := false
 var _leap_from: Vector2
 var _strike_at: Vector2
 var _summons_left := 2
+## Looks only: he swells while roaring.
+var _roar_left := 0.0
+var _warning: Telegraph
 
 
 func setup(p_level: Level, at: Vector2) -> void:
@@ -30,6 +34,27 @@ func setup(p_level: Level, at: Vector2) -> void:
 	shard_count = 45
 	loot_source = Loot.Source.BOSS
 	_timer = PAUSE
+
+
+func wake() -> void:
+	super()
+	_roar()
+
+
+func _process(delta: float) -> void:
+	_roar_left = maxf(0.0, _roar_left - delta)
+	super(delta)
+
+
+func _animate() -> void:
+	super()
+	_body.scale *= 1.0 + 0.22 * sin(_roar_left / ROAR_TIME * PI)
+
+
+func _roar() -> void:
+	_roar_left = ROAR_TIME
+	level.sound(&"boss_roar", ground)
+	level.add_effect(Roar.create(ground))
 
 
 func _think(delta: float) -> void:
@@ -63,7 +88,8 @@ func _begin_attack(leap: bool) -> void:
 	_leap_from = ground
 	_strike_at = level.map.constrain(level.player.ground, radius) if leap else ground
 	_timer = LEAP_TIME if leap else SLAM_TIME
-	level.add_effect(Telegraph.create(_strike_at, _strike_radius(), _timer / ailments.speed_factor()))
+	_warning = Telegraph.create(_strike_at, _strike_radius(), _timer / ailments.speed_factor())
+	level.add_effect(_warning)
 
 
 func _strike() -> void:
@@ -78,12 +104,20 @@ func _strike() -> void:
 		level.player.take_damage(damage, true)
 
 
+## The attack he was winding up dies with him, and so does its warning.
+func _leave_body(fling: Vector2) -> void:
+	if is_instance_valid(_warning):
+		_warning.queue_free()
+	super(fling)
+
+
 func _strike_radius() -> float:
 	return LEAP_RADIUS if _leaping else SLAM_RADIUS
 
 
 func _summon() -> void:
-	level.sound(&"boss_roar", ground)
+	_roar()
+	level.player.camera.shake(5.0)
 	level.message.emit("Hrodvar calls the dead!", Color(1.0, 0.45, 0.35))
 	for i: int in 5:
 		var at := ground + Vector2.from_angle(TAU * i / 5.0) * 150.0

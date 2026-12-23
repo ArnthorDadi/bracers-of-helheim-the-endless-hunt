@@ -48,6 +48,7 @@ func _run() -> void:
 		await _check_skill_looks()
 		await _check_loot_reveal()
 		await _check_danger()
+		await _check_boss_moments()
 	if _part == "save":
 		await _check_save()
 	if _part == "title":
@@ -112,7 +113,7 @@ func _check_fight_sounds() -> void:
 	if _part == "still":
 		expected = [&"throw", &"hit", &"swipe", &"hurt", &"death"]
 	elif _part != "start":
-		expected.append_array([&"boss_roar", &"boss_slam", &"portal", &"portal_enter", &"drop_rare", &"pickup_rare", &"chest"])
+		expected.append_array([&"boss_roar", &"boss_slam", &"boss_fall", &"portal", &"portal_enter", &"drop_rare", &"pickup_rare", &"chest"])
 		expected.append({"hammer_storm": &"throw", "wide_slam": &"slam", "frost_nova": &"frost"}[_part])
 	var silent := expected.filter(func(id: StringName) -> bool: return not Sound.play_counts.has(id))
 	_expect("sounds were heard, missing: %s" % [silent], silent.is_empty())
@@ -528,6 +529,58 @@ func _check_danger() -> void:
 	await _close()
 
 
+## The boss makes an entrance and an end, and the camera always comes back.
+func _check_boss_moments() -> void:
+	await _open()
+	_main.start_map(1, 11)
+	var level := _main.level
+	var player := _main.player
+	var camera := player.camera
+	var card := _main.hud._card
+	var wait := func(frames: int) -> void:
+		for i: int in frames:
+			player.health = player.max_health()
+			await process_frame
+	var drops := func(shown: bool) -> int: return level.actors.get_children().filter(func(node: Node) -> bool: return node is Drop and (node.visible or not shown)).size()
+	level.wake(level.boss)
+	await wait.call(30)
+	_expect("the boss gets an entrance", card.is_shown() and camera.zoom.x > 1.05 and _main.hud._boss_filled > 0.2 and _main.hud._boss_filled < 1.0)
+	await wait.call(170)
+	_expect("the entrance ends", not card.is_shown() and camera.zoom.x < 1.005 and _main.hud._boss_filled == 1.0)
+	level.boss._begin_attack(false)
+	var killer := InFrame.new()
+	killer.act = func() -> void: level.boss.take_hit({&"physical": 1e9}, Vector2.RIGHT)
+	level.add_effect(killer)
+	await wait.call(2)
+	_expect("the words land, they don't just appear", card.is_shown() and card._age < TitleCard.LAND)
+	await wait.call(18)
+	_expect("a dead boss warns of no attack", not level.actors.get_children().any(func(node: Node) -> bool: return node is Telegraph))
+	_expect("the boss's loot waits for the burst", card.is_shown() and drops.call(false) == 8 and drops.call(true) == 0)
+	await wait.call(150)
+	_expect("then all of it comes out", drops.call(true) == 8 and drops.call(false) == 8 and Sound.play_counts.has(&"boss_fall"))
+	level.build(1, 11)
+	player.place(level.map.constrain(level.boss.ground + Vector2(-400, 0), 14.0))
+	level.wake(level.boss)
+	await wait.call(35)
+	_expect("the camera leans, but not far", camera._lean.length() > 20.0 and camera._lean.length() <= ShakeCamera.MAX_LEAN)
+	var leaned := camera._lean
+	level.boss.take_hit({&"physical": 1e9}, Vector2.RIGHT)
+	await wait.call(1)
+	_expect("a kill during the entrance doesn't make the camera jump", leaned.distance_to(camera._lean) < 6.0)
+	level.build(1, 11)
+	level.wake(level.boss)
+	await wait.call(20)
+	_main.start_map(1, 12)
+	await wait.call(1)
+	_expect("a new map drops the card and the camera look", not card.is_shown() and camera.zoom == Vector2.ONE)
+	Settings.screen_effects = 0.0
+	level.wake(level.boss)
+	await wait.call(20)
+	_expect("the camera stays put with screen effects off", camera.zoom == Vector2.ONE and camera.offset == Vector2.ZERO)
+	Settings.screen_effects = 1.0
+	await _close()
+
+
 func _check_title() -> void:
 	var path := "user://playtest_title_%d.json" % OS.get_process_id()
 	Settings.path = "user://playtest_settings_%d.cfg" % OS.get_process_id()
@@ -766,3 +819,12 @@ func _screenshot(label: String) -> void:
 		return
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(_out.path_join(label + ".png"))
+
+
+## Does something once in the middle of a frame, where kills happen in the game.
+class InFrame extends Node2D:
+	var act: Callable
+
+	func _process(_delta: float) -> void:
+		act.call()
+		queue_free()
