@@ -65,7 +65,12 @@ float shade_distance(vec2 p) {
 	vec2 q = vec2(abs(p.x), p.y);
 	float skull = length(q * vec2(1.0, 0.8)) - 0.098;
 	float jaw = max(q.x * 0.9 + (p.y - 0.06) * 0.45 - 0.062, abs(p.y - 0.09) - 0.09);
-	float shoulders = length((q - vec2(0.0, 0.4)) * vec2(0.78, 1.0)) - 0.29;
+	float neck = limb(q, vec2(0.0, 0.12), vec2(0.0, 0.22), 0.04, 0.085);
+	// A sloping back, a round shoulder on each side, and a spike standing on it.
+	float back = length((q - vec2(0.0, 0.43)) * vec2(0.62, 1.0)) - 0.29;
+	float shoulder = length((q - vec2(0.3, 0.25)) * vec2(0.85, 1.0)) - 0.085;
+	float spike = limb(q, vec2(0.31, 0.2), vec2(0.375, 0.06), 0.032, 0.002);
+	float shoulders = min(min(neck, back), min(shoulder, spike));
 	float horn = 1.0;
 	for (int i = 0; i < 8; i++) {
 		float t = float(i) / 8.0;
@@ -109,11 +114,16 @@ void fragment() {
 	color += vec3(0.12, 0.5, 0.58) * halo * (0.95 + flash * 2.2);
 	color += vec3(0.6, 0.8, 1.0) * flash * 0.22;
 
-	float d = shade_distance(s + (fbm(s * 9.0 + vec2(0.0, TIME * 0.12)) - 0.5) * 0.018);
-	float body = smoothstep(0.004, -0.004, d);
-	vec3 dark = mix(vec3(0.008, 0.02, 0.04), mist * 0.55, smoothstep(0.12, 0.42, s.y));
-	dark += vec3(0.1, 0.45, 0.5) * smoothstep(-0.012, 0.0, d) * (0.35 + flash);
-	color = mix(color, dark, body);
+	// A hard edge, cut in the same pixels as the mountains. Only the fur below the neck stirs.
+	vec2 stir = vec2(fbm(s * 9.0 + vec2(0.0, TIME * 0.12)) - 0.5, 0.0) * 0.02 * smoothstep(0.1, 0.3, s.y);
+	float d = shade_distance(s + stir);
+	// How far the shade reaches above this point: little of it means an edge the sky lights.
+	float above = shade_distance(s + stir - vec2(0.0, 0.011));
+	float higher = shade_distance(s + stir - vec2(0.0, 0.026));
+	vec3 dark = mix(vec3(0.008, 0.02, 0.04), mist * 0.55, smoothstep(0.2, 0.5, s.y));
+	vec3 rim = vec3(0.1, 0.5, 0.52) * (0.8 + flash * 1.6);
+	dark += rim * step(0.0, above) + rim * 0.35 * step(0.0, higher);
+	color = mix(color, dark, step(d, 0.0));
 
 	// Eyes open slowly, burn, and now and then blink.
 	float blink = smoothstep(0.0, 0.06, abs(fract(TIME / 7.3) - 0.5));
