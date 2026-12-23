@@ -11,8 +11,12 @@ var in_bracer := false
 var rune: Rune:
 	set(value):
 		rune = value
-		tooltip_text = "" if rune == null else "%s, level %d (%s)\n%s" % [
-			rune.title, rune.level, "skill" if rune.is_skill() else "support", rune.description]
+		queue_redraw()
+
+## A support in the bracer that helps nothing.
+var idle := false:
+	set(value):
+		idle = value
 		queue_redraw()
 
 ## A socket this bracer does not have.
@@ -34,22 +38,28 @@ static func create(p_index: int, p_in_bracer: bool, side: float) -> RuneTile:
 	return tile
 
 
-## Skills get a bright frame, supports a dark one with a round face.
+## Skills are bright squares, supports are dark with cut corners.
 static func draw_rune(canvas: CanvasItem, rect: Rect2, p_rune: Rune) -> void:
-	var stone := Color(0.17, 0.22, 0.29)
-	canvas.draw_rect(rect, stone)
 	if p_rune.is_skill():
-		canvas.draw_rect(rect.grow(-3.0), p_rune.color, false, 3.0)
+		canvas.draw_rect(rect, p_rune.color)
+		canvas.draw_rect(rect.grow(-rect.size.x * 0.05), p_rune.color.darkened(0.78))
 	else:
-		canvas.draw_circle(rect.get_center(), rect.size.x * 0.44, stone.darkened(0.45))
-		canvas.draw_arc(rect.get_center(), rect.size.x * 0.44, 0.0, TAU, 32, Color(p_rune.color, 0.55), 2.0)
-	var face := rect.grow(-rect.size.x * 0.22)
-	for i: int in range(0, p_rune.glyph.size(), 2):
-		canvas.draw_line(face.position + p_rune.glyph[i] * face.size,
-			face.position + p_rune.glyph[i + 1] * face.size, p_rune.color, maxf(2.0, rect.size.x * 0.07))
+		canvas.draw_colored_polygon(_cut(rect), p_rune.color.darkened(0.3))
+		canvas.draw_colored_polygon(_cut(rect.grow(-maxf(1.0, rect.size.x * 0.03))), Color(0.07, 0.09, 0.13))
+	# Whole pixels, so the picture stays sharp.
+	var side := maxf(1.0, roundf(rect.size.x * 0.78 / RuneArt.SIDE)) * RuneArt.SIDE
+	var middle := rect.get_center()
+	canvas.draw_texture_rect(RuneArt.texture(p_rune), Rect2((middle - Vector2(side, side) / 2.0).round(), Vector2(side, side)), false)
 	if p_rune.level > 1:
-		canvas.draw_string(ThemeDB.fallback_font, rect.position + Vector2(4, rect.size.y - 4), str(p_rune.level),
-			HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(10, int(rect.size.x * 0.24)), Color.WHITE)
+		var font_size := maxi(10, int(rect.size.x * 0.24))
+		var text := str(p_rune.level)
+		TitleCard.draw_text(canvas, text, Vector2(rect.end.x - TitleCard.width_of(text, font_size) - 6.0, rect.end.y - 6.0), font_size, Color.WHITE, 6)
+
+
+static func _cut(rect: Rect2) -> PackedVector2Array:
+	var cut := rect.size.x * 0.2
+	return [rect.position + Vector2(cut, 0), Vector2(rect.end.x - cut, rect.position.y), Vector2(rect.end.x, rect.position.y + cut), rect.end - Vector2(0, cut),
+		rect.end - Vector2(cut, 0), Vector2(rect.position.x + cut, rect.end.y), Vector2(rect.position.x, rect.end.y - cut), rect.position + Vector2(0, cut)]
 
 
 ## The rune drops into place.
@@ -85,6 +95,8 @@ func _draw() -> void:
 		return
 	if rune != null:
 		draw_rune(self, rect, rune)
+		if idle:
+			draw_rect(rect, Color(0.03, 0.04, 0.07, 0.6))
 	elif not in_bracer:
 		draw_rect(rect, Color(0.09, 0.11, 0.15))
 		draw_rect(rect, Color(0.2, 0.25, 0.32), false, 2.0)

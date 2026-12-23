@@ -9,6 +9,7 @@ func _initialize() -> void:
 	_test_stat_order()
 	_test_tagged_mods()
 	_test_links()
+	_test_reading()
 	_test_supports()
 	_test_ailments()
 	_test_dungeons()
@@ -351,3 +352,25 @@ func _test_hit_stop() -> void:
 	root.remove_child(stop)
 	_check("leaving the game restores time", Engine.time_scale, 1.0)
 	stop.free()
+
+
+## What the bracer screen says about a build.
+func _test_reading() -> void:
+	var build := _bracer(ALL, [&"mjolnir", &"jotunn", &"splinter", &"reach"])
+	_check("help travels only to skills it fits", build.flows(),
+		[[Vector2i(0, 1), 2, 0], [Vector2i(1, 2), 2, 0], [Vector2i(1, 2), 3, 1], [Vector2i(2, 3), 3, 1]] as Array[Array])
+	_check("a helping support has no problem", BuildText.problem(2, build), "")
+	_check("a support on the wrong skill", BuildText.problem(1, _bracer(PAIRS, [&"jotunn", &"splinter"])), "Wrong skill")
+	_check("a linked support with no skill", BuildText.problem(2, _bracer(PAIRS, [&"jotunn", &"", &"reach"])), "No skill")
+	_check("a support without a link", BuildText.problem(3, _bracer(THREE, [&"jotunn", &"", &"", &"reach"])), "Not linked")
+	_check("keys follow socket order", _bracer(ALL, [&"mjolnir", &"splinter", &"jotunn"]).skill_number(2), 1)
+	_check("the card shows what a support changes", BuildText.rune(build.sockets[2], 2, build).contains("Thrown at once: 1 to"), true)
+	_check("the card warns about a useless support", BuildText.rune(RuneLibrary.find(&"splinter"), 1, _bracer(PAIRS, [&"jotunn", &"splinter"])).contains("Does nothing here"), true)
+	var bag := Inventory.new()
+	bag.stash[0] = BracerForge.roll(Bracer.Rarity.NORMAL, 1, bag.rng)
+	bag.preview(0)
+	_check("a preview changes nothing", [bag.stash[0].sockets.count(null), bag.bracer.sockets.count(null)], [4, 2])
+	for id: StringName in RuneArt.PICTURES:
+		var rows: Array = RuneArt.PICTURES[id]
+		_check("picture of %s is square" % id, rows.size() == RuneArt.SIDE and rows.all(func(row: String) -> bool: return row.length() == RuneArt.SIDE), true)
+	_check("every rune has a picture and a tag", RuneLibrary.all().all(func(rune: Rune) -> bool: return RuneArt.PICTURES.has(rune.id) and rune.short != ""), true)

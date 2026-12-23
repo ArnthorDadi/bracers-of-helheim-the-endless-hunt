@@ -97,6 +97,19 @@ func equip(slot: int) -> void:
 	changed.emit()
 
 
+## How a stashed bracer would be with the worn one's runes in it. Changes nothing.
+func preview(slot: int) -> Bracer:
+	var next := Bracer.new()
+	next.title = stash[slot].title
+	next.rarity = stash[slot].rarity
+	next.socket_count = stash[slot].socket_count
+	next.links = stash[slot].links
+	next.mods = stash[slot].mods
+	for i: int in next.socket_count:
+		next.sockets[i] = bracer.sockets[i]
+	return next
+
+
 ## Breaks a stashed bracer down into crafting materials.
 func salvage(slot: int) -> void:
 	var scrap := stash[slot]

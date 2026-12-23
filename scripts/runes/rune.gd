@@ -8,6 +8,8 @@ enum Shape { NONE, PROJECTILE, SLAM, NOVA }
 @export var id: StringName
 @export var title: String
 @export_multiline var description: String
+## What it does in a word or two, to read at a glance.
+@export var short: String
 @export var kind: Kind
 ## Finding a rune you own raises its level.
 @export var level := 1

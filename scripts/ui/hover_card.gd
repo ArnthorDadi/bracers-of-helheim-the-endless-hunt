@@ -1,0 +1,68 @@
+class_name HoverCard
+extends PanelContainer
+## A solid card beside whatever the mouse is on. It never covers the place it is given.
+
+const WIDTH := 330.0
+const GAP := 14.0
+
+var _picture := TextureRect.new()
+var _title := Label.new()
+var _text := RichTextLabel.new()
+var _style := StyleBoxFlat.new()
+var _beside := Rect2()
+
+
+func _init() -> void:
+	visible = false
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Over everything else on the screen, also runes that drop in.
+	z_index = 5
+	_style.bg_color = Color(0.055, 0.075, 0.11)
+	_style.set_border_width_all(2)
+	_style.set_content_margin_all(16)
+	add_theme_stylebox_override("panel", _style)
+	var column := VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_theme_constant_override("separation", 8)
+	add_child(column)
+	var head := HBoxContainer.new()
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_theme_constant_override("separation", 12)
+	column.add_child(head)
+	_picture.custom_minimum_size = Vector2(48, 48)
+	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_child(_picture)
+	_title.add_theme_font_size_override("font_size", 22)
+	head.add_child(_title)
+	_text.bbcode_enabled = true
+	_text.fit_content = true
+	_text.scroll_active = false
+	_text.custom_minimum_size.x = WIDTH
+	_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_text.add_theme_font_size_override("normal_font_size", 17)
+	column.add_child(_text)
+	# The height is known only after the text has been laid out.
+	resized.connect(_place)
+
+
+## The card goes beside this place, which is in the same space as the card.
+func show_card(beside: Rect2, title: String, color: Color, text: String, picture: Texture2D = null) -> void:
+	_beside = beside
+	_picture.texture = picture
+	_picture.visible = picture != null
+	_title.text = title
+	_title.add_theme_color_override("font_color", color)
+	_style.border_color = color
+	_text.text = text
+	visible = true
+	reset_size()
+	_place()
+
+
+func _place() -> void:
+	var room := get_parent_area_size()
+	var at := Vector2(_beside.end.x + GAP, _beside.get_center().y - size.y / 2.0)
+	if at.x + size.x > room.x - GAP:
+		at.x = _beside.position.x - GAP - size.x
+	position = Vector2(at.x, clampf(at.y, GAP, maxf(GAP, room.y - size.y - GAP)))

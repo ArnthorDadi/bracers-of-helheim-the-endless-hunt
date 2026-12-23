@@ -65,8 +65,49 @@ func resolve() -> Array[SkillSpec]:
 	return specs
 
 
-func describe() -> String:
-	var lines: PackedStringArray = [title, "%d sockets, %d links" % [socket_count, links.size()]]
-	for mod: StatMod in mods:
-		lines.append(mod.describe())
-	return "\n".join(lines)
+## The skill in this socket with its supports. Null when there is no skill.
+func spec_at(socket: int) -> SkillSpec:
+	for spec: SkillSpec in resolve():
+		if spec.rune == sockets[socket]:
+			return spec
+	return null
+
+
+## Which skill this is, counted in socket order. That decides its key.
+func skill_number(socket: int) -> int:
+	var number := 0
+	for i: int in socket:
+		number += int(sockets[i] != null and sockets[i].is_skill())
+	return number
+
+
+## How help travels: one [link, support socket, skill socket] for each link on the way.
+func flows() -> Array[Array]:
+	var found: Array[Array] = []
+	for skill: int in socket_count:
+		if sockets[skill] == null or not sockets[skill].is_skill():
+			continue
+		# Walks out from the skill, and remembers the way back.
+		var way := {skill: []}
+		var queue: Array[int] = [skill]
+		while not queue.is_empty():
+			var at: int = queue.pop_front()
+			if sockets[at] != null and sockets[at].supports(sockets[skill]):
+				for link: Vector2i in way[at]:
+					found.append([link, at, skill])
+			for link: Vector2i in links:
+				if link.x != at and link.y != at:
+					continue
+				var next := link.y if link.x == at else link.x
+				if not way.has(next):
+					way[next] = way[at] + [link]
+					queue.append(next)
+	return found
+
+
+## Attack power of all skills together.
+func power() -> float:
+	var sum := 0.0
+	for spec: SkillSpec in resolve():
+		sum += spec.power()
+	return sum

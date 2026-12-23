@@ -89,15 +89,17 @@ func _draw() -> void:
 		_draw_label(lift + Vector2(0, -20), color)
 
 
-static func draw_bracer(canvas: CanvasItem, rect: Rect2, bracer: Bracer) -> void:
+## `foot` is the height at the bottom that the sockets keep clear of.
+static func draw_bracer(canvas: CanvasItem, rect: Rect2, bracer: Bracer, foot := 0.0) -> void:
 	canvas.draw_rect(rect, Color(0.2, 0.25, 0.33))
 	canvas.draw_rect(rect, bracer.color(), false, 2.0)
 	var step := rect.size.x / (bracer.socket_count + 1)
+	var middle := (rect.size.y - foot) / 2.0
 	for link: Vector2i in bracer.links:
-		canvas.draw_line(rect.position + Vector2(step * (link.x + 1), rect.size.y / 2.0),
-			rect.position + Vector2(step * (link.y + 1), rect.size.y / 2.0), Color(1.0, 0.78, 0.3), 2.0)
+		canvas.draw_line(rect.position + Vector2(step * (link.x + 1), middle),
+			rect.position + Vector2(step * (link.y + 1), middle), Color(1.0, 0.78, 0.3), 2.0)
 	for i: int in bracer.socket_count:
-		canvas.draw_circle(rect.position + Vector2(step * (i + 1), rect.size.y / 2.0), rect.size.x * 0.07, bracer.color())
+		canvas.draw_circle(rect.position + Vector2(step * (i + 1), middle), rect.size.x * 0.07, bracer.color())
 
 
 ## Blood stays on the ground until it's needed.
