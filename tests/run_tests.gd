@@ -729,12 +729,23 @@ func _test_draugr_poses() -> void:
 	jarl._state = Draugr.State.WINDUP
 	jarl._timer = Jarl.SLAM_TIME
 	_check("the Jarl lifts his arms to slam", jarl._pose(), Draugr.Pose.LIFT)
-	jarl._leaping = true
+	jarl._attack = Jarl.Attack.LEAP
 	jarl._timer = Jarl.LEAP_TIME
 	_check("but not while he crouches to leap", jarl._pose(), Draugr.Pose.STAND)
 	jarl._state = Draugr.State.RECOVER
 	jarl._timer = Jarl.REST
 	_check("and smashes as he lands", jarl._pose(), Draugr.Pose.SMASH)
+	jarl._attack = Jarl.Attack.SLAM
+	var early := range(50).map(func(_i: int) -> Jarl.Attack: return jarl._choose(300.0))
+	_check("he keeps his axe until he has called the dead", early.has(Jarl.Attack.THROW), false)
+	jarl._summons_left = 1
+	var later := range(50).map(func(_i: int) -> Jarl.Attack: return jarl._choose(300.0))
+	_check("then he throws it at times", later.has(Jarl.Attack.THROW) and later.has(Jarl.Attack.LEAP), true)
+	jarl._attack = Jarl.Attack.THROW
+	later = range(50).map(func(_i: int) -> Jarl.Attack: return jarl._choose(300.0))
+	_check("but never twice in a row", later.has(Jarl.Attack.THROW), false)
+	jarl._state = Draugr.State.WINDUP
+	_check("he draws it back first", jarl._pose(), Draugr.Pose.COIL)
 	var frames := (jarl.get_node("Body/Torso") as Sprite2D).texture.get_image()
 	var size := frames.get_height() / 3
 	var cut_off := false

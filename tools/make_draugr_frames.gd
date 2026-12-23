@@ -84,20 +84,25 @@ const CLOAK := Color("8e2430")
 const FUR := Color("cfc4ae")
 const STEEL := Color("aeb9c6")
 const AXE_LENGTH := 27.0
-## Arms as above, then the end of the axe's handle and the way it points. He never claws, so
-## those two poses are the same as standing.
+const JARL_AXE := "res://assets/sprites/jarl_axe.png"
+## Arms as above, then the end of the axe's handle and the way it points. Where the others coil
+## and claw he draws the axe back and has thrown it, so the last pose has no axe.
 const JARL_FRONT: Array[Array] = [
 	[Vector2i(21, 16), Vector2i(25, 19), Vector2i(10, 16), Vector2i(8, 21), Vector2(26, 30), Vector2(0, -1)],
 	[Vector2i(21, 15), Vector2i(22, 5), Vector2i(10, 15), Vector2i(12, 5), Vector2(23, 14), Vector2(-0.3, -1)],
 	[Vector2i(21, 16), Vector2i(23, 23), Vector2i(10, 17), Vector2i(17, 23), Vector2(9, 18), Vector2(1, 0.22)],
+	[Vector2i(21, 15), Vector2i(27, 13), Vector2i(10, 15), Vector2i(5, 9), Vector2(8, 17), Vector2(-0.3, -1)],
+	[Vector2i(21, 15), Vector2i(28, 13), Vector2i(11, 17), Vector2i(26, 18)],
 ]
 const JARL_BACK: Array[Array] = [
 	[Vector2i(10, 16), Vector2i(8, 21), Vector2i(21, 16), Vector2i(25, 19), Vector2(26, 30), Vector2(0, -1)],
 	[Vector2i(10, 15), Vector2i(12, 5), Vector2i(21, 15), Vector2i(22, 5), Vector2(23, 14), Vector2(-0.3, -1)],
 	[Vector2i(10, 16), Vector2i(12, 20), Vector2i(21, 16), Vector2i(25, 17), Vector2(9, 20), Vector2(1, -0.3)],
+	[Vector2i(10, 15), Vector2i(5, 9), Vector2i(21, 15), Vector2i(27, 12), Vector2(8, 17), Vector2(-0.3, -1)],
+	[Vector2i(13, 15), Vector2i(24, 9), Vector2i(21, 16), Vector2i(28, 13)],
 ]
 ## Which of the poses above each column shows.
-const JARL_POSES: Array[int] = [0, 0, 0, 1, 2]
+const JARL_POSES: Array[int] = [0, 3, 4, 1, 2]
 ## Where the far foot and the near foot are. He drags the near one, so its step is shorter.
 const HIPS_BOTTOM := 25
 const FAR_HIP := 16
@@ -125,6 +130,9 @@ func _init() -> void:
 	var jarl_front := _recolored(front, JARL_COLORS)
 	var jarl_back := _recolored(back, JARL_COLORS)
 	_jarl(jarl_front, jarl_back).save_png(JARL_SHEET)
+	var axe := Image.create_empty(JARL_FRAME, JARL_FRAME, false, Image.FORMAT_RGBA8)
+	_axe(axe, JARL_INSET, Vector2(16, 21), Vector2.UP)
+	axe.save_png(JARL_AXE)
 	_sheet(_recolored(front, PALE), _recolored(back, PALE), ARCHER_FRONT, ARCHER_BACK, true).save_png(ARCHER_SHEET)
 	quit()
 
@@ -186,7 +194,7 @@ func _jarl(front: Image, back: Image) -> Image:
 		sheet.blend_rect(part, whole, legs)
 
 		_pose(part, Vector2i.ZERO, body, arms, side == 1, false)
-		if side == 1:
+		if side == 1 and arms.size() > 4:
 			_axe(sheet, chest, arms[4], arms[5])
 		sheet.blend_rect(part, whole, chest)
 		if side == 1:
@@ -194,7 +202,7 @@ func _jarl(front: Image, back: Image) -> Image:
 		for x: int in range(9, 23):
 			for y: int in range(14, 17 if x < 12 or x > 19 else 16):
 				sheet.set_pixelv(chest + Vector2i(x, y), FUR if (x + y * 2) % 3 > 0 else FUR.darkened(0.25))
-		if side == 0:
+		if side == 0 and arms.size() > 4:
 			_axe(sheet, chest, arms[4], arms[5])
 	return sheet
 
