@@ -28,7 +28,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	_text("Depth %d    Kills %d" % [level.depth, level.kills], Vector2(24, 36), 20)
-	_text("WASD move    mouse aim    Tab bracer and loot", Vector2(24, 62), 15, Color(1, 1, 1, 0.55))
+	_text("WASD move    mouse aim    Tab bracer and loot    Esc menu", Vector2(24, 62), 15, Color(1, 1, 1, 0.55))
 	_draw_health()
 	_draw_skills()
 	if level.boss != null and level.awake.has(level.boss):

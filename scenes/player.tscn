@@ -1,9 +1,8 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/world/player.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/world/shake_camera.gd" id="2"]
-[ext_resource type="Script" path="res://scripts/world/viking_body.gd" id="3"]
-[ext_resource type="Texture2D" path="res://assets/sprites/viking.png" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/viking_body.tscn" id="3"]
 
 [sub_resource type="Gradient" id="fade"]
 offsets = PackedFloat32Array(0, 0.35, 1)
@@ -20,29 +19,8 @@ fill_to = Vector2(1, 0.5)
 [node name="Player" type="Node2D"]
 script = ExtResource("1")
 
-[node name="Body" type="Node2D" parent="."]
+[node name="Body" parent="." instance=ExtResource("3")]
 scale = Vector2(3, 3)
-script = ExtResource("3")
-
-[node name="Legs" type="Sprite2D" parent="Body"]
-position = Vector2(0, -16)
-texture = ExtResource("4")
-hframes = 8
-vframes = 3
-frame = 16
-
-[node name="Torso" type="Sprite2D" parent="Body"]
-position = Vector2(0, -16)
-texture = ExtResource("4")
-hframes = 8
-vframes = 3
-frame = 8
-
-[node name="Head" type="Sprite2D" parent="Body"]
-position = Vector2(0, -16)
-texture = ExtResource("4")
-hframes = 8
-vframes = 3
 
 [node name="Light" type="PointLight2D" parent="."]
 scale = Vector2(6.5, 4.2)

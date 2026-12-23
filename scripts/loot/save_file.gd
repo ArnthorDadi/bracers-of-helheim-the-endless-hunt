@@ -32,11 +32,8 @@ static func write(path: String, inventory: Inventory, depth: int) -> bool:
 static func read(path: String, inventory: Inventory) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return {"result": Result.MISSING, "depth": 1}
-	var json := JSON.new()
-	var data: Dictionary = {}
-	if json.parse(FileAccess.get_file_as_string(path)) == OK and json.data is Dictionary:
-		data = json.data
-	if not _is_valid(data):
+	var data := _parse(path)
+	if data.is_empty():
 		DirAccess.rename_absolute(path, "%s.broken-%d" % [path, int(Time.get_unix_time_from_system())])
 		return {"result": Result.BROKEN, "depth": 1}
 	inventory.threads = int(data["threads"])
@@ -48,6 +45,22 @@ static func read(path: String, inventory: Inventory) -> Dictionary:
 		inventory.stash[i] = _unpack_bracer(data["stash"][i])
 	inventory.changed.emit()
 	return {"result": Result.LOADED, "depth": maxi(1, int(data["depth"]))}
+
+
+## Depth of the saved game, or 0 when there is no readable save.
+static func peek_depth(path: String) -> int:
+	var data := _parse(path)
+	return 0 if data.is_empty() else maxi(1, int(data["depth"]))
+
+
+## Empty when the file is missing or damaged.
+static func _parse(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(path)) != OK or not json.data is Dictionary or not _is_valid(json.data):
+		return {}
+	return json.data
 
 
 static func _pack_rune(rune: Rune) -> Variant:

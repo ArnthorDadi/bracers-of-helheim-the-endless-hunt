@@ -1,0 +1,90 @@
+class_name Title
+extends Control
+## First screen: continue, start over, change settings or quit.
+
+const MENU_AT := Vector2(78, 372)
+const FADE := 0.5
+
+## Set before the scene enters the tree. Empty means no save, as scripted playtests need.
+var save_path := "user://save.json"
+
+var _page: MenuList
+var _leaving := false
+var _curtain := ColorRect.new()
+
+
+func _ready() -> void:
+	Settings.load_once()
+	Settings.apply_to_window(get_window())
+	var art := TitleArt.new()
+	art.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(art)
+	var title := RuneTitle.new()
+	title.position = Vector2(84, 74)
+	add_child(title)
+	_curtain.color = Color.BLACK
+	_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_curtain.z_index = 10
+	add_child(_curtain)
+	create_tween().tween_property(_curtain, "modulate:a", 0.0, 0.9)
+	show_menu()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"ui_cancel") and not _leaving:
+		show_menu()
+
+
+func show_menu() -> void:
+	var menu := MenuList.new()
+	var depth := SaveFile.peek_depth(save_path)
+	if depth > 0:
+		menu.add_item("Continue  (depth %d)" % depth, play)
+	menu.add_item("New game", play if depth == 0 else ask_new_game.bind(depth))
+	menu.add_item("Settings", show_settings)
+	menu.add_item("Quit", get_tree().quit)
+	_open(menu)
+
+
+func show_settings() -> void:
+	var menu := SettingsMenu.new()
+	menu.closed.connect(show_menu)
+	_open(menu)
+
+
+func ask_new_game(depth: int) -> void:
+	var menu := MenuList.new()
+	menu.add_heading("This deletes your saved game:\ndepth %d and all your loot." % depth, 24)
+	menu.add_item("Keep my save", show_menu)
+	menu.add_item("Delete it and start over", func() -> void:
+		DirAccess.remove_absolute(save_path)
+		play())
+	_open(menu)
+
+
+## Loads the save if there is one, else starts at depth 1.
+func play() -> void:
+	if _leaving:
+		return
+	_leaving = true
+	var tween := create_tween()
+	tween.tween_property(_curtain, "modulate:a", 1.0, FADE)
+	tween.tween_callback(func() -> void:
+		var main: Main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+		main.save_path = save_path
+		get_tree().root.add_child(main)
+		get_tree().current_scene = main
+		queue_free())
+
+
+func _open(page: MenuList) -> void:
+	if _page != null:
+		_page.queue_free()
+	_page = page
+	add_child(page)
+	# Tall pages move up, so the last button stays on screen.
+	page.position = Vector2(MENU_AT.x, minf(MENU_AT.y, size.y - page.get_combined_minimum_size().y - 24.0))
+	page.focus_first()
+	page.modulate.a = 0.0
+	create_tween().tween_property(page, "modulate:a", 1.0, 0.25)

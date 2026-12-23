@@ -1,7 +1,7 @@
 extends SceneTree
 ## Scripted checks. Parts are independent, so they can run at the same time.
 ## godot --headless --fixed-fps 60 --script tests/playtest.gd -- <part> [output folder]
-## <part> is a build name below, "climb" plus a seed (three maps in a row, wearing better loot as it drops), "screen", or "save". Without --headless it saves screenshots.
+## <part> is a build name below, "climb" plus a seed (three maps in a row, wearing better loot as it drops), "screen", "save", "title", or "quit". Without --headless it saves screenshots.
 ## Trust pass or fail only with --headless: in a window, the real mouse interrupts scripted clicks.
 
 const BUILDS := {
@@ -30,6 +30,7 @@ func _initialize() -> void:
 	if args.size() > 1:
 		_out = args[1]
 	seed(1)
+	Settings.path = ""
 	_run.call_deferred()
 
 
@@ -42,6 +43,13 @@ func _run() -> void:
 		await _check_screen()
 	if _part == "save":
 		await _check_save()
+	if _part == "title":
+		await _check_title()
+	if _part == "quit":
+		await _open_title("")
+		await _choose("Quit")
+		await create_timer(1.0).timeout
+		_expect("Quit closes the game", false)
 	quit(1 if _failed else 0)
 
 
@@ -227,8 +235,128 @@ func _axis(negative: StringName, positive: StringName, value: float) -> void:
 	Input.action_press(positive, clampf(value, 0.0, 1.0))
 
 
+func _open_title(save_path: String) -> void:
+	var title: Title = (load("res://scenes/title.tscn") as PackedScene).instantiate()
+	title.save_path = save_path
+	root.add_child(title)
+	await process_frame
+	await process_frame
+
+
+## Clicks the visible button whose text starts like this.
+func _choose(text: String) -> void:
+	for button: Node in root.find_children("*", "Button", true, false):
+		if (button as Button).is_visible_in_tree() and (button as Button).text.begins_with(text) and not button.get_parent().is_queued_for_deletion():
+			await _click(button as Button)
+			await process_frame
+			return
+	_expect("button exists: " + text, false)
+
+
+func _press(action: StringName) -> void:
+	for pressed: bool in [true, false]:
+		var event := InputEventAction.new()
+		event.action = action
+		event.pressed = pressed
+		root.push_input(event)
+		await process_frame
+
+
+func _has_button(text: String) -> bool:
+	return root.find_children("*", "Button", true, false).any(func(button: Node) -> bool:
+		return (button as Button).is_visible_in_tree() and (button as Button).text.begins_with(text) and not button.get_parent().is_queued_for_deletion())
+
+
+## Waits for the fade, then returns the running game.
+func _wait_for_main() -> Main:
+	for i: int in 90:
+		await process_frame
+	var found := root.find_children("*", "Main", false, false)
+	return found[0] as Main if found.size() == 1 and root.find_children("*", "Title", false, false).is_empty() else null
+
+
+func _check_title() -> void:
+	var path := "user://playtest_title_%d.json" % OS.get_process_id()
+	Settings.path = "user://playtest_settings_%d.cfg" % OS.get_process_id()
+	DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(Settings.path)
+	await _open_title(path)
+	_expect("no Continue without a save", not _has_button("Continue"))
+	for i: int in 240:
+		await process_frame
+	await _screenshot("title_first")
+
+	await _choose("Settings")
+	await _choose("Damage numbers")
+	await _choose("V-Sync")
+	await _screenshot("title_settings")
+	var file := ConfigFile.new()
+	file.load(Settings.path)
+	_expect("settings are saved", file.get_value("game", "damage_numbers") == false and file.get_value("video", "vsync") == false)
+	Settings.damage_numbers = true
+	Settings._loaded = false
+	Settings.load_once()
+	_expect("settings are read back", not Settings.damage_numbers)
+	await _choose("Back")
+
+	# Keys only: focus starts on the first button.
+	await _press(&"ui_accept")
+	_main = await _wait_for_main()
+	_expect("New game starts with the keyboard", _main != null and _main.level.depth == 1)
+	var number := DamageNumber.create(Vector2.ZERO, 5.0, Color.WHITE)
+	_expect("hidden damage numbers stay hidden", not number.visible)
+	number.free()
+	_main.start_map(3)
+	_main.player.inventory.pick_up(Loot.of(Loot.Kind.EMBER))
+	await _press(&"ui_cancel")
+	_expect("Esc pauses", paused and _main.pause_menu.visible)
+	await _screenshot("pause")
+	await _press(&"bracer")
+	_expect("bracer stays shut while paused", not _main.bracer_screen.visible)
+	await _choose("Settings")
+	var before := _main._darkness.color
+	for slider: Node in root.find_children("*", "HSlider", true, false):
+		if (slider as HSlider).is_visible_in_tree():
+			(slider as HSlider).value = 1.0
+	_expect("dungeon light changes at once", _main._darkness.color != before)
+	await _press(&"ui_cancel")
+	_expect("Esc leaves settings first", paused and _has_button("Back to the hunt"))
+	await _press(&"ui_cancel")
+	_expect("Esc resumes", not paused and not _main.pause_menu.visible)
+	await _press(&"bracer")
+	await _press(&"ui_cancel")
+	_expect("Esc closes the bracer", not paused and not _main.bracer_screen.visible)
+	await _press(&"ui_cancel")
+	await _choose("Save and leave")
+	await process_frame
+	_expect("leaving shows the title, unpaused", not paused and _has_button("Continue  (depth 3)"))
+
+	await _choose("New game")
+	for i: int in 30:
+		await process_frame
+	await _screenshot("title_confirm")
+	await _choose("Keep my save")
+	_expect("keeping the save keeps it", SaveFile.peek_depth(path) == 3)
+	for i: int in 220:
+		await process_frame
+	await _screenshot("title_continue")
+	await _choose("Continue")
+	_main = await _wait_for_main()
+	_expect("Continue restores the game", _main != null and _main.level.depth == 3 and _main.player.inventory.embers == 1)
+	_main.leave()
+	await process_frame
+	await _choose("New game")
+	await _choose("Delete it")
+	_main = await _wait_for_main()
+	_expect("starting over is a clean game", _main != null and _main.level.depth == 1 and _main.player.inventory.embers == 0)
+	await _close()
+	DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(Settings.path)
+
+
 func _check_save() -> void:
-	var path := "user://playtest_save.json"
+	# Its own file, since several runs may be going at once.
+	var path := "user://playtest_save_%d.json" % OS.get_process_id()
 	DirAccess.remove_absolute(path)
 	await _open(path)
 	var bag := _main.player.inventory
@@ -258,7 +386,7 @@ func _check_save() -> void:
 		await _open(path)
 		var kept := ""
 		for name: String in DirAccess.get_files_at("user://"):
-			if name.begins_with("playtest_save.json.broken-"):
+			if name.begins_with(path.get_file() + ".broken-"):
 				kept = FileAccess.get_file_as_string("user://" + name)
 				DirAccess.remove_absolute("user://" + name)
 		_expect("damaged save is kept aside, new game starts", kept == text and _main.level.depth == 1)
