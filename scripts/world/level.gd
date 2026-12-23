@@ -34,6 +34,8 @@ var boss: Jarl
 var portal: Portal
 var kills := 0
 var streak := KillStreak.new()
+## Longest on this map.
+var best_streak := 0
 var torches: Array[Torch] = []
 ## Steps to the player from nearby cells. Enemies follow it around corners.
 var player_field: PackedInt32Array = []
@@ -101,6 +103,7 @@ func build(p_depth: int, map_seed: int) -> void:
 	boss = null
 	portal = null
 	kills = 0
+	best_streak = 0
 	_player_cell = Vector2i(-1, -1)
 	player.place(map.room_center(map.start_room))
 	_build_walls()
@@ -181,6 +184,7 @@ func on_enemy_died(enemy: Draugr) -> void:
 		# Higher with every tier.
 		Sound.play(&"streak", 0.0, pow(2.0, KillStreak.tier_of(streak.count) * 3.0 / 12.0))
 		player.queue_redraw()
+	best_streak = maxi(best_streak, streak.count)
 	_mark_big_kills(enemy)
 	sound(&"draugr_die", enemy.ground)
 	player.heal(player.inventory.stat(&"life_on_kill", 0.0))

@@ -98,6 +98,13 @@ func _ready() -> void:
 	_full_scale = _body.scale
 
 
+## As in "slain by".
+func spoken_name() -> String:
+	if elite_name == "":
+		return "a Draugr"
+	return ("an " if elite_name[0] in "AEIOU" else "a ") + elite_name
+
+
 func wake() -> void:
 	_asleep = false
 
@@ -182,7 +189,7 @@ func _think(delta: float) -> void:
 				# A little extra reach, but stepping back in time still dodges it.
 				var health_before := target.health
 				if gap.length() <= REACH + radius - RADIUS + 14.0:
-					target.take_damage(damage, elite_name != "")
+					target.take_damage(damage, elite_name != "", spoken_name())
 				_show_swipe(Claw.BLOOD if target.health < health_before else Claw.MISS)
 				_state = State.RECOVER
 				_timer = RECOVER
