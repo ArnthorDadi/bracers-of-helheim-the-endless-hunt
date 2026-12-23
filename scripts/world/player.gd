@@ -98,7 +98,7 @@ func _process(delta: float) -> void:
 	if use_mouse:
 		aim = Iso.to_ground(level.get_local_mouse_position())
 	var move := Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
-	dodges = minf(max_dodges(), dodges + inventory.stat(&"dodge_recharge", delta / DODGE_RECHARGE))
+	dodges = minf(max_dodges(), dodges + delta / dodge_refill())
 	heal(inventory.stat(&"regen", 0.0) * delta)
 	# The key press that closed a menu is not a dodge.
 	if Input.is_action_just_pressed(&"dodge") and Engine.get_process_frames() != _unpaused_at:
@@ -163,6 +163,33 @@ func max_dodges() -> int:
 	return int(inventory.stat(&"dodges", DODGES))
 
 
+## Share of a hit that gets through his armor.
+func damage_taken() -> float:
+	return maxf(LEAST_DAMAGE, inventory.stat(&"damage_taken", 1.0))
+
+
+## On the ground, a second, before any sprint.
+func run_speed() -> float:
+	return inventory.stat(&"move_speed", SPEED)
+
+
+## Seconds until a used dodge is back.
+func dodge_refill() -> float:
+	return DODGE_RECHARGE / inventory.stat(&"dodge_recharge", 1.0)
+
+
+func dodge_time() -> float:
+	return inventory.stat(&"dodge_length", DODGE_TIME)
+
+
+## What the fire behind a dodge does to an enemy that stays in it. 0 when his boots leave none.
+func fire_damage() -> float:
+	var strongest := 0.0
+	for spec: SkillSpec in skills:
+		strongest = maxf(strongest, spec.hit_damage())
+	return inventory.stat(&"fire_trail", 0.0) * strongest
+
+
 ## Moves to the start of a map with full health.
 func place(at: Vector2) -> void:
 	ground = at
@@ -221,7 +248,7 @@ func take_damage(amount: float, heavy := false, attacker := "") -> void:
 		return
 	_grace_left = HIT_GRACE
 	last_hit_by = attacker
-	amount *= maxf(LEAST_DAMAGE, inventory.stat(&"damage_taken", 1.0))
+	amount *= damage_taken()
 	health = maxf(0.0, health - amount)
 	hurt.emit(amount / max_health())
 	camera.shake(5.0)
@@ -242,7 +269,7 @@ func take_damage(amount: float, heavy := false, attacker := "") -> void:
 ## At full speed at once, but he slides a little before he stands still.
 func _run(move: Vector2, delta: float) -> void:
 	if move != Vector2.ZERO:
-		_velocity = move * inventory.stat(&"move_speed", SPEED) * (1.0 + SPRINT * sprint())
+		_velocity = move * run_speed() * (1.0 + SPRINT * sprint())
 	else:
 		if sprint() > 0.5:
 			# Skids out of a sprint.
@@ -273,7 +300,7 @@ func _start_dodge(move: Vector2) -> void:
 	if dodges < 1.0 or is_dodging() or _arrive_left > 0.0:
 		return
 	dodges -= 1.0
-	_dodge_left = inventory.stat(&"dodge_length", DODGE_TIME)
+	_dodge_left = dodge_time()
 	_dodge_way = (move if move != Vector2.ZERO else ground.direction_to(aim)).normalized()
 	if _dodge_way == Vector2.ZERO:
 		_dodge_way = Vector2.RIGHT
@@ -282,9 +309,9 @@ func _start_dodge(move: Vector2) -> void:
 	_ghost_left = 0.0
 	_shoved.clear()
 	_trail = null
-	var fire := inventory.stat(&"fire_trail", 0.0)
-	if fire > 0.0 and not skills.is_empty():
-		_trail = FireTrail.create(level, fire * skills.map(func(spec: SkillSpec) -> float: return spec.hit_damage()).max())
+	var fire := fire_damage()
+	if fire > 0.0:
+		_trail = FireTrail.create(level, fire)
 		level.add_effect(_trail)
 		_trail.light(ground)
 	Sound.play(&"dodge")

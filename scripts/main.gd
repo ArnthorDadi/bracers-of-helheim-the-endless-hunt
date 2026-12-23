@@ -13,6 +13,7 @@ var save_path := "user://save.json"
 @onready var _travel_view: TravelView = $Interface/TravelView
 @onready var _views: Dictionary[Station.Kind, StationView] = {
 	Station.Kind.MAPS: MapTableView.new(), Station.Kind.FORGE: ForgeView.new(), Station.Kind.RUNES: RuneStoneView.new()}
+@onready var stats_view := StatsView.new()
 @onready var _darkness: CanvasModulate = $Level/Darkness
 
 ## What the map table offers on this visit, and what he chose.
@@ -28,8 +29,8 @@ func _ready() -> void:
 	pause_menu.resumed.connect(func() -> void: get_tree().paused = false)
 	pause_menu.left.connect(leave)
 	pause_menu.gave_up.connect(_give_up)
-	for kind: Station.Kind in _views:
-		var view := _views[kind]
+	stats_view.player = player
+	for view: StationView in _views.values() + [stats_view]:
 		view.inventory = player.inventory
 		view.closed.connect(func() -> void: get_tree().paused = false)
 		$Interface.add_child(view)
@@ -55,7 +56,16 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"ui_cancel"):
 		_step_back()
 		get_viewport().set_input_as_handled()
-	elif pause_menu.visible or _open_view() != null:
+	elif pause_menu.visible:
+		return
+	elif event.is_action_pressed(&"stats") and (stats_view.visible or _open_view() == null):
+		toggle_stats()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"bracer") and stats_view.visible:
+		stats_view.close()
+		toggle_bracer()
+		get_viewport().set_input_as_handled()
+	elif _open_view() != null:
 		return
 	elif event.is_action_pressed(&"bracer"):
 		toggle_bracer()
@@ -104,7 +114,7 @@ func _arrive() -> void:
 
 
 func _open_view() -> StationView:
-	for view: StationView in _views.values():
+	for view: StationView in _views.values() + [stats_view]:
 		if view.visible:
 			return view
 	return null
@@ -141,6 +151,17 @@ func toggle_bracer() -> void:
 	bracer_screen.visible = not bracer_screen.visible
 	Sound.play(&"open")
 	get_tree().paused = bracer_screen.visible
+
+
+## Takes the place of the gear screen when that is open.
+func toggle_stats() -> void:
+	Sound.play(&"open")
+	if stats_view.visible:
+		stats_view.close()
+		return
+	bracer_screen.visible = false
+	get_tree().paused = true
+	stats_view.open()
 
 
 ## Back to the title screen. Gear and depth are already saved by then.

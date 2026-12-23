@@ -300,11 +300,19 @@ func use_orb(kind: Orb.Kind, target: Gear, depth: int) -> bool:
 	return true
 
 
-func stat(id: StringName, base: float) -> float:
-	var mods := bracer.mods.duplicate()
+## The bracer and every piece of armor he has on.
+func worn() -> Array[Gear]:
+	var all: Array[Gear] = [bracer]
 	for piece: Armor in armor:
 		if piece != null:
-			mods.append_array(piece.mods)
+			all.append(piece)
+	return all
+
+
+func stat(id: StringName, base: float) -> float:
+	var mods: Array[StatMod] = []
+	for gear: Gear in worn():
+		mods.append_array(gear.mods)
 	return StatMod.total(base, id, mods, [])
 
 

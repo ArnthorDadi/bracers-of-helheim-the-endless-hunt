@@ -15,7 +15,7 @@ static func rune(p_rune: Rune, socket: int, p_bracer: Bracer) -> String:
 		quiet("%s, level %d" % ["Skill" if p_rune.is_skill() else "Support for linked skills", p_rune.level]),
 		p_rune.description, ""]
 	if p_rune.is_skill():
-		lines.append_array(_skill(p_rune, socket, p_bracer))
+		lines.append_array(skill(p_rune, socket, p_bracer))
 	else:
 		lines.append_array(_support(p_rune, socket, p_bracer))
 	var hint := "Click to take it out"
@@ -150,11 +150,15 @@ static func colored(text: String, color: String) -> String:
 	return "[color=#%s]%s[/color]" % [color, text]
 
 
-static func _skill(p_rune: Rune, socket: int, p_bracer: Bracer) -> PackedStringArray:
+static func key(number: int) -> String:
+	return KEYS[number] if number < KEYS.size() else "No key"
+
+
+static func skill(p_rune: Rune, socket: int, p_bracer: Bracer) -> PackedStringArray:
 	var spec := p_bracer.spec_at(socket) if socket >= 0 else SkillSpec.build(p_rune, [], p_bracer.mods)
 	var lines: PackedStringArray = []
 	if socket >= 0:
-		lines.append("Key: %s" % KEYS[p_bracer.skill_number(socket)])
+		lines.append("Key: %s" % key(p_bracer.skill_number(socket)))
 	else:
 		lines.append("In this bracer, without supports:")
 	lines.append("%d damage, %.1f times a second" % [roundi(spec.hit_damage()), 1.0 / spec.cooldown])

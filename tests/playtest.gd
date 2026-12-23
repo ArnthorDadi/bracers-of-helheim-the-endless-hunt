@@ -1,7 +1,7 @@
 extends SceneTree
 ## Scripted checks. Parts are independent, so they can run at the same time.
 ## godot --headless --fixed-fps 60 --script tests/playtest.gd -- <part> [output folder]
-## <part> is a build name below, "climb" plus a seed (three maps in a row, wearing better loot as it drops), "screen", "home", "armor", "save", "title", or "quit". Without --headless it saves screenshots.
+## <part> is a build name below, "climb" plus a seed (three maps in a row, wearing better loot as it drops), "screen", "home", "armor", "stats", "save", "title", or "quit". Without --headless it saves screenshots.
 ## Trust pass or fail only with --headless: in a window, the real mouse interrupts scripted clicks.
 
 const BUILDS := {
@@ -68,6 +68,8 @@ func _run() -> void:
 	if _part == "armor":
 		await _check_armor_screen()
 		await _check_armor_effects()
+	if _part == "stats":
+		await _check_stats()
 	if _part == "save":
 		await _check_save()
 	if _part == "title":
@@ -1623,6 +1625,75 @@ func _check_armor_screen() -> void:
 	screen.put_back()
 	await _click(tiles[9], MOUSE_BUTTON_RIGHT, true)
 	_expect("armor breaks down too", bag.slots[9] == null and _orbs(Orb.Kind.EMBER) == 2)
+	await _close()
+
+
+## The sheet must notice every bonus that gear can have, and tell which item it comes from.
+func _check_stats() -> void:
+	await _open()
+	var sheet := _main.stats_view
+	var bag := _main.player.inventory
+	await _press(&"stats")
+	_expect("C opens the stats", sheet.visible and paused)
+	await _press(&"stats")
+	_expect("and closes them", not sheet.visible and not paused)
+	await _press(&"bracer")
+	await _press(&"stats")
+	_expect("C goes from gear to stats", sheet.visible and not _main.bracer_screen.visible and paused)
+	await _press(&"bracer")
+	_expect("Tab goes back to gear", not sheet.visible and _main.bracer_screen.visible and paused)
+	await _press(&"stats")
+	await _press(&"ui_cancel")
+	_expect("Esc closes the stats", not sheet.visible and not paused and not _main.pause_menu.visible)
+	_main.open_station(Station.Kind.FORGE)
+	await _press(&"stats")
+	_expect("C does nothing at the forge", not sheet.visible)
+	await _press(&"ui_cancel")
+
+	var show := func() -> Dictionary:
+		bag.changed.emit()
+		sheet.open()
+		var values := {}
+		for row: StatsView.Row in sheet._rows:
+			values[row.label] = [row.value + row.detail, row.card]
+		return values
+	var plain: Dictionary = show.call()
+	var missed: Array[StringName] = []
+	for slot: int in Armor.Slot.size():
+		for affix: Array in ArmorForge.AFFIXES[slot]:
+			bag.armor = [null, null, null]
+			bag.armor[slot] = _armor(slot as Armor.Slot, affix[0], affix[4], affix[1])
+			bag.armor[slot].title = "Test Piece"
+			var worn: Dictionary = show.call()
+			var changed := worn.keys().filter(func(label: String) -> bool: return worn[label][0] != plain[label][0])
+			if changed.size() != 1 or not worn[changed[0]][1].contains("Test Piece"):
+				missed.append(affix[0])
+	bag.armor = [null, null, null]
+	bag.bracer.mods = [StatMod.make(&"explode", StatMod.Kind.FLAT, 0.2), StatMod.make(&"damage", StatMod.Kind.INCREASED, 0.5)]
+	var loaded: Dictionary = show.call()
+	for label: String in ["Slain enemies explode", "Mjölnir's Call"]:
+		if loaded[label][0] == plain[label][0] or not loaded[label][1].contains(bag.bracer.title):
+			missed.append(label)
+	_expect("every bonus shows, with the item it comes from: %s" % [missed], missed.is_empty())
+
+	bag.bracer.mods = []
+	bag.bracer.socket_count = Bracer.MAX_SOCKETS
+	bag.bracer.sockets.fill(null)
+	show.call()
+	_expect("no skills, no trouble", sheet.visible)
+	var all := RuneLibrary.all().filter(func(rune: Rune) -> bool: return rune.is_skill())
+	for i: int in all.size():
+		bag.bracer.sockets[i] = all[i]
+	show.call()
+	var last: StatsView.Row = sheet._rows.back()
+	_expect("every skill at once fits: %d" % (last.position.y + last.size.y), last.position.y + last.size.y < sheet.size.y - 20.0)
+	await _hover(sheet._rows[0])
+	_expect("pointing at a line explains it", sheet._card.visible and sheet._card._text.text.contains("Without gear: 100"))
+	var card := Rect2(sheet._card.position, sheet._card.size)
+	_expect("the card stays on the screen", Rect2(Vector2.ZERO, sheet.size).encloses(card))
+	await _hover(last)
+	_expect("and only one line is lit", sheet._rows.filter(func(row: StatsView.Row) -> bool: return row.lit).size() == 1)
+	await _press(&"stats")
 	await _close()
 
 
