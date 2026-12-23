@@ -288,15 +288,23 @@ func _show_swipe(color: Color) -> void:
 func _walk_to_player(delta: float) -> void:
 	var target := level.player.ground
 	var direction := ground.direction_to(target)
-	_look_left -= delta
-	if _look_left <= 0.0:
-		_look_left = LOOK_TIME * randf_range(0.8, 1.2)
-		_sees_player = level.map.has_line(ground, target)
+	_look(delta)
 	if not _sees_player:
 		direction = level.map.follow(level.player_field, ground)
 	else:
 		direction = direction.rotated(_fan * smoothstep(REACH * 2.0, FAN_RANGE, ground.distance_to(target)))
-	ground += direction * _speed * delta
+	_walk_along(direction, delta)
+
+
+func _look(delta: float) -> void:
+	_look_left -= delta
+	if _look_left <= 0.0:
+		_look_left = LOOK_TIME * randf_range(0.8, 1.2)
+		_sees_player = level.map.has_line(ground, level.player.ground)
+
+
+func _walk_along(way: Vector2, delta: float) -> void:
+	ground += way * _speed * delta
 	_walk += TAU * _speed * delta / (STRIDE * _full_scale.x)
 
 

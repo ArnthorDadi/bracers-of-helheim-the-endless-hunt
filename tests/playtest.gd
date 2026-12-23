@@ -60,6 +60,7 @@ func _run() -> void:
 		await _check_skill_bar()
 		await _check_packs()
 		await _check_swarm()
+		await _check_archers()
 		await _check_dodge()
 		await _check_torches()
 	if _part == "home":
@@ -2272,3 +2273,84 @@ class InFrame extends Node2D:
 	func _process(_delta: float) -> void:
 		act.call()
 		queue_free()
+
+
+## Archers are fair: a clear aim, an arrow that can be sidestepped, and few at once.
+func _check_archers() -> void:
+	await _open()
+	var level := _main.level
+	var player := _main.player
+	var clear := func() -> void:
+		for enemy: Draugr in level.enemies:
+			enemy.queue_free()
+		level.enemies.clear()
+		level.awake.clear()
+		level.ambushes.clear()
+		for node: Node in level.actors.get_children():
+			if node is Arrow:
+				node.free()
+		player.health = player.max_health()
+	var arrows := func() -> Array:
+		return level.actors.get_children().filter(func(node: Node) -> bool: return node is Arrow)
+	var place := func(way: Vector2) -> Archer:
+		var archer := level.spawn(Level.ARCHER, player.ground + way) as Archer
+		archer._reload_left = 0.0
+		level.wake(archer)
+		return archer
+	_main.start_map(1, 11)
+	await process_frame
+	_expect("no archers on the first map", not level.enemies.any(func(enemy: Draugr) -> bool: return enemy is Archer))
+	_main.start_map(2, 11)
+	await process_frame
+	var pack := level.enemies.filter(func(enemy: Draugr) -> bool: return not enemy.pack.is_empty())[0].pack as Array[Draugr]
+	_expect("two in a pack on the second", pack.filter(func(enemy: Draugr) -> bool: return enemy is Archer).size() == 2)
+
+	# He stands still.
+	clear.call()
+	var way := Vector2.RIGHT
+	for turn: int in 16:
+		way = Vector2.from_angle(TAU * turn / 16.0)
+		if level.map.has_line(player.ground, player.ground + way * 420.0):
+			break
+	var archer: Archer = place.call(way * 280.0)
+	var aimed := 0.0
+	while arrows.call().is_empty() and aimed < 3.0:
+		aimed += STEP
+		await process_frame
+	_expect("it aims first: %.2f s" % aimed, aimed >= Archer.AIM_TIME and aimed < 1.5)
+	for i: int in 90:
+		await process_frame
+	_expect("an arrow hits him when he stands still", player.health < player.max_health() and player.last_hit_by == "a Draugr Archer")
+
+	# He takes a step aside once the arrow is in the air.
+	clear.call()
+	archer = place.call(way * 280.0)
+	while arrows.call().is_empty():
+		await process_frame
+	archer._reload_left = 99.0
+	var from := player.ground
+	for i: int in 60:
+		player.ground = from + way.orthogonal() * minf(45.0, Player.SPEED * STEP * i)
+		await process_frame
+	_expect("a step aside is enough", player.health == player.max_health())
+	player.ground = from
+
+	# Walls, and a crowd of them.
+	clear.call()
+	var wall := player.ground
+	while not level.map.is_blocked(wall):
+		wall += Vector2(-20, 0)
+	level.add_effect(Arrow.create(level, wall + Vector2(120, 0), Vector2.LEFT, 5.0, ""))
+	for i: int in 40:
+		await process_frame
+	_expect("walls stop arrows", (arrows.call()[0] as Arrow)._lodged >= 0.0)
+	clear.call()
+	for i: int in 8:
+		place.call(way.rotated((i - 3.5) * 0.12) * 260.0)
+	var most := 0
+	for i: int in 300:
+		await process_frame
+		player.health = player.max_health()
+		most = maxi(most, level.archers_aiming())
+	_expect("few take aim at once: %d" % most, most > 0 and most <= Archer.MOST_AIMING)
+	await _close()

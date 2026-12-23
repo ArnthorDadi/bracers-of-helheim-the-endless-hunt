@@ -10,6 +10,7 @@ signal message(text: String, color: Color)
 signal announced(title: String, line: String, color: Color, at: Vector2)
 
 const DRAUGR: PackedScene = preload("res://scenes/draugr.tscn")
+const ARCHER: PackedScene = preload("res://scenes/archer.tscn")
 const JARL: PackedScene = preload("res://scenes/jarl.tscn")
 const WAKE_RANGE := 520.0
 const WAKE_CHECK := 0.2
@@ -27,6 +28,10 @@ const PACKS := 11
 ## Draugr in a pack and in an ambush on the first map. Each map adds GROWTH more, up to a limit.
 const PACK_SIZE := 11
 const PACK_SPREAD := 200.0
+## The first map teaches claws alone. From here on, some of each pack are archers.
+const ARCHERS_FROM := 2
+const ARCHERS := 2
+const MOST_ARCHERS := 4
 ## Places where draugr climb out of the ground around the player.
 const AMBUSHES := 9
 const AMBUSH_SIZE := 5
@@ -338,6 +343,15 @@ func _call_pack(caller: Draugr) -> void:
 	caller.pack.clear()
 
 
+## One more every second map.
+func archers_in_pack() -> int:
+	return 0 if depth < ARCHERS_FROM else mini(ARCHERS + (depth - ARCHERS_FROM) / 2, MOST_ARCHERS)
+
+
+func archers_aiming() -> int:
+	return awake.reduce(func(count: int, enemy: Draugr) -> int: return count + int(enemy is Archer and (enemy as Archer).is_aiming()), 0)
+
+
 func _growth() -> int:
 	return mini((depth - 1) * GROWTH, MOST_GROWTH)
 
@@ -372,7 +386,7 @@ func _populate() -> void:
 		var pack_at := DungeonMap.to_ground(Vector2(spot))
 		var pack: Array[Draugr] = []
 		for i: int in roundi((PACK_SIZE + rng.randi_range(0, 4) + _growth()) * offer.times(MapOffer.Danger.SWARM, MapOffer.LARGER)):
-			pack.append(spawn(DRAUGR, pack_at + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(10.0, PACK_SPREAD)))
+			pack.append(spawn(ARCHER if i < archers_in_pack() else DRAUGR, pack_at + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(10.0, PACK_SPREAD)))
 		if rng.randf() < 0.6:
 			pack.append(spawn(DRAUGR, pack_at))
 			pack.back().make_elite(rng.randi() % Draugr.ELITES.size())
