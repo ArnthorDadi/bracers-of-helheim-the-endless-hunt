@@ -14,6 +14,8 @@ const ELITES: Array[Array] = [
 ]
 const WINDUP := 0.35
 const RECOVER := 0.7
+const BONE: Array[Color] = [Color(0.86, 0.84, 0.74), Color(0.62, 0.62, 0.56), Color(0.35, 0.7, 0.45)]
+const ICE: Array[Color] = [Color(0.75, 0.95, 1.0), Color(0.45, 0.75, 1.0), Color(0.9, 1.0, 1.0)]
 
 var level: Level
 var ground := Vector2.ZERO
@@ -25,6 +27,9 @@ var knockback_taken := 1.0
 var bar_height := 80.0
 ## How white a hit turns the body.
 var hit_flash := 1.0
+## How far a killing blow throws the body, and how many bits fly off.
+var fling_taken := 1.0
+var shard_count := 9
 var loot_source := Loot.Source.DRAUGR
 var elite_name := ""
 var elite_color := Color.WHITE
@@ -66,6 +71,8 @@ func make_elite(index: int) -> void:
 	radius *= elite[2]
 	bar_height *= elite[2]
 	knockback_taken = 0.3
+	fling_taken = 0.6
+	shard_count = 18
 	loot_source = Loot.Source.ELITE
 
 
@@ -105,7 +112,8 @@ func _draw() -> void:
 		draw_string(ThemeDB.fallback_font, Vector2(-80, -bar_height - 12.0), elite_name, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, elite_color)
 
 
-func take_hit(parts: Dictionary, knockback: Vector2) -> void:
+## `fling` throws the body if this hit kills. It defaults to the knockback.
+func take_hit(parts: Dictionary, knockback: Vector2, fling := knockback) -> void:
 	if health <= 0.0:
 		return
 	level.wake(self)
@@ -118,7 +126,7 @@ func take_hit(parts: Dictionary, knockback: Vector2) -> void:
 	_flash = hit_flash
 	level.sound(&"hit", ground)
 	level.add_effect(DamageNumber.create(position + Vector2(0, 10.0 - bar_height), dealt, _strongest_color(parts)))
-	_lose_health(dealt)
+	_lose_health(dealt, fling)
 
 
 func _think(delta: float) -> void:
@@ -184,18 +192,25 @@ func _tick_burn(delta: float) -> void:
 		_lose_health(burn)
 
 
-func _lose_health(amount: float) -> void:
+func _lose_health(amount: float, fling := Vector2.ZERO) -> void:
 	health -= amount
 	if health > 0.0:
 		return
 	level.on_enemy_died(self)
-	level.add_effect(Burst.create(ground, 34.0, Color(0.35, 0.7, 0.45)))
-	var tween := create_tween().set_parallel()
-	tween.tween_property(_body, "modulate:a", 0.0, 0.25)
-	tween.tween_property(_body, "scale:y", 0.2, 0.25)
-	tween.chain().tween_callback(queue_free)
-	_state = State.RECOVER
-	queue_redraw()
+	_leave_body(fling.normalized() * fling_taken * clampf(180.0 + 260.0 * amount / max_health, 180.0, 440.0))
+	queue_free()
+
+
+## Chilled enemies shatter. The rest leave a corpse, thrown by the killing blow.
+func _leave_body(fling: Vector2) -> void:
+	var middle := bar_height * 0.45
+	if ailments.is_chilled():
+		level.add_effect(Burst.create(ground, radius * 2.6, ICE[0]))
+		level.add_effect(Shards.create(ground, shard_count * 2, ICE, fling * 0.5, middle))
+		return
+	level.add_effect(Burst.create(ground, radius * 2.1, BONE[2]))
+	level.add_effect(Shards.create(ground, shard_count, BONE, fling * 0.7, middle))
+	level.add_effect(Corpse.create(level.map, ground, _body, fling, elite_color))
 
 
 func _animate() -> void:

@@ -156,6 +156,7 @@ func on_enemy_died(enemy: Draugr) -> void:
 		_explode(enemy.ground, enemy.max_health * explode)
 	if enemy == boss:
 		boss = null
+		player.camera.shake(12.0)
 		portal = Portal.create(self, map.room_center(map.boss_room))
 		add_effect(portal)
 		Sound.play(&"portal")
@@ -172,7 +173,7 @@ func _explode(at: Vector2, damage: float) -> void:
 	add_effect(Burst.create(at, EXPLODE_RANGE, Color(0.5, 1.0, 0.6)))
 	sound(&"explode", at)
 	for enemy: Draugr in enemies_within(at, EXPLODE_RANGE):
-		enemy.take_hit({&"physical": damage}, Vector2.ZERO)
+		enemy.take_hit({&"physical": damage}, Vector2.ZERO, at.direction_to(enemy.ground))
 
 
 func _wake_nearby() -> void:

@@ -21,6 +21,8 @@ var _failed := false
 var _field: PackedInt32Array = []
 var _field_goal := Vector2i(-1, -1)
 var _seen := {}
+## Corpses on the map when its boss was dead.
+var _bodies := 0
 
 
 func _initialize() -> void:
@@ -84,10 +86,19 @@ func _one_map(runes: Array) -> void:
 	elif _part != "start":
 		# The starting runes alone may fail: picked up loot is meant to be worn.
 		_expect("map finished", _main.level.depth == 2)
+	_check_bodies(runes)
 	_check_fight_sounds()
 	print("%s: %.0fs, %d health, %d kills, boss %s" % [_part, time, int(_main.player.health), _main.level.kills,
 		"%d%%" % roundi(100.0 * _main.level.boss.health / _main.level.boss.max_health) if _main.level.boss != null else "dead"])
 	await _close()
+
+
+## Kills leave bodies until the next map, except that frost shatters them.
+func _check_bodies(runes: Array) -> void:
+	if _main.level.depth == 1:
+		return
+	_expect("bodies on the cleared map: %d" % _bodies, _bodies < 10 if runes.has(&"nifl") else _bodies > 20)
+	_expect("bodies are gone on the next map", not _main.level.actors.get_children().any(func(node: Node) -> bool: return node is Corpse))
 
 
 ## A finished map must have made these sounds.
@@ -127,6 +138,8 @@ func _play_map(still: bool) -> float:
 	var depth := level.depth
 	var time := 0.0
 	while level.depth == depth and not _main.player.is_dead() and time < MAP_SECONDS:
+		if level.portal != null:
+			_bodies = level.actors.get_children().filter(func(node: Node) -> bool: return node is Corpse).size()
 		if still:
 			_fight_from(level.nearest_enemy(_main.player.ground, 900.0), true)
 			if time > 1.0 and level.awake.is_empty():
