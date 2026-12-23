@@ -740,6 +740,15 @@ func _check_packs() -> void:
 				in_arena += int(level.map.in_arena(DungeonMap.to_cell(enemy.ground)))
 				nearest = minf(nearest, enemy.ground.distance_to(_main.player.ground))
 	_expect("the boss is alone in his arena", in_arena == 0)
+	for depth: int in [1, 2]:
+		_main.start_map(depth, 11)
+		var packs: Array = []
+		for enemy: Draugr in level.enemies:
+			if not enemy.pack.is_empty() and not packs.has(enemy.pack):
+				packs.append(enemy.pack)
+		var small := packs.filter(func(pack: Array) -> bool: return pack.size() < Level.PACK_SIZE)
+		_expect("small packs on map %d: %d of %d" % [depth, small.size(), packs.size()], small.size() == (Level.FIRST_PACKS if depth == 1 else 0))
+		_expect("without an elite", not small.any(func(pack: Array) -> bool: return pack.any(func(enemy: Draugr) -> bool: return enemy.elite_name != "")))
 	_expect("the start is safe, nearest enemy at %d" % nearest, nearest > Level.WAKE_RANGE + 150.0)
 	_expect("every map has a crowd: %d or more" % fewest, fewest > 120)
 	_expect("every map has ambushes: %d or more" % hidden, hidden >= 6)
@@ -749,7 +758,8 @@ func _check_packs() -> void:
 ## One draugr sees him and the whole pack comes. Others climb out of the ground.
 func _check_swarm() -> void:
 	await _open()
-	_main.start_map(1, 11)
+	# On the first map the nearest packs are smaller.
+	_main.start_map(2, 11)
 	var level := _main.level
 	var player := _main.player
 	# The nearest pack.
