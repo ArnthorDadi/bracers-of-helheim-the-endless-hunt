@@ -164,6 +164,7 @@ func _close_tab() -> void:
 
 func start_map(depth: int, map_seed: int = randi(), offer := MapOffer.new()) -> void:
 	level.build(depth, map_seed, offer)
+	_apply_settings()
 	_arrive()
 	Sound.play_music(&"dungeon")
 	hud.show_message("Depth %d" % depth, Color(0.8, 0.9, 1.0))
@@ -173,6 +174,7 @@ func start_map(depth: int, map_seed: int = randi(), offer := MapOffer.new()) -> 
 ## The hall, with three new maps on the table. `depth` is how deep they are.
 func go_home(depth: int) -> void:
 	level.build_home(depth)
+	_apply_settings()
 	_chosen = null
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
@@ -295,7 +297,7 @@ func _step_back() -> void:
 
 
 func _apply_settings() -> void:
-	_darkness.color = Settings.darkness()
+	_darkness.color = Settings.darkness() * level.biome.light
 
 
 ## The map counts as cleared once the portal has him, even if he leaves the game on the way.

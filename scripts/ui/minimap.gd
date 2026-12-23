@@ -117,7 +117,7 @@ func _reveal() -> void:
 				if _image.get_pixelv(cell).a == 0.0:
 					_add_walls(cell)
 				var boss_floor := _map.in_arena(cell)
-				_image.set_pixelv(cell, Color(0.65, 0.32, 0.3, 0.85) if boss_floor else Color(0.45, 0.55, 0.68, 0.85))
+				_image.set_pixelv(cell, Color(0.65, 0.32, 0.3, 0.85) if boss_floor else level.biome.map_floor)
 	_texture.update(_image)
 
 

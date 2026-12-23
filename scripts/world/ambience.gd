@@ -24,6 +24,8 @@ var _mist := ColorRect.new()
 var _motes := Node2D.new()
 ## Each is [place, drift, phase]. Places wrap around the view.
 var _specks: Array[Array] = []
+## The mist starts out as this one's.
+var _biome := Biome.of(Biome.Kind.BARROW)
 
 
 func _ready() -> void:
@@ -53,6 +55,10 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	position = player.position
+	if level.biome != _biome:
+		_biome = level.biome
+		(_mist.material as ShaderMaterial).set_shader_parameter(&"tint", _biome.mist)
+		(_mist.material as ShaderMaterial).set_shader_parameter(&"strength", _biome.mist_strength)
 	var seen := (get_viewport().get_canvas_transform().affine_inverse() * get_viewport_rect()).grow(MIST_MARGIN)
 	_mist.global_position = seen.position
 	_mist.size = seen.size
@@ -75,10 +81,10 @@ func _choose_torches() -> void:
 
 func _draw_motes() -> void:
 	for speck: Array in _specks:
-		var place: Vector2 = speck[0] + (speck[1] as Vector2) * _time - position
+		var place: Vector2 = speck[0] + (speck[1] as Vector2) * _biome.mote_drift * _time - position
 		var at := place.posmodv(DUST_BOX) - DUST_BOX / 2.0
 		# Brightest near the player's light.
 		var near := clampf(1.0 - (at / Vector2(560, 360)).length(), 0.0, 1.0)
 		var alpha := near * (0.35 + 0.25 * sin(_time * 1.3 + float(speck[2])))
 		if alpha > 0.01:
-			_motes.draw_rect(Rect2(at, Vector2(2, 2)), Color(1.0, 0.96, 0.85, alpha))
+			_motes.draw_rect(Rect2(at, Vector2(2, 2)), Color(_biome.mote, alpha))

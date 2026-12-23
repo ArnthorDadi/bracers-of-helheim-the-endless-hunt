@@ -5,7 +5,8 @@ extends RefCounted
 enum Danger { SWARM, GRAVES, TOUGH, HASTE, WRATH }
 enum Prize { FORTUNE, HOARD, RUNES, SMITH }
 
-const TITLES: Array[String] = ["Quiet barrow", "Restless barrow", "Cursed barrow"]
+## By the number of dangers. The biome gives the rest of the name.
+const MOODS: Array[String] = ["Quiet", "Restless", "Cursed"]
 const COLORS: Array[Color] = [Color(0.55, 0.85, 1.0), Color(1.0, 0.8, 0.4), Color(1.0, 0.45, 0.35)]
 const DANGERS: Array[String] = [
 	"Packs are 40% larger",
@@ -28,13 +29,17 @@ const EXTRA_ORBS := 5
 
 var dangers: Array[Danger] = []
 var prizes: Array[Prize] = []
+var biome := Biome.Kind.BARROW
 
 
 ## One plain map, one with a danger, and one with two. Each danger brings a prize.
 static func three(rng: RandomNumberGenerator) -> Array[MapOffer]:
 	var offers: Array[MapOffer] = []
+	# Never three of the same kind of place.
+	var first := rng.randi() % Biome.Kind.size()
 	for count: int in 3:
 		var offer := MapOffer.new()
+		offer.biome = (first + count) % Biome.Kind.size() as Biome.Kind
 		while offer.dangers.size() < count:
 			var danger := rng.randi() % Danger.size() as Danger
 			if not offer.dangers.has(danger):
@@ -48,7 +53,7 @@ static func three(rng: RandomNumberGenerator) -> Array[MapOffer]:
 
 
 func title() -> String:
-	return TITLES[dangers.size()]
+	return "%s %s" % [MOODS[dangers.size()], Biome.of(biome).noun]
 
 
 func color() -> Color:
