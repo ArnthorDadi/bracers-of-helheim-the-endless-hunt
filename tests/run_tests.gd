@@ -751,17 +751,18 @@ func _test_draugr_poses() -> void:
 	_check("her staff and antlers fit in the frame", _is_cut_off(seer), false)
 	seer._bar.free()
 	seer.free()
-	var wolf: Wolf = load("res://scenes/wolf.tscn").instantiate()
-	var wolf_sheet := (wolf.get_node("Body/Legs") as Sprite2D).texture.get_image()
-	var width := wolf_sheet.get_width() / Wolf.Frame.size()
-	var clipped := false
-	for x: int in wolf_sheet.get_width():
-		for y: int in wolf_sheet.get_height():
-			if (x % width == 0 or x % width == width - 1 or y == 0) and wolf_sheet.get_pixel(x, y).a > 0.0:
-				clipped = true
-	_check("a wolf fits in its frame", clipped, false)
-	wolf._bar.free()
-	wolf.free()
+	for scene: String in ["wolf", "garm"]:
+		var wolf: Draugr = load("res://scenes/%s.tscn" % scene).instantiate()
+		var wolf_sheet := (wolf.get_node("Body/Legs") as Sprite2D).texture.get_image()
+		var width := wolf_sheet.get_width() / Wolf.Frame.size()
+		var clipped := false
+		for x: int in wolf_sheet.get_width():
+			for y: int in wolf_sheet.get_height():
+				if (x % width == 0 or x % width == width - 1 or y == 0) and wolf_sheet.get_pixel(x, y).a > 0.0:
+					clipped = true
+		_check("a %s fits in its frame" % scene, clipped, false)
+		wolf._bar.free()
+		wolf.free()
 	# Only gets a parent in a level.
 	jarl._bar.free()
 	jarl.free()

@@ -10,6 +10,7 @@ var short_name := ""
 var subtitle := ""
 ## Draugr called each time.
 var summoned := 8
+var call_text := ""
 var _summons_left := 2
 ## Looks only: the body swells while roaring.
 var _roar_left := 0.0
@@ -86,12 +87,16 @@ func _call_the_dead() -> void:
 	_summons_left -= 1
 	_roar()
 	level.player.camera.shake(5.0)
-	level.message.emit("%s calls the dead!" % short_name, Color(1.0, 0.45, 0.35))
+	level.message.emit(call_text if call_text != "" else "%s calls the dead!" % short_name, Color(1.0, 0.45, 0.35))
 	for i: int in summoned:
 		var at := ground + Vector2.from_angle(TAU * i / summoned) * 150.0
 		if level.map.has_line(ground, at):
 			level.add_effect(Burst.create(at, 40.0, Color(0.4, 1.0, 0.6)))
-			level.raise_draugr(at)
+			_raise(at)
+
+
+func _raise(at: Vector2) -> void:
+	level.raise_draugr(at)
 
 
 func _leave_body(fling: Vector2) -> void:

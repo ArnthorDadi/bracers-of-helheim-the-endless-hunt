@@ -68,6 +68,7 @@ func _run() -> void:
 		await _check_seer()
 		await _check_wolves()
 		await _check_chanter()
+		await _check_garm()
 		await _check_dodge()
 		await _check_torches()
 	if _part == "home":
@@ -224,6 +225,9 @@ func _steer() -> void:
 	var level := _main.level
 	var player := _main.player
 	var enemy := level.nearest_enemy(player.ground, 420.0)
+	# A boss who has charged to the far side of his arena is still the fight.
+	if enemy == null and level.boss != null and level.awake.has(level.boss) and level.boss.ground.distance_to(player.ground) < 900.0:
+		enemy = level.boss
 	if enemy != null:
 		_fight_from(enemy, false)
 		return
@@ -2481,6 +2485,73 @@ func _check_marks() -> void:
 		before = now
 	_expect("an attack, a burn and a shock are drawn: %d changes" % changes, changes >= 5 and drawn[0] >= changes)
 	_expect("and not every frame: %d of 240" % drawn[0], drawn[0] < 40)
+	await _close()
+
+
+## The third boss: his charges and his snap can be walked out of, and he calls wolves.
+func _check_garm() -> void:
+	await _open()
+	var level := _main.level
+	var player := _main.player
+	_main.start_map(3, 11)
+	await process_frame
+	_expect("Garm rules the third map", level.boss is Garm)
+	var garm := level.boss as Garm
+	for enemy: Draugr in level.enemies.duplicate():
+		if enemy != garm:
+			level.enemies.erase(enemy)
+			enemy.queue_free()
+	var home := level.map.boss_at()
+	var shown := func(kind: Variant) -> Array:
+		return level.actors.get_children().filter(func(node: Node) -> bool: return is_instance_of(node, kind) and not node.is_queued_for_deletion())
+	level.wake(garm)
+	for attack: Garm.Attack in [Garm.Attack.CHARGE, Garm.Attack.SNAP]:
+		var what: String = Garm.Attack.keys()[attack].to_lower()
+		for step_aside: bool in [false, true]:
+			var from := home + (Vector2(120, 0) if attack == Garm.Attack.SNAP else Vector2(0, 250))
+			garm.ground = home
+			player.place(from)
+			player.health = player.max_health()
+			garm._charges_left = 2
+			garm._begin_attack(attack)
+			var charges := 1
+			var was_charging := false
+			for i: int in 200:
+				if step_aside:
+					player.ground = from + Vector2(minf(110.0, Player.SPEED * STEP * i), 0)
+				await process_frame
+				if garm._state == Draugr.State.WINDUP and not garm._charging and was_charging:
+					charges += 1
+					from = player.ground
+				was_charging = garm._charging
+				if garm._state != Draugr.State.WINDUP:
+					break
+			_expect("his %s %s" % [what, "misses who steps aside" if step_aside else "hurts who stands still"], (player.health >= player.max_health()) == step_aside)
+			if attack == Garm.Attack.CHARGE and not step_aside:
+				_expect("he charges again, then is winded: %d" % charges, charges == 2 and garm._state == Draugr.State.RECOVER and garm._timer > 1.0)
+	_expect("no warning is left", shown.call(Lane).is_empty() and shown.call(Telegraph).is_empty())
+	# One of these ways leads through the gate, and the strip is long enough to leave by it.
+	var stayed := true
+	for turn: int in 16:
+		garm.ground = home
+		player.place(home + Vector2.from_angle(TAU * turn / 16.0) * 200.0)
+		garm._begin_attack(Garm.Attack.CHARGE)
+		stayed = stayed and level.map.in_arena(DungeonMap.to_cell(garm._to))
+		garm._state = Draugr.State.CHASE
+	_expect("no charge carries him out of his arena", stayed)
+	garm.ground = home
+	player.place(home + Vector2(0, 250))
+	garm.health = garm.max_health * 0.6
+	garm._state = Draugr.State.CHASE
+	for i: int in 5:
+		await process_frame
+	var wolves := level.enemies.filter(func(enemy: Draugr) -> bool: return enemy is Wolf).size()
+	_expect("he calls wolves, not draugr: %d" % wolves, wolves >= 2 and level.enemies.size() == wolves + 1)
+	garm._begin_attack(Garm.Attack.CHARGE)
+	await process_frame
+	garm.take_hit({&"physical": 1e9}, Vector2.RIGHT)
+	await process_frame
+	_expect("his charge dies with him", shown.call(Lane).size() <= Wolf.MOST_POUNCING and level.boss == null)
 	await _close()
 
 

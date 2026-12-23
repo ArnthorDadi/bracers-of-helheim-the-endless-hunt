@@ -15,7 +15,7 @@ const BLOATED: PackedScene = preload("res://scenes/bloated.tscn")
 const CHANTER: PackedScene = preload("res://scenes/chanter.tscn")
 const WOLF: PackedScene = preload("res://scenes/wolf.tscn")
 ## They take turns, map by map.
-const BOSSES: Array[PackedScene] = [preload("res://scenes/jarl.tscn"), preload("res://scenes/seer.tscn")]
+const BOSSES: Array[PackedScene] = [preload("res://scenes/jarl.tscn"), preload("res://scenes/seer.tscn"), preload("res://scenes/garm.tscn")]
 const WAKE_RANGE := 520.0
 const WAKE_CHECK := 0.2
 ## In cells. Further away, a pack loses his trail.
