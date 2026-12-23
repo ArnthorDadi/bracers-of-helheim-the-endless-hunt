@@ -6,6 +6,10 @@ const GOLD_SAVE_TIME := 3.0
 
 ## Set before the scene enters the tree. Empty turns saving off, as scripted playtests need.
 var save_path := "user://save.json"
+## Set before the scene enters the tree to spar against that kind of enemy instead of playing.
+var spar := ""
+## Not null while sparring. Then nothing is saved.
+var sparring: Sparring
 
 @onready var level: Level = $Level
 @onready var player: Player = $Level/Actors/Player
@@ -65,6 +69,8 @@ func _ready() -> void:
 	go_home(loaded["depth"])
 	if loaded["result"] == SaveFile.Result.BROKEN:
 		hud.show_message("Save could not be read. It was set aside and a new game started.", Color(1.0, 0.5, 0.4))
+	if spar != "":
+		start_sparring(spar)
 
 
 func _process(delta: float) -> void:
@@ -209,6 +215,9 @@ func _travel() -> void:
 	# The player may have left for the title in the same frame.
 	if is_queued_for_deletion():
 		return
+	if sparring != null:
+		sparring.again()
+		return
 	# A point below the player puts the words above him.
 	if level.is_home:
 		start_map(level.depth, randi(), _chosen)
@@ -221,6 +230,9 @@ func _travel() -> void:
 func _give_up() -> void:
 	pause_menu.visible = false
 	get_tree().paused = false
+	if sparring != null:
+		sparring.again()
+		return
 	go_home(_next_depth())
 
 
@@ -252,7 +264,20 @@ func leave() -> void:
 
 ## Death costs the map, never the loot.
 func restart() -> void:
+	if sparring != null:
+		sparring.again()
+		return
 	go_home(level.depth)
+
+
+## From here on nothing is saved: the gear he came with is what the file keeps.
+func start_sparring(kind: String) -> void:
+	_save()
+	sparring = Sparring.new()
+	sparring.main = self
+	sparring.index = Sparring.find(kind)
+	add_child(sparring)
+	sparring.again()
 
 
 ## Esc closes whatever is open. With nothing open, it pauses.
@@ -282,5 +307,5 @@ func _next_depth() -> int:
 ## Runs on every inventory change and every new map, so quitting at any time is safe.
 func _save() -> void:
 	_gold_age = -1.0
-	if save_path != "" and not SaveFile.write(save_path, player.inventory, _next_depth()):
+	if sparring == null and save_path != "" and not SaveFile.write(save_path, player.inventory, _next_depth()):
 		hud.show_message("Could not save the game!", Color(1.0, 0.5, 0.4))

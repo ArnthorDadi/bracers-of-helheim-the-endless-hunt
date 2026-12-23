@@ -10,6 +10,9 @@ const ZOOM := 1.18
 ## Set before the scene enters the tree. Empty means no save, as scripted playtests need.
 var save_path := "user://save.json"
 
+## True once this run of the game has gone sparring, so that leaving it comes back to the menu.
+static var _sparred := false
+
 var _page: MenuList
 var _leaving := false
 var _art := TitleArt.new()
@@ -33,6 +36,17 @@ func _ready() -> void:
 	add_child(_curtain)
 	create_tween().tween_property(_curtain, "modulate:a", 0.0, 0.9)
 	show_menu()
+	if _spar_request() != "":
+		play()
+
+
+## The kind asked for with `-- spar [kind]` on the command line. Empty when none was, or it is done.
+func _spar_request() -> String:
+	var args := OS.get_cmdline_user_args()
+	var at := args.find("spar")
+	if at < 0 or _sparred:
+		return ""
+	return args[at + 1] if at + 1 < args.size() else "draugr"
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -81,6 +95,8 @@ func play() -> void:
 	tween.tween_callback(func() -> void:
 		var main: Main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 		main.save_path = save_path
+		main.spar = _spar_request()
+		_sparred = _sparred or main.spar != ""
 		get_tree().root.add_child(main)
 		get_tree().current_scene = main
 		queue_free())
