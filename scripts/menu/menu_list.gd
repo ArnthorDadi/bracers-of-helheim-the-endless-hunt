@@ -18,6 +18,10 @@ const PRESS_GLOW := 0.6
 var row_height := 46.0
 ## Of the rows added from now on.
 var font_size := 26
+## True to draw the rows added from now on in the title's hand-cut letters.
+var carved := false
+## For each button with colours of its own: [idle, lit].
+var _tints: Dictionary[Button, Array] = {}
 ## True while focus moves by itself, which should make no sound.
 var _quiet := false
 var _age := 0.0
@@ -73,6 +77,17 @@ func add_heading(text: String, font_size: int = 30) -> Label:
 	add_child(label)
 	label.modulate.a = 0.0
 	return label
+
+
+## Gives a row colours of its own, as for one that destroys something.
+func tint(button: Button, idle: Color, lit: Color) -> void:
+	_tints[button] = [idle, lit]
+	if not carved:
+		for state: String in ["font_color", "font_pressed_color"]:
+			button.add_theme_color_override(state, idle)
+		for state: String in ["font_hover_color", "font_focus_color", "font_hover_pressed_color"]:
+			button.add_theme_color_override(state, lit)
+	button.queue_redraw()
 
 
 ## Small words under the row before it, set in as far as that row's text.
@@ -186,3 +201,14 @@ func _style(button: Button) -> void:
 	button.focus_entered.connect(_tick)
 	_steps[button] = 0.0
 	_flashes[button] = 0.0
+	if carved:
+		# The words stay, unseen, for the size of the row and for anyone reading the tree.
+		for state: String in ["font_color", "font_pressed_color", "font_hover_color", "font_focus_color", "font_hover_pressed_color", "font_outline_color"]:
+			button.add_theme_color_override(state, Color.TRANSPARENT)
+		var height := font_size * 0.8
+		button.draw.connect(func() -> void:
+			var tint: Array = _tints.get(button, [IDLE, LIT])
+			var at := Vector2(button.get_theme_stylebox(&"normal").content_margin_left + 2.0, (button.size.y - height) / 2.0)
+			RuneTitle.carve(button, button.text.to_upper(), at, height, height * 0.16, tint[1] if button.has_focus() else tint[0]))
+		button.focus_exited.connect(button.queue_redraw)
+		button.custom_minimum_size.x = maxf(button.custom_minimum_size.x, RuneTitle.width_of(button.text.to_upper(), height) + MARGIN + STEP + 24.0)
