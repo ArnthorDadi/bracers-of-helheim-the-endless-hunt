@@ -3,6 +3,8 @@ extends Node2D
 
 signal died
 signal skills_changed
+## Share of full health lost in one hit.
+signal hurt(share: float)
 
 const SPEED := 235.0
 const RADIUS := 16.0
@@ -107,6 +109,7 @@ func take_damage(amount: float, heavy := false) -> void:
 		return
 	_grace_left = HIT_GRACE
 	health = maxf(0.0, health - amount)
+	hurt.emit(amount / max_health())
 	camera.shake(5.0)
 	_body.modulate = Color(3.0, 0.6, 0.6)
 	create_tween().tween_property(_body, "modulate", Color.WHITE, 0.2)

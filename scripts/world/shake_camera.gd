@@ -10,4 +10,4 @@ func shake(strength: float) -> void:
 
 func _process(delta: float) -> void:
 	_strength *= exp(-12.0 * delta)
-	offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _strength * Settings.screen_shake
+	offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _strength * Settings.screen_effects

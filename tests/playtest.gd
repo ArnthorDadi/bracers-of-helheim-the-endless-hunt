@@ -47,6 +47,7 @@ func _run() -> void:
 		await _check_hit_reactions()
 		await _check_skill_looks()
 		await _check_loot_reveal()
+		await _check_danger()
 	if _part == "save":
 		await _check_save()
 	if _part == "title":
@@ -457,6 +458,73 @@ func _check_loot_reveal() -> void:
 	Drop._streak_ends = 0
 	var first := Drop._streak_pitch()
 	_expect("quick pickups climb in pitch", first == 1.0 and Drop._streak_pitch() > first)
+	await _close()
+
+
+## Hits and low health redden the edges, the heart beats, and both end with the danger.
+func _check_danger() -> void:
+	await _open()
+	_main.start_map(1, 11)
+	for enemy: Draugr in _main.level.enemies.duplicate():
+		enemy.ground = Vector2(-9999, -9999)
+	var player := _main.player
+	var view: DangerView = _main.get_node("Interface/DangerView")
+	var red := func() -> float: return (view.material as ShaderMaterial).get_shader_parameter(&"strength")
+	var beats := func() -> int: return int(Sound.play_counts.get(&"heartbeat", 0))
+	var wait := func(frames: int) -> void:
+		for i: int in frames:
+			await process_frame
+	await wait.call(3)
+	_expect("no red at full health", red.call() == 0.0)
+	player.take_damage(player.max_health() * 0.2)
+	await wait.call(3)
+	var trail := _main.hud._health
+	_expect("a hit reddens the edges", red.call() > 0.4)
+	_expect("lost health lingers on the bar", trail._trail > trail._share + 0.15)
+	var before: int = beats.call()
+	await wait.call(90)
+	_expect("both fade again", red.call() == 0.0 and is_equal_approx(trail._trail, trail._share) and beats.call() == before)
+	player.health = player.max_health() * 0.05
+	await wait.call(180)
+	var heard: int = beats.call() - before
+	_expect("the heart beats at low health, never fast enough to flicker: %d in 3 s" % heard, heard >= 4 and heard <= 6)
+	paused = true
+	before = beats.call()
+	await wait.call(90)
+	_expect("the heart rests while paused", beats.call() == before)
+	paused = false
+	for share: float in [1.0, 0.3]:
+		await wait.call(60)
+		var low_point: float = red.call()
+		var high_point := low_point
+		var flashes := 0
+		for i: int in 240:
+			player.health = player.max_health() * share
+			player.take_damage(player.max_health() * 0.08)
+			await process_frame
+			var now: float = red.call()
+			if now > low_point + 0.05 and high_point >= 0.0:
+				flashes += 1
+				high_point = -1.0
+				low_point = now
+			elif high_point < 0.0 and now < low_point:
+				high_point = now
+			low_point = maxf(low_point, now) if high_point < 0.0 else minf(low_point, now)
+		_expect("a crowd at %d%% health never flashes more than 3 times a second: %d in 4 s" % [share * 100.0, flashes], flashes > 0 and flashes <= 12)
+	Settings.screen_effects = 0.0
+	await wait.call(2)
+	_expect("screen effects can be turned off", red.call() == 0.0)
+	Settings.screen_effects = 1.0
+	player.heal(1000.0)
+	await wait.call(60)
+	_expect("healing ends the danger", red.call() == 0.0)
+	var bar := TrailBar.new()
+	bar.update(100.0, 100.0, 0.016)
+	bar.update(100.0, 135.0, 0.016)
+	_expect("a bigger maximum is not a hit", bar._trail == bar._share and bar._shake_left == 0.0)
+	for i: int in 180:
+		bar.update(100.0 - i * 0.1, 135.0, 0.016)
+	_expect("the pale part drains during burn", bar._trail - bar._share < 0.06)
 	await _close()
 
 
