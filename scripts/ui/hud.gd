@@ -14,6 +14,8 @@ const DODGE_FILLING := Color(0.09, 0.25, 0.31)
 
 ## Each is [text, color, seconds left].
 var _messages: Array[Array] = []
+## A line that stays at the top of the screen, as while sparring. Empty for none.
+var banner := ""
 ## Each is [title, text]. The first is on screen; the rest wait their turn.
 var _tips: Array[Array] = []
 var _tip_left := 0.0
@@ -101,6 +103,9 @@ func _draw() -> void:
 		_text(message[0], Vector2(24, size.y - 128 - i * 24), 17, Color(message[1], minf(1.0, message[2])))
 	if not _tips.is_empty() and not player.is_dead():
 		_draw_tip()
+	if banner != "":
+		# Under the gold, clear of the boss bar.
+		_text(banner, Vector2(24, 114), 15, TIP_COLOR)
 	if not player.is_dead():
 		# Under the minimap.
 		_streak.draw(self, Vector2(size.x - 24, 250))

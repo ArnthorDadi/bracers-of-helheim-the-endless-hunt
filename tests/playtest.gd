@@ -73,6 +73,7 @@ func _run() -> void:
 		await _check_tips()
 		await _check_elite_deaths()
 		await _check_hexer()
+		await _check_sparring()
 		await _check_dodge()
 		await _check_torches()
 	if _part == "home":
@@ -2489,6 +2490,48 @@ func _check_marks() -> void:
 		before = now
 	_expect("an attack, a burn and a shock are drawn: %d changes" % changes, changes >= 5 and drawn[0] >= changes)
 	_expect("and not every frame: %d of 240" % drawn[0], drawn[0] < 40)
+	await _close()
+
+
+## Sparring sets one kind of enemy up again and again, and saves nothing.
+func _check_sparring() -> void:
+	await _open()
+	var level := _main.level
+	var path := "user://spar_%d.json" % OS.get_process_id()
+	_main.save_path = path
+	_main._save()
+	var saved := FileAccess.get_file_as_string(path)
+	_expect("a game was saved before sparring", saved != "")
+	_main.start_sparring("hex")
+	var spar := _main.sparring
+	await process_frame
+	_expect("sparring starts at the kind asked for: %s on map %d" % [spar.title(), level.depth], spar.title() == "Hexers" and level.depth == 7 and not level.is_home
+		and level.boss == null and level.enemies.filter(func(enemy: Draugr) -> bool: return enemy is Hexer).size() == 2 and level.enemies.size() == 8)
+	for enemy: Draugr in level.enemies.duplicate():
+		enemy.take_hit({&"physical": 1e9}, Vector2.RIGHT)
+	_main.player.inventory.gold += 5
+	_main.player.inventory.changed.emit()
+	var rounds := spar.rounds
+	for i: int in int(Sparring.AGAIN * 60.0) + 10:
+		await process_frame
+	_expect("they come back after the last one falls", spar.rounds == rounds + 1 and level.enemies.size() == 8)
+	var seen := {}
+	for i: int in Sparring.KINDS.size():
+		spar.step(1)
+		await process_frame
+		seen[spar.title()] = true
+		var fits := level.enemies.size() == 1 and level.enemies[0] == level.boss if spar.is_boss() else level.boss == null and level.enemies.size() >= 6
+		if not fits or (level.enemies.any(func(enemy: Draugr) -> bool: return enemy.elite_name != "") != spar.title().ends_with("elite")):
+			_expect("%s is set up" % spar.title(), false)
+	_expect("every kind can be stepped to, and round again", seen.size() == Sparring.KINDS.size() and spar.title() == "Hexers")
+	spar.step(-1)
+	_expect("and back", spar.title() == "Shield-bearers" and level.depth == 6 and _main.hud.banner.contains("Shield-bearers"))
+	_main.restart()
+	_expect("after a fall he spars again, not home", not level.is_home and spar.title() == "Shield-bearers")
+	_expect("nothing was saved meanwhile", FileAccess.get_file_as_string(path) == saved)
+	_expect("an unknown kind starts at the first", Sparring.find("nothing") == 0 and Sparring.find("") == 0 and Sparring.find("GARM") == Sparring.KINDS.size() - 1)
+	_main.save_path = ""
+	DirAccess.remove_absolute(path)
 	await _close()
 
 
