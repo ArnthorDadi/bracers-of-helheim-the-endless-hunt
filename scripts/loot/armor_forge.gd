@@ -22,7 +22,7 @@ const AFFIXES: Array[Array] = [
 		[&"move_speed", StatMod.Kind.INCREASED, &"", 0.06, 0.15, 10],
 		[&"dodge_recharge", StatMod.Kind.INCREASED, &"", 0.15, 0.4, 8],
 		[&"dodge_length", StatMod.Kind.INCREASED, &"", 0.15, 0.35, 6],
-		[&"fire_trail", StatMod.Kind.FLAT, &"", 0.2, 0.4, 5],
+		[&"fire_trail", StatMod.Kind.FLAT, &"", 0.8, 1.6, 5],
 		[&"dodges", StatMod.Kind.FLAT, &"", 1.0, 1.0, 3],
 	],
 ]
@@ -32,7 +32,7 @@ const PLAIN: Array[String] = ["Runed Helm", "Runed Mail", "Runed Boots"]
 const MYTHICS: Array[Array] = [
 	["Huginn's Eye", [[&"warn", StatMod.Kind.FLAT, 1.0], [&"sight", StatMod.Kind.INCREASED, 1.0], [&"drop_chance", StatMod.Kind.INCREASED, 0.5]]],
 	["Fafnir's Hide", [[&"damage_taken", StatMod.Kind.INCREASED, -0.25], [&"max_health", StatMod.Kind.FLAT, 60.0], [&"move_speed", StatMod.Kind.INCREASED, -0.1]]],
-	["Sleipnir's Shoes", [[&"dodges", StatMod.Kind.FLAT, 2.0], [&"fire_trail", StatMod.Kind.FLAT, 0.6]]],
+	["Sleipnir's Shoes", [[&"dodges", StatMod.Kind.FLAT, 2.0], [&"fire_trail", StatMod.Kind.FLAT, 2.5]]],
 ]
 
 

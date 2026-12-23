@@ -8,6 +8,13 @@ uniform vec4 metal : source_color = vec4(0.0);
 
 const int FRAME = 32;
 
+// The tint of the whole body, such as the red flash of a hit.
+varying vec4 tint;
+
+void vertex() {
+	tint = COLOR;
+}
+
 void fragment() {
 	vec4 skin = texture(TEXTURE, UV);
 	ivec2 at = ivec2(floor(UV / TEXTURE_PIXEL_SIZE));
@@ -31,6 +38,6 @@ void fragment() {
 		shade = foot ? (rim ? 1.15 : 0.75) : 0.0;
 	}
 	if (metal.a > 0.0 && shade > 0.0 && skin.a > 0.2) {
-		COLOR.rgb = metal.rgb * shade;
+		COLOR.rgb = metal.rgb * shade * tint.rgb;
 	}
 }

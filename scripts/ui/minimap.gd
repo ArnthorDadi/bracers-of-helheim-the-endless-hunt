@@ -11,6 +11,8 @@ var _map: DungeonMap
 var _image: Image
 var _texture: ImageTexture
 var _cell := Vector2i(-1, -1)
+## In cells. A helmet can add to it.
+var _sight := SIGHT
 
 
 func _process(_delta: float) -> void:
@@ -23,8 +25,10 @@ func _process(_delta: float) -> void:
 		_image = Image.create(DungeonMap.SIZE, DungeonMap.SIZE, false, Image.FORMAT_RGBA8)
 		_texture = ImageTexture.create_from_image(_image)
 	var cell := DungeonMap.to_cell(level.player.ground)
-	if cell != _cell:
+	var sight := roundi(level.player.inventory.stat(&"sight", SIGHT))
+	if cell != _cell or sight != _sight:
 		_cell = cell
+		_sight = sight
 		_reveal()
 	queue_redraw()
 
@@ -69,11 +73,10 @@ func _mark(center: Vector2, ground: Vector2, color: Color, radius: float = 3.0) 
 
 
 func _reveal() -> void:
-	var sight := roundi(level.player.inventory.stat(&"sight", SIGHT))
-	for dx: int in range(-sight, sight + 1):
-		for dy: int in range(-sight, sight + 1):
+	for dx: int in range(-_sight, _sight + 1):
+		for dy: int in range(-_sight, _sight + 1):
 			var cell := _cell + Vector2i(dx, dy)
-			if dx * dx + dy * dy <= sight * sight and _map.is_floor(cell):
+			if dx * dx + dy * dy <= _sight * _sight and _map.is_floor(cell):
 				var boss_floor := _map.in_arena(cell)
 				_image.set_pixelv(cell, Color(0.65, 0.32, 0.3, 0.85) if boss_floor else Color(0.45, 0.55, 0.68, 0.85))
 	_texture.update(_image)

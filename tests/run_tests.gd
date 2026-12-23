@@ -235,6 +235,12 @@ func _test_loot() -> void:
 		early.append_array(Loot.roll(Loot.Source.DRAUGR, 1, 0.0, [&"mjolnir"], rng))
 	var hammer := RuneLibrary.find(&"mjolnir")
 	_check("early kills give a support for the hammer", early.any(func(loot: Loot) -> bool: return loot.rune != null and loot.rune.supports(hammer)), true)
+	var kinds := {}
+	for i: int in 400:
+		for loot: Loot in Loot.roll(Loot.Source.ELITE, 1, 0.0, [], rng):
+			kinds[loot.kind] = kinds.get(loot.kind, 0) + 1
+	_check("armor and bracers both drop often", kinds.get(Loot.Kind.ARMOR, 0) > 60 and kinds.get(Loot.Kind.BRACER, 0) > 60, true)
+	_check("the boss drops armor", Loot.roll(Loot.Source.BOSS, 1, 0.0, [], rng).any(func(loot: Loot) -> bool: return loot.armor != null), true)
 	var plain := _count_top_rolls(0.0)
 	_check("better loot bonus helps", _count_top_rolls(2.0) > plain, true)
 

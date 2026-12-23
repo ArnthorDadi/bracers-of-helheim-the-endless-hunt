@@ -175,7 +175,7 @@ static func _is_item(data: Variant) -> bool:
 
 
 static func _is_armor(data: Variant) -> bool:
-	return data == null or (data is Dictionary and _in_range(data.get("slot"), 0, Armor.Slot.size() - 1) and data.get("title") is String \
+	return data == null or (data is Dictionary and not data.has("orb") and _in_range(data.get("slot"), 0, Armor.Slot.size() - 1) and data.get("title") is String \
 		and _in_range(data.get("rarity"), 0, Gear.Rarity.size() - 1) and _is_list(data.get("mods"), -1, _is_mod))
 
 

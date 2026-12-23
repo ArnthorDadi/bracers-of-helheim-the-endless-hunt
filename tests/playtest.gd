@@ -1420,7 +1420,11 @@ func _check_save() -> void:
 	_expect("saved skills work", _main.player.skills.size() == 2 and _main.player.health == _main.player.max_health())
 	await _close()
 
-	for text: String in ["{ half a fi", "[]", "{\"version\": 1, \"depth\": 3}",
+	var odd: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	odd["armor"][0] = {"orb": 0, "slot": 0, "title": "Odd", "rarity": 1, "mods": []}
+	var short: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	short["armor"] = [null]
+	for text: String in [JSON.stringify(odd), JSON.stringify(short), "{ half a fi", "[]", "{\"version\": 1, \"depth\": 3}",
 			FileAccess.get_file_as_string(path).replace("\"socket_count\": ", "\"socket_count\": 9")]:
 		var file := FileAccess.open(path, FileAccess.WRITE)
 		file.store_string(text)
@@ -1649,8 +1653,37 @@ func _check_armor_effects() -> void:
 	for i: int in 60:
 		await process_frame
 	_expect("wounds close by themselves: %.1f" % player.health, absf(player.health - 56.0) < 0.3)
+	var pulled := func() -> bool:
+		var far := player.ground + Vector2(180, 0)
+		var drop := Drop.create(level, Loot.of(Loot.Kind.THREAD), far, far)
+		level.actors.add_child(drop)
+		for i: int in 60:
+			await process_frame
+		var moved := not is_instance_valid(drop) or drop.ground.distance_to(far) > 5.0
+		if is_instance_valid(drop):
+			drop.free()
+		return moved
+	var near_only: bool = await pulled.call()
 	wear.call(Armor.Slot.HELMET, &"pickup", 1.0)
-	_expect("loot comes from further away", is_equal_approx(player.pickup_range, 240.0))
+	_expect("loot comes from further away", not near_only and await pulled.call())
+	var minimap: Minimap = _main.find_children("*", "Minimap", true, false)[0]
+	var seen := func() -> int:
+		var cells := 0
+		for x: int in DungeonMap.SIZE:
+			for y: int in DungeonMap.SIZE:
+				cells += int(minimap._image.get_pixel(x, y).a > 0.0)
+		return cells
+	var seen_before: int = seen.call()
+	wear.call(Armor.Slot.HELMET, &"sight", 1.0)
+	await process_frame
+	await process_frame
+	_expect("the map opens up at once: %d to %d" % [seen_before, seen.call()], seen.call() > seen_before)
+	wear.call(Armor.Slot.CHEST, &"blood", 1.0)
+	player.health = 10.0
+	level.actors.add_child(Drop.create(level, Loot.of(Loot.Kind.BLOOD), player.ground, player.ground))
+	for i: int in 60:
+		await process_frame
+	_expect("blood heals twice as much: %d" % player.health, is_equal_approx(player.health, 10.0 + 2.0 * Loot.HEAL))
 
 	var dodge := func() -> float:
 		var from := player.ground
@@ -1674,19 +1707,24 @@ func _check_armor_effects() -> void:
 	_expect("and bring it back sooner", player.dodges > 0.9)
 	wear.call(Armor.Slot.BOOTS, &"fire_trail", 0.5, StatMod.Kind.FLAT)
 	var start := player.ground
-	await dodge.call()
 	level.raise_draugr(start)
 	var burning: Draugr = level.awake.back()
 	burning.max_health = 1000.0
 	burning.health = 1000.0
 	burning.set_process(false)
+	await dodge.call()
 	await _screenshot("armor_fire")
-	for i: int in 60:
+	for i: int in 125:
 		await process_frame
-	_expect("fire on the ground burns: %d" % (1000.0 - burning.health), burning.health <= 1000.0 - player.skills[0].hit_damage())
-	for i: int in 120:
-		await process_frame
+	var share := (1000.0 - burning.health) / player.skills[0].hit_damage()
+	_expect("fire on the ground burns for what it says: %.2f of 0.50" % share, absf(share - 0.5) < 0.02)
 	_expect("and goes out", not level.actors.get_children().any(func(node: Node) -> bool: return node is FireTrail))
+
+	await dodge.call()
+	_main.start_map(1, 12)
+	for i: int in 30:
+		await process_frame
+	_expect("a new map puts the fire out", not level.actors.get_children().any(func(node: Node) -> bool: return node is FireTrail))
 
 	# The body shows what he wears.
 	wear.call(Armor.Slot.CHEST, &"max_health", 30.0, StatMod.Kind.FLAT)

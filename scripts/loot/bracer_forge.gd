@@ -17,8 +17,8 @@ const AFFIXES: Array[Array] = [
 	[&"projectiles", StatMod.Kind.FLAT, &"", 1.0, 1.0, 1],
 ]
 const WHOLE_NUMBERS: Array[StringName] = [&"max_health", &"life_on_kill", &"chains", &"projectiles", &"dodges", &"warn"]
-## Bonuses that count things, so deeper maps don't scale them.
-const FIXED: Array[StringName] = [&"chains", &"projectiles", &"dodges", &"warn"]
+## Bonuses that count things, or grow with his skills already, so deeper maps don't scale them.
+const FIXED: Array[StringName] = [&"chains", &"projectiles", &"dodges", &"warn", &"fire_trail"]
 const FIRST: Array[String] = ["Grim", "Raven", "Blood", "Frost", "Doom", "Wolf", "Storm", "Grave"]
 const LAST: Array[String] = ["Grasp", "Clasp", "Oath", "Ward", "Bite", "Shackle", "Hold", "Vow"]
 

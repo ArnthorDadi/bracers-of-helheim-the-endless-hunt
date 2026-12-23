@@ -2,7 +2,7 @@ class_name FireTrail
 extends Node2D
 ## Fire on the ground where he dodged. It burns whoever stands in it.
 
-const LIFE := 2.2
+const LIFE := 2.0
 const TICK := 0.4
 const WIDTH := 34.0
 const COLOR := Color(1.0, 0.5, 0.15)
@@ -15,11 +15,11 @@ var _tick_left := 0.0
 var _age := 0.0
 
 
-## `damage` lands on each enemy in the fire, every TICK.
+## `damage` is what an enemy takes that stands in the fire until it goes out.
 static func create(level: Level, damage: float) -> FireTrail:
 	var trail := FireTrail.new()
 	trail._level = level
-	trail._damage = damage
+	trail._damage = damage * TICK / LIFE
 	trail.material = Iso.glow()
 	# On the floor, under everything that walks.
 	trail.z_index = -1
