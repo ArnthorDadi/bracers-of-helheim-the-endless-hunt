@@ -20,8 +20,8 @@ const DODGE_RECHARGE := 1.5
 const DODGE_WIDTH := 46.0
 const DODGE_SHOVE := 520.0
 const GHOST_GAP := 0.03
-## Longest step at once, so a slow frame can't carry him through a wall.
-const LONGEST_STEP := 30.0
+## Longest step at once. Must be less than RADIUS, or he could land inside a wall and be thrown out anywhere.
+const LONGEST_STEP := 12.0
 ## How far the camera looks ahead, in seconds of running.
 const LOOK_AHEAD := 0.2
 const RADIUS := 16.0
@@ -46,6 +46,8 @@ var cooldowns: PackedFloat32Array = []
 var aim := Vector2.DOWN * 100.0
 ## Turned off by scripted playtests, which set `aim` themselves.
 var use_mouse := true
+## Dodges ready, where the fraction is how far the next one has recharged.
+var dodges := float(DODGES)
 ## Who landed the last hit, as in "slain by". Empty when unknown.
 var last_hit_by := ""
 
@@ -54,13 +56,12 @@ var _face_aim_left := 0.0
 ## On the ground, a second.
 var _velocity := Vector2.ZERO
 var _run_time := 0.0
-## Dodges ready, where the fraction is how far the next one has recharged.
-var dodges := float(DODGES)
 var _dodge_left := 0.0
 var _dodge_way := Vector2.RIGHT
 var _ghost_left := 0.0
 ## Each enemy is pushed aside once per dodge.
 var _shoved: Array[Draugr] = []
+var _unpaused_at := -1
 var _grace_left := 0.0
 var _step_left := 0.0
 var _last_move := Vector2.ZERO
@@ -78,6 +79,11 @@ func _ready() -> void:
 	_refresh()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_UNPAUSED:
+		_unpaused_at = Engine.get_process_frames()
+
+
 func _process(delta: float) -> void:
 	if is_dead() or _taken or level.map == null:
 		return
@@ -87,7 +93,8 @@ func _process(delta: float) -> void:
 		aim = Iso.to_ground(level.get_local_mouse_position())
 	var move := Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
 	dodges = minf(DODGES, dodges + delta / DODGE_RECHARGE)
-	if Input.is_action_just_pressed(&"dodge"):
+	# The key press that closed a menu is not a dodge.
+	if Input.is_action_just_pressed(&"dodge") and Engine.get_process_frames() != _unpaused_at:
 		_start_dodge(move)
 	if is_dodging():
 		_dodge(delta)
@@ -176,6 +183,7 @@ func arrive() -> void:
 func pull_in(at: Vector2, share: float) -> void:
 	_taken = true
 	_dodge_left = 0.0
+	camera.look_ahead(Vector2.ZERO, 0.0)
 	if _hurt_tint != null:
 		_hurt_tint.kill()
 	ground = at
@@ -214,6 +222,7 @@ func take_damage(amount: float, heavy := false, attacker := "") -> void:
 			level.hit_stop.strike(0.06)
 	else:
 		_body.fall()
+		camera.look_ahead(Vector2.ZERO, 0.0)
 		level.hit_stop.strike(0.12, 0.9)
 		died.emit()
 
@@ -221,7 +230,6 @@ func take_damage(amount: float, heavy := false, attacker := "") -> void:
 ## At full speed at once, but he slides a little before he stands still.
 func _run(move: Vector2, delta: float) -> void:
 	if move != Vector2.ZERO:
-		_run_time += delta
 		_velocity = move * inventory.stat(&"move_speed", SPEED) * (1.0 + SPRINT * sprint())
 	else:
 		if sprint() > 0.5:
@@ -231,7 +239,15 @@ func _run(move: Vector2, delta: float) -> void:
 		_velocity *= exp(-GRIP * delta)
 		if _velocity.length() < 8.0:
 			_velocity = Vector2.ZERO
+	var from := ground
 	_step(_velocity * delta)
+	if move == Vector2.ZERO:
+		return
+	# Nobody sprints against a wall.
+	if ground.distance_to(from) > _velocity.length() * delta * 0.5:
+		_run_time += delta
+	else:
+		_run_time = 0.0
 
 
 func _step(way: Vector2) -> void:

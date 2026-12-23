@@ -856,16 +856,41 @@ func _check_dodge() -> void:
 	await process_frame
 	await process_frame
 	_expect("an attack ends it", is_equal_approx(speed.call(), walking))
-	# Into a wall from close by, at a very low frame rate.
-	var stuck := 0
-	for i: int in 32:
-		player.place(from)
-		player._dodge_way = Vector2.from_angle(TAU * i / 32.0)
-		for step: int in 12:
-			player._dodge_left = Player.DODGE_TIME
-			player._dodge(0.12)
-		stuck += int(level.map.is_blocked(player.ground))
-	_expect("dodges never end in a wall", stuck == 0)
+	# Against walls all around, at a normal and at a very low frame rate.
+	var thrown := 0
+	var walls := 0
+	for time: float in [STEP, 0.1]:
+		for i: int in 32:
+			player.place(from)
+			player._dodge_way = Vector2.from_angle(TAU * i / 32.0)
+			for step: int in 150:
+				player._dodge_left = Player.DODGE_TIME
+				var before := player.ground
+				player._dodge(time)
+				var moved := player.ground - before
+				walls += int(moved.length() < 1.0)
+				# Slipping off a corner may push him back a pixel or two.
+				thrown += int(moved.length() > Player.DODGE_SPEED * time + 1.0 or moved.dot(player._dodge_way) < -3.0)
+				if moved.length() < 1.0:
+					break
+	_expect("dodges reach the walls: %d" % walls, walls > 20)
+	_expect("and are never thrown about by them: %d" % thrown, thrown == 0)
+	# Runs on against the last wall.
+	player._dodge_left = 0.0
+	player._run_time = 0.0
+	_walk(player._dodge_way)
+	for i: int in 70:
+		await process_frame
+	_expect("nobody sprints against a wall", player.sprint() < 0.1)
+	_walk(way)
+	player.place(from)
+	for i: int in 60:
+		await process_frame
+	_expect("the view looks ahead", player.camera._ahead.length() > 20.0)
+	player.take_damage(1e6)
+	for i: int in 200:
+		await process_frame
+	_expect("and comes back when he falls", player.camera._ahead.length() < 2.0)
 	await _close()
 
 

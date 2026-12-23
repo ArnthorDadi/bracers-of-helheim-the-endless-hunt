@@ -62,5 +62,5 @@ func _process(delta: float) -> void:
 	var slowly := 1.0 - exp(-AHEAD_EASE * delta)
 	_ahead = _ahead.lerp(_ahead_wanted, slowly)
 	_sprint = lerpf(_sprint, _sprint_wanted, slowly)
-	offset += (_lean + _ahead) * Settings.screen_effects
+	offset += (_lean + _ahead).limit_length(MAX_LEAN) * Settings.screen_effects
 	zoom = Vector2.ONE * (1.0 + (_zoomed - SPRINT_ZOOM * _sprint) * Settings.screen_effects)

@@ -101,7 +101,7 @@ func _draw_dodges() -> void:
 		var at := Vector2(318 + i * 34, size.y - 50)
 		for one: Array in [[1.0, Color(0, 0, 0, 0.7)], [filled, DODGE_READY if filled >= 1.0 else DODGE_FILLING]]:
 			var width: float = 26.0 * one[0]
-			if width > 0.0:
+			if width > 0.1:
 				draw_colored_polygon([at + Vector2(8, 0), at + Vector2(8 + width, 0), at + Vector2(width, 24), at + Vector2(0, 24)], one[1])
 
 

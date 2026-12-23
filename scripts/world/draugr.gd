@@ -8,9 +8,9 @@ const RADIUS := 16.0
 const REACH := 44.0
 ## Name, colour, size, health, speed and damage multipliers.
 const ELITES: Array[Array] = [
-	["Swift", Color(1.0, 0.95, 0.4), 1.25, 4.0, 1.4, 1.6],
-	["Hulking", Color(1.0, 0.5, 0.45), 1.7, 8.0, 0.85, 2.6],
-	["Ancient", Color(0.7, 0.6, 1.0), 1.4, 6.0, 1.1, 2.0],
+	["Swift", Color(1.0, 0.95, 0.4), 1.25, 4.8, 1.4, 1.9],
+	["Hulking", Color(1.0, 0.5, 0.45), 1.7, 9.7, 0.85, 3.2],
+	["Ancient", Color(0.7, 0.6, 1.0), 1.4, 7.3, 1.1, 2.4],
 ]
 const WINDUP := 0.35
 const RECOVER := 0.7
@@ -143,6 +143,7 @@ func call_over(distance: float) -> void:
 ## Climbs out of the ground first.
 func rise() -> void:
 	_rising = RISE_TIME
+	_body.scale.y = 0.0
 
 
 ## Pushed by the player. It does no damage.

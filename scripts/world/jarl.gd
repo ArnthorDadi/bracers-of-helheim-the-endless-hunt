@@ -15,6 +15,8 @@ const CROUCH := -0.22
 const TAKE_OFF := 0.07
 const PAUSE := 1.5
 const ROAR_TIME := 0.8
+## Draugr he calls each time.
+const SUMMONED := 8
 
 var _leaping := false
 var _leap_from: Vector2
@@ -151,8 +153,8 @@ func _summon() -> void:
 	_roar()
 	level.player.camera.shake(5.0)
 	level.message.emit("Hrodvar calls the dead!", Color(1.0, 0.45, 0.35))
-	for i: int in 5:
-		var at := ground + Vector2.from_angle(TAU * i / 5.0) * 150.0
+	for i: int in SUMMONED:
+		var at := ground + Vector2.from_angle(TAU * i / SUMMONED) * 150.0
 		if level.map.has_line(ground, at):
 			level.add_effect(Burst.create(at, 40.0, Color(0.4, 1.0, 0.6)))
 			level.raise_draugr(at)
