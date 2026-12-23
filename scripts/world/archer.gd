@@ -1,0 +1,110 @@
+class_name Archer
+extends Draugr
+## Keeps its distance and shoots. Made to be fair: it takes aim in plain view, shoots at where
+## the player is and not where he is going, never from outside the screen, and few shoot at once.
+
+## On the ground. Short enough to be on the screen in every direction.
+const SHOOT_RANGE := 370.0
+## It walks closer than SHOOT_RANGE, so it is not left behind by one step.
+const COMFORT := 310.0
+const TOO_CLOSE := 150.0
+const BACK_OFF := 0.65
+const AIM_TIME := 0.8
+## For this long before the shot the aim no longer follows him.
+const LOCK_TIME := 0.25
+const RELOAD := 2.4
+const FOLLOW_THROUGH := 0.3
+## Archers that may take aim at once, on the whole map.
+const MOST_AIMING := 3
+const HARDER := 1.6
+const FRAILER := 0.7
+const AIM_COLOR := Color(1.0, 0.35, 0.25)
+
+var _reload_left := 0.0
+var _aim := Vector2.RIGHT
+var _aim_line := Node2D.new()
+
+
+func setup(p_level: Level, at: Vector2) -> void:
+	super(p_level, at)
+	max_health *= FRAILER
+	health = max_health
+	damage *= HARDER
+	_reload_left = randf_range(0.2, RELOAD * 0.6)
+	_aim_line.z_index = -1
+	_aim_line.material = Iso.glow()
+	_aim_line.draw.connect(_draw_aim)
+	add_child(_aim_line)
+
+
+func spoken_name() -> String:
+	return "a Draugr Archer"
+
+
+func is_aiming() -> bool:
+	return _state == State.WINDUP
+
+
+func _process(delta: float) -> void:
+	super(delta)
+	_aim_line.queue_redraw()
+
+
+func _think(delta: float) -> void:
+	var target := level.player
+	_reload_left -= delta
+	match _state:
+		State.CHASE:
+			if target.is_dead():
+				return
+			var gap := target.ground.distance_to(ground)
+			_look(delta)
+			if not _sees_player or gap > COMFORT:
+				_walk_to_player(delta)
+			elif gap < TOO_CLOSE:
+				_walk_along(target.ground.direction_to(ground), delta * BACK_OFF)
+			if _reload_left <= 0.0 and _sees_player and gap <= SHOOT_RANGE and level.archers_aiming() < MOST_AIMING:
+				_state = State.WINDUP
+				_timer = AIM_TIME
+				level.sound(&"bow_draw", ground)
+		State.WINDUP:
+			_timer -= delta
+			if _timer > LOCK_TIME:
+				_aim = ground.direction_to(target.ground)
+			if target.is_dead():
+				_state = State.CHASE
+			elif _timer <= 0.0:
+				_state = State.RECOVER
+				_timer = FOLLOW_THROUGH
+				_reload_left = RELOAD * randf_range(0.85, 1.2)
+				level.sound(&"bow_shoot", ground)
+				level.add_effect(Arrow.create(level, ground + _aim * radius, _aim, damage, spoken_name()))
+		State.RECOVER:
+			_timer -= delta
+			if _timer <= 0.0:
+				_state = State.CHASE
+
+
+func _pose() -> Pose:
+	match _state:
+		State.WINDUP:
+			return Pose.COIL
+		State.RECOVER:
+			return Pose.CLAW
+	return Pose.STAND
+
+
+## Leans back as it draws the bow. It never lunges.
+func _thrust() -> float:
+	return -0.4 * (1.0 - _timer / AIM_TIME) if _state == State.WINDUP else 0.0
+
+
+## Where the arrow will go. It turns bright once the aim is set.
+func _draw_aim() -> void:
+	if _state != State.WINDUP or health <= 0.0:
+		return
+	var is_set := _timer <= LOCK_TIME
+	var drawn := 1.0 - _timer / AIM_TIME
+	var way := Iso.to_screen(_aim)
+	var color := Color(AIM_COLOR, 0.85 if is_set else 0.15 + 0.35 * drawn)
+	_aim_line.draw_line(way * radius, way * SHOOT_RANGE, color, 3.0 if is_set else 2.0)
