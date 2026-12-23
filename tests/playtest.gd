@@ -1398,7 +1398,21 @@ func _check_title() -> void:
 	_expect("Continue restores the game", _main != null and _main.level.depth == 3 and _orbs(Orb.Kind.EMBER) == 1)
 	_main.leave()
 	await process_frame
+	var scene := (root.find_children("*", "Title", true, false).back() as Title)._art
+	var chosen := func(text: String) -> void:
+		for button: Node in root.find_children("*", "Button", true, false):
+			if (button as Button).text == text and (button as Button).is_visible_in_tree():
+				(button as Button).grab_focus()
+		for i: int in 40:
+			await process_frame
+	await chosen.call("Quit")
+	_expect("about to quit, he turns his back", scene.mood() == TitleArt.Mood.LEAVE and scene._viking._from_behind)
+	await chosen.call("Continue")
+	_expect("a row that starts the hunt wakes the sparks and the shade", scene.mood() == TitleArt.Mood.READY and scene._wake == 1.0 and not scene._viking._from_behind and scene._embers.speed_scale > 2.0)
+	await chosen.call("Sparring")
+	_expect("the sparring row gets a swing, once", scene.mood() == TitleArt.Mood.SPAR and scene._wake == 0.0 and scene._viking._attack < 0.0)
 	await _choose("New game")
+	_expect("another page calms the picture", scene.mood() == TitleArt.Mood.CALM)
 	_expect("the warning says what would be lost, and starts on the safe row", _note_shown("Depth 3") and (root.gui_get_focus_owner() as Button).text == "Keep my save")
 	await _choose("Delete it")
 	_main = await _wait_for_main()

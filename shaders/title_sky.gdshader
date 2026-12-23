@@ -7,6 +7,8 @@ uniform vec2 size = vec2(427.0, 240.0);
 uniform vec2 drift = vec2(0.0);
 // Lightning behind the shade, 0 to 1.
 uniform float flash = 0.0;
+// How keenly the shade watches, 0 to 1. Its eyes burn hotter.
+uniform float wake = 0.0;
 
 const vec2 SHADE = vec2(0.42, 0.33);
 
@@ -131,7 +133,7 @@ void fragment() {
 	e.y += e.x * 0.42;
 	float eye = length(e * vec2(1.0, 2.6 / max(blink, 0.08)));
 	float burn = 0.85 + 0.15 * sin(TIME * 5.0) * noise(vec2(TIME * 3.0, 1.0));
-	color += vec3(0.35, 1.0, 0.95) * exp(-eye * 42.0) * 0.8 * burn * blink;
+	color += vec3(0.35, 1.0, 0.95) * exp(-eye * mix(42.0, 24.0, wake)) * (0.8 + wake * 0.5) * burn * blink;
 	color = mix(color, vec3(0.88, 1.0, 1.0), step(eye, 0.019) * blink);
 
 	mountain(color, p + drift * vec2(0.03, 0.01), 0.5, 0.26, 2.3, 3.7, vec3(0.045, 0.13, 0.19), vec3(0.3, 0.55, 0.62));

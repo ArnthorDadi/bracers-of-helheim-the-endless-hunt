@@ -60,6 +60,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		show_menu()
 
 
+## The picture answers this row while it is the chosen one.
+func _answers(row: Button, mood: TitleArt.Mood) -> void:
+	row.focus_entered.connect(_art.set_mood.bind(mood))
+
+
 ## 1240 as "1,240".
 static func grouped(number: int) -> String:
 	var digits := str(number)
@@ -77,17 +82,17 @@ func show_menu() -> void:
 	var saved := SaveFile.peek(save_path)
 	var depth: int = saved.get("depth", 0)
 	if depth > 0:
-		menu.add_item("Continue", play)
+		_answers(menu.add_item("Continue", play), TitleArt.Mood.READY)
 		menu.add_note("Depth %d   ·   %s gold   ·   saved %s" % [depth, grouped(saved["gold"]), SaveFile.ago(saved["age"])])
 		if saved["bracer"] != "":
 			var runes: int = saved["runes"]
 			menu.add_note("%s   ·   %d rune%s" % [saved["bracer"], runes, "" if runes == 1 else "s"], (saved["color"] as Color).lerp(MenuList.NOTE, 0.25))
 		# A little air before the next row.
 		menu.add_note("").custom_minimum_size.y = 6
-	menu.add_item("New game", play if depth == 0 else ask_new_game.bind(saved))
-	menu.add_item("Sparring", show_sparring)
-	menu.add_item("Settings", show_settings)
-	menu.add_item("Quit", get_tree().quit)
+	_answers(menu.add_item("New game", play if depth == 0 else ask_new_game.bind(saved)), TitleArt.Mood.READY)
+	_answers(menu.add_item("Sparring", show_sparring), TitleArt.Mood.SPAR)
+	_answers(menu.add_item("Settings", show_settings), TitleArt.Mood.CALM)
+	_answers(menu.add_item("Quit", get_tree().quit), TitleArt.Mood.LEAVE)
 	_open(menu)
 
 
@@ -152,6 +157,7 @@ func play() -> void:
 
 
 func _open(page: MenuList) -> void:
+	_art.set_mood(TitleArt.Mood.CALM)
 	if _page != null:
 		_page.queue_free()
 	_page = page
