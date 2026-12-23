@@ -105,6 +105,8 @@ func _build() -> void:
 		var link := Vector2i(i, i + 1)
 		var from := _link_start(link)
 		var view := LinkView.create(link, Rect2(from - Vector2(SOCKET_SIZE.x / 2.0, 0), Vector2(SOCKET_SIZE.x, _link_end(link).y - from.y)))
+		# Clicks go on to the screen, which puts back an orb.
+		view.mouse_filter = Control.MOUSE_FILTER_PASS
 		add_child(view)
 		_watch(view)
 		_link_views.append(view)

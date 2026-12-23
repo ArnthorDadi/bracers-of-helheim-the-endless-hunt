@@ -16,6 +16,7 @@ func _initialize() -> void:
 	_test_bracer_rolls()
 	_test_loot()
 	_test_inventory()
+	_test_fitting()
 	_test_old_save()
 	_test_audio_files()
 	_test_corpses()
@@ -131,7 +132,9 @@ func _test_dungeons() -> void:
 				narrow_cells += int(mini(_width(map, cell, Vector2i.RIGHT), _width(map, cell, Vector2i.DOWN)) <= 4)
 		var boss := map.arena
 		narrow = maxf(narrow, float(narrow_cells) / floor_cells)
-		few_spots += int(map.spread_spots(Level.PACKS, Level.PACK_GAP, Level.SAFE_CELLS, RandomNumberGenerator.new()).size() < Level.PACKS)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = map_seed
+		few_spots += int(map.spread_spots(Level.PACKS, Level.PACK_GAP, Level.SAFE_CELLS, rng).size() < Level.PACKS)
 		bad_gates += int(_count_gates(map) != (2 if map.shape == DungeonMap.Shape.RING else 1))
 		bad_nooks += int(map.nooks.any(func(nook: Vector2i) -> bool: return not map.is_floor(nook)))
 		shapes[map.shape] = true
@@ -260,10 +263,33 @@ func _test_inventory() -> void:
 		bag.use_orb(Orb.Kind.THREAD, target, 5)
 	_check("threads reroll links until they run out", [bag.find_orb(Orb.Kind.THREAD), bag.use_orb(Orb.Kind.THREAD, target, 5)], [null, false])
 	_check("embers need a bracer with bonuses", bag.use_orb(Orb.Kind.EMBER, small, 5), false)
+	var tight := Bracer.new()
+	tight.socket_count = 2
+	_check("a thread is not wasted on two sockets", Orb.create(Orb.Kind.THREAD).problem(tight) != "", true)
 	var mods := target.mods.duplicate()
 	_check("an ember rerolls bonuses", bag.use_orb(Orb.Kind.EMBER, target, 5) and target.mods != mods and bag.find_orb(Orb.Kind.EMBER).count == 2, true)
 	small.mods = [StatMod.make(&"max_health", StatMod.Kind.FLAT, -40.0)]
 	_check("mythic drawback lowers health", bag.stat(&"max_health", 100.0), 60.0)
+
+
+## Runes from closed sockets move up into empty ones.
+func _test_fitting() -> void:
+	var bag := Inventory.new()
+	bag.bracer = _bracer(ALL, [&"", &"haste", &"", &"mjolnir"])
+	var small := Bracer.new()
+	small.socket_count = 2
+	bag.slots.fill(Bracer.new())
+	bag.slots[0] = small
+	_check("a rune finds an empty socket", [bag.lost_runes(small), bag.preview(small).power() > 0.0, bag.equip(0)], [0, true, true])
+	_check("in the right order", small.sockets.map(func(rune: Rune) -> StringName: return &"" if rune == null else rune.id), [&"mjolnir", &"haste", &"", &"", &""])
+	var links := _bracer(ALL.duplicate(), [])
+	bag.slots[1] = Orb.create(Orb.Kind.THREAD, 20)
+	var same := 0
+	for i: int in 20:
+		var before := links.links.duplicate()
+		bag.use_orb(Orb.Kind.THREAD, links, 1)
+		same += int(links.links == before)
+	_check("a thread always changes the links", same, 0)
 
 
 ## A save from before there was one bag must keep everything.

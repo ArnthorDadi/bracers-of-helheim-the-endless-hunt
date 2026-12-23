@@ -38,6 +38,8 @@ func texture() -> ImageTexture:
 
 ## Why it can't be used on this bracer, or "" when it can.
 func problem(bracer: Bracer) -> String:
+	if kind == Kind.THREAD and bracer.socket_count <= 2:
+		return "Two sockets can only be linked one way."
 	if kind == Kind.EMBER and bracer.rarity == Bracer.Rarity.NORMAL:
 		return "A normal bracer has no bonuses to reroll."
 	if kind == Kind.EMBER and bracer.rarity == Bracer.Rarity.MYTHIC:

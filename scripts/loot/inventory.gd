@@ -128,28 +128,21 @@ func equip(slot: int) -> bool:
 	var next := slots[slot] as Bracer
 	if next == null or lost_runes(next) > slots.count(null):
 		return false
-	var old := bracer
-	bracer = next
-	slots[slot] = old
-	for i: int in Bracer.MAX_SOCKETS:
-		var rune := old.sockets[i]
-		old.sockets[i] = null
-		if rune == null:
-			continue
-		if i < bracer.socket_count:
-			bracer.sockets[i] = rune
-		else:
+	var fitted := _fit_runes(next)
+	slots[slot] = bracer
+	for rune: Rune in bracer.sockets:
+		if rune != null and not fitted.has(rune):
 			_store(rune)
+	bracer.sockets.fill(null)
+	bracer = next
+	bracer.sockets = fitted
 	changed.emit()
 	return true
 
 
 ## How many worn runes have no socket in another bracer.
 func lost_runes(other: Bracer) -> int:
-	var lost := 0
-	for i: int in range(other.socket_count, Bracer.MAX_SOCKETS):
-		lost += int(bracer.sockets[i] != null)
-	return lost
+	return _fit_runes(other).count(null) - bracer.sockets.count(null)
 
 
 ## How a bracer would be with the worn one's runes in it. Changes nothing.
@@ -160,8 +153,7 @@ func preview(other: Bracer) -> Bracer:
 	next.socket_count = other.socket_count
 	next.links = other.links
 	next.mods = other.mods
-	for i: int in next.socket_count:
-		next.sockets[i] = bracer.sockets[i]
+	next.sockets = _fit_runes(other)
 	return next
 
 
@@ -194,7 +186,9 @@ func use_orb(kind: Orb.Kind, target: Bracer, depth: int) -> bool:
 	if orb.count <= 0:
 		slots[slots.find(orb)] = null
 	if kind == Orb.Kind.THREAD:
-		BracerForge.reroll_links(target, rng)
+		var before := target.links.duplicate()
+		while target.links == before:
+			BracerForge.reroll_links(target, rng)
 	else:
 		BracerForge.reroll_mods(target, depth, rng)
 	changed.emit()
@@ -203,6 +197,19 @@ func use_orb(kind: Orb.Kind, target: Bracer, depth: int) -> bool:
 
 func stat(id: StringName, base: float) -> float:
 	return StatMod.total(base, id, bracer.mods, [])
+
+
+## The worn runes as they would sit in another bracer. Each keeps its socket if it can,
+## and the rest fill empty ones from the top.
+func _fit_runes(other: Bracer) -> Array[Rune]:
+	var fitted: Array[Rune] = []
+	fitted.assign(bracer.sockets.slice(0, other.socket_count))
+	for rune: Rune in bracer.sockets.slice(other.socket_count):
+		var free := fitted.find(null)
+		if rune != null and free >= 0:
+			fitted[free] = rune
+	fitted.resize(Bracer.MAX_SOCKETS)
+	return fitted
 
 
 func _store(item: RefCounted) -> bool:

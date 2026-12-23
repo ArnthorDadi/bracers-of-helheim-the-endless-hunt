@@ -55,7 +55,7 @@ static func _parse(path: String) -> Dictionary:
 	if json.parse(FileAccess.get_file_as_string(path)) != OK or not json.data is Dictionary:
 		return {}
 	var data: Dictionary = json.data
-	if data.get("version") == 1:
+	if _in_range(data.get("version"), 1, 1):
 		data = _upgrade(data)
 	return data if _is_valid(data) else {}
 
@@ -137,14 +137,14 @@ static func _unpack_bracer(data: Variant) -> Bracer:
 
 
 static func _is_valid(data: Dictionary) -> bool:
-	return data.get("version") == VERSION and _is_number(data.get("depth")) and data.get("bracer") != null and _is_bracer(data["bracer"]) \
+	return _in_range(data.get("version"), VERSION, VERSION) and _is_number(data.get("depth")) and data.get("bracer") != null and _is_bracer(data["bracer"]) \
 		and _is_list(data.get("slots"), Inventory.SLOTS, _is_item)
 
 
 static func _is_item(data: Variant) -> bool:
 	if data is Dictionary and data.has("orb"):
-		return _in_range(data["orb"], 0, Orb.Kind.size() - 1) and _in_range(data.get("count"), 1, INF)
-	return _is_rune(data) or _is_bracer(data)
+		return _in_range(data["orb"], 0, Orb.Kind.size() - 1) and _is_number(data.get("count")) and data["count"] >= 1
+	return _is_bracer(data) if data is Dictionary and data.has("sockets") else _is_rune(data)
 
 
 static func _is_rune(data: Variant) -> bool:
