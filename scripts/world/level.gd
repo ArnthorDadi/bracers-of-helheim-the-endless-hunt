@@ -12,6 +12,7 @@ signal announced(title: String, line: String, color: Color, at: Vector2)
 const DRAUGR: PackedScene = preload("res://scenes/draugr.tscn")
 const ARCHER: PackedScene = preload("res://scenes/archer.tscn")
 const BLOATED: PackedScene = preload("res://scenes/bloated.tscn")
+const WOLF: PackedScene = preload("res://scenes/wolf.tscn")
 ## They take turns, map by map.
 const BOSSES: Array[PackedScene] = [preload("res://scenes/jarl.tscn"), preload("res://scenes/seer.tscn")]
 const WAKE_RANGE := 520.0
@@ -36,6 +37,10 @@ const ARCHERS := 2
 const MOST_ARCHERS := 4
 ## One in each pack from here on, and two from twice as deep.
 const BLOATED_FROM := 3
+## From here on, every WOLF_PACK_EACH-th pack is wolves only. It is smaller, because they are faster.
+const WOLVES_FROM := 4
+const WOLF_PACK_EACH := 4
+const WOLF_PACK_SHARE := 0.6
 ## On the first map, the packs nearest the start are smaller and have no elite. He meets them
 ## with one rune and no loot, and often two or three packs at once.
 const FIRST_PACKS := 3
@@ -366,6 +371,14 @@ func archers_in_pack() -> int:
 	return 0 if depth < ARCHERS_FROM else mini(ARCHERS + (depth - ARCHERS_FROM) / 2, MOST_ARCHERS)
 
 
+func wolves_pouncing() -> int:
+	return awake.filter(func(enemy: Draugr) -> bool: return enemy is Wolf and (enemy as Wolf).is_pouncing()).size()
+
+
+func has_wolves(pack: int) -> bool:
+	return depth >= WOLVES_FROM and pack % WOLF_PACK_EACH == 1
+
+
 func archers_aiming() -> int:
 	return awake.reduce(func(count: int, enemy: Draugr) -> int: return count + int(enemy is Archer and (enemy as Archer).is_aiming()), 0)
 
@@ -405,10 +418,11 @@ func _populate() -> void:
 		var pack_at := DungeonMap.to_ground(Vector2(spot))
 		var pack: Array[Draugr] = []
 		var size := (PACK_SIZE + rng.randi_range(0, 4) + _growth()) * offer.times(MapOffer.Danger.SWARM, MapOffer.LARGER)
-		for i: int in roundi(size * (FIRST_PACK_SHARE if first.has(spot) else 1.0)):
-			pack.append(spawn(_kind(i), pack_at + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(10.0, PACK_SPREAD)))
+		var wolves := has_wolves(packs.find(spot))
+		for i: int in roundi(size * (WOLF_PACK_SHARE if wolves else FIRST_PACK_SHARE if first.has(spot) else 1.0)):
+			pack.append(spawn(WOLF if wolves else _kind(i), pack_at + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(10.0, PACK_SPREAD)))
 		if rng.randf() < 0.6 and not first.has(spot):
-			pack.append(spawn(DRAUGR, pack_at))
+			pack.append(spawn(WOLF if wolves else DRAUGR, pack_at))
 			pack.back().make_elite(rng.randi() % Draugr.ELITES.size())
 		for enemy: Draugr in pack:
 			enemy.pack = pack

@@ -280,6 +280,11 @@ func heal(amount: float) -> void:
 		health = minf(max_health(), health + amount)
 
 
+## Where he is going, in ground units a second. A dodge does not count.
+func heading() -> Vector2:
+	return Vector2.ZERO if is_dodging() else _velocity
+
+
 func _make_last_stand() -> void:
 	has_last_stand = false
 	health = 1.0
