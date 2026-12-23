@@ -14,7 +14,8 @@ var _cell := Vector2i(-1, -1)
 
 
 func _process(_delta: float) -> void:
-	if level.map == null:
+	visible = not level.is_home
+	if level.map == null or level.is_home:
 		return
 	if level.map != _map:
 		_map = level.map

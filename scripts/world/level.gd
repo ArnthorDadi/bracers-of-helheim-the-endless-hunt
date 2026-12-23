@@ -1,6 +1,6 @@
 class_name Level
 extends Node2D
-## One generated map: floor, walls, enemies, chests, drops and the way out.
+## One generated map: floor, walls, enemies, chests, drops and the way out. Or the hall between maps.
 
 ## A portal has taken the player. `finished` follows when he is through.
 signal leaving
@@ -40,10 +40,20 @@ const CHESTS := 3
 const PACK_GAP := 10.0
 ## No pack within this many cells from the start, so none is awake or in plain view there.
 const SAFE_CELLS := 16.0
+## Cells in the hall.
+const STATIONS := {Station.Kind.FORGE: Vector2(41.6, 46), Station.Kind.RUNES: Vector2(46.5, 41.6), Station.Kind.MAPS: Vector2(49, 44)}
+const HEARTH := Vector2(45, 45)
+const HALL_PORTAL := Vector2(42, 42)
 
 @export var player: Player
 
+## In the hall, the depth of the next map.
 var depth := 1
+var is_home := false
+## The choice this map came from.
+var offer := MapOffer.new()
+## Only at home.
+var stations: Array[Station] = []
 var map: DungeonMap
 ## Everything alive, including sleepers.
 var enemies: Array[Draugr] = []
@@ -98,6 +108,9 @@ func _draw() -> void:
 				continue
 			var shade := clampf(0.5 + noise.get_noise_2d(x, y) * 0.8 + (0.07 if (x + y) % 2 == 0 else 0.0), 0.0, 1.0)
 			var color := Color(0.27, 0.33, 0.4).lerp(Color(0.42, 0.48, 0.54), shade)
+			if is_home:
+				# Planks.
+				color = Color(0.34, 0.22, 0.14).lerp(Color(0.5, 0.34, 0.21), clampf(0.5 + noise.get_noise_2d(x * 9.0, y) * 0.9, 0.0, 1.0))
 			if map.in_arena(Vector2i(x, y)):
 				color = color.lerp(Color(0.55, 0.22, 0.2), 0.45)
 			shape.add_quad(_diamond(Vector2(x, y), 0.485), color)
@@ -105,8 +118,52 @@ func _draw() -> void:
 
 
 ## Builds a new map and puts the player at its start.
-func build(p_depth: int, map_seed: int) -> void:
+func build(p_depth: int, map_seed: int, p_offer := MapOffer.new()) -> void:
+	offer = p_offer
+	_clear(p_depth, map_seed)
+	_populate()
+
+
+## The hall. `p_depth` is the depth of the next map.
+func build_home(p_depth: int) -> void:
+	offer = MapOffer.new()
+	_clear(p_depth, DungeonMap.HALL)
+	for kind: Station.Kind in STATIONS:
+		var station := Station.create(self, kind, DungeonMap.to_ground(STATIONS[kind]))
+		stations.append(station)
+		map.props.append(station.ground)
+		add_effect(station)
+	var hearth := Hearth.create(DungeonMap.to_ground(HEARTH))
+	map.props.append(DungeonMap.to_ground(HEARTH))
+	add_effect(hearth)
+	var fire := Torch.create(player, 0.0, Torch.FIRE)
+	fire.position = Vector2(0, -4)
+	fire.scale = Vector2(1.9, 1.9)
+	hearth.add_child(fire)
+	torches.append(fire)
+
+
+## Opens the way from the hall to a map.
+func open_portal() -> void:
+	if portal == null:
+		portal = Portal.create(self, DungeonMap.to_ground(HALL_PORTAL), 0.4)
+		add_effect(portal)
+		Sound.play(&"portal")
+
+
+## The station he stands at, or null.
+func station_near() -> Station:
+	for station: Station in stations:
+		if station.is_near():
+			return station
+	return null
+
+
+## Takes away the old map and lays the floor and walls of the next.
+func _clear(p_depth: int, map_seed: int) -> void:
 	depth = p_depth
+	is_home = map_seed == DungeonMap.HALL
+	stations.clear()
 	hit_stop.cancel()
 	_end_streak()
 	player.camera.stop_look()
@@ -127,7 +184,6 @@ func build(p_depth: int, map_seed: int) -> void:
 	_player_cell = Vector2i(-1, -1)
 	player.place(map.start_at())
 	_build_walls()
-	_populate()
 	queue_redraw()
 
 
@@ -197,7 +253,12 @@ func add_effect(effect: Node2D) -> void:
 ## `wait` is the time until the first drop comes out.
 func drop_loot(source: Loot.Source, at: Vector2, wait: float = 0.0) -> void:
 	var find := player.inventory.stat(&"find", 1.0) - 1.0
-	for loot: Loot in Loot.roll(source, depth, find, _known_runes(), rng):
+	if offer.prizes.has(MapOffer.Prize.FORTUNE):
+		find += 1.0
+	var drops := Loot.roll(source, depth, find, _known_runes(), rng)
+	if source == Loot.Source.BOSS:
+		drops.append_array(offer.boss_loot(rng))
+	for loot: Loot in drops:
 		var landing := map.constrain(at + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(30.0, 110.0), 20.0)
 		if not map.has_line(at, landing):
 			landing = at
@@ -232,7 +293,7 @@ func on_enemy_died(enemy: Draugr) -> void:
 		add_effect(portal)
 		Sound.play(&"portal")
 		Sound.play_music(&"dungeon")
-		message.emit("The way deeper is open", Color(0.5, 0.9, 1.0))
+		message.emit("The way home is open", Color(0.5, 0.9, 1.0))
 
 
 func _end_streak() -> void:
@@ -309,19 +370,22 @@ func _populate() -> void:
 	for spot: Vector2i in packs:
 		var pack_at := DungeonMap.to_ground(Vector2(spot))
 		var pack: Array[Draugr] = []
-		for i: int in PACK_SIZE + rng.randi_range(0, 4) + _growth():
+		for i: int in roundi((PACK_SIZE + rng.randi_range(0, 4) + _growth()) * offer.times(MapOffer.Danger.SWARM, MapOffer.LARGER)):
 			pack.append(spawn(DRAUGR, pack_at + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(10.0, PACK_SPREAD)))
 		if rng.randf() < 0.6:
 			pack.append(spawn(DRAUGR, pack_at))
 			pack.back().make_elite(rng.randi() % Draugr.ELITES.size())
 		for enemy: Draugr in pack:
 			enemy.pack = pack
-	for spot: Vector2i in map.spread_spots(AMBUSHES * 4, AMBUSH_GAP, SAFE_CELLS, rng):
-		if ambushes.size() < AMBUSHES and not packs.any(func(other: Vector2i) -> bool: return Vector2(spot - other).length() < AMBUSH_GAP):
+	var wanted := roundi(AMBUSHES * offer.times(MapOffer.Danger.GRAVES, 2.0))
+	# Closer together when there are twice as many, or they would not fit.
+	for spot: Vector2i in map.spread_spots(wanted * 4, AMBUSH_GAP * AMBUSHES / wanted, SAFE_CELLS, rng):
+		if ambushes.size() < wanted and not packs.any(func(other: Vector2i) -> bool: return Vector2(spot - other).length() < AMBUSH_GAP):
 			ambushes.append(DungeonMap.to_ground(Vector2(spot)))
 	# Side places always hold a chest, so they are worth the walk.
 	var chests := map.nooks.duplicate()
-	chests.append_array(map.spread_spots(CHESTS - chests.size(), PACK_GAP, SAFE_CELLS, rng))
+	var hoard := MapOffer.EXTRA_CHESTS if offer.prizes.has(MapOffer.Prize.HOARD) else 0
+	chests.append_array(map.spread_spots(CHESTS + hoard - chests.size(), PACK_GAP, SAFE_CELLS, rng))
 	for spot: Vector2i in chests:
 		add_effect(Chest.create(self, DungeonMap.to_ground(Vector2(spot))))
 

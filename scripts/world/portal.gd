@@ -1,8 +1,9 @@
 class_name Portal
 extends Node2D
-## Way to the next map. Waits a moment so the boss's loot isn't left behind by accident.
+## Way home, or from there to a map.
 
 const REACH := 34.0
+## On a map it waits, so the boss's loot isn't left behind by accident.
 const DELAY := 2.5
 const TAKE_TIME := 0.55
 ## Its middle above the ground, on the screen.
@@ -11,6 +12,7 @@ const HEIGHT := 52.0
 var ground: Vector2
 var _level: Level
 var _age := 0.0
+var _delay := DELAY
 ## The player must step out of the portal before it can take them.
 var _armed := false
 ## Seconds since it took the player, or below 0.
@@ -18,9 +20,10 @@ var _taking := -1.0
 var _from: Vector2
 
 
-static func create(level: Level, at: Vector2) -> Portal:
+static func create(level: Level, at: Vector2, delay := DELAY) -> Portal:
 	var portal := Portal.new()
 	portal._level = level
+	portal._delay = delay
 	portal.ground = at
 	portal.position = Iso.to_screen(at)
 	portal.material = Iso.glow()
@@ -42,7 +45,7 @@ func _process(delta: float) -> void:
 	var inside := ground.distance_to(_level.player.ground) < REACH
 	if not inside:
 		_armed = true
-	elif _armed and _age > DELAY and not _level.player.is_dead():
+	elif _armed and _age > _delay and not _level.player.is_dead():
 		_taking = 0.0
 		_from = _level.player.ground
 		# Now, not next frame, or an enemy could still strike him down on his way.

@@ -19,6 +19,11 @@ const RIM := 2
 const ARENA := 5.4
 const ARENA_WALL := 2.0
 const ROCKS := 18
+## Instead of a seed: the hall he calls home. Always the same.
+const HALL := -1
+const HALL_FLOOR := Rect2i(40, 40, 12, 11)
+## How far things in the hall keep the player from their middle.
+const PROP_RADIUS := 40.0
 
 enum Shape {
 	## Bends from side to side across the map.
@@ -35,11 +40,16 @@ var start: Vector2i
 var arena: Vector2i
 ## Small side places behind a short passage.
 var nooks: Array[Vector2i] = []
+## Round things that stand on the floor, by their middle on the ground.
+var props: PackedVector2Array = []
 var _floor: PackedByteArray = []
 
 
 func _init(map_seed: int) -> void:
 	_floor.resize(SIZE * SIZE)
+	if map_seed == HALL:
+		_lay_hall()
+		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = map_seed
 	shape = rng.randi() % Shape.size() as Shape
@@ -103,6 +113,9 @@ func spread_spots(count: int, gap: float, from_start: float, rng: RandomNumberGe
 
 ## Pushes a circle out of any walls it touches.
 func constrain(ground: Vector2, radius: float) -> Vector2:
+	for prop: Vector2 in props:
+		if ground.distance_to(prop) < PROP_RADIUS + radius:
+			ground = prop + prop.direction_to(ground) * (PROP_RADIUS + radius)
 	var at := to_grid(ground)
 	var reach := radius / SIDE
 	for attempt: int in 2:
@@ -172,6 +185,15 @@ func follow(field: PackedInt32Array, ground: Vector2) -> Vector2:
 				best = other
 				best_steps = steps
 	return ground.direction_to(to_ground(Vector2(best)))
+
+
+func _lay_hall() -> void:
+	for x: int in range(HALL_FLOOR.position.x, HALL_FLOOR.end.x):
+		for y: int in range(HALL_FLOOR.position.y, HALL_FLOOR.end.y):
+			_floor[y * SIZE + x] = 1
+	start = Vector2i(48, 48)
+	# Off the map, since nobody fights here.
+	arena = Vector2i(-SIZE, -SIZE)
 
 
 ## Points in blocks from the start to the boss.
