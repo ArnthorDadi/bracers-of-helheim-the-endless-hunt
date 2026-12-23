@@ -10,6 +10,7 @@ var save_path := "user://save.json"
 @onready var hud: Hud = $Interface/Hud
 @onready var bracer_screen: BracerScreen = $Interface/BracerScreen
 @onready var pause_menu: PauseMenu = $Interface/PauseMenu
+@onready var _travel_view: TravelView = $Interface/TravelView
 @onready var _darkness: CanvasModulate = $Level/Darkness
 
 
@@ -22,10 +23,9 @@ func _ready() -> void:
 	pause_menu.left.connect(leave)
 	level.message.connect(hud.show_message)
 	level.announced.connect(hud.announce)
+	level.leaving.connect(_save)
 	# Deferred, because the portal that asks for the next map is part of the old one.
-	level.finished.connect(func() -> void:
-		Sound.play(&"portal_enter")
-		start_map.call_deferred(level.depth + 1))
+	level.finished.connect(_go_deeper, CONNECT_DEFERRED)
 	player.died.connect(func() -> void:
 		Sound.play(&"death")
 		Sound.play_music(&"dungeon"))
@@ -54,9 +54,20 @@ func _input(event: InputEvent) -> void:
 func start_map(depth: int, map_seed: int = randi()) -> void:
 	level.build(depth, map_seed)
 	hud.clear_card()
+	player.arrive()
+	_travel_view.open()
 	Sound.play_music(&"dungeon")
 	hud.show_message("Depth %d" % depth, Color(0.8, 0.9, 1.0))
 	_save()
+
+
+func _go_deeper() -> void:
+	# The player may have left for the title in the same frame.
+	if is_queued_for_deletion():
+		return
+	start_map(level.depth + 1)
+	# A point below the player, so the words go above him.
+	hud.announce("Depth %d" % level.depth, "The dead grow stronger", Color(0.65, 0.9, 1.0), player.position + Vector2.DOWN)
 
 
 func toggle_bracer() -> void:
@@ -98,5 +109,7 @@ func _apply_settings() -> void:
 
 ## Runs on every inventory change and every new map, so quitting at any time is safe.
 func _save() -> void:
-	if save_path != "" and not SaveFile.write(save_path, player.inventory, level.depth):
+	# The map counts as cleared once the portal has him, even if the game is left on the way.
+	var depth := level.depth + (1 if level.portal != null and level.portal.is_taking() else 0)
+	if save_path != "" and not SaveFile.write(save_path, player.inventory, depth):
 		hud.show_message("Could not save the game!", Color(1.0, 0.5, 0.4))

@@ -4,12 +4,18 @@ extends Node2D
 
 const REACH := 34.0
 const DELAY := 2.5
+const TAKE_TIME := 0.55
+## Its middle above the ground, on the screen.
+const HEIGHT := 52.0
 
 var ground: Vector2
 var _level: Level
 var _age := 0.0
 ## The player must step out of the portal before it can take them.
 var _armed := false
+## Seconds since it took the player, or below 0.
+var _taking := -1.0
+var _from: Vector2
 
 
 static func create(level: Level, at: Vector2) -> Portal:
@@ -22,21 +28,44 @@ static func create(level: Level, at: Vector2) -> Portal:
 
 
 func _process(delta: float) -> void:
-	_age += delta
 	queue_redraw()
+	if is_taking():
+		_taking += delta
+		# Spins up.
+		_age += delta * (1.0 + 5.0 * taken_share())
+		_level.player.pull_in(_from.lerp(ground, smoothstep(0.0, 0.6, taken_share())), taken_share())
+		if _taking >= TAKE_TIME:
+			set_process(false)
+			_level.finished.emit()
+		return
+	_age += delta
 	var inside := ground.distance_to(_level.player.ground) < REACH
 	if not inside:
 		_armed = true
 	elif _armed and _age > DELAY and not _level.player.is_dead():
-		set_process(false)
-		_level.finished.emit()
+		_taking = 0.0
+		_from = _level.player.ground
+		# Now, not next frame, or an enemy could still strike him down on his way.
+		_level.player.pull_in(_from, 0.0)
+		_level.leaving.emit()
+		_level.player.camera.look(position - Vector2(0, HEIGHT), 0.3, TAKE_TIME)
+		Sound.play(&"portal_enter")
+
+
+func is_taking() -> bool:
+	return _taking >= 0.0
+
+
+## From 0 to 1 while the player goes in.
+func taken_share() -> float:
+	return clampf(_taking / TAKE_TIME, 0.0, 1.0)
 
 
 func _draw() -> void:
-	var grown := minf(1.0, _age / 0.6)
+	var grown := minf(1.0, _age / 0.6) * (1.0 + 0.3 * sin(taken_share() * PI))
 	draw_set_transform(Vector2.ZERO, 0.0, Iso.SQUASH)
 	draw_circle(Vector2.ZERO, 46.0 * grown, Color(0.2, 0.6, 1.0, 0.25))
-	draw_set_transform(Vector2(0, -52), 0.0, Vector2(0.6, 1.0))
+	draw_set_transform(Vector2(0, -HEIGHT), 0.0, Vector2(0.6, 1.0))
 	draw_circle(Vector2.ZERO, 50.0 * grown, Color(0.05, 0.12, 0.3, 0.9))
 	for i: int in 4:
 		var turn := _age * (1.5 + i * 0.6)

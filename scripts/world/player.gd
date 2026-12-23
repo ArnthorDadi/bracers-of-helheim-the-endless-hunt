@@ -11,6 +11,9 @@ const RADIUS := 16.0
 const BASE_HEALTH := 100.0
 const HIT_GRACE := 0.25
 const STEP_TIME := 0.29
+## The fall onto a new map.
+const ARRIVE_TIME := 0.32
+const ARRIVE_HEIGHT := 330.0
 const CAST_SOUNDS := {Rune.Shape.PROJECTILE: &"throw", Rune.Shape.SLAM: &"slam", Rune.Shape.NOVA: &"frost"}
 const SKILL_ACTIONS: Array[StringName] = [&"skill_1", &"skill_2", &"skill_3", &"skill_4"]
 
@@ -32,6 +35,9 @@ var _grace_left := 0.0
 var _step_left := 0.0
 var _last_move := Vector2.ZERO
 var _hurt_tint: Tween
+## A portal has him. He can neither act nor be hurt.
+var _taken := false
+var _arrive_left := 0.0
 
 @onready var _body: VikingBody = $Body
 @onready var camera: ShakeCamera = $Camera
@@ -43,7 +49,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if is_dead() or level.map == null:
+	if is_dead() or _taken or level.map == null:
 		return
 	_grace_left -= delta
 	_face_aim_left -= delta
@@ -59,13 +65,17 @@ func _process(delta: float) -> void:
 	if move != Vector2.ZERO and _face_aim_left <= 0.0:
 		_facing = move
 	_step_left -= delta
-	if move != Vector2.ZERO and _step_left <= 0.0:
+	var on_feet := _arrive_left <= 0.0
+	if on_feet and move != Vector2.ZERO and _step_left <= 0.0:
 		_step_left = STEP_TIME
 		Sound.play(&"step")
 		level.add_effect(Dust.create(ground, 2, move * -60.0))
-	_kick_up_dust(move)
+	if on_feet:
+		_kick_up_dust(move)
 	position = Iso.to_screen(ground)
 	_body.animate(delta, move, _facing)
+	if _arrive_left > 0.0:
+		_fall_in(delta)
 
 
 func _draw() -> void:
@@ -91,12 +101,35 @@ func place(at: Vector2) -> void:
 	ground = at
 	position = Iso.to_screen(at)
 	health = max_health()
+	_taken = false
+	_arrive_left = 0.0
+	self_modulate.a = 1.0
+	z_index = 0
 	if _hurt_tint != null:
 		_hurt_tint.kill()
 	_body.reset()
 	_last_move = Vector2.ZERO
 	cooldowns.fill(0.0)
 	camera.reset_smoothing()
+
+
+## Drops in from above, for a new map. Looks only: he can move and fight at once.
+func arrive() -> void:
+	_arrive_left = ARRIVE_TIME
+	_body.position.y -= ARRIVE_HEIGHT
+
+
+## Called every frame while a portal takes him, with `share` going from 0 to 1.
+func pull_in(at: Vector2, share: float) -> void:
+	_taken = true
+	if _hurt_tint != null:
+		_hurt_tint.kill()
+	ground = at
+	position = Iso.to_screen(at)
+	self_modulate.a = 1.0 - share
+	# In front of the portal, from whichever side he came.
+	z_index = 1
+	_body.vanish(share, Vector2(0, -Portal.HEIGHT))
 
 
 ## A small swell when something is picked up.
@@ -111,7 +144,7 @@ func heal(amount: float) -> void:
 
 ## `heavy` hits freeze time for a moment. Only elites and the boss land them.
 func take_damage(amount: float, heavy := false) -> void:
-	if is_dead() or _grace_left > 0.0:
+	if is_dead() or _taken or _grace_left > 0.0:
 		return
 	_grace_left = HIT_GRACE
 	health = maxf(0.0, health - amount)
@@ -157,6 +190,19 @@ func _cast(index: int) -> void:
 		Rune.Shape.NOVA:
 			IceSpike.burst(level, ground, spec.radius)
 			_hit_area(spec, ground, 60.0)
+
+
+func _fall_in(delta: float) -> void:
+	_arrive_left -= delta
+	if _arrive_left > 0.0:
+		# Speeds up like a fall.
+		var fallen := 1.0 - _arrive_left / ARRIVE_TIME
+		_body.position.y -= ARRIVE_HEIGHT * (1.0 - fallen * fallen)
+		return
+	_body.land()
+	camera.shake(5.0)
+	Sound.play(&"land")
+	level.add_effect(Dust.create(ground, 12, Vector2.ZERO))
 
 
 ## A bigger puff when setting off or turning sharply.
