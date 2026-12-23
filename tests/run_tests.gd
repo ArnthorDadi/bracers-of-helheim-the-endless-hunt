@@ -711,6 +711,14 @@ func _test_draugr_poses() -> void:
 	draugr._timer = 0.1
 	_check("then it stands again", draugr._pose(), Draugr.Pose.STAND)
 	_check("the sheet has each pose from both sides", (draugr.get_node("Body/Torso") as Sprite2D).hframes, Draugr.Pose.size() * 2)
+	var steps: Array[int] = []
+	for quarter: int in 5:
+		draugr._walk = TAU * quarter / 4.0
+		steps.append(draugr._step())
+	_check("a walk goes through its four steps and starts again", steps, [1, 2, 3, 4, 1] as Array[int])
+	var sheet := (draugr.get_node("Body/Legs") as Sprite2D).texture.get_image()
+	var lowest := sheet.get_region(Rect2i(0, sheet.get_height() - 1, 32, 1))
+	_check("the feet reach the ground", lowest.is_invisible(), false)
 	draugr.free()
 
 	var jarl: Jarl = load("res://scenes/jarl.tscn").instantiate()

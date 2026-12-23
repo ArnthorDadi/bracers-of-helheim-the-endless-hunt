@@ -3,7 +3,7 @@ extends Node2D
 ## Sleeps until the player is seen or something hits it.
 
 enum State { CHASE, WINDUP, RECOVER }
-## Columns in the sprite sheet, from the front and then from behind. Made by
+## Columns of the head and chest in the sprite sheet, from the front and then from behind. Made by
 ## tools/make_draugr_frames.gd. The Jarl lifts both arms and smashes, the others claw.
 enum Pose { STAND, COIL, CLAW, LIFT, SMASH }
 
@@ -30,6 +30,10 @@ const LUNGE_TIME := 0.07
 const LUNGE_BACK := 0.35
 ## How long the arms stay out after a strike.
 const REACH_TIME := 0.22
+## The steps of a walk in the row of legs, after the one that stands.
+const STEPS := 4
+## Walked in one round of steps, in pixels of the sprite. Bigger bodies take longer steps.
+const STRIDE := 40.0
 ## The same for elites, who would hide the player if they went further.
 const LUNGE := 14.0
 ## Less up and down, where the attacker would cover the player.
@@ -86,10 +90,15 @@ var _attack_way := Vector2.RIGHT
 var _from_behind := false
 ## The column of the sprite sheet on show.
 var _column := 0
+var _leg_column := 0
+var _walk_shown := 0.0
 var _burn_shown := 0.0
 var _burn_timer := 0.0
 
 @onready var _body: Node2D = $Body
+@onready var _legs: Sprite2D = $Body/Legs
+@onready var _torso: Sprite2D = $Body/Torso
+@onready var _head: Sprite2D = $Body/Head
 
 
 func setup(p_level: Level, at: Vector2) -> void:
@@ -280,7 +289,7 @@ func _walk_to_player(delta: float) -> void:
 	else:
 		direction = direction.rotated(_fan * smoothstep(REACH * 2.0, FAN_RANGE, ground.distance_to(target)))
 	ground += direction * _speed * delta
-	_walk += delta * 13.0
+	_walk += TAU * _speed * delta / (STRIDE * _full_scale.x)
 
 
 func _separate() -> void:
@@ -357,12 +366,25 @@ func _animate() -> void:
 func _show_pose() -> void:
 	var up := -ground.direction_to(level.player.ground).y
 	_from_behind = up > (VikingBody.BACK_UNTIL if _from_behind else VikingBody.BACK_AT)
-	var column: int = _pose() + (Pose.size() if _from_behind else 0)
-	if column == _column:
-		return
-	_column = column
-	for row: int in 3:
-		(_body.get_child(2 - row) as Sprite2D).frame_coords = Vector2i(column, row)
+	var side: int = Pose.size() if _from_behind else 0
+	var pose := _pose()
+	if pose + side != _column:
+		_column = pose + side
+		_head.frame_coords = Vector2i(_column, 0)
+		_torso.frame_coords = Vector2i(_column, 1)
+	# One foot goes forward with the claws.
+	var legs := 1 if pose == Pose.CLAW else 0
+	if _walk != _walk_shown:
+		_walk_shown = _walk
+		legs = _step()
+	if legs + side != _leg_column:
+		_leg_column = legs + side
+		_legs.frame_coords = Vector2i(_leg_column, 2)
+
+
+## From 1 to STEPS. The feet pass each other as the body leans furthest.
+func _step() -> int:
+	return 1 + int(fposmod(_walk / TAU + 0.5 / STEPS, 1.0) * STEPS) % STEPS
 
 
 func _pose() -> Pose:

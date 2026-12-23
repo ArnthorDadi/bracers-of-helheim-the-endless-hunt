@@ -1,7 +1,8 @@
 extends SceneTree
 ## Draws assets/sprites/draugr_frames.png from draugr.png: five poses from the front, then the
 ## same five from behind, all in one picture so a swarm is quick to draw.
-## The poses are Draugr.Pose. Only the chest and arms change with them.
+## The poses are Draugr.Pose, and change the chest and arms. The row of legs has its own five:
+## standing, and then the four steps of a walk.
 ## Run: godot --headless --script tools/make_draugr_frames.gd
 
 const FRAME := 32
@@ -51,6 +52,18 @@ const BACK_POSES: Array[Array] = [
 	[Vector2i(10, 16), Vector2i(9, 23), Vector2i(21, 16), Vector2i(22, 23)],
 ]
 
+## Where the far foot and the near foot are. He drags the near one, so its step is shorter.
+const HIPS_BOTTOM := 25
+const FAR_HIP := 16
+const NEAR_HIP := 12
+const STEPS: Array[Array] = [
+	[Vector2i(18, 31), Vector2i(11, 31)],
+	[Vector2i(21, 31), Vector2i(8, 30)],
+	[Vector2i(15, 31), Vector2i(12, 30)],
+	[Vector2i(9, 30), Vector2i(17, 31)],
+	[Vector2i(16, 28), Vector2i(13, 31)],
+]
+
 
 func _init() -> void:
 	var front := Image.load_from_file(SOURCE)
@@ -71,6 +84,7 @@ func _init() -> void:
 			sheet.blit_rect(body, Rect2i(0, 0, FRAME, FRAME * 3), at)
 			if pose > 0:
 				_pose(sheet, at + Vector2i(0, FRAME), body, (BACK_POSES if side == 1 else FRONT_POSES)[pose - 1], side == 1)
+			_legs(sheet, at + Vector2i(0, FRAME * 2), STEPS[pose])
 	sheet.save_png(SHEET)
 	quit()
 
@@ -87,6 +101,24 @@ func _pose(sheet: Image, at: Vector2i, body: Image, arms: Array, from_behind: bo
 	if not from_behind:
 		_arm(sheet, at + arms[0], at + arms[1])
 	_arm(sheet, at + arms[2], at + arms[3])
+
+
+## The hips stay, and the legs under them are drawn all the way to the ground.
+func _legs(sheet: Image, at: Vector2i, feet: Array) -> void:
+	sheet.fill_rect(Rect2i(at + Vector2i(0, HIPS_BOTTOM), Vector2i(FRAME, FRAME - HIPS_BOTTOM)), Color.TRANSPARENT)
+	_leg(sheet, at, FAR_HIP, feet[0], COLORS["G"].darkened(0.25))
+	_leg(sheet, at, NEAR_HIP, feet[1], COLORS["F"])
+
+
+func _leg(sheet: Image, at: Vector2i, hip: int, foot: Vector2i, skin: Color) -> void:
+	for y: int in range(HIPS_BOTTOM, foot.y + 1):
+		var down := float(y - HIPS_BOTTOM) / (foot.y - HIPS_BOTTOM)
+		# The knee is a little ahead of the line from hip to foot.
+		var x := roundi(lerpf(hip, foot.x, down) + sin(down * PI) * 1.2)
+		var cloth := y < HIPS_BOTTOM + 2
+		sheet.set_pixelv(at + Vector2i(x, y), COLORS["H"] if cloth else skin)
+		sheet.set_pixelv(at + Vector2i(x + 1, y), COLORS["I"] if cloth else skin.darkened(0.15))
+	sheet.set_pixelv(at + foot + Vector2i(2, 0), skin)
 
 
 ## Two pixels thick: a sleeve, a rotten arm and three claws.
