@@ -11,6 +11,7 @@ signal announced(title: String, line: String, color: Color, at: Vector2)
 
 const DRAUGR: PackedScene = preload("res://scenes/draugr.tscn")
 const ARCHER: PackedScene = preload("res://scenes/archer.tscn")
+const BLOATED: PackedScene = preload("res://scenes/bloated.tscn")
 const JARL: PackedScene = preload("res://scenes/jarl.tscn")
 const WAKE_RANGE := 520.0
 const WAKE_CHECK := 0.2
@@ -32,6 +33,8 @@ const PACK_SPREAD := 200.0
 const ARCHERS_FROM := 2
 const ARCHERS := 2
 const MOST_ARCHERS := 4
+## One in each pack from here on, and two from twice as deep.
+const BLOATED_FROM := 3
 ## On the first map, the packs nearest the start are smaller and have no elite. He meets them
 ## with one rune and no loot, and often two or three packs at once.
 const FIRST_PACKS := 3
@@ -356,6 +359,13 @@ func first_packs(packs: Array[Vector2i]) -> Array[Vector2i]:
 	return nearest.slice(0, FIRST_PACKS)
 
 
+## Of the draugr at this place in a pack.
+func _kind(index: int) -> PackedScene:
+	if index < archers_in_pack():
+		return ARCHER
+	return BLOATED if index < archers_in_pack() + depth / BLOATED_FROM and index < archers_in_pack() + 2 else DRAUGR
+
+
 ## One more every second map.
 func archers_in_pack() -> int:
 	return 0 if depth < ARCHERS_FROM else mini(ARCHERS + (depth - ARCHERS_FROM) / 2, MOST_ARCHERS)
@@ -401,7 +411,7 @@ func _populate() -> void:
 		var pack: Array[Draugr] = []
 		var size := (PACK_SIZE + rng.randi_range(0, 4) + _growth()) * offer.times(MapOffer.Danger.SWARM, MapOffer.LARGER)
 		for i: int in roundi(size * (FIRST_PACK_SHARE if first.has(spot) else 1.0)):
-			pack.append(spawn(ARCHER if i < archers_in_pack() else DRAUGR, pack_at + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(10.0, PACK_SPREAD)))
+			pack.append(spawn(_kind(i), pack_at + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(10.0, PACK_SPREAD)))
 		if rng.randf() < 0.6 and not first.has(spot):
 			pack.append(spawn(DRAUGR, pack_at))
 			pack.back().make_elite(rng.randi() % Draugr.ELITES.size())
