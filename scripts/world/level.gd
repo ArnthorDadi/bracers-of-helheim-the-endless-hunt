@@ -7,6 +7,8 @@ signal leaving
 signal finished
 signal message(text: String, color: Color)
 ## Big words across the screen, about something at `at` on the screen plane.
+## A few words about a kind of enemy the player meets for the first time.
+signal tip(title: String, text: String)
 signal announced(title: String, line: String, color: Color, at: Vector2)
 
 const DRAUGR: PackedScene = preload("res://scenes/draugr.tscn")
@@ -239,6 +241,8 @@ func wake(enemy: Draugr) -> void:
 			announced.emit(boss.title, boss.subtitle, Color(1.0, 0.72, 0.55), enemy.position)
 		else:
 			sound(&"draugr_wake", enemy.ground)
+		if enemy.tip != "" and player.inventory.meet(enemy.tip_title):
+			tip.emit(enemy.tip_title, enemy.tip)
 
 
 ## Enemies a circle touches, unless a wall is in between.

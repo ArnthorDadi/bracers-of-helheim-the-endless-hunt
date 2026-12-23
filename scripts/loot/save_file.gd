@@ -8,7 +8,8 @@ enum Result { LOADED, MISSING, BROKEN }
 ## 1 had separate lists for runes and bracers, orbs as plain numbers, and four sockets.
 ## 2 had no armor.
 ## 3 had no gold and no stash.
-const VERSION := 4
+## 4 did not remember which enemy tips were shown.
+const VERSION := 5
 ## More than anyone can earn, and still safe to add to.
 const MAX_GOLD := 1000000000
 
@@ -23,6 +24,7 @@ static func write(path: String, inventory: Inventory, depth: int) -> bool:
 		"slots": inventory.slots.map(_pack_item),
 		"gold": inventory.gold,
 		"stash": inventory.stash.map(func(tab: Array) -> Array: return tab.map(_pack_item)),
+		"met": inventory.met,
 	}
 	# Written beside the old save and then swapped in, so a crash can't leave half a file.
 	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
@@ -47,6 +49,7 @@ static func read(path: String, inventory: Inventory) -> Dictionary:
 	for i: int in Inventory.SLOTS:
 		inventory.slots[i] = _unpack_item(data["slots"][i])
 	inventory.gold = int(data["gold"])
+	inventory.met.assign(data["met"])
 	inventory.stash.clear()
 	for tab: Array in data["stash"]:
 		inventory.stash.append(Inventory.empty_tab())
@@ -78,6 +81,9 @@ static func _parse(path: String) -> Dictionary:
 	if _in_range(data.get("version"), 3, 3):
 		data["gold"] = 0
 		data["stash"] = [Inventory.empty_tab()]
+		data["version"] = 4
+	if _in_range(data.get("version"), 4, 4):
+		data["met"] = []
 		data["version"] = VERSION
 	return data if _is_valid(data) else {}
 
@@ -183,7 +189,8 @@ static func _is_valid(data: Dictionary) -> bool:
 		and _is_list(data.get("armor"), Armor.Slot.size(), _is_armor) and range(Armor.Slot.size()).all(func(i: int) -> bool: return data["armor"][i] == null or int(data["armor"][i]["slot"]) == i) \
 		and _is_list(data.get("slots"), Inventory.SLOTS, _is_item) \
 		and _in_range(data.get("gold"), 0, MAX_GOLD) and _is_list(data.get("stash"), -1, _is_tab) \
-		and _in_range(data["stash"].size(), 1, Inventory.TAB_COSTS.size() + 1)
+		and _in_range(data["stash"].size(), 1, Inventory.TAB_COSTS.size() + 1) \
+		and _is_list(data.get("met"), -1, func(kind: Variant) -> bool: return kind is String)
 
 
 static func _is_tab(data: Variant) -> bool:

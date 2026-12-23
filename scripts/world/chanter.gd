@@ -22,6 +22,8 @@ var _age := 0.0
 
 func setup(p_level: Level, at: Vector2) -> void:
 	super(p_level, at)
+	tip_title = "Chanters"
+	tip = "They shield the draugr inside their ring. Kill them first."
 	kind_name = "Chanter"
 	max_health *= FRAILER
 	health = max_health
