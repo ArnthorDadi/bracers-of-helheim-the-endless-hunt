@@ -49,7 +49,7 @@ func _init() -> void:
 	super()
 	_title = "Your stats"
 	_line = "Everything you wear, added up. Point at a line to see where it comes from."
-	_footer = "C: close    Tab: gear"
+	_footer = "Esc: close"
 
 
 func _ready() -> void:

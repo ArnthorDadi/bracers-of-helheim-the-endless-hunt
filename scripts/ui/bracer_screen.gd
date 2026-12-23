@@ -6,15 +6,16 @@ extends Control
 const ARM: Texture2D = preload("res://assets/ui/bracer_arm.png")
 const ARM_SHINE: Shader = preload("res://shaders/arm_shine.gdshader")
 ## How large one pixel of the arm is drawn.
-const ARM_PIXEL := 6.0
-const ARM_AT := Vector2(24, 0)
+const ARM_PIXEL := 5.0
+## Comes up from the bottom of the screen and ends under the tabs.
+const ARM_AT := Vector2(24, 120)
 ## The first socket and the slot for the bracer, in pixels of the arm.
 const SOCKET_AT := Vector2(17, 24)
 const SOCKET_STEP := 16.0
 const WORN_AT := Vector2(17, 106)
-const SOCKET_SIZE := Vector2(72, 72)
-const CAPTION_X := 276.0
-const BAG_AT := Vector2(640, 212)
+const SOCKET_SIZE := Vector2(60, 60)
+const CAPTION_X := 244.0
+const BAG_AT := Vector2(640, 230)
 const BAG_COLUMNS := 6
 ## The column of worn armor.
 const ARMOR_X := 528.0
@@ -120,21 +121,21 @@ func _build() -> void:
 	_captions.draw.connect(_draw_captions)
 	add_child(_captions)
 
-	_add_label(_title, Vector2(BAG_AT.x, 22), 28)
-	_add_label(_bonuses, Vector2(BAG_AT.x, 64), 16)
+	_add_label(_title, Vector2(BAG_AT.x, 54), 28)
+	_add_label(_bonuses, Vector2(BAG_AT.x, 94), 16)
 	var bag_label := Label.new()
 	bag_label.text = "Bag"
-	_add_label(bag_label, Vector2(BAG_AT.x, 180), 18)
+	_add_label(bag_label, Vector2(BAG_AT.x, 198), 18)
 	var armor_label := Label.new()
 	armor_label.text = "Armor"
-	_add_label(armor_label, Vector2(ARMOR_X, 180), 18)
-	_add_label(_note, Vector2(BAG_AT.x + 60, 182), 16)
+	_add_label(armor_label, Vector2(ARMOR_X, 198), 18)
+	_add_label(_note, Vector2(BAG_AT.x + 60, 200), 16)
 	var hint := Label.new()
-	hint.text = "Tab: close    C: stats"
+	hint.text = "Esc: close"
 	hint.modulate.a = 0.6
-	_add_label(hint, Vector2(BAG_AT.x, 676), 15)
+	_add_label(hint, Vector2(BAG_AT.x, 688), 15)
 
-	_power.position = Vector2(1020, 22)
+	_power.position = Vector2(1020, 58)
 	_power.size = Vector2(200, 80)
 	add_child(_power)
 	# Last, so they are drawn over everything else.
@@ -386,7 +387,7 @@ func _draw_captions() -> void:
 		if tile.closed:
 			continue
 		if tile.item == null:
-			_caption("Empty socket", y + 42, 15, Color(ItemTile.QUIET, 0.6))
+			_caption("Empty socket", y + 35, 15, Color(ItemTile.QUIET, 0.6))
 			continue
 		var rune := tile.item as Rune
 		var first := rune.short
@@ -402,13 +403,13 @@ func _draw_captions() -> void:
 		else:
 			var helped := bracer.resolve().filter(func(spec: SkillSpec) -> bool: return spec.supports.has(rune))
 			second = "Helps " + (helped[0] as SkillSpec).rune.title if helped.size() == 1 else "Helps %d skills" % helped.size()
-		_caption(rune.title, y + 17, 15, Color.WHITE)
-		_caption(first, y + 41, 20, rune.color)
-		_caption(second, y + 63, 15, color)
-	_caption("Your bracer", _worn_tile.position.y + 32, 15, ItemTile.QUIET)
-	_caption(bracer.title, _worn_tile.position.y + 56, 18, bracer.color())
+		_caption(rune.title, y + 12, 15, Color.WHITE)
+		_caption(first, y + 35, 20, rune.color)
+		_caption(second, y + 56, 15, color)
+	_caption("Your bracer", _worn_tile.position.y + 24, 15, ItemTile.QUIET)
+	_caption(bracer.title, _worn_tile.position.y + 48, 18, bracer.color())
 	if bracer.resolve().is_empty():
-		_caption("No skill rune. You can't attack!", 90, 18, ItemTile.WORSE)
+		_caption("No skill rune. You can't attack!", 200, 18, ItemTile.WORSE)
 
 
 func _caption(text: String, y: float, font_size: int, color: Color) -> void:

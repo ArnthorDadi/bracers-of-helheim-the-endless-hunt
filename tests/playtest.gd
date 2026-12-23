@@ -1639,12 +1639,63 @@ func _check_stats() -> void:
 	_expect("and closes them", not sheet.visible and not paused)
 	await _press(&"bracer")
 	await _press(&"stats")
-	_expect("C goes from gear to stats", sheet.visible and not _main.bracer_screen.visible and paused)
+	_expect("C goes from gear to stats", _main.menu_tabs.current == MenuTabs.Tab.STATS and sheet.visible and not _main.bracer_screen.visible and paused)
 	await _press(&"bracer")
-	_expect("Tab goes back to gear", not sheet.visible and _main.bracer_screen.visible and paused)
+	_expect("I goes back to gear", _main.menu_tabs.current == MenuTabs.Tab.GEAR and not sheet.visible and _main.bracer_screen.visible and paused)
 	await _press(&"stats")
 	await _press(&"ui_cancel")
-	_expect("Esc closes the stats", not sheet.visible and not paused and not _main.pause_menu.visible)
+	_expect("Esc closes the stats", not _main.menu_tabs.visible and not sheet.visible and not paused and not _main.pause_menu.visible)
+	await _press(&"bracer")
+	await _press(&"skill_4")
+	_expect("E goes to the next tab", _main.open_tab() == MenuTabs.Tab.STATS and paused)
+	await _press(&"skill_3")
+	_expect("Q goes back", _main.open_tab() == MenuTabs.Tab.GEAR and paused)
+	await _click(_main.menu_tabs.button(MenuTabs.Tab.STATS))
+	_expect("a click opens a tab", _main.open_tab() == MenuTabs.Tab.STATS and paused)
+	await _click(_main.menu_tabs.button(MenuTabs.Tab.STATS))
+	_expect("a click on the open tab keeps it", _main.open_tab() == MenuTabs.Tab.STATS and paused)
+	await _click(_main.menu_tabs.button(MenuTabs.Tab.GEAR))
+	bag.pick_up(Loot.of_rune(RuneLibrary.find(&"splinter")))
+	var from: Control = _main.bracer_screen._bag_tiles[0]
+	await _mouse(from.get_global_rect().get_center(), true)
+	await _move_mouse(from.get_global_rect().get_center() + Vector2(60, 60), Vector2(60, 60))
+	await _press(&"stats")
+	_expect("a dragged item keeps the gear open", root.gui_is_dragging() and _main.open_tab() == MenuTabs.Tab.GEAR)
+	await _mouse(Vector2(640, 700), false)
+	bag.slots[0] = null
+	bag.changed.emit()
+	await _press(&"bracer")
+	_expect("I closes the gear", not _main.menu_tabs.visible and not paused)
+	var pressed := func(key: Key) -> Array:
+		var event := InputEventKey.new()
+		event.physical_keycode = key
+		event.pressed = true
+		return [&"bracer", &"stats", &"map"].filter(func(action: StringName) -> bool: return event.is_action_pressed(action))
+	_expect("each key does one thing", [pressed.call(KEY_I), pressed.call(KEY_C), pressed.call(KEY_TAB)] == [[&"bracer"], [&"stats"], [&"map"]])
+
+	var minimap := _main.minimap
+	await _press(&"map")
+	_expect("no map at home", not minimap.large)
+	_main.start_map(1, 11)
+	for i: int in 30:
+		await process_frame
+	var corner := minimap.get_rect()
+	await _press(&"map")
+	for i: int in 15:
+		await process_frame
+	_expect("Tab puts the map over the whole screen", minimap.get_rect().is_equal_approx(Rect2(Vector2.ZERO, _main.hud.size)) and minimap.modulate.a < 0.8 and not paused)
+	var walls: PackedVector2Array = minimap._walls
+	var lines := {}
+	for i: int in range(0, walls.size(), 2):
+		lines[[walls[i], walls[i + 1]]] = true
+	_expect("it has wall lines, each once: %d" % lines.size(), lines.size() > 10 and lines.size() * 2 == walls.size())
+	_expect("it was in the corner: %s" % corner, corner.is_equal_approx(Rect2(_main.hud.size.x - 276.0, 16, 260, 160)))
+	await _press(&"map")
+	for i: int in 15:
+		await process_frame
+	_expect("and back", minimap.get_rect().is_equal_approx(corner) and is_equal_approx(minimap.modulate.a, 1.0))
+	_main.go_home(1)
+
 	_main.open_station(Station.Kind.FORGE)
 	await _press(&"stats")
 	_expect("C does nothing at the forge", not sheet.visible)

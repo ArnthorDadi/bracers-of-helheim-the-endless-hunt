@@ -14,6 +14,8 @@ var save_path := "user://save.json"
 @onready var _views: Dictionary[Station.Kind, StationView] = {
 	Station.Kind.MAPS: MapTableView.new(), Station.Kind.FORGE: ForgeView.new(), Station.Kind.RUNES: RuneStoneView.new()}
 @onready var stats_view := StatsView.new()
+@onready var minimap: Minimap = $Interface/Minimap
+@onready var menu_tabs := MenuTabs.new()
 @onready var _darkness: CanvasModulate = $Level/Darkness
 
 ## What the map table offers on this visit, and what he chose.
@@ -34,6 +36,12 @@ func _ready() -> void:
 		view.inventory = player.inventory
 		view.closed.connect(func() -> void: get_tree().paused = false)
 		$Interface.add_child(view)
+	# Over both screens it belongs to.
+	$Interface.add_child(menu_tabs)
+	for screen: Control in [bracer_screen, stats_view]:
+		screen.visibility_changed.connect(func() -> void: menu_tabs.show_tab(open_tab()))
+	menu_tabs.chosen.connect(go_to_tab)
+	menu_tabs.stepped.connect(_step_tab)
 	(_views[Station.Kind.MAPS] as MapTableView).chosen.connect(_choose)
 	level.message.connect(hud.show_message)
 	level.announced.connect(hud.announce)
@@ -58,25 +66,75 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif pause_menu.visible:
 		return
-	elif event.is_action_pressed(&"stats") and (stats_view.visible or _open_view() == null):
-		toggle_stats()
-		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed(&"bracer") and stats_view.visible:
-		stats_view.close()
-		toggle_bracer()
-		get_viewport().set_input_as_handled()
+	elif open_tab() != MenuTabs.Tab.NONE:
+		_menu_input(event)
 	elif _open_view() != null:
 		return
 	elif event.is_action_pressed(&"bracer"):
 		toggle_bracer()
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed(&"restart") and player.is_dead() and not bracer_screen.visible:
+	elif event.is_action_pressed(&"stats"):
+		toggle_stats()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"map"):
+		if not level.is_home and not player.is_dead():
+			minimap.large = not minimap.large
+			Sound.play(&"ui_move")
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"restart") and player.is_dead():
 		restart()
-	elif event.is_action_pressed(&"use") and level.is_home and not bracer_screen.visible and not (level.portal != null and level.portal.is_taking()):
+	elif event.is_action_pressed(&"use") and level.is_home and not (level.portal != null and level.portal.is_taking()):
 		var station := level.station_near()
 		if station != null:
 			open_station(station.kind)
 			get_viewport().set_input_as_handled()
+
+
+## Keys while the gear or stats are open. The key of the open tab closes it.
+func _menu_input(event: InputEvent) -> void:
+	var keys: Array[StringName] = [&"bracer", &"stats"]
+	for tab: int in keys.size():
+		if event.is_action_pressed(keys[tab]):
+			if tab == open_tab():
+				_close_tab()
+			else:
+				go_to_tab(tab as MenuTabs.Tab)
+			get_viewport().set_input_as_handled()
+	# The keys of two skills, which are free while the game is paused.
+	if event.is_action_pressed(&"skill_3"):
+		_step_tab(-1)
+	elif event.is_action_pressed(&"skill_4"):
+		_step_tab(1)
+	elif event.is_action_pressed(&"map"):
+		get_viewport().set_input_as_handled()
+
+
+func open_tab() -> MenuTabs.Tab:
+	if bracer_screen.visible:
+		return MenuTabs.Tab.GEAR
+	return MenuTabs.Tab.STATS if stats_view.visible else MenuTabs.Tab.NONE
+
+
+## An item that is being dragged keeps its screen open.
+func go_to_tab(tab: MenuTabs.Tab) -> void:
+	if tab == open_tab() or get_viewport().gui_is_dragging():
+		return
+	_close_tab()
+	if tab == MenuTabs.Tab.GEAR:
+		toggle_bracer()
+	else:
+		toggle_stats()
+
+
+func _step_tab(way: int) -> void:
+	go_to_tab(wrapi(open_tab() + way, 0, MenuTabs.TITLES.size()) as MenuTabs.Tab)
+
+
+func _close_tab() -> void:
+	if bracer_screen.visible:
+		toggle_bracer()
+	elif stats_view.visible:
+		toggle_stats()
 
 
 func start_map(depth: int, map_seed: int = randi(), offer := MapOffer.new()) -> void:
@@ -153,13 +211,11 @@ func toggle_bracer() -> void:
 	get_tree().paused = bracer_screen.visible
 
 
-## Takes the place of the gear screen when that is open.
 func toggle_stats() -> void:
 	Sound.play(&"open")
 	if stats_view.visible:
 		stats_view.close()
 		return
-	bracer_screen.visible = false
 	get_tree().paused = true
 	stats_view.open()
 
