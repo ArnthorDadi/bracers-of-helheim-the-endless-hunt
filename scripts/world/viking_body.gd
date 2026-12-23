@@ -14,6 +14,8 @@ const STIFFNESS := 260.0
 const DAMPING := 17.0
 ## Longest step the springs stay steady with.
 const SPRING_STEP := 1.0 / 60.0
+## Of the sprites, above the feet.
+const MIDDLE := Vector2(0, -16)
 
 var _side := 1.0
 var _turn := 1.0
@@ -64,6 +66,22 @@ func reset() -> void:
 func fall() -> void:
 	_rest()
 	rotation = PI / 2.0
+
+
+## Pulled thin and spun into `middle`. `share` goes from 0 to 1. Ends with `reset`.
+func vanish(share: float, middle: Vector2) -> void:
+	var left := 1.0 - share * share
+	rotation = _side * share * share * TAU
+	scale = _base_scale * Vector2(_side * left * (1.0 - 0.5 * share), left)
+	# Turns around the middle of the body, not the feet.
+	var at := (_base_position + MIDDLE * _base_scale).lerp(middle, smoothstep(0.0, 0.8, share))
+	position = at - (MIDDLE * scale).rotated(rotation)
+	modulate = Color.WHITE.lerp(Color(1.6, 2.6, 3.4), share)
+
+
+## Squashed by hitting the ground.
+func land() -> void:
+	_stretch_speed -= 9.0
 
 
 func bump() -> void:

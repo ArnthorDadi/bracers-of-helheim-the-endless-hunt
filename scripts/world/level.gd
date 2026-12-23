@@ -2,6 +2,8 @@ class_name Level
 extends Node2D
 ## One generated map: floor, walls, enemies, chests, drops and the way out.
 
+## A portal has taken the player. `finished` follows when he is through.
+signal leaving
 signal finished
 signal message(text: String, color: Color)
 ## Big words across the screen, about something at `at` on the screen plane.

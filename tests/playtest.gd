@@ -51,6 +51,7 @@ func _run() -> void:
 		await _check_boss_moments()
 		await _check_viking_moves()
 		await _check_enemy_attacks()
+		await _check_travel()
 		await _check_torches()
 	if _part == "save":
 		await _check_save()
@@ -116,7 +117,7 @@ func _check_fight_sounds() -> void:
 	if _part == "still":
 		expected = [&"throw", &"hit", &"swipe", &"hurt", &"death"]
 	elif _part != "start":
-		expected.append_array([&"boss_roar", &"boss_slam", &"boss_fall", &"portal", &"portal_enter", &"drop_rare", &"pickup_rare", &"chest"])
+		expected.append_array([&"boss_roar", &"boss_slam", &"boss_fall", &"portal", &"portal_enter", &"land", &"drop_rare", &"pickup_rare", &"chest"])
 		expected.append({"hammer_storm": &"throw", "wide_slam": &"slam", "frost_nova": &"frost"}[_part])
 	var silent := expected.filter(func(id: StringName) -> bool: return not Sound.play_counts.has(id))
 	_expect("sounds were heard, missing: %s" % [silent], silent.is_empty())
@@ -587,6 +588,71 @@ func _check_boss_moments() -> void:
 	await _close()
 
 
+## A portal pulls the player in, the view closes, and he drops onto the next map.
+func _check_travel() -> void:
+	await _open()
+	var view: TravelView = _main.get_node("Interface/TravelView")
+	_main.start_map(1, 11)
+	var level := _main.level
+	var player := _main.player
+	_expect("a new map opens from the dark", view.visible and view._hole() < 0.05)
+	Input.action_press(&"move_right")
+	var from := player.ground
+	for i: int in 6:
+		await process_frame
+	Input.action_release(&"move_right")
+	_expect("he moves at once while he drops in", player.ground.x > from.x + 10.0 and player._body.position.y < -100.0)
+	for i: int in 60:
+		await process_frame
+	_expect("then stands in a clear view", not view.visible and player._body.position.y > -5.0 and Sound.play_counts.has(&"land"))
+	level.portal = Portal.create(level, player.ground + Vector2(20, 0))
+	level.portal._armed = true
+	level.portal._age = Portal.DELAY
+	level.add_effect(level.portal)
+	var portal := level.portal
+	var path := "user://playtest_travel_%d.json" % OS.get_process_id()
+	_main.save_path = path
+	player.take_damage(1.0)
+	player._grace_left = 0.0
+	for i: int in 200:
+		await process_frame
+		if portal.is_taking():
+			break
+	player.take_damage(1e9)
+	_expect("he is safe from the moment the portal has him", portal.taken_share() == 0.0 and not player.is_dead())
+	_expect("leaving the game on the way keeps the cleared map", SaveFile.peek_depth(path) == 2)
+	for i: int in 200:
+		await process_frame
+		if portal.taken_share() > 0.8:
+			break
+	_expect("the portal pulls him in and the view closes", player.ground.distance_to(portal.ground) < 1.0 and player._body.scale.y < 2.0 and view.visible and view._hole() < 0.3)
+	_expect("no trace of the last hit", player._body.modulate.b > 2.0)
+	_main.toggle_bracer()
+	for i: int in 60:
+		await process_frame
+	_expect("the journey waits while the game is paused", level.depth == 1)
+	_main.toggle_bracer()
+	for i: int in 60:
+		if level.depth == 2:
+			break
+		await process_frame
+	_expect("he arrives one map deeper", level.depth == 2 and level.portal == null and not player._taken and _main.hud._card.is_shown())
+	_expect("and is saved there", SaveFile.peek_depth(path) == 2)
+	_main.save_path = ""
+	DirAccess.remove_absolute(path)
+	for i: int in 60:
+		await process_frame
+	_expect("whole again", not view.visible and is_equal_approx(player.self_modulate.a, 1.0) and player._body.modulate == Color.WHITE and absf(player._body.rotation) < 0.2)
+	_main.restart()
+	_expect("a new try has no title card", not _main.hud._card.is_shown())
+	await process_frame
+	player.take_damage(1e9)
+	for i: int in 30:
+		await process_frame
+	_expect("dying in the drop leaves him on the ground", player.is_dead() and player._body.position.y > -5.0)
+	await _close()
+
+
 ## Enemies coil before they strike and lunge when they do.
 func _check_enemy_attacks() -> void:
 	await _open()
@@ -657,7 +723,8 @@ func _check_viking_moves() -> void:
 	var wait := func(frames: int) -> void:
 		for i: int in frames:
 			await process_frame
-	await wait.call(2)
+	# Until he has landed and the dust is gone.
+	await wait.call(90)
 	var start := player.ground
 	Input.action_press(&"move_right")
 	await wait.call(2)
