@@ -300,6 +300,7 @@ EFFECTS = {
     "death": lambda r: mixed((0, drum(r, 38, 2.4, 0.3), 1.2), (0.1, choir(r, note(-12), 1.2, 0.1, 1.6), 0.12), (0.1, choir(r, note(-11), 1.2, 0.1, 1.6), 0.12)),
     "explode": lambda r: mixed((0, drum(r, 58, 0.6, 0.8), 0.9), (0, hiss(r, 0.55, 200, 2600, 8), 2.6)),
     "step": lambda r: mixed((0, hiss(r, 0.09, 180, 1300, 48), 1.0), (0.03, hiss(r, 0.06, 1500, 4500, 60), 0.2)),
+    "rattle": lambda r: mixed(*[(i * 0.07, mixed((0, hiss(r, 0.07, 300, 2200, 45), 1.2), (0, drum(r, 150, 0.12, 0.5), 0.5)), 0.4 + 0.12 * i) for i in range(6)]),
     "chest": lambda r: mixed((0, hiss(r, 0.12, 200, 1200, 35), 1.2), (0.05, growl(r, 210, 0.35, 0.1), 0.25), (0.3, arpeggio((12, 15, 19, 24), 0.07, 1.4), 0.6)),
     "drop_rare": lambda r: mixed((0, ring([1174, 1760, 2637, 3520], 1.8, 2.6), 0.5), (0.09, ring([1568, 2349, 3136], 1.7, 2.8), 0.5), (0, drum(r, 60, 0.5, 0.1), 0.4)),
     "pickup": lambda r: arpeggio((24, 31), 0.05, 0.35),

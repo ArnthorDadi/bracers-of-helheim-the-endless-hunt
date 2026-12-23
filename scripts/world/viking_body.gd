@@ -14,6 +14,7 @@ var _walk := 0.0
 var _blink := -2.0
 var _breath := -4.0
 var _swing := 0.0
+var _bump := 0.0
 
 @onready var _base_scale := scale
 @onready var _legs: Sprite2D = $Legs
@@ -26,6 +27,10 @@ func swing() -> void:
 	_swing = 1.0
 
 
+func bump() -> void:
+	_bump = 1.0
+
+
 func animate(delta: float, moving: bool, facing: Vector2) -> void:
 	_time += delta
 	_swing = maxf(0.0, _swing - delta * 6.0)
@@ -33,7 +38,8 @@ func animate(delta: float, moving: bool, facing: Vector2) -> void:
 		_side = signf(facing.x)
 	_turn = lerpf(_turn, _side, 1.0 - exp(-16.0 * delta))
 	_walk = _walk + delta if moving else 0.0
-	var pulse := 1.0 + sin(_time * 3.0) * 0.025
+	_bump = maxf(0.0, _bump - delta * 6.0)
+	var pulse := 1.0 + sin(_time * 3.0) * 0.025 + _bump * 0.12
 	scale = Vector2(_base_scale.x * _turn * pulse, _base_scale.y * pulse)
 	rotation = sin(_walk * 12.0) * 0.08 + _swing * 0.3 * _side
 	position.y = -absf(sin(_walk * 12.0)) * 3.0

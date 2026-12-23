@@ -91,6 +91,11 @@ func place(at: Vector2) -> void:
 	camera.reset_smoothing()
 
 
+## A small swell when something is picked up.
+func bump() -> void:
+	_body.bump()
+
+
 func heal(amount: float) -> void:
 	if not is_dead():
 		health = minf(max_health(), health + amount)
