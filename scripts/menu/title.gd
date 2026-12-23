@@ -3,13 +3,16 @@ extends Control
 ## First screen: continue, start over, change settings or quit.
 
 const MENU_AT := Vector2(78, 372)
-const FADE := 0.5
+const FADE := 0.6
+## How far the picture comes closer when the game starts.
+const ZOOM := 1.18
 
 ## Set before the scene enters the tree. Empty means no save, as scripted playtests need.
 var save_path := "user://save.json"
 
 var _page: MenuList
 var _leaving := false
+var _art := TitleArt.new()
 var _curtain := ColorRect.new()
 
 
@@ -18,9 +21,8 @@ func _ready() -> void:
 	Settings.apply_to_window(get_window())
 	Sound.apply_settings()
 	Sound.play_music(&"title")
-	var art := TitleArt.new()
-	art.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(art)
+	_art.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_art)
 	var title := RuneTitle.new()
 	title.position = Vector2(84, 74)
 	add_child(title)
@@ -70,8 +72,12 @@ func play() -> void:
 	if _leaving:
 		return
 	_leaving = true
+	_art.strike()
+	# Inside the picture, or a tall window would show its edge.
+	_art.pivot_offset = _art.viking_at().clamp(Vector2.ZERO, _art.size)
 	var tween := create_tween()
-	tween.tween_property(_curtain, "modulate:a", 1.0, FADE)
+	tween.tween_property(_art, "scale", Vector2.ONE * ZOOM, FADE).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.parallel().tween_property(_curtain, "modulate:a", 1.0, FADE).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tween.tween_callback(func() -> void:
 		var main: Main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 		main.save_path = save_path
@@ -88,5 +94,3 @@ func _open(page: MenuList) -> void:
 	# Tall pages move up, so the last button stays on screen.
 	page.position = Vector2(MENU_AT.x, minf(MENU_AT.y, size.y - page.get_combined_minimum_size().y - 24.0))
 	page.focus_first()
-	page.modulate.a = 0.0
-	create_tween().tween_property(page, "modulate:a", 1.0, 0.25)

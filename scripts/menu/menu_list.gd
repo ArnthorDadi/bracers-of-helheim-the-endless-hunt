@@ -4,15 +4,61 @@ extends VBoxContainer
 
 const IDLE := Color(0.7, 0.8, 0.88)
 const LIT := Color(1.0, 0.76, 0.4)
-
+## Rows fade in one after another, and buttons also glide in from the right. They can be used from the start.
+const ROW_DELAY := 0.045
+const ROW_TIME := 0.22
+const ROW_GLIDE := 46.0
+const MARGIN := 14.0
+## How far the chosen button steps out.
+const STEP := 14.0
+const GLOW := 0.13
+const PRESS_GLOW := 0.6
 
 var row_height := 46.0
 ## True while focus moves by itself, which should make no sound.
 var _quiet := false
+var _age := 0.0
+## For each button, 0 to 1: how far it has stepped out, and what is left of the flash from a press.
+var _steps: Dictionary[Button, float] = {}
+var _flashes: Dictionary[Button, float] = {}
 
 
 func _init() -> void:
 	add_theme_constant_override("separation", 6)
+
+
+func _process(delta: float) -> void:
+	# The pause menu stays around, hidden, while the game runs.
+	if not is_visible_in_tree():
+		return
+	_age += delta
+	for i: int in get_child_count():
+		(get_child(i) as Control).modulate.a = _entered(i)
+	for button: Button in _steps:
+		var goal := 1.0 if button.has_focus() else 0.0
+		_steps[button] = lerpf(_steps[button], goal, 1.0 - exp(-18.0 * delta))
+		if absf(_steps[button] - goal) < 0.01:
+			_steps[button] = goal
+		_flashes[button] = maxf(0.0, _flashes[button] - delta * 3.0)
+		_place(button)
+
+
+## 0 to 1, slowing down at the end.
+func _entered(row: int) -> float:
+	return 1.0 - pow(1.0 - clampf((_age - row * ROW_DELAY) / ROW_TIME, 0.0, 1.0), 3.0)
+
+
+## The container owns the position of a button, so its text is moved by the margin instead.
+func _place(button: Button) -> void:
+	var margin := MARGIN + STEP * _steps[button] + ROW_GLIDE * (1.0 - _entered(button.get_index()))
+	var glow := lerpf(GLOW * _steps[button], PRESS_GLOW, _flashes[button])
+	var plain := button.get_theme_stylebox(&"normal")
+	var lit := button.get_theme_stylebox(&"focus") as StyleBoxFlat
+	# Every write redraws the button, even with the same value.
+	if not is_equal_approx(plain.content_margin_left, margin):
+		plain.content_margin_left = margin
+	if not is_equal_approx(lit.bg_color.a, glow):
+		lit.bg_color.a = glow
 
 
 func add_heading(text: String, font_size: int = 30) -> Label:
@@ -22,6 +68,7 @@ func add_heading(text: String, font_size: int = 30) -> Label:
 	label.add_theme_constant_override("outline_size", 6)
 	label.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.05, 0.9))
 	add_child(label)
+	label.modulate.a = 0.0
 	return label
 
 
@@ -29,12 +76,16 @@ func add_item(text: String, action: Callable = Callable()) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.custom_minimum_size = Vector2(330, row_height)
-	button.pressed.connect(func() -> void: Sound.play(&"ui_press"))
+	button.custom_minimum_size = Vector2(360, row_height)
+	button.pressed.connect(func() -> void:
+		_flashes[button] = 1.0
+		Sound.play(&"ui_press"))
 	if action.is_valid():
 		button.pressed.connect(action)
 	_style(button)
 	add_child(button)
+	button.modulate.a = 0.0
+	_place(button)
 	return button
 
 
@@ -76,6 +127,7 @@ func add_slider(text: String, value: float, action: Callable) -> HSlider:
 	for part: Control in [inset, label, slider]:
 		row.add_child(part)
 	add_child(row)
+	row.modulate.a = 0.0
 	return slider
 
 
@@ -103,7 +155,6 @@ func _style(button: Button) -> void:
 	for state: String in ["font_hover_color", "font_focus_color", "font_hover_pressed_color"]:
 		button.add_theme_color_override(state, LIT)
 	var plain := StyleBoxEmpty.new()
-	plain.content_margin_left = 14.0
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 		button.add_theme_stylebox_override(state, plain)
 	var lit := StyleBoxFlat.new()
@@ -114,3 +165,5 @@ func _style(button: Button) -> void:
 	# One highlight for mouse and keys.
 	button.mouse_entered.connect(button.grab_focus)
 	button.focus_entered.connect(_tick)
+	_steps[button] = 0.0
+	_flashes[button] = 0.0
