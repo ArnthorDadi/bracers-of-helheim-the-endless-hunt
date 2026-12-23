@@ -5,6 +5,8 @@ extends VBoxContainer
 const IDLE := Color(0.7, 0.8, 0.88)
 const LIT := Color(1.0, 0.76, 0.4)
 const NOTE := Color(0.62, 0.72, 0.8)
+## The longest heading, in characters, that is drawn in cut letters.
+const HEADING_WORDS := 20
 ## Rows fade in one after another, and buttons also glide in from the right. They can be used from the start.
 const ROW_DELAY := 0.045
 const ROW_TIME := 0.22
@@ -74,9 +76,21 @@ func add_heading(text: String, font_size: int = 30) -> Label:
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_constant_override("outline_size", 6)
 	label.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.05, 0.9))
+	# A sentence stays in the plain letters: the cut ones are for a few words.
+	if carved and text.length() <= HEADING_WORDS:
+		_carve_label(label, font_size * 0.8, func() -> Color: return Color.WHITE)
 	add_child(label)
 	label.modulate.a = 0.0
 	return label
+
+
+## Draws a label in the title's hand-cut letters. Its own words stay, unseen, for its size.
+func _carve_label(label: Label, height: float, color: Callable) -> void:
+	for state: String in ["font_color", "font_outline_color"]:
+		label.add_theme_color_override(state, Color.TRANSPARENT)
+	label.draw.connect(func() -> void:
+		RuneTitle.carve(label, label.text.to_upper(), Vector2(2.0, (label.size.y - height) / 2.0), height, height * 0.16, color.call()))
+	label.custom_minimum_size.x = maxf(label.custom_minimum_size.x, RuneTitle.width_of(label.text.to_upper(), height) + 8.0)
 
 
 ## Gives a row colours of its own, as for one that destroys something.
@@ -137,10 +151,11 @@ func add_switch(text: String, on: bool, action: Callable) -> Button:
 
 func add_slider(text: String, value: float, action: Callable) -> HSlider:
 	var row := HBoxContainer.new()
-	row.custom_minimum_size = Vector2(430, row_height)
+	# Cut letters are wider, and every slider must start at the same place.
+	row.custom_minimum_size = Vector2(500 if carved else 430, row_height)
 	var label := Label.new()
 	label.text = text
-	label.custom_minimum_size = Vector2(190, 0)
+	label.custom_minimum_size = Vector2(260 if carved else 190, 0)
 	label.add_theme_font_size_override("font_size", 24)
 	label.add_theme_constant_override("outline_size", 6)
 	label.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.05, 0.9))
@@ -153,8 +168,13 @@ func add_slider(text: String, value: float, action: Callable) -> HSlider:
 	slider.value = value
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	slider.focus_entered.connect(func() -> void: label.add_theme_color_override("font_color", LIT))
-	slider.focus_exited.connect(func() -> void: label.add_theme_color_override("font_color", IDLE))
+	if carved:
+		_carve_label(label, row_height * 0.5, func() -> Color: return LIT if slider.has_focus() else IDLE)
+		slider.focus_entered.connect(label.queue_redraw)
+		slider.focus_exited.connect(label.queue_redraw)
+	else:
+		slider.focus_entered.connect(func() -> void: label.add_theme_color_override("font_color", LIT))
+		slider.focus_exited.connect(func() -> void: label.add_theme_color_override("font_color", IDLE))
 	slider.mouse_entered.connect(slider.grab_focus)
 	slider.focus_entered.connect(_tick)
 	slider.value_changed.connect(action)

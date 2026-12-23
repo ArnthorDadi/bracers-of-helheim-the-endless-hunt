@@ -93,6 +93,7 @@ func show_menu() -> void:
 
 func show_settings() -> void:
 	var menu := SettingsMenu.new()
+	menu.carved = true
 	menu.closed.connect(show_menu)
 	_open(menu)
 
