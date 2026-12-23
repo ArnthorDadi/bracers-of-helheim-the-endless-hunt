@@ -61,6 +61,7 @@ func _run() -> void:
 		await _check_packs()
 		await _check_swarm()
 		await _check_archers()
+		await _check_marks()
 		await _check_dodge()
 		await _check_torches()
 	if _part == "home":
@@ -2274,6 +2275,31 @@ class InFrame extends Node2D:
 	func _process(_delta: float) -> void:
 		act.call()
 		queue_free()
+
+
+## Enemies only draw again when something about them changed, so check that it is noticed.
+func _check_marks() -> void:
+	await _open()
+	var level := _main.level
+	level.player.health = 1e9
+	var drawn := [0]
+	var draugr := level.spawn(Level.DRAUGR, level.player.ground + Vector2(30, 0))
+	draugr.max_health = 1e6
+	draugr.health = 1e6
+	draugr.draw.connect(func() -> void: drawn[0] += 1)
+	level.wake(draugr)
+	var changes := 0
+	var before := [draugr._state == Draugr.State.WINDUP, 0, false]
+	for i: int in 240:
+		if i == 60:
+			draugr.take_hit({&"fire": 50.0, &"lightning": 50.0}, Vector2.ZERO)
+		await process_frame
+		var now := [draugr._state == Draugr.State.WINDUP, draugr.ailments.burn_stacks(), draugr.ailments.shock > 0.0]
+		changes += int(now != before)
+		before = now
+	_expect("an attack, a burn and a shock are drawn: %d changes" % changes, changes >= 5 and drawn[0] >= changes)
+	_expect("and not every frame: %d of 240" % drawn[0], drawn[0] < 40)
+	await _close()
 
 
 ## Archers are fair: a clear aim, an arrow that can be sidestepped, and few at once.
