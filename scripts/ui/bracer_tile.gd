@@ -5,11 +5,20 @@ extends Control
 signal equip_requested(slot: int)
 signal salvage_requested(slot: int)
 
+const BETTER := Color(0.55, 0.94, 0.55)
+const WORSE := Color(1.0, 0.54, 0.45)
+
 var slot := 0
 var bracer: Bracer:
 	set(value):
 		bracer = value
-		tooltip_text = "" if bracer == null else bracer.describe()
+		queue_redraw()
+
+
+## Attack power with this one on, compared with now. In percent.
+var change := 0:
+	set(value):
+		change = value
 		queue_redraw()
 
 
@@ -24,7 +33,11 @@ func _draw() -> void:
 	if bracer == null:
 		draw_rect(rect, Color(0.2, 0.25, 0.32), false, 2.0)
 	else:
-		Drop.draw_bracer(self, rect, bracer)
+		Drop.draw_bracer(self, rect, bracer, 17.0)
+		draw_rect(Rect2(2, size.y - 19, size.x - 4, 17), Color(0.05, 0.07, 0.1))
+		var text := "same" if change == 0 else "%+d%%" % change
+		var color := Color(0.6, 0.66, 0.74) if change == 0 else (BETTER if change > 0 else WORSE)
+		TitleCard.draw_text(self, text, Vector2((size.x - TitleCard.width_of(text, 13)) / 2.0, size.y - 6), 13, color, 3)
 	if rect.has_point(get_local_mouse_position()):
 		draw_rect(rect, Color(1, 1, 1, 0.12))
 

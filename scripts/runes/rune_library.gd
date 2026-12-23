@@ -5,28 +5,28 @@ extends RefCounted
 
 static func all() -> Array[Rune]:
 	return [
-		_skill(&"mjolnir", "Mjölnir's Call", "Throw a hammer that shocks. Shocked enemies take more damage from later hits.",
+		_skill(&"mjolnir", "Mjölnir's Call", "Throw", "Throw a hammer that shocks. Shocked enemies take more damage from later hits.",
 			Rune.Shape.PROJECTILE, &"lightning", [&"projectile", &"lightning"], 22.0, 0.45, 16.0, Color("7fb8ff"),
 			[0.35, 0.12, 0.35, 0.88, 0.35, 0.3, 0.68, 0.5, 0.68, 0.5, 0.35, 0.7]),
-		_skill(&"jotunn", "Jötunn Slam", "Smash the ground in front of you.",
+		_skill(&"jotunn", "Jötunn Slam", "Smash", "Smash the ground in front of you.",
 			Rune.Shape.SLAM, &"physical", [&"area", &"physical"], 34.0, 0.75, 95.0, Color("d9a066"),
 			[0.3, 0.88, 0.3, 0.12, 0.3, 0.12, 0.7, 0.35, 0.7, 0.35, 0.7, 0.88]),
-		_skill(&"nifl", "Breath of Niflheim", "Burst of frost around you. Chills and slows.",
+		_skill(&"nifl", "Breath of Niflheim", "Frost burst", "Burst of frost around you. Chills and slows.",
 			Rune.Shape.NOVA, &"ice", [&"area", &"ice"], 20.0, 1.4, 165.0, Color("a8f0f0"),
 			[0.5, 0.1, 0.5, 0.9]),
-		_support(&"splinter", "Splinter", "+2 projectiles, 30% less damage.", &"projectile", Color("9d7bea"),
+		_support(&"splinter", "Splinter", "+2 thrown", "+2 projectiles, 30% less damage.", &"projectile", Color("9d7bea"),
 			[0.5, 0.9, 0.5, 0.1, 0.5, 0.5, 0.2, 0.15, 0.5, 0.5, 0.8, 0.15],
 			[StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0), StatMod.make(&"damage", StatMod.Kind.MORE, -0.3)]),
-		_support(&"leap", "Leaping Bolt", "Projectiles jump to 2 more enemies, 15% less damage.", &"projectile", Color("6fd08c"),
+		_support(&"leap", "Leaping Bolt", "+2 jumps", "Projectiles jump to 2 more enemies, 15% less damage.", &"projectile", Color("6fd08c"),
 			[0.65, 0.1, 0.3, 0.4, 0.3, 0.4, 0.7, 0.6, 0.7, 0.6, 0.35, 0.9],
 			[StatMod.make(&"chains", StatMod.Kind.FLAT, 2.0), StatMod.make(&"damage", StatMod.Kind.MORE, -0.15)]),
-		_support(&"reach", "Ymir's Reach", "45% increased radius.", &"area", Color("e6c84f"),
+		_support(&"reach", "Ymir's Reach", "+45% radius", "45% increased radius.", &"area", Color("e6c84f"),
 			[0.5, 0.15, 0.82, 0.5, 0.82, 0.5, 0.5, 0.85, 0.5, 0.85, 0.18, 0.5, 0.18, 0.5, 0.5, 0.15],
 			[StatMod.make(&"radius", StatMod.Kind.INCREASED, 0.45)]),
-		_support(&"haste", "Berserker's Haste", "50% increased speed, 15% less damage.", &"", Color("e8e8f0"),
+		_support(&"haste", "Berserker's Haste", "+50% speed", "50% increased speed, 15% less damage.", &"", Color("e8e8f0"),
 			[0.3, 0.12, 0.3, 0.88, 0.7, 0.12, 0.7, 0.88, 0.3, 0.35, 0.7, 0.65],
 			[StatMod.make(&"speed", StatMod.Kind.INCREASED, 0.5), StatMod.make(&"damage", StatMod.Kind.MORE, -0.15)]),
-		_support(&"ember", "Fehu's Ember", "Adds 40% of damage as fire. Fire burns, up to 3 stacks.", &"", Color("ff7a45"),
+		_support(&"ember", "Fehu's Ember", "+40% fire", "Adds 40% of damage as fire. Fire burns, up to 3 stacks.", &"", Color("ff7a45"),
 			[0.35, 0.1, 0.35, 0.9, 0.35, 0.4, 0.75, 0.15, 0.35, 0.62, 0.75, 0.37],
 			[StatMod.make(&"added_fire", StatMod.Kind.FLAT, 0.4)]),
 	]
@@ -39,9 +39,9 @@ static func find(id: StringName) -> Rune:
 	return null
 
 
-static func _skill(id: StringName, title: String, text: String, shape: Rune.Shape, element: StringName,
+static func _skill(id: StringName, title: String, short: String, text: String, shape: Rune.Shape, element: StringName,
 		tags: Array[StringName], damage: float, cooldown: float, radius: float, color: Color, strokes: Array) -> Rune:
-	var rune := _base(id, title, text, color, strokes)
+	var rune := _base(id, title, short, text, color, strokes)
 	rune.kind = Rune.Kind.SKILL
 	rune.shape = shape
 	rune.element = element
@@ -52,19 +52,20 @@ static func _skill(id: StringName, title: String, text: String, shape: Rune.Shap
 	return rune
 
 
-static func _support(id: StringName, title: String, text: String, needs_tag: StringName, color: Color,
+static func _support(id: StringName, title: String, short: String, text: String, needs_tag: StringName, color: Color,
 		strokes: Array, mods: Array[StatMod]) -> Rune:
-	var rune := _base(id, title, text, color, strokes)
+	var rune := _base(id, title, short, text, color, strokes)
 	rune.kind = Rune.Kind.SUPPORT
 	rune.needs_tag = needs_tag
 	rune.mods = mods
 	return rune
 
 
-static func _base(id: StringName, title: String, text: String, color: Color, strokes: Array) -> Rune:
+static func _base(id: StringName, title: String, short: String, text: String, color: Color, strokes: Array) -> Rune:
 	var rune := Rune.new()
 	rune.id = id
 	rune.title = title
+	rune.short = short
 	rune.description = text
 	rune.color = color
 	for i: int in range(0, strokes.size(), 2):

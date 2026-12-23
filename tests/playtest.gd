@@ -1187,6 +1187,11 @@ func _check_screen() -> void:
 	# Real mouse events, so clicks and drags go through the tiles themselves.
 	var shown := screen._power._shown
 	await _click(screen._satchel_tiles[0])
+	_expect("the card closes when its rune is gone", not screen._card.visible)
+	await _hover(screen._socket_tiles[0])
+	_expect("hover opens a card clear of the runes", screen._card.visible and not screen._card.get_rect().intersects(screen._socket_tiles[3].get_rect()))
+	await _hover(screen._stash_tiles[1])
+	_expect("hover compares a bracer, clear of the stash", screen._card.visible and screen._card.get_rect().end.x < screen._stash_tiles[0].position.x)
 	_expect("click fills the first empty socket", bag.bracer.sockets[1] != null)
 	_expect("the rune drops in with a flash", screen._socket_tiles[1].scale.x > 1.0 and not screen._effects.is_idle())
 	_expect("attack power counts up", screen._power._power == _power() and screen._power._shown > shown and screen._power._shown < _power())
@@ -1209,6 +1214,7 @@ func _check_screen() -> void:
 	await _click(screen._ember_button)
 	_expect("rerolled bonuses light up", not screen._effects._glows.is_empty())
 	_expect("ember rerolls bonuses", bag.embers == 0)
+	_expect("a link that helps shows it", screen._link_views.any(func(view: LinkView) -> bool: return view.visible and view.is_live()) == not bag.bracer.flows().is_empty())
 	_expect("menu sounds play", [&"open", &"socket", &"equip", &"salvage", &"reroll"].all(func(id: StringName) -> bool: return Sound.play_counts.has(id)))
 	await _screenshot("screen_rare")
 	for i: int in 60:
@@ -1256,6 +1262,15 @@ func _move_mouse(at: Vector2, relative: Vector2) -> void:
 	event.relative = relative
 	event.button_mask = MOUSE_BUTTON_MASK_LEFT
 	root.push_input(event, true)
+	await process_frame
+
+
+func _hover(tile: Control) -> void:
+	var event := InputEventMouseMotion.new()
+	event.position = tile.get_global_rect().get_center()
+	event.global_position = event.position
+	root.push_input(event, true)
+	await process_frame
 	await process_frame
 
 
