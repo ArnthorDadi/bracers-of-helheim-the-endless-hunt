@@ -32,6 +32,10 @@ const PACK_SPREAD := 200.0
 const ARCHERS_FROM := 2
 const ARCHERS := 2
 const MOST_ARCHERS := 4
+## On the first map, the packs nearest the start are smaller and have no elite. He meets them
+## with one rune and no loot, and often two or three packs at once.
+const FIRST_PACKS := 3
+const FIRST_PACK_SHARE := 0.5
 ## Places where draugr climb out of the ground around the player.
 const AMBUSHES := 9
 const AMBUSH_SIZE := 5
@@ -343,6 +347,15 @@ func _call_pack(caller: Draugr) -> void:
 	caller.pack.clear()
 
 
+## The spots he is likely to reach first, on the first map only.
+func first_packs(packs: Array[Vector2i]) -> Array[Vector2i]:
+	if depth > 1:
+		return []
+	var nearest := packs.duplicate()
+	nearest.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return (a - map.start).length_squared() < (b - map.start).length_squared())
+	return nearest.slice(0, FIRST_PACKS)
+
+
 ## One more every second map.
 func archers_in_pack() -> int:
 	return 0 if depth < ARCHERS_FROM else mini(ARCHERS + (depth - ARCHERS_FROM) / 2, MOST_ARCHERS)
@@ -382,12 +395,14 @@ func _wake_nearby() -> void:
 func _populate() -> void:
 	boss = spawn(JARL, map.boss_at()) as Jarl
 	var packs := map.spread_spots(PACKS, PACK_GAP, SAFE_CELLS, rng)
+	var first := first_packs(packs)
 	for spot: Vector2i in packs:
 		var pack_at := DungeonMap.to_ground(Vector2(spot))
 		var pack: Array[Draugr] = []
-		for i: int in roundi((PACK_SIZE + rng.randi_range(0, 4) + _growth()) * offer.times(MapOffer.Danger.SWARM, MapOffer.LARGER)):
+		var size := (PACK_SIZE + rng.randi_range(0, 4) + _growth()) * offer.times(MapOffer.Danger.SWARM, MapOffer.LARGER)
+		for i: int in roundi(size * (FIRST_PACK_SHARE if first.has(spot) else 1.0)):
 			pack.append(spawn(ARCHER if i < archers_in_pack() else DRAUGR, pack_at + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(10.0, PACK_SPREAD)))
-		if rng.randf() < 0.6:
+		if rng.randf() < 0.6 and not first.has(spot):
 			pack.append(spawn(DRAUGR, pack_at))
 			pack.back().make_elite(rng.randi() % Draugr.ELITES.size())
 		for enemy: Draugr in pack:
