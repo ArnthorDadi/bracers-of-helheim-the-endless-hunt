@@ -21,6 +21,7 @@ func _ready() -> void:
 	pause_menu.resumed.connect(func() -> void: get_tree().paused = false)
 	pause_menu.left.connect(leave)
 	level.message.connect(hud.show_message)
+	level.announced.connect(hud.announce)
 	# Deferred, because the portal that asks for the next map is part of the old one.
 	level.finished.connect(func() -> void:
 		Sound.play(&"portal_enter")
@@ -52,6 +53,7 @@ func _input(event: InputEvent) -> void:
 
 func start_map(depth: int, map_seed: int = randi()) -> void:
 	level.build(depth, map_seed)
+	hud.clear_card()
 	Sound.play_music(&"dungeon")
 	hud.show_message("Depth %d" % depth, Color(0.8, 0.9, 1.0))
 	_save()

@@ -5,6 +5,7 @@ const KEYS: Array[String] = ["LMB", "RMB", "Q", "E"]
 const ICON := 58.0
 const MESSAGE_TIME := 3.5
 const MAX_MESSAGES := 6
+const BOSS_BAR_TIME := 0.9
 
 @export var player: Player
 @export var level: Level
@@ -13,6 +14,11 @@ const MAX_MESSAGES := 6
 var _messages: Array[Array] = []
 var _health := TrailBar.new()
 var _boss_health := TrailBar.new()
+## From 0 to 1 while the boss bar appears.
+var _boss_filled := 0.0
+var _card := TitleCard.new()
+## Share of the screen height.
+var _card_height := 0.0
 
 
 func show_message(text: String, color: Color) -> void:
@@ -21,11 +27,24 @@ func show_message(text: String, color: Color) -> void:
 		_messages.pop_front()
 
 
+## The words stay off whatever they are about: low when it is above the player, else high.
+func announce(title: String, line: String, color: Color, at: Vector2) -> void:
+	_card_height = 0.72 if at.y <= player.position.y else 0.2
+	_card.show(title, line, color)
+
+
+func clear_card() -> void:
+	_card.clear()
+
+
 func _process(delta: float) -> void:
 	for message: Array in _messages:
 		message[2] -= delta
 	_messages = _messages.filter(func(message: Array) -> bool: return message[2] > 0.0)
 	if not get_tree().paused:
+		# Real seconds, so the words land hard even in slow motion.
+		_card.update(level.hit_stop.real_delta)
+		_boss_filled = minf(1.0, _boss_filled + delta / BOSS_BAR_TIME) if _boss_awake() else 0.0
 		_health.update(player.health, player.max_health(), delta)
 		if level.boss != null:
 			_boss_health.update(level.boss.health, level.boss.max_health, delta)
@@ -37,15 +56,21 @@ func _draw() -> void:
 	_text("WASD move    mouse aim    Tab bracer and loot    Esc menu", Vector2(24, 62), 15, Color(1, 1, 1, 0.55))
 	_draw_health()
 	_draw_skills()
-	if level.boss != null and level.awake.has(level.boss):
+	if _boss_awake():
 		_draw_boss_bar()
 	for i: int in _messages.size():
 		var message := _messages[_messages.size() - 1 - i]
 		_text(message[0], Vector2(24, size.y - 72 - i * 24), 17, Color(message[1], minf(1.0, message[2])))
-	if player.is_dead():
+	if not player.is_dead():
+		_card.draw(self, Vector2(size.x / 2.0, size.y * _card_height))
+	else:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.1, 0, 0, 0.55))
 		_centered("You fell at depth %d" % level.depth, size.y / 2.0 - 10, 36)
 		_centered("R: try a new map, loot kept    Tab: change your build", size.y / 2.0 + 30, 18)
+
+
+func _boss_awake() -> bool:
+	return level.boss != null and level.awake.has(level.boss)
 
 
 func _draw_health() -> void:
@@ -65,8 +90,9 @@ func _draw_skills() -> void:
 
 
 func _draw_boss_bar() -> void:
-	_centered(Jarl.TITLE, 42, 20, Color(1.0, 0.75, 0.6))
-	_boss_health.draw(self, Rect2(size.x / 2.0 - 240, 52, 480, 16), Color(0.8, 0.18, 0.14), Color(0.75, 0.6, 0.45))
+	if not _card.is_shown():
+		_centered(Jarl.TITLE, 42, 20, Color(1.0, 0.75, 0.6))
+	_boss_health.draw(self, Rect2(size.x / 2.0 - 240, 52, 480, 16), Color(0.8, 0.18, 0.14), Color(0.75, 0.6, 0.45), _boss_filled)
 
 
 func _centered(text: String, y: float, font_size: int, color: Color = Color.WHITE) -> void:

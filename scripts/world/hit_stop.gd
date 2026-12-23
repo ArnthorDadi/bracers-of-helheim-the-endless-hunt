@@ -8,6 +8,8 @@ const SLOW := 0.2
 ## Real seconds after a stop before the next plain freeze, so chain kills don't stutter.
 const REST := 0.35
 
+## Real length of this frame. Dividing by the time scale later in the frame goes wrong when a stop starts in between.
+var real_delta := 0.0
 ## All in real seconds.
 var _freeze_left := 0.0
 var _slow_left := 0.0
@@ -45,13 +47,13 @@ func _process(delta: float) -> void:
 	if get_tree().paused:
 		Engine.time_scale = 1.0
 		return
-	var real := delta / Engine.time_scale
+	real_delta = delta / Engine.time_scale
 	if _freeze_left > 0.0:
-		_freeze_left -= real
+		_freeze_left -= real_delta
 	elif _slow_left > 0.0:
-		_slow_left -= real
+		_slow_left -= real_delta
 	else:
-		_rest_left = maxf(0.0, _rest_left - real)
+		_rest_left = maxf(0.0, _rest_left - real_delta)
 	Engine.time_scale = _scale()
 
 
