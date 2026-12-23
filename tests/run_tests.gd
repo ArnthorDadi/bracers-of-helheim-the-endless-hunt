@@ -1,0 +1,216 @@
+extends SceneTree
+## godot --headless --script tests/run_tests.gd
+
+var _failed := 0
+var _passed := 0
+
+
+func _initialize() -> void:
+	_test_stat_order()
+	_test_tagged_mods()
+	_test_links()
+	_test_supports()
+	_test_ailments()
+	_test_dungeons()
+	_test_bracer_rolls()
+	_test_loot()
+	_test_inventory()
+	_test_audio_files()
+	print("%d passed, %d failed" % [_passed, _failed])
+	quit(1 if _failed > 0 else 0)
+
+
+func _check(label: String, actual: Variant, expected: Variant) -> void:
+	var same: bool = is_equal_approx(actual, expected) if expected is float else actual == expected
+	if same:
+		_passed += 1
+	else:
+		_failed += 1
+		printerr("FAIL %s: expected %s, got %s" % [label, expected, actual])
+
+
+func _mod(kind: StatMod.Kind, value: float, tag: StringName = &"") -> StatMod:
+	return StatMod.make(&"damage", kind, value, tag)
+
+
+const PAIRS: Array[Vector2i] = [Vector2i(0, 1), Vector2i(2, 3)]
+const THREE: Array[Vector2i] = [Vector2i(0, 1), Vector2i(1, 2)]
+const ALL: Array[Vector2i] = [Vector2i(0, 1), Vector2i(1, 2), Vector2i(2, 3)]
+
+
+func _bracer(links: Array[Vector2i], ids: Array) -> Bracer:
+	var bracer := Bracer.new()
+	bracer.links = links
+	for i: int in ids.size():
+		if ids[i] != &"":
+			bracer.sockets[i] = RuneLibrary.find(ids[i])
+	return bracer
+
+
+func _test_stat_order() -> void:
+	var mods: Array[StatMod] = [
+		_mod(StatMod.Kind.FLAT, 10.0), _mod(StatMod.Kind.INCREASED, 0.5), _mod(StatMod.Kind.INCREASED, 0.5),
+		_mod(StatMod.Kind.MORE, 0.5), _mod(StatMod.Kind.MORE, 0.5)]
+	_check("flat, then increased adds, then more multiplies", StatMod.total(10.0, &"damage", mods, []), 90.0)
+	_check("other stats are untouched", StatMod.total(10.0, &"radius", mods, []), 10.0)
+
+
+func _test_tagged_mods() -> void:
+	var mods: Array[StatMod] = [_mod(StatMod.Kind.INCREASED, 0.5, &"physical")]
+	_check("physical bonus helps physical", StatMod.total(10.0, &"damage", mods, [&"physical"]), 15.0)
+	_check("physical bonus skips fire", StatMod.total(10.0, &"damage", mods, [&"fire"]), 10.0)
+
+
+func _test_links() -> void:
+	_check("pairs", _bracer(PAIRS, []).group_of(0), [0, 1] as Array[int])
+	_check("unlinked socket is alone", _bracer(THREE, []).group_of(3), [3] as Array[int])
+	_check("links pass through sockets", _bracer(ALL, []).group_of(0).size(), 4)
+	var worn := _bracer(PAIRS, [&"mjolnir", &"", &"splinter", &""]).resolve()
+	_check("unlinked support does nothing", worn[0].projectiles, 1)
+	_check("two skills share one support", _bracer(ALL, [&"jotunn", &"ember", &"nifl"]).resolve()[1].supports.size(), 1)
+
+
+func _test_supports() -> void:
+	var spec := _bracer(ALL, [&"mjolnir", &"splinter", &"leap", &"ember"]).resolve()[0]
+	_check("splinter adds projectiles", spec.projectiles, 3)
+	_check("leap adds chains", spec.chains, 2)
+	_check("less damage multiplies", float(spec.parts[&"lightning"]), 22.0 * 0.7 * 0.85)
+	_check("ember adds fire", float(spec.parts[&"fire"]), 22.0 * 0.7 * 0.85 * 0.4)
+	var slam := _bracer(ALL, [&"jotunn", &"splinter", &"reach", &"haste"]).resolve()[0]
+	_check("splinter ignored on a slam", slam.ignored.size(), 1)
+	_check("ignored support has no penalty", slam.hit_damage(), 34.0 * 0.85)
+	_check("reach widens", slam.radius, 95.0 * 1.45)
+	_check("haste shortens cooldown", slam.cooldown, 0.5)
+
+
+func _test_ailments() -> void:
+	var ailments := Ailments.new()
+	_check("no shock before the hit", ailments.damage_taken(), 1.0)
+	ailments.apply_hit({&"lightning": 20.0}, 100.0)
+	_check("shock scales with hit size", ailments.damage_taken(), 1.2)
+	ailments.apply_hit({&"lightning": 500.0}, 100.0)
+	_check("shock is capped", ailments.damage_taken(), 1.5)
+	ailments.tick(3.0)
+	_check("shock ends", ailments.damage_taken(), 1.0)
+	for i: int in 5:
+		ailments.apply_hit({&"fire": 10.0}, 100.0)
+	_check("burn stack limit", ailments.burn_stacks(), 3)
+	_check("burn damage", ailments.tick(1.0), 15.0)
+	_check("burn stops on time", ailments.tick(5.0), 15.0)
+	ailments.apply_hit({&"ice": 1.0}, 100.0)
+	_check("chill slows", ailments.speed_factor(), 0.7)
+
+
+func _test_dungeons() -> void:
+	var unreachable := 0
+	var too_close := 0
+	var too_few := 0
+	for map_seed: int in 150:
+		var map := DungeonMap.new(map_seed)
+		var start := map.rooms[map.start_room].get_center()
+		var field := map.distance_field(start)
+		for cell_index: int in field.size():
+			var cell := Vector2i(cell_index % DungeonMap.SIZE, cell_index / DungeonMap.SIZE)
+			if map.is_floor(cell) and field[cell_index] == DungeonMap.UNREACHED:
+				unreachable += 1
+		var boss := map.rooms[map.boss_room].get_center()
+		too_close += int(field[boss.y * DungeonMap.SIZE + boss.x] < 35)
+		too_few += int(map.rooms.size() < 8)
+	_check("every floor cell can be reached", unreachable, 0)
+	_check("boss is far from the start", too_close, 0)
+	_check("enough rooms", too_few, 0)
+
+	var first := DungeonMap.new(5)
+	_check("same seed, same dungeon", first.rooms, DungeonMap.new(5).rooms)
+	var cell := Vector2(12.25, 30.75)
+	_check("grid and ground agree", DungeonMap.to_grid(DungeonMap.to_ground(cell)).is_equal_approx(cell), true)
+	# Walk a circle straight at walls from every room and check it never gets inside one.
+	var inside := 0
+	for room: int in first.rooms.size():
+		for i: int in 16:
+			var at := first.room_center(room)
+			for step: int in 200:
+				at = first.constrain(at + Vector2.from_angle(TAU * i / 16.0) * 8.0, 16.0)
+				inside += int(first.is_blocked(at))
+	_check("walls stop walkers", inside, 0)
+
+
+func _test_bracer_rolls() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var bad := 0
+	for i: int in 400:
+		var bracer := BracerForge.roll(i % 4 as Bracer.Rarity, 1 + i % 9, rng)
+		var last := 0
+		for link: Vector2i in bracer.links:
+			last = maxi(last, link.y)
+		bad += int(bracer.links.is_empty() or last >= bracer.socket_count or bracer.socket_count > 4)
+		var low: int = [0, 1, 3, 2][bracer.rarity]
+		var high: int = [0, 2, 4, 3][bracer.rarity]
+		bad += int(bracer.mods.size() < low or bracer.mods.size() > high)
+	_check("rolled bracers are valid", bad, 0)
+
+
+func _test_loot() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	var owned: Array[StringName] = [&"mjolnir", &"jotunn"]
+	var repeats := 0
+	for i: int in 50:
+		repeats += int(owned.has(Loot.roll(Loot.Source.BOSS, 1, 0.0, owned, rng)[0].rune.id))
+	_check("boss gives a rune you lack", repeats, 0)
+	var plain := _count_top_rolls(0.0)
+	_check("better loot bonus helps", _count_top_rolls(2.0) > plain, true)
+
+
+func _count_top_rolls(find: float) -> int:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var count := 0
+	for i: int in 600:
+		for loot: Loot in Loot.roll(Loot.Source.ELITE, 1, find, [], rng):
+			count += int(loot.kind == Loot.Kind.BRACER and loot.is_special())
+	return count
+
+
+func _test_inventory() -> void:
+	var bag := Inventory.new()
+	bag.pick_up(Loot.of_rune(RuneLibrary.find(&"splinter")))
+	_check("new rune goes in the satchel", bag.satchel[0].id, &"splinter")
+	bag.pick_up(Loot.of_rune(RuneLibrary.find(&"mjolnir")))
+	_check("repeat rune levels up", bag.bracer.sockets[0].level, 2)
+	_check("levels add damage", bag.bracer.resolve()[0].hit_damage(), 22.0 * 1.15)
+	bag.swap_runes(false, 0, true, 3)
+	_check("rune moves to a socket", bag.bracer.sockets[3].id, &"splinter")
+
+	var small := Bracer.new()
+	small.socket_count = 2
+	small.links = [Vector2i(0, 1)]
+	bag.pick_up(Loot.of_bracer(small))
+	bag.equip(0)
+	_check("equipping keeps every rune", bag.owned_runes().size(), 3)
+	_check("runes that fit stay in", small.sockets[0].id, &"mjolnir")
+	_check("old bracer is emptied", bag.stash[0].sockets.count(null), 4)
+	bag.swap_runes(false, 0, true, 3)
+	_check("closed sockets take no runes", small.sockets[3], null)
+	for i: int in Inventory.STASH_SLOTS:
+		bag.pick_up(Loot.of_bracer(Bracer.new()))
+	_check("full stash refuses", bag.pick_up(Loot.of_bracer(Bracer.new())), "")
+	bag.salvage(0)
+	_check("salvage gives a thread", bag.threads, 1)
+	_check("thread is spent", bag.reforge_links() and bag.threads == 0, true)
+	_check("no thread, no reroll", bag.reforge_links(), false)
+	var bad := StatMod.make(&"max_health", StatMod.Kind.FLAT, -40.0)
+	small.mods = [bad]
+	_check("mythic drawback lowers health", bag.stat(&"max_health", 100.0), 60.0)
+
+
+func _test_audio_files() -> void:
+	var missing: Array[StringName] = []
+	for id: StringName in Sound.EFFECTS:
+		if not ResourceLoader.exists("res://assets/audio/sfx/%s.ogg" % id):
+			missing.append(id)
+	for id: StringName in Sound.MUSIC:
+		if not ResourceLoader.exists("res://assets/audio/music/%s.ogg" % id):
+			missing.append(id)
+	_check("every sound has a file", missing.size(), 0)

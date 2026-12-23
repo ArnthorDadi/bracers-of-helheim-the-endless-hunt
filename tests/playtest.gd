@@ -1,0 +1,529 @@
+extends SceneTree
+## Scripted checks. Parts are independent, so they can run at the same time.
+## godot --headless --fixed-fps 60 --script tests/playtest.gd -- <part> [output folder]
+## <part> is a build name below, "climb" plus a seed (three maps in a row, wearing better loot as it drops), "screen", "save", "title", or "quit". Without --headless it saves screenshots.
+## Trust pass or fail only with --headless: in a window, the real mouse interrupts scripted clicks.
+
+const BUILDS := {
+	"start": [&"mjolnir", &"", &"jotunn", &""],
+	"hammer_storm": [&"mjolnir", &"splinter", &"leap", &"ember"],
+	"wide_slam": [&"jotunn", &"reach", &"haste", &"ember"],
+	"frost_nova": [&"nifl", &"reach", &"haste", &"ember"],
+	"still": [&"mjolnir", &"", &"jotunn", &""],
+}
+const MAP_SECONDS := 200.0
+const STEP := 1.0 / 60.0
+
+var _part := "screen"
+var _out := "user://"
+var _main: Main
+var _failed := false
+var _field: PackedInt32Array = []
+var _field_goal := Vector2i(-1, -1)
+var _seen := {}
+
+
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() > 0:
+		_part = args[0]
+	if args.size() > 1:
+		_out = args[1]
+	seed(1)
+	Settings.path = ""
+	_run.call_deferred()
+
+
+func _run() -> void:
+	if BUILDS.has(_part):
+		await _one_map(BUILDS[_part])
+	if _part.begins_with("climb"):
+		await _climb(int(_part.trim_prefix("climb")))
+	if _part == "screen":
+		await _check_screen()
+	if _part == "save":
+		await _check_save()
+	if _part == "title":
+		await _check_title()
+	if _part == "quit":
+		await _open_title("")
+		await _choose("Quit")
+		await create_timer(1.0).timeout
+		_expect("Quit closes the game", false)
+	quit(1 if _failed else 0)
+
+
+## Saving is off by default, so tests never touch the real save.
+func _open(save_path: String = "") -> void:
+	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	_main.save_path = save_path
+	root.add_child(_main)
+	await process_frame
+	_main.player.use_mouse = false
+
+
+func _close() -> void:
+	paused = false
+	for action: StringName in [&"move_left", &"move_right", &"move_up", &"move_down", &"skill_1"]:
+		Input.action_release(action)
+	_main.queue_free()
+	await process_frame
+
+
+func _one_map(runes: Array) -> void:
+	await _open()
+	var inventory := _main.player.inventory
+	inventory.bracer.links = [Vector2i(0, 1), Vector2i(1, 2), Vector2i(2, 3)]
+	for i: int in Bracer.MAX_SOCKETS:
+		inventory.bracer.sockets[i] = null if runes[i] == &"" else RuneLibrary.find(runes[i])
+	inventory.changed.emit()
+	_main.start_map(1, 11)
+	var time := await _play_map(_part == "still")
+	if _part == "still":
+		_expect("standing still gets you killed", _main.player.is_dead())
+	elif _part != "start":
+		# The starting runes alone may fail: picked up loot is meant to be worn.
+		_expect("map finished", _main.level.depth == 2)
+	_check_fight_sounds()
+	print("%s: %.0fs, %d health, %d kills, boss %s" % [_part, time, int(_main.player.health), _main.level.kills,
+		"%d%%" % roundi(100.0 * _main.level.boss.health / _main.level.boss.max_health) if _main.level.boss != null else "dead"])
+	await _close()
+
+
+## A finished map must have made these sounds.
+func _check_fight_sounds() -> void:
+	var expected: Array[StringName] = [&"hit", &"draugr_die", &"draugr_wake", &"step", &"pickup"]
+	if _part == "still":
+		expected = [&"throw", &"hit", &"swipe", &"hurt", &"death"]
+	elif _part != "start":
+		expected.append_array([&"boss_roar", &"boss_slam", &"portal", &"portal_enter", &"drop_rare", &"pickup_rare", &"chest"])
+		expected.append({"hammer_storm": &"throw", "wide_slam": &"slam", "frost_nova": &"frost"}[_part])
+	var silent := expected.filter(func(id: StringName) -> bool: return not Sound.play_counts.has(id))
+	_expect("sounds were heard, missing: %s" % [silent], silent.is_empty())
+	_expect("boss music gives way to the dungeon again", Sound.music_playing == &"dungeon")
+
+
+func _climb(map_seed: int) -> void:
+	seed(map_seed)
+	await _open()
+	_main.player.inventory.rng.seed = map_seed
+	_main.start_map(1, map_seed)
+	for depth: int in range(1, 4):
+		var time := await _play_map(false)
+		var bag := _main.player.inventory
+		print("depth %d: %s after %.0fs, power %d, wearing %s, %d runes, %d stashed, %d threads, %d embers" % [depth,
+			"cleared" if _main.level.depth > depth else ("died" if _main.player.is_dead() else "ran out of time"), time, _power(), bag.bracer.title,
+			bag.owned_runes().size(), Inventory.STASH_SLOTS - bag.stash.count(null), bag.threads, bag.embers])
+		if _main.level.depth == depth:
+			break
+	_main.toggle_bracer()
+	await _screenshot(_part + "_bracer")
+	await _close()
+
+
+## Plays until the map is finished, the player dies, or time runs out.
+func _play_map(still: bool) -> float:
+	var level := _main.level
+	var depth := level.depth
+	var time := 0.0
+	while level.depth == depth and not _main.player.is_dead() and time < MAP_SECONDS:
+		if still:
+			_fight_from(level.nearest_enemy(_main.player.ground, 900.0), true)
+			if time > 1.0 and level.awake.is_empty():
+				for i: int in 8:
+					level.raise_draugr(_main.player.ground + Vector2.from_angle(TAU * i / 8.0) * 150.0)
+		else:
+			_steer()
+		await process_frame
+		time += STEP
+		if fmod(time, 1.0) < STEP and _part.begins_with("climb"):
+			_wear_best()
+		if not _main.player.inventory.stash.has(null):
+			for i: int in Inventory.STASH_SLOTS:
+				_main.player.inventory.salvage(i)
+		await _capture_moments(time)
+	if time >= MAP_SECONDS:
+		var bag := _main.player.inventory
+		print("stuck at %s, goal %s, %d free stash slots, enemy in sight: %s" % [DungeonMap.to_grid(_main.player.ground), _field_goal,
+			bag.stash.count(null), level.nearest_enemy(_main.player.ground, 420.0)])
+	return time
+
+
+func _capture_moments(time: float) -> void:
+	var level := _main.level
+	var moments := {"pack": level.awake.size() > 4, "start": time > 0.5, "boss": level.boss != null and level.awake.has(level.boss) and level.boss.health < level.boss.max_health * 0.6,
+		"loot": level.portal != null and level.portal._age > 0.6, "dead": _main.player.is_dead()}
+	for moment: String in moments:
+		if moments[moment] and not _seen.has(moment):
+			_seen[moment] = true
+			await _screenshot("%s_%s" % [_part, moment])
+
+
+## Fights what it sees, then loots, then opens chests, then heads for the boss.
+func _steer() -> void:
+	var level := _main.level
+	var player := _main.player
+	var enemy := level.nearest_enemy(player.ground, 420.0)
+	if enemy != null:
+		_fight_from(enemy, false)
+		return
+	Input.action_release(&"skill_1")
+	var goal := level.map.room_center(level.map.boss_room)
+	var best := INF
+	for node: Node in level.actors.get_children():
+		var at := Vector2.INF
+		if node is Drop and (node as Drop)._wanted():
+			at = (node as Drop).ground
+		elif node is Chest and not (node as Chest).opened and level.boss != null:
+			at = (node as Chest).ground
+		if at.is_finite() and at.distance_to(player.ground) < best:
+			best = at.distance_to(player.ground)
+			goal = at
+	var cell := DungeonMap.to_cell(goal)
+	if cell != _field_goal or level.map.is_blocked(goal):
+		_field_goal = cell
+		_field = level.map.distance_field(cell)
+	var move := level.map.follow(_field, player.ground)
+	if DungeonMap.to_cell(player.ground) == cell:
+		move = player.ground.direction_to(goal)
+		# The portal only takes players who walk into it.
+		if level.portal != null and best == INF and player.ground.distance_to(goal) < Portal.REACH and not level.portal._armed:
+			move = Vector2.RIGHT
+			_field_goal = Vector2i(-1, -1)
+	_walk(move)
+
+
+## Circles at a good distance and steps out of telegraphed attacks.
+func _fight_from(enemy: Draugr, still: bool) -> void:
+	var player := _main.player
+	var move := Vector2.ZERO
+	if enemy != null:
+		player.aim = enemy.ground
+		if not still:
+			var melee := not player.skills.is_empty() and player.skills[0].rune.shape != Rune.Shape.PROJECTILE
+			var away := enemy.ground.direction_to(player.ground)
+			var wanted := (70.0 if melee else 230.0) + enemy.radius
+			move = away * clampf((wanted - enemy.ground.distance_to(player.ground)) / 40.0, -1.0, 1.0) + away.orthogonal() * 0.7
+			for node: Node in _main.level.actors.get_children():
+				if node is Telegraph:
+					var gap := player.ground - Iso.to_ground((node as Telegraph).position)
+					if gap.length() < (node as Telegraph)._radius + 25.0:
+						move = gap.normalized() + away.orthogonal() * 0.2
+	_walk(move)
+	Input.action_press(&"skill_1")
+
+
+func _walk(move: Vector2) -> void:
+	_axis(&"move_left", &"move_right", move.x)
+	_axis(&"move_up", &"move_down", move.y)
+
+
+func _power() -> int:
+	var sum := 0.0
+	for spec: SkillSpec in _main.player.skills:
+		sum += spec.hit_damage() * maxi(1, spec.projectiles) * (1.0 + 0.5 * spec.chains) / spec.cooldown
+	return roundi(sum)
+
+
+func _wear_best() -> void:
+	var bag := _main.player.inventory
+	for i: int in Inventory.SATCHEL_SLOTS:
+		if bag.satchel[i] != null and not bag.satchel[i].is_skill() and bag.bracer.first_empty() >= 0:
+			bag.swap_runes(false, i, true, bag.bracer.first_empty())
+	for i: int in Inventory.STASH_SLOTS:
+		if bag.stash[i] == null:
+			continue
+		var before := _power()
+		var sockets := bag.bracer.sockets.duplicate()
+		var satchel := bag.satchel.duplicate()
+		bag.equip(i)
+		if _power() < before or _main.player.skills.is_empty():
+			bag.equip(i)
+			bag.bracer.sockets.assign(sockets)
+			bag.satchel.assign(satchel)
+			bag.changed.emit()
+
+
+func _axis(negative: StringName, positive: StringName, value: float) -> void:
+	Input.action_press(negative, clampf(-value, 0.0, 1.0))
+	Input.action_press(positive, clampf(value, 0.0, 1.0))
+
+
+func _open_title(save_path: String) -> void:
+	var title: Title = (load("res://scenes/title.tscn") as PackedScene).instantiate()
+	title.save_path = save_path
+	root.add_child(title)
+	await process_frame
+	await process_frame
+
+
+## Clicks the visible button whose text starts like this.
+func _choose(text: String) -> void:
+	for button: Node in root.find_children("*", "Button", true, false):
+		if (button as Button).is_visible_in_tree() and (button as Button).text.begins_with(text) and not button.get_parent().is_queued_for_deletion():
+			await _click(button as Button)
+			await process_frame
+			return
+	_expect("button exists: " + text, false)
+
+
+func _press(action: StringName) -> void:
+	for pressed: bool in [true, false]:
+		var event := InputEventAction.new()
+		event.action = action
+		event.pressed = pressed
+		root.push_input(event)
+		await process_frame
+
+
+func _has_button(text: String) -> bool:
+	return root.find_children("*", "Button", true, false).any(func(button: Node) -> bool:
+		return (button as Button).is_visible_in_tree() and (button as Button).text.begins_with(text) and not button.get_parent().is_queued_for_deletion())
+
+
+## Waits for the fade, then returns the running game.
+func _wait_for_main() -> Main:
+	for i: int in 90:
+		await process_frame
+	var found := root.find_children("*", "Main", false, false)
+	return found[0] as Main if found.size() == 1 and root.find_children("*", "Title", false, false).is_empty() else null
+
+
+func _check_title() -> void:
+	var path := "user://playtest_title_%d.json" % OS.get_process_id()
+	Settings.path = "user://playtest_settings_%d.cfg" % OS.get_process_id()
+	DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(Settings.path)
+	await _open_title(path)
+	_expect("title music plays", Sound.music_playing == &"title" and Sound._node._music != null and Sound._node._music.playing)
+	_expect("no Continue without a save", not _has_button("Continue"))
+	for i: int in 240:
+		await process_frame
+	await _screenshot("title_first")
+
+	await _choose("Settings")
+	await _choose("Damage numbers")
+	await _choose("V-Sync")
+	await _screenshot("title_settings")
+	var file := ConfigFile.new()
+	file.load(Settings.path)
+	_expect("settings are saved", file.get_value("game", "damage_numbers") == false and file.get_value("video", "vsync") == false)
+	Settings.damage_numbers = true
+	Settings._loaded = false
+	Settings.load_once()
+	_expect("settings are read back", not Settings.damage_numbers)
+	await _choose("Back")
+
+	# Keys only: focus starts on the first button.
+	await _press(&"ui_accept")
+	_main = await _wait_for_main()
+	_expect("New game starts with the keyboard", _main != null and _main.level.depth == 1)
+	var number := DamageNumber.create(Vector2.ZERO, 5.0, Color.WHITE)
+	_expect("dungeon music takes over", Sound.music_playing == &"dungeon")
+	_expect("hidden damage numbers stay hidden", not number.visible)
+	number.free()
+	_main.start_map(3)
+	_main.player.inventory.pick_up(Loot.of(Loot.Kind.EMBER))
+	await _press(&"ui_cancel")
+	_expect("Esc pauses", paused and _main.pause_menu.visible)
+	await _screenshot("pause")
+	await _press(&"bracer")
+	_expect("bracer stays shut while paused", not _main.bracer_screen.visible)
+	await _choose("Settings")
+	var before := _main._darkness.color
+	for slider: Node in root.find_children("*", "HSlider", true, false):
+		if (slider as HSlider).is_visible_in_tree():
+			(slider as HSlider).value = 1.0
+	_expect("volume sliders reach the mixer", Sound.play_counts.has(&"ui_press")
+		and is_equal_approx(AudioServer.get_bus_volume_db(AudioServer.get_bus_index(&"Music")), Sound.BOOST))
+	_expect("dungeon light changes at once", _main._darkness.color != before)
+	await _press(&"ui_cancel")
+	_expect("Esc leaves settings first", paused and _has_button("Back to the hunt"))
+	await _press(&"ui_cancel")
+	_expect("Esc resumes", not paused and not _main.pause_menu.visible)
+	await _press(&"bracer")
+	await _press(&"ui_cancel")
+	_expect("Esc closes the bracer", not paused and not _main.bracer_screen.visible)
+	await _press(&"ui_cancel")
+	await _choose("Save and leave")
+	await process_frame
+	_expect("title music returns", Sound.music_playing == &"title")
+	_expect("leaving shows the title, unpaused", not paused and _has_button("Continue  (depth 3)"))
+
+	await _choose("New game")
+	for i: int in 30:
+		await process_frame
+	await _screenshot("title_confirm")
+	await _choose("Keep my save")
+	_expect("keeping the save keeps it", SaveFile.peek_depth(path) == 3)
+	for i: int in 220:
+		await process_frame
+	await _screenshot("title_continue")
+	await _choose("Continue")
+	_main = await _wait_for_main()
+	_expect("Continue restores the game", _main != null and _main.level.depth == 3 and _main.player.inventory.embers == 1)
+	_main.leave()
+	await process_frame
+	await _choose("New game")
+	await _choose("Delete it")
+	_main = await _wait_for_main()
+	_expect("starting over is a clean game", _main != null and _main.level.depth == 1 and _main.player.inventory.embers == 0)
+	await _close()
+	DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(Settings.path)
+
+
+func _check_save() -> void:
+	# Its own file, since several runs may be going at once.
+	var path := "user://playtest_save_%d.json" % OS.get_process_id()
+	DirAccess.remove_absolute(path)
+	await _open(path)
+	var bag := _main.player.inventory
+	_expect("new game starts at depth 1", _main.level.depth == 1 and bag.owned_runes().size() == 2)
+	_main.start_map(4)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8
+	for rarity: Bracer.Rarity in [Bracer.Rarity.MYTHIC, Bracer.Rarity.RARE]:
+		bag.pick_up(Loot.of_bracer(BracerForge.roll(rarity, 4, rng)))
+	bag.pick_up(Loot.of_rune(RuneLibrary.find(&"mjolnir")))
+	bag.pick_up(Loot.of_rune(RuneLibrary.find(&"nifl")))
+	bag.pick_up(Loot.of(Loot.Kind.EMBER))
+	bag.equip(1)
+	var before := _fingerprint()
+	await _close()
+
+	await _open(path)
+	_expect("relaunch restores depth and all gear", _fingerprint() == before and _main.level.depth == 4)
+	_expect("saved skills work", _main.player.skills.size() == 2 and _main.player.health == _main.player.max_health())
+	await _close()
+
+	for text: String in ["{ half a fi", "[]", "{\"version\": 1, \"depth\": 3}",
+			FileAccess.get_file_as_string(path).replace("\"socket_count\": ", "\"socket_count\": 9")]:
+		var file := FileAccess.open(path, FileAccess.WRITE)
+		file.store_string(text)
+		file.close()
+		await _open(path)
+		var kept := ""
+		for name: String in DirAccess.get_files_at("user://"):
+			if name.begins_with(path.get_file() + ".broken-"):
+				kept = FileAccess.get_file_as_string("user://" + name)
+				DirAccess.remove_absolute("user://" + name)
+		_expect("damaged save is kept aside, new game starts", kept == text and _main.level.depth == 1)
+		await _close()
+		if text == "[]":
+			await _open(path)
+			_expect("game after a damaged save can be saved", _main.level.depth == 1)
+			_main.start_map(4)
+			await _close()
+	DirAccess.remove_absolute(path)
+
+
+## Everything a save must keep, as text.
+func _fingerprint() -> String:
+	var bag := _main.player.inventory
+	var parts: PackedStringArray = [str(bag.threads), str(bag.embers)]
+	for rune: Rune in bag.satchel:
+		parts.append("-" if rune == null else "%s %d" % [rune.id, rune.level])
+	for bracer: Bracer in [bag.bracer] + bag.stash:
+		if bracer == null:
+			parts.append("-")
+			continue
+		parts.append("%s %d %s" % [bracer.describe(), bracer.rarity, bracer.links])
+		for mod: StatMod in bracer.mods:
+			parts.append("%s %d %s %s" % [mod.stat, mod.kind, var_to_str(mod.value), mod.tag])
+		for rune: Rune in bracer.sockets:
+			parts.append("-" if rune == null else "%s %d" % [rune.id, rune.level])
+	return "\n".join(parts)
+
+
+func _check_screen() -> void:
+	await _open()
+	var screen := _main.bracer_screen
+	_main.toggle_bracer()
+	await _screenshot("bracer_start")
+	var before := _main.player.ground
+	Input.action_press(&"move_right")
+	for i: int in 10:
+		await process_frame
+	Input.action_release(&"move_right")
+	_expect("game is paused", _main.player.ground == before)
+	var bag := _main.player.inventory
+	for id: StringName in [&"splinter", &"leap", &"nifl"]:
+		bag.pick_up(Loot.of_rune(RuneLibrary.find(id)))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8
+	for rarity: Bracer.Rarity in [Bracer.Rarity.MYTHIC, Bracer.Rarity.RARE, Bracer.Rarity.MAGIC, Bracer.Rarity.NORMAL]:
+		bag.pick_up(Loot.of_bracer(BracerForge.roll(rarity, 3, rng)))
+	# Real mouse events, so clicks and drags go through the tiles themselves.
+	await _click(screen._satchel_tiles[0])
+	_expect("click fills the first empty socket", bag.bracer.sockets[1] != null)
+	await _drag(screen._satchel_tiles[1], screen._socket_tiles[3])
+	_expect("drag fills a socket", bag.bracer.sockets[3] != null)
+	await _click(screen._socket_tiles[1])
+	_expect("click empties a socket", bag.bracer.sockets[1] == null)
+	_expect("no rune lost or copied", bag.owned_runes().size() == 5)
+	await _click(screen._stash_tiles[0])
+	_expect("click wears a bracer", bag.bracer.rarity == Bracer.Rarity.MYTHIC and bag.owned_runes().size() == 5)
+	await _click(screen._stash_tiles[2], MOUSE_BUTTON_RIGHT)
+	_expect("right click salvages", bag.stash[2] == null and bag.embers == 1)
+	await _screenshot("screen_mythic")
+	await _click(screen._stash_tiles[1])
+	await _click(screen._ember_button)
+	_expect("ember rerolls bonuses", bag.embers == 0)
+	_expect("menu sounds play", [&"open", &"socket", &"equip", &"salvage", &"reroll"].all(func(id: StringName) -> bool: return Sound.play_counts.has(id)))
+	await _screenshot("screen_rare")
+	_main.toggle_bracer()
+	_main.player.take_damage(1000.0)
+	await process_frame
+	_expect("player dies", _main.player.is_dead())
+	_main.restart()
+	_expect("restart revives and keeps loot", not _main.player.is_dead() and bag.owned_runes().size() == 5)
+	await _close()
+
+
+func _expect(label: String, ok: bool) -> void:
+	_failed = _failed or not ok
+	print("%s: %s" % ["ok" if ok else "FAIL", label])
+
+
+func _mouse(at: Vector2, pressed: bool, button: MouseButton = MOUSE_BUTTON_LEFT) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = button
+	event.pressed = pressed
+	event.position = at
+	event.global_position = at
+	event.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+	root.push_input(event, true)
+	await process_frame
+
+
+func _move_mouse(at: Vector2, relative: Vector2) -> void:
+	var event := InputEventMouseMotion.new()
+	event.position = at
+	event.global_position = at
+	event.relative = relative
+	event.button_mask = MOUSE_BUTTON_MASK_LEFT
+	root.push_input(event, true)
+	await process_frame
+
+
+func _click(tile: Control, button: MouseButton = MOUSE_BUTTON_LEFT) -> void:
+	var at := tile.get_global_rect().get_center()
+	await _mouse(at, true, button)
+	await _mouse(at, false, button)
+
+
+func _drag(from: RuneTile, to: RuneTile) -> void:
+	var a := from.get_global_rect().get_center()
+	var b := to.get_global_rect().get_center()
+	await _mouse(a, true)
+	await _move_mouse(a.lerp(b, 0.5), (b - a) * 0.5)
+	await _move_mouse(b, (b - a) * 0.5)
+	await _mouse(b, false)
+
+
+func _screenshot(label: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(_out.path_join(label + ".png"))

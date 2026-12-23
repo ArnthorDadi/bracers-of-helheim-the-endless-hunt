@@ -1,0 +1,152 @@
+class_name Player
+extends Node2D
+
+signal died
+signal skills_changed
+
+const SPEED := 235.0
+const RADIUS := 16.0
+const BASE_HEALTH := 100.0
+const HIT_GRACE := 0.25
+const STEP_TIME := 0.29
+const CAST_SOUNDS := {Rune.Shape.PROJECTILE: &"throw", Rune.Shape.SLAM: &"slam", Rune.Shape.NOVA: &"frost"}
+const SKILL_ACTIONS: Array[StringName] = [&"skill_1", &"skill_2", &"skill_3", &"skill_4"]
+
+@export var level: Level
+
+var ground := Vector2.ZERO
+var health := BASE_HEALTH
+var inventory := Inventory.new()
+var skills: Array[SkillSpec] = []
+## Seconds left per skill, matching `skills`.
+var cooldowns: PackedFloat32Array = []
+var aim := Vector2.DOWN * 100.0
+## Turned off by scripted playtests, which set `aim` themselves.
+var use_mouse := true
+
+var _facing := Vector2.RIGHT
+var _face_aim_left := 0.0
+var _grace_left := 0.0
+var _step_left := 0.0
+
+@onready var _body: VikingBody = $Body
+@onready var camera: ShakeCamera = $Camera
+
+
+func _ready() -> void:
+	inventory.changed.connect(_refresh)
+	_refresh()
+
+
+func _process(delta: float) -> void:
+	if is_dead() or level.map == null:
+		return
+	_grace_left -= delta
+	_face_aim_left -= delta
+	if use_mouse:
+		aim = Iso.to_ground(level.get_local_mouse_position())
+	var move := Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
+	# Small steps, so a slow frame can't carry the player through a wall.
+	ground = level.map.constrain(ground + (move * inventory.stat(&"move_speed", SPEED) * delta).limit_length(30.0), RADIUS)
+	for i: int in skills.size():
+		cooldowns[i] = maxf(0.0, cooldowns[i] - delta)
+		if Input.is_action_pressed(SKILL_ACTIONS[i]) and cooldowns[i] <= 0.0:
+			_cast(i)
+	if move != Vector2.ZERO and _face_aim_left <= 0.0:
+		_facing = move
+	_step_left -= delta
+	if move != Vector2.ZERO and _step_left <= 0.0:
+		_step_left = STEP_TIME
+		Sound.play(&"step")
+	position = Iso.to_screen(ground)
+	_body.animate(delta, move != Vector2.ZERO, _facing)
+
+
+func _draw() -> void:
+	draw_set_transform(Vector2.ZERO, 0.0, Iso.SQUASH)
+	draw_circle(Vector2.ZERO, 22.0, Color(0, 0, 0, 0.35))
+	draw_arc(Vector2.ZERO, 24.0, 0.0, TAU, 32, Color(0.5, 0.85, 1.0, 0.55), 2.0)
+	# A pale glow, so the black figure stands out from dark walls.
+	for i: int in 6:
+		draw_set_transform(Vector2(0, -44), 0.0, Vector2(0.62, 1.0))
+		draw_circle(Vector2.ZERO, 62.0 - i * 8.0, Color(0.6, 0.8, 1.0, 0.07))
+
+
+func is_dead() -> bool:
+	return health <= 0.0
+
+
+func max_health() -> float:
+	return maxf(1.0, inventory.stat(&"max_health", BASE_HEALTH))
+
+
+## Moves to the start of a map with full health.
+func place(at: Vector2) -> void:
+	ground = at
+	position = Iso.to_screen(at)
+	health = max_health()
+	_body.rotation = 0.0
+	_body.modulate = Color.WHITE
+	cooldowns.fill(0.0)
+	camera.reset_smoothing()
+
+
+func heal(amount: float) -> void:
+	if not is_dead():
+		health = minf(max_health(), health + amount)
+
+
+func take_damage(amount: float) -> void:
+	if is_dead() or _grace_left > 0.0:
+		return
+	_grace_left = HIT_GRACE
+	health = maxf(0.0, health - amount)
+	camera.shake(5.0)
+	_body.modulate = Color(3.0, 0.6, 0.6)
+	create_tween().tween_property(_body, "modulate", Color.WHITE, 0.2)
+	if not is_dead():
+		Sound.play(&"hurt")
+	else:
+		_body.rotation = PI / 2.0
+		died.emit()
+
+
+func _cast(index: int) -> void:
+	var spec := skills[index]
+	cooldowns[index] = spec.cooldown
+	var direction := ground.direction_to(aim) if aim.distance_to(ground) > 1.0 else _facing.normalized()
+	_facing = direction
+	_face_aim_left = 0.25
+	_body.swing()
+	Sound.play(CAST_SOUNDS[spec.rune.shape])
+	match spec.rune.shape:
+		Rune.Shape.PROJECTILE:
+			for i: int in spec.projectiles:
+				var spread := (i - (spec.projectiles - 1) / 2.0) * 0.22
+				level.add_effect(Hammer.create(level, spec, ground, direction.rotated(spread)))
+		Rune.Shape.SLAM:
+			var at := ground + direction * minf(75.0, ground.distance_to(aim))
+			_hit_area(spec, at if level.map.has_line(ground, at) else ground, 150.0)
+			camera.shake(4.0)
+		Rune.Shape.NOVA:
+			_hit_area(spec, ground, 60.0)
+
+
+func _hit_area(spec: SkillSpec, at: Vector2, knockback: float) -> void:
+	level.add_effect(Burst.create(at, spec.radius, spec.rune.color))
+	for enemy: Draugr in level.enemies_within(at, spec.radius):
+		enemy.take_hit(spec.parts, ground.direction_to(enemy.ground) * knockback)
+
+
+func _refresh() -> void:
+	# Keep running cooldowns, so reopening the bracer can't reset them.
+	var running := {}
+	for i: int in skills.size():
+		running[skills[i].rune.id] = cooldowns[i]
+	skills = inventory.bracer.resolve()
+	cooldowns.resize(skills.size())
+	for i: int in skills.size():
+		cooldowns[i] = minf(running.get(skills[i].rune.id, 0.0), skills[i].cooldown)
+	if not is_dead():
+		health = minf(health, max_health())
+	skills_changed.emit()

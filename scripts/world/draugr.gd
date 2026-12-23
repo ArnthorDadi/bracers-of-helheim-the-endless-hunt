@@ -1,0 +1,218 @@
+class_name Draugr
+extends Node2D
+## Sleeps until the player is seen or something hits it.
+
+enum State { CHASE, WINDUP, RECOVER }
+
+const RADIUS := 16.0
+const REACH := 44.0
+## Name, colour, size, health, speed and damage multipliers.
+const ELITES: Array[Array] = [
+	["Swift", Color(1.0, 0.95, 0.4), 1.25, 3.0, 1.45, 1.2],
+	["Hulking", Color(1.0, 0.5, 0.45), 1.7, 6.0, 0.85, 2.0],
+	["Ancient", Color(0.7, 0.6, 1.0), 1.4, 4.5, 1.1, 1.5],
+]
+const WINDUP := 0.35
+const RECOVER := 0.7
+
+var level: Level
+var ground := Vector2.ZERO
+var health := 1.0
+var max_health := 1.0
+var damage := 8.0
+var radius := RADIUS
+var knockback_taken := 1.0
+var bar_height := 80.0
+## How white a hit turns the body.
+var hit_flash := 1.0
+var loot_source := Loot.Source.DRAUGR
+var elite_name := ""
+var elite_color := Color.WHITE
+var ailments := Ailments.new()
+
+var _asleep := true
+var _state := State.CHASE
+var _timer := 0.0
+var _speed := 0.0
+var _knockback := Vector2.ZERO
+var _walk := 0.0
+var _flash := 0.0
+var _burn_shown := 0.0
+var _burn_timer := 0.0
+
+@onready var _body: Node2D = $Body
+
+
+func setup(p_level: Level, at: Vector2) -> void:
+	level = p_level
+	ground = at
+	position = Iso.to_screen(at)
+	max_health = 42.0 * pow(1.27, level.depth - 1)
+	health = max_health
+	damage = 8.0 * pow(1.12, level.depth - 1)
+	_speed = randf_range(135.0, 185.0)
+	_walk = randf() * TAU
+
+
+func make_elite(index: int) -> void:
+	var elite: Array = ELITES[index]
+	elite_name = "%s Draugr" % elite[0]
+	elite_color = elite[1]
+	_body.scale *= float(elite[2])
+	max_health *= elite[3]
+	health = max_health
+	_speed *= elite[4]
+	damage *= elite[5]
+	radius *= elite[2]
+	bar_height *= elite[2]
+	knockback_taken = 0.3
+	loot_source = Loot.Source.ELITE
+
+
+func wake() -> void:
+	_asleep = false
+
+
+func _process(delta: float) -> void:
+	_tick_burn(delta)
+	if health <= 0.0 or _asleep:
+		return
+	_think(delta * ailments.speed_factor())
+	ground += _knockback * delta
+	_knockback *= exp(-9.0 * delta)
+	_separate()
+	ground = level.map.constrain(ground, radius)
+	position = Iso.to_screen(ground)
+	_flash = maxf(0.0, _flash - delta * 7.0)
+	_animate()
+	queue_redraw()
+
+
+func _draw() -> void:
+	draw_set_transform(Vector2.ZERO, 0.0, Iso.SQUASH)
+	draw_circle(Vector2.ZERO, radius * 1.25, Color(0, 0, 0, 0.4))
+	if _state == State.WINDUP:
+		draw_arc(Vector2.ZERO, radius * 1.6, 0.0, TAU, 24, Color(1.0, 0.25, 0.2, 0.9), 3.0)
+	draw_set_transform(Vector2.ZERO)
+	if health < max_health:
+		draw_rect(Rect2(-20, -bar_height, 40, 5), Color(0, 0, 0, 0.7))
+		draw_rect(Rect2(-19, 1.0 - bar_height, 38.0 * health / max_health, 3), Color(0.85, 0.2, 0.2))
+	for i: int in ailments.burn_stacks():
+		draw_circle(Vector2(-14 + i * 7, -bar_height - 6.0), 2.5, Color(1.0, 0.5, 0.15))
+	if ailments.shock > 0.0:
+		draw_circle(Vector2(10, -bar_height - 6.0), 2.5, Color(0.5, 0.75, 1.0))
+	if elite_name != "":
+		draw_string(ThemeDB.fallback_font, Vector2(-80, -bar_height - 12.0), elite_name, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, elite_color)
+
+
+func take_hit(parts: Dictionary, knockback: Vector2) -> void:
+	if health <= 0.0:
+		return
+	level.wake(self)
+	var dealt := 0.0
+	for amount: float in parts.values():
+		dealt += amount
+	dealt *= ailments.damage_taken()
+	ailments.apply_hit(parts, max_health)
+	_knockback += knockback * knockback_taken
+	_flash = hit_flash
+	level.sound(&"hit", ground)
+	level.add_effect(DamageNumber.create(position + Vector2(0, 10.0 - bar_height), dealt, _strongest_color(parts)))
+	_lose_health(dealt)
+
+
+func _think(delta: float) -> void:
+	var target := level.player
+	var gap := target.ground - ground
+	match _state:
+		State.CHASE:
+			if target.is_dead():
+				return
+			if gap.length() <= REACH + radius - RADIUS:
+				_state = State.WINDUP
+				_timer = WINDUP
+			else:
+				_walk_to_player(delta)
+		State.WINDUP:
+			_timer -= delta
+			if _timer <= 0.0:
+				level.sound(&"swipe", ground)
+				# A little extra reach, but stepping back in time still dodges it.
+				if gap.length() <= REACH + radius - RADIUS + 14.0:
+					target.take_damage(damage)
+				_state = State.RECOVER
+				_timer = RECOVER
+		State.RECOVER:
+			_timer -= delta
+			if _timer <= 0.0:
+				_state = State.CHASE
+
+
+## Straight there when nothing is in the way, else around the walls.
+func _walk_to_player(delta: float) -> void:
+	var target := level.player.ground
+	var direction := ground.direction_to(target)
+	if not level.map.has_line(ground, target):
+		direction = level.map.follow(level.player_field, ground)
+	ground += direction * _speed * delta
+	_walk += delta * 13.0
+
+
+func _separate() -> void:
+	for other: Draugr in level.awake:
+		if other == self:
+			continue
+		var gap := ground - other.ground
+		var distance := gap.length()
+		if distance > 0.0 and distance < radius + other.radius:
+			ground += gap / distance * (radius + other.radius - distance) * 0.25
+
+
+func _tick_burn(delta: float) -> void:
+	var burn := ailments.tick(delta)
+	if health <= 0.0:
+		return
+	_burn_shown += burn
+	_burn_timer += delta
+	# Show burn as one number twice a second, not one per frame.
+	if _burn_timer >= 0.5:
+		_burn_timer = 0.0
+		if _burn_shown >= 1.0:
+			level.add_effect(DamageNumber.create(position + Vector2(18, -55), _burn_shown, Color(1.0, 0.55, 0.2), 0.8))
+			_burn_shown = 0.0
+	if burn > 0.0:
+		_lose_health(burn)
+
+
+func _lose_health(amount: float) -> void:
+	health -= amount
+	if health > 0.0:
+		return
+	level.on_enemy_died(self)
+	level.add_effect(Burst.create(ground, 34.0, Color(0.35, 0.7, 0.45)))
+	var tween := create_tween().set_parallel()
+	tween.tween_property(_body, "modulate:a", 0.0, 0.25)
+	tween.tween_property(_body, "scale:y", 0.2, 0.25)
+	tween.chain().tween_callback(queue_free)
+	_state = State.RECOVER
+	queue_redraw()
+
+
+func _animate() -> void:
+	var lean := sin(_walk) * 0.12
+	if _state == State.WINDUP:
+		lean = -0.3 * signf(level.player.ground.x - ground.x)
+	_body.rotation = lean
+	_body.scale.x = absf(_body.scale.x) * (1.0 if level.player.ground.x >= ground.x else -1.0)
+	var tint := Color(0.55, 0.85, 1.25) if ailments.is_chilled() else elite_color
+	_body.modulate = tint.lerp(Color(4, 4, 4), _flash)
+
+
+func _strongest_color(parts: Dictionary) -> Color:
+	var colors := {&"lightning": Color(0.6, 0.8, 1.0), &"ice": Color(0.65, 1.0, 1.0),
+		&"fire": Color(1.0, 0.55, 0.2), &"physical": Color(1.0, 0.95, 0.85)}
+	var best: StringName = &"physical"
+	for element: StringName in parts:
+		if float(parts[element]) > float(parts.get(best, 0.0)):
+			best = element
+	return colors[best]

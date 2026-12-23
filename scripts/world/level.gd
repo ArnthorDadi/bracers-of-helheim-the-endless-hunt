@@ -1,0 +1,229 @@
+class_name Level
+extends Node2D
+## One generated map: floor, walls, enemies, chests, drops and the way out.
+
+signal finished
+signal message(text: String, color: Color)
+
+const DRAUGR: PackedScene = preload("res://scenes/draugr.tscn")
+const JARL: PackedScene = preload("res://scenes/jarl.tscn")
+const WAKE_RANGE := 430.0
+const WAKE_CHECK := 0.2
+const FIELD_LIMIT := 26
+const EXPLODE_RANGE := 120.0
+
+@export var player: Player
+
+var depth := 1
+var map: DungeonMap
+## Everything alive, including sleepers.
+var enemies: Array[Draugr] = []
+var awake: Array[Draugr] = []
+var boss: Jarl
+var portal: Portal
+var kills := 0
+## Steps to the player from nearby cells. Enemies follow it around corners.
+var player_field: PackedInt32Array = []
+var rng := RandomNumberGenerator.new()
+
+var _player_cell := Vector2i(-1, -1)
+var _wake_left := 0.0
+
+@onready var actors: Node2D = $Actors
+
+
+func _process(delta: float) -> void:
+	if map == null:
+		return
+	var cell := DungeonMap.to_cell(player.ground)
+	if cell != _player_cell:
+		_player_cell = cell
+		player_field = map.distance_field(cell, FIELD_LIMIT)
+	_wake_left -= delta
+	if _wake_left <= 0.0:
+		_wake_left = WAKE_CHECK
+		_wake_nearby()
+
+
+func _draw() -> void:
+	if map == null:
+		return
+	var noise := FastNoiseLite.new()
+	noise.seed = rng.seed
+	noise.frequency = 0.16
+	for x: int in DungeonMap.SIZE:
+		for y: int in DungeonMap.SIZE:
+			if not map.is_floor(Vector2i(x, y)):
+				continue
+			var shade := clampf(0.5 + noise.get_noise_2d(x, y) * 0.8 + (0.07 if (x + y) % 2 == 0 else 0.0), 0.0, 1.0)
+			var color := Color(0.27, 0.33, 0.4).lerp(Color(0.42, 0.48, 0.54), shade)
+			if map.rooms[map.boss_room].has_point(Vector2i(x, y)):
+				color = color.lerp(Color(0.55, 0.22, 0.2), 0.45)
+			draw_colored_polygon(_diamond(Vector2(x, y), 0.485), color)
+
+
+## Builds a new map and puts the player at its start.
+func build(p_depth: int, map_seed: int) -> void:
+	depth = p_depth
+	rng.seed = map_seed
+	map = DungeonMap.new(map_seed)
+	for child: Node in actors.get_children():
+		if child != player:
+			actors.remove_child(child)
+			child.queue_free()
+	enemies.clear()
+	awake.clear()
+	boss = null
+	portal = null
+	kills = 0
+	_player_cell = Vector2i(-1, -1)
+	player.place(map.room_center(map.start_room))
+	_build_walls()
+	_populate()
+	queue_redraw()
+
+
+func spawn(scene: PackedScene, at: Vector2) -> Draugr:
+	var enemy: Draugr = scene.instantiate()
+	enemy.setup(self, map.constrain(at, Draugr.RADIUS))
+	enemies.append(enemy)
+	actors.add_child(enemy)
+	return enemy
+
+
+## A draugr that attacks at once.
+func raise_draugr(at: Vector2) -> void:
+	wake(spawn(DRAUGR, at))
+
+
+func wake(enemy: Draugr) -> void:
+	if not awake.has(enemy):
+		awake.append(enemy)
+		enemy.wake()
+		if enemy == boss:
+			sound(&"boss_roar", enemy.ground)
+			Sound.play_music(&"boss")
+		else:
+			sound(&"draugr_wake", enemy.ground)
+
+
+## Enemies a circle touches, unless a wall is in between.
+func enemies_within(at: Vector2, radius: float) -> Array[Draugr]:
+	var found: Array[Draugr] = []
+	for enemy: Draugr in enemies:
+		if enemy.ground.distance_to(at) <= radius + enemy.radius and map.has_line(at, enemy.ground):
+			found.append(enemy)
+	return found
+
+
+func nearest_enemy(at: Vector2, radius: float, skip: Array[Draugr] = []) -> Draugr:
+	var best: Draugr = null
+	var best_distance := radius
+	for enemy: Draugr in enemies:
+		var distance := enemy.ground.distance_to(at) - enemy.radius
+		if distance <= best_distance and not skip.has(enemy) and map.has_line(at, enemy.ground):
+			best = enemy
+			best_distance = distance
+	return best
+
+
+func sound(id: StringName, at: Vector2) -> void:
+	Sound.play_at(id, at, player.ground)
+
+
+func add_effect(effect: Node2D) -> void:
+	actors.add_child(effect)
+
+
+func drop_loot(source: Loot.Source, at: Vector2) -> void:
+	var find := player.inventory.stat(&"find", 1.0) - 1.0
+	for loot: Loot in Loot.roll(source, depth, find, player.inventory.owned_runes(), rng):
+		var landing := map.constrain(at + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(30.0, 110.0), 20.0)
+		if not map.has_line(at, landing):
+			landing = at
+		add_effect(Drop.create(self, loot, at, landing))
+
+
+func on_enemy_died(enemy: Draugr) -> void:
+	enemies.erase(enemy)
+	awake.erase(enemy)
+	kills += 1
+	sound(&"draugr_die", enemy.ground)
+	player.heal(player.inventory.stat(&"life_on_kill", 0.0))
+	drop_loot(enemy.loot_source, enemy.ground)
+	var explode := player.inventory.stat(&"explode", 0.0)
+	if explode > 0.0:
+		_explode(enemy.ground, enemy.max_health * explode)
+	if enemy == boss:
+		boss = null
+		portal = Portal.create(self, map.room_center(map.boss_room))
+		add_effect(portal)
+		Sound.play(&"portal")
+		Sound.play_music(&"dungeon")
+		message.emit("The way deeper is open", Color(0.5, 0.9, 1.0))
+
+
+func _explode(at: Vector2, damage: float) -> void:
+	# The delay turns chain reactions into a ripple.
+	var exploded_on := map
+	await get_tree().create_timer(0.12, false).timeout
+	if map != exploded_on:
+		return
+	add_effect(Burst.create(at, EXPLODE_RANGE, Color(0.5, 1.0, 0.6)))
+	sound(&"explode", at)
+	for enemy: Draugr in enemies_within(at, EXPLODE_RANGE):
+		enemy.take_hit({&"physical": damage}, Vector2.ZERO)
+
+
+func _wake_nearby() -> void:
+	for enemy: Draugr in enemies:
+		if not awake.has(enemy) and enemy.ground.distance_to(player.ground) < WAKE_RANGE \
+				and map.has_line(enemy.ground, player.ground):
+			wake(enemy)
+
+
+func _populate() -> void:
+	var chest_rooms: Array[int] = []
+	for room: int in map.rooms.size():
+		if room == map.start_room:
+			continue
+		if room == map.boss_room:
+			boss = spawn(JARL, map.room_center(room)) as Jarl
+			continue
+		chest_rooms.append(room)
+		var pack_at := map.random_spot(room, rng)
+		for i: int in rng.randi_range(5, 8) + mini(depth, 6):
+			spawn(DRAUGR, pack_at + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(10.0, 130.0))
+		if rng.randf() < 0.45:
+			spawn(DRAUGR, pack_at).make_elite(rng.randi() % Draugr.ELITES.size())
+	for i: int in 3:
+		if chest_rooms.is_empty():
+			return
+		var room: int = chest_rooms.pop_at(rng.randi() % chest_rooms.size())
+		add_effect(Chest.create(self, map.random_spot(room, rng)))
+
+
+func _build_walls() -> void:
+	for x: int in range(-1, DungeonMap.SIZE + 1):
+		for y: int in range(-1, DungeonMap.SIZE + 1):
+			var cell := Vector2i(x, y)
+			if map.is_floor(cell) or not _touches_floor(cell):
+				continue
+			# Walls that would hide floor behind them are cut low.
+			var hides := false
+			for behind: Vector2i in [Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1), Vector2i(-2, -1), Vector2i(-1, -2), Vector2i(-2, -2)]:
+				hides = hides or map.is_floor(cell + behind)
+			actors.add_child(Wall.create(cell, 14.0 if hides else 74.0))
+
+
+func _touches_floor(cell: Vector2i) -> bool:
+	for dx: int in range(-1, 2):
+		for dy: int in range(-1, 2):
+			if map.is_floor(cell + Vector2i(dx, dy)):
+				return true
+	return false
+
+
+static func _diamond(cell: Vector2, half: float) -> PackedVector2Array:
+	return [Iso.to_screen(DungeonMap.to_ground(cell + Vector2(-half, -half))), Iso.to_screen(DungeonMap.to_ground(cell + Vector2(half, -half))),
+		Iso.to_screen(DungeonMap.to_ground(cell + Vector2(half, half))), Iso.to_screen(DungeonMap.to_ground(cell + Vector2(-half, half)))]
