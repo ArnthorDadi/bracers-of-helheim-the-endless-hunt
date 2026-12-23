@@ -4,13 +4,15 @@ extends Control
 
 const ARM: Texture2D = preload("res://assets/ui/bracer_arm.png")
 const ARM_SHINE: Shader = preload("res://shaders/arm_shine.gdshader")
-const ARM_REGION := Rect2(180, 320, 1130, 300)
-const ARM_AT := Vector2(75, 95)
+## How large one pixel of the arm is drawn.
+const ARM_PIXEL := 6.0
+## The arm reaches in from the left edge of the screen.
+const ARM_AT := Vector2(0, 118)
 ## Socket centres, measured from ARM_AT.
-const SOCKET_CENTERS: Array[Vector2] = [Vector2(205, 142), Vector2(345, 144), Vector2(490, 148), Vector2(622, 150)]
+const SOCKET_CENTERS: Array[Vector2] = [Vector2(246, 90), Vector2(390, 90), Vector2(534, 90), Vector2(678, 90)]
 ## Where the sockets and the satchel end, and where the stash begins.
 const RUNES_LEFT := 75.0
-const RUNES_RIGHT := 750.0
+const RUNES_RIGHT := 768.0
 const STASH_LEFT := 790.0
 const SOCKET_SIZE := 84.0
 
@@ -67,15 +69,12 @@ func _build() -> void:
 	_add_label(_bonuses, Vector2(800, 28), 16)
 
 	var arm := TextureRect.new()
-	var region := AtlasTexture.new()
-	region.atlas = ARM
-	region.region = ARM_REGION
-	arm.texture = region
+	arm.texture = ARM
+	arm.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	arm.position = ARM_AT
-	# Kept back, so the runes on it stand out.
-	arm.modulate = Color(0.5, 0.5, 0.55)
+	arm.size = ARM.get_size() * ARM_PIXEL
 	_shine.shader = ARM_SHINE
-	_shine.set_shader_parameter(&"size", ARM_REGION.size)
+	_shine.set_shader_parameter(&"size", arm.size)
 	# A tween can only move a value that has been set.
 	_shine.set_shader_parameter(&"place", -1.0)
 	arm.material = _shine
@@ -289,10 +288,11 @@ func _draw_captions() -> void:
 			color = BracerTile.WORSE
 		else:
 			second = "Helps"
-		var plate := Rect2(tile.position.x + tile.size.x / 2.0 - 66, tile.position.y + tile.size.y + 6, 132, 42)
-		_captions.draw_rect(plate, Color(0.03, 0.04, 0.07, 0.92))
-		_caption(first, plate.get_center().x, plate.position.y + 18, 16, tile.rune.color)
-		_caption(second, plate.get_center().x, plate.position.y + 36, 14, color)
+		# On the dark name plate that the arm has under each socket.
+		var x := tile.position.x + tile.size.x / 2.0
+		var y := tile.position.y + tile.size.y
+		_caption(first, x, y + 35, 16, tile.rune.color)
+		_caption(second, x, y + 53, 14, color)
 	for tile: RuneTile in _satchel_tiles:
 		if tile.rune != null:
 			var x := tile.position.x + tile.size.x / 2.0
