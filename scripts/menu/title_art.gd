@@ -6,6 +6,9 @@ extends Control
 const SHRINK := 3
 const VIKING_AT := Vector2(0.46, 0.866)
 const SKY: Shader = preload("res://shaders/title_sky.gdshader")
+## What the picture does about the row that is chosen.
+enum Mood { CALM, READY, SPAR, LEAVE }
+
 const VIKING: PackedScene = preload("res://scenes/viking_body.tscn")
 
 var _sky := ShaderMaterial.new()
@@ -17,6 +20,10 @@ var _flash := 0.0
 ## A strike on demand. It flashes once and fades, without beats.
 var _glow := 0.0
 var _next_flash := 4.0
+var _mood := Mood.CALM
+## 0 to 1: how far the sparks and the shade's eyes have risen to a row that starts the hunt.
+var _wake := 0.0
+var _embers: CPUParticles2D
 
 
 func _ready() -> void:
@@ -38,7 +45,8 @@ func _ready() -> void:
 	_viking = VIKING.instantiate()
 	_viking.scale = Vector2(6, 6)
 	_ledge.add_child(_viking)
-	_ledge.add_child(_make_embers())
+	_embers = _make_embers()
+	_ledge.add_child(_embers)
 
 
 func _process(delta: float) -> void:
@@ -52,9 +60,14 @@ func _process(delta: float) -> void:
 	_glow *= exp(-4.5 * delta)
 	_sky.set_shader_parameter(&"size", _painting.size)
 	_sky.set_shader_parameter(&"drift", _drift)
+	_wake = move_toward(_wake, 1.0 if _mood == Mood.READY else 0.0, delta * 2.5)
 	_sky.set_shader_parameter(&"flash", _light())
+	_sky.set_shader_parameter(&"wake", _wake)
+	_embers.speed_scale = 1.0 + _wake * 1.4
+	_embers.modulate = Color.WHITE.lerp(Color(1.6, 1.6, 1.6), _wake)
 	_ledge.position = viking_at()
-	_viking.animate(delta, Vector2.ZERO, Vector2.LEFT)
+	# About to leave, he turns to the shade: up the screen, which is up and left on the ground.
+	_viking.animate(delta, Vector2.ZERO, Vector2(-1, -1) if _mood == Mood.LEAVE else Vector2.LEFT)
 
 
 func _light() -> float:
@@ -67,6 +80,17 @@ func strike() -> void:
 	if maxf(_flash, _glow) < 0.01:
 		_glow = 1.0
 	_next_flash = randf_range(5.0, 11.0)
+
+
+func mood() -> Mood:
+	return _mood
+
+
+## The chosen row changed. A row to spar from gets one practice swing.
+func set_mood(mood: Mood) -> void:
+	if mood == Mood.SPAR and _mood != Mood.SPAR:
+		_viking.swing(Rune.Shape.SLAM, Vector2.LEFT)
+	_mood = mood
 
 
 func viking_at() -> Vector2:
