@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/world/level.gd" id="2"]
@@ -10,6 +10,7 @@
 [ext_resource type="Script" path="res://scripts/world/hit_stop.gd" id="8"]
 [ext_resource type="Script" path="res://scripts/ui/danger_view.gd" id="9"]
 [ext_resource type="Shader" path="res://shaders/danger.gdshader" id="10"]
+[ext_resource type="Script" path="res://scripts/world/ambience.gd" id="11"]
 
 [sub_resource type="ShaderMaterial" id="danger"]
 shader = ExtResource("10")
@@ -30,6 +31,11 @@ z_index = 5
 
 [node name="Player" parent="Level/Actors" node_paths=PackedStringArray("level") instance=ExtResource("3")]
 level = NodePath("../..")
+
+[node name="Ambience" type="Node2D" parent="Level" node_paths=PackedStringArray("player", "level")]
+script = ExtResource("11")
+player = NodePath("../Actors/Player")
+level = NodePath("..")
 
 [node name="HitStop" type="Node" parent="Level"]
 script = ExtResource("8")
