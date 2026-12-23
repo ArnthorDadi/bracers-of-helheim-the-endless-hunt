@@ -72,6 +72,7 @@ func _run() -> void:
 		await _check_shield_bearer()
 		await _check_tips()
 		await _check_elite_deaths()
+		await _check_hexer()
 		await _check_dodge()
 		await _check_torches()
 	if _part == "home":
@@ -2491,6 +2492,62 @@ func _check_marks() -> void:
 	await _close()
 
 
+## A hexer lays curses under the player from a distance.
+func _check_hexer() -> void:
+	await _open()
+	var level := _main.level
+	var player := _main.player
+	_main.start_map(6, 11)
+	_expect("no hexers before the seventh map", not level.enemies.any(func(enemy: Draugr) -> bool: return enemy is Hexer))
+	_main.start_map(7, 11)
+	await process_frame
+	var hexers := level.enemies.filter(func(enemy: Draugr) -> bool: return enemy is Hexer)
+	_expect("then some packs have them: %d" % hexers.size(), hexers.size() >= Level.HEXERS_EACH * 2
+		and hexers.all(func(enemy: Draugr) -> bool: return not enemy.pack.any(func(other: Draugr) -> bool: return other is Wolf)))
+	for enemy: Draugr in level.enemies.duplicate():
+		level.enemies.erase(enemy)
+		enemy.queue_free()
+	level.ambushes.clear()
+	level.boss = null
+	var curses := func() -> Array:
+		return level.actors.get_children().filter(func(node: Node) -> bool: return node is Curse and not node.is_queued_for_deletion())
+	var home := level.map.boss_at()
+	player.place(home + Vector2(0, 120))
+	player._grace_left = 0.0
+	player.has_last_stand = false
+	player.health = player.max_health()
+	var hexer := level.spawn(Level.HEXER, home + Vector2(0, -20)) as Hexer
+	level.wake(hexer)
+	var waited := 0
+	while curses.call().is_empty() and waited < 300:
+		await process_frame
+		waited += 1
+	_expect("he backs away and lays a curse under the player: %.0f" % hexer.ground.distance_to(player.ground),
+		curses.call().size() == 1 and hexer.ground.distance_to(player.ground) > 150.0 and player.health == player.max_health())
+	for i: int in int(Curse.FUSE * 60.0) + 5:
+		await process_frame
+	_expect("it hurts who stands still", player.health < player.max_health() and curses.call().is_empty())
+	player.health = player.max_health()
+	waited = 0
+	while curses.call().is_empty() and waited < 300:
+		await process_frame
+		waited += 1
+	var from := player.ground
+	for i: int in int(Curse.FUSE * 60.0) + 5:
+		player.ground = from + Vector2(minf(Curse.RADIUS + 30.0, Player.SPEED * STEP * i), 0)
+		await process_frame
+	_expect("and misses who steps out", player.health == player.max_health())
+	waited = 0
+	while curses.call().is_empty() and waited < 300:
+		await process_frame
+		waited += 1
+	hexer.take_hit({&"physical": 1e9}, Vector2.RIGHT)
+	for i: int in int(Curse.FUSE * 60.0) + 5:
+		await process_frame
+	_expect("his curse ends with him", player.health == player.max_health() and curses.call().is_empty())
+	await _close()
+
+
 ## Two kinds of elite do something when they die.
 func _check_elite_deaths() -> void:
 	await _open()
@@ -2563,7 +2620,7 @@ func _check_tips() -> void:
 	var level := _main.level
 	var hud := _main.hud
 	_main.player._grace_left = 100.0
-	_main.start_map(6, 11)
+	_main.start_map(7, 11)
 	await process_frame
 	var plain := level.enemies.filter(func(enemy: Draugr) -> bool: return enemy.tip == "" and not enemy is Boss)
 	level.wake(plain[0])
@@ -2572,7 +2629,7 @@ func _check_tips() -> void:
 	for enemy: Draugr in level.enemies:
 		if enemy.tip != "":
 			kinds[enemy.tip_title] = enemy
-	_expect("every kind with a trick has a tip: %s" % [kinds.keys()], ["Archers", "Bloated draugr", "Wolves", "Chanters", "Shield-bearers"].all(func(title: String) -> bool: return kinds.has(title)))
+	_expect("every kind with a trick has a tip: %s" % [kinds.keys()], ["Archers", "Bloated draugr", "Wolves", "Chanters", "Shield-bearers", "Hexers"].all(func(title: String) -> bool: return kinds.has(title)))
 	for enemy: Draugr in kinds.values():
 		level.wake(enemy)
 	_expect("each is told once, however many wake", hud._tips.size() == kinds.size() and _main.player.inventory.met.size() == kinds.size())
