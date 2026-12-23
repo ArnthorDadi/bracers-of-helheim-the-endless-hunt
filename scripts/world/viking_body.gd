@@ -4,8 +4,13 @@ extends Node2D
 ## The whole body leans and stretches on springs. Looks only: moving itself has no delay.
 
 const FRONT: Texture2D = preload("res://assets/sprites/viking.png")
-## The same frames from behind. Made by tools/make_back_view.gd.
+## The same frames from behind. Made by tools/make_viking_frames.gd.
 const BACK: Texture2D = preload("res://assets/sprites/viking_back.png")
+## The chest and arms in an attack: three poses from the front, then three from behind.
+const ATTACK: Texture2D = preload("res://assets/sprites/viking_attack.png")
+const ATTACK_ROWS := {Rune.Shape.PROJECTILE: 0, Rune.Shape.SLAM: 1, Rune.Shape.NOVA: 2}
+## When each pose ends. The first is short, since the attack itself comes at once.
+const POSE_ENDS: Array[float] = [0.04, 0.14, 0.23]
 const ARMOR: Shader = preload("res://shaders/armor.gdshader")
 const LEG_FRAMES: Array[int] = [0, 2, 1, 2]
 const LEG_TIME := 0.11
@@ -42,6 +47,9 @@ var _stretch_speed := 0.0
 var _lunge := Vector2.ZERO
 var _was_moving := false
 var _from_behind := false
+## Seconds into an attack, or -1.
+var _attack := -1.0
+var _attack_row := 0
 
 @onready var _base_scale := scale
 @onready var _base_position := position
@@ -66,6 +74,9 @@ func wear(armor: Array[Armor]) -> void:
 
 ## Throws the body into an attack. `toward` is a direction on the screen.
 func swing(shape: Rune.Shape, toward: Vector2) -> void:
+	if ATTACK_ROWS.has(shape):
+		_attack = 0.0
+		_attack_row = ATTACK_ROWS[shape]
 	match shape:
 		Rune.Shape.PROJECTILE:
 			_swing = 1.0
@@ -138,6 +149,19 @@ func animate(delta: float, move: Vector2, facing: Vector2) -> void:
 	_legs.frame_coords = Vector2i(LEG_FRAMES[int(_walk / LEG_TIME) % LEG_FRAMES.size()], 2)
 	_blink = _play(_head, 0, _blink, delta, 2.0)
 	_breath = _play(_torso, 1, _breath, delta, 3.0)
+	_pose(delta)
+
+
+## The arms of an attack, over the breathing chest.
+func _pose(delta: float) -> void:
+	var poses := POSE_ENDS.filter(func(end: float) -> bool: return end <= _attack).size()
+	if _attack < 0.0 or poses == POSE_ENDS.size():
+		_attack = -1.0
+		_torso.texture = BACK if _from_behind else FRONT
+		return
+	_torso.texture = ATTACK
+	_torso.frame_coords = Vector2i(poses + (POSE_ENDS.size() if _from_behind else 0), _attack_row)
+	_attack += delta
 
 
 func _show_back(from_behind: bool) -> void:
@@ -163,6 +187,9 @@ func _spring(delta: float, lean: float) -> void:
 
 
 func _rest() -> void:
+	_attack = -1.0
+	_torso.texture = BACK if _from_behind else FRONT
+	_torso.frame_coords = Vector2i(0, 1)
 	_turn = _side
 	_swing = 0.0
 	_bump = 0.0
