@@ -102,8 +102,11 @@ func _test_supports() -> void:
 		var skill := RuneLibrary.find(id)
 		var fits := RuneLibrary.all().filter(func(rune: Rune) -> bool: return rune.supports(skill))
 		_check("%s has more supports than sockets" % id, fits.size() > Bracer.MAX_SOCKETS, true)
-		_check("the card says what each does for %s" % id, fits.all(func(support: Rune) -> bool:
-			return BuildText.changes(SkillSpec.build(skill, [], []), SkillSpec.build(skill, [support], [])).size() > 0), true)
+	for said: Array in [[&"mjolnir", &"recall", "Comes back"], [&"mjolnir", &"fang", "Passes through: 0 to"], [&"jotunn", &"echo", "Second hit: 0 to"],
+			[&"jotunn", &"weight", "Uses a second: 1.3 to"], [&"nifl", &"oath", "Health for each enemy hit: 0 to"]]:
+		var skill := RuneLibrary.find(said[0])
+		var lines := BuildText.changes(SkillSpec.build(skill, [], []), SkillSpec.build(skill, [RuneLibrary.find(said[1])], []))
+		_check("the card says what %s does" % said[1], "\n".join(lines).contains(said[2]), true)
 
 
 func _test_ailments() -> void:

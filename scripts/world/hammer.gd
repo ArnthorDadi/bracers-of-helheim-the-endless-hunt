@@ -19,6 +19,7 @@ const TRAIL_STEP := 10.0
 static var _rng := RandomNumberGenerator.new()
 
 var _level: Level
+var _use: SkillUse
 var _spec: SkillSpec
 var _ground: Vector2
 var _direction: Vector2
@@ -33,14 +34,15 @@ var _hit: Array[Draugr] = []
 var _trail: PackedVector2Array = []
 
 
-static func create(level: Level, spec: SkillSpec, at: Vector2, direction: Vector2) -> Hammer:
+static func create(level: Level, use: SkillUse, at: Vector2, direction: Vector2) -> Hammer:
 	var hammer := Hammer.new()
 	hammer._level = level
-	hammer._spec = spec
+	hammer._use = use
+	hammer._spec = use.spec
 	hammer._ground = at
 	hammer._direction = direction
-	hammer._chains_left = spec.chains
-	hammer._pierces_left = spec.pierces
+	hammer._chains_left = use.spec.chains
+	hammer._pierces_left = use.spec.pierces
 	hammer.material = Iso.glow()
 	hammer.position = Iso.to_screen(at) + LIFT
 	hammer._trail.append(hammer.position)
@@ -110,7 +112,7 @@ func _draw_trail() -> void:
 func _strike(target: Draugr) -> void:
 	_hit.append(target)
 	target.take_hit(_spec.parts, _direction * 90.0)
-	_level.player.heal_from_hit(_spec)
+	_level.player.heal(_use.healing())
 	if _returning:
 		return
 	if _pierces_left > 0:

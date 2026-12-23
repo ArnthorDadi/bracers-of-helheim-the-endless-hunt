@@ -475,13 +475,18 @@ func _check_supports() -> void:
 	await _hits_on_row([&"mjolnir", &"fang", &"oath"], way, 130.0)
 	_expect("oath heals for each hit", is_equal_approx(player.health, 53.0))
 	await _hits_on_row([&"mjolnir", &"fang", &"recall", &"oath"], way, 130.0)
-	_expect("but only so much for each use", is_equal_approx(player.health, 50.0 + Player.HIT_HEALING))
+	_expect("but only so much for each use", is_equal_approx(player.health, 50.0 + SkillUse.MAX_HEALING))
 	var slam := await _hits_on_row([&"jotunn"], way, 60.0)
 	var echo := await _hits_on_row([&"jotunn", &"echo"], way, 60.0)
 	_expect("echo hits the ground again", slam[0] > 0.0 and is_equal_approx(echo[0], slam[0] * 0.9 * 1.5))
-	# Leaving the map before the second hit.
+	# Another skill must not refill what one use can heal.
+	await _hits_on_row([&"jotunn", &"echo", &"oath"], way, 1.0, true)
+	_expect("each use has its own limit", is_equal_approx(player.health, 50.0 + SkillUse.MAX_HEALING))
+	# Leaving the map before the second hit. The same map again, so it would land on the target.
 	player._cast(0)
-	_main.start_map(1, 12)
+	_main.start_map(1, 11)
+	for enemy: Draugr in level.enemies.duplicate():
+		enemy.ground = Vector2(-9999, -9999)
 	var target := level.spawn(Level.DRAUGR, player.ground)
 	target.set_process(false)
 	for i: int in 40:
@@ -490,8 +495,8 @@ func _check_supports() -> void:
 	await _close()
 
 
-## Uses the first rune once on three still targets. Returns the health each lost.
-func _hits_on_row(runes: Array[StringName], way: Vector2, gap: float) -> Array[float]:
+## Uses the first rune once on three still targets, and with `twice` a plain skill after it. Returns the health each lost.
+func _hits_on_row(runes: Array[StringName], way: Vector2, gap: float, twice := false) -> Array[float]:
 	var level := _main.level
 	var player := _main.player
 	var bag := player.inventory
@@ -511,6 +516,12 @@ func _hits_on_row(runes: Array[StringName], way: Vector2, gap: float) -> Array[f
 	player.health = 50.0
 	player.aim = player.ground + way * gap
 	player._cast(0)
+	if twice:
+		# A plain skill used before the second hit lands.
+		await process_frame
+		player.skills.append(SkillSpec.build(RuneLibrary.find(&"nifl"), [], []))
+		player.cooldowns.append(0.0)
+		player._cast(player.skills.size() - 1)
 	for i: int in 150:
 		await process_frame
 	var hits: Array[float] = []

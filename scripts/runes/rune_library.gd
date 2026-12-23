@@ -44,7 +44,7 @@ static func all() -> Array[Rune]:
 		_support(&"rime", "Skadi's Rime", "+25% ice", "Adds 25% of damage as ice. Ice chills and slows.", &"", Color("9fd8ff"),
 			[0.5, 0.1, 0.5, 0.9, 0.2, 0.3, 0.8, 0.7],
 			[StatMod.make(&"added_ice", StatMod.Kind.FLAT, 0.25)]),
-		_support(&"oath", "Blood Oath", "+1 health", "Heals 1 health for each enemy hit, up to 5 each time you use the skill. 10% less damage.", &"", Color("ff5a6e"),
+		_support(&"oath", "Blood Oath", "Heals on hit", "Heals 1 health for each enemy hit, up to 5 each time you use the skill. 10% less damage.", &"", Color("ff5a6e"),
 			[0.3, 0.1, 0.3, 0.9, 0.3, 0.1, 0.7, 0.3, 0.7, 0.3, 0.3, 0.5, 0.3, 0.5, 0.7, 0.9],
 			[StatMod.make(&"life_on_hit", StatMod.Kind.FLAT, 1.0), StatMod.make(&"damage", StatMod.Kind.MORE, -0.1)]),
 	]

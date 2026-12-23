@@ -15,8 +15,6 @@ const STEP_TIME := 0.29
 const ARRIVE_TIME := 0.32
 const ARRIVE_HEIGHT := 330.0
 const AFTERSHOCK_DELAY := 0.4
-## Most health that hits can give back for each use of a skill.
-const HIT_HEALING := 5.0
 const CAST_SOUNDS := {Rune.Shape.PROJECTILE: &"throw", Rune.Shape.SLAM: &"slam", Rune.Shape.NOVA: &"frost"}
 const SKILL_ACTIONS: Array[StringName] = [&"skill_1", &"skill_2", &"skill_3", &"skill_4"]
 
@@ -42,7 +40,6 @@ var _last_move := Vector2.ZERO
 var _hurt_tint: Tween
 ## A portal has him. He can neither act nor be hurt.
 var _taken := false
-var _hit_healing_left := 0.0
 var _arrive_left := 0.0
 
 @onready var _body: VikingBody = $Body
@@ -150,12 +147,6 @@ func heal(amount: float) -> void:
 		health = minf(max_health(), health + amount)
 
 
-func heal_from_hit(spec: SkillSpec) -> void:
-	var amount := minf(spec.life_on_hit, _hit_healing_left)
-	_hit_healing_left -= amount
-	heal(amount)
-
-
 ## `heavy` hits freeze time for a moment. Only elites and the boss land them.
 func take_damage(amount: float, heavy := false, attacker := "") -> void:
 	if is_dead() or _taken or _grace_left > 0.0:
@@ -181,7 +172,7 @@ func take_damage(amount: float, heavy := false, attacker := "") -> void:
 func _cast(index: int) -> void:
 	var spec := skills[index]
 	cooldowns[index] = spec.cooldown
-	_hit_healing_left = HIT_HEALING
+	var use := SkillUse.of(spec)
 	var direction := ground.direction_to(aim) if aim.distance_to(ground) > 1.0 else _facing.normalized()
 	_facing = direction
 	_face_aim_left = 0.25
@@ -196,19 +187,19 @@ func _cast(index: int) -> void:
 			level.add_effect(Sparks.create(Iso.to_screen(ground) - behind, Vector2(0, -40) + toward * 20.0 + behind, toward, spec.rune.color, 0.6))
 			for i: int in spec.projectiles:
 				var spread := (i - (spec.projectiles - 1) / 2.0) * 0.22
-				level.add_effect(Hammer.create(level, spec, ground, direction.rotated(spread)))
+				level.add_effect(Hammer.create(level, use, ground, direction.rotated(spread)))
 		Rune.Shape.SLAM:
 			var at := ground + direction * minf(75.0, ground.distance_to(aim))
 			if not level.map.has_line(ground, at):
 				at = ground
 			GroundCrack.smash(level, at, spec.radius, spec.rune.color)
-			_hit_area(spec, at, 150.0)
-			_aftershock(spec, at)
+			_hit_area(use, at, 150.0)
+			_aftershock(use, at)
 			camera.shake(4.0)
 		Rune.Shape.NOVA:
 			IceSpike.burst(level, ground, spec.radius)
-			_hit_area(spec, ground, 60.0)
-			_aftershock(spec, ground)
+			_hit_area(use, ground, 60.0)
+			_aftershock(use, ground)
 
 
 func _fall_in(delta: float) -> void:
@@ -232,26 +223,28 @@ func _kick_up_dust(move: Vector2) -> void:
 
 
 ## Hits the same ground again a moment later.
-func _aftershock(spec: SkillSpec, at: Vector2) -> void:
-	if spec.aftershock <= 0.0:
+func _aftershock(use: SkillUse, at: Vector2) -> void:
+	if use.spec.aftershock <= 0.0:
 		return
 	var hit_on := level.map
 	await get_tree().create_timer(AFTERSHOCK_DELAY, false).timeout
 	if level.map != hit_on:
 		return
-	Sound.play(CAST_SOUNDS[spec.rune.shape])
-	_hit_area(spec, at, 0.0, spec.aftershock)
+	Sound.play(CAST_SOUNDS[use.spec.rune.shape])
+	_hit_area(use, at, 0.0, use.spec.aftershock)
 
 
 ## `share` is how much of the skill's damage lands.
-func _hit_area(spec: SkillSpec, at: Vector2, knockback: float, share := 1.0) -> void:
+func _hit_area(use: SkillUse, at: Vector2, knockback: float, share := 1.0) -> void:
+	var spec := use.spec
 	var parts := {}
 	for element: StringName in spec.parts:
 		parts[element] = spec.parts[element] * share
 	level.add_effect(Burst.create(at, spec.radius, spec.rune.color))
 	for enemy: Draugr in level.enemies_within(at, spec.radius):
-		enemy.take_hit(parts, ground.direction_to(enemy.ground) * knockback)
-		heal_from_hit(spec)
+		var away := ground.direction_to(enemy.ground)
+		enemy.take_hit(parts, away * knockback, away)
+		heal(use.healing())
 
 
 func _refresh() -> void:

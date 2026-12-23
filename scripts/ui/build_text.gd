@@ -145,7 +145,7 @@ static func _skill(p_rune: Rune, socket: int, p_bracer: Bracer) -> PackedStringA
 	if spec.aftershock > 0.0:
 		lines.append("Hits again for %d" % roundi(spec.hit_damage() * spec.aftershock))
 	if spec.life_on_hit > 0.0:
-		lines.append("Heals %d for each enemy hit" % roundi(spec.life_on_hit))
+		lines.append("Heals %d for each enemy hit, up to %d each use" % [roundi(spec.life_on_hit), roundi(SkillUse.MAX_HEALING)])
 	for support: Rune in spec.supports:
 		lines.append(quiet("Helped by ") + _name(support))
 	return lines
