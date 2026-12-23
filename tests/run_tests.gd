@@ -30,6 +30,7 @@ func _initialize() -> void:
 	_test_stash()
 	_test_loot_pack()
 	_test_slices()
+	_test_draugr_poses()
 	print("%d passed, %d failed" % [_passed, _failed])
 	quit(1 if _failed > 0 else 0)
 
@@ -694,3 +695,32 @@ func _test_slices() -> void:
 	_check("the side towards the light is brighter", picture.get_pixel(0, 2).v > picture.get_pixel(4, 2).v, true)
 	for kind: Station.Kind in Level.STATIONS:
 		_check("%s is built from slices, or is the rune stone" % Station.NAMES[kind], StationModels.of(kind) == null, kind == Station.Kind.RUNES)
+
+
+func _test_draugr_poses() -> void:
+	var draugr: Draugr = load("res://scenes/draugr.tscn").instantiate()
+	_check("a draugr stands while it chases", draugr._pose(), Draugr.Pose.STAND)
+	draugr._state = Draugr.State.WINDUP
+	draugr._timer = Draugr.WINDUP
+	_check("it draws its claws back first", draugr._pose(), Draugr.Pose.COIL)
+	draugr._timer = Draugr.LUNGE_TIME / 2.0
+	_check("the claws are out as it lunges", draugr._pose(), Draugr.Pose.CLAW)
+	draugr._state = Draugr.State.RECOVER
+	draugr._timer = Draugr.RECOVER
+	_check("and as the strike lands", draugr._pose(), Draugr.Pose.CLAW)
+	draugr._timer = 0.1
+	_check("then it stands again", draugr._pose(), Draugr.Pose.STAND)
+	_check("the sheet has each pose from both sides", (draugr.get_node("Body/Torso") as Sprite2D).hframes, Draugr.Pose.size() * 2)
+	draugr.free()
+
+	var jarl: Jarl = load("res://scenes/jarl.tscn").instantiate()
+	jarl._state = Draugr.State.WINDUP
+	jarl._timer = Jarl.SLAM_TIME
+	_check("the Jarl lifts his arms to slam", jarl._pose(), Draugr.Pose.LIFT)
+	jarl._leaping = true
+	jarl._timer = Jarl.LEAP_TIME
+	_check("but not while he crouches to leap", jarl._pose(), Draugr.Pose.STAND)
+	jarl._state = Draugr.State.RECOVER
+	jarl._timer = Jarl.REST
+	_check("and smashes as he lands", jarl._pose(), Draugr.Pose.SMASH)
+	jarl.free()

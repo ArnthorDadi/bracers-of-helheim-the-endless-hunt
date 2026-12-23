@@ -10,6 +10,8 @@ const LEAP_TIME := 1.0
 ## The last part of the leap, in the air.
 const AIR_TIME := 0.4
 const REST := 0.5
+## How long his fists stay on the ground.
+const SMASH_TIME := 0.35
 const CROUCH := -0.22
 ## Time to stretch out when he jumps.
 const TAKE_OFF := 0.07
@@ -70,6 +72,15 @@ func _animate() -> void:
 ## He strikes the ground, not the player.
 func _thrust() -> float:
 	return 0.0
+
+
+## Arms up before a slam and in a leap, then both fists down.
+func _pose() -> Pose:
+	if _state == State.WINDUP and (not _leaping or _timer <= AIR_TIME):
+		return Pose.LIFT
+	if _state == State.RECOVER and REST - _timer < SMASH_TIME:
+		return Pose.SMASH
+	return Pose.STAND
 
 
 ## Rears up before a slam, crouches before a leap, and is squashed when either lands.
