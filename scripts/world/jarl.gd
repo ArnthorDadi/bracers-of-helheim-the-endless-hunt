@@ -66,6 +66,7 @@ func _animate() -> void:
 	super()
 	_body.scale *= 1.0 + 0.22 * sin(_roar_left / ROAR_TIME * PI)
 	_body.position.y = -_lift
+	_bar.position.y = -bar_height - _lift
 	_stretch_body(_stretch())
 
 

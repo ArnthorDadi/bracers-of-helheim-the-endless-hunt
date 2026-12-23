@@ -31,6 +31,7 @@ func _initialize() -> void:
 	_test_loot_pack()
 	_test_slices()
 	_test_draugr_poses()
+	_test_health_bar()
 	print("%d passed, %d failed" % [_passed, _failed])
 	quit(1 if _failed > 0 else 0)
 
@@ -732,3 +733,21 @@ func _test_draugr_poses() -> void:
 	jarl._timer = Jarl.REST
 	_check("and smashes as he lands", jarl._pose(), Draugr.Pose.SMASH)
 	jarl.free()
+
+
+func _test_health_bar() -> void:
+	var bar := HealthBar.new()
+	bar.update(40.0, 100.0, 0.1)
+	_check("a health bar drops at once", bar._share, 0.4)
+	_check("what was lost stays for a moment", bar._lost > 0.8, true)
+	for i: int in 20:
+		bar.update(40.0, 100.0, 0.1)
+	_check("and then it is gone", bar._lost, 0.4)
+	bar.update(-5.0, 100.0, 0.1)
+	_check("a bar never goes below empty", bar._share, 0.0)
+	bar.update(100.0, 100.0, 0.1)
+	_check("healing leaves no strip", bar._lost, 1.0)
+	bar.free()
+	var number := DamageNumber.create(Vector2.ZERO, -12.4, Color.RED)
+	_check("damage to the player has a minus", number._text, "-12")
+	number.free()
