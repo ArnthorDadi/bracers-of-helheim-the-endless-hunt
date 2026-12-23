@@ -89,7 +89,9 @@ func _draw() -> void:
 		_text("%d gold" % player.inventory.gold, Vector2(24, 88), 17, Loot.GOLD_COLOR)
 	var use := "F use    " if level.is_home else ""
 	var map := "" if level.is_home else "Tab map    "
-	_text("WASD move    Space dodge    mouse aim    %sI gear    C stats    %sEsc menu" % [use, map], Vector2(24, 62), 15, Color(1, 1, 1, 0.55))
+	# The boss bar takes that line of the screen while he is awake.
+	if not _boss_awake():
+		_text("WASD move    Space dodge    mouse aim    %sI gear    C stats    %sEsc menu" % [use, map], Vector2(24, 62), 15, Color(1, 1, 1, 0.55))
 	_health.draw(self, Rect2(24, size.y - 50, 280, 24))
 	_draw_dodges()
 	_draw_last_stand()
