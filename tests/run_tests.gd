@@ -746,15 +746,11 @@ func _test_draugr_poses() -> void:
 	_check("but never twice in a row", later.has(Jarl.Attack.THROW), false)
 	jarl._state = Draugr.State.WINDUP
 	_check("he draws it back first", jarl._pose(), Draugr.Pose.COIL)
-	var frames := (jarl.get_node("Body/Torso") as Sprite2D).texture.get_image()
-	var size := frames.get_height() / 3
-	var cut_off := false
-	for x: int in frames.get_width():
-		for y: int in frames.get_height():
-			# Only the feet may touch the edge, at the bottom.
-			if (x % size == 0 or x % size == size - 1 or y % size == 0) and frames.get_pixel(x, y).a > 0.0:
-				cut_off = true
-	_check("his axe fits in the frame", cut_off, false)
+	_check("his axe fits in the frame", _is_cut_off(jarl), false)
+	var seer: Seer = load("res://scenes/seer.tscn").instantiate()
+	_check("her staff and antlers fit in the frame", _is_cut_off(seer), false)
+	seer._bar.free()
+	seer.free()
 	# Only gets a parent in a level.
 	jarl._bar.free()
 	jarl.free()
@@ -796,3 +792,14 @@ func _test_life_bar() -> void:
 	bar.update(100.0, 140.0, 0.016)
 	_check("more health from gear is not a hit", [bar._numbers.size(), snappedf(bar._shown, 0.01)], [2, 0.71])
 	_check("green, then red", [LifeBar.color_at(1.0), LifeBar.color_at(0.0)], [LifeBar.COLORS[-1][1], LifeBar.COLORS[0][1]])
+
+
+## Only the feet may touch the edge of a frame, at the bottom.
+func _is_cut_off(boss: Boss) -> bool:
+	var frames := (boss.get_node("Body/Torso") as Sprite2D).texture.get_image()
+	var size := frames.get_height() / 3
+	for x: int in frames.get_width():
+		for y: int in frames.get_height():
+			if (x % size == 0 or x % size == size - 1 or y % size == 0) and frames.get_pixel(x, y).a > 0.0:
+				return true
+	return false

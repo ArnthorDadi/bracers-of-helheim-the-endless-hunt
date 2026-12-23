@@ -12,12 +12,12 @@ const DANGERS: Array[String] = [
 	"Twice as many ambushes",
 	"Draugr have 40% more health",
 	"Draugr are 20% faster",
-	"Hrodvar has 60% more health"]
+	"The boss has 60% more health"]
 const PRIZES: Array[String] = [
 	"Twice the odds of rare and mythic gear",
 	"3 more chests",
-	"Hrodvar drops 3 more runes",
-	"Hrodvar drops 5 embers and 5 threads"]
+	"The boss drops 3 more runes",
+	"The boss drops 5 embers and 5 threads"]
 const LARGER := 1.4
 const TOUGHER := 1.4
 const FASTER := 1.2

@@ -8,6 +8,7 @@ extends SceneTree
 ## The bloated one stands and lifts his arms like the draugr, with a swollen belly on top.
 ## The Jarl's sheet has larger frames, to fit his axe: a crown, a cloak with a fur collar and
 ## burning eyes. His cloak hangs behind the legs from the front and over the back from behind.
+## The Bone Seer uses the same frames: a hood with antlers, a robe to her feet and a staff.
 ## Run: godot --headless --script tools/make_draugr_frames.gd
 
 const FRAME := 32
@@ -106,6 +107,14 @@ const JARL_BACK: Array[Array] = [
 	[Vector2i(10, 15), Vector2i(5, 9), Vector2i(21, 15), Vector2i(27, 12), Vector2(8, 17), Vector2(-0.3, -1)],
 	[Vector2i(13, 15), Vector2i(24, 9), Vector2i(21, 16), Vector2i(28, 13)],
 ]
+const SEER_SHEET := "res://assets/sprites/seer_frames.png"
+const SEER_COLORS := {"4a3b32": Color("3a2f52"), "524137": Color("2f2645"), "514037": Color("54447a"), "5f4c40": Color("4a3b6b")}
+const ROBE := Color("4b3a78")
+const ANTLER := Color("d9cfb4")
+const GLOW := Color("d9a6ff")
+const STAFF_LENGTH := 23.0
+## The staff never leaves her hands. Where the Jarl has thrown his axe she points it.
+const SEER_THRUST := [Vector2(11, 19), Vector2(1, -0.1)]
 ## Which of the poses above each column shows.
 const JARL_POSES: Array[int] = [0, 3, 4, 1, 2]
 ## Where the far foot and the near foot are. He drags the near one, so its step is shorter.
@@ -142,6 +151,7 @@ func _init() -> void:
 	var axe := Image.create_empty(JARL_FRAME, JARL_FRAME, false, Image.FORMAT_RGBA8)
 	_axe(axe, JARL_INSET, Vector2(16, 21), Vector2.UP)
 	axe.save_png(JARL_AXE)
+	_jarl(_recolored(front, SEER_COLORS), _recolored(back, SEER_COLORS), true).save_png(SEER_SHEET)
 	_sheet(_recolored(front, PALE), _recolored(back, PALE), ARCHER_FRONT, ARCHER_BACK, true).save_png(ARCHER_SHEET)
 	quit()
 
@@ -174,13 +184,15 @@ func _sheet(front: Image, back: Image, front_poses: Array[Array], back_poses: Ar
 	return sheet
 
 
-func _jarl(front: Image, back: Image) -> Image:
+func _jarl(front: Image, back: Image, is_seer := false) -> Image:
 	var poses := JARL_POSES.size()
 	var sheet := Image.create_empty(poses * 2 * JARL_FRAME, JARL_FRAME * 3, false, Image.FORMAT_RGBA8)
 	for column: int in poses * 2:
 		var side := column / poses
 		var body := back if side == 1 else front
 		var arms: Array = (JARL_BACK if side == 1 else JARL_FRONT)[JARL_POSES[column % poses]]
+		if is_seer and arms.size() == 4:
+			arms = arms + SEER_THRUST
 		var whole := Rect2i(0, 0, FRAME, FRAME)
 		var head := Vector2i(column * JARL_FRAME, 0) + JARL_INSET
 		var chest := head + Vector2i(0, JARL_FRAME)
@@ -192,27 +204,33 @@ func _jarl(front: Image, back: Image) -> Image:
 			for x: int in FRAME:
 				var color := part.get_pixel(x, y)
 				if color.a > 0.0 and color.g > 0.7 and color.r < 0.4:
-					part.set_pixel(x, y, EMBER)
+					part.set_pixel(x, y, GLOW if is_seer else EMBER)
 		sheet.blit_rect(part, whole, head)
-		_crown(sheet, head)
+		if is_seer:
+			_hood(sheet, head, side == 1)
+		else:
+			_crown(sheet, head)
 
 		part.blit_rect(body, Rect2i(0, FRAME * 2, FRAME, FRAME), Vector2i.ZERO)
 		_legs(part, Vector2i.ZERO, STEPS[column % poses])
 		if side == 0:
-			_cloak(sheet, legs, [8, 7, 5, 7, 9][column % poses], 22)
+			_cloak(sheet, legs, [8, 7, 5, 7, 9][column % poses], 22, ROBE if is_seer else CLOAK)
 		sheet.blend_rect(part, whole, legs)
+		if is_seer:
+			_cloak(sheet, legs, 8, 23, ROBE)
 
 		_pose(part, Vector2i.ZERO, body, arms, side == 1, false)
 		if side == 1 and arms.size() > 4:
-			_axe(sheet, chest, arms[4], arms[5])
+			(_staff if is_seer else _axe).call(sheet, chest, arms[4], arms[5])
 		sheet.blend_rect(part, whole, chest)
 		if side == 1:
-			_cloak(sheet, chest, 8, 23)
+			_cloak(sheet, chest, 8, 23, ROBE if is_seer else CLOAK)
 		for x: int in range(9, 23):
 			for y: int in range(14, 17 if x < 12 or x > 19 else 16):
-				sheet.set_pixelv(chest + Vector2i(x, y), FUR if (x + y * 2) % 3 > 0 else FUR.darkened(0.25))
+				var collar := ROBE.lightened(0.25) if is_seer else FUR
+				sheet.set_pixelv(chest + Vector2i(x, y), collar if (x + y * 2) % 3 > 0 else collar.darkened(0.25))
 		if side == 0 and arms.size() > 4:
-			_axe(sheet, chest, arms[4], arms[5])
+			(_staff if is_seer else _axe).call(sheet, chest, arms[4], arms[5])
 	return sheet
 
 
@@ -244,15 +262,54 @@ func _crown(sheet: Image, at: Vector2i) -> void:
 			sheet.set_pixelv(at + Vector2i(x, 2 - y), GOLD if y < height - 1 else GOLD.lightened(0.4))
 
 
+## Pulled over the head, with antlers through it. Her face is in its shadow.
+func _hood(sheet: Image, at: Vector2i, from_behind: bool) -> void:
+	for y: int in range(2, 16):
+		for x: int in range(9, 23):
+			var out := Vector2((x - 15.5) / 6.4, (y - 9.5) / 7.6).length()
+			if out > 1.0:
+				continue
+			var inside := Vector2((x - 16.5) / 4.0, (y - 10.0) / 4.8).length() < 1.0 and not from_behind
+			if inside:
+				var face := sheet.get_pixelv(at + Vector2i(x, y))
+				if face != GLOW and face.a > 0.0:
+					sheet.set_pixelv(at + Vector2i(x, y), face.darkened(0.35))
+				elif face.a == 0.0:
+					sheet.set_pixelv(at + Vector2i(x, y), ROBE.darkened(0.7))
+			else:
+				sheet.set_pixelv(at + Vector2i(x, y), ROBE.lightened(0.2) if y < 5 else ROBE.darkened(0.3 if out > 0.85 else 0.0))
+	var horn: Array[Vector2i] = [Vector2i(3, 3), Vector2i(4, 2), Vector2i(5, 1), Vector2i(6, 0), Vector2i(6, -1), Vector2i(7, -2), Vector2i(7, -3),
+		Vector2i(7, -4), Vector2i(6, -5), Vector2i(6, -6), Vector2i(5, -1), Vector2i(4, -2), Vector2i(4, -3), Vector2i(8, -2), Vector2i(9, -3), Vector2i(9, -4)]
+	for spot: Vector2i in horn:
+		sheet.set_pixelv(at + Vector2i(16 + spot.x, spot.y), ANTLER)
+		sheet.set_pixelv(at + Vector2i(15 - spot.x, spot.y), ANTLER.darkened(0.2))
+
+
+## Gnarled wood with a glowing stone in a claw at its end.
+func _staff(sheet: Image, at: Vector2i, end: Vector2, points: Vector2) -> void:
+	var way := points.normalized()
+	for y: int in range(-JARL_INSET.y, FRAME):
+		for x: int in range(-JARL_INSET.x, JARL_FRAME - JARL_INSET.x):
+			var along := (Vector2(x, y) - end).dot(way)
+			var out := (Vector2(x, y) - end).dot(-way.orthogonal())
+			var from_stone := Vector2(along - STAFF_LENGTH, out).length()
+			if from_stone < 2.6:
+				sheet.set_pixelv(at + Vector2i(x, y), GLOW.lightened(0.6) if from_stone < 1.2 else GLOW)
+			elif from_stone < 3.8 and along < STAFF_LENGTH + 1.0:
+				sheet.set_pixelv(at + Vector2i(x, y), ANTLER)
+			elif along >= 0.0 and along <= STAFF_LENGTH and out > -0.8 and out < 1.0:
+				sheet.set_pixelv(at + Vector2i(x, y), WOOD.darkened(0.55 if int(along) % 6 == 0 else 0.4))
+
+
 ## From the shoulders to a torn hem, from `left` to `right` at the bottom.
-func _cloak(sheet: Image, at: Vector2i, left: int, right: int) -> void:
+func _cloak(sheet: Image, at: Vector2i, left: int, right: int, color: Color) -> void:
 	for y: int in range(15, 31):
 		var down := (y - 15) / 14.0
 		for x: int in range(roundi(lerpf(10, left, down)), roundi(lerpf(21, right, down)) + 1):
 			if y > 28 - (x * 5) % 4:
 				continue
 			var fold := (x + y / 6) % 4 == 0
-			sheet.set_pixelv(at + Vector2i(x, y), CLOAK.darkened(0.35 if fold else 0.12 * down))
+			sheet.set_pixelv(at + Vector2i(x, y), color.darkened(0.35 if fold else 0.12 * down))
 
 
 ## A long axe with a broad blade, its edge on the right of the way it points.

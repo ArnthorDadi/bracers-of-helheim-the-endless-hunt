@@ -12,7 +12,8 @@ signal announced(title: String, line: String, color: Color, at: Vector2)
 const DRAUGR: PackedScene = preload("res://scenes/draugr.tscn")
 const ARCHER: PackedScene = preload("res://scenes/archer.tscn")
 const BLOATED: PackedScene = preload("res://scenes/bloated.tscn")
-const JARL: PackedScene = preload("res://scenes/jarl.tscn")
+## They take turns, map by map.
+const BOSSES: Array[PackedScene] = [preload("res://scenes/jarl.tscn"), preload("res://scenes/seer.tscn")]
 const WAKE_RANGE := 520.0
 const WAKE_CHECK := 0.2
 ## In cells. Further away, a pack loses his trail.
@@ -71,7 +72,7 @@ var map: DungeonMap
 var enemies: Array[Draugr] = []
 var awake: Array[Draugr] = []
 var ambushes: Array[Vector2] = []
-var boss: Jarl
+var boss: Boss
 var portal: Portal
 var kills := 0
 var streak := KillStreak.new()
@@ -223,7 +224,7 @@ func wake(enemy: Draugr) -> void:
 			Sound.play_music(&"boss")
 			player.camera.shake(8.0)
 			player.camera.look(enemy.position, 0.12, 1.0)
-			announced.emit(Jarl.TITLE, "Lord of this barrow", Color(1.0, 0.72, 0.55), enemy.position)
+			announced.emit(boss.title, boss.subtitle, Color(1.0, 0.72, 0.55), enemy.position)
 		else:
 			sound(&"draugr_wake", enemy.ground)
 
@@ -289,12 +290,13 @@ func on_enemy_died(enemy: Draugr) -> void:
 	if explode > 0.0:
 		_explode(enemy.ground, enemy.max_health * explode)
 	if enemy == boss:
+		var fallen := boss.short_name
 		boss = null
 		player.camera.shake(12.0)
 		hit_stop.strike(0.15, 1.1)
 		player.camera.look(enemy.position, 0.18, 0.7)
 		add_effect(LastLight.create(self, enemy.ground))
-		announced.emit("Hrodvar has fallen", "Depth %d cleared" % depth, Color(1.0, 0.85, 0.45), enemy.position)
+		announced.emit("%s has fallen" % fallen, "Depth %d cleared" % depth, Color(1.0, 0.85, 0.45), enemy.position)
 		portal = Portal.create(self, map.boss_at())
 		add_effect(portal)
 		Sound.play(&"portal")
@@ -396,7 +398,7 @@ func _wake_nearby() -> void:
 
 
 func _populate() -> void:
-	boss = spawn(JARL, map.boss_at()) as Jarl
+	boss = spawn(BOSSES[(depth - 1) % BOSSES.size()], map.boss_at()) as Boss
 	var packs := map.spread_spots(PACKS, PACK_GAP, SAFE_CELLS, rng)
 	var first := first_packs(packs)
 	for spot: Vector2i in packs:

@@ -317,6 +317,8 @@ EFFECTS = {
     "last_stand": lambda r: mixed((0, drum(r, 44, 1.2, 0.5), 1.1), (0, choir(r, note(0), 1.6, 0.05, 1.3), 0.3), (0, choir(r, note(7), 1.6, 0.05, 1.3), 0.25), (0.05, ring([587, 880, 1318], 1.4, 3), 0.4)),
     "axe_spin": lambda r: whoosh(r, 0.3, 180, 900),
     "axe_catch": lambda r: mixed((0, drum(r, 90, 0.3, 0.4), 1.0), (0, ring([620, 1130, 1870], 0.5, 9), 0.3)),
+    "hex": lambda r: mixed((0, bowed(r, note(-5), 0.5, 0.05), 0.5), (0, bowed(r, note(1), 0.5, 0.05), 0.4), (0, ring([410, 733, 1211], 0.6, 8), 0.3)),
+    "blink": lambda r: mixed((0, whoosh(r, 0.45, 300, 5200), 0.8), (0.1, sweep(700, 140, 0.4, 5) * np.exp(-seconds(0.4) * 7), 0.5), (0.05, ring([987, 1480], 0.6, 7), 0.25)),
     "boss_roar": lambda r: mixed((0, growl(r, 52, 1.9, 0.8), 1.0), (0, growl(r, 78, 1.7, 0.6), 0.6), (0, drum(r, 36, 1.6, 0.2), 0.6)),
     "boss_fall": lambda r: mixed((0, drum(r, 32, 2.0, 0.5), 1.3), (0, hiss(r, 1.2, 150, 1800, 4), 2.2), (0.05, choir(r, note(-12), 2.0, 0.08, 1.7), 0.2), (0.05, choir(r, note(-5), 2.0, 0.08, 1.7), 0.17), (0.05, choir(r, note(0), 2.0, 0.08, 1.7), 0.15), (0.1, ring([1174, 1760, 2637], 1.8, 2.4), 0.35)),
     "boss_slam": lambda r: mixed((0, drum(r, 34, 1.5, 0.6), 1.2), (0, sweep(330, 95, 0.6, 9) * np.exp(-seconds(0.6) * 6), 0.9), (0, hiss(r, 1.1, 150, 1100, 5), 3.4), (0.04, hiss(r, 0.5, 1200, 4000, 12), 1.0)),
