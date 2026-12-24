@@ -1059,6 +1059,7 @@ func _check_thread() -> void:
 		if str(thread_message[0]).begins_with("By a thread"):
 			said = thread_message[0]
 	_expect("cleared after that, even healed, it pays one soul more and says so: %s" % said, thread_bag.souls - souls_then == plain_souls + 1 and said.contains("+ 1 soul"))
+	_expect("and the hunt remembers the stage for its end: %s" % FallView.met_text(thread_bag.road), FallView.met_text(thread_bag.road).contains("Won by a thread once"))
 
 
 func _check_own_cairn() -> void:

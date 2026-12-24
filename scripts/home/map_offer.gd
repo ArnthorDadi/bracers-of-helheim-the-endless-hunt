@@ -112,6 +112,8 @@ const SHRINE_COLOR := Color(0.62, 0.8, 1.0)
 const MET_SMITH := 1
 const MET_SHRINE := 2
 const MET_CAIRN := 4
+## Not a meeting: the stage behind this road was won by a thread (Player.THREAD).
+const WON_THREAD := 8
 ## How often the cairn of a hunter who fell before him stands on one of the three roads on the way.
 const CAIRN_ODDS := 0.15
 const CAIRN_COLOR := Color(0.72, 0.95, 0.78)
