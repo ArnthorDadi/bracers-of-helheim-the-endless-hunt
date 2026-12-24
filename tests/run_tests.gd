@@ -1446,10 +1446,10 @@ func _test_stash() -> void:
 		hoard_kinds[Loot.prize(3, 0.0, hoard_dice).kind] = true
 	var hoard_row: Array[Loot] = [hoard_crown, Loot.of_gold(5), Loot.of_rune(RuneLibrary.find(&"nifl")), Loot.of(Loot.Kind.BLOOD), Loot.of(Loot.Kind.EMBER)]
 	hoard_row.sort_custom(func(a: Loot, b: Loot) -> bool: return HoardView.worth(a) < HoardView.worth(b))
-	_check("most hoards are plain, about one in four is rich and one in twelve a king's; a hoard holds two prizes or three, never blood, and the best lands last",
+	_check("most hoards are plain, about one in four is rich and one in twelve a king's; a chest holds three prizes, a hoard's never blood, and the best lands last",
 		[Chest.tier_of(0.0), Chest.tier_of(0.079), Chest.tier_of(0.2), Chest.tier_of(0.36), [Chest.PRIZES, hoard_kinds.has(Loot.Kind.BLOOD), hoard_kinds.size()], hoard_tiers[0] > 1200, hoard_tiers[1] > 440 and hoard_tiers[1] < 640, hoard_tiers[2] > 110 and hoard_tiers[2] < 210,
 			hoard_crown.gear().rarity >= Gear.Rarity.RARE, hoard_row.map(func(prize: Loot) -> Loot.Kind: return prize.kind).slice(0, 4), hoard_row[4] == hoard_crown],
-		[Chest.Tier.KINGLY, Chest.Tier.KINGLY, Chest.Tier.RICH, Chest.Tier.PLAIN, [[2, 3, 3], false, 6], true, true, true, true, [Loot.Kind.GOLD, Loot.Kind.BLOOD, Loot.Kind.EMBER, Loot.Kind.RUNE], true])
+		[Chest.Tier.KINGLY, Chest.Tier.KINGLY, Chest.Tier.RICH, Chest.Tier.PLAIN, [[3, 3, 3], false, 6], true, true, true, true, [Loot.Kind.GOLD, Loot.Kind.BLOOD, Loot.Kind.EMBER, Loot.Kind.RUNE], true])
 	var rot_bag := Inventory.new()
 	var rot_plain := [rot_bag.stat(&"explode", 0.0), rot_bag.stat(&"fire_trail", 0.0)]
 	rot_bag.take_blessing(24)

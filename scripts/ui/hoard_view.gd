@@ -35,6 +35,13 @@ const WOOD := Chest.HOARD_WOOD
 const METAL := Chest.HOARD_METAL
 
 var tier := 0
+## Whose gear the prizes are compared with.
+var inventory: Inventory
+## A common chest, not the map's hoard.
+var plain := false
+## Beside the reels: what the gear under the cursor would change, and what he wears there now.
+var _compare := RichTextLabel.new()
+var _compared: Loot
 var _prizes: Array[Loot] = []
 ## What runs past on each reel; its last picture is the prize.
 var _strips: Array[Array] = []
@@ -64,6 +71,12 @@ func _init() -> void:
 		window.draw.connect(_draw_strip.bind(reel))
 		add_child(window)
 		_windows.append(window)
+	_compare.bbcode_enabled = true
+	_compare.fit_content = true
+	_compare.scroll_active = false
+	_compare.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_compare.add_theme_font_size_override(&"normal_font_size", 15)
+	add_child(_compare)
 	hide()
 
 
@@ -98,6 +111,8 @@ func open(prizes: Array[Loot], p_tier: int) -> void:
 	_lit = false
 	# On the best of them, which landed last.
 	_cursor = _prizes.size() - 1
+	_compared = null
+	_compare.hide()
 	_coins.clear()
 	_dice.seed = 7 + tier
 	_strips.clear()
@@ -161,7 +176,17 @@ func handle(event: InputEvent) -> void:
 			_age = shown_after()
 			_step(0.0)
 		return
+	if event.is_action_pressed(&"ui_cancel"):
+		leave()
+		return
 	if event is InputEventMouse:
+		if leave_rect().has_point((event as InputEventMouse).position):
+			if _cursor != _prizes.size():
+				_cursor = _prizes.size()
+				Sound.play(&"ui_move")
+			if event is InputEventMouseButton and event.is_pressed() and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+				leave()
+			return
 		for reel: int in _prizes.size():
 			if _window(reel).grow(REEL_GAP / 2.0).has_point((event as InputEventMouse).position):
 				if _cursor != reel:
@@ -170,18 +195,64 @@ func handle(event: InputEvent) -> void:
 				if event is InputEventMouseButton and event.is_pressed() and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 					take(reel)
 		return
+	if event.is_action_pressed(&"ui_down") or event.is_action_pressed(&"move_down"):
+		_cursor = _prizes.size()
+		Sound.play(&"ui_move")
+		return
+	if (event.is_action_pressed(&"ui_up") or event.is_action_pressed(&"move_up")) and _cursor == _prizes.size():
+		_cursor = _prizes.size() - 1
+		Sound.play(&"ui_move")
+		return
 	for way: int in [-1, 1]:
 		if event.is_action_pressed(&"ui_left" if way < 0 else &"ui_right") or event.is_action_pressed(&"move_left" if way < 0 else &"move_right"):
-			_cursor = posmod(_cursor + way, _prizes.size())
+			_cursor = posmod(mini(_cursor, _prizes.size() - 1) + way, _prizes.size())
 			Sound.play(&"ui_move")
 			return
 	if event.is_action_pressed(&"ui_accept") or event.is_action_pressed(&"dodge"):
 		take(_cursor)
 
 
+## Where "Leave them all" stands, under the chest.
+func leave_rect() -> Rect2:
+	return Rect2(size.x / 2.0 - 110.0, size.y - 58.0, 220.0, 36.0)
+
+
+## He takes none of them.
+func leave() -> void:
+	if not is_choosing():
+		return
+	Sound.play(&"ui_press")
+	hide()
+	chosen.emit(null)
+
+
+## What stands beside the reels for a prize: nothing for an orb or a rune, which replace nothing.
+func compare_words(prize: Loot) -> String:
+	if inventory == null or prize == null or prize.gear() == null:
+		return ""
+	var hint := "Taking it destroys what you wear."
+	if prize.kind == Loot.Kind.BRACER:
+		return "%s\n%s" % [BuildText.colored(prize.bracer.title, prize.color().to_html(false)), BuildText.bracer(inventory.preview(prize.bracer), inventory.bracer, inventory.lost_runes(prize.bracer), hint)]
+	return "%s\n%s" % [BuildText.colored(prize.armor.title, prize.color().to_html(false)), BuildText.armor(prize.armor, inventory.armor[prize.armor.slot], hint)]
+
+
+func _refresh_compare() -> void:
+	var prize: Loot = _prizes[_cursor] if is_choosing() and _cursor < _prizes.size() else null
+	if prize == _compared and _compare.visible == (compare_words(prize) != ""):
+		return
+	_compared = prize
+	_compare.text = compare_words(prize)
+	_compare.visible = _compare.text != ""
+	_compare.position = Vector2(_window(REELS - 1).end.x + 44.0, size.y * 0.2)
+	_compare.size = Vector2(maxf(200.0, size.x - _compare.position.x - 24.0), 0.0)
+
+
 ## He takes the prize of this reel, and the rest is gone.
 func take(reel: int) -> void:
 	if not is_choosing():
+		return
+	if reel >= _prizes.size():
+		leave()
 		return
 	Sound.play(&"power_up")
 	hide()
@@ -191,6 +262,7 @@ func take(reel: int) -> void:
 func _process(delta: float) -> void:
 	if visible:
 		_step(delta)
+		_refresh_compare()
 
 
 func _step(delta: float) -> void:
@@ -258,11 +330,16 @@ func _draw() -> void:
 	var known := _age - shown_after()
 	if known >= 0.0:
 		var pop := 1.0 + 0.35 * maxf(0.0, 1.0 - known / 0.18)
-		var words := TITLES[tier]
+		var words := "A chest" if plain else TITLES[tier]
 		var title_size := roundi(44 * pop)
 		var width := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x
 		draw_string(font, Vector2((size.x - width) / 2.0, size.y * 0.13 + title_size * 0.35), words, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, TITLE_COLORS[tier])
-		var line := "Take one. The rest stays with the dead."
+		var line := "Take one. Gear you take replaces what you wear."
+		var leave := leave_rect()
+		var on_leave := _cursor == _prizes.size()
+		draw_rect(leave, Color(PANEL, 0.9))
+		draw_rect(leave, Color(1, 1, 1, 0.85) if on_leave else Color(QUIET, 0.6), false, 3.0 if on_leave else 2.0)
+		draw_string(font, Vector2(leave.position.x, leave.position.y + 24.0), "Leave them all", HORIZONTAL_ALIGNMENT_CENTER, leave.size.x, 17, Color.WHITE if on_leave else QUIET)
 		var line_width := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
 		draw_string(font, Vector2((size.x - line_width) / 2.0, size.y * 0.13 + 52.0), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, QUIET)
 
@@ -350,7 +427,7 @@ func _draw_reels(font: Font) -> void:
 				draw_rect(Rect2(window.position + Vector2(REEL * (0.25 + 0.25 * bar) - 3.0, 10.0), Vector2(6.0, REEL - 20.0)), Color(color, 0.5))
 		draw_rect(window, color, false, 4.0 if done else 3.0)
 		if has and is_choosing():
-			if reel == _cursor:
+			if reel == _cursor and _cursor < _prizes.size():
 				# The one he is about to take stands out and says what it does; the others step back.
 				var beat := 0.5 + 0.5 * sin(_age * 6.0)
 				draw_rect(window.grow(7.0 + 3.0 * beat), Color(1, 1, 1, 0.85), false, 3.0)

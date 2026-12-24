@@ -132,6 +132,7 @@ func _run() -> void:
 		await _check_menace()
 		await _check_swarm_stage()
 		await _check_clock()
+		await _check_chest_pick()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -837,7 +838,7 @@ func _hits_on_row(runes: Array[StringName], way: Vector2, gap: float, twice := f
 	return hits
 
 
-## A chest rattles first, then its loot comes out piece by piece and can all be taken.
+## A chest rattles first, then gives its gold and one prize, and both can be taken.
 func _check_loot_reveal() -> void:
 	await _open()
 	_main.start_map(1, 11)
@@ -852,7 +853,8 @@ func _check_loot_reveal() -> void:
 	_expect("a touched chest rattles first", chest.opened and drops.call(false) == 0)
 	for i: int in 24:
 		await process_frame
-	_expect("loot comes out piece by piece", drops.call(false) == 6 and drops.call(true) < 6)
+	# No ceremony here, so he is handed the best of its three, beside its gold.
+	_expect("then it gives its gold and one prize: %d" % drops.call(false), drops.call(false) == 2)
 	var bag := player.inventory
 	var owned := func() -> Array: return [_orbs(Orb.Kind.THREAD), _orbs(Orb.Kind.EMBER), _spare().size()]
 	var expected: Array = owned.call()
@@ -1124,8 +1126,9 @@ func _check_hoard() -> void:
 		hoard_frames += 1
 	var hoard_view := _main.hoard_view
 	_expect("touched, it rattles, then the fight stands still and its ceremony opens: after %d frames" % hoard_frames, hoard_view.visible and paused and hoard_frames > 20)
-	var hoard_drops := func() -> Array: return _main.level.actors.get_children().filter(func(node: Node) -> bool: return node is Drop)
-	_expect("a king's hoard offers three prizes, all rare gear or better, and gives nothing yet: %d prizes" % hoard_view._prizes.size(),
+	# Its gold spills at once, beside the choice. These are the prizes.
+	var hoard_drops := func() -> Array: return _main.level.actors.get_children().filter(func(node: Node) -> bool: return node is Drop and (node as Drop).loot.kind != Loot.Kind.GOLD)
+	_expect("a king's hoard offers three prizes, all rare gear or better, and gives nothing but its gold yet: %d prizes" % hoard_view._prizes.size(),
 		hoard_view.tier == Chest.Tier.KINGLY and hoard_drops.call().is_empty() and hoard_view._prizes.size() == 3
 			and hoard_view._prizes.all(func(prize: Loot) -> bool: return prize.gear() != null and prize.gear().rarity >= Gear.Rarity.RARE))
 	var hoard_worths: Array = hoard_view._prizes.map(func(prize: Loot) -> int: return HoardView.worth(prize))
@@ -1155,7 +1158,7 @@ func _check_hoard() -> void:
 	var hoard_rings_before: int = hoard_rings.call()
 	await hoard_press.call(&"ui_accept")
 	var hoard_out: Array = hoard_drops.call()
-	_expect("taking one closes it, the fight goes on, and that prize alone jumps out of the chest: %s" % hoard_taken.title(),
+	_expect("taking one closes it, the fight goes on, and that prize alone is his, worn at once if it is gear: %s" % hoard_taken.title(),
 		not hoard_view.visible and not paused and hoard_out.size() <= 1 and (hoard_out.is_empty() or (hoard_out[0] as Drop).loot == hoard_taken))
 	_expect("and the chest gives it up in two rings of light", hoard_rings.call() == hoard_rings_before + 2)
 	_main.ceremonies = false
@@ -5173,4 +5176,74 @@ func _check_clock() -> void:
 	for frame: int in 420:
 		await process_frame
 	_expect("with the boss down the clock stops and he lives", not level.is_timed() and not _main.player.is_dead() and level.time_left > 4.0)
+	await _close()
+
+
+## Every chest offers three and he takes one, or none. Gear he takes goes on at once and what he wore is gone.
+func _check_chest_pick() -> void:
+	await _open()
+	_main.start_map(3, 11)
+	await process_frame
+	var level := _main.level
+	var player := _main.player
+	var bag := player.inventory
+	var view := _main.hoard_view
+	_main.ceremonies = true
+	player._grace_left = 100000.0
+	for enemy: Draugr in level.enemies.duplicate():
+		if enemy != level.boss:
+			level.enemies.erase(enemy)
+			enemy.queue_free()
+	level.awake.clear()
+	var drops := func() -> Array: return level.actors.get_children().filter(func(node: Node) -> bool: return node is Drop and not node.is_queued_for_deletion())
+	var common: Chest = level.actors.get_children().filter(func(node: Node) -> bool: return node is Chest and not (node as Chest).hoard)[0]
+	player.place(common.ground + Vector2(400, 0))
+	common._burst_open()
+	await process_frame
+	_expect("a common chest offers three to take one of, none of them gold, and spills its gold beside them: %s" % [view._prizes.map(func(prize: Loot) -> String: return prize.title())],
+		view.visible and view.plain and paused and view._prizes.size() == 3 and not view._prizes.any(func(prize: Loot) -> bool: return prize.kind == Loot.Kind.GOLD or prize.kind == Loot.Kind.BLOOD)
+		and drops.call().size() == 1 and (drops.call()[0] as Drop).loot.kind == Loot.Kind.GOLD)
+	view._age = view.shown_after()
+	view.leave()
+	await process_frame
+	_expect("he may leave them all: nothing is taken and the fight goes on", not view.visible and not paused and drops.call().size() == 1)
+	var old_helm := ArmorForge.make(Armor.Slot.HELMET, Armor.Grade.D)
+	var new_helm := ArmorForge.make(Armor.Slot.HELMET, Armor.Grade.A)
+	bag.armor[Armor.Slot.HELMET] = old_helm
+	var three: Array[Loot] = [Loot.of(Loot.Kind.EMBER), Loot.of_rune(RuneLibrary.find(&"nifl")), Loot.of_armor(new_helm)]
+	_main._open_hoard(three, 0, common.ground, false)
+	view._age = view.shown_after()
+	await process_frame
+	var helm_words := view.compare_words(view._prizes[2])
+	_expect("gear is shown beside what he wears in its place, and says the old piece is destroyed",
+		view._prizes[2].armor == new_helm and helm_words.contains("You wear: %s" % old_helm.title) and helm_words.contains("destroys what you wear") and view._compare.visible
+		and view.compare_words(view._prizes[0]) == "")
+	view.take(2)
+	await process_frame
+	_expect("taking it puts it on at once, and the old piece is gone, not in the bag", bag.armor[Armor.Slot.HELMET] == new_helm and not bag.slots.has(old_helm) and not bag.slots.has(new_helm)
+		and not paused and drops.call().size() == 1)
+	var worn_runes := bag.bracer.sockets.filter(func(rune: Rune) -> bool: return rune != null)
+	var old_bracer := bag.bracer
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var new_bracer := BracerForge.roll(Gear.Rarity.RARE, 3, rng)
+	var with_bracer: Array[Loot] = [Loot.of(Loot.Kind.THREAD), Loot.of(Loot.Kind.EMBER), Loot.of_bracer(new_bracer)]
+	_main._open_hoard(with_bracer, 0, common.ground, false)
+	view._age = view.shown_after()
+	await process_frame
+	var bracer_words := view.compare_words(view._prizes[2])
+	view.take(2)
+	await process_frame
+	var kept: int = worn_runes.filter(func(rune: Rune) -> bool: return bag.bracer.sockets.has(rune) or bag.slots.has(rune)).size()
+	_expect("a bracer is compared by attack power and replaces the worn one, his runes move over: %d of %d" % [kept, worn_runes.size()],
+		bracer_words.contains("Attack power") and bracer_words.contains("You wear: %s" % old_bracer.title) and bag.bracer == new_bracer and not bag.slots.has(old_bracer) and kept == worn_runes.size())
+	var embers_before := 0 if bag.find_orb(Orb.Kind.EMBER) == null else bag.find_orb(Orb.Kind.EMBER).count
+	_main._open_hoard(with_bracer, 0, player.ground, false)
+	view._age = view.shown_after()
+	await process_frame
+	view.take(view._prizes.find(with_bracer[1]))
+	for frame: int in 120:
+		await process_frame
+	_expect("an orb or a rune is picked up as before", (0 if bag.find_orb(Orb.Kind.EMBER) == null else bag.find_orb(Orb.Kind.EMBER).count) == embers_before + 1)
+	_main.ceremonies = false
 	await _close()

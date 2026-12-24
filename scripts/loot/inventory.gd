@@ -564,6 +564,28 @@ func equip(slot: int) -> bool:
 	return true
 
 
+## Gear out of a chest goes on at once, and what he wore in its place is destroyed. Runes that find no
+## socket in a new bracer go to the bag, and are lost if it is full. Anything else is picked up.
+## Returns words for it.
+func replace_with(loot: Loot) -> String:
+	if loot.kind == Loot.Kind.ARMOR:
+		var old := armor[loot.armor.slot]
+		armor[loot.armor.slot] = loot.armor
+		changed.emit()
+		return "Now wearing %s" % loot.armor.title if old == null else "%s replaces %s" % [loot.armor.title, old.title]
+	if loot.kind == Loot.Kind.BRACER:
+		var old_title := bracer.title
+		var fitted := _fit_runes(loot.bracer)
+		for rune: Rune in bracer.sockets:
+			if rune != null and not fitted.has(rune):
+				_store(rune)
+		bracer = loot.bracer
+		bracer.sockets = fitted
+		changed.emit()
+		return "%s replaces %s" % [bracer.title, old_title]
+	return pick_up(loot)
+
+
 ## The slot of the lowest piece he wears, a bare slot before any piece. -1 when all three are the best there is.
 func worst_armor() -> int:
 	var worst := -1

@@ -16,7 +16,7 @@ signal leveled
 ## Whether kills count towards levels. Off where a check needs his stats to stay what they are.
 var levels := true
 ## Whoever hears it answers with take_prize for the one prize he takes.
-signal hoard_opened(prizes: Array[Loot], tier: int, at: Vector2)
+signal hoard_opened(prizes: Array[Loot], tier: int, at: Vector2, golden: bool)
 ## Big words across the screen, about something at `at` on the screen plane.
 ## A few words about a kind of enemy the player meets for the first time.
 signal tip(title: String, text: String)
@@ -398,20 +398,23 @@ func drop_loot(source: Loot.Source, at: Vector2, wait: float = 0.0) -> Array[Loo
 
 ## The map's hoard offers two prizes, a rich one three, a king's three that are all rare or better, and he
 ## takes ONE of them. Its own dice say how rich it is and what it offers. `forced` picks the tier, for tests and pictures.
-func open_hoard(at: Vector2, forced := -1) -> void:
-	# The map's dice still roll a chest here and throw it away, so the rest of the map is what it was
-	# before one chest became a hoard.
-	for unused: Loot in Loot.roll(Loot.Source.CHEST, depth, 0.0, _known_runes(), rng):
-		rng.randf()
-		rng.randf()
+func open_hoard(at: Vector2, forced := -1, golden := true) -> void:
+	# The map's dice still roll a chest here, so the rest of the map is what it was when chests
+	# scattered their loot. Of that roll only the gold is kept: it spills beside the three.
+	for rolled: Loot in Loot.roll(Loot.Source.CHEST, depth, 0.0, _known_runes(), rng):
+		if rolled.kind == Loot.Kind.GOLD:
+			_scatter([rolled], at, 0.0, rng)
+		else:
+			rng.randf()
+			rng.randf()
 	var dice := RandomNumberGenerator.new()
 	dice.seed = hash([map_seed_used, Vector2i(at)])
 	var tier := Chest.tier_of(dice.randf()) if forced < 0 else forced
 	var find := player.inventory.stat(&"find", 1.0) - 1.0
 	var prizes: Array[Loot] = []
 	for i: int in Chest.PRIZES[tier]:
-		prizes.append(Loot.treasure(depth, dice) if tier == Chest.Tier.KINGLY else Loot.prize(depth, find, dice))
-	hoard_opened.emit(prizes, tier, at)
+		prizes.append(Loot.treasure(depth, dice) if tier == Chest.Tier.KINGLY else Loot.choice(depth, find, dice))
+	hoard_opened.emit(prizes, tier, at, golden)
 
 
 ## The one prize he took from the hoard jumps out of it.

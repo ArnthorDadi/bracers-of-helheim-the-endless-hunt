@@ -109,10 +109,18 @@ func _ready() -> void:
 	$Interface.add_child(hoard_view)
 	hoard_view.chosen.connect(func(prize: Loot) -> void:
 		get_tree().paused = false
+		if prize == null:
+			hud.show_message("Left for the dead", HoardView.QUIET)
+			return
 		# The chest gives it up in light: gold, and wider in the prize's own colour.
 		level.add_effect(Burst.create(_hoard_at, PRIZE_LIGHT * 0.6, StationView.GOLD))
 		level.add_effect(Burst.create(_hoard_at, PRIZE_LIGHT, prize.color()))
-		level.take_prize(prize, _hoard_at))
+		if prize.gear() != null:
+			# Gear goes on at once and what he wore is gone.
+			hud.show_message(player.inventory.replace_with(prize), prize.color())
+			Sound.play(&"equip")
+		else:
+			level.take_prize(prize, _hoard_at))
 	level.hoard_opened.connect(_open_hoard)
 	$Interface.add_child(level_view)
 	level_view.chosen.connect(func(rise: int) -> void:
@@ -175,12 +183,14 @@ func _notification(what: int) -> void:
 
 ## The fight stands still while the hoard's reels spin and he takes one prize. Without the ceremony he is
 ## handed the best of them.
-func _open_hoard(prizes: Array[Loot], tier: int, at: Vector2) -> void:
+func _open_hoard(prizes: Array[Loot], tier: int, at: Vector2, golden := true) -> void:
 	_hoard_at = at
 	if not ceremonies or sparring != null or player.is_dead():
 		level.take_prize(HoardView.best(prizes), at)
 		return
 	get_tree().paused = true
+	hoard_view.inventory = player.inventory
+	hoard_view.plain = not golden
 	hoard_view.open(prizes, tier)
 
 
