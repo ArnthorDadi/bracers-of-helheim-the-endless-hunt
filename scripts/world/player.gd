@@ -337,7 +337,7 @@ func take_damage(amount: float, heavy := false, attacker := "") -> void:
 		return
 	_grace_left = HIT_GRACE
 	last_hit_by = attacker
-	amount = minf(amount * damage_taken(), max_health() * HARDEST_BLOW)
+	amount = minf(amount * damage_taken() * level.offer.harm(), max_health() * HARDEST_BLOW)
 	health = maxf(0.0, health - amount)
 	if is_dead() and has_last_stand:
 		_make_last_stand()
