@@ -10,6 +10,8 @@ const ENDING_WAIT := 1.0
 const RISE_LIGHT := 150.0
 ## And how far the light of a hoard's prize reaches from its chest.
 const PRIZE_LIGHT := 130.0
+## The colour of the line that names a realm.
+const REALM_COLOR := Color(0.78, 0.82, 0.95)
 ## Gold for leaving nothing alive on a map.
 const SWEEP_GOLD := 20
 const SWEEP_GOLD_PER_DEPTH := 8
@@ -54,6 +56,8 @@ var _gifts_left := 0
 ## The odds that the Norns smile on a gift offering, and their dice. Tests set the odds.
 var luck_odds := Blessings.LUCK_ODDS
 var _luck := RandomNumberGenerator.new()
+## The places he has been told of on this hunt.
+var _realms_told: Array[Biome.Kind] = []
 ## How often a smith waits on one of the roads on the way: 0 never, 1 always.
 var smith_odds := MapOffer.SMITH_ODDS
 ## How often a shrine of Hel stands on one of the roads on the way: 0 never, 1 always.
@@ -299,6 +303,20 @@ func _close_tab() -> void:
 		toggle_stats()
 
 
+## Once a hunt, the first time he sets foot in a place, a line says whose dead walk there.
+func _tell_realm(depth: int) -> void:
+	if sparring != null:
+		return
+	if depth <= 1:
+		_realms_told.clear()
+	var realm := level.biome.kind
+	if _realms_told.has(realm):
+		return
+	_realms_told.append(realm)
+	var line: Array = Lore.LINES[realm]
+	hud.show_message("%s. %s" % [line[0], line[1]], REALM_COLOR)
+
+
 func start_map(depth: int, map_seed: int = randi(), offer := MapOffer.new()) -> void:
 	# What he swore lies on every map of the hunt, not in the practice yard.
 	offer.sworn = Oaths.dangers(player.inventory.oaths) if sparring == null else ([] as Array[MapOffer.Danger])
@@ -312,6 +330,7 @@ func start_map(depth: int, map_seed: int = randi(), offer := MapOffer.new()) -> 
 	_arrive()
 	Sound.play_music(&"dungeon")
 	hud.show_message(Run.title(depth), Color(0.8, 0.9, 1.0))
+	_tell_realm(depth)
 	_save()
 
 
