@@ -42,6 +42,9 @@ const OFFERED := 3
 ## Before these stages the last gift offered comes as Hel's bargain: taken twice, for a share of his health.
 const BARGAIN_STAGES: Array[int] = [5, 8]
 const BARGAIN_PRICE := 0.3
+## Now and then the Norns smile on an offering: its middle gift comes twice, for nothing. Rare, so it is a small feast.
+const LUCK_ODDS := 0.125
+const LUCKY_CARD := 1
 
 ## Which he holds, in the order he took them. One can be held several times.
 var taken: Array[int] = []

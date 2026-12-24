@@ -872,6 +872,7 @@ func _test_stash() -> void:
 	var curse_odd := MapOffer.doors(5, curse_rng)
 	_check("a cursed door makes blows land 30% harder, and the gods give twice behind it only before every other stage",
 		[curse_even[2].is_cursed(), curse_even[2].harm(), curse_even[1].harm(), curse_even[2].gifts(), curse_odd[2].gifts(), curse_even[1].gifts()], [true, 1.3, 1.0, 2, 1, 1])
+	_check("a gift the Norns smiled on says so on its card", [BlessingView.describe(Blessings.new(), 1, false, true).contains("The Norns smile: given twice, freely"), Blessings.LUCK_ODDS, Blessings.LUCKY_CARD], [true, 0.125, 1])
 	_check("two oaths are no danger of a door, and each oath says what it does", [Oaths.dangers([0, Oaths.FURY, Oaths.BLOOD] as Array[int]), Oaths.renown([Oaths.FURY, Oaths.BLOOD] as Array[int]), Oaths.line(Oaths.FURY, false), Oaths.told(Oaths.BLOOD)],
 		[[MapOffer.Danger.TOUGH], 6, "Fury +3: Bosses rage at once", "Oath of Blood. All healing is halved: wounds stay with him. +3 renown if the hunt is won."])
 	oath_bag.swear(1)
