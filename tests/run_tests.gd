@@ -799,6 +799,36 @@ func _test_stash() -> void:
 	SaveFile.read("user://curse_test.json", curse_again)
 	DirAccess.remove_absolute("user://curse_test.json")
 	_check("cursed trophies are kept in the save", curse_again.cursed_trophies, [1, 0, 1])
+	# A wall's corner pokes a fifth of a cell into the line between them: an arrow or a hammer would stop there.
+	var corner_map := DungeonMap.new(11)
+	corner_map._floor.fill(0)
+	for corner_cell: Vector2i in [Vector2i(61, 53), Vector2i(61, 52), Vector2i(61, 51), Vector2i(62, 51), Vector2i(62, 50), Vector2i(61, 50)]:
+		corner_map._floor[corner_cell.y * DungeonMap.SIZE + corner_cell.x] = 1
+	var corner_him := DungeonMap.to_ground(Vector2(61.24, 53.24))
+	var corner_archer := DungeonMap.to_ground(Vector2(61.79, 50.0))
+	_check("no sight past a wall's corner, either way", [corner_map.has_line(corner_him, corner_archer), corner_map.has_line(corner_archer, corner_him)], [false, false])
+	_check("sight along an open row, to the cell itself and round a clear corner", [corner_map.has_line(corner_him, DungeonMap.to_ground(Vector2(61.0, 50.2))), corner_map.has_line(corner_him, corner_him),
+		corner_map.has_line(DungeonMap.to_ground(Vector2(61.1, 51.0)), corner_archer), corner_map.has_line(corner_him, DungeonMap.to_ground(Vector2(60.0, 53.0)))], [true, true, true, false])
+	var sight_rng := RandomNumberGenerator.new()
+	sight_rng.seed = 7
+	var sight_map := DungeonMap.new(101)
+	var sight_wrong := 0
+	var sight_clear := 0
+	for sight_try: int in 3000:
+		var sight_cell := Vector2i(sight_rng.randi_range(0, DungeonMap.SIZE - 1), sight_rng.randi_range(0, DungeonMap.SIZE - 1))
+		if not sight_map.is_floor(sight_cell):
+			continue
+		var sight_from := DungeonMap.to_ground(Vector2(sight_cell) + Vector2(sight_rng.randf_range(-0.4, 0.4), sight_rng.randf_range(-0.4, 0.4)))
+		var sight_to := sight_from + Vector2.from_angle(sight_rng.randf() * TAU) * sight_rng.randf_range(60.0, 400.0)
+		if not sight_map.has_line(sight_from, sight_to):
+			continue
+		sight_clear += 1
+		var sight_steps := ceili(sight_from.distance_to(sight_to) / 2.0)
+		for sight_step: int in range(1, sight_steps + 1):
+			if sight_map.is_blocked(sight_from.lerp(sight_to, float(sight_step) / sight_steps)):
+				sight_wrong += 1
+				break
+	_check("whatever is in sight can be hit: no wall lies on a clear line (%d lines)" % sight_clear, [sight_wrong, sight_clear > 300], [0, true])
 	var way_marks := MapTableView.track(5, false)
 	var way_below := MapTableView.track(11, true)
 	_check("the way on shows the whole hunt: what is done, where he goes, who waits ahead", [way_marks.size(), way_marks[0], way_marks[4], way_marks[5], way_marks[9], way_below.size(), way_below[9], way_below[10]],

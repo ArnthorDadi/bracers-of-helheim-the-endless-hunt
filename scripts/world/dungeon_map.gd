@@ -137,12 +137,33 @@ func constrain(ground: Vector2, radius: float) -> Vector2:
 	return to_ground(at)
 
 
+## Every cell the line crosses is looked at, so it cannot slip past a wall's corner
+## that an arrow or a hammer on the same line would hit.
 func has_line(from: Vector2, to: Vector2) -> bool:
-	var steps := ceili(from.distance_to(to) / (SIDE * 0.3))
-	for i: int in range(1, steps + 1):
-		if is_blocked(from.lerp(to, float(i) / steps)):
+	# Cells are centred on whole numbers; shifted by half, each is one unit square.
+	var at := to_grid(from) + Vector2(0.5, 0.5)
+	var end := to_grid(to) + Vector2(0.5, 0.5)
+	var cell := Vector2i(at.floor())
+	var last := Vector2i(end.floor())
+	var way := end - at
+	var step := Vector2i(signi(int(signf(way.x))), signi(int(signf(way.y))))
+	# How far along the line, from 0 to 1, the next crossing of each kind lies, and the gap between them.
+	var gap := Vector2(absf(1.0 / way.x) if way.x != 0.0 else INF, absf(1.0 / way.y) if way.y != 0.0 else INF)
+	var next := Vector2(
+		((cell.x + 1.0 - at.x) if step.x > 0 else (at.x - cell.x)) * gap.x if way.x != 0.0 else INF,
+		((cell.y + 1.0 - at.y) if step.y > 0 else (at.y - cell.y)) * gap.y if way.y != 0.0 else INF)
+	for crossing: int in SIZE * 2:
+		if not is_floor(cell):
 			return false
-	return true
+		if cell == last or minf(next.x, next.y) > 1.0:
+			return true
+		if next.x < next.y:
+			cell.x += step.x
+			next.x += gap.x
+		else:
+			cell.y += step.y
+			next.y += gap.y
+	return false
 
 
 ## Steps from every cell to `target`, as far out as `limit`.
