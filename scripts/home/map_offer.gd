@@ -65,7 +65,7 @@ var ender := -1
 
 ## Souls and renown this map pays on top, once its boss is down.
 func souls() -> int:
-	return EXTRA_SOULS if prizes.has(Prize.SOULS) else 0
+	return (EXTRA_SOULS if prizes.has(Prize.SOULS) else 0) + (SHRINE_SOULS if shrine else 0)
 
 
 func renown() -> int:
@@ -101,6 +101,14 @@ const CURSED := 2
 ## How often a smith waits on one of the three roads on the way.
 const SMITH_ODDS := 0.2
 const SMITH_COLOR := Color(1.0, 0.72, 0.38)
+## How often a shrine of Hel stands on one of the three roads on the way.
+const SHRINE_ODDS := 0.2
+## The share of his full health the shrine drinks when its door is picked, and the souls its map's boss yields for it.
+const SHRINE_PRICE := 0.2
+const SHRINE_SOULS := 2
+const SHRINE_COLOR := Color(0.62, 0.8, 1.0)
+## A shrine of Hel stands on this road: health now, more souls when the boss falls.
+var shrine := false
 ## Brokk waits on this road: the worst piece of armor he wears comes out a grade better.
 var smith := false
 

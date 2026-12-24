@@ -50,6 +50,10 @@ var luck_odds := Blessings.LUCK_ODDS
 var _luck := RandomNumberGenerator.new()
 ## How often a smith waits on one of the roads on the way: 0 never, 1 always.
 var smith_odds := MapOffer.SMITH_ODDS
+## How often a shrine of Hel stands on one of the roads on the way: 0 never, 1 always.
+var shrine_odds := MapOffer.SHRINE_ODDS
+## What the shrine drank when its door was picked, told once he stands on the map.
+var _drunk := 0.0
 ## What the quiet road gave back when its door was picked, told once he stands on the map.
 var _rested := 0.0
 ## The smith's own dice, so the doors stay what they would have been without him.
@@ -289,6 +293,10 @@ func _choose_next(stage: int) -> void:
 	# Rarely Brokk waits on one of the three roads. Not before an end boss: that door has enough to say.
 	if not Run.is_last(stage) and player.inventory.worst_armor() >= 0 and _fate.randf() < smith_odds:
 		_offers[_fate.randi() % _offers.size()].smith = true
+	# And rarely a shrine of Hel stands on a road, never the smith's: a card's picture has room for one of them.
+	if not Run.is_last(stage) and _fate.randf() < shrine_odds:
+		var bare: Array[MapOffer] = _offers.filter(func(door: MapOffer) -> bool: return not door.smith)
+		bare[_fate.randi() % bare.size()].shrine = true
 	(_views[Station.Kind.MAPS] as MapTableView).set_offers(_offers, stage, true)
 	get_tree().paused = true
 	_views[Station.Kind.MAPS].open()
@@ -345,6 +353,12 @@ func _choose(offer: MapOffer) -> void:
 		_rested = player.health - wounded
 		if _rested >= 1.0:
 			Sound.play(&"rest")
+		if offer.shrine:
+			# After the road's rest, and never his last breath: the shrine drinks, it does not kill.
+			var before_shrine := player.health
+			player.health = maxf(1.0, player.health - player.max_health() * MapOffer.SHRINE_PRICE)
+			_drunk = before_shrine - player.health
+			Sound.play(&"hex")
 		if not _offer_gift():
 			_go_through()
 		return
@@ -417,6 +431,9 @@ func _go_through() -> void:
 		if _rested >= 1.0:
 			hud.show_message("The quiet road closed your wounds: +%d health" % roundi(_rested), Color(0.55, 0.9, 0.6))
 		_rested = 0.0
+		if offer.shrine:
+			hud.show_message("Hel's shrine drank %d health: the boss here yields %d more souls" % [roundi(_drunk), MapOffer.SHRINE_SOULS], MapOffer.SHRINE_COLOR)
+		_drunk = 0.0
 		if offer.smith:
 			# Before his health is set, so better mail does not read as a wound.
 			var made := player.inventory.smith_work()

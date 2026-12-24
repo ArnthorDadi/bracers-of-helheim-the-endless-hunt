@@ -891,6 +891,11 @@ func _test_stash() -> void:
 	_check("the smith gives a bare slot its first piece, betters the lowest piece by a grade, and leaves the best alone",
 		[anvil_first, anvil_second, anvil.smith_work(), anvil.worst_armor()],
 		[["", "Cracked Helm"] as Array[String], ["Worn Boots", "Sturdy Boots"] as Array[String], [] as Array[String], -1])
+	var altar := MapOffer.new()
+	var altar_plain := altar.souls()
+	altar.shrine = true
+	altar.prizes = [MapOffer.Prize.SOULS] as Array[MapOffer.Prize]
+	_check("a shrine of Hel adds 2 souls to what the map's boss yields, on top of the door's own", [altar_plain, altar.souls()], [0, MapOffer.EXTRA_SOULS + MapOffer.SHRINE_SOULS])
 	var quiet_road := MapOffer.new()
 	var hard_road := MapOffer.new()
 	hard_road.dangers = [MapOffer.Danger.TOUGH] as Array[MapOffer.Danger]
