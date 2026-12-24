@@ -115,7 +115,14 @@ static func describe(gifts: Blessings, blessing: int, bargain := false, lucky :=
 	if Blessings.is_runed(blessing):
 		lines.append("[font_size=18][color=#%s]For a rune on your bracer[/color][/font_size]" % Blessings.color(blessing).to_html(false))
 	lines.append("")
-	lines.append(Blessings.text(blessing))
+	if bargain or lucky:
+		# The sum of both, in the colour of the line above that says "given twice": nobody has to double it
+		# in his head while weighing the price. In place of the plain words, for the card has no line to spare.
+		var sum := Blessings.twice_text(blessing)
+		var first := sum.get_slice(". ", 0)
+		lines.append("[color=#%s]%s[/color]%s" % [(BARGAIN if bargain else GOLD).to_html(false), first, sum.substr(first.length())])
+	else:
+		lines.append(Blessings.text(blessing))
 	lines.append("")
 	if Blessings.is_joined(blessing) or Blessings.is_runed(blessing):
 		lines.append("[color=#%s]Given once.[/color]" % QUIET.to_html(false))

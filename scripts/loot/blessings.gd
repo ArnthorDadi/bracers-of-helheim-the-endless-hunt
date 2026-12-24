@@ -55,6 +55,20 @@ static func title(blessing: int) -> String:
 	return ALL[blessing][0]
 
 
+## What a gift gives when it is given twice at once, in its own words: "+25% damage" becomes "+50% damage".
+static func twice_text(blessing: int) -> String:
+	var once := text(blessing)
+	var number := RegEx.create_from_string("\\d+(\\.\\d+)?")
+	var found := number.search(once)
+	if found == null:
+		return once
+	var sum := found.get_string().to_float() * 2.0
+	var said := ("%.1f" % sum) if found.get_string().contains(".") else str(roundi(sum))
+	var twice := once.substr(0, found.get_start()) + said + once.substr(found.get_end())
+	# One of a thing became two of it.
+	return twice.replace("+2 dodge", "+2 dodges").replace("2 more enemy", "2 more enemies")
+
+
 static func text(blessing: int) -> String:
 	return ALL[blessing][1]
 
