@@ -343,6 +343,7 @@ func _draw() -> void:
 		var line := "Take one. Gear you take replaces what you wear."
 		var leave := leave_rect()
 		var on_leave := _cursor == _prizes.size()
+		Paper.sheet(self, leave)
 		draw_rect(leave, Color(PANEL, 0.9))
 		draw_rect(leave, Color(1, 1, 1, 0.85) if on_leave else Color(QUIET, 0.6), false, 3.0 if on_leave else 2.0)
 		draw_string(font, Vector2(leave.position.x, leave.position.y + 24.0), "Leave them all", HORIZONTAL_ALIGNMENT_CENTER, leave.size.x, 17, Color.WHITE if on_leave else QUIET)
@@ -408,6 +409,7 @@ func _draw_chest(at: Vector2, since: float) -> void:
 func _draw_reels(font: Font) -> void:
 	for reel: int in REELS:
 		var window := _window(reel)
+		Paper.sheet(self, window)
 		draw_rect(window, PANEL)
 		var has := reel < _prizes.size()
 		var done := has and _age >= LANDS[reel]
