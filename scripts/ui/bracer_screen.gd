@@ -222,6 +222,15 @@ func _add_tile(place: ItemTile.Place, index: int, at: Vector2, tile_size: Vector
 	return tile
 
 
+## Said when he reaches for an orb on a stage.
+const NO_CRAFTING := "Crafting waits for the hall, between stages."
+
+
+## Orbs change gear only in the hall, where he stands between two stages. On a stage he fights with what he has.
+func can_craft() -> bool:
+	return player.level == null or player.level.is_home
+
+
 func _click(tile: ItemTile, button: MouseButton, shift: bool) -> void:
 	if button == MOUSE_BUTTON_RIGHT:
 		# Shift + right click on gear always means "break it down", whatever is on the mouse:
@@ -233,6 +242,8 @@ func _click(tile: ItemTile, button: MouseButton, shift: bool) -> void:
 			_salvage(tile)
 		elif breaking:
 			_say("Take it off first: only gear in the bag can be broken down.", ItemTile.WORSE)
+		elif tile.item is Orb and not can_craft():
+			_say(NO_CRAFTING, ItemTile.WORSE)
 		elif tile.item is Orb:
 			_hold(tile.item as Orb)
 	elif _held != null:
@@ -511,7 +522,7 @@ func _update_card() -> void:
 		_card.show_card(_clear_of(tile), rune.title, rune.color, BuildText.rune(rune, tile.index if tile.place == ItemTile.Place.SOCKET else -1, inventory.bracer), RuneArt.texture(rune))
 	elif item is Orb:
 		var orb := item as Orb
-		_card.show_card(_clear_of(tile), orb.title(), orb.color(), BuildText.orb(orb), orb.texture())
+		_card.show_card(_clear_of(tile), orb.title(), orb.color(), BuildText.orb(orb) if can_craft() else BuildText.orb_waiting(orb), orb.texture())
 	elif item is Armor:
 		var piece := item as Armor
 		var worn := inventory.armor[piece.slot]
