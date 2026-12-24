@@ -1497,7 +1497,7 @@ func _check_fall() -> void:
 		await process_frame
 		if player.is_dead():
 			break
-	_expect("the killer is named", fall._killer == "Slain by an Ancient Draugr" and fall._title == "You fell at stage 3 of %d" % Run.LENGTH)
+	_expect("the killer is named", fall._killer.begins_with("Slain by an Ancient Draugr") and fall._killer.contains("hurt you most") and fall._killer.ends_with("% of your health") and fall._title == "You fell at stage 3 of %d" % Run.LENGTH)
 	_expect("the end is summed up: %s" % [fall._rows], fall._rows.map(func(row: Array) -> Array: return [row[1], row[2]]) == [[5, ""], [5, ""], [24, "%"], [2, ""], [0, ""], [0, ""]])
 	level.kills += 10
 	for i: int in 150:

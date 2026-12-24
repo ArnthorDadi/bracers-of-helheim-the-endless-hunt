@@ -468,6 +468,7 @@ func _descend() -> void:
 func _begin_anew(title: String, color: Color) -> void:
 	_run_over = false
 	player.inventory.new_run()
+	player.harm.clear()
 	go_home(1)
 	hud.announce(title, "%s awaits" % Run.title(1), color, player.position + Vector2.DOWN)
 
