@@ -39,6 +39,9 @@ const RUNED := {20: &"mjolnir", 21: &"jotunn", 22: &"nifl", 23: &"storm"}
 const RUNED_EVERY := 3
 ## How many he chooses from.
 const OFFERED := 3
+## Before these stages the last gift offered comes as Hel's bargain: taken twice, for a share of his health.
+const BARGAIN_STAGES: Array[int] = [5, 8]
+const BARGAIN_PRICE := 0.3
 
 ## Which he holds, in the order he took them. One can be held several times.
 var taken: Array[int] = []
@@ -89,6 +92,11 @@ func runed_now(carried: Array[StringName]) -> int:
 		if carried.has(RUNED[blessing]) and held(blessing) == 0:
 			fitting.append(blessing)
 	return -1 if fitting.is_empty() else fitting[(taken.size() / RUNED_EVERY) % fitting.size()]
+
+
+## Whether he could take it twice at once: joined and rune gifts are given once.
+func can_double(blessing: int) -> bool:
+	return not is_joined(blessing) and not is_runed(blessing) and held(blessing) + 2 <= int(ALL[blessing][5])
 
 
 ## Whether he could be offered this one now.

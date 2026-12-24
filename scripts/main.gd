@@ -347,7 +347,11 @@ func _offer_gift() -> bool:
 		return false
 	var second := _gifts_left < _door.gifts()
 	_gifts_left -= 1
-	blessing_view.set_offers(gifts, second)
+	# Twice on the way, the last card may be had twice over for a wound: a hunt can turn on it.
+	var bargain := -1
+	if not second and Blessings.BARGAIN_STAGES.has(_door_stage) and gifts.size() == Blessings.OFFERED and player.inventory.blessings.can_double(gifts[-1]):
+		bargain = gifts.size() - 1
+	blessing_view.set_offers(gifts, second, bargain)
 	get_tree().paused = true
 	blessing_view.open()
 	return true
@@ -355,13 +359,22 @@ func _offer_gift() -> bool:
 
 func _bless(blessing: int) -> void:
 	var health_before := player.max_health()
+	var bargained := blessing_view.bargained
 	player.inventory.take_blessing(blessing)
+	if bargained:
+		player.inventory.take_blessing(blessing)
 	# More room for health comes filled.
 	player.health += maxf(0.0, player.max_health() - health_before)
+	if bargained:
+		# Hel takes her share, but never the last of him.
+		player.health = maxf(1.0, player.health - player.max_health() * Blessings.BARGAIN_PRICE)
 	if _offer_gift():
 		return
 	_go_through()
-	hud.show_message("%s: %s" % [Blessings.title(blessing), Blessings.text(blessing)], Blessings.color(blessing))
+	if bargained:
+		hud.show_message("Hel's bargain: %s, twice" % Blessings.title(blessing), BlessingView.BARGAIN)
+	else:
+		hud.show_message("%s: %s" % [Blessings.title(blessing), Blessings.text(blessing)], Blessings.color(blessing))
 
 
 ## On to the stage behind the door he picked.
