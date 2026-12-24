@@ -117,6 +117,7 @@ func _run() -> void:
 		await _check_levels()
 		await _check_realms()
 		await _check_auto_fire()
+		await _check_settings_rows()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -4620,3 +4621,29 @@ func _check_auto_fire() -> void:
 		idle and struck and mark.health == left)
 	_expect("a slam waits until it would land: %d" % roundi(Player.auto_reach(slam)), Player.auto_reach(slam) == Player.AUTO_SLAM + 80.0 and Player.auto_reach(player.skills[0]) == Player.AUTO_RANGE)
 	await _close()
+
+
+
+## Pointing at a slider's name picks that slider, as pointing at the slider itself does.
+func _check_settings_rows() -> void:
+	var kept := Settings.path
+	Settings.path = ""
+	var menu := SettingsMenu.new()
+	root.add_child(menu)
+	for frame: int in 20:
+		await process_frame
+	var picked: Array[bool] = []
+	for label: Label in menu.find_children("*", "Label", true, false):
+		if label.text != "Sound" and label.text != "Dungeon light":
+			continue
+		var slider: HSlider = label.get_parent().find_children("*", "HSlider", true, false)[0]
+		# A headless run has no mouse over its window, so the row is told what the mouse would tell it.
+		# The name itself must let the mouse through to the row.
+		var row: Control = label.get_parent()
+		if label.mouse_filter == Control.MOUSE_FILTER_IGNORE and row.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+			row.mouse_entered.emit()
+		picked.append(slider.has_focus())
+	_expect("the mouse over a slider's name picks that slider: %s" % [picked], picked == [true, true])
+	menu.queue_free()
+	Settings.path = kept
+	await process_frame
