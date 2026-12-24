@@ -307,6 +307,9 @@ EFFECTS = {
     "rattle": lambda r: mixed(*[(i * 0.07, mixed((0, hiss(r, 0.07, 300, 2200, 45), 1.2), (0, drum(r, 150, 0.12, 0.5), 0.5)), 0.4 + 0.12 * i) for i in range(6)]),
     "chest": lambda r: mixed((0, hiss(r, 0.12, 200, 1200, 35), 1.2), (0.05, growl(r, 210, 0.35, 0.1), 0.25), (0.3, arpeggio((12, 15, 19, 24), 0.07, 1.4), 0.6)),
     "drop_rare": lambda r: mixed((0, ring([1174, 1760, 2637, 3520], 1.8, 2.6), 0.5), (0.09, ring([1568, 2349, 3136], 1.7, 2.8), 0.5), (0, drum(r, 60, 0.5, 0.1), 0.4)),
+    # The rare drop's two strikes an octave deeper, a third above them, a heavier thud under it, and it rings longer.
+    "drop_mythic": lambda r: mixed((0, ring([587, 1174, 1760, 2637, 3520], 2.6, 1.8), 0.5), (0.09, ring([784, 1568, 2349, 3136], 2.5, 2.0), 0.5),
+                                   (0.24, ring([2349, 3520, 4698], 2.2, 2.3), 0.35), (0, drum(r, 42, 0.9, 0.3), 0.9)),
     "pickup": lambda r: arpeggio((24, 31), 0.05, 0.35),
     "pickup_rare": lambda r: arpeggio((12, 19, 24, 27, 31), 0.075, 1.6, 2.2),
     "heal": lambda r: mixed((0, sweep(300, 620, 0.35, 9) * np.sin(np.pi * seconds(0.35) / 0.35), 0.6), (0.05, ring([880, 1318], 0.5, 8), 0.3)),

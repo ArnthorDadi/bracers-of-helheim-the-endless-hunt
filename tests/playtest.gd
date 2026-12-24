@@ -4452,6 +4452,8 @@ func _check_levels() -> void:
 	var fall_rings := func(at: Vector2) -> int: return level.actors.get_children().filter(func(node: Node) -> bool: return node is Burst and (node as Burst).position.distance_to(Iso.to_screen(at)) < 2.0).size()
 	var fall_spots: Array[Vector2] = [player.ground + Vector2(400, 0), player.ground + Vector2(0, 400)]
 	var fall_drops: Array[Drop] = []
+	var fall_heard := func() -> Array: return [int(Sound.play_counts.get(&"drop_mythic", 0)), int(Sound.play_counts.get(&"drop_rare", 0))]
+	var fall_before: Array = fall_heard.call()
 	for fall_rarity: Bracer.Rarity in [Bracer.Rarity.MYTHIC, Bracer.Rarity.RARE]:
 		fall_drops.append(Drop.create(level, Loot.of_bracer(BracerForge.roll(fall_rarity, 3, fall_dice)), player.ground, fall_spots[fall_drops.size()]))
 		level.add_effect(fall_drops.back())
@@ -4459,6 +4461,8 @@ func _check_levels() -> void:
 		await process_frame
 	_expect("a mythic lands in two rings of light and a rare one in none: %d and %d" % [fall_rings.call(fall_spots[0]), fall_rings.call(fall_spots[1])],
 		fall_rings.call(fall_spots[0]) == 2 and fall_rings.call(fall_spots[1]) == 0 and fall_drops[0].is_mythic() and not fall_drops[1].is_mythic())
+	_expect("a mythic lands with a sound of its own, once, and the rare one with its own: %s from %s" % [fall_heard.call(), fall_before],
+		fall_heard.call() == [fall_before[0] + 1, fall_before[1] + 1])
 	for fall_drop: Drop in fall_drops:
 		fall_drop.queue_free()
 	for frame: int in 30:
