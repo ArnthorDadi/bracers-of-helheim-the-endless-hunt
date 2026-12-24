@@ -105,6 +105,7 @@ func _run() -> void:
 		await _check_shrine()
 		await _check_road_marks()
 		await _check_flourish()
+		await _check_stat_oaths()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -920,6 +921,39 @@ func _check_quiet_road() -> void:
 	_main.luck_odds = Blessings.LUCK_ODDS
 	_expect("a quiet road closes his wounds by 15%% and a road with a danger by nothing: %.2f and %.2f" % [road_got[0], road_got[1]],
 		absf(road_got[0] - 0.15) < 0.03 and absf(road_got[1]) < 0.03)
+	await _close()
+
+
+## The stats screen names the oaths this hunt is sworn under, after every older row, and none when none stand.
+func _check_stat_oaths() -> void:
+	await _open()
+	var vow_bag: Inventory = _main.player.inventory
+	for vow_old: int in vow_bag.oaths.duplicate():
+		vow_bag.swear(vow_old)
+	_main.start_map(2, 7)
+	await process_frame
+	_main.toggle_stats()
+	await process_frame
+	var vow_plain: int = _main.stats_view._rows.size()
+	_main.toggle_stats()
+	await process_frame
+	vow_bag.swear(Oaths.FURY)
+	vow_bag.swear(Oaths.BLOOD)
+	_main.toggle_stats()
+	await process_frame
+	var vow_rows: Array = _main.stats_view._rows
+	var vow_said: Array[String] = []
+	for vow_at: int in range(vow_plain, vow_rows.size()):
+		vow_said.append("%s|%s" % [vow_rows[vow_at].value, vow_rows[vow_at].card_title])
+	var vow_inside := true
+	for vow_at: int in range(vow_plain, vow_rows.size()):
+		vow_inside = vow_inside and vow_rows[vow_at].position.x + vow_rows[vow_at].size.x <= StatsView.LEFT
+	_expect("the stats name the sworn oaths after the older rows, left of the columns: %s %s" % [vow_said, vow_inside],
+		vow_said == (["Fury|Oath of Fury", "Blood|Oath of Blood"] as Array[String]) and vow_inside)
+	_main.toggle_stats()
+	await process_frame
+	vow_bag.swear(Oaths.FURY)
+	vow_bag.swear(Oaths.BLOOD)
 	await _close()
 
 
