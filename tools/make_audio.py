@@ -349,6 +349,13 @@ EFFECTS = {
     # Brokk at work: two hammer blows on the anvil, the second ringing out.
     "anvil": lambda r: mixed(*[(at, mixed((0, ring([1240, 2010, 3170, 4460], length, decay), 0.7), (0, hiss(r, 0.05, 1800, 8000, 70), 1.0),
                                           (0, drum(r, 110, 0.18, 0.6), 0.7)), gain) for at, length, decay, gain in ((0, 0.3, 14, 0.8), (0.24, 1.1, 5, 1.0))]),
+    # Hel's shrine drinks: a cold low breath falling away, and one glassy bell left hanging.
+    "shrine": lambda r: mixed((0, bowed(r, note(-17), 1.1, 0.08), 0.6), (0, sweep(330, 110, 0.9, 4) * np.sin(np.pi * seconds(0.9) / 0.9) ** 2, 0.5),
+                              (0.05, whoosh(r, 0.9, 1400, 5200), 0.25), (0.55, ring([932, 1397, 2217], 1.3, 3.0), 0.4)),
+    # A fallen hunter's cairn: three stones knocked aside, then a warm rising figure, as of something handed over.
+    "cairn": lambda r: mixed(*[(at, mixed((0, drum(r, low, 0.16, 0.7), 1.0), (0, hiss(r, 0.05, 900, 3600, 60), 0.5)), gain)
+                               for at, low, gain in ((0, 150, 0.7), (0.13, 120, 0.8), (0.3, 95, 0.9))],
+                             (0.5, arpeggio((0, 7, 12, 16), 0.09, 1.3, 1.2), 0.55), (0.5, ring([392, 587, 784], 1.4, 3.0), 0.22)),
 }
 MUSIC = {"title": (title, -19), "dungeon": (dungeon, -23), "boss": (boss, -17)}
 

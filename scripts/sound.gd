@@ -67,6 +67,8 @@ const EFFECTS := {
 	&"norns": [-7.0, 0.0, 0.5],
 	&"rest": [-9.0, 0.0, 0.5],
 	&"anvil": [-7.0, 0.03, 0.3],
+	&"shrine": [-8.0, 0.0, 0.5],
+	&"cairn": [-8.0, 0.0, 0.5],
 }
 const MUSIC: Array[StringName] = [&"title", &"dungeon", &"boss"]
 
