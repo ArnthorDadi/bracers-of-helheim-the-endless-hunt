@@ -1,9 +1,9 @@
 class_name HoardView
 extends Control
 ## The opening of a hoard, the one golden chest of a map, as a gamble: the fight stands still, the lid flies,
-## and three reels stand over the chest. Two spin and land on a prize each. The third stays dark unless the
+## and three cards stand in a column over the chest, each with a reel at its left end. Two spin and land on a prize each. The third stays dark unless the
 ## hoard is a rich one or a king's: then it catches light and spins too. Then he takes ONE of what they
-## landed on: the mouse or left and right pick a reel, a click or the accept key takes it. Any key lands
+## landed on, each card saying what its prize is and does: the mouse or up and down pick a card, a click or the accept key takes it. Any key lands
 ## every reel at once before that. There is no way out but to choose.
 
 signal chosen(prize: Loot)
@@ -25,8 +25,12 @@ const QUIET := Color(0.62, 0.69, 0.77)
 const DEAF := 0.3
 const RAYS: Array[int] = [8, 12, 18]
 const COINS: Array[int] = [26, 44, 80]
-const REEL := 124.0
-const REEL_GAP := 26.0
+## A prize's card: the reel's window stands at its left end, its words beside it. The cards stand in a column.
+const REEL := 88.0
+const REEL_GAP := 12.0
+const CARD_WIDE := 600.0
+## The column stands left of the middle, so what a bracer or a rune would change has room beside it.
+const CARD_SHIFT := 110.0
 ## A support he may give up, and what lies between two of them.
 const SWAP_LINE := 38.0
 const SWAP_GAP := 10.0
@@ -89,10 +93,14 @@ func _init() -> void:
 	hide()
 
 
-## Where a reel's window stands.
+## Where a prize's card stands: one under the other.
+func _card(reel: int) -> Rect2:
+	return Rect2((size.x - CARD_WIDE) / 2.0 - CARD_SHIFT, size.y * 0.245 + reel * (REEL + REEL_GAP), CARD_WIDE, REEL)
+
+
+## Where a reel's window stands: the left end of its card.
 func _window(reel: int) -> Rect2:
-	var wide := REELS * REEL + (REELS - 1) * REEL_GAP
-	return Rect2((size.x - wide) / 2.0 + reel * (REEL + REEL_GAP), size.y * 0.25, REEL, REEL)
+	return Rect2(_card(reel).position, Vector2(REEL, REEL))
 
 
 ## The pictures that run down through a window: the one in it slides out below while the next comes in from above.
@@ -231,22 +239,22 @@ func handle(event: InputEvent) -> void:
 				leave()
 			return
 		for reel: int in _prizes.size():
-			if _window(reel).grow(REEL_GAP / 2.0).has_point((event as InputEventMouse).position):
+			if _card(reel).grow(REEL_GAP / 2.0).has_point((event as InputEventMouse).position):
 				if _cursor != reel:
 					_cursor = reel
 					Sound.play(&"ui_move")
 				if event is InputEventMouseButton and event.is_pressed() and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 					take(reel)
 		return
-	if event.is_action_pressed(&"ui_down") or event.is_action_pressed(&"move_down"):
-		_cursor = _prizes.size()
-		Sound.play(&"ui_move")
-		return
-	if (event.is_action_pressed(&"ui_up") or event.is_action_pressed(&"move_up")) and _cursor == _prizes.size():
-		_cursor = _prizes.size() - 1
-		Sound.play(&"ui_move")
-		return
+	# The cards stand in a column with "Leave them all" below: up and down walk it, and stop at its ends.
+	# Left and right walk the cards too, round and round, as they did when the reels stood side by side.
 	for way: int in [-1, 1]:
+		if event.is_action_pressed(&"ui_up" if way < 0 else &"ui_down") or event.is_action_pressed(&"move_up" if way < 0 else &"move_down"):
+			var next := clampi(_cursor + way, 0, _prizes.size())
+			if next != _cursor:
+				_cursor = next
+				Sound.play(&"ui_move")
+			return
 		if event.is_action_pressed(&"ui_left" if way < 0 else &"ui_right") or event.is_action_pressed(&"move_left" if way < 0 else &"move_right"):
 			_cursor = posmod(mini(_cursor, _prizes.size() - 1) + way, _prizes.size())
 			Sound.play(&"ui_move")
@@ -255,9 +263,9 @@ func handle(event: InputEvent) -> void:
 		take(_cursor)
 
 
-## Where "Leave them all" stands, under the chest.
+## Where "Leave them all" stands, under the column of cards.
 func leave_rect() -> Rect2:
-	return Rect2(size.x / 2.0 - 110.0, size.y - 58.0, 220.0, 36.0)
+	return Rect2(size.x / 2.0 - CARD_SHIFT - 110.0, size.y - 58.0, 220.0, 36.0)
 
 
 ## The supports he may give up for the rune he took.
@@ -274,7 +282,7 @@ func is_swapping() -> bool:
 
 ## Where a support he may give up stands: one line each, a list where the reels were.
 func swap_rect(choice: int) -> Rect2:
-	var wide := _window(REELS - 1).end.x - _window(0).position.x
+	var wide := _card(0).size.x
 	return Rect2(_window(0).position.x, _window(0).position.y + choice * (SWAP_LINE + SWAP_GAP), wide, SWAP_LINE)
 
 
@@ -372,7 +380,7 @@ func _refresh_compare() -> void:
 	_compared = prize
 	_compare.text = compare_words(prize)
 	_compare.visible = _compare.text != ""
-	_compare.position = Vector2(_window(REELS - 1).end.x + 44.0, size.y * 0.2)
+	_compare.position = Vector2(_card(0).end.x + 30.0, _card(0).position.y)
 	_compare.size = Vector2(maxf(200.0, size.x - _compare.position.x - 24.0), 0.0)
 
 
@@ -450,7 +458,7 @@ func _place(reel: int) -> float:
 func _draw() -> void:
 	var fade := minf(1.0, _age / 0.2)
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.01, 0.03, 0.8 * fade))
-	var chest_at := Vector2(size.x / 2.0, size.y * 0.8)
+	var chest_at := Vector2(size.x / 2.0 - CARD_SHIFT, size.y * 0.88)
 	var since := _age - SHAKE
 	if _opened:
 		_draw_rays(chest_at - Vector2(0, 40), since)
@@ -543,9 +551,10 @@ func _draw_chest(at: Vector2, since: float) -> void:
 ## windows (_draw_strip), which cut them off at their edges.
 func _draw_reels(font: Font) -> void:
 	for reel: int in REELS:
+		var card := _card(reel)
 		var window := _window(reel)
-		Paper.sheet(self, window)
-		draw_rect(window, PANEL)
+		Paper.sheet(self, card)
+		draw_rect(card, PANEL)
 		var has := reel < _prizes.size()
 		var done := has and _age >= LANDS[reel]
 		var color := GOLD.darkened(0.3)
@@ -554,31 +563,66 @@ func _draw_reels(font: Font) -> void:
 			color = prize.color()
 			var flash := maxf(0.0, 1.0 - (_age - LANDS[reel]) / 0.25)
 			if prize.is_special():
-				# A pillar of its colour, as rare loot has on the ground.
+				# A wash of its colour across the card, as rare loot has a pillar on the ground.
 				var pulse := 0.75 + sin(_age * 4.0 + reel) * 0.25
-				draw_rect(Rect2(window.position.x + REEL * 0.25, window.position.y - 70.0, REEL * 0.5, 70.0), Color(color, 0.16 * pulse))
-			draw_rect(window.grow(6.0 * flash), Color(color, 0.5 * flash))
-			var words := prize.title()
-			draw_multiline_string(font, Vector2(window.position.x - REEL_GAP / 2.0, window.end.y + 26.0), words, HORIZONTAL_ALIGNMENT_CENTER, REEL + REEL_GAP, 16, 2, color)
+				draw_rect(Rect2(window.end.x, card.position.y, card.size.x - REEL, card.size.y), Color(color, 0.07 * pulse))
+			draw_rect(card.grow(6.0 * flash), Color(color, 0.5 * flash))
+			# Everything he needs to choose stands on the card: its name, what kind of thing it is, what it does.
+			var left := window.end.x + 20.0
+			var wide := card.end.x - left - 16.0
+			draw_string(font, Vector2(left, card.position.y + 31.0), prize.title(), HORIZONTAL_ALIGNMENT_LEFT, wide - 130.0, 21, color)
+			draw_string(font, Vector2(card.end.x - 146.0, card.position.y + 28.0), tag(prize), HORIZONTAL_ALIGNMENT_RIGHT, 130.0, 14, QUIET)
+			draw_multiline_string(font, Vector2(left, card.position.y + 56.0), card_words(prize), HORIZONTAL_ALIGNMENT_LEFT, wide, 15, 2, Color(0.92, 0.94, 0.98))
 		elif reel == 2 and not _lit:
 			# Dark, and shut. While the others spin it flickers: it may yet light.
 			var teasing := _age >= LANDS[1] and _age < TEASE_ENDS
 			var flicker := 0.5 + 0.5 * sin(_age * 38.0) if teasing else 0.0
-			draw_rect(window, Color(0.0, 0.0, 0.0, 0.62 - 0.3 * flicker))
+			draw_rect(card, Color(0.0, 0.0, 0.0, 0.62 - 0.3 * flicker))
 			color = GOLD.darkened(0.3).lerp(GOLD, flicker) if teasing else Color(0.3, 0.3, 0.36)
 			for bar: int in 3:
 				draw_rect(Rect2(window.position + Vector2(REEL * (0.25 + 0.25 * bar) - 3.0, 10.0), Vector2(6.0, REEL - 20.0)), Color(color, 0.5))
-		draw_rect(window, color, false, 4.0 if done else 3.0)
+		draw_rect(window, color, false, 3.0)
+		draw_rect(card, color, false, 4.0 if done else 3.0)
 		if has and is_choosing():
 			if reel == _cursor and _cursor < _prizes.size():
-				# The one he is about to take stands out and says what it does; the others step back.
+				# The one he is about to take stands out; the others step back a little, still readable.
 				var beat := 0.5 + 0.5 * sin(_age * 6.0)
-				draw_rect(window.grow(7.0 + 3.0 * beat), Color(1, 1, 1, 0.85), false, 3.0)
-				# Gear says it beside the reels, with what he wears: a line here too would run under that.
-				if (_prizes[reel].gear() == null and _prizes[reel].kind != Loot.Kind.RUNE and _prizes[reel].kind != Loot.Kind.ARTIFACT) or inventory == null:
-					draw_string(font, Vector2(size.x / 2.0 - 400.0, window.end.y + 78.0), _prizes[reel].says(), HORIZONTAL_ALIGNMENT_CENTER, 800.0, 17, Color(0.92, 0.94, 0.98))
+				draw_rect(card.grow(6.0 + 3.0 * beat), Color(1, 1, 1, 0.85), false, 3.0)
 			else:
-				draw_rect(window, Color(0.0, 0.0, 0.0, 0.45))
+				draw_rect(card, Color(0.0, 0.0, 0.0, 0.28))
+
+
+## What kind of thing a prize is, in a word or two, for the corner of its card.
+static func tag(prize: Loot) -> String:
+	match prize.kind:
+		Loot.Kind.ARTIFACT:
+			return "Artifact"
+		Loot.Kind.RUNE:
+			return "Skill rune" if prize.rune.is_skill() else "Support rune"
+		Loot.Kind.BRACER:
+			return "Bracer"
+		Loot.Kind.ARMOR:
+			return "Armor"
+		Loot.Kind.GOLD:
+			return "Gold"
+		Loot.Kind.THREAD, Loot.Kind.EMBER, Loot.Kind.AWL:
+			return "Orb"
+	return ""
+
+
+## What a prize does, for its card: the tag beside its name already says what kind of thing it is.
+static func card_words(prize: Loot) -> String:
+	match prize.kind:
+		Loot.Kind.ARTIFACT:
+			return Artifacts.says(prize.artifact)
+		Loot.Kind.RUNE:
+			return prize.rune.short
+		Loot.Kind.BRACER:
+			var words: PackedStringArray = ["%d sockets" % prize.bracer.socket_count]
+			for mod: StatMod in prize.bracer.mods.slice(0, 3):
+				words.append(mod.describe())
+			return ",  ".join(words)
+	return prize.says()
 
 
 func _draw_prize(canvas: CanvasItem, prize: Loot, rect: Rect2, moved := Vector2.ZERO) -> void:
