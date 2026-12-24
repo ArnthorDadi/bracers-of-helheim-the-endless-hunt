@@ -242,6 +242,8 @@ func _climb(map_seed: int) -> void:
 		# What the boss's own fight took, and how much of that came from others than the boss.
 		var boss_wounds: Array = [0.0, 0.0]
 		var hunted := _main.player
+		# Every blow of the stage as [frame, share of his health], to tell how fast a death came.
+		var blows: Array = []
 		var count_wound := func(share: float) -> void:
 			wounds[0] += 1
 			wounds[1] += share
@@ -249,6 +251,7 @@ func _climb(map_seed: int) -> void:
 				wounds[2] = share
 				wounds[4] = hunted.last_hit_by
 			wounds[3] = minf(wounds[3], hunted.health / hunted.max_health())
+			blows.append([Engine.get_process_frames(), share])
 			var boss_now := _main.level.boss
 			if boss_now != null and _main.level.awake.has(boss_now):
 				boss_wounds[0] += share
@@ -265,6 +268,18 @@ func _climb(map_seed: int) -> void:
 		var time := await _play_map(false)
 		process_frame.disconnect(count_boss)
 		hunted.hurt.disconnect(count_wound)
+		if hunted.is_dead() and not blows.is_empty():
+			# How much of his health the last two and the last five seconds took, and in how many blows.
+			var died_at: int = blows.back()[0]
+			var last: Array = [0.0, 0, 0.0, 0]
+			for blow: Array in blows:
+				if died_at - int(blow[0]) <= 120:
+					last[0] += blow[1]
+					last[1] += 1
+				if died_at - int(blow[0]) <= 300:
+					last[2] += blow[1]
+					last[3] += 1
+			print("death %d: his last 2 s took %.0f%% in %d blows, his last 5 s %.0f%% in %d blows" % [stage, last[0] * 100.0, last[1], last[2] * 100.0, last[3]])
 		var bag := _main.player.inventory
 		var won: bool = bag.records["wins"] > wins_before
 		var cleared := won or _main._next_stage > stage
