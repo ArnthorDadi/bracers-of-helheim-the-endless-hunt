@@ -1238,7 +1238,21 @@ func _test_stash() -> void:
 	for joined: int in Blessings.JOINED:
 		var both := Blessings.parents(joined)
 		joined_ok = joined_ok and both.size() == 2 and both[0] != both[1] and not Blessings.is_joined(both[0]) and not Blessings.is_joined(both[1]) and int(Blessings.ALL[joined][5]) == 1
-	_check("every joined gift is born of two plain ones, and every gift past the plain ones is joined or for a rune", [joined_ok, Blessings.JOINED.size(), Blessings.RUNED.size(), Blessings.ALL.size()], [true, 6, 4, 24])
+	_check("every joined gift is born of two plain ones, and every gift is plain, joined or for a rune", [joined_ok, Blessings.JOINED.size(), Blessings.RUNED.size(), Blessings.ALL.size()], [true, 6, 4, 26])
+	var rot_bag := Inventory.new()
+	var rot_plain := [rot_bag.stat(&"explode", 0.0), rot_bag.stat(&"fire_trail", 0.0)]
+	rot_bag.take_blessing(24)
+	rot_bag.take_blessing(24)
+	rot_bag.take_blessing(25)
+	var rot_rng := RandomNumberGenerator.new()
+	var rot_seen: Array[int] = []
+	for rot_try: int in 60:
+		rot_rng.seed = rot_try
+		rot_seen.append_array(Blessings.new().offer(rot_rng))
+	_check("two gifts change the fight, not the figures: the slain burst and the dodge burns, both plain gifts anyone may be offered",
+		[rot_plain, is_equal_approx(rot_bag.stat(&"explode", 0.0), 0.24), is_equal_approx(rot_bag.stat(&"fire_trail", 0.0), 0.5), Blessings.is_joined(24) or Blessings.is_runed(24) or Blessings.is_joined(25) or Blessings.is_runed(25),
+			rot_seen.has(24), rot_seen.has(25), Blessings.twice_text(24), Blessings.twice_text(25), rot_bag.blessings.can_double(24), rot_bag.blessings.can_double(25)],
+		[[0.0, 0.0], true, true, false, true, true, "The slain burst, for 24% of their health", "Your dodge leaves fire: 100% of your hardest hit", false, true])
 	var seeker := Blessings.new()
 	seeker.taken = [8] as Array[int]
 	_check("a card says what a gift leads to", [BlessingView.describe(seeker, 0).contains("Opens Mjolnir's Wrath"), BlessingView.describe(seeker, 0).contains("With Surtr's Brand, opens Ragnarok's Ember"), BlessingView.describe(seeker, 3).contains("pens"), BlessingView.describe(seeker, 14).contains("Joined gift of Thor's Fury and Thor's Spark")], [true, true, false, true])
