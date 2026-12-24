@@ -36,9 +36,9 @@ func _ready() -> void:
 	_curtain.z_index = 10
 	add_child(_curtain)
 	create_tween().tween_property(_curtain, "modulate:a", 0.0, 0.9)
-	# On the dark stone of the ledge, clear of the rows.
+	# In the bottom corner, under the line that says what the chosen row is.
 	var version: String = ProjectSettings.get_setting("application/config/version", "")
-	add_child(_foot(KEYS if version == "" else "%s          v%s" % [KEYS, version], Vector2(-28.0, -36.0)))
+	add_child(_foot(KEYS if version == "" else "%s          v%s" % [KEYS, version], Vector2(-28.0, -12.0)))
 	show_menu()
 	if _spar_request() != "":
 		# Asked for on the command line: straight in, without the walk through the gate.
