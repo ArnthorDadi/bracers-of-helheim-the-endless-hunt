@@ -842,6 +842,28 @@ func _test_stash() -> void:
 	_check("the hall's trophy posts show what has been slain, and stand on its floor clear of where he arrives", [TrophyPost.state(post_bag, 0), TrophyPost.state(post_bag, 1), TrophyPost.state(post_bag, 2), TrophyPost.state(null, 0),
 		TrophyPost.CELLS.size() == Level.END_TITLES.size(), TrophyPost.CELLS.all(func(cell: Vector2) -> bool: return post_hall.is_floor(Vector2i(cell.round())) and cell.distance_to(Vector2(48, 48)) > 2.0)],
 		[TrophyPost.State.SLAIN, TrophyPost.State.NONE, TrophyPost.State.CURSED, TrophyPost.State.NONE, true, true])
+	var oath_bag := Inventory.new()
+	oath_bag.renown = 0
+	oath_bag.swear(0)
+	oath_bag.swear(2)
+	oath_bag.swear(1)
+	oath_bag.swear(1)
+	var oath_door := MapOffer.new()
+	oath_door.dangers = [MapOffer.Danger.TOUGH] as Array[MapOffer.Danger]
+	oath_door.sworn = Oaths.dangers(oath_bag.oaths)
+	var oath_sworn: Array[int] = oath_bag.oaths.duplicate()
+	oath_bag.keep_oaths()
+	var oath_next := oath_bag.after_run()
+	_check("oaths lie on every map on top of its own dangers, leave the door's mood alone, and pay when the hunt is won",
+		[oath_sworn, is_equal_approx(oath_door.times(MapOffer.Danger.TOUGH, 1.4), 1.96), oath_door.times(MapOffer.Danger.WRATH, 1.6), oath_door.times(MapOffer.Danger.HASTE, 1.2), oath_door.dangers.size(), oath_door.gifts(),
+			oath_bag.renown, oath_bag.most_oaths, FallView.oath_row(oath_bag), oath_next.oaths, oath_next.most_oaths, Oaths.line(0, false), Oaths.line(2, true)],
+		[[0, 2], true, 1.6, 1.0, 1, 1, 5, 2, ["Oaths kept", 2, " of 3   +5 renown  the most yet", FallView.GOLD], [], 2, "Iron: Draugr have 40% more health  +2 renown", "Sworn: %s  +3 renown" % MapOffer.DANGERS[MapOffer.Danger.WRATH]])
+	oath_bag.swear(1)
+	SaveFile.write("user://oath_test.json", oath_bag, 1)
+	var oath_again := Inventory.new()
+	SaveFile.read("user://oath_test.json", oath_again)
+	DirAccess.remove_absolute("user://oath_test.json")
+	_check("sworn oaths and the most kept are in the save", [oath_again.oaths, oath_again.most_oaths], [[0, 2, 1], 2])
 	var way_marks := MapTableView.track(5, false)
 	var way_below := MapTableView.track(11, true)
 	_check("the way on shows the whole hunt: what is done, where he goes, who waits ahead", [way_marks.size(), way_marks[0], way_marks[4], way_marks[5], way_marks[9], way_below.size(), way_below[9], way_below[10]],

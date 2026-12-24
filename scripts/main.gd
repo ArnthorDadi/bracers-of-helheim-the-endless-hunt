@@ -201,6 +201,8 @@ func _close_tab() -> void:
 
 
 func start_map(depth: int, map_seed: int = randi(), offer := MapOffer.new()) -> void:
+	# What he swore lies on every map of the hunt, not in the practice yard.
+	offer.sworn = Oaths.dangers(player.inventory.oaths) if sparring == null else ([] as Array[MapOffer.Danger])
 	level.build(depth, map_seed, offer)
 	_apply_settings()
 	_arrive()
@@ -388,6 +390,7 @@ func _travel() -> void:
 				var won_before: bool = player.inventory.records["wins"] >= 1
 				if level.depth == Run.LENGTH:
 					player.inventory.take_trophy(level.boss_kind, level.offer.dangers.size() >= MapOffer.CURSED)
+					player.inventory.keep_oaths()
 				player.inventory.end_run(level.depth, true)
 				if level.depth == Run.LENGTH and won_before:
 					_descend()

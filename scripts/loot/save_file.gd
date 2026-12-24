@@ -36,6 +36,8 @@ static func write(path: String, inventory: Inventory, depth: int) -> bool:
 		"records": inventory.records,
 		"trophies": inventory.trophies,
 		"cursed_trophies": inventory.cursed_trophies,
+		"oaths": inventory.oaths,
+		"most_oaths": inventory.most_oaths,
 		"souls": inventory.souls,
 		"boons": inventory.boons.ranks,
 		"blessings": inventory.blessings.taken,
@@ -78,6 +80,15 @@ static func read(path: String, inventory: Inventory) -> Dictionary:
 	if kept_cursed is Array and (kept_cursed as Array).size() == inventory.cursed_trophies.size() and (kept_cursed as Array).all(_is_number):
 		for i: int in inventory.cursed_trophies.size():
 			inventory.cursed_trophies[i] = clampi(int((kept_cursed as Array)[i]), 0, 1)
+	# Saves from before the oaths have none.
+	var kept_oaths: Variant = data.get("oaths")
+	if kept_oaths is Array and (kept_oaths as Array).all(_is_number):
+		inventory.oaths.clear()
+		for oath: Variant in kept_oaths as Array:
+			if int(oath) >= 0 and int(oath) < Oaths.ALL.size() and not inventory.oaths.has(int(oath)):
+				inventory.oaths.append(int(oath))
+	if _is_number(data.get("most_oaths")):
+		inventory.most_oaths = clampi(int(data["most_oaths"]), 0, Oaths.ALL.size())
 	inventory.souls = int(data["souls"])
 	inventory.boons.unpack(data["boons"])
 	inventory.blessings.unpack(data["blessings"])

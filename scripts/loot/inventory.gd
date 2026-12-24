@@ -41,6 +41,12 @@ const TROPHY_RENOWN := 3
 ## How often each end boss has fallen to him, in the order of Level.BOSSES. Kept through every fall.
 var trophies: Array[int] = [0, 0, 0]
 ## The end boss of the hunt he won last, and whether that was its first fall. For the win screen; not saved.
+## Oaths sworn for this hunt, as rows of Oaths.ALL, and the most ever kept in one won hunt.
+var oaths: Array[int] = []
+var most_oaths := 0
+## How many the last won hunt kept, and what they paid: for the win screen.
+var oaths_kept := 0
+var oath_renown := 0
 var last_trophy := -1
 var trophy_is_new := false
 ## Which end bosses he has slain behind a cursed door, 1 or 0 each: the harder trophy, once the plain ones are his.
@@ -154,6 +160,24 @@ func earn_souls(count: int) -> void:
 	changed.emit()
 
 
+## Swears an oath, or takes it back. Only before the hunt begins.
+func swear(oath: int) -> void:
+	if oaths.has(oath):
+		oaths.erase(oath)
+	else:
+		oaths.append(oath)
+	changed.emit()
+
+
+## The hunt is won with these oaths unbroken: they pay.
+func keep_oaths() -> void:
+	oaths_kept = oaths.size()
+	oath_renown = Oaths.renown(oaths)
+	most_oaths = maxi(most_oaths, oaths_kept)
+	if oath_renown > 0:
+		earn_renown(oath_renown)
+
+
 ## An end boss fell. The first fall of each pays renown; returns whether this was it.
 ## Behind a `cursed` door the first fall pays once more, whenever it comes.
 func take_trophy(ender: int, cursed := false) -> bool:
@@ -226,6 +250,9 @@ func after_run() -> Inventory:
 	next.trophies = trophies
 	next.last_trophy = last_trophy
 	next.trophy_is_new = trophy_is_new
+	next.most_oaths = most_oaths
+	next.oaths_kept = oaths_kept
+	next.oath_renown = oath_renown
 	next.cursed_trophies = cursed_trophies
 	next.trophy_is_cursed = trophy_is_cursed
 	next.souls = souls
