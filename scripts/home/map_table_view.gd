@@ -101,6 +101,8 @@ static func met_colors(met: int) -> Array[Color]:
 		colors.append(MapOffer.SMITH_COLOR)
 	if met & MapOffer.MET_SHRINE:
 		colors.append(MapOffer.SHRINE_COLOR)
+	if met & MapOffer.MET_CAIRN:
+		colors.append(MapOffer.CAIRN_COLOR)
 	return colors
 
 
@@ -110,7 +112,7 @@ func _draw_met_legend() -> void:
 	for seen: int in inventory.road.values():
 		met |= seen
 	var at := size.x - 80.0
-	for who: Array in [[MapOffer.MET_SHRINE, "Hel's shrine", MapOffer.SHRINE_COLOR], [MapOffer.MET_SMITH, "Brokk", MapOffer.SMITH_COLOR]]:
+	for who: Array in [[MapOffer.MET_CAIRN, "Cairn", MapOffer.CAIRN_COLOR], [MapOffer.MET_SHRINE, "Hel's shrine", MapOffer.SHRINE_COLOR], [MapOffer.MET_SMITH, "Brokk", MapOffer.SMITH_COLOR]]:
 		if met & int(who[0]) == 0:
 			continue
 		var words: String = who[1]
@@ -214,6 +216,13 @@ func _add_card(offer: MapOffer, at: Vector2, on_the_way := false, waits := "") -
 		smith.position = picture.position + Vector2(6, 30)
 		Flourish.glint(smith, MapOffer.SMITH_COLOR.lightened(0.5))
 		card.add_child(smith)
+	if offer.cairn:
+		# Never on the smith's door nor the shrine's, so the same row is free.
+		var cairn := _tag(" A fallen hunter's cairn: one gift, freely ", MapOffer.CAIRN_COLOR)
+		cairn.name = "CairnTag"
+		cairn.position = picture.position + Vector2(6, 30)
+		Flourish.glint(cairn, MapOffer.CAIRN_COLOR.lightened(0.5))
+		card.add_child(cairn)
 	if offer.shrine:
 		# Never on the smith's door nor an end boss's, so the same row is free.
 		var shrine := _tag(" Hel's shrine: %d%% health now, +%d souls " % [roundi(MapOffer.SHRINE_PRICE * 100.0), MapOffer.SHRINE_SOULS], MapOffer.SHRINE_COLOR)

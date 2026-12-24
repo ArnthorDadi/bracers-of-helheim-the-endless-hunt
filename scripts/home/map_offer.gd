@@ -110,6 +110,12 @@ const SHRINE_COLOR := Color(0.62, 0.8, 1.0)
 ## What a hunt remembers of a road (Inventory.road).
 const MET_SMITH := 1
 const MET_SHRINE := 2
+const MET_CAIRN := 4
+## How often the cairn of a hunter who fell before him stands on one of the three roads on the way.
+const CAIRN_ODDS := 0.15
+const CAIRN_COLOR := Color(0.72, 0.95, 0.78)
+## A fallen hunter's cairn stands on this road: one gift he carried, given at once and unasked.
+var cairn := false
 ## A shrine of Hel stands on this road: health now, more souls when the boss falls.
 var shrine := false
 ## Brokk waits on this road: the worst piece of armor he wears comes out a grade better.

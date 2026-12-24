@@ -106,6 +106,7 @@ func _run() -> void:
 		await _check_road_marks()
 		await _check_flourish()
 		await _check_stat_oaths()
+		await _check_cairn()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -139,6 +140,7 @@ func _open(save_path: String = "") -> void:
 	# The smith comes by chance and changes what he wears: only his own check lets him.
 	_main.smith_odds = 0.0
 	_main.shrine_odds = 0.0
+	_main.cairn_odds = 0.0
 	# The Norns too: one offering in eight would change its title and what a gift gives.
 	_main.luck_odds = 0.0
 
@@ -921,6 +923,53 @@ func _check_quiet_road() -> void:
 	_main.luck_odds = Blessings.LUCK_ODDS
 	_expect("a quiet road closes his wounds by 15%% and a road with a danger by nothing: %.2f and %.2f" % [road_got[0], road_got[1]],
 		absf(road_got[0] - 0.15) < 0.03 and absf(road_got[1]) < 0.03)
+	await _close()
+
+
+## Rarely a fallen hunter's cairn stands on a road that holds neither smith nor shrine: one plain gift, at once.
+func _check_cairn() -> void:
+	await _open()
+	_main.start_map(2, 7)
+	await process_frame
+	_main.smith_odds = 1.0
+	_main.shrine_odds = 1.0
+	_main.cairn_odds = 1.0
+	_main._choose_next(Run.LENGTH)
+	var mound_last := 0
+	for mound_offer: MapOffer in _main._offers:
+		mound_last += int(mound_offer.cairn)
+	_main._choose_next(3)
+	await process_frame
+	var mound_door := -1
+	var mound_alone := true
+	var mound_meetings := 0
+	for mound_at: int in _main._offers.size():
+		var mound_offer: MapOffer = _main._offers[mound_at]
+		mound_meetings += int(mound_offer.smith) + int(mound_offer.shrine) + int(mound_offer.cairn)
+		if mound_offer.cairn:
+			mound_door = mound_at
+			mound_alone = not mound_offer.smith and not mound_offer.shrine
+	var mound_tag: bool = mound_door >= 0 and _main._views[Station.Kind.MAPS]._cards[mound_door].find_child("CairnTag", true, false) != null
+	_expect("with all three about, each door holds one meeting, the cairn its own, never before an end boss, named on its card: %d %d %s %d %s" % [mound_meetings, mound_door, mound_alone, mound_last, mound_tag],
+		mound_meetings == 3 and mound_door >= 0 and mound_alone and mound_last == 0 and mound_tag)
+	var mound_before: int = _main.player.inventory.blessings.taken.size()
+	_main._views[Station.Kind.MAPS]._cards[maxi(mound_door, 0)].pressed.emit()
+	await process_frame
+	var mound_offered: int = 0
+	while _main.blessing_view.visible:
+		mound_offered += 1
+		_main.blessing_view._cards[0].pressed.emit()
+		await process_frame
+		await process_frame
+	var mound_got: int = _main.player.inventory.blessings.taken.size() - mound_before - mound_offered
+	var mound_told := false
+	for mound_line: Array in _main.hud._messages:
+		mound_told = mound_told or str(mound_line[0]).begins_with("From a fallen hunter's cairn: ")
+	_expect("the cairn gives one gift on top of the door's own, says which, and the hunt remembers it: %d %s %s" % [mound_got, mound_told, _main.player.inventory.road],
+		mound_got == 1 and mound_told and int(_main.player.inventory.road.get(3, 0)) & MapOffer.MET_CAIRN != 0)
+	_main.smith_odds = MapOffer.SMITH_ODDS
+	_main.shrine_odds = MapOffer.SHRINE_ODDS
+	_main.cairn_odds = MapOffer.CAIRN_ODDS
 	await _close()
 
 

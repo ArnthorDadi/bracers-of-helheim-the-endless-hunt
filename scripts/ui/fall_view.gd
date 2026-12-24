@@ -188,7 +188,7 @@ static func next_steps(inventory: Inventory) -> Array[String]:
 ## Who was met on the roads of a hunt, in one line: "Met on the way: Brokk twice, Hel's shrine once". "" when nobody.
 static func met_text(road: Dictionary[int, int]) -> String:
 	var names: PackedStringArray = []
-	for who: Array in [[MapOffer.MET_SMITH, "Brokk"], [MapOffer.MET_SHRINE, "Hel's shrine"]]:
+	for who: Array in [[MapOffer.MET_SMITH, "Brokk"], [MapOffer.MET_SHRINE, "Hel's shrine"], [MapOffer.MET_CAIRN, "a cairn"]]:
 		var times := 0
 		for met: int in road.values():
 			times += int(met & int(who[0]) != 0)

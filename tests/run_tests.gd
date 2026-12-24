@@ -901,6 +901,7 @@ func _test_stash() -> void:
 	_check("a new hunt remembers no road of the last", [Inventory.new().road.size()], [0])
 	_check("the end screens tell who was met on the way, and nothing when nobody was", [FallView.met_text({} as Dictionary[int, int]), FallView.met_text({2: 1, 4: 2, 5: 3, 7: 1} as Dictionary[int, int])],
 		["", "Met on the way: Brokk 3 times, Hel's shrine twice"])
+	_check("and a cairn among them, with its own mark on the track", [FallView.met_text({3: 4} as Dictionary[int, int]), MapTableView.met_colors(MapOffer.MET_CAIRN | MapOffer.MET_SMITH)], ["Met on the way: a cairn once", [MapOffer.SMITH_COLOR, MapOffer.CAIRN_COLOR] as Array[Color]])
 	var glinting := Label.new()
 	var glint_band := Flourish.glint(glinting, Color.GOLD)
 	_check("a glint is a band inside what it crosses, starting out of sight left of it and never catching the mouse", [glint_band.get_parent() == glinting, glinting.clip_contents, glint_band.position.x < 0.0, glint_band.mouse_filter], [true, true, true, Control.MOUSE_FILTER_IGNORE])
