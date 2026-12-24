@@ -280,7 +280,7 @@ func _menu_input(event: InputEvent) -> void:
 			else:
 				go_to_tab(tab as MenuTabs.Tab)
 			get_viewport().set_input_as_handled()
-	# The keys of two skills, which are free while the game is paused.
+	# Q and E as shipped: the menus' own keys, to the tab on the left and on the right.
 	if event.is_action_pressed(&"skill_3"):
 		_step_tab(-1)
 	elif event.is_action_pressed(&"skill_4"):
