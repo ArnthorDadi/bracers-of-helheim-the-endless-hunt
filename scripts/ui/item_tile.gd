@@ -201,10 +201,16 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	# Left waits for the release, since the press may start a drag.
 	if button.button_index == MOUSE_BUTTON_LEFT and not button.pressed and Rect2(Vector2.ZERO, size).has_point(button.position):
-		clicked.emit(self, MOUSE_BUTTON_LEFT, button.shift_pressed)
+		clicked.emit(self, MOUSE_BUTTON_LEFT, shift_down(button))
 	elif button.button_index == MOUSE_BUTTON_RIGHT and button.pressed:
-		clicked.emit(self, MOUSE_BUTTON_RIGHT, button.shift_pressed)
+		clicked.emit(self, MOUSE_BUTTON_RIGHT, shift_down(button))
 	accept_event()
+
+
+## Whether Shift is held at this click. The click's own word for it is not always there
+## (a trackpad's second-finger click can come without it), so the keyboard is asked too.
+static func shift_down(button: InputEventMouseButton) -> bool:
+	return button.shift_pressed or Input.is_key_pressed(KEY_SHIFT)
 
 
 func _get_drag_data(_at: Vector2) -> Variant:
