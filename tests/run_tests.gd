@@ -946,6 +946,12 @@ func _test_stash() -> void:
 	_check("his cairn is saved, and one that makes no sense is read as none", [barrow_read.grave_stage, barrow_read.grave_gift, barrow_read.grave_by, barrow_bad.grave_stage, barrow_bad.grave_gift],
 		[Run.LENGTH - 1, 2, "Hrodvar", 0, -1])
 	_check("a boss stands twice as long on the first stage, a fifth longer on the last and below it, evenly between", [Boss.sturdy(1), Boss.sturdy(Run.LENGTH), Boss.sturdy(Run.DEPTHS), Boss.sturdy(5) < Boss.sturdy(4)], [2.0, 1.2, 1.2, true])
+	var told_bag := Inventory.new()
+	var told_none := FallView.cairn_text(told_bag, 4)
+	told_bag.take_blessing(1)
+	_check("the fall screen says where his cairn will stand and what it keeps, and nothing without a gift or below the hunt",
+		[told_none, FallView.cairn_text(told_bag, 4), FallView.cairn_text(told_bag, 1), FallView.cairn_text(told_bag, Run.DEPTHS)],
+		["", "Your cairn on stage 4 keeps %s for you" % Blessings.title(1), "Your cairn on stage 2 keeps %s for you" % Blessings.title(1), ""])
 	var quiet_road := MapOffer.new()
 	var hard_road := MapOffer.new()
 	hard_road.dangers = [MapOffer.Danger.TOUGH] as Array[MapOffer.Danger]

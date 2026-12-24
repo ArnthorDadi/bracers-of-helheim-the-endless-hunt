@@ -38,6 +38,8 @@ var _next: Array[String] = []
 var _gifts := ""
 ## Who he met on the way in this hunt, in one line. "" when nobody.
 var _met := ""
+## What his fall leaves behind for the next hunt, "" on a win or with no gift to keep.
+var _cairn := ""
 var _inventory: Inventory
 ## The row that counts cleared stages, until it is known whether that is a record. -1 when there is none.
 var _stages_row := -1
@@ -70,6 +72,13 @@ func show(level: Level, killer: String) -> void:
 		_rows.append(broken_row(level.player.inventory))
 	_gifts = gifts_text("Gifts lost", level.player.inventory.blessings.taken)
 	_met = met_text(level.player.inventory.road)
+	_cairn = cairn_text(level.player.inventory, level.depth)
+
+
+## What his fall leaves for the hunts to come: "Your cairn on stage 4 keeps Tyr's Edge for you". "" when he held no plain gift.
+static func cairn_text(inventory: Inventory, stage: int) -> String:
+	var left := inventory.cairn_for(stage)
+	return "" if left.is_empty() else "Your cairn on stage %d keeps %s for you" % [left[0], Blessings.title(left[1])]
 
 
 ## The two ways on from a fall: the hall, or at once through the quiet door with the same oaths.
@@ -151,6 +160,7 @@ func show_win(inventory: Inventory, below: bool, hint: bool, gifts: Array[int] =
 	_stages_row = -1
 	_gifts = gifts_text("Gifts carried", gifts)
 	_met = met_text(road)
+	_cairn = ""
 
 
 func age() -> float:
@@ -230,6 +240,9 @@ func draw(canvas: CanvasItem, size: Vector2) -> void:
 		notes.append(_met)
 	if _gifts != "":
 		notes.append(_gifts)
+	# And last what is not lost: the one line of a fall that looks ahead.
+	if _cairn != "":
+		notes.append(_cairn)
 	var closing_at := rows_at + 24.0 + maxi(3, _rows.size()) * ROW_HEIGHT + (notes.size() * NOTE_HEIGHT + 12.0 if not notes.is_empty() else 0.0)
 	# Higher up when there is much to say, so the last line stays on the screen.
 	var middle := Vector2(size.x / 2.0, minf(size.y * 0.34, size.y - 56.0 - closing_at))
@@ -247,7 +260,8 @@ func draw(canvas: CanvasItem, size: Vector2) -> void:
 	var notes_in := smoothstep(0.0, 0.4, _age - _row_start(_rows.size()))
 	for i: int in notes.size():
 		var gift_line := i >= soft_from
-		_centered(canvas, notes[i], closing_at - 12.0 - (notes.size() - i) * NOTE_HEIGHT, 17, Color(Color(0.8, 0.86, 0.95) if gift_line else NEXT, notes_in))
+		var tint := MapOffer.CAIRN_COLOR if _cairn != "" and i == notes.size() - 1 else Color(0.8, 0.86, 0.95) if gift_line else NEXT
+		_centered(canvas, notes[i], closing_at - 12.0 - (notes.size() - i) * NOTE_HEIGHT, 17, Color(tint, notes_in))
 	_centered(canvas, _closing, closing_at, 18, words)
 	canvas.draw_set_transform(Vector2.ZERO)
 
