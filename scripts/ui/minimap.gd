@@ -90,7 +90,8 @@ func _draw() -> void:
 		draw_multiline(tilt * _walls, Color(WALL, _grown), 2.0)
 	for node: Node in level.actors.get_children():
 		if node is Chest and not (node as Chest).opened and is_seen((node as Chest).ground):
-			_mark(center, (node as Chest).ground, Color(1.0, 0.8, 0.3))
+			# The hoard shows larger, so it can be told from afar which chest is worth the walk.
+			_mark(center, (node as Chest).ground, Color(1.0, 0.8, 0.3), 4.5 if (node as Chest).hoard else 3.0)
 		elif node is Drop and (node as Drop).visible and (node as Drop).loot.is_special():
 			_mark(center, (node as Drop).ground, (node as Drop).loot.color())
 	if level.player.inventory.stat(&"warn", 0.0) > 0.0:

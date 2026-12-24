@@ -28,6 +28,7 @@ var sparring: Sparring
 	Station.Kind.WELL: WellView.new()}
 @onready var stats_view := StatsView.new()
 @onready var blessing_view := BlessingView.new()
+@onready var hoard_view := HoardView.new()
 @onready var minimap: Minimap = $Interface/Minimap
 @onready var menu_tabs := MenuTabs.new()
 @onready var _darkness: CanvasModulate = $Level/Darkness
@@ -56,6 +57,8 @@ var shrine_odds := MapOffer.SHRINE_ODDS
 var cairn_odds := MapOffer.CAIRN_ODDS
 ## Whether his own cairn stands where he last fell. Tests that count doors and gifts turn it off.
 var own_cairns := true
+## Whether a hoard is opened with its ceremony, which stops the fight. Tests that only fight turn it off.
+var ceremonies := true
 ## What the shrine drank when its door was picked, told once he stands on the map.
 var _drunk := 0.0
 ## What the quiet road gave back when its door was picked, told once he stands on the map.
@@ -88,6 +91,9 @@ func _ready() -> void:
 	menu_tabs.stepped.connect(_step_tab)
 	(_views[Station.Kind.MAPS] as MapTableView).chosen.connect(_choose)
 	blessing_view.chosen.connect(_bless)
+	$Interface.add_child(hoard_view)
+	hoard_view.closed.connect(func() -> void: get_tree().paused = false)
+	level.hoard_opened.connect(_open_hoard)
 	level.message.connect(hud.show_message)
 	level.deeds = player.inventory.deeds
 	level.cleared.connect(func() -> void:
@@ -139,7 +145,21 @@ func _notification(what: int) -> void:
 		_save()
 
 
+## The fight stands still while the hoard shows what it held.
+func _open_hoard(prizes: Array[Loot], tier: int) -> void:
+	if not ceremonies or sparring != null or player.is_dead():
+		return
+	get_tree().paused = true
+	hoard_view.open(prizes, tier)
+
+
 func _input(event: InputEvent) -> void:
+	if hoard_view.visible:
+		# Any key or button hurries it, and none reaches the game behind it.
+		if event.is_pressed() and not event.is_echo() and not event is InputEventMouseMotion:
+			hoard_view.hurry()
+		get_viewport().set_input_as_handled()
+		return
 	if hud.is_ending():
 		# Not at once, so the key that was held when the hunt ended does not skip it.
 		if event.is_pressed() and not event.is_echo() and hud.ending_age() > ENDING_WAIT:

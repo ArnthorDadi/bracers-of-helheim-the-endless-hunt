@@ -1239,6 +1239,18 @@ func _test_stash() -> void:
 		var both := Blessings.parents(joined)
 		joined_ok = joined_ok and both.size() == 2 and both[0] != both[1] and not Blessings.is_joined(both[0]) and not Blessings.is_joined(both[1]) and int(Blessings.ALL[joined][5]) == 1
 	_check("every joined gift is born of two plain ones, and every gift is plain, joined or for a rune", [joined_ok, Blessings.JOINED.size(), Blessings.RUNED.size(), Blessings.ALL.size()], [true, 6, 4, 26])
+	var hoard_dice := RandomNumberGenerator.new()
+	hoard_dice.seed = 9
+	var hoard_tiers := [0, 0, 0]
+	for hoard_try: int in 2000:
+		hoard_tiers[Chest.tier_of(hoard_dice.randf())] += 1
+	var hoard_crown := Loot.treasure(4, hoard_dice)
+	var hoard_row: Array[Loot] = [hoard_crown, Loot.of_gold(5), Loot.of_rune(RuneLibrary.find(&"nifl")), Loot.of(Loot.Kind.BLOOD), Loot.of(Loot.Kind.EMBER)]
+	hoard_row.sort_custom(func(a: Loot, b: Loot) -> bool: return HoardView.worth(a) < HoardView.worth(b))
+	_check("most hoards are plain, about one in four is rich and one in twelve a king's, whose crown is rare gear or better, shown last",
+		[Chest.tier_of(0.0), Chest.tier_of(0.079), Chest.tier_of(0.2), Chest.tier_of(0.36), Chest.EXTRA, hoard_tiers[0] > 1200, hoard_tiers[1] > 440 and hoard_tiers[1] < 640, hoard_tiers[2] > 110 and hoard_tiers[2] < 210,
+			hoard_crown.gear().rarity >= Gear.Rarity.RARE, hoard_row.map(func(prize: Loot) -> Loot.Kind: return prize.kind).slice(0, 4), hoard_row[4] == hoard_crown],
+		[Chest.Tier.KINGLY, Chest.Tier.KINGLY, Chest.Tier.RICH, Chest.Tier.PLAIN, [0, 2, 4], true, true, true, true, [Loot.Kind.GOLD, Loot.Kind.BLOOD, Loot.Kind.EMBER, Loot.Kind.RUNE], true])
 	var rot_bag := Inventory.new()
 	var rot_plain := [rot_bag.stat(&"explode", 0.0), rot_bag.stat(&"fire_trail", 0.0)]
 	rot_bag.take_blessing(24)
