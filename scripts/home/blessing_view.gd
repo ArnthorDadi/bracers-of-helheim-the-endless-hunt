@@ -1,11 +1,15 @@
 class_name BlessingView
 extends StationView
-## Three gifts side by side, of which he takes one for the rest of the hunt. There is no way out but to choose.
+## Three gifts as a column of wide cards, as a chest's prizes and a level's rises stand: on each its name and
+## what kind of gift it is to the left, what it gives and how it stands with what he carries to the right.
+## He takes one for the rest of the hunt. There is no way out but to choose.
 
 signal chosen(blessing: int)
 
-const CARD := Vector2(352, 300)
-const GAP := 32.0
+const CARD := Vector2(1120, 88)
+const GAP := 10.0
+## Where the name's column ends and the words begin, from a card's left edge.
+const NAME_WIDE := 400.0
 const BARGAIN := Color(1.0, 0.45, 0.35)
 ## Size of the line that says which joined gift a card leads to.
 const WAY_SIZE := 15
@@ -49,7 +53,7 @@ func set_offers(blessings: Array[int], second := false, bargain := -1, lucky := 
 		card.queue_free()
 	_cards.clear()
 	for i: int in blessings.size():
-		_cards.append(_add_card(blessings[i], Vector2(80 + i * (CARD.x + GAP), 176), i == bargain, i == lucky))
+		_cards.append(_add_card(blessings[i], Vector2(80, 168 + i * (CARD.y + GAP)), i == bargain, i == lucky))
 
 
 func open() -> void:
@@ -68,8 +72,8 @@ func _draw() -> void:
 	if inventory.blessings.taken.is_empty():
 		return
 	# What he already carries, so a choice can build on it.
-	TitleCard.draw_text(self, "You carry", Vector2(80, 520), 18, GOLD, 4)
-	var at := Vector2(80, 548)
+	TitleCard.draw_text(self, "You carry", Vector2(80, 496), 18, GOLD, 4)
+	var at := Vector2(80, 524)
 	for blessing: int in Blessings.ALL.size():
 		var held := inventory.blessings.held(blessing)
 		if held == 0:
@@ -96,16 +100,34 @@ func _add_card(blessing: int, at: Vector2, bargain := false, lucky := false) -> 
 	add_child(card)
 	if lucky:
 		Flourish.glint(card, Color(GOLD, 0.7), 110.0)
-	var text := RichTextLabel.new()
-	text.bbcode_enabled = true
-	text.scroll_active = false
-	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	text.position = Vector2(24, 26)
-	text.size = CARD - Vector2(48, 52)
-	text.add_theme_font_size_override("normal_font_size", 21)
-	text.text = describe(inventory.blessings, blessing, bargain, lucky, Blessings.is_joined(blessing) and not inventory.found.has(blessing))
-	card.add_child(text)
+	var words := row_words(describe(inventory.blessings, blessing, bargain, lucky, Blessings.is_joined(blessing) and not inventory.found.has(blessing)))
+	for side: int in 2:
+		var text := RichTextLabel.new()
+		text.bbcode_enabled = true
+		text.scroll_active = false
+		text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		text.position = Vector2(22.0 if side == 0 else NAME_WIDE + 22.0, 13.0)
+		text.size = Vector2((NAME_WIDE if side == 0 else CARD.x - NAME_WIDE - 22.0) - 22.0, CARD.y - 18.0)
+		text.add_theme_font_size_override("normal_font_size", 18)
+		text.text = words[side]
+		card.add_child(text)
 	return card
+
+
+## A card's words for a wide row, from `describe`: the name and what kind of gift it is, then what it gives,
+## how it stands with what he carries and what it leads to. Smaller type, for a row is lower than a box was.
+static func row_words(described: String) -> Array[String]:
+	var parts: Array[PackedStringArray] = [[], [], []]
+	var part := 0
+	for line: String in described.split("\n"):
+		if line == "" and part < 2:
+			part += 1
+		elif line != "":
+			parts[part].append(line)
+	var small := func(text: String) -> String:
+		return text.replace("[font_size=30]", "[font_size=24]").replace("[font_size=18]", "[font_size=14]").replace("[font_size=%d]" % WAY_SIZE, "[font_size=14]")
+	var foot := "[font_size=14]%s[/font_size]" % "   ".join(parts[2]).replace("[font_size=18]", "").replace("[font_size=%d]" % WAY_SIZE, "").replace("[/font_size]", "")
+	return [small.call("\n".join(parts[0])), "%s\n%s" % ["\n".join(parts[1]), foot]]
 
 
 ## What a card says: the gift, how it stands with what he carries, and what it leads to.
