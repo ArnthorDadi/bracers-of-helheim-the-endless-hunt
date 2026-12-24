@@ -69,6 +69,7 @@ func _draw() -> void:
 
 ## The whole hunt as a row of marks under the doors: what is behind him, where he goes now, and who waits further on.
 func _draw_track() -> void:
+	_draw_met_legend()
 	var marks := track(_depth, inventory.records["wins"] >= 1)
 	var step := (size.x - 160.0) / marks.size()
 	for i: int in marks.size():
@@ -84,9 +85,39 @@ func _draw_track() -> void:
 			draw_polyline(diamond + PackedVector2Array([diamond[0]]), color, 2.0)
 		else:
 			draw_colored_polygon(diamond, color)
+		# Who he met on the way to that stage, as small marks over it: the hunt's own story.
+		var met := met_colors(int(inventory.road.get(i + 1, 0)))
+		for m: int in met.size():
+			draw_circle(at + Vector2((m - (met.size() - 1) / 2.0) * 11.0, -16.0), 4.0, met[m])
 		var words: String = mark[0]
 		var wide := ThemeDB.fallback_font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 		TitleCard.draw_text(self, words, at + Vector2(-wide / 2.0, 26.0), 14, color, 3)
+
+
+## The colours of those met on one road, the smith first.
+static func met_colors(met: int) -> Array[Color]:
+	var colors: Array[Color] = []
+	if met & MapOffer.MET_SMITH:
+		colors.append(MapOffer.SMITH_COLOR)
+	if met & MapOffer.MET_SHRINE:
+		colors.append(MapOffer.SHRINE_COLOR)
+	return colors
+
+
+## Says what the marks over the track stand for, right of the boss's hint; only once there is a mark to explain.
+func _draw_met_legend() -> void:
+	var met := 0
+	for seen: int in inventory.road.values():
+		met |= seen
+	var at := size.x - 80.0
+	for who: Array in [[MapOffer.MET_SHRINE, "Hel's shrine", MapOffer.SHRINE_COLOR], [MapOffer.MET_SMITH, "Brokk", MapOffer.SMITH_COLOR]]:
+		if met & int(who[0]) == 0:
+			continue
+		var words: String = who[1]
+		at -= ThemeDB.fallback_font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		TitleCard.draw_text(self, words, Vector2(at, 688.0), 14, Color(0.7, 0.74, 0.8), 3)
+		draw_circle(Vector2(at - 9.0, 683.0), 4.0, who[2])
+		at -= 30.0
 
 
 const TRACK_DONE := 0

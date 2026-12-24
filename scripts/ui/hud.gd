@@ -59,9 +59,9 @@ func show_tip(title: String, text: String) -> void:
 
 
 ## The words stay off whatever they are about: low when it is above the player, else high.
-func show_ending(below: bool, hint: bool, gifts: Array[int] = []) -> void:
+func show_ending(below: bool, hint: bool, gifts: Array[int] = [], road: Dictionary[int, int] = {}) -> void:
 	_ending = true
-	_fall.show_win(player.inventory, below, hint, gifts)
+	_fall.show_win(player.inventory, below, hint, gifts, road)
 
 
 func close_ending() -> void:

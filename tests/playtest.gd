@@ -103,6 +103,7 @@ func _run() -> void:
 		await _check_smith()
 		await _check_road_sounds()
 		await _check_shrine()
+		await _check_road_marks()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -918,6 +919,35 @@ func _check_quiet_road() -> void:
 	_main.luck_odds = Blessings.LUCK_ODDS
 	_expect("a quiet road closes his wounds by 15%% and a road with a danger by nothing: %.2f and %.2f" % [road_got[0], road_got[1]],
 		absf(road_got[0] - 0.15) < 0.03 and absf(road_got[1]) < 0.03)
+	await _close()
+
+
+## The hunt remembers on which roads he met the smith and the shrine, for the marks on its track.
+func _check_road_marks() -> void:
+	await _open()
+	_main.start_map(2, 7)
+	await process_frame
+	_main.smith_odds = 1.0
+	_main.shrine_odds = 1.0
+	for trail_stage: int in [3, 4]:
+		_main._choose_next(trail_stage)
+		await process_frame
+		var trail_door := 0
+		for trail_at: int in _main._offers.size():
+			var trail_offer: MapOffer = _main._offers[trail_at]
+			if (trail_offer.smith and trail_stage == 3) or (trail_offer.shrine and trail_stage == 4):
+				trail_door = trail_at
+		_main._views[Station.Kind.MAPS]._cards[trail_door].pressed.emit()
+		await process_frame
+		while _main.blessing_view.visible:
+			_main.blessing_view._cards[0].pressed.emit()
+			await process_frame
+			await process_frame
+	var trail_road: Dictionary[int, int] = _main.player.inventory.road
+	_expect("the hunt remembers the smith on the way to stage 3 and the shrine on the way to stage 4: %s" % [trail_road],
+		trail_road == ({3: MapOffer.MET_SMITH, 4: MapOffer.MET_SHRINE} as Dictionary[int, int]))
+	_main.smith_odds = MapOffer.SMITH_ODDS
+	_main.shrine_odds = MapOffer.SHRINE_ODDS
 	await _close()
 
 
