@@ -52,9 +52,9 @@ func setup(p_level: Level, at: Vector2) -> void:
 
 ## Health on the first map. It grows with depth and with the danger of the map.
 func _set_strength(first_health: float, first_damage: float) -> void:
-	max_health = first_health * pow(1.32, level.depth - 1) * level.offer.times(MapOffer.Danger.WRATH, MapOffer.WRATH)
+	max_health = first_health * pow(1.32, level.depth - 1) * Run.late_health(level.depth) * level.offer.times(MapOffer.Danger.WRATH, MapOffer.WRATH)
 	health = max_health
-	damage = first_damage * pow(1.12, level.depth - 1)
+	damage = first_damage * pow(1.12, level.depth - 1) * Run.late_damage(level.depth)
 
 
 ## Makes him the end of a hunt. Call once, after setup.
