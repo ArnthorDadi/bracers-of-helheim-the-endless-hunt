@@ -82,6 +82,11 @@ var last_hit_by := ""
 var harm: Dictionary[String, float] = {}
 ## Not used yet on this map.
 var has_last_stand := true
+## The lowest his health stood on this map, as a share of the whole. Main sets it back on each map.
+var lowest := 1.0
+## Clearing a map after standing at or under this share of his health is a deed of its own.
+const THREAD := 0.15
+const THREAD_COLOR := Color(1.0, 0.86, 0.5)
 
 var _facing := Vector2.RIGHT
 var _face_aim_left := 0.0
@@ -308,6 +313,13 @@ func bump() -> void:
 	_body.bump()
 
 
+## What is said when a map is cleared after a close call, "" when it was not close.
+static func thread_words(low: float) -> String:
+	if low > THREAD:
+		return ""
+	return "By a thread: you stood at %d%% health and won.    + 1 soul" % maxi(1, ceili(low * 100.0)) if low > 0.0 else "By a thread: your last stand held, and you won.    + 1 soul"
+
+
 func heal(amount: float) -> void:
 	if not is_dead():
 		if level.oaths.has(Oaths.BLOOD):
@@ -341,6 +353,7 @@ func take_damage(amount: float, heavy := false, attacker := "") -> void:
 	last_hit_by = attacker
 	amount = minf(amount * damage_taken() * level.offer.harm(), max_health() * HARDEST_BLOW)
 	health = maxf(0.0, health - amount)
+	lowest = minf(lowest, health / max_health())
 	if is_dead() and has_last_stand:
 		_make_last_stand()
 	var share := amount / max_health()
