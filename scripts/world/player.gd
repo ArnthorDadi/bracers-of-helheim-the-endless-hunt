@@ -35,6 +35,9 @@ const PICKUP_RANGE := 120.0
 ## Share of a hit that always gets through his armor.
 const LEAST_DAMAGE := 0.4
 const BASE_HEALTH := 100.0
+## No single blow takes more of his health than this share. Deep down, numbers outgrow him, and one hit from full
+## to dead teaches nothing.
+const HARDEST_BLOW := 0.5
 const HIT_GRACE := 0.25
 ## Over the horns.
 const BAR_HEIGHT := 108.0
@@ -330,7 +333,7 @@ func take_damage(amount: float, heavy := false, attacker := "") -> void:
 		return
 	_grace_left = HIT_GRACE
 	last_hit_by = attacker
-	amount *= damage_taken()
+	amount = minf(amount * damage_taken(), max_health() * HARDEST_BLOW)
 	health = maxf(0.0, health - amount)
 	if is_dead() and has_last_stand:
 		_make_last_stand()

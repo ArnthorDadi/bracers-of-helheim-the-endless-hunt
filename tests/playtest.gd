@@ -85,6 +85,7 @@ func _run() -> void:
 		await _check_cursed_door()
 		await _check_gifts_listed()
 		await _check_door_pay()
+		await _check_hardest_blow()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -182,13 +183,27 @@ func _climb(map_seed: int) -> void:
 	var way_on: MapTableView = _main._views[Station.Kind.MAPS]
 	for stage: int in range(1, Run.LENGTH + 1):
 		var wins_before: int = _main.player.inventory.records["wins"]
+		# How the stage hurt him: [hits, shares of his health lost, the largest, his lowest health, who hit hardest].
+		var wounds: Array = [0, 0.0, 0.0, 1.0, ""]
+		var hunted := _main.player
+		var count_wound := func(share: float) -> void:
+			wounds[0] += 1
+			wounds[1] += share
+			if share > wounds[2]:
+				wounds[2] = share
+				wounds[4] = hunted.last_hit_by
+			wounds[3] = minf(wounds[3], hunted.health / hunted.max_health())
+		hunted.hurt.connect(count_wound)
 		var time := await _play_map(false)
+		hunted.hurt.disconnect(count_wound)
 		var bag := _main.player.inventory
 		var won: bool = bag.records["wins"] > wins_before
 		var cleared := won or _main._next_stage > stage
 		print("stage %d: %s after %.0fs, %d health, prize %s, power %d, %d runes, %d sockets, %d gold" % [stage,
 			"cleared" if cleared else ("died" if _main.player.is_dead() else "ran out of time"), time, roundi(_main.player.health),
 			MapOffer.REWARDS[_main.level.offer.reward], _power(), bag.owned_runes().size(), bag.bracer.socket_count, bag.gold])
+		print("wounds %d: %d hits took %.0f%% of his health, lowest %.0f%%, hardest %.0f%% from %s, last from %s, boss %s" % [stage, wounds[0], wounds[1] * 100.0,
+			wounds[3] * 100.0, wounds[2] * 100.0, wounds[4], hunted.last_hit_by, _main.level.boss.spoken_name() if _main.level.boss != null else "down"])
 		if won or not cleared:
 			break
 		# Through the first door, whatever it holds.
@@ -776,6 +791,23 @@ func _check_bolt() -> void:
 	await _close()
 
 
+## However hard a blow, it leaves a hale man standing, and the next can still kill him.
+func _check_hardest_blow() -> void:
+	await _open()
+	_main.start_map(2, 11)
+	var struck := _main.player
+	struck.has_last_stand = false
+	struck.health = struck.max_health()
+	struck._grace_left = 0.0
+	struck.take_damage(100000.0, true, "a test")
+	_expect("one blow takes at most half his health: %d of %d left" % [roundi(struck.health), roundi(struck.max_health())], is_equal_approx(struck.health, struck.max_health() * (1.0 - Player.HARDEST_BLOW)))
+	struck._grace_left = 0.0
+	struck.take_damage(1.0, false, "a test")
+	_expect("a small blow is not changed", is_equal_approx(struck.health, struck.max_health() * 0.5 - struck.damage_taken()))
+	struck.health = struck.max_health()
+	await _close()
+
+
 ## A door that pays in souls and renown gives them when its boss is down.
 func _check_door_pay() -> void:
 	await _open()
@@ -936,6 +968,7 @@ func _check_endings() -> void:
 	_main.start_map(2, 4)
 	_main.player.has_last_stand = false
 	_main.player._grace_left = 0.0
+	_main.player.health = 1.0
 	_main.player.take_damage(1e9, true, "a test")
 	await process_frame
 	var kept_rows := _main.hud._fall._rows.map(func(row: Array) -> String: return "%s %d" % [row[0], row[1]])
@@ -1329,6 +1362,7 @@ func _check_fall() -> void:
 	var elite: Draugr = level.awake.back()
 	elite.make_elite(2)
 	elite.damage = 1e9
+	_main.player.health = 1.0
 	for i: int in 200:
 		await process_frame
 		if player.is_dead():
@@ -2742,6 +2776,8 @@ class InFrame extends Node2D:
 ## Past his last stand, so it really kills him.
 func _kill(player: Player) -> void:
 	player.has_last_stand = false
+	# Wounded first: no single blow fells a hale man.
+	player.health = 1.0
 	player.take_damage(1e9)
 
 
@@ -2753,6 +2789,7 @@ func _check_last_stand() -> void:
 	_main.start_map(1, 11)
 	await process_frame
 	var draugr := level.spawn(Level.DRAUGR, player.ground + Vector2(60, 0))
+	player.health = player.max_health() * 0.4
 	player.take_damage(1e9)
 	_expect("a killing blow leaves him at 1 health", player.health == 1.0 and not player.has_last_stand)
 	player.take_damage(1e9)
