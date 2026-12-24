@@ -907,6 +907,9 @@ func _test_stash() -> void:
 	glinting.free()
 	_check("a sworn oath's card in the stats says what it does and what it pays", [StatsView.oath_card(Oaths.BLOOD).contains("All healing is halved"), StatsView.oath_card(Oaths.BLOOD).contains("+3 renown if the hunt is won.")], [true, true])
 	_check("a boss's fight names the sworn oaths in their own order, and says nothing when none stand", [Hud.sworn_line([] as Array[int]), Hud.sworn_line([Oaths.BLOOD, 1] as Array[int])], ["", "Sworn: Haste, Blood"])
+	_check("a gift given twice says its doubled sum", [Blessings.twice_text(0), Blessings.twice_text(3), Blessings.twice_text(5), Blessings.twice_text(8), Blessings.twice_text(13), Blessings.twice_text(4)],
+		["+50% damage", "+2.4 health a second", "+2 dodges", "Adds 40% of damage as lightning. Lightning shocks.", "Thrown things pass through 2 more enemies", "20% less damage taken"])
+	_check("and its card shows the sum in place of the single gift only when it is given twice", [BlessingView.describe(Blessings.new(), 0, true).contains("]+50% damage["), BlessingView.describe(Blessings.new(), 0, true).contains("+25% damage"), BlessingView.describe(Blessings.new(), 0, false, true).contains("]+50% damage["), BlessingView.describe(Blessings.new(), 0).contains("+25% damage"), BlessingView.describe(Blessings.new(), 8, true).contains("[/color]. Lightning shocks.")], [true, false, true, true, true])
 	var quiet_road := MapOffer.new()
 	var hard_road := MapOffer.new()
 	hard_road.dangers = [MapOffer.Danger.TOUGH] as Array[MapOffer.Danger]
