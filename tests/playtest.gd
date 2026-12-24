@@ -3028,9 +3028,14 @@ func _check_armor_screen() -> void:
 	await _drag(worn[Armor.Slot.BOOTS], tiles[1])
 	_expect("boots don't swap with a helmet", bag.armor[Armor.Slot.BOOTS] == boots)
 	await _drag(worn[Armor.Slot.BOOTS], tiles[9])
-	_expect("armor comes off into the bag", bag.armor[Armor.Slot.BOOTS] == null and bag.slots[9] == boots and _main.player.max_dodges() == Player.DODGES and _main.player.dodges <= Player.DODGES)
+	var stayed := bag.armor[Armor.Slot.BOOTS] == boots and bag.slots[9] == null
 	await _click(worn[Armor.Slot.HELMET])
-	_expect("a click takes it off", bag.armor[Armor.Slot.HELMET] == null and bag.slots.has(other))
+	_expect("armor is not taken off, by a drag or a click, for there is no bag: %s" % screen._note.text, stayed and bag.armor[Armor.Slot.HELMET] == other and screen._note.text == BracerScreen.NO_BAG_ARMOR)
+	# What follows still plays with loose armor.
+	bag.take_off(Armor.Slot.BOOTS, 9)
+	_expect("without boots the dodge they gave is gone", bag.slots[9] == boots and _main.player.max_dodges() == Player.DODGES and _main.player.dodges <= Player.DODGES)
+	bag.take_off(Armor.Slot.HELMET)
+	await process_frame
 	await _click(tiles[1])
 	bag.add_orbs(Orb.Kind.EMBER, 2)
 	bag.add_orbs(Orb.Kind.THREAD, 1)
@@ -3554,7 +3559,10 @@ func _check_screen() -> void:
 	await _drag(tiles[20], screen._worn_tile)
 	_expect("a rune does not go in the bracer slot", bag.slots[20] is Rune)
 	await _click(screen._socket_tiles[1])
-	_expect("click empties a socket", bag.bracer.sockets[1] == null)
+	_expect("a click takes no rune out, for there is no bag, and says what can be done: %s" % screen._note.text, bag.bracer.sockets[1] != null and screen._note.text == BracerScreen.NO_BAG_RUNE)
+	# What follows still plays with a loose rune and an empty socket.
+	bag.unsocket_rune(1)
+	await process_frame
 	await _drag(tiles[3], screen._worn_tile)
 	_expect("a dragged bracer is worn", bag.bracer.rarity == Bracer.Rarity.MYTHIC and bag.slots[3] is Bracer)
 	_expect("no rune lost or copied", bag.owned_runes().size() == 4)
@@ -4744,7 +4752,7 @@ func _check_break_down_click() -> void:
 	await _click(screen._bag_tiles[1], MOUSE_BUTTON_RIGHT, true)
 	_expect("and the next one at the first click", not bag.slots[1] is Gear)
 	await _click(screen._worn_tile, MOUSE_BUTTON_RIGHT, true)
-	_expect("worn gear says why it stays: %s" % screen._note.text, bag.bracer != null and screen._note.text.contains("Take it off"))
+	_expect("worn gear says why it stays: %s" % screen._note.text, bag.bracer != null and screen._note.text.contains("only replaced"))
 	var bare := InputEventMouseButton.new()
 	_expect("Shift is read from the click", not ItemTile.shift_down(bare))
 	bare.shift_pressed = true
@@ -5519,6 +5527,19 @@ func _check_orb_counters() -> void:
 	screen.notification(Control.NOTIFICATION_DRAG_END)
 	var after := screen._bag_tiles.filter(func(tile: ItemTile) -> bool: return tile.visible).size()
 	bag.slots[bag.slots.find(null)] = RuneLibrary.find(&"reach")
+	bag.changed.emit()
+	await process_frame
+	var reach := bag.slots[bag.slots.find_custom(func(item: RefCounted) -> bool: return item is Rune)] as Rune
+	var free := bag.bracer.first_empty()
+	bag.socket_rune(bag.slots.find(reach), free)
+	await process_frame
+	var cast_at := bag.bracer.sockets.find(bag.bracer.main_rune())
+	await _click(screen._socket_tiles[cast_at], MOUSE_BUTTON_RIGHT, true)
+	var cast_stays := bag.bracer.main_rune() != null and screen._note.text.contains("only replaced")
+	await _click(screen._socket_tiles[free], MOUSE_BUTTON_RIGHT, true)
+	_expect("a support is destroyed from its socket, and the skill he casts is not: %s" % screen._note.text,
+		cast_stays and bag.bracer.sockets[free] == null and bag.find_rune(&"reach") == null and screen._note.text.contains("destroyed"))
+	bag.slots[bag.slots.find(null)] = reach
 	bag.changed.emit()
 	await process_frame
 	_expect("orbs stand as counters with no bag around them, empty slots show only while he drags, and a loose rune brings the bag's name and buttons back: %d seen" % seen,

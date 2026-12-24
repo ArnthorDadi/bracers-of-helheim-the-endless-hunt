@@ -605,6 +605,17 @@ func socket_rune(slot: int, socket: int) -> bool:
 	return true
 
 
+## Destroys the support rune in a socket: there is no bag to take it out into. False for an empty
+## socket and for a skill rune, which only another skill rune replaces.
+func destroy_support(socket: int) -> bool:
+	var rune := bracer.sockets[socket] if socket < bracer.socket_count else null
+	if rune == null or rune.is_skill():
+		return false
+	bracer.sockets[socket] = null
+	changed.emit()
+	return true
+
+
 ## Takes a rune out, into this slot or else the first empty one. False when there is no room.
 func unsocket_rune(socket: int, slot: int = -1) -> bool:
 	if slot < 0 or slots[slot] != null:
