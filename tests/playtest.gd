@@ -1075,6 +1075,7 @@ func _check_thread() -> void:
 			said = thread_message[0]
 	_expect("cleared after that, even healed, it pays one soul more and says so: %s" % said, thread_bag.souls - souls_then == plain_souls + 1 and said.contains("+ 1 soul"))
 	_expect("and the hunt remembers the stage for its end: %s" % FallView.met_text(thread_bag.road), FallView.met_text(thread_bag.road).contains("Won by a thread once"))
+	await _close()
 
 
 ## One chest on each map is a hoard, opened with a ceremony that stops the fight and shows what it held.
@@ -1176,6 +1177,7 @@ func _check_rot_and_trail() -> void:
 	await process_frame
 	rot_player.inventory.blessings.taken.clear()
 	rot_player.inventory.bless()
+	await _close()
 
 
 func _check_own_cairn() -> void:
@@ -1462,6 +1464,8 @@ func _check_smith() -> void:
 func _check_norns() -> void:
 	await _open()
 	var norn_bag: Inventory = _main.player.inventory
+	# His gift dice are thrown anew each game: now and then the last card at Hel's stage was one she cannot double, and no bargain came.
+	norn_bag.rng.seed = 7
 	_main.start_map(5, 7)
 	await process_frame
 	_main.luck_odds = 0.0
@@ -4478,8 +4482,6 @@ func _check_levels() -> void:
 		and (player.inventory.stat(&"damage", 100.0) > damage_before or player.max_health() > health_before or player.inventory.stat(Growth.RISES[chosen][2], 1.0) != 1.0))
 	_expect("light bursts from him and the bar lights up", _main.hud.is_level_lit()
 		and _main.level.actors.get_children().filter(func(node: Node) -> bool: return node is Burst and (node as Burst).position.distance_to(Iso.to_screen(player.ground)) < 40.0).size() == 2)
-	# The kill that filled the bar froze time, and under a fixed frame rate that freeze runs long.
-	level.hit_stop.cancel()
 	for frame: int in 60:
 		await process_frame
 	_expect("and both are gone in a second", not _main.hud.is_level_lit() and not _main.level.actors.get_children().any(func(node: Node) -> bool: return node is Burst))
@@ -4498,3 +4500,4 @@ func _check_levels() -> void:
 	player.inventory.new_run()
 	_expect("a new hunt starts at level 1 with nothing", player.inventory.growth.level() == 1 and player.inventory.growth.taken.is_empty() and player.inventory.stat(&"damage", 100.0) <= damage_before)
 	level.levels = false
+	await _close()
