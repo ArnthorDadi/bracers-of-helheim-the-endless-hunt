@@ -811,6 +811,15 @@ func _check_who_waits() -> void:
 	var named: Array = end_table._cards.map(func(card: Button) -> String: return (card.get_node("BossTag") as Label).text.strip_edges())
 	_expect("the cards of the last doors name three different bosses: %s" % [named], named.size() == 3 and named[0] != named[1] and named[1] != named[2] and named[0] != named[2])
 	end_table.close()
+	_main.player.inventory.trophies[Level.END_TITLES.find(named[0])] = 2
+	_main.open_station(Station.Kind.MAPS)
+	await process_frame
+	var worth: Array = end_table._cards.map(func(card: Button) -> String: return (card.get_node("TrophyTag") as Label).text.strip_edges())
+	_expect("each last door says what its boss is worth: %s" % [worth], worth == ["Slain 2 times", "Never slain: +3 renown", "Never slain: +3 renown"])
+	_main.player.inventory.trophies.fill(0)
+	end_table.close()
+	_main.start_map(Run.LENGTH, 11)
+	_expect("the map knows which boss it holds", _main.level.boss_kind >= 0 and Level.END_TITLES[_main.level.boss_kind] == _main.level.boss.title)
 	await _close()
 
 

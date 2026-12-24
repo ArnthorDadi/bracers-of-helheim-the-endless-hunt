@@ -71,6 +71,14 @@ func _add_card(offer: MapOffer, at: Vector2, on_the_way := false, waits := "") -
 		foe.name = "BossTag"
 		foe.position = picture.position + Vector2(6, 6)
 		card.add_child(foe)
+		var fallen := Level.END_TITLES.find(waits)
+		if fallen >= 0:
+			# A trophy to take, or one he has.
+			var times := inventory.trophies[fallen]
+			var trophy := _tag(" %s " % trophy_words(times), GOLD if times == 0 else QUIET)
+			trophy.name = "TrophyTag"
+			trophy.position = picture.position + Vector2(6, 30)
+			card.add_child(trophy)
 	if inventory.deeds.wants(offer):
 		# On the picture, where no card's words can reach it.
 		var tag := _tag(" Counts for a deed ", GOLD)
@@ -78,6 +86,13 @@ func _add_card(offer: MapOffer, at: Vector2, on_the_way := false, waits := "") -
 		tag.position = picture.position + Vector2(6, PICTURE - 28)
 		card.add_child(tag)
 	return card
+
+
+## What an end boss is worth to him now.
+static func trophy_words(times: int) -> String:
+	if times == 0:
+		return "Never slain: +%d renown" % Inventory.TROPHY_RENOWN
+	return "Slain once" if times == 1 else "Slain %d times" % times
 
 
 ## A few words on a dark strip, to lie on a card's picture.
