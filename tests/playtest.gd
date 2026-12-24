@@ -4525,6 +4525,15 @@ func _check_levels() -> void:
 	kill.call()
 	await process_frame
 	_expect("without the ceremony a rise is handed over and nothing stops", growth.taken.size() == rises_before + 1 and growth.waiting == 0 and not view.visible and not paused)
+	growth.taken.append(1)
+	player.inventory.changed.emit()
+	_main.toggle_stats()
+	await process_frame
+	var rise_card: String = _main.stats_view._rows[0].card
+	_expect("the stats say what of his health the levels gave: %s" % rise_card.get_slice("\n", rise_card.get_slice_count("\n") - 1),
+		rise_card.contains("Levels gained") and rise_card.contains("+%d max health" % (6 * growth.held(1))))
+	_main.toggle_stats()
+	await process_frame
 	_main.hud._fall.show(level, "a draugr")
 	var fall_levels: Array = _main.hud._fall._rows.filter(func(row: Array) -> bool: return row[0] == "Level reached")
 	player.inventory.new_run()

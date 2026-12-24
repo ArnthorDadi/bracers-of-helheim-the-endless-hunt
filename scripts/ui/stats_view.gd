@@ -305,6 +305,10 @@ func _origin(stat: StringName, base: String, note: String) -> String:
 	for mod: StatMod in inventory.blessings.mods():
 		if mod.stat == stat:
 			lines.append("%s: %s" % [BuildText.colored("Gifts of the gods", GOLD.to_html(false)), mod.describe()])
+	# What he chose at each level, or the lines above would not add up to the number.
+	for mod: StatMod in inventory.growth.mods():
+		if mod.stat == stat:
+			lines.append("%s: %s" % [BuildText.colored("Levels gained", GOLD.to_html(false)), mod.describe()])
 	if lines.size() == 1:
 		lines.append(BuildText.quiet("Nothing you wear changes it."))
 	if note != "":
