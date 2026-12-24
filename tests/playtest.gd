@@ -3220,19 +3220,13 @@ func _check_filter() -> void:
 			await process_frame
 		return one if is_instance_valid(one) and not one.is_queued_for_deletion() else null
 	var screen := _main.bracer_screen
-	# The filter shows only with gear or a rune loose in the bag: a bracer lies there while he sets it.
-	var loose := bag.slots.find(null)
-	bag.slots[loose] = BracerForge.roll(Gear.Rarity.MAGIC, 1, rng)
-	bag.changed.emit()
-	_main.toggle_bracer()
-	await _click(screen._filter)
-	_expect("the filter is a click away", Settings.pickup == Gear.Rarity.MAGIC and screen._filter.text.contains("magic") and screen._junk.visible)
-	_main.toggle_bracer()
-	bag.slots[loose] = null
-	bag.changed.emit()
-	var left: Drop = await drop.call(Loot.of_bracer(BracerForge.roll(Gear.Rarity.NORMAL, 1, rng)))
-	_expect("junk stays on the ground", left != null and _spare().is_empty())
-	# No bag: gear past the filter goes on when it betters what he wears, and else stays where it lies.
+	# No bag and no filter: gear goes on when it betters what he wears, and else stays where it lies.
+	var worse := Bracer.new()
+	worse.socket_count = 1
+	var left: Drop = await drop.call(Loot.of_bracer(worse))
+	_expect("gear that is no better stays on the ground, whatever its rarity", left != null and bag.bracer != worse and _spare().is_empty())
+	if left != null:
+		left.queue_free()
 	var found := Loot.of_bracer(BracerForge.roll(Gear.Rarity.MAGIC, 1, rng))
 	var better := bag.why_left(found) == ""
 	var lying: Drop = await drop.call(found)
@@ -3246,10 +3240,6 @@ func _check_filter() -> void:
 	_expect("a rune comes along when it has a socket, and never into a bag", (rune_lying == null) == room and (bag.find_rune(&"leap") != null) == room and not bag.slots.has(loose_skill.rune))
 	if rune_lying != null:
 		rune_lying.queue_free()
-	Settings.break_junk = true
-	for i: int in 50:
-		await process_frame
-	_expect("or it breaks down at once", not is_instance_valid(left) and _spare().is_empty() and _orbs(Orb.Kind.THREAD) == 1)
 	var changes := [0]
 	bag.changed.connect(func() -> void: changes[0] += 1)
 	_expect("gold comes along and is counted", await drop.call(Loot.of_gold(12)) == null and bag.gold == 12)
@@ -3267,13 +3257,10 @@ func _check_filter() -> void:
 	_expect("F locks gear", (bag.slots[gear] as Gear).locked and not screen._bag_tiles[gear].is_new)
 	await _click(screen._bag_tiles[gear], MOUSE_BUTTON_RIGHT, true)
 	_expect("so it can't be broken down", bag.slots[gear] is Gear and screen._note.text.contains("locked"))
-	var sort: Button = screen.find_children("*", "Button", true, false).filter(func(one: Button) -> bool: return one.text == "Sort")[0]
-	await _click(sort)
-	_expect("Sort puts orbs first", bag.slots[0] is Orb and bag.slots[1] is Rune and bag.slots[2] is Gear and bag.slots[3] is Gear)
+	_expect("the Gear screen has no Sort and no pickup filter", screen.find_children("*", "Button", true, false).all(func(one: Button) -> bool:
+		return one.text != "Sort" and not one.text.begins_with("Pick up gear") and not one.text.begins_with("The rest")))
 	_main.toggle_bracer()
 	_expect("closing the bag forgets what was new", bag.fresh.is_empty())
-	Settings.pickup = Gear.Rarity.NORMAL
-	Settings.break_junk = false
 	await _close()
 
 
@@ -5528,7 +5515,7 @@ func _check_orb_counters() -> void:
 	for frame: int in 20:
 		await process_frame
 	var seen := screen._bag_tiles.filter(func(tile: ItemTile) -> bool: return tile.visible).size()
-	var plain: bool = screen._bag_label.text == "Orbs" and not screen._sort.visible and not screen._filter.visible and not screen._junk.visible
+	var plain: bool = screen._bag_label.text == "Orbs"
 	screen.notification(Control.NOTIFICATION_DRAG_BEGIN)
 	var dragging := screen._bag_tiles.all(func(tile: ItemTile) -> bool: return tile.visible)
 	screen.notification(Control.NOTIFICATION_DRAG_END)
@@ -5549,8 +5536,8 @@ func _check_orb_counters() -> void:
 	bag.slots[bag.slots.find(null)] = reach
 	bag.changed.emit()
 	await process_frame
-	_expect("orbs stand as counters with no bag around them, empty slots show only while he drags, and a loose rune brings the bag's name and buttons back: %d seen" % seen,
-		seen == 2 and plain and dragging and after == 2 and screen._bag_label.text == "Bag" and screen._sort.visible and screen._filter.visible
+	_expect("orbs stand as counters with no bag around them, empty slots show only while he drags, and a loose rune brings the bag's name back: %d seen" % seen,
+		seen == 2 and plain and dragging and after == 2 and screen._bag_label.text == "Bag"
 		and screen._bag_tiles.filter(func(tile: ItemTile) -> bool: return tile.visible).size() == 3)
 	_main.toggle_bracer()
 	await _close()

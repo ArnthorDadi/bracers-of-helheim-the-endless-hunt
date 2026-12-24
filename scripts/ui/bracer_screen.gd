@@ -49,12 +49,9 @@ var _shining: Tween
 var _shown_bracer: Bracer
 var _shown_links: Array[Vector2i] = []
 var _gold := Label.new()
-var _filter := Button.new()
-var _sort := Button.new()
 var _bag_label := Label.new()
 ## While something is dragged every slot shows, so it can be put down.
 var _dragging := false
-var _junk := Button.new()
 
 
 func _ready() -> void:
@@ -150,17 +147,6 @@ func _build() -> void:
 	_add_label(hint, Vector2(BAG_AT.x, 688), 15)
 	_add_label(_gold, Vector2(BAG_AT.x + 380, 198), 18)
 	_gold.modulate = Loot.GOLD_COLOR
-	_sort.text = "Sort"
-	_add_button(_sort, Rect2(BAG_AT.x + 502, 196, 80, 28), func() -> void:
-		player.inventory.sort(player.inventory.slots)
-		Sound.play(&"socket"))
-	_add_button(_filter, Rect2(BAG_AT.x + 86, 684, 262, 28), func() -> void:
-		Settings.pickup = ((Settings.pickup + 1) % Gear.Rarity.MYTHIC) as Gear.Rarity
-		_change_filter())
-	_add_button(_junk, Rect2(BAG_AT.x + 354, 684, 228, 28), func() -> void:
-		Settings.break_junk = not Settings.break_junk
-		_change_filter())
-	_show_filter()
 
 	_power.position = Vector2(1020, 58)
 	_power.size = Vector2(200, 80)
@@ -190,18 +176,6 @@ func _add_button(button: Button, place: Rect2, action: Callable) -> void:
 	button.focus_mode = Control.FOCUS_NONE
 	button.pressed.connect(action)
 	add_child(button)
-
-
-func _change_filter() -> void:
-	Settings.save()
-	Sound.play(&"ui_move")
-	_show_filter()
-
-
-func _show_filter() -> void:
-	_filter.text = "Pick up gear: %s" % ["everything", "magic or better", "rare or better"][Settings.pickup]
-	_junk.text = "The rest: %s" % ("break it down" if Settings.break_junk else "leave it")
-	_junk.visible = _filter.visible and Settings.pickup > Gear.Rarity.NORMAL
 
 
 func _show_gold() -> void:
@@ -408,13 +382,10 @@ func _refresh() -> void:
 		_put(tile, inventory.armor[tile.index])
 	_show_gold()
 	var power := bracer.power()
-	# No bag to look into: his orbs stand as counters. Gear or a rune that did not go on (sparring, a
-	# chest he died over) still shows, with what sorts and filters it; empty slots only while he drags.
+	# No bag to look into: his orbs stand as counters. Gear or a rune left in the store by an older
+	# hunt still shows; empty slots only while he drags.
 	var loose := inventory.slots.any(func(item: RefCounted) -> bool: return item is Gear or item is Rune)
 	_bag_label.text = "Bag" if loose else "Orbs"
-	_sort.visible = loose
-	_filter.visible = loose
-	_junk.visible = loose and Settings.pickup > Gear.Rarity.NORMAL
 	for tile: ItemTile in _bag_tiles:
 		_put(tile, inventory.slots[tile.index])
 		tile.visible = tile.item != null or _dragging
