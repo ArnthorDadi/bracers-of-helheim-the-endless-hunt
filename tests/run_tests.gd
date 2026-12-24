@@ -880,6 +880,17 @@ func _test_stash() -> void:
 		stride_rng.seed = stride_try
 		stride_seen = stride_seen or stride_gifts.offer(stride_rng).has(11)
 	_check("the gift of speed is held twice at most, so no hunt is built from it", [int(Blessings.ALL[11][5]), stride_gifts.is_open(11), stride_seen], [2, false, false])
+	var anvil := Inventory.new()
+	var anvil_first := anvil.smith_work()
+	anvil.armor[Armor.Slot.HELMET] = ArmorForge.make(Armor.Slot.HELMET, Armor.Grade.B)
+	anvil.armor[Armor.Slot.BOOTS] = ArmorForge.make(Armor.Slot.BOOTS, Armor.Grade.D)
+	anvil.armor[Armor.Slot.CHEST] = ArmorForge.make(Armor.Slot.CHEST, Armor.Grade.S)
+	var anvil_second := anvil.smith_work()
+	for anvil_slot: int in 3:
+		anvil.armor[anvil_slot] = ArmorForge.make(anvil_slot as Armor.Slot, Armor.Grade.S)
+	_check("the smith gives a bare slot its first piece, betters the lowest piece by a grade, and leaves the best alone",
+		[anvil_first, anvil_second, anvil.smith_work(), anvil.worst_armor()],
+		[["", "Cracked Helm"] as Array[String], ["Worn Boots", "Sturdy Boots"] as Array[String], [] as Array[String], -1])
 	var quiet_road := MapOffer.new()
 	var hard_road := MapOffer.new()
 	hard_road.dangers = [MapOffer.Danger.TOUGH] as Array[MapOffer.Danger]

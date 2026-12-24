@@ -509,6 +509,31 @@ func equip(slot: int) -> bool:
 	return true
 
 
+## The slot of the lowest piece he wears, a bare slot before any piece. -1 when all three are the best there is.
+func worst_armor() -> int:
+	var worst := -1
+	var lowest := int(Armor.Grade.S)
+	for piece: int in armor.size():
+		var grade := -1 if armor[piece] == null else int(armor[piece].grade)
+		if grade < lowest:
+			lowest = grade
+			worst = piece
+	return worst
+
+
+## The smith's work: the lowest piece he wears is made a grade better, and a bare slot gets its first piece.
+## Returns what it was called and what it is called now, or nothing when there was nothing to better.
+func smith_work() -> Array[String]:
+	var worst := worst_armor()
+	if worst < 0:
+		return []
+	var old := armor[worst]
+	var grade := 0 if old == null else int(old.grade) + 1
+	armor[worst] = ArmorForge.make(worst as Armor.Slot, grade as Armor.Grade)
+	changed.emit()
+	return ["" if old == null else old.title, armor[worst].title]
+
+
 ## Puts on the armor in a slot of the bag. What he wore there takes its place.
 func wear_armor(slot: int) -> bool:
 	var next := slots[slot] as Armor
