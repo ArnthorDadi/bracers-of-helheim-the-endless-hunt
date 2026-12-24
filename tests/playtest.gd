@@ -5433,5 +5433,16 @@ func _check_paper_look() -> void:
 	_main.start_map(4, 11)
 	await process_frame
 	_expect("switched off, enemies of the next stage are as they were drawn before", _main.level.enemies.all(func(enemy: Draugr) -> bool: return not wrapped.call(enemy)))
+	# The hall: what stands in it is cut from the same paper.
+	Paper.on = true
+	_main.go_home(1)
+	await process_frame
+	var stood := 0
+	var edged := 0
+	for thing: Node in _main.level.actors.get_children():
+		if thing is Station or thing is Hearth or thing is TrophyPost:
+			stood += 1
+			edged += int(thing.get_children().filter(func(child: Node) -> bool: return child is Node2D and (child as Node2D).material == Paper.flat()).size() == 4)
+	_expect("in the hall the stations, the hearth and the trophy posts have a paper edge: %d of %d" % [edged, stood], stood >= 6 and edged == stood)
 	Paper.on = was
 	await _close()

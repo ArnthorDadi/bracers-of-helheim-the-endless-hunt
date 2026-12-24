@@ -61,6 +61,24 @@ static func flat() -> ShaderMaterial:
 	return _flat
 
 
+## The pale edge of a thing that draws itself: four copies behind it, one to each side, each painted by
+## `paint` (which takes what to draw on) in the flat colour. Nothing when the look is off. Whoever redraws
+## the thing redraws these.
+static func copies(thing: Node2D, paint: Callable) -> Array[Node2D]:
+	var made: Array[Node2D] = []
+	if not on:
+		return made
+	for way: Vector2 in AROUND:
+		var copy := Node2D.new()
+		copy.position = way * DRAWN_EDGE / maxf(absf(thing.scale.x), 0.01)
+		copy.show_behind_parent = true
+		copy.material = flat()
+		copy.draw.connect(paint.bind(copy))
+		thing.add_child(copy)
+		made.append(copy)
+	return made
+
+
 ## The page's grain over the world, carried by him so it is always under the camera.
 static func grain(carrier: Node2D) -> void:
 	if not on:
