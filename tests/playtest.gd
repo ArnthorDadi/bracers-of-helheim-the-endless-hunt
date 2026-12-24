@@ -190,7 +190,8 @@ func _play_map(still: bool) -> float:
 	var level := _main.level
 	var depth := level.depth
 	var time := 0.0
-	while level.depth == depth and not _main.player.is_dead() and time < MAP_SECONDS:
+	# Out of the portal he stands before three doors, on the same map still.
+	while level.depth == depth and _main._next_stage == 0 and not _main.player.is_dead() and time < MAP_SECONDS:
 		if level.portal != null:
 			_bodies = level.actors.get_children().filter(func(node: Node) -> bool: return node is Corpse).size()
 		if still:
@@ -802,8 +803,8 @@ func _check_packs() -> void:
 		_expect("small packs on map %d: %d of %d" % [depth, small.size(), packs.size()], small.size() == (Level.FIRST_PACKS if depth == 1 else 0))
 		_expect("without an elite", not small.any(func(pack: Array) -> bool: return pack.any(func(enemy: Draugr) -> bool: return enemy.elite_name != "")))
 	_expect("the start is safe, nearest enemy at %d" % nearest, nearest > Level.WAKE_RANGE + 150.0)
-	_expect("every map has a crowd: %d or more" % fewest, fewest > 120)
-	_expect("every map has ambushes: %d or more" % hidden, hidden >= 6)
+	_expect("every map has a crowd: %d or more" % fewest, fewest > 55)
+	_expect("every map has ambushes: %d or more" % hidden, hidden >= 3)
 	await _close()
 
 
@@ -2238,7 +2239,7 @@ func _check_offers() -> void:
 	var fits := func(prop: Prop) -> bool:
 		var cell := DungeonMap.to_cell(Iso.to_ground(prop.position))
 		return level.biome.props.has(prop.kind) and prop.get_parent() == level.actors and not level.map.in_arena(cell) and level.map.is_floor(cell)
-	_expect("%d things of the ice cave stand by its walls, none in the arena" % level.props.size(), level.props.size() > 25 and level.props.all(fits))
+	_expect("%d things of the ice cave stand by its walls, none in the arena" % level.props.size(), level.props.size() > 15 and level.props.all(fits))
 	var stood: Array = level.props.map(func(prop: Prop) -> Vector2: return prop.position)
 	_main.start_map(1, 11, cold)
 	await process_frame
@@ -2257,7 +2258,7 @@ func _check_offers() -> void:
 		if node is Wall and (node as Wall)._shine != null and not (node as Wall)._shine._points.is_empty():
 			vented += 1
 	_expect("fire shows through vents in %d of its walls, none of them behind a torch" % vented, vented > 3 and level.torches.all(func(torch: Torch) -> bool: return not torch.get_parent() is Wall or (torch.get_parent() as Wall)._shine == null))
-	_expect("an ember forge has fire in %d pieces of its floor, and its own things by the walls" % alight, level.biome.kind == Biome.Kind.FORGE and alight > 5 and level.props.size() > 25 and level.props.all(fits))
+	_expect("an ember forge has fire in %d pieces of its floor, and its own things by the walls" % alight, level.biome.kind == Biome.Kind.FORGE and alight > 5 and level.props.size() > 15 and level.props.all(fits))
 	_main.go_home(2)
 	await process_frame
 	var room := func(prop: Prop) -> bool:
@@ -2733,7 +2734,7 @@ func _check_hexer() -> void:
 	_main.start_map(7, 11)
 	await process_frame
 	var hexers := level.enemies.filter(func(enemy: Draugr) -> bool: return enemy is Hexer)
-	_expect("then some packs have them: %d" % hexers.size(), hexers.size() >= Level.HEXERS_EACH * 2
+	_expect("then some packs have them: %d" % hexers.size(), hexers.size() >= Level.HEXERS_EACH
 		and hexers.all(func(enemy: Draugr) -> bool: return not enemy.pack.any(func(other: Draugr) -> bool: return other is Wolf)))
 	for enemy: Draugr in level.enemies.duplicate():
 		level.enemies.erase(enemy)
@@ -2889,7 +2890,7 @@ func _check_shield_bearer() -> void:
 	_main.start_map(6, 11)
 	await process_frame
 	var bearers := level.enemies.filter(func(enemy: Draugr) -> bool: return enemy is ShieldBearer)
-	_expect("then some packs have them: %d" % bearers.size(), bearers.size() >= Level.SHIELDS_EACH * 2
+	_expect("then some packs have them: %d" % bearers.size(), bearers.size() >= Level.SHIELDS_EACH
 		and bearers.all(func(enemy: Draugr) -> bool: return not enemy.pack.any(func(other: Draugr) -> bool: return other is Wolf or other is Chanter)))
 	for enemy: Draugr in level.enemies.duplicate():
 		level.enemies.erase(enemy)

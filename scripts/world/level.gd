@@ -36,7 +36,7 @@ const MASS_KILL := 4
 const TALL_WALL := 74.0
 ## Cells between two torches, at least.
 const TORCH_GAP := 7.0
-const PACKS := 11
+const PACKS := 6
 ## Draugr in a pack and in an ambush on the first map. Each map adds GROWTH more, up to a limit.
 const PACK_SIZE := 11
 const PACK_SPREAD := 200.0
@@ -63,7 +63,7 @@ const HEXERS_EACH := 2
 const FIRST_PACKS := 3
 const FIRST_PACK_SHARE := 0.5
 ## Places where draugr climb out of the ground around the player.
-const AMBUSHES := 9
+const AMBUSHES := 4
 const AMBUSH_SIZE := 5
 ## Seconds a map must stay empty before it counts as swept.
 const SWEEP_WAIT := 0.6

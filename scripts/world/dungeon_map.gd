@@ -19,6 +19,8 @@ const RIM := 2
 const ARENA := 5.4
 const ARENA_WALL := 2.0
 const ROCKS := 18
+## How much of the grid a map spans, from its middle. A room of a hunt is a minute or two, not a whole map.
+const SPAN := 0.68
 ## Instead of a seed: the hall he calls home. Always the same.
 const HALL := -1
 const HALL_FLOOR := Rect2i(40, 40, 12, 11)
@@ -217,7 +219,7 @@ func _lay_path(rng: RandomNumberGenerator) -> PackedVector2Array:
 	var turn := (rng.randi() % 4) * PI / 2.0
 	var flip := Vector2(1.0, 1.0 if rng.randf() < 0.5 else -1.0)
 	for i: int in path.size():
-		path[i] = middle + ((path[i] - middle) * flip).rotated(turn)
+		path[i] = middle + ((path[i] - middle) * flip * SPAN).rotated(turn)
 	start = Vector2i(path[0].round()) * BLOCK
 	arena = Vector2i(path[-1].round()) * BLOCK
 	return path
