@@ -53,6 +53,11 @@ var last_trophy := -1
 var trophy_is_new := false
 ## Which end bosses he has slain behind a cursed door, 1 or 0 each: the harder trophy, once the plain ones are his.
 var cursed_trophies: Array[int] = [0, 0, 0]
+## His own cairn: the stage whose door it stands on in hunts to come (0: none), the gift it keeps for him,
+## and who felled him there. It stands until he takes its door or falls again with a gift to leave.
+var grave_stage := 0
+var grave_gift := -1
+var grave_by := ""
 ## Renown for the first time an end boss falls behind a cursed door.
 const CURSED_RENOWN := 5
 ## Whether the last win took such a trophy.
@@ -243,9 +248,31 @@ func bless() -> void:
 	bracer.boons = boons.mods() + blessings.mods()
 
 
+## He falls on this stage: his cairn will stand there, keeping the last plain gift he took. With no such
+## gift there is nothing to keep, and an older cairn stays where it is.
+func raise_cairn(stage: int, by: String) -> void:
+	var plain: Array[int] = blessings.taken.filter(func(gift: int) -> bool: return not Blessings.is_joined(gift) and not Blessings.is_runed(gift))
+	if plain.is_empty() or Run.is_depths(stage):
+		return
+	# Doors are only chosen from the second stage to the one before the end boss.
+	grave_stage = clampi(stage, 2, Run.LENGTH - 1)
+	grave_gift = plain.back()
+	grave_by = by
+
+
+## He has taken what his cairn kept.
+func empty_cairn() -> void:
+	grave_stage = 0
+	grave_gift = -1
+	grave_by = ""
+
+
 ## What he owns as a new hunt begins: nothing he wore or carried, everything he has learned.
 func after_run() -> Inventory:
 	var next := Inventory.new()
+	next.grave_stage = grave_stage
+	next.grave_gift = grave_gift
+	next.grave_by = grave_by
 	next.met = met
 	next.deeds = deeds
 	next.records = records

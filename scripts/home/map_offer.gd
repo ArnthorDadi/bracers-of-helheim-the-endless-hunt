@@ -116,6 +116,9 @@ const CAIRN_ODDS := 0.15
 const CAIRN_COLOR := Color(0.72, 0.95, 0.78)
 ## A fallen hunter's cairn stands on this road: one gift he carried, given at once and unasked.
 var cairn := false
+## When the cairn is his own: the gift it keeps (else -1) and who felled him there.
+var cairn_gift := -1
+var cairn_by := ""
 ## A shrine of Hel stands on this road: health now, more souls when the boss falls.
 var shrine := false
 ## Brokk waits on this road: the worst piece of armor he wears comes out a grade better.

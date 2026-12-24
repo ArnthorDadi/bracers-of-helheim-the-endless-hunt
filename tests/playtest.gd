@@ -107,6 +107,7 @@ func _run() -> void:
 		await _check_flourish()
 		await _check_stat_oaths()
 		await _check_cairn()
+		await _check_own_cairn()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -141,6 +142,7 @@ func _open(save_path: String = "") -> void:
 	_main.smith_odds = 0.0
 	_main.shrine_odds = 0.0
 	_main.cairn_odds = 0.0
+	_main.own_cairns = false
 	# The Norns too: one offering in eight would change its title and what a gift gives.
 	_main.luck_odds = 0.0
 
@@ -972,6 +974,49 @@ func _check_cairn() -> void:
 	_main.smith_odds = MapOffer.SMITH_ODDS
 	_main.shrine_odds = MapOffer.SHRINE_ODDS
 	_main.cairn_odds = MapOffer.CAIRN_ODDS
+	await _close()
+
+
+## Where he last fell, his own cairn stands on a door of that stage and gives back the gift it kept, once.
+func _check_own_cairn() -> void:
+	await _open()
+	_main.own_cairns = true
+	_main.start_map(2, 7)
+	await process_frame
+	var kept_bag: Inventory = _main.player.inventory
+	kept_bag.grave_stage = 3
+	kept_bag.grave_gift = 1
+	kept_bag.grave_by = "a Draugr"
+	_main._choose_next(4)
+	var kept_elsewhere := 0
+	for kept_offer: MapOffer in _main._offers:
+		kept_elsewhere += int(kept_offer.cairn)
+	_main._choose_next(3)
+	await process_frame
+	var kept_door := -1
+	var kept_count := 0
+	for kept_at: int in _main._offers.size():
+		if _main._offers[kept_at].cairn_gift == 1:
+			kept_door = kept_at
+			kept_count += 1
+	var kept_tag: Label = _main._views[Station.Kind.MAPS]._cards[maxi(kept_door, 0)].find_child("CairnTag", true, false)
+	_expect("his own cairn stands on one door of the stage he fell on, not on another stage, and names what it keeps: %d %d %d %s" % [kept_elsewhere, kept_door, kept_count, kept_tag.text if kept_tag != null else "none"],
+		kept_elsewhere == 0 and kept_door >= 0 and kept_count == 1 and kept_tag != null and kept_tag.text.contains(Blessings.title(1)))
+	var kept_before: int = kept_bag.blessings.taken.size()
+	var kept_picks := 0
+	_main._views[Station.Kind.MAPS]._cards[maxi(kept_door, 0)].pressed.emit()
+	await process_frame
+	while _main.blessing_view.visible:
+		kept_picks += 1
+		_main.blessing_view._cards[0].pressed.emit()
+		await process_frame
+		await process_frame
+	var kept_told := false
+	for kept_line: Array in _main.hud._messages:
+		kept_told = kept_told or str(kept_line[0]) == "Your own cairn, where a Draugr felled you, kept this for you: %s" % Blessings.title(1)
+	var kept_got: int = kept_bag.blessings.taken.size() - kept_before - kept_picks
+	_expect("it gives back the gift it kept, on top of the door's own, says who felled him, and is then gone: %d %s %d" % [kept_got, kept_told, kept_bag.grave_stage],
+		kept_got == 1 and kept_bag.blessings.held(1) >= 1 and kept_told and kept_bag.grave_stage == 0 and kept_bag.grave_gift == -1)
 	await _close()
 
 

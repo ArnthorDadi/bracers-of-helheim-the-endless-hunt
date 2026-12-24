@@ -218,7 +218,7 @@ func _add_card(offer: MapOffer, at: Vector2, on_the_way := false, waits := "") -
 		card.add_child(smith)
 	if offer.cairn:
 		# Never on the smith's door nor the shrine's, so the same row is free.
-		var cairn := _tag(" A fallen hunter's cairn: one gift, freely ", MapOffer.CAIRN_COLOR)
+		var cairn := _tag(" A fallen hunter's cairn: one gift, freely " if offer.cairn_gift < 0 else " Your own cairn keeps %s " % Blessings.title(offer.cairn_gift), MapOffer.CAIRN_COLOR)
 		cairn.name = "CairnTag"
 		cairn.position = picture.position + Vector2(6, 30)
 		Flourish.glint(cairn, MapOffer.CAIRN_COLOR.lightened(0.5))
