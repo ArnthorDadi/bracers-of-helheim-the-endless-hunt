@@ -960,6 +960,9 @@ func _test_stash() -> void:
 		[track_none, MapTableView.cairn_stage(track_bag, 1), MapTableView.cairn_stage(track_bag, 4), MapTableView.cairn_stage(track_bag, 5), MapTableView.cairn_words(track_bag)],
 		[0, 4, 4, 0, "Your cairn keeps %s" % Blessings.title(1)])
 	_check("three deeds on the map table end above the oaths' row", MapTableView.DEEDS_AT + 2.0 * MapTableView.DEED_HEIGHT + 6.0 < 131.0, true)
+	_check("a map won from under 15% health is told as won by a thread, a last stand in its own words, and nothing above it",
+		[Player.thread_words(0.16), Player.thread_words(0.15).begins_with("By a thread: you stood at 15% health"), Player.thread_words(0.004).contains("at 1% health"), Player.thread_words(0.0).contains("last stand")],
+		["", true, true, true])
 	var quiet_road := MapOffer.new()
 	var hard_road := MapOffer.new()
 	hard_road.dangers = [MapOffer.Danger.TOUGH] as Array[MapOffer.Danger]

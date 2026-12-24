@@ -108,6 +108,7 @@ func _run() -> void:
 		await _check_stat_oaths()
 		await _check_cairn()
 		await _check_own_cairn()
+		await _check_thread()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -1005,6 +1006,31 @@ func _check_cairn() -> void:
 
 
 ## Where he last fell, his own cairn stands on a door of that stage and gives back the gift it kept, once.
+## A map cleared after a close call pays one soul more and says so; a map cleared in good health does not.
+func _check_thread() -> void:
+	await _open()
+	_main.start_map(2, 7)
+	await process_frame
+	var thread_bag: Inventory = _main.player.inventory
+	_expect("a new map forgets the last one's close call", is_equal_approx(_main.player.lowest, 1.0))
+	var souls_then := thread_bag.souls
+	_main._give_reward()
+	var plain_souls := thread_bag.souls - souls_then
+	_main.hud._messages.clear()
+	_main.player.take_damage(_main.player.max_health() * 0.45, false, "a Draugr")
+	_main.player._grace_left = 0.0
+	_main.player.take_damage(_main.player.max_health() * 0.45, false, "a Draugr")
+	_expect("two heavy blows leave him at a tenth of his health, and the map remembers", _main.player.lowest < Player.THREAD and _main.player.lowest > 0.0)
+	_main.player.heal(1000.0)
+	souls_then = thread_bag.souls
+	_main._give_reward()
+	var said := ""
+	for thread_message: Array in _main.hud._messages:
+		if str(thread_message[0]).begins_with("By a thread"):
+			said = thread_message[0]
+	_expect("cleared after that, even healed, it pays one soul more and says so: %s" % said, thread_bag.souls - souls_then == plain_souls + 1 and said.contains("+ 1 soul"))
+
+
 func _check_own_cairn() -> void:
 	await _open()
 	_main.own_cairns = true

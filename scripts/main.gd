@@ -228,6 +228,7 @@ func start_map(depth: int, map_seed: int = randi(), offer := MapOffer.new()) -> 
 		held = player.inventory.oaths.duplicate()
 	level.oaths = held
 	level.build(depth, map_seed, offer)
+	player.lowest = 1.0
 	_apply_settings()
 	_arrive()
 	Sound.play_music(&"dungeon")
@@ -329,6 +330,12 @@ func _keep_choosing() -> void:
 func _give_reward() -> void:
 	if sparring != null:
 		return
+	# A map won from the edge of death pays a soul of its own: the close call is remembered as a win, not a fright.
+	var thread := Player.thread_words(player.lowest)
+	if thread != "":
+		player.inventory.earn_souls(1)
+		hud.show_message(thread, Player.THREAD_COLOR)
+		Sound.play(&"norns")
 	# The boss's soul is his whatever happens next. A fall keeps it.
 	var souls := Inventory.souls_for(level.depth) + level.offer.souls()
 	player.inventory.earn_souls(souls)
