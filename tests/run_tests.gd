@@ -910,6 +910,12 @@ func _test_stash() -> void:
 	_check("a gift given twice says its doubled sum", [Blessings.twice_text(0), Blessings.twice_text(3), Blessings.twice_text(5), Blessings.twice_text(8), Blessings.twice_text(13), Blessings.twice_text(4)],
 		["+50% damage", "+2.4 health a second", "+2 dodges", "Adds 40% of damage as lightning. Lightning shocks.", "Thrown things pass through 2 more enemies", "20% less damage taken"])
 	_check("and its card shows the sum in place of the single gift only when it is given twice", [BlessingView.describe(Blessings.new(), 0, true).contains("]+50% damage["), BlessingView.describe(Blessings.new(), 0, true).contains("+25% damage"), BlessingView.describe(Blessings.new(), 0, false, true).contains("]+50% damage["), BlessingView.describe(Blessings.new(), 0).contains("+25% damage"), BlessingView.describe(Blessings.new(), 8, true).contains("[/color]. Lightning shocks.")], [true, false, true, true, true])
+	var plaque_bag := Inventory.new()
+	plaque_bag.trophies = [0, 1, 3] as Array[int]
+	plaque_bag.cursed_trophies = [0, 0, 2] as Array[int]
+	_check("a trophy post says whose it is and how often he fell", [TrophyPost.words(plaque_bag, 0), TrophyPost.words(plaque_bag, 1), TrophyPost.words(plaque_bag, 2)],
+		[["Hrodvar, King Under the Barrow", "Not yet slain"] as Array[String], ["Gullveig, Thrice Burned", "Slain once"] as Array[String], ["Garm, Unchained", "Slain 3 times, 2 times behind a cursed door"] as Array[String]])
+	_check("only the post he stands nearest to speaks, and none from across the hall", [TrophyPost.nearest(DungeonMap.to_ground(TrophyPost.CELLS[1] + Vector2(-0.4, 0.2))), TrophyPost.nearest(DungeonMap.to_ground(TrophyPost.CELLS[2] + Vector2(-0.9, 0.5))), TrophyPost.nearest(DungeonMap.to_ground(Vector2(44, 48)))], [1, 2, -1])
 	var quiet_road := MapOffer.new()
 	var hard_road := MapOffer.new()
 	hard_road.dangers = [MapOffer.Danger.TOUGH] as Array[MapOffer.Danger]

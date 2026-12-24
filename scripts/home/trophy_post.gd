@@ -12,6 +12,8 @@ const PLAQUE := 15.0
 const WOOD := Color(0.36, 0.25, 0.16)
 const DULL := Color(0.3, 0.3, 0.33)
 const CURSE := Color(1.0, 0.32, 0.22)
+## How near he must stand, in cells, for a post to say whose it is.
+const NEAR := 1.5
 
 var kind := 0
 var _level: Level
@@ -30,6 +32,30 @@ static func state(inventory: Inventory, p_kind: int) -> State:
 	if inventory == null or inventory.trophies[p_kind] <= 0:
 		return State.NONE
 	return State.CURSED if inventory.cursed_trophies[p_kind] > 0 else State.SLAIN
+
+
+## Whose post it is and how often he fell, for one who stands by it: [name, line under it].
+static func words(inventory: Inventory, p_kind: int) -> Array[String]:
+	var times: int = inventory.trophies[p_kind]
+	var cursed: int = inventory.cursed_trophies[p_kind]
+	var line := "Not yet slain"
+	if times > 0:
+		line = "Slain once" if times == 1 else "Slain %d times" % times
+		if cursed > 0:
+			line += ", %s behind a cursed door" % ("once" if cursed == 1 else "%d times" % cursed)
+	return [Level.END_TITLES[p_kind], line]
+
+
+## The post he stands nearest to, if he stands near any: -1 otherwise. Only one speaks at a time, for they stand close.
+static func nearest(ground: Vector2) -> int:
+	var best := -1
+	var least := DungeonMap.to_ground(Vector2(NEAR, 0)).distance_to(DungeonMap.to_ground(Vector2.ZERO))
+	for at: int in CELLS.size():
+		var far := ground.distance_to(DungeonMap.to_ground(CELLS[at]))
+		if far < least:
+			least = far
+			best = at
+	return best
 
 
 func _process(delta: float) -> void:
@@ -64,3 +90,11 @@ func _draw() -> void:
 			# Garm: two fangs.
 			draw_colored_polygon(PackedVector2Array([middle + Vector2(-8, -6), middle + Vector2(-1, -6), middle + Vector2(-4, 8)]), ink)
 			draw_colored_polygon(PackedVector2Array([middle + Vector2(1, -6), middle + Vector2(8, -6), middle + Vector2(4, 8)]), ink)
+	if _level.player != null and nearest(_level.player.ground) == kind:
+		var said := words(_level.player.inventory, kind)
+		var top := -HEIGHT - PLAQUE * 2.0 - 34.0
+		var wide := maxf(TitleCard.width_of(said[0], 16), TitleCard.width_of(said[1], 14)) + 16.0
+		# A dark board behind the words: they stand over the map table and the floor's planks.
+		draw_rect(Rect2(-wide / 2.0, top - 17.0, wide, 42.0), Color(0.02, 0.03, 0.05, 0.82))
+		TitleCard.draw_text(self, said[0], Vector2(-TitleCard.width_of(said[0], 16) / 2.0, top), 16, Station.LIT if now != State.NONE else Color(0.8, 0.83, 0.88), 0)
+		TitleCard.draw_text(self, said[1], Vector2(-TitleCard.width_of(said[1], 14) / 2.0, top + 18.0), 14, CURSE.lightened(0.25) if now == State.CURSED else Color(0.75, 0.78, 0.84), 0)
