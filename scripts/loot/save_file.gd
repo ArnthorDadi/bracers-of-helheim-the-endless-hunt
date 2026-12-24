@@ -10,7 +10,8 @@ enum Result { LOADED, MISSING, BROKEN }
 ## 3 had no gold and no stash.
 ## 4 did not remember which enemy tips were shown.
 ## 5 had no deeds.
-const VERSION := 6
+## 6 kept no records.
+const VERSION := 7
 ## More than anyone can earn, and still safe to add to.
 const MAX_GOLD := 1000000000
 
@@ -27,6 +28,7 @@ static func write(path: String, inventory: Inventory, depth: int) -> bool:
 		"stash": inventory.stash.map(func(tab: Array) -> Array: return tab.map(_pack_item)),
 		"met": inventory.met,
 		"deeds": inventory.deeds.pack(),
+		"records": inventory.records,
 	}
 	# Written beside the old save and then swapped in, so a crash can't leave half a file.
 	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
@@ -53,6 +55,8 @@ static func read(path: String, inventory: Inventory) -> Dictionary:
 	inventory.gold = int(data["gold"])
 	inventory.met.assign(data["met"])
 	inventory.deeds.unpack(data["deeds"])
+	for key: String in inventory.records:
+		inventory.records[key] = int(data["records"][key])
 	inventory.stash.clear()
 	for tab: Array in data["stash"]:
 		inventory.stash.append(Inventory.empty_tab())
@@ -115,6 +119,9 @@ static func _parse(path: String) -> Dictionary:
 		data["version"] = 5
 	if _in_range(data.get("version"), 5, 5):
 		data["deeds"] = []
+		data["version"] = 6
+	if _in_range(data.get("version"), 6, 6):
+		data["records"] = {"kills": 0, "streak": 0, "time": 0}
 		data["version"] = VERSION
 	return data if _is_valid(data) else {}
 
@@ -222,7 +229,8 @@ static func _is_valid(data: Dictionary) -> bool:
 		and _in_range(data.get("gold"), 0, MAX_GOLD) and _is_list(data.get("stash"), -1, _is_tab) \
 		and _in_range(data["stash"].size(), 1, Inventory.TAB_COSTS.size() + 1) \
 		and _is_list(data.get("met"), -1, func(kind: Variant) -> bool: return kind is String) \
-		and _is_list(data.get("deeds"), -1, _is_deed) and data["deeds"].size() <= Deeds.COUNT
+		and _is_list(data.get("deeds"), -1, _is_deed) and data["deeds"].size() <= Deeds.COUNT \
+		and data.get("records") is Dictionary and ["kills", "streak", "time"].all(func(key: String) -> bool: return _in_range(data["records"].get(key), 0, 10000000))
 
 
 static func _is_deed(data: Variant) -> bool:

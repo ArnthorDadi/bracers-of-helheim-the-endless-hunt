@@ -706,6 +706,29 @@ func _test_stash() -> void:
 	var unmet := Inventory.new()
 	unmet.met.append("Wolves")
 	_check("a version 4 save has seen no tips yet", [SaveFile.read(path, unmet)["result"], unmet.met.size(), unmet.gold], [SaveFile.Result.LOADED, 0, bag.gold])
+	# As the game wrote it before it kept records.
+	var before_records := good.duplicate(true)
+	before_records["version"] = 6
+	before_records.erase("records")
+	var recordless := FileAccess.open(path, FileAccess.WRITE)
+	recordless.store_string(JSON.stringify(before_records))
+	recordless.close()
+	var proud := Inventory.new()
+	proud.records["kills"] = 99
+	_check("a version 6 save has no records yet", [SaveFile.read(path, proud)["result"], proud.records, proud.gold], [SaveFile.Result.LOADED, {"kills": 0, "streak": 0, "time": 0}, bag.gold])
+	var runner := Inventory.new()
+	_check("the first cleared map sets every record and beats none", [runner.beat(30, 8, 200), runner.records], [[], {"kills": 30, "streak": 8, "time": 200}])
+	_check("more kills and a faster clear beat two of them", [runner.beat(41, 8, 150), runner.records], [["kills", "time"], {"kills": 41, "streak": 8, "time": 150}])
+	_check("a worse map beats nothing and loses nothing", [runner.beat(10, 3, 900), runner.records], [[], {"kills": 41, "streak": 8, "time": 150}])
+	SaveFile.write(path, runner, 3)
+	var rerun := Inventory.new()
+	_check("records are saved", [SaveFile.read(path, rerun)["result"], rerun.records], [SaveFile.Result.LOADED, runner.records])
+	var bent := JSON.parse_string(FileAccess.get_file_as_string(path)) as Dictionary
+	bent["records"].erase("time")
+	var bent_file := FileAccess.open(path, FileAccess.WRITE)
+	bent_file.store_string(JSON.stringify(bent))
+	bent_file.close()
+	_check("a save with a record missing is not read", SaveFile.peek(path).get("depth", 0), 0)
 	# As the game wrote it before there were deeds.
 	var before_deeds := good.duplicate(true)
 	before_deeds["version"] = 5

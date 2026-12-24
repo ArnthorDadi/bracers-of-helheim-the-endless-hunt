@@ -59,7 +59,7 @@ func announce(title: String, line: String, color: Color, at: Vector2) -> void:
 
 ## The boss is down: what the map came to.
 func show_clear() -> void:
-	_clear.show(level, _map_time, player.inventory.gold - _gold_before)
+	_clear.show(level, _map_time, player.inventory.gold - _gold_before, player.inventory.beat(level.kills, level.best_streak, int(_map_time)))
 
 
 func clear_for_new_map() -> void:

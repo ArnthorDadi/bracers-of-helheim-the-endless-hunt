@@ -416,6 +416,7 @@ func _check_hit_stops() -> void:
 	level.boss.take_hit({&"physical": 1e9}, Vector2.RIGHT)
 	_expect("the boss dies in slow motion", frozen.call() and level.hit_stop._slow_left > 0.5)
 	var tally := _main.hud._clear
+	_expect("the first map cleared is nobody's best yet", tally.bests().is_empty() and _main.player.inventory.records["kills"] == level.kills and _main.player.inventory.records["time"] >= 1)
 	_expect("and the map is counted up: %s" % [tally.rows()], tally.is_shown() and tally.rows()[0] == ["Kills", level.kills] and tally.rows()[-1][0] == "Gold found")
 	_main.start_map(10, 11)
 	_expect("a new map runs at full speed", not frozen.call())
