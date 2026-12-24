@@ -89,6 +89,8 @@ var depth := 1
 var is_home := false
 ## The choice this map came from.
 var offer := MapOffer.new()
+## Kills count towards these. None while sparring.
+var deeds: Deeds
 ## What this map is made of. The hall is always the same.
 var biome := Biome.hall()
 ## Only at home.
@@ -309,6 +311,8 @@ func on_enemy_died(enemy: Draugr) -> void:
 	enemies.erase(enemy)
 	awake.erase(enemy)
 	kills += 1
+	if deeds != null:
+		deeds.killed()
 	if streak.add():
 		# Higher with every tier.
 		Sound.play(&"streak", 0.0, pow(2.0, KillStreak.tier_of(streak.count) * 3.0 / 12.0))

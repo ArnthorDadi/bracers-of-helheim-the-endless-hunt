@@ -24,6 +24,8 @@ var stash: Array[Array] = []
 var gold := 0
 ## Titles of the enemy tips he has been shown. Kept here so they are saved with his things.
 var met: Array[String] = []
+## What he has set out to do. Kept here so it is saved with his things.
+var deeds := Deeds.new()
 ## Items in the bag he has not looked at yet. Not saved.
 var fresh: Array[RefCounted] = []
 var rng := RandomNumberGenerator.new()

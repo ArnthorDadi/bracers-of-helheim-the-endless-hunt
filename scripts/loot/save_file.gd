@@ -9,7 +9,8 @@ enum Result { LOADED, MISSING, BROKEN }
 ## 2 had no armor.
 ## 3 had no gold and no stash.
 ## 4 did not remember which enemy tips were shown.
-const VERSION := 5
+## 5 had no deeds.
+const VERSION := 6
 ## More than anyone can earn, and still safe to add to.
 const MAX_GOLD := 1000000000
 
@@ -25,6 +26,7 @@ static func write(path: String, inventory: Inventory, depth: int) -> bool:
 		"gold": inventory.gold,
 		"stash": inventory.stash.map(func(tab: Array) -> Array: return tab.map(_pack_item)),
 		"met": inventory.met,
+		"deeds": inventory.deeds.pack(),
 	}
 	# Written beside the old save and then swapped in, so a crash can't leave half a file.
 	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
@@ -50,6 +52,7 @@ static func read(path: String, inventory: Inventory) -> Dictionary:
 		inventory.slots[i] = _unpack_item(data["slots"][i])
 	inventory.gold = int(data["gold"])
 	inventory.met.assign(data["met"])
+	inventory.deeds.unpack(data["deeds"])
 	inventory.stash.clear()
 	for tab: Array in data["stash"]:
 		inventory.stash.append(Inventory.empty_tab())
@@ -109,6 +112,9 @@ static func _parse(path: String) -> Dictionary:
 		data["version"] = 4
 	if _in_range(data.get("version"), 4, 4):
 		data["met"] = []
+		data["version"] = 5
+	if _in_range(data.get("version"), 5, 5):
+		data["deeds"] = []
 		data["version"] = VERSION
 	return data if _is_valid(data) else {}
 
@@ -215,7 +221,13 @@ static func _is_valid(data: Dictionary) -> bool:
 		and _is_list(data.get("slots"), Inventory.SLOTS, _is_item) \
 		and _in_range(data.get("gold"), 0, MAX_GOLD) and _is_list(data.get("stash"), -1, _is_tab) \
 		and _in_range(data["stash"].size(), 1, Inventory.TAB_COSTS.size() + 1) \
-		and _is_list(data.get("met"), -1, func(kind: Variant) -> bool: return kind is String)
+		and _is_list(data.get("met"), -1, func(kind: Variant) -> bool: return kind is String) \
+		and _is_list(data.get("deeds"), -1, _is_deed) and data["deeds"].size() <= Deeds.COUNT
+
+
+static func _is_deed(data: Variant) -> bool:
+	return data is Array and data.size() == 5 and _in_range(data[0], 0, Deeds.Kind.size() - 1) and _in_range(data[1], 1, 100000) \
+		and _in_range(data[2], 0, 100000) and _in_range(data[3], 0, Biome.Kind.size() - 1) and _in_range(data[4], 0, MAX_GOLD)
 
 
 static func _is_tab(data: Variant) -> bool:

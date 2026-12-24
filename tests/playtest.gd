@@ -1557,6 +1557,16 @@ func _check_home() -> void:
 			if child is BiomePicture and Rect2(Vector2.ZERO, card.size).encloses((child as BiomePicture).get_rect()):
 				pictured += 1
 	_expect("every card shows a picture of its place, inside the card", pictured == 3)
+	var deeds := _main.player.inventory.deeds
+	var tagged := table._cards.filter(func(card: Button) -> bool: return card.has_node("DeedTag")).size()
+	_expect("three deeds wait at the table, and %d of the maps count for one" % tagged, deeds.active.size() == 3 and tagged >= 2)
+	var purse := _main.player.inventory.gold
+	var slay := deeds.active[0]
+	for i: int in slay.need:
+		deeds.killed()
+	_expect("a deed pays its gold the moment it is done", slay.is_done() and _main.player.inventory.gold == purse + slay.gold)
+	_main.player.inventory.gold = purse
+	slay.have = 0
 	await _press(&"bracer")
 	_expect("the bracer stays shut meanwhile", not _main.bracer_screen.visible)
 	await _press(&"ui_cancel")

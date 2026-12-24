@@ -695,7 +695,54 @@ func _test_stash() -> void:
 	var unmet := Inventory.new()
 	unmet.met.append("Wolves")
 	_check("a version 4 save has seen no tips yet", [SaveFile.read(path, unmet)["result"], unmet.met.size(), unmet.gold], [SaveFile.Result.LOADED, 0, bag.gold])
+	# As the game wrote it before there were deeds.
+	var before_deeds := good.duplicate(true)
+	before_deeds["version"] = 5
+	before_deeds.erase("deeds")
+	var deedless := FileAccess.open(path, FileAccess.WRITE)
+	deedless.store_string(JSON.stringify(before_deeds))
+	deedless.close()
+	var idle := Inventory.new()
+	idle.deeds.refill(2, RandomNumberGenerator.new())
+	_check("a version 5 save has no deeds yet", [SaveFile.read(path, idle)["result"], idle.deeds.active.size(), idle.gold], [SaveFile.Result.LOADED, 0, bag.gold])
+	var doer := Inventory.new()
+	doer.deeds.refill(4, RandomNumberGenerator.new())
+	for i: int in 7:
+		doer.deeds.killed()
+	SaveFile.write(path, doer, 4)
+	var redone := Inventory.new()
+	_check("deeds and how far they have come are saved", [SaveFile.read(path, redone)["result"], redone.deeds.pack()], [SaveFile.Result.LOADED, doer.deeds.pack()])
+	var forged := JSON.parse_string(FileAccess.get_file_as_string(path)) as Dictionary
+	forged["deeds"][0][3] = 99
+	var bad := FileAccess.open(path, FileAccess.WRITE)
+	bad.store_string(JSON.stringify(forged))
+	bad.close()
+	_check("a deed in a place that does not exist is not read", SaveFile.peek(path).get("depth", 0), 0)
 	DirAccess.remove_absolute(path)
+	var deeds := Deeds.new()
+	var paid: Array[int] = []
+	deeds.done.connect(func(deed: Deeds.Deed) -> void: paid.append(deed.kind))
+	deeds.refill(3, RandomNumberGenerator.new())
+	_check("there are three deeds, one of each kind", deeds.active.map(func(deed: Deeds.Deed) -> int: return deed.kind), [Deeds.Kind.SLAY, Deeds.Kind.PLACE, Deeds.Kind.PERIL])
+	var slay := deeds.active[0]
+	for i: int in slay.need - 1:
+		deeds.killed()
+	_check("a deed pays nothing until it is done", [paid.size(), slay.progress()], [0, "%d / %d" % [slay.need - 1, slay.need]])
+	deeds.killed()
+	deeds.killed()
+	_check("it pays once, at the last kill", paid, [Deeds.Kind.SLAY])
+	var plain := MapOffer.new()
+	plain.biome = (deeds.active[1].biome + 1) % Biome.Kind.size() as Biome.Kind
+	_check("a quiet map elsewhere counts for nothing", [deeds.wants(plain)], [false])
+	deeds.cleared(plain)
+	var hard := MapOffer.new()
+	hard.biome = deeds.active[1].biome as Biome.Kind
+	hard.dangers.append(MapOffer.Danger.SWARM)
+	_check("a dangerous map in the right place counts for two", [paid.size(), deeds.wants(hard)], [1, true])
+	deeds.cleared(hard)
+	_check("both are paid when he walks out", paid, [Deeds.Kind.SLAY, Deeds.Kind.PLACE, Deeds.Kind.PERIL])
+	deeds.refill(9, RandomNumberGenerator.new())
+	_check("at home three new ones wait, worth more deeper down", [deeds.active.size(), deeds.active.all(func(deed: Deeds.Deed) -> bool: return deed.have == 0), deeds.active[0].gold > slay.gold], [3, true, true])
 
 
 func _test_loot_pack() -> void:
