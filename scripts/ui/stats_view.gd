@@ -12,6 +12,8 @@ const RIGHT_WIDTH := 500.0
 const STEP := 29.0
 const SKILL_STEP := 46.0
 const GROUP_GAP := 42.0
+const GIFT_GAP := 36.0
+const GIFT_STEP := 27.0
 
 ## One line of the sheet. Hovering it shows where the number comes from.
 class Row extends Control:
@@ -87,7 +89,7 @@ func _refresh() -> void:
 		_number("Healing from blood", &"blood", inventory.stat(&"blood", Loot.HEAL), Loot.HEAL),
 		_last_stand(),
 	])
-	_add_group("Move", at + Vector2(0, GROUP_GAP), LEFT_WIDTH, [
+	var left_end := _add_group("Move", at + Vector2(0, GROUP_GAP), LEFT_WIDTH, [
 		_number("Run speed", &"move_speed", player.run_speed(), Player.SPEED, "%d", false, "Running without attacking builds up to a sprint, %d%% faster." % roundi(Player.SPRINT * 100.0)),
 		_number("Dodges", &"dodges", player.max_dodges(), Player.DODGES),
 		_number("Seconds to refill a dodge", &"dodge_recharge", player.dodge_refill(), Player.DODGE_RECHARGE, "%.2f", true),
@@ -104,13 +106,14 @@ func _refresh() -> void:
 	var explode := _number("Slain enemies explode", &"explode", inventory.stat(&"explode", 0.0) * 100.0, 0.0, "%d%% of their health")
 	var crits := _number("Critical hits", &"crit_chance", player.crit_chance() * 100.0, 0.0, "%d%%", false, "A critical hit lands %d times as hard." % roundi(Player.CRIT_DAMAGE))
 	at = _add_rows(at, RIGHT_WIDTH, [crits, explode], STEP)
-	_add_group("Find", at + Vector2(0, GROUP_GAP), RIGHT_WIDTH, [
+	var right_end := _add_group("Find", at + Vector2(0, GROUP_GAP), RIGHT_WIDTH, [
 		_number("Rarer loot", &"find", inventory.stat(&"find", 1.0) * 100.0 - 100.0, 0.0, "%+d%%"),
 		_number("Loot from draugr", &"drop_chance", inventory.stat(&"drop_chance", 1.0) * 100.0 - 100.0, 0.0, "%+d%%"),
 		_number("Pickup range", &"pickup", player.pickup_range, Player.PICKUP_RANGE),
 		_number("Map sight", &"sight", inventory.stat(&"sight", Minimap.SIGHT), Minimap.SIGHT),
 		_yes_no("Ambushes on the map", &"warn"),
 	])
+	_add_gifts(maxf(left_end.y, right_end.y) + GIFT_GAP)
 	# Over the rows.
 	move_child(_card, -1)
 
@@ -130,6 +133,49 @@ func _draw() -> void:
 		draw_line(at + Vector2(0, 10), at + Vector2(heading[2], 10), BORDER, 2.0)
 	var power := "Attack power %d" % roundi(inventory.bracer.power())
 	TitleCard.draw_text(self, power, Vector2(RIGHT + RIGHT_WIDTH - 8.0 - TitleCard.width_of(power, 17), TOP), 17, Color.WHITE, 4)
+
+
+## The gifts of this hunt, side by side under both columns. Last of the rows, so the others keep their places.
+func _add_gifts(top: float) -> void:
+	var gifts := inventory.blessings
+	if gifts.taken.is_empty():
+		return
+	var full := RIGHT + RIGHT_WIDTH - LEFT
+	_headings.append(["Gifts of the gods", Vector2(LEFT, top), full])
+	var at := Vector2(LEFT, top + 14.0)
+	for blessing: int in Blessings.ALL.size():
+		var held := gifts.held(blessing)
+		if held == 0:
+			continue
+		var row := Row.new()
+		row.value = Blessings.title(blessing) if held == 1 else "%s x%d" % [Blessings.title(blessing), held]
+		row.color = Blessings.color(blessing)
+		row.card_title = row.value
+		row.card = gift_card(gifts, blessing)
+		var width := TitleCard.width_of(row.value, 17) + 16.0
+		if at.x + width > LEFT + full:
+			at = Vector2(LEFT, at.y + GIFT_STEP)
+		_add_rows(at, width, [row], GIFT_STEP)
+		at.x += width + 8.0
+
+
+## What a gift he holds says when pointed at: what it gives, and what it is on the way to.
+static func gift_card(gifts: Blessings, blessing: int) -> String:
+	var held := gifts.held(blessing)
+	var lines: PackedStringArray = [Blessings.text(blessing)]
+	if held > 1:
+		lines.append(BuildText.quiet("You carry %d, and each gives this." % held))
+	if Blessings.is_joined(blessing):
+		var both := Blessings.parents(blessing)
+		lines.append(BuildText.quiet("Joined gift of %s and %s." % [Blessings.title(both[0]), Blessings.title(both[1])]))
+	for way: Array in gifts.leads_to(blessing):
+		var joined: int = way[0]
+		var other: int = way[1]
+		if gifts.held(other) > 0:
+			lines.append(BuildText.colored("%s is within reach: the gods will offer it." % Blessings.title(joined), GOLD.to_html(false)))
+		else:
+			lines.append(BuildText.quiet("With %s, opens %s." % [Blessings.title(other), Blessings.title(joined)]))
+	return "\n".join(lines)
 
 
 ## A heading with rows under it. Returns where the next one can start.
@@ -213,13 +259,19 @@ func _skill(socket: int) -> Row:
 	return row
 
 
-## Each worn piece that changes this number.
+## Each worn piece that changes this number, and what the well and the gods add.
 func _origin(stat: StringName, base: String, note: String) -> String:
 	var lines: PackedStringArray = ["Without gear: %s" % base]
 	for gear: Gear in inventory.worn():
 		for mod: StatMod in gear.mods:
 			if mod.stat == stat:
 				lines.append("%s: %s" % [BuildText.colored(gear.title, gear.color().to_html(false)), mod.describe()])
+	for mod: StatMod in inventory.boons.mods():
+		if mod.stat == stat:
+			lines.append("%s: %s" % [BuildText.colored("Mimir's well", Station.SOUL.to_html(false)), mod.describe()])
+	for mod: StatMod in inventory.blessings.mods():
+		if mod.stat == stat:
+			lines.append("%s: %s" % [BuildText.colored("Gifts of the gods", GOLD.to_html(false)), mod.describe()])
 	if lines.size() == 1:
 		lines.append(BuildText.quiet("Nothing you wear changes it."))
 	if note != "":

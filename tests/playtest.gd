@@ -83,6 +83,7 @@ func _run() -> void:
 		await _check_bolt()
 		await _check_crit_feel()
 		await _check_cursed_door()
+		await _check_gifts_listed()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -771,6 +772,35 @@ func _check_bolt() -> void:
 	var unhurt: Array = wounds.call()
 	thunderer._strike_bolt(SkillUse.of(thunderer.skills[0]))
 	_expect("aimed at nothing, it strikes nobody", wounds.call() == unhurt)
+	await _close()
+
+
+## The stats list the gifts of the hunt, and say where a number's gifts come from.
+func _check_gifts_listed() -> void:
+	await _open()
+	_main.start_map(2, 11)
+	var gifted_one := _main.player
+	gifted_one.inventory.blessings.taken.clear()
+	gifted_one.inventory.bless()
+	var ledger := _main.stats_view
+	_main.toggle_stats()
+	await process_frame
+	var plain_rows := ledger._rows.size()
+	_expect("with no gifts the stats have no such list", not ledger._headings.any(func(heading: Array) -> bool: return heading[0] == "Gifts of the gods"))
+	_main.toggle_stats()
+	await process_frame
+	for boon_gift: int in [2, 2, 5]:
+		gifted_one.inventory.take_blessing(boon_gift)
+	_main.toggle_stats()
+	await process_frame
+	var gift_rows: Array = ledger._rows.slice(plain_rows).map(func(row: StatsView.Row) -> String: return row.value)
+	_expect("each gift he holds is listed once, after the other rows: %s" % [gift_rows], gift_rows == ["Freyja's Grace x2", "Loki's Step"] and ledger._headings.any(func(heading: Array) -> bool: return heading[0] == "Gifts of the gods"))
+	_expect("and health says the gods gave some of it", ledger._rows[0].card.contains("Gifts of the gods"))
+	var band_end: float = ledger._rows[-1].position.y + ledger._rows[-1].size.y
+	_expect("the list stays on the screen", band_end < ledger.size.y)
+	_main.toggle_stats()
+	gifted_one.inventory.blessings.taken.clear()
+	gifted_one.inventory.bless()
 	await _close()
 
 
