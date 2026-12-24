@@ -194,7 +194,10 @@ func _draw_level() -> void:
 	var bar := Rect2(24, size.y - 21, 280, 5)
 	draw_rect(bar, Color(0.0, 0.0, 0.0, 0.55))
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * growth.share(), bar.size.y)), Color(1.0, 0.85, 0.4))
-	_text("Level %d" % growth.level(), Vector2(bar.end.x + 10.0, size.y - 13.0), 13, Color(1.0, 0.85, 0.4))
+	# Between "HP" and the count, over the health: beside the bar it sat under the dodge marks.
+	var words := "Level %d" % growth.level()
+	var width := ThemeDB.fallback_font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+	_text(words, Vector2(bar.get_center().x - width / 2.0, size.y - 58.0), 15, Color(1.0, 0.85, 0.4))
 
 
 ## Slanted bars beside the health that fill as dodges come back.
