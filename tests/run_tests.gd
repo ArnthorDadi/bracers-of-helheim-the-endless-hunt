@@ -966,6 +966,9 @@ func _test_stash() -> void:
 	_check("a fall says how close the boss was under a quarter of his health, closer still under a tenth, and nothing above",
 		[FallView.near_words("Garm", 0.26), FallView.near_words("Garm", 0.25), FallView.near_words("Garm", 0.101), FallView.near_words("Garm", 0.04), FallView.near_words("Garm", 0.0)],
 		["", "So close: Garm had 25% of his health left.", "So close: Garm had 11% of his health left.", "A blow or two more: Garm had 4% of his health left.", ""])
+	_check("the end screens remember stages won by a thread, beside who was met or alone, and the track draws no mark for it",
+		[FallView.met_text({2: 8} as Dictionary[int, int]), FallView.met_text({2: 9, 3: 8, 5: 2} as Dictionary[int, int]), FallView.met_text({1: 8, 2: 8, 3: 8} as Dictionary[int, int]), MapTableView.met_colors(MapOffer.WON_THREAD).size()],
+		["Won by a thread once", "Met on the way: Brokk once, Hel's shrine once   ·   Won by a thread twice", "Won by a thread 3 times", 0])
 	var quiet_road := MapOffer.new()
 	var hard_road := MapOffer.new()
 	hard_road.dangers = [MapOffer.Danger.TOUGH] as Array[MapOffer.Danger]

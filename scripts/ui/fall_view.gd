@@ -219,7 +219,14 @@ static func met_text(road: Dictionary[int, int]) -> String:
 			times += int(met & int(who[0]) != 0)
 		if times > 0:
 			names.append("%s %s" % [who[1], "once" if times == 1 else ("twice" if times == 2 else "%d times" % times)])
-	return "" if names.is_empty() else "Met on the way: %s" % ", ".join(names)
+	var met := "" if names.is_empty() else "Met on the way: %s" % ", ".join(names)
+	var threads := 0
+	for seen: int in road.values():
+		threads += int(seen & MapOffer.WON_THREAD != 0)
+	if threads == 0:
+		return met
+	var hung := "Won by a thread %s" % ("once" if threads == 1 else ("twice" if threads == 2 else "%d times" % threads))
+	return hung if met == "" else "%s   ·   %s" % [met, hung]
 
 
 ## The gifts of a hunt in one line, each named once. "" when there were none.

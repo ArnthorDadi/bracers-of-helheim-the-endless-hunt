@@ -334,6 +334,8 @@ func _give_reward() -> void:
 	var thread := Player.thread_words(player.lowest)
 	if thread != "":
 		player.inventory.earn_souls(1)
+		# Remembered with the road, so the hunt's end can say how often it hung by one.
+		player.inventory.road[level.depth] = int(player.inventory.road.get(level.depth, 0)) | MapOffer.WON_THREAD
 		hud.show_message(thread, Player.THREAD_COLOR)
 		Sound.play(&"norns")
 	# The boss's soul is his whatever happens next. A fall keeps it.
