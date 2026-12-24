@@ -1127,10 +1127,14 @@ func _check_hoard() -> void:
 	await hoard_press.call(&"ui_right")
 	_expect("right of the last reel is the first", hoard_view._cursor == 0)
 	var hoard_taken: Loot = hoard_view._prizes[0]
+	# The ring of the chest's opening stands still while the choice holds the fight, so count from there.
+	var hoard_rings := func() -> int: return _main.level.actors.get_children().filter(func(node: Node) -> bool: return node is Burst and (node as Burst).position.distance_to(Iso.to_screen(_main._hoard_at)) < 2.0).size()
+	var hoard_rings_before: int = hoard_rings.call()
 	await hoard_press.call(&"ui_accept")
 	var hoard_out: Array = hoard_drops.call()
 	_expect("taking one closes it, the fight goes on, and that prize alone jumps out of the chest: %s" % hoard_taken.title(),
 		not hoard_view.visible and not paused and hoard_out.size() <= 1 and (hoard_out.is_empty() or (hoard_out[0] as Drop).loot == hoard_taken))
+	_expect("and the chest gives it up in two rings of light", hoard_rings.call() == hoard_rings_before + 2)
 	_main.ceremonies = false
 	_main.start_map(3, 5)
 	await process_frame
