@@ -78,6 +78,9 @@ const HALL_PORTAL := Vector2(42, 42)
 ## Share of the cells in front of a wall where something stands, and how far from the start the first may be.
 const PROPPED := 0.16
 const PROP_FREE := 3.0
+## The same for the hall, which is small and lived in, and how much room a station keeps to itself, in cells.
+const FURNISHED := 0.4
+const STATION_ROOM := 2.2
 
 @export var player: Player
 
@@ -505,8 +508,12 @@ func _build_walls() -> void:
 ## Their own dice: looks never change how a map plays.
 func _stand_props() -> void:
 	props.clear()
-	if is_home or biome.props.is_empty():
+	if biome.props.is_empty():
 		return
+	var kept: Array[Vector2] = []
+	if is_home:
+		kept.assign(STATIONS.values())
+		kept.append(HALL_PORTAL)
 	var dice := RandomNumberGenerator.new()
 	for x: int in DungeonMap.SIZE:
 		for y: int in DungeonMap.SIZE:
@@ -518,7 +525,9 @@ func _stand_props() -> void:
 				if not map.is_floor(cell + side):
 					back += Vector2(side)
 			dice.seed = hash(cell) + rng.seed
-			if back == Vector2.ZERO or dice.randf() > PROPPED:
+			if back == Vector2.ZERO or dice.randf() > (FURNISHED if is_home else PROPPED):
+				continue
+			if kept.any(func(place: Vector2) -> bool: return place.distance_to(Vector2(cell)) < STATION_ROOM):
 				continue
 			var kind := biome.props[dice.randi() % biome.props.size()]
 			var prop := Prop.create(kind, DungeonMap.to_ground(Vector2(cell) + back * 0.22), biome, dice.randi())
