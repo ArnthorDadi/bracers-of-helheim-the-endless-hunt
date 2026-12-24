@@ -67,6 +67,12 @@ func show(level: Level, killer: String) -> void:
 	_gifts = gifts_text("Gifts lost", level.player.inventory.blessings.taken)
 
 
+## The oaths he kept through the hunt, and what they paid.
+static func oath_row(inventory: Inventory) -> Array:
+	var best := "  the most yet" if inventory.oaths_kept >= inventory.most_oaths and inventory.oaths_kept < Oaths.ALL.size() else ("  every oath" if inventory.oaths_kept == Oaths.ALL.size() else "")
+	return ["Oaths kept", inventory.oaths_kept, " of %d   +%d renown%s" % [Oaths.ALL.size(), inventory.oath_renown, best], GOLD]
+
+
 ## Which end boss fell, and how many of them have: the reason to take another door next time.
 static func trophy_row(inventory: Inventory) -> Array:
 	var slain := inventory.trophies.filter(func(times: int) -> bool: return times > 0).size()
@@ -97,6 +103,8 @@ func show_win(inventory: Inventory, below: bool, hint: bool, gifts: Array[int] =
 	_add_kept(inventory)
 	if not below and inventory.last_trophy >= 0:
 		_rows.append(trophy_row(inventory))
+	if not below and inventory.oaths_kept > 0:
+		_rows.append(oath_row(inventory))
 	_stages_row = -1
 	_gifts = gifts_text("Gifts carried", gifts)
 

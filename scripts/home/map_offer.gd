@@ -50,6 +50,8 @@ const EXTRA_RUNES := 3
 const CURSED_GIFTS := 2
 
 var dangers: Array[Danger] = []
+## Dangers he swore to bear on every map of this hunt. They change nothing about the door: not its mood, gifts or trophies.
+var sworn: Array[Danger] = []
 var prizes: Array[Prize] = []
 var biome := Biome.Kind.BARROW
 var reward := Reward.NONE
@@ -119,9 +121,9 @@ func color() -> Color:
 	return COLORS[dangers.size()]
 
 
-## `amount` when the map has this danger, else 1.
+## `amount` when the map has this danger, else 1. An oath of the same kind counts once more.
 func times(danger: Danger, amount: float) -> float:
-	return amount if dangers.has(danger) else 1.0
+	return (amount if dangers.has(danger) else 1.0) * (amount if sworn.has(danger) else 1.0)
 
 
 ## What lies where the boss fell, for clearing the room. A socket is not loot: Main gives it.
