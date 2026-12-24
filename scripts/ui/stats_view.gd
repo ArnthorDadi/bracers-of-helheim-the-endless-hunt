@@ -111,7 +111,6 @@ func _refresh() -> void:
 	at = _add_rows(at, RIGHT_WIDTH, [crits, explode], STEP)
 	var right_end := _add_group("Find", at + Vector2(0, GROUP_GAP), RIGHT_WIDTH, [
 		_number("Rarer loot", &"find", inventory.stat(&"find", 1.0) * 100.0 - 100.0, 0.0, "%+d%%"),
-		_number("Loot from draugr", &"drop_chance", inventory.stat(&"drop_chance", 1.0) * 100.0 - 100.0, 0.0, "%+d%%"),
 		_number("Pickup range", &"pickup", player.pickup_range, Player.PICKUP_RANGE),
 		_number("Map sight", &"sight", inventory.stat(&"sight", Minimap.SIGHT), Minimap.SIGHT),
 		_yes_no("Ambushes on the map", &"warn"),
