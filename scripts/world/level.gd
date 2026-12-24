@@ -87,7 +87,7 @@ var is_home := false
 ## The choice this map came from.
 var offer := MapOffer.new()
 ## What this map is made of. The hall is always the same.
-var biome := Biome.of(Biome.Kind.BARROW)
+var biome := Biome.hall()
 ## Only at home.
 var stations: Array[Station] = []
 var map: DungeonMap
@@ -195,7 +195,7 @@ func station_near() -> Station:
 func _clear(p_depth: int, map_seed: int) -> void:
 	depth = p_depth
 	is_home = map_seed == DungeonMap.HALL
-	biome = Biome.of(Biome.Kind.BARROW if is_home else offer.biome)
+	biome = Biome.hall() if is_home else Biome.of(offer.biome)
 	stations.clear()
 	hit_stop.cancel()
 	_end_streak()

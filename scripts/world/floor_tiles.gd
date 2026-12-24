@@ -23,6 +23,9 @@ const CRACKED := 0.13
 const SHEETS := 4
 const ICE_CRACKED := 0.3
 const SNOWED_IN := 0.42
+## Where the floor is this worn, single stones are gone; here, all of them.
+const WORN := 0.02
+const BARE := 0.34
 ## Share of cells with something lying on them.
 const LITTERED := 0.1
 const BONE := Color(0.74, 0.7, 0.58)
@@ -68,17 +71,27 @@ func _draw() -> void:
 			if _biome.ground == Biome.Ground.ICE:
 				_add_ice(shape, cell, color, damp)
 			else:
-				# Between the stones.
-				shape.add_quad(_quad(cell, Vector2.ZERO, Vector2.ONE), color.darkened(0.62))
-				_add_stones(shape, cell, color, damp)
+				var worn := 0.0
+				if _biome.earth_low.a > 0.0 and not _map.in_arena(cell):
+					worn = _noise.get_noise_2d(x * 0.55 + 500.0, y * 0.55 + 90.0) * 1.5
+				_add_stones(shape, cell, color, damp, worn)
 			_add_litter(shape, cell)
 	shape.draw_on(self)
 
 
-func _add_stones(shape: Triangles, cell: Vector2i, color: Color, damp: float) -> void:
+## Flagstones. The more `worn`, the more of them are gone and the earth under them shows.
+func _add_stones(shape: Triangles, cell: Vector2i, color: Color, damp: float, worn: float) -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = hash(cell)
-	for part: Rect2 in SPLITS[dice.randi() % SPLITS.size()]:
+	var split: Array = SPLITS[dice.randi() % SPLITS.size()]
+	if worn <= WORN:
+		# Between the stones.
+		shape.add_quad(_quad(cell, Vector2.ZERO, Vector2.ONE), color.darkened(0.62))
+	else:
+		_add_earth(shape, cell, dice)
+	for part: Rect2 in split:
+		if worn > BARE or (worn > WORN and dice.randf() < (worn - WORN) / (BARE - WORN)):
+			continue
 		var stone := color.lightened(dice.randf_range(0.0, 0.07)) if dice.randf() < 0.5 else color.darkened(dice.randf_range(0.0, 0.1))
 		# Moss grows in patches, on some of the stones there.
 		if damp > 0.15 and dice.randf() < 0.7:
@@ -86,6 +99,27 @@ func _add_stones(shape: Triangles, cell: Vector2i, color: Color, damp: float) ->
 		_add_block(shape, cell, part, stone)
 		if part.get_area() > 0.4 and dice.randf() < CRACKED:
 			_add_crack(shape, cell, part, stone.darkened(0.45), dice)
+
+
+## Packed earth with small stones in it, and now and then a root across.
+func _add_earth(shape: Triangles, cell: Vector2i, dice: RandomNumberGenerator) -> void:
+	var soil := _biome.earth_low.lerp(_biome.earth_high, clampf(0.5 + _noise.get_noise_2d(cell.x * 2.0 + 40.0, cell.y * 2.0) * 0.9, 0.0, 1.0))
+	shape.add_quad(_quad(cell, Vector2.ZERO, Vector2.ONE), soil)
+	# Uneven: a darker hollow and a lighter rise.
+	for i: int in 2:
+		var from := Vector2(dice.randf_range(0.0, 0.55), dice.randf_range(0.0, 0.55))
+		shape.add_quad(_quad(cell, from, from + Vector2(dice.randf_range(0.25, 0.45), dice.randf_range(0.2, 0.4))), soil.darkened(0.14) if i == 0 else soil.lightened(0.07))
+	for i: int in dice.randi_range(2, 5):
+		var at := Vector2(dice.randf_range(0.08, 0.92), dice.randf_range(0.08, 0.92))
+		var size := dice.randf_range(0.012, 0.03)
+		_add_spot(shape, cell, at + Vector2(0.008, 0.008), size, soil.darkened(0.4))
+		_add_spot(shape, cell, at, size, _biome.floor_high.darkened(dice.randf_range(0.0, 0.3)))
+	if dice.randf() < 0.22:
+		var from := Vector2(dice.randf_range(0.05, 0.3), dice.randf_range(0.1, 0.9))
+		for i: int in 3:
+			var to := (from + Vector2(dice.randf_range(0.18, 0.3), dice.randf_range(-0.16, 0.16))).clamp(Vector2.ZERO, Vector2.ONE)
+			_add_stick(shape, cell, from, to, 0.02 - i * 0.005, 0.015 - i * 0.005, _biome.roots)
+			from = to
 
 
 ## Sheets of ice with light caught in them. Where `damp` is high, snow has drifted over.

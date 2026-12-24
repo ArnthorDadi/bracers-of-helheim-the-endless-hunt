@@ -2125,6 +2125,7 @@ func _check_offers() -> void:
 	var better: int = rares.call(lucky)
 	_expect("%s: %d to %d" % [MapOffer.PRIZES[MapOffer.Prize.FORTUNE], usual, better], better > usual * 1.25)
 	var stone_light := _main._darkness.color
+	_expect("a barrow is lit warmer than the hall", level.biome.kind == Biome.Kind.BARROW and stone_light.r > Settings.darkness().r and stone_light.b < Settings.darkness().b)
 	var cold := MapOffer.new()
 	cold.biome = Biome.Kind.ICE
 	_main.start_map(1, 11, cold)
@@ -2144,7 +2145,7 @@ func _check_offers() -> void:
 	_main.go_home(2)
 	await process_frame
 	_expect("nothing of a map is left standing in the hall", level.props.is_empty() and level.actors.get_children().all(func(node: Node) -> bool: return not node is Prop))
-	_expect("the hall is the hall, whatever map he came from", level.biome.kind == Biome.Kind.BARROW and _main._darkness.color.is_equal_approx(stone_light))
+	_expect("the hall is the hall, whatever map he came from", level.biome == Biome.hall() and _main._darkness.color.is_equal_approx(Settings.darkness()))
 	await _close()
 
 
