@@ -952,6 +952,13 @@ func _test_stash() -> void:
 	_check("the fall screen says where his cairn will stand and what it keeps, and nothing without a gift or below the hunt",
 		[told_none, FallView.cairn_text(told_bag, 4), FallView.cairn_text(told_bag, 1), FallView.cairn_text(told_bag, Run.DEPTHS)],
 		["", "Your cairn on stage 4 keeps %s for you" % Blessings.title(1), "Your cairn on stage 2 keeps %s for you" % Blessings.title(1), ""])
+	var track_bag := Inventory.new()
+	var track_none := MapTableView.cairn_stage(track_bag, 1)
+	track_bag.take_blessing(1)
+	track_bag.raise_cairn(4, "a Draugr")
+	_check("the table's track shows his cairn while it is ahead or at the doors, not once he is past it, and says what it keeps",
+		[track_none, MapTableView.cairn_stage(track_bag, 1), MapTableView.cairn_stage(track_bag, 4), MapTableView.cairn_stage(track_bag, 5), MapTableView.cairn_words(track_bag)],
+		[0, 4, 4, 0, "Your cairn keeps %s" % Blessings.title(1)])
 	var quiet_road := MapOffer.new()
 	var hard_road := MapOffer.new()
 	hard_road.dangers = [MapOffer.Danger.TOUGH] as Array[MapOffer.Danger]
