@@ -2,8 +2,9 @@ class_name Loot
 extends RefCounted
 ## One thing that can lie on the ground, and the tables that decide what drops.
 
-## AWL is last so the numbers of the older kinds stay what they were.
-enum Kind { BLOOD, THREAD, EMBER, RUNE, BRACER, ARMOR, GOLD, AWL }
+## New kinds go last so the numbers of the older kinds stay what they were. ARMOR is no longer rolled:
+## an artifact stands where armor stood.
+enum Kind { BLOOD, THREAD, EMBER, RUNE, BRACER, ARMOR, GOLD, AWL, ARTIFACT }
 ## The orb each kind of loot is, for those that are orbs.
 const ORBS := {Kind.THREAD: Orb.Kind.THREAD, Kind.EMBER: Orb.Kind.EMBER, Kind.AWL: Orb.Kind.AWL}
 enum Source { DRAUGR, ELITE, CHEST, BOSS }
@@ -41,6 +42,8 @@ var kind: Kind
 var rune: Rune
 var bracer: Bracer
 var armor: Armor
+## Only for an artifact: its id in Artifacts.
+var artifact: StringName
 ## Only for gold.
 var amount := 0
 
@@ -66,6 +69,12 @@ static func of_bracer(p_bracer: Bracer) -> Loot:
 static func of_armor(p_armor: Armor) -> Loot:
 	var loot := of(Kind.ARMOR)
 	loot.armor = p_armor
+	return loot
+
+
+static func of_artifact(id: StringName) -> Loot:
+	var loot := of(Kind.ARTIFACT)
+	loot.artifact = id
 	return loot
 
 
@@ -99,7 +108,7 @@ static func roll(source: Source, depth: int, find: float, owned: Array[StringNam
 		Source.BOSS:
 			drops.append(of_rune(_new_rune(owned, rng)))
 			drops.append(of_bracer(_roll_bracer(source, depth, find, rng)))
-			drops.append(of_armor(ArmorForge.roll(_roll_rarity(source, find, rng), depth, rng)))
+			drops.append(of_artifact(Artifacts.roll(rng)))
 			for i: int in 5:
 				drops.append(_roll_one(source, depth, find, rng))
 	var gold: Array = GOLD[source]
@@ -122,7 +131,7 @@ static func prize(depth: int, find: float, rng: RandomNumberGenerator) -> Loot:
 		var runes := RuneLibrary.pool()
 		return of_rune(runes[rng.randi() % runes.size()])
 	if rng.randf() < ARMOR_SHARE:
-		return of_armor(ArmorForge.roll(_roll_rarity(Source.CHEST, find, rng), depth, rng))
+		return of_artifact(Artifacts.roll(rng))
 	return of_bracer(_roll_bracer(Source.CHEST, depth, find, rng))
 
 
@@ -139,7 +148,7 @@ static func choice(depth: int, find: float, rng: RandomNumberGenerator) -> Loot:
 		var runes := RuneLibrary.pool()
 		return of_rune(runes[rng.randi() % runes.size()])
 	if rng.randf() < ARMOR_SHARE:
-		return of_armor(ArmorForge.roll(_roll_rarity(Source.CHEST, find, rng), depth, rng))
+		return of_artifact(Artifacts.roll(rng))
 	return of_bracer(_roll_bracer(Source.CHEST, depth, find, rng))
 
 
@@ -147,7 +156,7 @@ static func choice(depth: int, find: float, rng: RandomNumberGenerator) -> Loot:
 static func treasure(depth: int, rng: RandomNumberGenerator) -> Loot:
 	var rarity := Gear.Rarity.MYTHIC if rng.randf() < TREASURE_MYTHIC else Gear.Rarity.RARE
 	if rng.randf() < ARMOR_SHARE:
-		return of_armor(ArmorForge.roll(rarity, depth, rng))
+		return of_artifact(Artifacts.roll(rng))
 	return of_bracer(BracerForge.roll(rarity, depth, rng))
 
 
@@ -161,6 +170,8 @@ func title() -> String:
 			return Orb.TITLES[ORBS[kind]]
 		Kind.RUNE:
 			return rune.title
+		Kind.ARTIFACT:
+			return Artifacts.title(artifact)
 	return gear().title
 
 
@@ -173,6 +184,8 @@ func says() -> String:
 			return Orb.SHORTS[ORBS[kind]] + " for a bracer"
 		Kind.RUNE:
 			return "%s rune: %s" % ["Skill" if rune.is_skill() else "Support", rune.short]
+		Kind.ARTIFACT:
+			return "Artifact: %s" % Artifacts.says(artifact)
 	var words: PackedStringArray = []
 	if kind == Kind.BRACER:
 		words.append("Bracer with %d sockets" % bracer.socket_count)
@@ -191,6 +204,8 @@ func color() -> Color:
 			return Orb.COLORS[ORBS[kind]]
 		Kind.RUNE:
 			return Color(0.4, 0.95, 0.85)
+		Kind.ARTIFACT:
+			return Artifacts.COLOR
 	return gear().color()
 
 
@@ -201,7 +216,7 @@ func gear() -> Gear:
 
 ## Worth a light beam and a shout.
 func is_special() -> bool:
-	return kind == Kind.RUNE or (gear() != null and gear().rarity >= Gear.Rarity.RARE)
+	return kind == Kind.RUNE or kind == Kind.ARTIFACT or (gear() != null and gear().rarity >= Gear.Rarity.RARE)
 
 
 static func _roll_one(source: Source, depth: int, find: float, rng: RandomNumberGenerator) -> Loot:
@@ -216,7 +231,7 @@ static func _roll_one(source: Source, depth: int, find: float, rng: RandomNumber
 		var runes := RuneLibrary.pool()
 		return of_rune(runes[rng.randi() % runes.size()])
 	if rng.randf() < ARMOR_SHARE:
-		return of_armor(ArmorForge.roll(_roll_rarity(source, find, rng), depth, rng))
+		return of_artifact(Artifacts.roll(rng))
 	return of_bracer(_roll_bracer(source, depth, find, rng))
 
 

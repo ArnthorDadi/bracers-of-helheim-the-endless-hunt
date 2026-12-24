@@ -149,6 +149,8 @@ static func worth(loot: Loot) -> int:
 			return 2
 		Loot.Kind.RUNE:
 			return 5
+		Loot.Kind.ARTIFACT:
+			return 6
 	# Plain and magic gear before a rune, rare and mythic gear after it.
 	return 3 + int(loot.gear().rarity) if loot.gear().rarity <= Gear.Rarity.MAGIC else 4 + int(loot.gear().rarity)
 
@@ -349,6 +351,9 @@ func compare_words(prize: Loot) -> String:
 		return ""
 	if prize.kind == Loot.Kind.RUNE:
 		return "%s\n%s\n%s\n\n%s" % [BuildText.colored(prize.rune.title, prize.color().to_html(false)), BuildText.quiet("Skill rune" if prize.rune.is_skill() else "Support rune"), prize.rune.short, BuildText.quiet(inventory.rune_fate(prize.rune))]
+	if prize.kind == Loot.Kind.ARTIFACT:
+		return "%s\n%s\n%s\n\n%s" % [BuildText.colored(prize.title(), prize.color().to_html(false)), BuildText.quiet("Artifact"), Artifacts.says(prize.artifact),
+			BuildText.quiet("Yours for the whole hunt. It replaces nothing.")]
 	if prize.gear() == null:
 		return ""
 	var hint := "Taking it destroys what you wear."
@@ -570,7 +575,7 @@ func _draw_reels(font: Font) -> void:
 				var beat := 0.5 + 0.5 * sin(_age * 6.0)
 				draw_rect(window.grow(7.0 + 3.0 * beat), Color(1, 1, 1, 0.85), false, 3.0)
 				# Gear says it beside the reels, with what he wears: a line here too would run under that.
-				if (_prizes[reel].gear() == null and _prizes[reel].kind != Loot.Kind.RUNE) or inventory == null:
+				if (_prizes[reel].gear() == null and _prizes[reel].kind != Loot.Kind.RUNE and _prizes[reel].kind != Loot.Kind.ARTIFACT) or inventory == null:
 					draw_string(font, Vector2(size.x / 2.0 - 400.0, window.end.y + 78.0), _prizes[reel].says(), HORIZONTAL_ALIGNMENT_CENTER, 800.0, 17, Color(0.92, 0.94, 0.98))
 			else:
 				draw_rect(window, Color(0.0, 0.0, 0.0, 0.45))
@@ -591,5 +596,7 @@ func _draw_prize(canvas: CanvasItem, prize: Loot, rect: Rect2, moved := Vector2.
 			ItemArt.draw_bracer(canvas, rect, prize.bracer)
 		Loot.Kind.ARMOR:
 			ItemArt.draw_armor(canvas, rect, prize.armor)
+		Loot.Kind.ARTIFACT:
+			ItemArt.draw_artifact(canvas, rect, prize.artifact)
 		Loot.Kind.THREAD, Loot.Kind.EMBER, Loot.Kind.AWL:
 			ItemArt.draw_orb(canvas, rect, Orb.create(Loot.ORBS[prize.kind]))

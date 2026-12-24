@@ -1,0 +1,86 @@
+class_name Artifacts
+extends RefCounted
+## Things of power found on a hunt, in the pick of a chest or of a fallen boss. Each one makes his skills
+## or himself better in one way, for the whole hunt. He holds each once, they are never replaced, and a fall
+## takes them all.
+
+const COLOR := Color("ff7ab8")
+## Id, name, what it gives, stat, kind, value. A saved hunt keeps them by id, so the order is free.
+const ALL: Array[Array] = [
+	[&"gungnir", "Gungnir's Splinter", "Throws 1 more of whatever you throw", &"projectiles", StatMod.Kind.FLAT, 1.0],
+	[&"whetstone", "Hrungnir's Whetstone", "+30% damage", &"damage", StatMod.Kind.INCREASED, 0.3],
+	[&"tyr_hand", "Tyr's Hand", "+15% chance of a critical hit", &"crit_chance", StatMod.Kind.FLAT, 0.15],
+	[&"gleipnir", "Gleipnir's Thread", "Hammers and bolts leap to 1 more enemy", &"chains", StatMod.Kind.FLAT, 1.0],
+	[&"feather", "Muninn's Feather", "Thrown things pass through 2 more enemies", &"pierces", StatMod.Kind.FLAT, 2.0],
+	[&"knuckle", "Ymir's Knuckle", "30% wider blasts", &"radius", StatMod.Kind.INCREASED, 0.3],
+	[&"horseshoe", "Sleipnir's Shoe", "Skills are 20% faster", &"speed", StatMod.Kind.INCREASED, 0.2],
+	[&"megingjord", "Megingjord", "+40 max health", &"max_health", StatMod.Kind.FLAT, 40.0],
+	[&"brisingamen", "Brisingamen", "15% less damage taken", &"damage_taken", StatMod.Kind.INCREASED, -0.15],
+	[&"seed", "Idunn's Seed", "+1.5 health a second", &"regen", StatMod.Kind.FLAT, 1.5],
+	[&"fang", "Fenrir's Fang", "+3 health for each kill", &"life_on_kill", StatMod.Kind.FLAT, 3.0],
+	[&"coal", "Surtr's Coal", "Adds 25% of damage as fire. Fire burns.", &"added_fire", StatMod.Kind.FLAT, 0.25],
+	[&"tear", "Skadi's Tear", "Adds 25% of damage as ice. Ice chills and slows.", &"added_ice", StatMod.Kind.FLAT, 0.25],
+	[&"spark", "Thrud's Spark", "Adds 25% of damage as lightning. Lightning shocks.", &"added_lightning", StatMod.Kind.FLAT, 0.25],
+]
+
+## The ids of those he holds, in the order he took them.
+var held: Array[StringName] = []
+
+
+static func row(id: StringName) -> Array:
+	for one: Array in ALL:
+		if one[0] == id:
+			return one
+	return []
+
+
+static func title(id: StringName) -> String:
+	return row(id)[1]
+
+
+static func says(id: StringName) -> String:
+	return row(id)[2]
+
+
+## Any one of them.
+static func roll(rng: RandomNumberGenerator) -> StringName:
+	return ALL[rng.randi() % ALL.size()][0]
+
+
+func has(id: StringName) -> bool:
+	return held.has(id)
+
+
+func take(id: StringName) -> void:
+	if not row(id).is_empty() and not has(id):
+		held.append(id)
+
+
+## Those he does not hold, and that are none of `taken`.
+func open(taken: Array[StringName] = []) -> Array[StringName]:
+	var left: Array[StringName] = []
+	for one: Array in ALL:
+		if not has(one[0]) and not taken.has(one[0]):
+			left.append(one[0])
+	return left
+
+
+func mods() -> Array[StatMod]:
+	var all: Array[StatMod] = []
+	for id: StringName in held:
+		var one := row(id)
+		all.append(StatMod.make(one[3], one[4], float(one[5])))
+	return all
+
+
+func pack() -> Array:
+	return held.map(func(id: StringName) -> String: return String(id))
+
+
+## Ids it does not know are left out: a save from a newer or older game still loads.
+func unpack(data: Variant) -> void:
+	held.clear()
+	if data is Array:
+		for id: Variant in data:
+			if id is String:
+				take(StringName(id))
