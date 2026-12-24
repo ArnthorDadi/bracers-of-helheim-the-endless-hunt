@@ -777,6 +777,16 @@ func _test_stash() -> void:
 	end_words.show_win(hunter, false, true)
 	_check("a first win says what stirs below, and what he keeps", [end_words._title, end_words._story, end_words._rows.map(func(row: Array) -> Array: return [row[0], row[1]]), end_words._closing],
 		["The hunt is won", FallView.STIRS, [["Hunts won", 1], ["Hunts begun", 2], ["Souls kept", 4], ["Renown kept", 9]], FallView.WIN_WORDS])
+	var poor := Inventory.new()
+	_check("far from anything, the end says how far", FallView.next_steps(poor), ["6 more renown carves Leaping Bolt.", "2 more souls pay for Vigor at the well."] as Array[String])
+	poor.renown = 6
+	poor.souls = 1
+	_check("within reach, it says so", FallView.next_steps(poor), ["The rune stone can carve Leaping Bolt now.", "1 more soul pays for Vigor at the well."] as Array[String])
+	_check("the gifts of a hunt are named once each", [FallView.gifts_text("Gifts lost", [0, 5, 0] as Array[int]), FallView.gifts_text("Gifts lost", [] as Array[int])], ["Gifts lost: Thor's Fury x2, Loki's Step", ""])
+	poor.end_run(3, false)
+	var first_deep := poor.went_deeper
+	poor.end_run(3, false)
+	_check("a hunt that clears more stages than any before is a record, once", [first_deep, poor.went_deeper, poor.records["deepest"]], [true, false, 2])
 	end_words.show_win(hunter, true, false)
 	_check("Hel's fall has an ending of its own", [end_words._title, end_words._story.size(), end_words._color], ["Hel has fallen", 3, FallView.HEL])
 	_check("the place below has a name, and is past the last stage", [Run.title(Run.DEPTHS), Run.title(Run.LENGTH), Run.is_depths(Run.LENGTH), Run.is_depths(Run.DEPTHS), Run.is_last(Run.DEPTHS)], ["Helheim", "Stage 10 of 10", false, true, true])
