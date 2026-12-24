@@ -35,6 +35,7 @@ static func write(path: String, inventory: Inventory, depth: int) -> bool:
 		"deeds": inventory.deeds.pack(),
 		"records": inventory.records,
 		"trophies": inventory.trophies,
+		"found": inventory.found,
 		"cursed_trophies": inventory.cursed_trophies,
 		"grave": [inventory.grave_stage, inventory.grave_gift, inventory.grave_by],
 		"oaths": inventory.oaths,
@@ -77,6 +78,13 @@ static func read(path: String, inventory: Inventory) -> Dictionary:
 	if kept is Array and (kept as Array).size() == inventory.trophies.size() and (kept as Array).all(_is_number):
 		for i: int in inventory.trophies.size():
 			inventory.trophies[i] = maxi(0, int((kept as Array)[i]))
+	# Saves from before the joined gifts were counted have none.
+	var kept_found: Variant = data.get("found")
+	inventory.found.clear()
+	if kept_found is Array and (kept_found as Array).all(_is_number):
+		for gift: Variant in kept_found as Array:
+			if Blessings.is_joined(int(gift)) and not inventory.found.has(int(gift)):
+				inventory.found.append(int(gift))
 	var kept_cursed: Variant = data.get("cursed_trophies")
 	if kept_cursed is Array and (kept_cursed as Array).size() == inventory.cursed_trophies.size() and (kept_cursed as Array).all(_is_number):
 		for i: int in inventory.cursed_trophies.size():

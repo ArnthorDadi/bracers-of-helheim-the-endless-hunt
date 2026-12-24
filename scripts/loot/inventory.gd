@@ -3,6 +3,8 @@ extends RefCounted
 ## Everything the player owns. There is one of each rune: finding it again levels it up.
 
 signal changed
+## He holds a joined gift he never held on any hunt before.
+signal gift_found(blessing: int)
 ## Apart from `changed`, since coins come in often and change nothing else.
 signal gold_changed
 
@@ -42,6 +44,8 @@ var deeds := Deeds.new()
 const TROPHY_RENOWN := 3
 ## How often each end boss has fallen to him, in the order of Level.BOSSES. Kept through every fall.
 var trophies: Array[int] = [0, 0, 0]
+## The joined gifts he has held on any hunt, in the order he first found them. No fall takes the memory.
+var found: Array[int] = []
 ## The end boss of the hunt he won last, and whether that was its first fall. For the win screen; not saved.
 ## Oaths sworn for this hunt, as rows of Oaths.ALL, and the most ever kept in one won hunt.
 var oaths: Array[int] = []
@@ -239,6 +243,9 @@ func buy_boon(boon: int) -> bool:
 ## Takes a gift of the gods for the rest of the hunt.
 func take_blessing(blessing: int) -> void:
 	blessings.taken.append(blessing)
+	if Blessings.is_joined(blessing) and not found.has(blessing):
+		found.append(blessing)
+		gift_found.emit(blessing)
 	bless()
 	changed.emit()
 
@@ -285,6 +292,7 @@ func after_run() -> Inventory:
 	next.deeds = deeds
 	next.records = records
 	next.trophies = trophies
+	next.found = found
 	next.last_trophy = last_trophy
 	next.trophy_is_new = trophy_is_new
 	# Oaths stand from hunt to hunt until he takes them back at the map table.

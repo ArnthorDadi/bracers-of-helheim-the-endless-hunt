@@ -81,6 +81,11 @@ func held(blessing: int) -> int:
 	return taken.count(blessing)
 
 
+## What is said the first time he ever holds a joined gift: "Never held before: Fimbulwinter. 3 of 6 joined gifts found."
+static func found_words(blessing: int, found: int) -> String:
+	return "Never held before: %s. %s" % [title(blessing), "Every joined gift found." if found >= JOINED.size() else "%d of %d joined gifts found." % [found, JOINED.size()]]
+
+
 static func is_joined(blessing: int) -> bool:
 	return JOINED.has(blessing)
 
