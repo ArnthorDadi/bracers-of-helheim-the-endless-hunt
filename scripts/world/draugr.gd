@@ -267,7 +267,7 @@ func _place_bar() -> void:
 
 
 ## `fling` throws the body if this hit kills. It defaults to the knockback.
-func take_hit(parts: Dictionary, knockback: Vector2, fling := knockback) -> void:
+func take_hit(parts: Dictionary, knockback: Vector2, fling := knockback, crit := false) -> void:
 	if health <= 0.0:
 		return
 	level.wake(self)
@@ -281,19 +281,19 @@ func take_hit(parts: Dictionary, knockback: Vector2, fling := knockback) -> void
 	_knockback += knockback * knockback_taken
 	_flash = hit_flash
 	level.sound(&"hit", ground)
-	_show_hit(dealt, fling, Chanter.COLOR if ward_left > 0.0 else _strongest_color(parts))
+	_show_hit(dealt, fling, Chanter.COLOR if ward_left > 0.0 else _strongest_color(parts), crit)
 	_lose_health(dealt, fling)
 
 
 ## Harder hits, measured against full health, look bigger.
-func _show_hit(dealt: float, push: Vector2, color: Color) -> void:
+func _show_hit(dealt: float, push: Vector2, color: Color, crit := false) -> void:
 	var weight := clampf(dealt / max_health, 0.0, 1.0)
 	var direction := Iso.to_screen(push).normalized()
 	_recoil = maxf(_recoil, lerpf(0.5, 1.0, weight) * recoil_taken)
 	if direction.x != 0.0:
 		_recoil_side = signf(direction.x)
 	level.add_effect(Sparks.create(position, _body.position + Vector2(0, -bar_height * 0.45) - direction * radius * 0.6, direction, color, lerpf(0.7, 1.3, weight)))
-	level.add_effect(DamageNumber.create(position + Vector2(0, 10.0 - bar_height), dealt, color, lerpf(0.8, 1.25, weight)))
+	level.add_effect(DamageNumber.create(position + Vector2(0, 10.0 - bar_height), dealt, color, lerpf(0.8, 1.25, weight), crit))
 
 
 func _think(delta: float) -> void:

@@ -138,7 +138,7 @@ static func _bonuses(p_bracer: Bracer) -> PackedStringArray:
 
 
 static func _armor_bonuses(piece: Armor) -> PackedStringArray:
-	var lines: PackedStringArray = [quiet("%s %s" % [RARITIES[piece.rarity], Armor.NAMES[piece.slot].to_lower()])]
+	var lines: PackedStringArray = [quiet("Grade %s %s" % [piece.letter(), Armor.NAMES[piece.slot].to_lower()])]
 	for mod: StatMod in piece.mods:
 		lines.append(mod.describe())
 	return lines

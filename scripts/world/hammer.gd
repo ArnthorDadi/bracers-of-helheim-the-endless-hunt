@@ -111,7 +111,8 @@ func _draw_trail() -> void:
 
 func _strike(target: Draugr) -> void:
 	_hit.append(target)
-	target.take_hit(_spec.parts, _direction * 90.0)
+	var crit := _level.player.rolls_crit()
+	target.take_hit(Player.crit_parts(_spec.parts) if crit else _spec.parts, _direction * 90.0, _direction * 90.0, crit)
 	_level.player.heal(_use.healing())
 	if _returning:
 		return

@@ -32,6 +32,8 @@ func describe() -> String:
 			return "+%d projectile jumps" % int(value)
 		&"max_health":
 			return "%+d max health" % int(value)
+		&"crit_chance":
+			return "%s chance of a critical hit" % percent
 		&"life_on_kill":
 			return "%d health per kill" % int(value)
 		&"added_fire":
@@ -62,6 +64,8 @@ func brief() -> String:
 	match stat:
 		&"max_health":
 			return "%+d health" % int(value)
+		&"crit_chance":
+			return "%s crit" % percent
 		&"life_on_kill":
 			return "+%d per kill" % int(value)
 		&"regen":

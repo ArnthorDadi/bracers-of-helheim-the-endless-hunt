@@ -48,16 +48,16 @@ func blocks(way: Vector2) -> bool:
 	return guard_up() and way != Vector2.ZERO and -way.normalized().dot(_facing) > FRONT
 
 
-func take_hit(parts: Dictionary, knockback: Vector2, fling := knockback) -> void:
+func take_hit(parts: Dictionary, knockback: Vector2, fling := knockback, crit := false) -> void:
 	if not blocks(fling):
-		super(parts, knockback, fling)
+		super(parts, knockback, fling, crit)
 		return
 	var glancing := {}
 	for kind: StringName in parts:
 		glancing[kind] = parts[kind] * LET_THROUGH
 	_block_flash = 1.0
 	level.sound(&"block", ground)
-	super(glancing, knockback * LET_THROUGH, fling)
+	super(glancing, knockback * LET_THROUGH, fling, crit)
 
 
 func _process(delta: float) -> void:

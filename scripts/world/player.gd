@@ -7,6 +7,8 @@ signal skills_changed
 signal hurt(share: float)
 
 const SPEED := 235.0
+## How much harder a critical hit lands.
+const CRIT_DAMAGE := 2.0
 ## A run without attacking builds up to a sprint.
 const SPRINT := 0.38
 const SPRINT_AFTER := 0.45
@@ -187,6 +189,23 @@ func is_dodging() -> bool:
 ## From 0 when walking to 1 at a full sprint.
 func sprint() -> float:
 	return clampf((_run_time - SPRINT_AFTER) / SPRINT_BUILD, 0.0, 1.0)
+
+
+func crit_chance() -> float:
+	return clampf(inventory.stat(&"crit_chance", 0.0), 0.0, 1.0)
+
+
+## Whether this hit of a skill is a critical one. Draws no random number when it can't be.
+func rolls_crit() -> bool:
+	var chance := crit_chance()
+	return chance > 0.0 and randf() < chance
+
+
+static func crit_parts(parts: Dictionary) -> Dictionary:
+	var harder := {}
+	for element: StringName in parts:
+		harder[element] = parts[element] * CRIT_DAMAGE
+	return harder
 
 
 func max_health() -> float:
@@ -491,7 +510,8 @@ func _hit_area(use: SkillUse, at: Vector2, knockback: float, share := 1.0) -> vo
 	level.add_effect(Burst.create(at, spec.radius, spec.rune.color))
 	for enemy: Draugr in level.enemies_within(at, spec.radius):
 		var away := ground.direction_to(enemy.ground)
-		enemy.take_hit(parts, away * knockback, away)
+		var crit := rolls_crit()
+		enemy.take_hit(Player.crit_parts(parts) if crit else parts, away * knockback, away, crit)
 		heal(use.healing())
 
 

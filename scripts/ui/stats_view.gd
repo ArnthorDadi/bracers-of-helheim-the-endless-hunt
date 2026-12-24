@@ -102,7 +102,8 @@ func _refresh() -> void:
 			attacks.append(_skill(socket))
 	at = _add_group("Kill", Vector2(RIGHT, TOP), RIGHT_WIDTH, attacks, SKILL_STEP)
 	var explode := _number("Slain enemies explode", &"explode", inventory.stat(&"explode", 0.0) * 100.0, 0.0, "%d%% of their health")
-	at = _add_rows(at, RIGHT_WIDTH, [explode], STEP)
+	var crits := _number("Critical hits", &"crit_chance", player.crit_chance() * 100.0, 0.0, "%d%%", false, "A critical hit lands %d times as hard." % roundi(Player.CRIT_DAMAGE))
+	at = _add_rows(at, RIGHT_WIDTH, [crits, explode], STEP)
 	_add_group("Find", at + Vector2(0, GROUP_GAP), RIGHT_WIDTH, [
 		_number("Rarer loot", &"find", inventory.stat(&"find", 1.0) * 100.0 - 100.0, 0.0, "%+d%%"),
 		_number("Loot from draugr", &"drop_chance", inventory.stat(&"drop_chance", 1.0) * 100.0 - 100.0, 0.0, "%+d%%"),

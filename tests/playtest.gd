@@ -326,7 +326,7 @@ func _wear_best() -> void:
 			bag.equip(i)
 		elif bag.slots[i] is Armor:
 			var worn := bag.armor[(bag.slots[i] as Armor).slot]
-			if worn == null or (bag.slots[i] as Armor).rarity > worn.rarity:
+			if worn == null or (bag.slots[i] as Armor).grade > worn.grade:
 				bag.wear_armor(i)
 
 
@@ -1794,13 +1794,13 @@ func _check_armor_screen() -> void:
 	before = before.duplicate()
 	await _click(tiles[bag.slots.find(bag.find_orb(Orb.Kind.EMBER))], MOUSE_BUTTON_RIGHT)
 	await _click(worn[Armor.Slot.HELMET])
-	_expect("an ember rerolls worn armor", helmet.mods != before and _orbs(Orb.Kind.EMBER) == 1)
+	_expect("an ember does nothing to armor", helmet.mods == before and _orbs(Orb.Kind.EMBER) == 2 and screen._note.text.begins_with("Its grade decides"))
 	await _click(tiles[bag.slots.find(bag.find_orb(Orb.Kind.THREAD))], MOUSE_BUTTON_RIGHT)
 	await _click(worn[Armor.Slot.HELMET])
-	_expect("a thread does not work on armor", _orbs(Orb.Kind.THREAD) == 1 and screen._note.text.begins_with("Armor has no sockets"))
+	_expect("a thread does not work on armor", _orbs(Orb.Kind.THREAD) == 1 and screen._note.text.begins_with("Its grade decides"))
 	screen.put_back()
 	await _click(tiles[9], MOUSE_BUTTON_RIGHT, true)
-	_expect("armor breaks down too", bag.slots[9] == null and _orbs(Orb.Kind.EMBER) == 2)
+	_expect("armor breaks down too", bag.slots[9] == null and _orbs(Orb.Kind.EMBER) == 3)
 	await _close()
 
 
@@ -2114,7 +2114,7 @@ func _check_armor_effects() -> void:
 	# The body shows what he wears.
 	wear.call(Armor.Slot.CHEST, &"max_health", 30.0, StatMod.Kind.FLAT)
 	var paint := func(part: Sprite2D) -> Color: return (part.material as ShaderMaterial).get_shader_parameter(&"metal")
-	_expect("his body shows it", paint.call(player._body._torso) == Gear.COLORS[Gear.Rarity.MAGIC] and paint.call(player._body._head).a == 0.0)
+	_expect("his body shows it", paint.call(player._body._torso) == Armor.GRADE_COLORS[Armor.Grade.F] and paint.call(player._body._head).a == 0.0)
 	var views: Array[bool] = []
 	for facing: Vector2 in [Vector2.UP, Vector2(1, -1), Vector2(1, -0.25), Vector2.RIGHT, Vector2(1, -0.25), Vector2.DOWN]:
 		player._body.animate(0.02, Vector2.ZERO, facing)

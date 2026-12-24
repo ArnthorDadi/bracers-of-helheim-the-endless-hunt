@@ -1,58 +1,40 @@
 class_name ArmorForge
 extends RefCounted
-## Makes random armor. The helmet finds, the chest survives and the boots move.
+## Makes armor. The helmet strikes true, the chest survives and the boots move.
 
-## For each slot: stat, kind, tag, lowest, highest, weight
+## For each slot: stat, kind, tag, value at F, value at S, weight
 const AFFIXES: Array[Array] = [
-	[
-		[&"find", StatMod.Kind.INCREASED, &"", 0.2, 0.5, 8],
-		[&"drop_chance", StatMod.Kind.INCREASED, &"", 0.15, 0.35, 8],
-		[&"pickup", StatMod.Kind.INCREASED, &"", 0.4, 1.0, 8],
-		[&"sight", StatMod.Kind.INCREASED, &"", 0.25, 0.6, 6],
-		[&"warn", StatMod.Kind.FLAT, &"", 1.0, 1.0, 4],
-	],
-	[
-		[&"max_health", StatMod.Kind.FLAT, &"", 15.0, 35.0, 10],
-		[&"damage_taken", StatMod.Kind.INCREASED, &"", -0.14, -0.06, 8],
-		[&"life_on_kill", StatMod.Kind.FLAT, &"", 1.0, 3.0, 7],
-		[&"regen", StatMod.Kind.FLAT, &"", 0.5, 1.5, 7],
-		[&"blood", StatMod.Kind.INCREASED, &"", 0.3, 0.8, 5],
-	],
-	[
-		[&"move_speed", StatMod.Kind.INCREASED, &"", 0.06, 0.15, 10],
-		[&"dodge_recharge", StatMod.Kind.INCREASED, &"", 0.15, 0.4, 8],
-		[&"dodge_length", StatMod.Kind.INCREASED, &"", 0.15, 0.35, 6],
-		[&"fire_trail", StatMod.Kind.FLAT, &"", 0.8, 1.6, 5],
-		[&"dodges", StatMod.Kind.FLAT, &"", 1.0, 1.0, 3],
-	],
+	[[&"crit_chance", StatMod.Kind.FLAT, &"", 0.03, 0.2, 1]],
+	[[&"max_health", StatMod.Kind.FLAT, &"", 8.0, 50.0, 1]],
+	[[&"move_speed", StatMod.Kind.INCREASED, &"", 0.03, 0.17, 1]],
 ]
-const LAST: Array[Array] = [["Helm", "Crown", "Gaze"], ["Mail", "Hide", "Plate"], ["Treads", "Stride", "Boots"]]
-const PLAIN: Array[String] = ["Runed Helm", "Runed Mail", "Runed Boots"]
-## One for each slot: title, mods as [stat, kind, value]
-const MYTHICS: Array[Array] = [
-	["Huginn's Eye", [[&"warn", StatMod.Kind.FLAT, 1.0], [&"sight", StatMod.Kind.INCREASED, 1.0], [&"drop_chance", StatMod.Kind.INCREASED, 0.5]]],
-	["Fafnir's Hide", [[&"damage_taken", StatMod.Kind.INCREASED, -0.25], [&"max_health", StatMod.Kind.FLAT, 60.0], [&"move_speed", StatMod.Kind.INCREASED, -0.1]]],
-	["Sleipnir's Shoes", [[&"dodges", StatMod.Kind.FLAT, 2.0], [&"fire_trail", StatMod.Kind.FLAT, 2.5]]],
+## For each slot, what each grade gives, from F to S.
+const VALUES: Array[Array] = [
+	[0.03, 0.05, 0.08, 0.11, 0.15, 0.2],
+	[8.0, 14.0, 20.0, 28.0, 38.0, 50.0],
+	[0.03, 0.05, 0.07, 0.1, 0.13, 0.17],
 ]
+const FIRST: Array[String] = ["Cracked", "Worn", "Sturdy", "Runed", "Jarl's"]
+const LAST: Array[String] = ["Helm", "Mail", "Boots"]
+## The best of each slot has a name of its own.
+const BEST: Array[String] = ["Huginn's Eye", "Fafnir's Hide", "Sleipnir's Shoes"]
+## The lower of the two grades that a drop of each rarity can be.
+const LOWEST: Array[int] = [Armor.Grade.F, Armor.Grade.D, Armor.Grade.B, Armor.Grade.S]
 
 
-## There is no normal armor. It would do nothing.
-static func roll(rarity: Gear.Rarity, depth: int, rng: RandomNumberGenerator) -> Armor:
+static func make(slot: Armor.Slot, grade: Armor.Grade) -> Armor:
 	var armor := Armor.new()
-	armor.slot = rng.randi() % Armor.Slot.size() as Armor.Slot
-	armor.rarity = maxi(rarity, Gear.Rarity.MAGIC) as Gear.Rarity
-	if armor.rarity == Gear.Rarity.MYTHIC:
-		var recipe: Array = MYTHICS[armor.slot]
-		armor.title = recipe[0]
-		for mod: Array in recipe[1]:
-			armor.mods.append(StatMod.make(mod[0], mod[1], mod[2]))
-		return armor
-	reroll_mods(armor, depth, rng)
-	armor.title = PLAIN[armor.slot]
-	if armor.rarity == Gear.Rarity.RARE:
-		armor.title = "%s %s" % [BracerForge.FIRST[rng.randi() % BracerForge.FIRST.size()], LAST[armor.slot][rng.randi() % LAST[armor.slot].size()]]
+	armor.slot = slot
+	armor.grade = grade
+	armor.rarity = Armor.RARITIES[grade]
+	armor.title = BEST[slot] if grade == Armor.Grade.S else "%s %s" % [FIRST[grade], LAST[slot]]
+	var affix: Array = AFFIXES[slot][0]
+	armor.mods = [StatMod.make(affix[0], affix[1], VALUES[slot][grade])]
 	return armor
 
 
-static func reroll_mods(armor: Armor, depth: int, rng: RandomNumberGenerator) -> void:
-	BracerForge.roll_mods(armor, AFFIXES[armor.slot], depth, rng)
+## Rarer drops are better grades: normal F or D, magic D or C, rare B or A, mythic S.
+static func roll(rarity: Gear.Rarity, _depth: int, rng: RandomNumberGenerator) -> Armor:
+	var slot := rng.randi() % Armor.Slot.size() as Armor.Slot
+	var grade := LOWEST[rarity] + (rng.randi() % 2 if rarity != Gear.Rarity.MYTHIC else 0)
+	return make(slot, grade as Armor.Grade)

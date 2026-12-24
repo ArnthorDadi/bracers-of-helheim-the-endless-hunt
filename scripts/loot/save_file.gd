@@ -13,8 +13,9 @@ enum Result { LOADED, MISSING, BROKEN }
 ## 6 kept no records.
 ## 8 had no souls and no boons.
 ## 9 had no renown, knew every rune, and paid deeds in gold.
+## 10 had armor with several bonuses and no grade, and eight boons.
 ## 7 had maps without end. Its depth becomes the stage of a hunt under way.
-const VERSION := 10
+const VERSION := 11
 ## More than anyone can earn, and still safe to add to.
 const MAX_GOLD := 1000000000
 
@@ -157,6 +158,11 @@ static func _parse(path: String) -> Dictionary:
 			for deed: Variant in data["deeds"]:
 				if deed is Array and deed.size() == 5:
 					deed[4] = 2
+		data["version"] = 10
+	if _in_range(data.get("version"), 10, 10):
+		if data.get("boons") is Array:
+			while data["boons"].size() < Boons.COUNT:
+				data["boons"].append(0)
 		data["version"] = VERSION
 	return data if _is_valid(data) else {}
 
@@ -184,7 +190,7 @@ static func _pack_item(item: RefCounted) -> Variant:
 		return {"orb": (item as Orb).kind, "count": (item as Orb).count}
 	if item is Armor:
 		var armor := item as Armor
-		return {"slot": armor.slot, "title": armor.title, "rarity": armor.rarity, "mods": armor.mods.map(_pack_mod), "locked": armor.locked}
+		return {"slot": armor.slot, "title": armor.title, "grade": armor.grade, "locked": armor.locked}
 	return _pack_bracer(item as Bracer) if item is Bracer else _pack_rune(item as Rune)
 
 
@@ -194,11 +200,9 @@ static func _unpack_item(data: Variant) -> RefCounted:
 	if data.has("orb"):
 		return Orb.create(int(data["orb"]) as Orb.Kind, int(data["count"]))
 	if data.has("slot"):
-		var armor := Armor.new()
-		armor.slot = int(data["slot"]) as Armor.Slot
-		armor.title = data["title"]
-		armor.rarity = int(data["rarity"]) as Gear.Rarity
-		armor.mods.assign(data["mods"].map(_unpack_mod))
+		# Older armor had a rarity and bonuses of its own. It becomes the grade nearest to it.
+		var grade := int(data["grade"]) if data.has("grade") else ArmorForge.LOWEST[int(data["rarity"])]
+		var armor := ArmorForge.make(int(data["slot"]) as Armor.Slot, grade as Armor.Grade)
 		armor.locked = data.get("locked", false)
 		return armor
 	return _unpack_bracer(data) if data.has("sockets") else _unpack_rune(data)
@@ -289,7 +293,7 @@ static func _is_item(data: Variant) -> bool:
 
 static func _is_armor(data: Variant) -> bool:
 	return data == null or (data is Dictionary and not data.has("orb") and _in_range(data.get("slot"), 0, Armor.Slot.size() - 1) and data.get("title") is String \
-		and _in_range(data.get("rarity"), 0, Gear.Rarity.size() - 1) and _is_list(data.get("mods"), -1, _is_mod) and data.get("locked", false) is bool)
+		and (_in_range(data.get("grade"), 0, Armor.Grade.size() - 1) or (not data.has("grade") and _in_range(data.get("rarity"), 0, Gear.Rarity.size() - 1))) and data.get("locked", false) is bool)
 
 
 static func _is_rune(data: Variant) -> bool:
