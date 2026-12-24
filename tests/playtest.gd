@@ -36,6 +36,10 @@ var _bodies := 0
 
 
 func _initialize() -> void:
+	# The checks are about what enemies do. How hard they hit is set in Menace and tried by hand.
+	# MENACE=wild in the environment plays a part with the knobs as shipped.
+	if OS.get_environment("MENACE") != "wild":
+		Menace.calm()
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0:
 		_part = args[0]
@@ -125,6 +129,7 @@ func _run() -> void:
 		await _check_leaper()
 		await _check_ranged_threat()
 		await _check_exp_shards()
+		await _check_menace()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -186,6 +191,10 @@ func _one_map(runes: Array) -> void:
 	for i: int in runes.size():
 		inventory.bracer.sockets[i] = null if runes[i] == &"" else RuneLibrary.find(runes[i])
 	inventory.changed.emit()
+	# These parts are about a build's sounds and the way through a map. Since kills stopped dropping
+	# healing, whether the bot lives through the first boss turns on chance, so here he is hit softer.
+	if _part != "still" and OS.get_environment("MENACE") != "wild":
+		Menace.damage = 0.7
 	_main.start_map(1, 11)
 	var time := await _play_map(_part == "still")
 	if _part == "still":
@@ -5002,4 +5011,70 @@ func _check_exp_shards() -> void:
 	for frame: int in 240:
 		await process_frame
 	_expect("and is his", of_kind.call(ExpShard).is_empty() and growth.taken.size() * 1000 + growth.xp + growth.level() * 100000 != taken_before)
+	await _close()
+
+
+## A warlock's mending is a chain, and Menace turns every enemy up from one place.
+func _check_menace() -> void:
+	await _open()
+	_main.start_map(3, 11)
+	await process_frame
+	var level := _main.level
+	var player := _main.player
+	for enemy: Draugr in level.enemies.duplicate():
+		if enemy != level.boss:
+			level.enemies.erase(enemy)
+			enemy.queue_free()
+	level.awake.clear()
+	player._grace_left = 1000.0
+	var warlock: Warlock = level.spawn(Level.WARLOCK, player.ground + Vector2(200, 0))
+	var stand := func(way: Vector2, share: float) -> Draugr:
+		var foe := level.spawn(Level.DRAUGR, warlock.ground + way)
+		foe._speed = 0.0
+		foe.damage = 0.0
+		level.wake(foe)
+		foe.health = foe.max_health * share
+		return foe
+	warlock._speed = 0.0
+	level.wake(warlock)
+	# Two clusters in her reach, each with a worst one and four beside it, and one more wounded far from both.
+	var worst_a: Draugr = stand.call(Vector2(300, 0), 0.1)
+	var worst_b: Draugr = stand.call(Vector2(-300, 0), 0.2)
+	var beside: Array[Draugr] = []
+	for i: int in 4:
+		beside.append(stand.call(Vector2(300, 0) + Vector2(0, 30.0 + 30.0 * i), 0.5))
+	var alone: Draugr = stand.call(Vector2(0, 300), 0.6)
+	var whole: Draugr = stand.call(Vector2(-300, 40), 1.0)
+	var links := warlock.chain()
+	var reached := links.map(func(link: Array) -> Draugr: return link[1])
+	_expect("her mending goes to the two worst wounded, and from each to the three wounded closest to it: %d links" % links.size(),
+		links.size() == 5 and reached.slice(0, 2) == [worst_a, worst_b] and reached.slice(2) == beside.slice(0, 3) and not reached.has(alone) and not reached.has(whole)
+		and links.slice(2).all(func(link: Array) -> bool: return link[0] == worst_a))
+	warlock._mend_left = 0.0
+	warlock._bolt_left = 100.0
+	for frame: int in 5:
+		await process_frame
+	_expect("each of them is mended once, the rest not: %.2f %.2f %.2f %.2f" % [worst_a.health / worst_a.max_health, beside[0].health / beside[0].max_health, beside[3].health / beside[3].max_health, alone.health / alone.max_health],
+		is_equal_approx(worst_a.health, worst_a.max_health * (0.1 + Warlock.MEND_SHARE)) and is_equal_approx(beside[0].health, beside[0].max_health * (0.5 + Warlock.MEND_SHARE))
+		and is_equal_approx(beside[3].health, beside[3].max_health * 0.5) and is_equal_approx(alone.health, alone.max_health * 0.6))
+	_expect("green lines show who", level.actors.get_children().any(func(node: Node) -> bool: return node is MendChain and (node as MendChain)._links.size() == 10))
+	var calm := level.spawn(Level.DRAUGR, player.ground + Vector2(400, 300))
+	var calm_boss_health := level.boss.max_health
+	var calm_packs := [level.leapers_in_pack(), level.has_warlock(1), level.has_warlock(2)]
+	Menace.wild()
+	var wild := level.spawn(Level.DRAUGR, player.ground + Vector2(400, 330))
+	var wild_packs := [level.leapers_in_pack(), level.has_warlock(1), level.has_warlock(2)]
+	var tougher := wild.max_health / calm.max_health
+	var harder := wild.damage / calm.damage
+	_main.start_map(3, 11)
+	await process_frame
+	var wild_boss_health := _main.level.boss.max_health
+	var wild_count := _main.level.enemies.size()
+	Menace.calm()
+	_main.start_map(3, 11)
+	await process_frame
+	_expect("Menace turns enemies up from one place: health x%.2f, damage x%.2f, the boss x%.2f" % [tougher, harder, wild_boss_health / calm_boss_health],
+		is_equal_approx(tougher, 1.6) and is_equal_approx(harder, 1.8) and is_equal_approx(wild_boss_health / calm_boss_health, 1.5))
+	_expect("and fills the packs: %d enemies against %d, kinds %s against %s" % [wild_count, _main.level.enemies.size(), wild_packs, calm_packs],
+		wild_count > _main.level.enemies.size() * 1.15 and wild_packs == [2, true, false] and calm_packs == [1, false, true])
 	await _close()

@@ -1,7 +1,8 @@
 class_name Warlock
 extends Draugr
 ## A worker of seidr. She stands back and does two things in turn: a bolt at the hunter along a line
-## she shows first, and a mending of every wounded enemy near her, seen as a green ring. Left alone
+## she shows first, and a mending that goes to the two worst wounded in a long reach and jumps on from
+## each to the three beside it, seen as green lines. Left alone
 ## she undoes his work, so she is the one to reach first. Frail, and she heals neither herself nor a boss.
 
 const COMFORT := 340.0
@@ -14,7 +15,12 @@ const LOCK_TIME := 0.25
 const BOLT_REST := 2.6
 const BOLT_SPEED := 330.0
 const MEND_REST := 4.5
-const MEND_REACH := 230.0
+## How far she reaches for the first two. Far: she is not safe to leave for later.
+const MEND_REACH := 420.0
+## From each of the two it jumps on to those within this of it.
+const JUMP_REACH := 170.0
+const FIRST := 2
+const JUMPS := 3
 ## Of each one's full health, a mending.
 const MEND_SHARE := 0.3
 const FRAILER := 0.75
@@ -49,23 +55,47 @@ func _process(delta: float) -> void:
 	_aim_line.queue_redraw()
 
 
-## The wounded she could mend now: awake, near, not herself, not a boss.
+## The wounded she could reach now: awake, in reach, not herself, not a boss.
 func wounded() -> Array[Draugr]:
+	return _wounded_near(ground, MEND_REACH, [])
+
+
+func _wounded_near(at: Vector2, reach: float, taken: Array) -> Array[Draugr]:
 	var found: Array[Draugr] = []
 	for enemy: Draugr in level.awake:
-		if enemy != self and enemy != level.boss and enemy.health > 0.0 and enemy.health < enemy.max_health and enemy.ground.distance_to(ground) <= MEND_REACH:
+		if enemy != self and enemy != level.boss and not taken.has(enemy) and enemy.health > 0.0 and enemy.health < enemy.max_health and enemy.ground.distance_to(at) <= reach:
 			found.append(enemy)
 	return found
 
 
+## Who one mending reaches, as pairs of [from, to]: the two with the least health left, then from each
+## of them the three wounded closest to it. Nobody twice.
+func chain() -> Array:
+	var first := wounded()
+	first.sort_custom(func(a: Draugr, b: Draugr) -> bool: return a.health / a.max_health < b.health / b.max_health)
+	first = first.slice(0, FIRST)
+	var taken: Array = first.duplicate()
+	var links: Array = []
+	for target: Draugr in first:
+		links.append([self, target])
+	for target: Draugr in first:
+		var beside := _wounded_near(target.ground, JUMP_REACH, taken)
+		beside.sort_custom(func(a: Draugr, b: Draugr) -> bool: return a.ground.distance_to(target.ground) < b.ground.distance_to(target.ground))
+		for enemy: Draugr in beside.slice(0, JUMPS):
+			taken.append(enemy)
+			links.append([target, enemy])
+	return links
+
+
 func mend() -> int:
-	var mended := wounded()
-	for enemy: Draugr in mended:
+	var links := chain()
+	for link: Array in links:
+		var enemy: Draugr = link[1]
 		enemy.health = minf(enemy.max_health, enemy.health + enemy.max_health * MEND_SHARE)
-		level.add_effect(Sparks.create(enemy.position, Vector2(0, -enemy.bar_height * 0.5), Vector2.UP, MendPulse.COLOR, 1.0))
-	level.add_effect(MendPulse.create(ground, MEND_REACH))
+		level.add_effect(Sparks.create(enemy.position, Vector2(0, -enemy.bar_height * 0.5), Vector2.UP, MendChain.COLOR, 1.0))
+	level.add_effect(MendChain.create(links))
 	level.sound(&"hex", ground)
-	return mended.size()
+	return links.size()
 
 
 func _think(delta: float) -> void:

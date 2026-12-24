@@ -6,6 +6,7 @@ var _passed := 0
 
 
 func _initialize() -> void:
+	Menace.calm()
 	_test_stat_order()
 	_test_tagged_mods()
 	_test_links()
