@@ -347,6 +347,23 @@ func _play_map(still: bool) -> float:
 		var bag := _main.player.inventory
 		print("stuck at %s, goal %s, %d free slots, enemy in sight: %s" % [DungeonMap.to_grid(_main.player.ground), _field_goal,
 			bag.slots.count(null), level.nearest_enemy(_main.player.ground, 420.0)])
+		# What he was walking to and how far it still was, so a stuck hunt can be told from a slow one.
+		var stuck_goal := "the boss's place"
+		var stuck_gap := level.map.boss_at().distance_to(_main.player.ground)
+		for stuck_node: Node in level.actors.get_children():
+			var stuck_at := Vector2.INF
+			var stuck_name := ""
+			if stuck_node is Drop and (stuck_node as Drop)._wanted():
+				stuck_at = (stuck_node as Drop).ground
+				stuck_name = "a drop (%s)" % (stuck_node as Drop).loot.title()
+			elif stuck_node is Chest and not (stuck_node as Chest).opened and level.boss != null:
+				stuck_at = (stuck_node as Chest).ground
+				stuck_name = "a chest"
+			if stuck_at.is_finite() and stuck_at.distance_to(_main.player.ground) < stuck_gap:
+				stuck_gap = stuck_at.distance_to(_main.player.ground)
+				stuck_goal = stuck_name
+		print("stuck on the way to %s, %.0f away, on a wall: %s, map seed %d, boss awake: %s, %d enemies left" % [stuck_goal, stuck_gap,
+			level.map.is_blocked(_main.player.ground), level.map_seed_used, level.boss != null and level.awake.has(level.boss), level.enemies.size()])
 	return time
 
 
