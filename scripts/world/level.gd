@@ -16,7 +16,8 @@ signal leveled
 ## Whether kills count towards levels. Off where a check needs his stats to stay what they are.
 var levels := true
 ## Whoever hears it answers with take_prize for the one prize he takes.
-signal hoard_opened(prizes: Array[Loot], tier: int, at: Vector2, golden: bool)
+## `title` names whose it is when it is not a chest's: "Hrodvar's hoard".
+signal hoard_opened(prizes: Array[Loot], tier: int, at: Vector2, golden: bool, title: String)
 ## Big words across the screen, about something at `at` on the screen plane.
 ## A few words about a kind of enemy the player meets for the first time.
 signal tip(title: String, text: String)
@@ -184,6 +185,7 @@ func _process(delta: float) -> void:
 		_empty_for = 0.0
 	if swarm != null:
 		swarm.tick(delta)
+	_tick_boss_pick(delta)
 	if is_timed():
 		_run_clock(delta)
 	_wake_left -= delta
@@ -277,6 +279,7 @@ func _clear(p_depth: int, map_seed: int) -> void:
 	biome = Biome.hall() if is_home else Biome.of(offer.biome)
 	stations.clear()
 	hit_stop.cancel()
+	_boss_pick_in = 0.0
 	_end_streak()
 	player.camera.stop_look()
 	rng.seed = map_seed
@@ -414,7 +417,47 @@ func open_hoard(at: Vector2, forced := -1, golden := true) -> void:
 	var prizes: Array[Loot] = []
 	for i: int in Chest.PRIZES[tier]:
 		prizes.append(Loot.treasure(depth, dice) if tier == Chest.Tier.KINGLY else Loot.choice(depth, find, dice))
-	hoard_opened.emit(prizes, tier, at, golden)
+	hoard_opened.emit(prizes, tier, at, golden, "")
+
+
+## What a fallen boss leaves. His gold and blood, and what the map promised, burst out of him as before.
+## The rest is a choice of three, shown once his death has had its moment: one is always rare gear or better.
+const BOSS_PICK_WAIT := 0.9
+var _boss_pick_in := 0.0
+var _boss_pick_at := Vector2.ZERO
+var _boss_pick_title := ""
+
+
+func _boss_loot(fallen: Draugr) -> void:
+	var at := fallen.ground
+	var find := player.inventory.stat(&"find", 1.0) - 1.0
+	if offer.prizes.has(MapOffer.Prize.FORTUNE):
+		find = (1.0 + find) * 2.0 - 1.0
+	var spilled: Array[Loot] = []
+	for rolled: Loot in Loot.roll(Loot.Source.BOSS, depth, find, _known_runes(), rng, player.inventory.stat(&"drop_chance", 1.0)):
+		if rolled.kind == Loot.Kind.GOLD or rolled.kind == Loot.Kind.BLOOD:
+			spilled.append(rolled)
+	spilled.append_array(offer.boss_loot(rng))
+	spilled.append_array(offer.reward_loot(rng, _known_runes(), depth))
+	_scatter(spilled, at, LastLight.GATHER, rng)
+	_boss_pick_in = BOSS_PICK_WAIT
+	_boss_pick_at = at
+	_boss_pick_title = "%s's hoard" % (fallen as Boss).short_name if fallen is Boss else "A hoard"
+
+
+func boss_prizes(at: Vector2) -> Array[Loot]:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash([map_seed_used, Vector2i(at), depth])
+	var find := player.inventory.stat(&"find", 1.0) - 1.0
+	return [Loot.choice(depth, find, dice), Loot.choice(depth, find, dice), Loot.treasure(depth, dice)]
+
+
+func _tick_boss_pick(delta: float) -> void:
+	if _boss_pick_in <= 0.0:
+		return
+	_boss_pick_in -= delta
+	if _boss_pick_in <= 0.0 and not player.is_dead():
+		hoard_opened.emit(boss_prizes(_boss_pick_at), Chest.Tier.RICH, _boss_pick_at, true, _boss_pick_title)
 
 
 ## The one prize he took from the hoard jumps out of it.
@@ -452,7 +495,7 @@ func on_enemy_died(enemy: Draugr) -> void:
 		add_effect(ExpShard.create(self, map.constrain(enemy.ground + Vector2.from_angle(kills * 2.4) * 10.0, 10.0), worth, enemy == boss))
 	# Loot is a boss's and a chest's. A kill leaves none: no gear, no rune, no orb, no gold, no blood.
 	if enemy.loot_source == Loot.Source.BOSS:
-		drop_loot(enemy.loot_source, enemy.ground, LastLight.GATHER)
+		_boss_loot(enemy)
 	var explode := player.inventory.stat(&"explode", 0.0)
 	if explode > 0.0:
 		_explode(enemy.ground, enemy.max_health * explode)
