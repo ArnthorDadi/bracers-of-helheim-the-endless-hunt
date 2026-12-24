@@ -120,9 +120,10 @@ func _ready() -> void:
 			hud.show_message(player.inventory.replace_with(prize), prize.color())
 			Sound.play(&"equip")
 		elif prize.kind == Loot.Kind.RUNE:
-			# A rune he can use at once goes into the bracer; one he has grows. With no room in the bag
+			# A rune he can use at once goes into the bracer; one he has grows; a support with no socket
+			# replaces the one he chose. With no room in the bag
 			# it lies by the chest.
-			var said := player.inventory.take_rune(prize)
+			var said := player.inventory.take_rune(prize, hoard_view.replaced)
 			if said == "":
 				level.take_prize(prize, _hoard_at)
 			else:
