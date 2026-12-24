@@ -115,7 +115,7 @@ func _refresh() -> void:
 		_number("Map sight", &"sight", inventory.stat(&"sight", Minimap.SIGHT), Minimap.SIGHT),
 		_yes_no("Ambushes on the map", &"warn"),
 	])
-	_add_gifts(maxf(left_end.y, right_end.y) + GIFT_GAP)
+	_add_artifacts(_add_gifts(maxf(left_end.y, right_end.y) + GIFT_GAP))
 	_add_oaths()
 	# Over the rows.
 	move_child(_card, -1)
@@ -139,10 +139,10 @@ func _draw() -> void:
 
 
 ## The gifts of this hunt, side by side under both columns. Last of the rows, so the others keep their places.
-func _add_gifts(top: float) -> void:
+func _add_gifts(top: float) -> float:
 	var gifts := inventory.blessings
 	if gifts.taken.is_empty():
-		return
+		return top
 	var full := RIGHT + RIGHT_WIDTH - LEFT
 	_headings.append(["Gifts of the gods", Vector2(LEFT, top), full])
 	var at := Vector2(LEFT, top + 14.0)
@@ -155,6 +155,28 @@ func _add_gifts(top: float) -> void:
 		row.color = Blessings.color(blessing)
 		row.card_title = row.value
 		row.card = gift_card(gifts, blessing)
+		var width := TitleCard.width_of(row.value, 17) + 16.0
+		if at.x + width > LEFT + full:
+			at = Vector2(LEFT, at.y + GIFT_STEP)
+		_add_rows(at, width, [row], GIFT_STEP)
+		at.x += width + 8.0
+	return at.y + GIFT_STEP + GIFT_GAP
+
+
+## The artifacts he took from chests and bosses on this hunt, under the gifts, in the order he took them.
+func _add_artifacts(top: float) -> void:
+	var held := inventory.artifacts.held
+	if held.is_empty():
+		return
+	var full := RIGHT + RIGHT_WIDTH - LEFT
+	_headings.append(["Artifacts", Vector2(LEFT, top), full])
+	var at := Vector2(LEFT, top + 14.0)
+	for id: StringName in held:
+		var row := Row.new()
+		row.value = Artifacts.title(id)
+		row.color = Artifacts.COLOR
+		row.card_title = row.value
+		row.card = "%s\n%s" % [Artifacts.says(id), BuildText.quiet("From a chest or a boss. Yours until the hunt ends.")]
 		var width := TitleCard.width_of(row.value, 17) + 16.0
 		if at.x + width > LEFT + full:
 			at = Vector2(LEFT, at.y + GIFT_STEP)
@@ -304,6 +326,9 @@ func _origin(stat: StringName, base: String, note: String) -> String:
 	for mod: StatMod in inventory.blessings.mods():
 		if mod.stat == stat:
 			lines.append("%s: %s" % [BuildText.colored("Gifts of the gods", GOLD.to_html(false)), mod.describe()])
+	for id: StringName in inventory.artifacts.held:
+		if Artifacts.row(id)[3] == stat:
+			lines.append("%s: %s" % [BuildText.colored(Artifacts.title(id), Artifacts.COLOR.to_html(false)), Artifacts.says(id)])
 	# What he chose at each level, or the lines above would not add up to the number.
 	for mod: StatMod in inventory.growth.mods():
 		if mod.stat == stat:

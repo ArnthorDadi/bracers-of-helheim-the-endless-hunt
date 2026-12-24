@@ -150,6 +150,10 @@ func _draw() -> void:
 			var ambushes := "" if level.hidden() == 0 else "%s%d ambush%s" % ["" if level.left() == 0 else "  +  ", level.hidden(), "" if level.hidden() == 1 else "es"]
 			_text("%s%s" % ["" if level.left() == 0 else "%d left" % level.left(), ambushes], Vector2(24, 88), 17, TIP_COLOR)
 		_text("%d gold" % player.inventory.gold, Vector2(24, 62), 17, Loot.GOLD_COLOR)
+		# The artifacts he holds, small, in the order he took them: what they do is told in the Stats screen.
+		var held := player.inventory.artifacts.held
+		for i: int in held.size():
+			ItemArt.draw_artifact(self, artifact_rect(i), held[i])
 	_health.draw(self, Rect2(24, size.y - 50, 280, 24))
 	if not level.is_home and not player.is_dead():
 		_draw_level()
@@ -309,3 +313,8 @@ func _text(text: String, at: Vector2, font_size: int, color: Color = Color.WHITE
 	var font := ThemeDB.fallback_font
 	draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 5, Color(0, 0, 0, 0.8 * color.a))
 	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+
+
+## Where the picture of the artifact he took as number `index` stands, under the gold.
+static func artifact_rect(index: int) -> Rect2:
+	return Rect2(22.0 + (index % 14) * 34.0, 98.0 + (index / 14) * 34.0, 32.0, 32.0)

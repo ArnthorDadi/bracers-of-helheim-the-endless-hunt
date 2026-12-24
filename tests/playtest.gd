@@ -5348,6 +5348,14 @@ func _check_boss_pick() -> void:
 	_main.hoard_view.hide()
 	await process_frame
 	var again := _main.level.boss_prizes(Vector2(40, 40))
+	_main.toggle_stats()
+	for frame: int in 12:
+		await process_frame
+	var in_stats: bool = _main.stats_view._rows.any(func(row: Variant) -> bool: return row.card_title == promised[0].title() and row.card.contains(Artifacts.says(promised[0].artifact)))
+	_main.toggle_stats()
+	await process_frame
+	_expect("what he holds is listed in the Stats screen with what it does, and named on the fall screen", in_stats
+		and FallView.artifacts_text("Artifacts lost", bag.artifacts.held) == "Artifacts lost: %s" % promised[0].title() and FallView.artifacts_text("Artifacts lost", []) == "")
 	_expect("an artifact taken from a pick is his at once, replaces nothing, and no later pick offers it: %s" % [bag.artifacts.held],
 		bag.artifacts.held == ([promised[0].artifact] as Array[StringName]) and bag.bracer == bracer_before and said.contains("replaces nothing")
 		and bag.bracer.boons.size() > 0 and again.all(func(prize: Loot) -> bool: return prize.kind != Loot.Kind.ARTIFACT or prize.artifact != promised[0].artifact))
