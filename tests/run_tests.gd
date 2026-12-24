@@ -286,9 +286,9 @@ func _count_top_rolls(find: float) -> int:
 func _test_inventory() -> void:
 	var bag := Inventory.new()
 	_check("he starts with the hammer only", bag.owned_runes(), [&"mjolnir"] as Array[StringName])
-	bag.pick_up(Loot.of_rune(RuneLibrary.find(&"splinter")))
+	bag.stow(Loot.of_rune(RuneLibrary.find(&"splinter")))
 	_check("new rune goes in the bag", (bag.slots[0] as Rune).id, &"splinter")
-	bag.pick_up(Loot.of_rune(RuneLibrary.find(&"mjolnir")))
+	bag.stow(Loot.of_rune(RuneLibrary.find(&"mjolnir")))
 	_check("repeat rune levels up", bag.bracer.sockets[0].level, 2)
 	_check("levels add damage", bag.bracer.resolve()[0].hit_damage(), 22.0 * 1.15)
 	_check("closed sockets take no runes", bag.socket_rune(0, 3), false)
@@ -296,10 +296,10 @@ func _test_inventory() -> void:
 
 	var small := Bracer.new()
 	small.socket_count = 1
-	bag.pick_up(Loot.of_bracer(small))
+	bag.stow(Loot.of_bracer(small))
 	for i: int in Inventory.SLOTS - 1:
-		bag.pick_up(Loot.of_bracer(Bracer.new()))
-	_check("full bag refuses", bag.pick_up(Loot.of_bracer(Bracer.new())), "")
+		bag.stow(Loot.of_bracer(Bracer.new()))
+	_check("full bag refuses", bag.stow(Loot.of_bracer(Bracer.new())), "")
 	_check("no room for runes, no swap", bag.equip(0) or bag.bracer == small, false)
 	_check("no room to take a rune out", bag.unsocket_rune(0), false)
 	(bag.slots[5] as Bracer).rarity = Bracer.Rarity.MYTHIC
@@ -346,6 +346,17 @@ func _test_inventory() -> void:
 	var squeezed := Inventory._squeezed(squeeze, 2)
 	_check("squeezed into two sockets the skill rune takes the last support's place and the rest is left out",
 		[squeezed[0] == squeeze[0], squeezed[1] == squeeze[3], squeezed.count(null), squeezed.size()], [true, true, Bracer.MAX_SOCKETS - 2, Bracer.MAX_SOCKETS])
+	var bagless := Inventory.new()
+	bagless.bracer.socket_count = 2
+	bagless.bracer.sockets[0] = RuneLibrary.find(&"mjolnir")
+	var weak := Bracer.new()
+	weak.socket_count = 2
+	var first_boots := ArmorForge.make(Armor.Slot.BOOTS, Armor.Grade.C)
+	var worse_boots := ArmorForge.make(Armor.Slot.BOOTS, Armor.Grade.F)
+	var picked := [bagless.pick_up(Loot.of_rune(RuneLibrary.find(&"splinter"))) != "", bagless.pick_up(Loot.of_rune(RuneLibrary.find(&"reach"))),
+		bagless.pick_up(Loot.of_armor(first_boots)) != "", bagless.pick_up(Loot.of_armor(worse_boots)), bagless.pick_up(Loot.of_bracer(weak))]
+	_check("picked up, a rune goes into the bracer and gear goes on, or it is not taken: nothing is laid in a bag",
+		[picked, bagless.bracer.sockets[1].id, bagless.armor[Armor.Slot.BOOTS] == first_boots, bagless.slots.count(null)], [[true, "", true, "", ""], &"splinter", true, Inventory.SLOTS])
 	var awl_mythic := _bracer(ALL, [])
 	awl_mythic.rarity = Gear.Rarity.MYTHIC
 	_check("an awl is refused by mythic bracers and by armor, and is loot a chest can offer", [Orb.create(Orb.Kind.AWL).problem(awl_mythic) != "", Orb.create(Orb.Kind.AWL).problem(ArmorForge.make(Armor.Slot.BOOTS, Armor.Grade.C)) != "",
@@ -732,7 +743,7 @@ func _test_stash() -> void:
 	_check("into the first empty place", [bag.move_item(bag.slots, 0, tab), tab[0] == bracer, bag.slots[0]], [true, true, null])
 	bag.move_item(bag.slots, 1, tab, 0)
 	_check("dropping on an item swaps them", [(tab[0] as Rune).id, bag.slots[1] == bracer], [&"splinter", true])
-	bag.pick_up(Loot.of_rune(RuneLibrary.find(&"splinter")))
+	bag.stow(Loot.of_rune(RuneLibrary.find(&"splinter")))
 	_check("a rune in the stash still levels up", [(tab[0] as Rune).level, bag.slots.any(func(item: RefCounted) -> bool: return item is Rune)], [2, false])
 	_check("and the boss knows of it", bag.owned_runes().has(&"splinter"), true)
 	bag.move_item(bag.slots, 2, tab, 5)
@@ -838,8 +849,8 @@ func _test_stash() -> void:
 	_check("a version 7 save becomes a hunt under way, at its last stage at most", [SaveFile.read(path, deep), deep.records, deep.gold], [{"result": SaveFile.Result.LOADED, "depth": Run.LENGTH}, {"kills": 5, "streak": 4, "time": 90, "runs": 0, "wins": 0, "deepest": Run.LENGTH - 1}, bag.gold])
 	var hunter := Inventory.new()
 	hunter.add_gold(90)
-	hunter.pick_up(Loot.of_rune(RuneLibrary.find(&"nifl")))
-	hunter.pick_up(Loot.of_bracer(BracerForge.roll(Gear.Rarity.RARE, 3, RandomNumberGenerator.new())))
+	hunter.stow(Loot.of_rune(RuneLibrary.find(&"nifl")))
+	hunter.stow(Loot.of_bracer(BracerForge.roll(Gear.Rarity.RARE, 3, RandomNumberGenerator.new())))
 	hunter.met.append("Wolves")
 	hunter.beat(20, 6, 100)
 	hunter.deeds.refill(2, RandomNumberGenerator.new())
@@ -1609,11 +1620,11 @@ func _test_loot_pack() -> void:
 	rng.seed = 9
 	var bag := Inventory.new()
 	for rarity: Gear.Rarity in [Gear.Rarity.MAGIC, Gear.Rarity.MYTHIC, Gear.Rarity.NORMAL, Gear.Rarity.RARE]:
-		bag.pick_up(Loot.of_bracer(BracerForge.roll(rarity, 1, rng)))
-		bag.pick_up(Loot.of_armor(ArmorForge.roll(rarity, 1, rng)))
-	bag.pick_up(Loot.of_rune(RuneLibrary.find(&"splinter")))
-	bag.pick_up(Loot.of_rune(RuneLibrary.find(&"nifl")))
-	bag.pick_up(Loot.of(Loot.Kind.EMBER))
+		bag.stow(Loot.of_bracer(BracerForge.roll(rarity, 1, rng)))
+		bag.stow(Loot.of_armor(ArmorForge.roll(rarity, 1, rng)))
+	bag.stow(Loot.of_rune(RuneLibrary.find(&"splinter")))
+	bag.stow(Loot.of_rune(RuneLibrary.find(&"nifl")))
+	bag.stow(Loot.of(Loot.Kind.EMBER))
 	_check("finds are new, orbs are not", bag.fresh.size(), 10)
 	var before := bag.slots.duplicate()
 	bag.sort(bag.slots)

@@ -2624,7 +2624,7 @@ func _check_title() -> void:
 	_expect("hidden damage numbers stay hidden", not number.visible)
 	number.free()
 	_main.start_map(3)
-	_main.player.inventory.pick_up(Loot.of(Loot.Kind.EMBER))
+	_main.player.inventory.stow(Loot.of(Loot.Kind.EMBER))
 	await _press(&"ui_cancel")
 	_expect("Esc pauses", paused and _main.pause_menu.visible)
 	await _screenshot("pause")
@@ -2751,12 +2751,12 @@ func _check_save() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 8
 	for rarity: Bracer.Rarity in [Bracer.Rarity.MYTHIC, Bracer.Rarity.RARE]:
-		bag.pick_up(Loot.of_bracer(BracerForge.roll(rarity, 4, rng)))
-	bag.pick_up(Loot.of_rune(RuneLibrary.find(&"mjolnir")))
-	bag.pick_up(Loot.of_rune(RuneLibrary.find(&"nifl")))
-	bag.pick_up(Loot.of(Loot.Kind.EMBER))
+		bag.stow(Loot.of_bracer(BracerForge.roll(rarity, 4, rng)))
+	bag.stow(Loot.of_rune(RuneLibrary.find(&"mjolnir")))
+	bag.stow(Loot.of_rune(RuneLibrary.find(&"nifl")))
+	bag.stow(Loot.of(Loot.Kind.EMBER))
 	for i: int in 6:
-		bag.pick_up(Loot.of_armor(ArmorForge.roll(Gear.Rarity.RARE, 4, rng)))
+		bag.stow(Loot.of_armor(ArmorForge.roll(Gear.Rarity.RARE, 4, rng)))
 	bag.wear_armor(bag.slots.find_custom(func(item: RefCounted) -> bool: return item is Armor))
 	bag.equip(1)
 	bag.socket_rune(bag.slots.find(bag.find_rune(&"nifl")), bag.bracer.first_empty())
@@ -2969,7 +2969,7 @@ func _check_home() -> void:
 	_expect("Done leaves", _main._open_view() == null and not paused)
 
 	for id: StringName in [&"splinter", &"leap", &"nifl"]:
-		bag.pick_up(Loot.of_rune(RuneLibrary.find(id)))
+		bag.stow(Loot.of_rune(RuneLibrary.find(id)))
 	bag.find_rune(&"leap").level = 3
 	await _go_to(Station.Kind.RUNES)
 	await _press(&"use")
@@ -3006,7 +3006,7 @@ func _check_armor_screen() -> void:
 	var other := _armor(Armor.Slot.HELMET, &"warn", 1.0)
 	var boots := _armor(Armor.Slot.BOOTS, &"dodges", 1.0)
 	for piece: Armor in [helmet, other, boots]:
-		bag.pick_up(Loot.of_armor(piece))
+		bag.stow(Loot.of_armor(piece))
 	var tiles := screen._bag_tiles
 	var worn := screen._armor_tiles
 	await _click(tiles[0])
@@ -3078,7 +3078,7 @@ func _check_stats() -> void:
 	await _click(_main.menu_tabs.button(MenuTabs.Tab.STATS))
 	_expect("a click on the open tab keeps it", _main.open_tab() == MenuTabs.Tab.STATS and paused)
 	await _click(_main.menu_tabs.button(MenuTabs.Tab.GEAR))
-	bag.pick_up(Loot.of_rune(RuneLibrary.find(&"splinter")))
+	bag.stow(Loot.of_rune(RuneLibrary.find(&"splinter")))
 	var from: Control = _main.bracer_screen._bag_tiles[0]
 	await _mouse(from.get_global_rect().get_center(), true)
 	await _move_mouse(from.get_global_rect().get_center() + Vector2(60, 60), Vector2(60, 60))
@@ -3256,9 +3256,9 @@ func _check_filter() -> void:
 	_expect("without a save for every coin", changes[0] == 0)
 
 	# What is left of the bag's own handling, for gear and runes that lie in the store.
-	bag.pick_up(Loot.of_rune(RuneLibrary.find(&"reach")))
-	bag.pick_up(Loot.of_bracer(BracerForge.roll(Gear.Rarity.MAGIC, 1, rng)))
-	bag.pick_up(Loot.of_bracer(BracerForge.roll(Gear.Rarity.RARE, 1, rng)))
+	bag.stow(Loot.of_rune(RuneLibrary.find(&"reach")))
+	bag.stow(Loot.of_bracer(BracerForge.roll(Gear.Rarity.MAGIC, 1, rng)))
+	bag.stow(Loot.of_bracer(BracerForge.roll(Gear.Rarity.RARE, 1, rng)))
 	_main.toggle_bracer()
 	var gear := bag.slots.rfind_custom(func(item: RefCounted) -> bool: return item is Gear)
 	_expect("new items are marked", screen._bag_tiles[gear].is_new)
@@ -3536,11 +3536,11 @@ func _check_screen() -> void:
 	_expect("game is paused", _main.player.ground == before)
 	var bag := _main.player.inventory
 	for id: StringName in [&"splinter", &"leap", &"nifl"]:
-		bag.pick_up(Loot.of_rune(RuneLibrary.find(id)))
+		bag.stow(Loot.of_rune(RuneLibrary.find(id)))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 8
 	for rarity: Bracer.Rarity in [Bracer.Rarity.MYTHIC, Bracer.Rarity.RARE, Bracer.Rarity.MAGIC, Bracer.Rarity.NORMAL]:
-		bag.pick_up(Loot.of_bracer(BracerForge.roll(rarity, 3, rng)))
+		bag.stow(Loot.of_bracer(BracerForge.roll(rarity, 3, rng)))
 	var tiles := screen._bag_tiles
 	# Real mouse events, so clicks and drags go through the tiles themselves.
 	var shown := screen._power._shown
