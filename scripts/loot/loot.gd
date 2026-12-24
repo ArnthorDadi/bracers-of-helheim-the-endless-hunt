@@ -123,6 +123,21 @@ static func prize(depth: int, find: float, rng: RandomNumberGenerator) -> Loot:
 	return of_bracer(_roll_bracer(Source.CHEST, depth, find, rng))
 
 
+## One of the three a chest offers: an orb, a rune or gear. No gold: the chest spills that beside them.
+static func choice(depth: int, find: float, rng: RandomNumberGenerator) -> Loot:
+	var at := rng.randf()
+	if at < 0.14:
+		return of(Kind.THREAD)
+	if at < 0.3:
+		return of(Kind.EMBER)
+	if at < 0.55:
+		var runes := RuneLibrary.pool()
+		return of_rune(runes[rng.randi() % runes.size()])
+	if rng.randf() < ARMOR_SHARE:
+		return of_armor(ArmorForge.roll(_roll_rarity(Source.CHEST, find, rng), depth, rng))
+	return of_bracer(_roll_bracer(Source.CHEST, depth, find, rng))
+
+
 ## Rare gear or better: what a king's hoard holds.
 static func treasure(depth: int, rng: RandomNumberGenerator) -> Loot:
 	var rarity := Gear.Rarity.MYTHIC if rng.randf() < TREASURE_MYTHIC else Gear.Rarity.RARE

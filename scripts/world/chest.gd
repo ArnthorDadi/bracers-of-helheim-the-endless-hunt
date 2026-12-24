@@ -31,8 +31,8 @@ const HOARD_SCALE := 1.3
 enum Tier { PLAIN, RICH, KINGLY }
 const RICH_ODDS := 0.27
 const KINGLY_ODDS := 0.08
-## How many prizes a hoard holds, by tier: few, so each one counts. A king's are all rare gear or better.
-const PRIZES: Array[int] = [2, 3, 3]
+## How many a chest offers, by tier: three, and he takes one. A king's are all rare gear or better.
+const PRIZES: Array[int] = [3, 3, 3]
 
 ## One for each angle, since the light falls differently. A hoard's are kept under its angle plus ten.
 static var _built: Dictionary[float, Slices] = {}
@@ -151,10 +151,8 @@ func _burst_open() -> void:
 	_burst = true
 	Sound.play(&"chest")
 	_level.player.camera.shake(3.0)
-	if hoard:
-		_level.open_hoard(ground, forced_tier)
-	else:
-		_level.drop_loot(Loot.Source.CHEST, ground)
+	# Every chest offers three and he takes one. Only the map's hoard can be rich or a king's.
+	_level.open_hoard(ground, forced_tier if hoard else int(Tier.PLAIN), hoard)
 	_level.add_effect(Burst.create(ground, 70.0, GOLD))
 	_level.add_effect(Shards.create(ground, 22, BITS, Vector2.ZERO, 34.0))
 
