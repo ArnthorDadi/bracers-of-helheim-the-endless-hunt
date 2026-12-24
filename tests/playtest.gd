@@ -1523,6 +1523,12 @@ func _check_norns() -> void:
 	_main._views[Station.Kind.MAPS]._cards[0].pressed.emit()
 	await process_frame
 	var norn_none: int = _main.blessing_view._lucky
+	var gift_rows: Array = _main.blessing_view._cards
+	var seeker_words := BlessingView.row_words(BlessingView.describe(Blessings.new(), 0))
+	_expect("the gods' gifts stand as a column of wide cards, the name to the left and what it gives to the right: %d cards" % gift_rows.size(),
+		gift_rows.size() >= 2 and gift_rows[0].position.x == gift_rows[1].position.x and gift_rows[1].position.y >= gift_rows[0].position.y + gift_rows[0].size.y
+		and gift_rows[0].size.x > 3.0 * gift_rows[0].size.y and gift_rows[-1].position.y + gift_rows[-1].size.y < 490.0
+		and seeker_words[0].contains(Blessings.title(0)) and not seeker_words[0].contains(Blessings.text(0)) and seeker_words[1].contains(Blessings.text(0)) and seeker_words[1].contains("New to this hunt."))
 	_main.blessing_view._cards[0].pressed.emit()
 	await process_frame
 	await process_frame
