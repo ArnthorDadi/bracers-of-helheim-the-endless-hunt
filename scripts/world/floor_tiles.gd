@@ -24,6 +24,8 @@ const SHEETS := 4
 const ICE_CRACKED := 0.3
 const SNOWED_IN := 0.42
 ## Where the floor is this worn, single stones are gone; here, all of them.
+## Where the floor runs this hot, fire shows in its joints.
+const HOT := 0.2
 const WORN := 0.02
 const BARE := 0.34
 ## Share of cells with something lying on them.
@@ -36,6 +38,9 @@ var _from: Vector2i
 var _noise: FastNoiseLite
 var _is_home: bool
 var _biome: Biome
+## What shines at full strength in the dark, drawn over the floor.
+var _shine: Triangles
+var _shining := Node2D.new()
 
 
 static func create(map: DungeonMap, from: Vector2i, noise: FastNoiseLite, is_home: bool, biome: Biome) -> FloorTiles:
@@ -47,12 +52,18 @@ static func create(map: DungeonMap, from: Vector2i, noise: FastNoiseLite, is_hom
 	tiles._biome = biome
 	# Under everything else in the level.
 	tiles.show_behind_parent = true
+	tiles._shining.material = Iso.glow()
+	tiles._shining.draw.connect(func() -> void:
+		if tiles._shine != null:
+			tiles._shine.draw_on(tiles._shining))
+	tiles.add_child(tiles._shining)
 	return tiles
 
 
 func _draw() -> void:
 	# All stones in one go. One polygon each would cost the renderer thousands of draw calls a frame.
 	var shape := Triangles.new()
+	_shine = Triangles.new()
 	for x: int in range(_from.x, mini(_from.x + CELLS, DungeonMap.SIZE)):
 		for y: int in range(_from.y, mini(_from.y + CELLS, DungeonMap.SIZE)):
 			var cell := Vector2i(x, y)
@@ -75,8 +86,12 @@ func _draw() -> void:
 				if _biome.earth_low.a > 0.0 and not _map.in_arena(cell):
 					worn = _noise.get_noise_2d(x * 0.55 + 500.0, y * 0.55 + 90.0) * 1.5
 				_add_stones(shape, cell, color, damp, worn)
+				# Not where the boss is fought: his warnings are red, and need a floor that is still.
+				if _biome.fire.a > 0.0 and not _map.in_arena(cell):
+					_add_fire(cell, _noise.get_noise_2d(x * 0.7 + 300.0, y * 0.7 - 120.0) * 1.5)
 			_add_litter(shape, cell)
 	shape.draw_on(self)
+	_shining.queue_redraw()
 
 
 ## Flagstones. The more `worn`, the more of them are gone and the earth under them shows.
@@ -99,6 +114,26 @@ func _add_stones(shape: Triangles, cell: Vector2i, color: Color, damp: float, wo
 		_add_block(shape, cell, part, stone)
 		if part.get_area() > 0.4 and dice.randf() < CRACKED:
 			_add_crack(shape, cell, part, stone.darkened(0.45), dice)
+
+
+## Fire in the joints between this cell's stones, brighter the hotter the floor is here.
+func _add_fire(cell: Vector2i, heat: float) -> void:
+	if heat < HOT:
+		return
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash(cell)
+	var glow := clampf((heat - HOT) * 2.6, 0.0, 1.0)
+	# From a dull red to the biome's fire, and near white where it is hottest.
+	var color := Color(0.55, 0.08, 0.04).lerp(_biome.fire, glow).lerp(Color(1.0, 0.9, 0.55), maxf(0.0, glow - 0.75) * 1.6)
+	color.a = 0.35 + 0.65 * glow
+	var wide := GAP * (1.2 + glow * 1.3)
+	for part: Rect2 in SPLITS[dice.randi() % SPLITS.size()]:
+		# Along the two far sides of each stone: together they would make every joint once.
+		# Only some are alight, more of them where it is hotter, so it runs like veins and not like a grid.
+		if dice.randf() < 0.25 + 0.6 * glow:
+			_shine.add_quad(_quad(cell, part.position - Vector2(wide, wide), Vector2(part.end.x + wide, part.position.y + wide)), color)
+		if dice.randf() < 0.25 + 0.6 * glow:
+			_shine.add_quad(_quad(cell, part.position - Vector2(wide, wide), Vector2(part.position.x + wide, part.end.y + wide)), color)
 
 
 ## Packed earth with small stones in it, and now and then a root across.
@@ -201,6 +236,14 @@ func _add_litter(shape: Triangles, cell: Vector2i) -> void:
 				_add_spot(shape, cell, heap + Vector2(0.032, 0.032), size, _biome.patch.darkened(0.3))
 				_add_spot(shape, cell, heap, size, _biome.patch)
 				_add_spot(shape, cell, heap - Vector2(size, size) * 0.3, size * 0.5, _biome.patch.lightened(0.3))
+		Biome.Litter.EMBERS:
+			for i: int in dice.randi_range(4, 8):
+				var coal := at + Vector2(dice.randf_range(-0.26, 0.26), dice.randf_range(-0.26, 0.26))
+				var size := dice.randf_range(0.02, 0.05)
+				_add_spot(shape, cell, coal + Vector2(0.016, 0.016), size, SHADE)
+				_add_spot(shape, cell, coal, size, Color(0.09, 0.07, 0.08))
+				if dice.randf() < 0.6:
+					_add_spot(_shine, cell, coal - Vector2(size, size) * 0.2, size * 0.55, _biome.fire.lerp(Color(1.0, 0.85, 0.4), dice.randf() * 0.6))
 		Biome.Litter.SHARDS:
 			for i: int in dice.randi_range(3, 5):
 				var from := at + Vector2(dice.randf_range(-0.256, 0.256), dice.randf_range(-0.256, 0.256))

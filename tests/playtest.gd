@@ -2142,6 +2142,16 @@ func _check_offers() -> void:
 	_main.start_map(1, 11, cold)
 	await process_frame
 	_expect("the same map has them in the same places", stood == level.props.map(func(prop: Prop) -> Vector2: return prop.position))
+	var hot := MapOffer.new()
+	hot.biome = Biome.Kind.FORGE
+	_main.start_map(1, 11, hot)
+	for i: int in 3:
+		await process_frame
+	var alight := 0
+	for node: Node in level.get_children():
+		if node is FloorTiles and (node as FloorTiles)._shine != null and not (node as FloorTiles)._shine._points.is_empty():
+			alight += 1
+	_expect("an ember forge has fire in %d pieces of its floor, and its own things by the walls" % alight, level.biome.kind == Biome.Kind.FORGE and alight > 5 and level.props.size() > 25 and level.props.all(fits))
 	_main.go_home(2)
 	await process_frame
 	_expect("nothing of a map is left standing in the hall", level.props.is_empty() and level.actors.get_children().all(func(node: Node) -> bool: return not node is Prop))
