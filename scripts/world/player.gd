@@ -51,7 +51,7 @@ const STEP_TIME := 0.29
 const ARRIVE_TIME := 0.32
 const ARRIVE_HEIGHT := 330.0
 const AFTERSHOCK_DELAY := 0.4
-const CAST_SOUNDS := {Rune.Shape.PROJECTILE: &"throw", Rune.Shape.SLAM: &"slam", Rune.Shape.NOVA: &"frost", Rune.Shape.BOLT: &"blink"}
+const CAST_SOUNDS := {Rune.Shape.PROJECTILE: &"throw", Rune.Shape.SLAM: &"slam", Rune.Shape.NOVA: &"frost", Rune.Shape.BOLT: &"thunder"}
 ## How far a bolt of lightning reaches, and how near his aim its first enemy must stand.
 const BOLT_RANGE := 430.0
 const BOLT_AIM := 120.0

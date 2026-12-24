@@ -52,6 +52,10 @@ const ANGER := Color(2.0, 0.75, 0.55)
 const BONE: Array[Color] = [Color(0.86, 0.84, 0.74), Color(0.62, 0.62, 0.56), Color(0.35, 0.7, 0.45)]
 const ICE: Array[Color] = [Color(0.75, 0.95, 1.0), Color(0.45, 0.75, 1.0), Color(0.9, 1.0, 1.0)]
 
+## Real seconds that a critical hit stops time, and how hard it shakes the screen.
+const CRIT_STOP := 0.05
+const CRIT_SHAKE := 2.5
+
 var level: Level
 var ground := Vector2.ZERO
 var health := 1.0
@@ -294,6 +298,13 @@ func _show_hit(dealt: float, push: Vector2, color: Color, crit := false) -> void
 		_recoil_side = signf(direction.x)
 	level.add_effect(Sparks.create(position, _body.position + Vector2(0, -bar_height * 0.45) - direction * radius * 0.6, direction, color, lerpf(0.7, 1.3, weight)))
 	level.add_effect(DamageNumber.create(position + Vector2(0, 10.0 - bar_height), dealt, color, lerpf(0.8, 1.25, weight), crit))
+	if crit:
+		# Heard and felt apart from a plain hit. The stop is a plain one, so a volley of them cannot stutter.
+		level.sound(&"crit", ground)
+		level.hit_stop.strike(CRIT_STOP)
+		level.player.camera.shake(CRIT_SHAKE)
+		_flash = hit_flash * 1.8
+		level.add_effect(Sparks.create(position, _body.position + Vector2(0, -bar_height * 0.45), -direction, DamageNumber.CRIT_COLOR, 1.5))
 
 
 func _think(delta: float) -> void:
