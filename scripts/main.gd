@@ -45,6 +45,9 @@ var _run_over := false
 var _door: MapOffer
 ## Gifts still to be offered before the door he picked opens.
 var _gifts_left := 0
+## The odds that the Norns smile on a gift offering, and their dice. Tests set the odds.
+var luck_odds := Blessings.LUCK_ODDS
+var _luck := RandomNumberGenerator.new()
 var _door_stage := 0
 
 
@@ -351,7 +354,11 @@ func _offer_gift() -> bool:
 	var bargain := -1
 	if not second and Blessings.BARGAIN_STAGES.has(_door_stage) and gifts.size() == Blessings.OFFERED and player.inventory.blessings.can_double(gifts[-1]):
 		bargain = gifts.size() - 1
-	blessing_view.set_offers(gifts, second, bargain)
+	# Rarely the Norns smile instead. Their own dice, so nothing else in the hunt rolls differently.
+	var lucky := -1
+	if not second and bargain < 0 and gifts.size() == Blessings.OFFERED and _luck.randf() < luck_odds and player.inventory.blessings.can_double(gifts[Blessings.LUCKY_CARD]):
+		lucky = Blessings.LUCKY_CARD
+	blessing_view.set_offers(gifts, second, bargain, lucky)
 	get_tree().paused = true
 	blessing_view.open()
 	return true
@@ -360,8 +367,9 @@ func _offer_gift() -> bool:
 func _bless(blessing: int) -> void:
 	var health_before := player.max_health()
 	var bargained := blessing_view.bargained
+	var lucked := blessing_view.lucked
 	player.inventory.take_blessing(blessing)
-	if bargained:
+	if bargained or lucked:
 		player.inventory.take_blessing(blessing)
 	# More room for health comes filled.
 	player.health += maxf(0.0, player.max_health() - health_before)
@@ -371,7 +379,9 @@ func _bless(blessing: int) -> void:
 	if _offer_gift():
 		return
 	_go_through()
-	if bargained:
+	if lucked:
+		hud.show_message("The Norns smile: %s, twice" % Blessings.title(blessing), StationView.GOLD)
+	elif bargained:
 		hud.show_message("Hel's bargain: %s, twice" % Blessings.title(blessing), BlessingView.BARGAIN)
 	else:
 		hud.show_message("%s: %s" % [Blessings.title(blessing), Blessings.text(blessing)], Blessings.color(blessing))

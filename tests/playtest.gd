@@ -98,6 +98,7 @@ func _run() -> void:
 		await _check_hunt_again()
 		await _check_oath_teeth()
 		await _check_bargain()
+		await _check_norns()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -856,6 +857,45 @@ func _check_trophy_won() -> void:
 		_main.player.inventory.trophies == ([0, 0, 1] as Array[int]) and _main.player.inventory.renown >= Inventory.TROPHY_RENOWN and trophy_last[0] == "End bosses slain" and trophy_last[1] == 1
 		and String(trophy_last[2]).contains("Garm's first fall"))
 	_main.hud.close_ending()
+	await _close()
+
+
+## Rarely the Norns smile on an offering: its middle gift comes twice and costs nothing. Never when Hel bargains.
+func _check_norns() -> void:
+	await _open()
+	var norn_bag: Inventory = _main.player.inventory
+	_main.start_map(5, 7)
+	await process_frame
+	_main.luck_odds = 0.0
+	_main._choose_next(6)
+	_main._views[Station.Kind.MAPS]._cards[0].pressed.emit()
+	await process_frame
+	var norn_none: int = _main.blessing_view._lucky
+	_main.blessing_view._cards[0].pressed.emit()
+	await process_frame
+	await process_frame
+	_main.luck_odds = 1.0
+	_main._choose_next(7)
+	_main._views[Station.Kind.MAPS]._cards[0].pressed.emit()
+	await process_frame
+	var norn_card: int = _main.blessing_view._lucky
+	var norn_before: int = norn_bag.blessings.taken.size()
+	var norn_health: float = _main.player.health
+	_main.blessing_view._cards[1].pressed.emit()
+	await process_frame
+	await process_frame
+	_main._choose_next(8)
+	_main._views[Station.Kind.MAPS]._cards[0].pressed.emit()
+	await process_frame
+	var norn_with_hel: Array[int] = [_main.blessing_view._lucky, _main.blessing_view._bargain]
+	_main.blessing_view._cards[0].pressed.emit()
+	await process_frame
+	await process_frame
+	_main.luck_odds = Blessings.LUCK_ODDS
+	var norn_taken: Array[int] = norn_bag.blessings.taken
+	_expect("the Norns smile on the middle gift when the dice say so, and give it twice for nothing: %d gifts more" % (norn_taken.size() - norn_before - 1),
+		norn_none == -1 and norn_card == 1 and norn_taken.size() == norn_before + 3 and norn_taken[norn_before] == norn_taken[norn_before + 1] and _main.player.health >= norn_health)
+	_expect("the Norns stay away when Hel bargains", norn_with_hel == ([-1, 2] as Array[int]))
 	await _close()
 
 
