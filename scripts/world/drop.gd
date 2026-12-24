@@ -26,6 +26,8 @@ var _from: Vector2
 var _landing: Vector2
 var _age := 0.0
 var _retry_left := 0.0
+## Whether he was told why it stays on the ground.
+var _told := false
 var _pull := PULL_START
 
 
@@ -68,6 +70,10 @@ func _process(delta: float) -> void:
 				_take()
 		else:
 			_pull = PULL_START
+	elif not _told and not _is_junk() and ground.distance_to(_level.player.ground) < 22.0 and _level.player.inventory.why_left(loot) != "":
+		# He stands on it and it stays: said once why.
+		_told = true
+		_level.message.emit(_level.player.inventory.why_left(loot), Color(1.0, 0.5, 0.4))
 	position = Iso.to_screen(ground)
 	queue_redraw()
 
@@ -123,6 +129,9 @@ func _wanted() -> bool:
 	var player := _level.player
 	if player.is_dead() or _retry_left > 0.0 or (_is_junk() and not Settings.break_junk):
 		return false
+	# What would not serve him is not drawn to him: it lies there until it would.
+	if not _is_junk() and player.inventory.why_left(loot) != "":
+		return false
 	return loot.kind != Loot.Kind.BLOOD or player.health < player.max_health()
 
 
@@ -148,9 +157,11 @@ func _take() -> void:
 		_show_taken()
 		queue_free()
 		return
-	var text := _level.player.inventory.pick_up(loot)
+	var text := _level.player.inventory.take_found(loot)
 	if text == "":
-		_level.message.emit("Bag full. Break something down in your bag.", Color(1.0, 0.5, 0.4))
+		if not _told:
+			_level.message.emit("No room for it.", Color(1.0, 0.5, 0.4))
+		_told = true
 		_retry_left = 4.0
 		_pull = PULL_START
 		return
