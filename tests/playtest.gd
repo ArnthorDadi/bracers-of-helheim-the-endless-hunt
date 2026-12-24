@@ -113,6 +113,7 @@ func _run() -> void:
 		await _check_own_cairn()
 		await _check_thread()
 		await _check_rot_and_trail()
+		await _check_hoard()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -148,6 +149,8 @@ func _open(save_path: String = "") -> void:
 	_main.shrine_odds = 0.0
 	_main.cairn_odds = 0.0
 	_main.own_cairns = false
+	# The hoard's ceremony stops the fight for seconds: only its own check lets it.
+	_main.ceremonies = false
 	# The Norns too: one offering in eight would change its title and what a gift gives.
 	_main.luck_odds = 0.0
 
@@ -1065,6 +1068,69 @@ func _check_thread() -> void:
 			said = thread_message[0]
 	_expect("cleared after that, even healed, it pays one soul more and says so: %s" % said, thread_bag.souls - souls_then == plain_souls + 1 and said.contains("+ 1 soul"))
 	_expect("and the hunt remembers the stage for its end: %s" % FallView.met_text(thread_bag.road), FallView.met_text(thread_bag.road).contains("Won by a thread once"))
+
+
+## One chest on each map is a hoard, opened with a ceremony that stops the fight and shows what it held.
+func _check_hoard() -> void:
+	await _open()
+	_main.ceremonies = true
+	_main.start_map(3, 5)
+	await process_frame
+	var hoard_level := _main.level
+	var hoard_chests := hoard_level.actors.get_children().filter(func(node: Node) -> bool: return node is Chest)
+	var hoards := hoard_chests.filter(func(node: Node) -> bool: return (node as Chest).hoard)
+	_expect("one chest of the %d on a map is its hoard" % hoard_chests.size(), hoards.size() == 1 and hoard_chests.size() == Level.CHESTS)
+	var hoard_chest: Chest = hoards[0]
+	hoard_chest.forced_tier = Chest.Tier.KINGLY
+	for hoard_foe: Draugr in hoard_level.enemies.duplicate():
+		hoard_foe.set_process(false)
+	_main.player.ground = hoard_chest.ground + Vector2(20.0, 10.0)
+	var hoard_frames := 0
+	while not _main.hoard_view.visible and hoard_frames < 120:
+		await process_frame
+		hoard_frames += 1
+	var hoard_view := _main.hoard_view
+	var hoard_drops := hoard_level.actors.get_children().filter(func(node: Node) -> bool: return node is Drop)
+	_expect("touched, it rattles, then the fight stands still and its ceremony opens: after %d frames" % hoard_frames, hoard_view.visible and paused and hoard_frames > 20)
+	_expect("a king's hoard holds four prizes more than a chest, the first of them rare gear or better: %d prizes" % hoard_view._prizes.size(),
+		hoard_view.tier == Chest.Tier.KINGLY and hoard_view._prizes.size() == hoard_drops.size() and hoard_view._prizes.size() >= 4 + 5
+			and hoard_view._prizes.any(func(prize: Loot) -> bool: return prize.gear() != null and prize.gear().rarity >= Gear.Rarity.RARE))
+	var hoard_worths: Array = hoard_view._prizes.map(func(prize: Loot) -> int: return HoardView.worth(prize))
+	var hoard_sorted := hoard_worths.duplicate()
+	hoard_sorted.sort()
+	_expect("they are shown the least first, the best last", hoard_worths == hoard_sorted)
+	for hoard_wait: int in 60:
+		await process_frame
+	_expect("one at a time: %d of %d after a second" % [hoard_view._shown, hoard_view._prizes.size()], hoard_view._shown > 0 and hoard_view._shown < hoard_view._prizes.size()
+		# Behind it nothing moves: only the first prize, which a chest shows at once, is out.
+		and hoard_drops.filter(func(node: Node) -> bool: return (node as Drop).visible).size() <= 1)
+	var hoard_key := InputEventAction.new()
+	hoard_key.action = &"skill_1"
+	hoard_key.pressed = true
+	Input.parse_input_event(hoard_key)
+	await process_frame
+	await process_frame
+	_expect("a key shows them all at once", hoard_view.visible and hoard_view._shown == hoard_view._prizes.size())
+	hoard_key = InputEventAction.new()
+	hoard_key.action = &"skill_1"
+	hoard_key.pressed = false
+	Input.parse_input_event(hoard_key)
+	await process_frame
+	hoard_key = InputEventAction.new()
+	hoard_key.action = &"skill_1"
+	hoard_key.pressed = true
+	Input.parse_input_event(hoard_key)
+	await process_frame
+	await process_frame
+	_expect("and the next one closes it and the fight goes on", not hoard_view.visible and not paused)
+	hoard_key = InputEventAction.new()
+	hoard_key.action = &"skill_1"
+	hoard_key.pressed = false
+	Input.parse_input_event(hoard_key)
+	for hoard_wait: int in 60:
+		await process_frame
+	_expect("then the prizes jump out of the chest as they always did", hoard_level.actors.get_children().any(func(node: Node) -> bool: return node is Drop and (node as Drop).visible) or _main.player.inventory.gold > 0)
+	_main.ceremonies = false
 
 
 ## The two gifts that change how a fight goes: the slain burst, and the dodge leaves fire.

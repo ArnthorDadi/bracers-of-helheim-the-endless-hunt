@@ -10,6 +10,8 @@ signal cleared
 ## The boss is down and nothing else is left either. Once per map.
 signal swept
 signal message(text: String, color: Color)
+## The map's hoard was opened: everything it holds, and how rich it is (Chest.Tier).
+signal hoard_opened(prizes: Array[Loot], tier: int)
 ## Big words across the screen, about something at `at` on the screen plane.
 ## A few words about a kind of enemy the player meets for the first time.
 signal tip(title: String, text: String)
@@ -338,7 +340,7 @@ func add_effect(effect: Node2D) -> void:
 
 
 ## `wait` is the time until the first drop comes out.
-func drop_loot(source: Loot.Source, at: Vector2, wait: float = 0.0) -> void:
+func drop_loot(source: Loot.Source, at: Vector2, wait: float = 0.0) -> Array[Loot]:
 	var find := player.inventory.stat(&"find", 1.0) - 1.0
 	if offer.prizes.has(MapOffer.Prize.FORTUNE):
 		find = (1.0 + find) * 2.0 - 1.0
@@ -346,8 +348,28 @@ func drop_loot(source: Loot.Source, at: Vector2, wait: float = 0.0) -> void:
 	if source == Loot.Source.BOSS:
 		drops.append_array(offer.boss_loot(rng))
 		drops.append_array(offer.reward_loot(rng, _known_runes(), depth))
+	_scatter(drops, at, wait, rng)
+	return drops
+
+
+## The map's hoard gives what a chest gives, and now and then more: its own dice say how rich it is,
+## so the map's dice roll as if it were any chest. `forced` picks the tier, for tests and pictures.
+func open_hoard(at: Vector2, forced := -1) -> void:
+	var prizes := drop_loot(Loot.Source.CHEST, at)
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash([map_seed_used, Vector2i(at)])
+	var tier := Chest.tier_of(dice.randf()) if forced < 0 else forced
+	var more: Array[Loot] = []
+	for i: int in Chest.EXTRA[tier]:
+		more.append(Loot.treasure(depth, dice) if tier == Chest.Tier.KINGLY and i == 0 else Loot.extra(depth, player.inventory.stat(&"find", 1.0) - 1.0, dice))
+	_scatter(more, at, LOOT_GAP * prizes.size(), dice)
+	prizes.append_array(more)
+	hoard_opened.emit(prizes, tier)
+
+
+func _scatter(drops: Array[Loot], at: Vector2, wait: float, dice: RandomNumberGenerator) -> void:
 	for loot: Loot in drops:
-		var landing := map.constrain(at + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(30.0, 110.0), 20.0)
+		var landing := map.constrain(at + Vector2.from_angle(dice.randf() * TAU) * dice.randf_range(30.0, 110.0), 20.0)
 		if not map.has_line(at, landing):
 			landing = at
 		add_effect(Drop.create(self, loot, at, landing, wait))
@@ -585,8 +607,9 @@ func _populate() -> void:
 	# Side places always hold a chest, so they are worth the walk.
 	var chests := map.nooks.duplicate()
 	chests.append_array(map.spread_spots(CHESTS - chests.size(), PACK_GAP, SAFE_CELLS, rng))
+	# The first of them is the map's hoard: in the side place when there is one.
 	for spot: Vector2i in chests:
-		add_effect(Chest.create(self, DungeonMap.to_ground(Vector2(spot))))
+		add_effect(Chest.create(self, DungeonMap.to_ground(Vector2(spot)), spot == chests[0]))
 
 
 func _build_walls() -> void:

@@ -22,6 +22,8 @@ const FIRST_RUNE_CHANCE := 0.4
 const DRAUGR_CHANCE := 0.08
 ## Of all gear that drops.
 const ARMOR_SHARE := 0.45
+## How often the crown of a king's hoard is mythic and not rare.
+const TREASURE_MYTHIC := 0.25
 ## Weights for normal, magic, rare and mythic gear.
 const RARITY_WEIGHTS := {
 	Source.DRAUGR: [55.0, 34.0, 10.0, 1.0],
@@ -99,6 +101,19 @@ static func roll(source: Source, depth: int, find: float, owned: Array[StringNam
 	if rng.randf() < gold[2] * luck:
 		drops.append(of_gold(maxi(1, roundi(rng.randf_range(gold[0], gold[1]) * (1.0 + GOLD_GROWTH * (depth - 1))))))
 	return drops
+
+
+## One more thing for a rich hoard, from the boss's table.
+static func extra(depth: int, find: float, rng: RandomNumberGenerator) -> Loot:
+	return _roll_one(Source.BOSS, depth, find, rng)
+
+
+## Rare gear or better: what crowns a king's hoard.
+static func treasure(depth: int, rng: RandomNumberGenerator) -> Loot:
+	var rarity := Gear.Rarity.MYTHIC if rng.randf() < TREASURE_MYTHIC else Gear.Rarity.RARE
+	if rng.randf() < ARMOR_SHARE:
+		return of_armor(ArmorForge.roll(rarity, depth, rng))
+	return of_bracer(BracerForge.roll(rarity, depth, rng))
 
 
 func title() -> String:

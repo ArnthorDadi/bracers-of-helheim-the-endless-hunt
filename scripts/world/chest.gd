@@ -1,6 +1,7 @@
 class_name Chest
 extends Node2D
 ## Rattles when the player touches it, then bursts open.
+## One on each map is a hoard: golden, larger, and opened with a ceremony (HoardView).
 ## Built from thin slices, each drawn a bit above the last, so it can stand at any angle.
 
 const REACH := 46.0
@@ -22,9 +23,24 @@ const BANDS: Array[int] = [3, 4, 13, 14]
 const LOCK: Array[int] = [8, 9]
 const WOOD := Color(0.6, 0.38, 0.2)
 const METAL := Color(0.85, 0.65, 0.3)
+## A hoard is wholly of gold, and larger.
+const HOARD_WOOD := Color(0.86, 0.6, 0.18)
+const HOARD_METAL := Color(1.0, 0.9, 0.55)
+const HOARD_SCALE := 1.3
+## How rich a hoard is. Most are plain; a king's is rare, so it is a small feast.
+enum Tier { PLAIN, RICH, KINGLY }
+const RICH_ODDS := 0.27
+const KINGLY_ODDS := 0.08
+## Prizes on top of a chest's own, by tier. The first of a king's hoard is rare gear or better.
+const EXTRA: Array[int] = [0, 2, 4]
 
-## One for each angle, since the light falls differently.
+## One for each angle, since the light falls differently. A hoard's are kept under its angle plus ten.
 static var _built: Dictionary[float, Slices] = {}
+
+## The one golden chest of the map.
+var hoard := false
+## A tier to open with whatever the dice say, or -1. For tests and pictures.
+var forced_tier := -1
 
 var ground: Vector2
 ## True from the first touch.
@@ -39,8 +55,18 @@ var _slices: Slices
 var _light := Node2D.new()
 
 
-static func create(level: Level, at: Vector2) -> Chest:
+## What a roll between 0 and 1 makes of a hoard.
+static func tier_of(roll: float) -> Tier:
+	if roll < KINGLY_ODDS:
+		return Tier.KINGLY
+	return Tier.RICH if roll < KINGLY_ODDS + RICH_ODDS else Tier.PLAIN
+
+
+static func create(level: Level, at: Vector2, p_hoard := false) -> Chest:
 	var chest := Chest.new()
+	chest.hoard = p_hoard
+	if p_hoard:
+		chest.scale = Vector2.ONE * HOARD_SCALE
 	chest._level = level
 	chest.ground = at
 	chest.position = Iso.to_screen(at)
@@ -54,13 +80,16 @@ func _ready() -> void:
 	# From its place, so the map's own dice are left alone. Hashed, since places on the grid
 	# are all multiples of the same number.
 	_angle = ANGLES[absi(hash(Vector2i(ground))) % ANGLES.size()]
-	if not _built.has(_angle):
-		_built[_angle] = Slices.build(Vector3i(SIZE.x, SIZE.y, BODY + LID_INSETS.size()), BLOCK, _angle, _block)
-	_slices = _built[_angle]
+	var key := _angle + (10.0 if hoard else 0.0)
+	if not _built.has(key):
+		_built[key] = Slices.build(Vector3i(SIZE.x, SIZE.y, BODY + LID_INSETS.size()), BLOCK, _angle, _golden_block if hoard else _block)
+	_slices = _built[key]
 
 
 func _process(delta: float) -> void:
 	if not opened:
+		if hoard:
+			_light.queue_redraw()
 		if _level.player.is_dead() or ground.distance_to(_level.player.ground) > REACH:
 			return
 		opened = true
@@ -94,6 +123,11 @@ func _draw() -> void:
 ## Leaks out under the lid while it rattles, then shoots up.
 func _draw_light() -> void:
 	if not opened:
+		if hoard:
+			# It shines before it is touched, so it is known from afar for what it is.
+			var pulse := 0.6 + 0.4 * sin(Time.get_ticks_msec() / 400.0)
+			_light.draw_polygon([Vector2(-9, -26), Vector2(9, -26), Vector2(16, -120), Vector2(-16, -120)],
+				[Color(GOLD, 0.22 * pulse), Color(GOLD, 0.22 * pulse), Color(GOLD, 0.0), Color(GOLD, 0.0)])
 		return
 	if not _burst:
 		# The gap under the lid, on the two sides that can be seen.
@@ -117,9 +151,21 @@ func _burst_open() -> void:
 	_burst = true
 	Sound.play(&"chest")
 	_level.player.camera.shake(3.0)
-	_level.drop_loot(Loot.Source.CHEST, ground)
+	if hoard:
+		_level.open_hoard(ground, forced_tier)
+	else:
+		_level.drop_loot(Loot.Source.CHEST, ground)
 	_level.add_effect(Burst.create(ground, 70.0, GOLD))
 	_level.add_effect(Shards.create(ground, 22, BITS, Vector2.ZERO, 34.0))
+
+
+static func _golden_block(x: int, y: int, slice: int) -> Color:
+	var color := _block(x, y, slice)
+	if color.is_equal_approx(WOOD):
+		return HOARD_WOOD
+	if color.is_equal_approx(WOOD.darkened(0.25)):
+		return HOARD_WOOD.darkened(0.2)
+	return HOARD_METAL if color.is_equal_approx(METAL) else color
 
 
 static func _block(x: int, y: int, slice: int) -> Color:
