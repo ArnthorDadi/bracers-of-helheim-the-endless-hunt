@@ -7,7 +7,8 @@ const ALL: Array[Array] = [
 	# At +10 five ranks won a cursed hunt no more often than none (4 of 12 against 6 of 18), while five ranks
 	# of Mending, Iron hide or Wrath each won 5 of 6.
 	["Vigor", "+15 max health", &"max_health", StatMod.Kind.FLAT, 15.0, 5, 2],
-	["Mending", "+0.4 health a second", &"regen", StatMod.Kind.FLAT, 0.4, 5, 2],
+	# Five ranks won a cursed hunt 5 times in 6, as often as five of Iron hide or Wrath: so it costs what they cost.
+	["Mending", "+0.4 health a second", &"regen", StatMod.Kind.FLAT, 0.4, 5, 3],
 	["Iron hide", "4% less damage taken", &"damage_taken", StatMod.Kind.INCREASED, -0.04, 5, 3],
 	["Wrath", "6% more damage", &"damage", StatMod.Kind.INCREASED, 0.06, 5, 3],
 	["Reach", "8% wider blasts", &"radius", StatMod.Kind.INCREASED, 0.08, 3, 3],
