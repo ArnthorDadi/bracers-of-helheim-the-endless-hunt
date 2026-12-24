@@ -224,6 +224,10 @@ func _climb(map_seed: int) -> void:
 		for sworn_oath: int in Oaths.ALL.size():
 			_main.player.inventory.swear(sworn_oath)
 	print("oaths: %s" % Oaths.names(_main.player.inventory.oaths))
+	# CLIMB_WELL=1:5,0:2 gives him those ranks of the well's boons (boon:ranks), to weigh one boon against another.
+	for asked_boon: String in OS.get_environment("CLIMB_WELL").split(",", false):
+		_main.player.inventory.boons.ranks[int(asked_boon.get_slice(":", 0))] = int(asked_boon.get_slice(":", 1))
+	print("well: %s" % [_main.player.inventory.boons.ranks])
 	# One of the hunts takes the cursed door every time, so every round weighs it against the quiet one.
 	var climb_door := 2 if map_seed == 22 and OS.get_environment("CLIMB_DOOR") == "" else clampi(int(OS.get_environment("CLIMB_DOOR")), 0, 2)
 	print("door: %d" % climb_door)
