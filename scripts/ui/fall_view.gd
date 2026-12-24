@@ -63,6 +63,9 @@ func show(level: Level, killer: String) -> void:
 	_title = "You fell at %s" % Run.title(level.depth).to_lower()
 	_killer = slain_words(killer, level.player.harm)
 	_rows = [["Kills", level.kills, "", Color.WHITE]]
+	# What the hunt's kills made of him, lost with the rest.
+	if level.player.inventory.growth.level() > 1:
+		_rows.append(["Level reached", level.player.inventory.growth.level(), "", GOLD])
 	if level.best_streak >= StreakView.LEAST:
 		_rows.append(["Longest streak", level.best_streak, "", KillStreak.color_of(level.best_streak)])
 	if level.boss != null and level.awake.has(level.boss):

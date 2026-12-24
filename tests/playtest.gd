@@ -4505,7 +4505,12 @@ func _check_levels() -> void:
 	kill.call()
 	await process_frame
 	_expect("without the ceremony a rise is handed over and nothing stops", growth.taken.size() == rises_before + 1 and growth.waiting == 0 and not view.visible and not paused)
+	_main.hud._fall.show(level, "a draugr")
+	var fall_levels: Array = _main.hud._fall._rows.filter(func(row: Array) -> bool: return row[0] == "Level reached")
 	player.inventory.new_run()
 	_expect("a new hunt starts at level 1 with nothing", player.inventory.growth.level() == 1 and player.inventory.growth.taken.is_empty() and player.inventory.stat(&"damage", 100.0) <= damage_before)
 	level.levels = false
+	_main.hud._fall.show(level, "a draugr")
+	_expect("his fall tells the level he reached, and says nothing of level 1: %s" % [fall_levels],
+		fall_levels.size() == 1 and fall_levels[0][1] > 1 and not _main.hud._fall._rows.any(func(row: Array) -> bool: return row[0] == "Level reached"))
 	await _close()
