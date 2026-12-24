@@ -40,6 +40,9 @@ func _draw() -> void:
 	shape.add_quad([left + up, front + up, right + up, back + up], _biome.wall_top)
 	shape.add_quad([(left + up) * SLAB + up * (1.0 - SLAB), (front + up) * SLAB + up * (1.0 - SLAB), (right + up) * SLAB + up * (1.0 - SLAB), (back + up) * SLAB + up * (1.0 - SLAB)], _biome.wall_slab + tint)
 	_add_line(shape, _height, _biome.wall_line)
+	if _biome.roots.a > 0.0:
+		_add_roots(shape, left + up, front + up, dice)
+		_add_roots(shape, front + up, right + up, dice)
 	if _biome.icicles.a > 0.0:
 		_add_icicles(shape, left + up, front + up, dice)
 		_add_icicles(shape, front + up, right + up, dice)
@@ -53,7 +56,13 @@ func _add_face(shape: Triangles, from: Vector2, to: Vector2, color: Color, dice:
 	shape.add_quad([from, to, to + Vector2(0, -_height), from + Vector2(0, -_height)], color.darkened(0.55))
 	for course: int in courses:
 		var ends: PackedFloat32Array = [0.0, 0.5, 1.0]
-		if course % 2 == 1:
+		if _biome.masonry == Biome.Masonry.FIELDSTONE:
+			# As they were found: two to four to a course, no two courses alike.
+			ends = [0.0]
+			while ends[-1] < 0.72:
+				ends.append(ends[-1] + dice.randf_range(0.24, 0.46))
+			ends[-1] = 1.0
+		elif course % 2 == 1:
 			ends = [0.0, 0.25, 0.75, 1.0]
 		var low := Vector2(0, -tall * course - 1.0)
 		var high := Vector2(0, -tall * (course + 1) + 1.0)
@@ -68,6 +77,20 @@ func _add_face(shape: Triangles, from: Vector2, to: Vector2, color: Color, dice:
 			shape.add_quad([a + low, b + low, b + high, a + high], stone)
 			# The upper edge catches the light.
 			shape.add_quad([a + high + Vector2(0, 2.5), b + high + Vector2(0, 2.5), b + high, a + high], stone.lightened(0.14))
+
+
+## Roots that have come through from above and hang down the face, on some walls.
+func _add_roots(shape: Triangles, from: Vector2, to: Vector2, dice: RandomNumberGenerator) -> void:
+	if dice.randf() > 0.4 or _height < 30.0:
+		return
+	for strand: int in dice.randi_range(1, 3):
+		var at := from.lerp(to, dice.randf_range(0.1, 0.9))
+		var wide := dice.randf_range(1.6, 2.8)
+		for piece: int in dice.randi_range(2, 4):
+			var next := at + Vector2(dice.randf_range(-5.0, 5.0), dice.randf_range(7.0, 13.0))
+			shape.add_quad([at - Vector2(wide, 0), at + Vector2(wide, 0), next + Vector2(wide * 0.7, 0), next - Vector2(wide * 0.7, 0)], _biome.roots.lightened(0.12 if strand == 0 else 0.0))
+			at = next
+			wide *= 0.7
 
 
 ## Hang from the edge between `from` and `to`, never further down than half the wall.

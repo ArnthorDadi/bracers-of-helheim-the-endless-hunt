@@ -515,6 +515,7 @@ func _test_home() -> void:
 		looks[[biome.noun, biome.floor_low, biome.wall_left]] = true
 		_check("biome %d knows which it is" % kind, biome.kind, kind)
 	_check("each biome has its own name, floor and walls", looks.size(), Biome.Kind.size())
+	_check("the hall is none of them, and has nothing lying about", [Biome.hall().noun, Biome.hall().litter.size(), Biome.hall().props.size(), Biome.hall().roots.a], ["hall", 0, 0, 0.0])
 	for kind: int in Biome.Kind.size():
 		var biome := Biome.of(kind as Biome.Kind)
 		var littered := 0

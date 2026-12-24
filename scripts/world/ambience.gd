@@ -25,7 +25,7 @@ var _motes := Node2D.new()
 ## Each is [place, drift, phase]. Places wrap around the view.
 var _specks: Array[Array] = []
 ## The mist starts out as this one's.
-var _biome := Biome.of(Biome.Kind.BARROW)
+var _biome := Biome.hall()
 
 
 func _ready() -> void:
