@@ -388,6 +388,22 @@ func take_damage(amount: float, heavy := false, attacker := "") -> void:
 		died.emit()
 
 
+## Nothing saves him from this: no grace, no dodge, no last stand.
+func fall_now(cause: String) -> void:
+	if is_dead():
+		return
+	last_hit_by = cause
+	health = 0.0
+	lowest = 0.0
+	hurt.emit(1.0)
+	camera.shake(8.0)
+	_body.fall()
+	_bar.hide()
+	camera.look_ahead(Vector2.ZERO, 0.0)
+	level.hit_stop.strike(0.12, 0.9)
+	died.emit()
+
+
 ## At full speed at once, but he slides a little before he stands still.
 func _run(move: Vector2, delta: float) -> void:
 	if move != Vector2.ZERO:
