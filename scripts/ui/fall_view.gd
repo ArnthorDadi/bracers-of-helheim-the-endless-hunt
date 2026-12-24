@@ -55,6 +55,10 @@ func show(level: Level, killer: String) -> void:
 	_rows_heard = 0
 	_color = RED
 	_story = []
+	if level.boss != null and level.awake.has(level.boss):
+		var near := near_words(level.boss.short_name, level.boss.health / level.boss.max_health)
+		if near != "":
+			_story = [near]
 	_closing = fall_words()
 	_title = "You fell at %s" % Run.title(level.depth).to_lower()
 	_killer = slain_words(killer, level.player.harm)
@@ -79,6 +83,17 @@ func show(level: Level, killer: String) -> void:
 static func cairn_text(inventory: Inventory, stage: int) -> String:
 	var left := inventory.cairn_for(stage)
 	return "" if left.is_empty() else "Your cairn on stage %d keeps %s for you" % [left[0], Blessings.title(left[1])]
+
+
+## A boss left under this share of his health when the hunter fell was nearly beaten.
+const NEAR := 0.25
+
+
+## What a fall says when the boss was nearly down: the pull to try again. "" when he was not close.
+static func near_words(boss_name: String, left: float) -> String:
+	if left <= 0.0 or left > NEAR:
+		return ""
+	return "So close: %s had %d%% of his health left." % [boss_name, ceili(left * 100.0)] if left > 0.1 else "A blow or two more: %s had %d%% of his health left." % [boss_name, ceili(left * 100.0)]
 
 
 ## The two ways on from a fall: the hall, or at once through the quiet door with the same oaths.
@@ -253,7 +268,7 @@ func draw(canvas: CanvasItem, size: Vector2) -> void:
 	_centered(canvas, _killer, 36, 20, Color(1, 1, 1, 0.85 * smoothstep(LAND, LAND + 0.4, _age)))
 	var words := Color(1, 1, 1, smoothstep(LAND, LAND + 0.4, _age))
 	for i: int in _story.size():
-		_centered(canvas, _story[i], 78.0 + i * STORY_HEIGHT, 18, Color(words, words.a * 0.9))
+		_centered(canvas, _story[i], 78.0 + i * STORY_HEIGHT, 18, Color(GOLD if _color == RED else Color.WHITE, words.a * 0.9))
 	for i: int in _rows.size():
 		_draw_row(canvas, _rows[i], rows_at + i * ROW_HEIGHT, _age - _row_start(i))
 	# Early, so nobody has to wait for the numbers.

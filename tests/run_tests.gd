@@ -963,6 +963,9 @@ func _test_stash() -> void:
 	_check("a map won from under 15% health is told as won by a thread, a last stand in its own words, and nothing above it",
 		[Player.thread_words(0.16), Player.thread_words(0.15).begins_with("By a thread: you stood at 15% health"), Player.thread_words(0.004).contains("at 1% health"), Player.thread_words(0.0).contains("last stand")],
 		["", true, true, true])
+	_check("a fall says how close the boss was under a quarter of his health, closer still under a tenth, and nothing above",
+		[FallView.near_words("Garm", 0.26), FallView.near_words("Garm", 0.25), FallView.near_words("Garm", 0.101), FallView.near_words("Garm", 0.04), FallView.near_words("Garm", 0.0)],
+		["", "So close: Garm had 25% of his health left.", "So close: Garm had 11% of his health left.", "A blow or two more: Garm had 4% of his health left.", ""])
 	var quiet_road := MapOffer.new()
 	var hard_road := MapOffer.new()
 	hard_road.dangers = [MapOffer.Danger.TOUGH] as Array[MapOffer.Danger]
