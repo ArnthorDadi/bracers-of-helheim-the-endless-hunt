@@ -10,10 +10,13 @@ const PICTURE := 100.0
 const GAP := 32.0
 
 var _cards: Array[Button] = []
+## The stage these doors lead to.
+var _depth := 1
 
 
 ## `on_the_way` between two stages of a hunt, where a door must be picked.
 func set_offers(offers: Array[MapOffer], depth: int, on_the_way := false) -> void:
+	_depth = depth
 	_title = "The way on" if on_the_way else "Map table"
 	_footer = "Choose where the hunt goes next" if on_the_way else "Esc: back"
 	_line = "%s. %s" % [Run.title(depth), "The last of this hunt." if Run.is_last(depth) else "Harder maps pay better."]
@@ -35,6 +38,44 @@ func _draw() -> void:
 		TitleCard.draw_text(self, deed.progress(), at + Vector2(300, 0), 17, QUIET, 4)
 		TitleCard.draw_text(self, "%d renown" % deed.renown, at + Vector2(400, 0), 17, Station.RUNE, 4)
 		row += 1
+	_draw_track()
+
+
+## The whole hunt as a row of marks under the doors: what is behind him, where he goes now, and who waits further on.
+func _draw_track() -> void:
+	var marks := track(_depth, inventory.records["wins"] >= 1)
+	var step := (size.x - 160.0) / marks.size()
+	for i: int in marks.size():
+		var mark: Array = marks[i]
+		var state: int = mark[1]
+		var at := Vector2(80.0 + step * (i + 0.5), 638.0)
+		var color: Color = [Color(0.45, 0.48, 0.55), GOLD, Color(0.8, 0.83, 0.88)][state]
+		var reach := 9.0 if state == TRACK_NOW else 6.0
+		if i > 0:
+			draw_line(at - Vector2(step - 14.0, 0), at - Vector2(14.0, 0), Color(0.45, 0.48, 0.55, 0.6), 2.0)
+		var diamond: PackedVector2Array = [at + Vector2(0, -reach), at + Vector2(reach, 0), at + Vector2(0, reach), at + Vector2(-reach, 0)]
+		if state == TRACK_AHEAD:
+			draw_polyline(diamond + PackedVector2Array([diamond[0]]), color, 2.0)
+		else:
+			draw_colored_polygon(diamond, color)
+		var words: String = mark[0]
+		var wide := ThemeDB.fallback_font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		TitleCard.draw_text(self, words, at + Vector2(-wide / 2.0, 26.0), 14, color, 3)
+
+
+const TRACK_DONE := 0
+const TRACK_NOW := 1
+const TRACK_AHEAD := 2
+
+
+## One mark for each stage of the hunt: [who waits there, whether it is done, now or ahead]. `stage` is the one the doors lead to.
+## The place below the last map shows only to one who has won before.
+static func track(stage: int, knows_below: bool) -> Array[Array]:
+	var marks: Array[Array] = []
+	for at: int in range(1, Run.LENGTH + (2 if knows_below else 1)):
+		var who := "Helheim" if Run.is_depths(at) else ("The last" if Run.is_last(at) else Level.BOSS_TITLES[Level.boss_of(at, 0)].get_slice(",", 0))
+		marks.append([who, TRACK_DONE if at < stage else (TRACK_NOW if at == stage else TRACK_AHEAD)])
+	return marks
 
 
 func open() -> void:
