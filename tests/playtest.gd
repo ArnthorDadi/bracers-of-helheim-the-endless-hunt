@@ -145,6 +145,8 @@ func _open(save_path: String = "") -> void:
 	root.add_child(_main)
 	await process_frame
 	_main.player.use_mouse = false
+	# His gift dice are thrown anew each game. Left so, a check failed now and then: the last card at Hel's stage was one she cannot double.
+	_main.player.inventory.rng.seed = 7
 	# The smith comes by chance and changes what he wears: only his own check lets him.
 	_main.smith_odds = 0.0
 	_main.shrine_odds = 0.0
@@ -1464,8 +1466,6 @@ func _check_smith() -> void:
 func _check_norns() -> void:
 	await _open()
 	var norn_bag: Inventory = _main.player.inventory
-	# His gift dice are thrown anew each game: now and then the last card at Hel's stage was one she cannot double, and no bargain came.
-	norn_bag.rng.seed = 7
 	_main.start_map(5, 7)
 	await process_frame
 	_main.luck_odds = 0.0
