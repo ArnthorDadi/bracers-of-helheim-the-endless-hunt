@@ -76,6 +76,7 @@ func _run() -> void:
 		await _check_sparring()
 		await _check_dodge()
 		await _check_torches()
+		await _check_end_bosses()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -721,6 +722,36 @@ func _check_danger() -> void:
 	for i: int in 180:
 		bar.update(100.0 - i * 0.1, 135.0, 0.016)
 	_expect("the pale part drains during burn", bar._trail - bar._share < 0.06)
+	await _close()
+
+
+## The boss of the last stage is one of three, crowned: stronger, with a name of his own, a third call and a rage.
+func _check_end_bosses() -> void:
+	await _open()
+	var crowned_titles := {}
+	for end_seed: int in 3:
+		_main.start_map(Run.LENGTH, end_seed)
+		crowned_titles[_main.level.boss.title] = _main.level.boss.is_end
+	_expect("three bosses can end a hunt, each crowned", crowned_titles.size() == 3 and not crowned_titles.values().has(false))
+	_main.start_map(Run.LENGTH - 1, 5)
+	var uncrowned := _main.level.boss
+	var way_health := uncrowned.max_health
+	_expect("the boss on the way is not", not uncrowned.is_end and uncrowned.title != uncrowned.end_title and uncrowned._summons_left == 2)
+	_main.start_map(Run.LENGTH, Level.boss_of(Run.LENGTH - 1, 0))
+	var ender := _main.level.boss
+	_expect("the one who ends it is the same kind, stronger, and calls the dead three times",
+		ender.get_script() == uncrowned.get_script() and is_equal_approx(ender.max_health, way_health * 1.32 * Boss.END_HEALTH) and ender._summons_left == 3 and ender.title == ender.end_title)
+	_main.player.place(_main.level.map.constrain(ender.ground + Vector2(-400, 0), 14.0))
+	_main.player._grace_left = 99.0
+	_main.level.wake(ender)
+	for i: int in 5:
+		await process_frame
+	_expect("he does not rage while he is strong", not ender.is_raging)
+	var crowd_before := _main.level.enemies.size()
+	ender.health = ender.max_health * 0.39
+	for i: int in 5:
+		await process_frame
+	_expect("nearly down, he rages and has called the dead twice", ender.is_raging and ender._summons_left == 1 and _main.level.enemies.size() > crowd_before)
 	await _close()
 
 

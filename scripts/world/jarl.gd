@@ -37,6 +37,8 @@ func setup(p_level: Level, at: Vector2) -> void:
 	title = "Hrodvar, the Barrow Jarl"
 	short_name = "Hrodvar"
 	subtitle = "Lord of this barrow"
+	end_title = "Hrodvar, King Under the Barrow"
+	end_subtitle = "He will not kneel twice"
 	_set_strength(1000.0, 20.0)
 	_speed = 125.0
 	radius = 30.0

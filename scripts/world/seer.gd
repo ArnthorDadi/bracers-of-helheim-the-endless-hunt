@@ -49,6 +49,8 @@ func setup(p_level: Level, at: Vector2) -> void:
 	title = "Gullveig, the Bone Seer"
 	short_name = "Gullveig"
 	subtitle = "She has seen you fall"
+	end_title = "Gullveig, Thrice Burned"
+	end_subtitle = "She saw this ending long ago"
 	summoned = 5
 	_set_strength(HEALTH, DAMAGE)
 	_speed = 120.0

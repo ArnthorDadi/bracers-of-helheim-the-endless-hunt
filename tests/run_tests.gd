@@ -754,6 +754,7 @@ func _test_stash() -> void:
 	_check("the next hunter has his start and his memory, nothing more", [risen.gold, risen.owned_runes().size(), risen.slots.count(null), risen.bracer.socket_count, risen.met, risen.records["runs"], risen.deeds.active.size()], [0, 1, Inventory.SLOTS, 2, ["Wolves"], 1, 3])
 	hunter.new_run()
 	_check("nothing survives a hunt", [hunter.gold, hunter.owned_runes().size(), hunter.slots.count(null), hunter.stash.size(), hunter.armor.count(null), hunter.met, hunter.deeds.active.size()], [0, 1, Inventory.SLOTS, 1, 3, ["Wolves"], 3])
+	_check("bosses take turns on the way, and the map picks who ends the hunt", [range(1, 7).map(func(stage: int) -> int: return Level.boss_of(stage, 77)), range(4).map(func(end_seed: int) -> int: return Level.boss_of(Run.LENGTH, end_seed)), Level.boss_of(Run.LENGTH, -1)], [[0, 1, 2, 0, 1, 2], [0, 1, 2, 0], 2])
 	hunter.end_run(Run.LENGTH, true)
 	_check("a won hunt counts its last stage", [hunter.records["runs"], hunter.records["wins"], hunter.records["deepest"]], [2, 1, Run.LENGTH])
 	_check("the hunt has an end", [Run.is_last(Run.LENGTH - 1), Run.is_last(Run.LENGTH), Run.title(3)], [false, true, "Stage 3 of %d" % Run.LENGTH])

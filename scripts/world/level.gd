@@ -489,8 +489,15 @@ func _wake_nearby() -> void:
 			wake(enemy)
 
 
+## Which of BOSSES waits on this map. They take turns on the way, and the map decides who ends the hunt.
+static func boss_of(stage: int, map_seed: int) -> int:
+	return posmod(map_seed if Run.is_last(stage) else stage - 1, BOSSES.size())
+
+
 func _populate() -> void:
-	boss = spawn(BOSSES[(depth - 1) % BOSSES.size()], map.boss_at()) as Boss
+	boss = spawn(BOSSES[boss_of(depth, rng.seed)], map.boss_at()) as Boss
+	if Run.is_last(depth):
+		boss.crown()
 	var packs := map.spread_spots(PACKS, PACK_GAP, SAFE_CELLS, rng)
 	var first := first_packs(packs)
 	for spot: Vector2i in packs:
