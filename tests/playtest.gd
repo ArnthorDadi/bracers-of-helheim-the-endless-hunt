@@ -3719,7 +3719,8 @@ func _check_bloated() -> void:
 	await wait.call(10)
 	_expect("he bursts after a warning", blasts.call().size() == 2 and is_instance_valid(friend) and level.kills == kills + 1)
 	await wait.call(50)
-	_expect("and takes a friend with him, but none far off", not is_instance_valid(friend) and far.health == far.max_health and level.kills == kills + 2)
+	_expect("and harms no other enemy, near or far", is_instance_valid(friend) and friend.health == friend.max_health and far.health == far.max_health and level.kills == kills + 1)
+	friend.take_hit({&"physical": 1e6}, Vector2.ZERO)
 	_expect("the player was not near", player.health == player.max_health())
 
 	bloated = place.call(Vector2(260, 0))
@@ -3981,7 +3982,8 @@ func _check_elite_deaths() -> void:
 	await wait.call(10)
 	_expect("a Volatile elite warns before he bursts", blasts.call().size() == 1 and player.health == player.max_health() and is_instance_valid(friend))
 	await wait.call(60)
-	_expect("the blast hurts the player and kills a draugr beside it", player.health < player.max_health() and not is_instance_valid(friend) and blasts.call().is_empty())
+	_expect("the blast hurts the player and no draugr beside it", player.health < player.max_health() and is_instance_valid(friend) and friend.health == friend.max_health and blasts.call().is_empty())
+	friend.take_hit({&"physical": 1e6}, Vector2.ZERO)
 
 	volatile = place.call(&"bursts", Vector2(Draugr.VOLATILE_RADIUS + 40.0, 0), Level.DRAUGR)
 	volatile.take_hit({&"physical": 1e6}, Vector2(200, 0))
