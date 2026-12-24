@@ -6,14 +6,14 @@ const BODY: PackedScene = preload("res://scenes/viking_body.tscn")
 const FEET := Vector2(196, 560)
 const LEFT := 340.0
 const RIGHT := 700.0
-const TOP := 176.0
+const TOP := 160.0
 const LEFT_WIDTH := 300.0
 const RIGHT_WIDTH := 500.0
-const STEP := 29.0
+const STEP := 27.0
 const SKILL_STEP := 46.0
-const GROUP_GAP := 42.0
-const GIFT_GAP := 36.0
-const GIFT_STEP := 27.0
+const GROUP_GAP := 38.0
+const GIFT_GAP := 28.0
+const GIFT_STEP := 25.0
 ## Over the figure's head, left of the columns.
 const OATHS_LEFT := 80.0
 const OATHS_WIDTH := 232.0
@@ -114,7 +114,8 @@ func _refresh() -> void:
 		_number("Map sight", &"sight", inventory.stat(&"sight", Minimap.SIGHT), Minimap.SIGHT),
 		_yes_no("Ambushes on the map", &"warn"),
 	])
-	_add_artifacts(_add_gifts(maxf(left_end.y, right_end.y) + GIFT_GAP))
+	# The right column is the shorter one: the gifts stand under it, and the artifacts under both.
+	_add_artifacts(maxf(left_end.y, _add_gifts(right_end.y + GROUP_GAP)) + GIFT_GAP)
 	_add_oaths()
 	# Over the rows.
 	move_child(_card, -1)
@@ -137,14 +138,15 @@ func _draw() -> void:
 	TitleCard.draw_text(self, power, Vector2(RIGHT + RIGHT_WIDTH - 8.0 - TitleCard.width_of(power, 17), TOP), 17, Color.WHITE, 4)
 
 
-## The gifts of this hunt, side by side under both columns. Last of the rows, so the others keep their places.
+## The gifts of this hunt, side by side under the right column. After the other rows, so they keep their places.
+## Returns where they end.
 func _add_gifts(top: float) -> float:
 	var gifts := inventory.blessings
 	if gifts.taken.is_empty():
-		return top
-	var full := RIGHT + RIGHT_WIDTH - LEFT
-	_headings.append(["Gifts of the gods", Vector2(LEFT, top), full])
-	var at := Vector2(LEFT, top + 14.0)
+		return top - GROUP_GAP
+	var full := RIGHT_WIDTH
+	_headings.append(["Gifts of the gods", Vector2(RIGHT, top), full])
+	var at := Vector2(RIGHT, top + 14.0)
 	for blessing: int in Blessings.ALL.size():
 		var held := gifts.held(blessing)
 		if held == 0:
@@ -155,14 +157,14 @@ func _add_gifts(top: float) -> float:
 		row.card_title = row.value
 		row.card = gift_card(gifts, blessing)
 		var width := TitleCard.width_of(row.value, 17) + 16.0
-		if at.x + width > LEFT + full:
-			at = Vector2(LEFT, at.y + GIFT_STEP)
+		if at.x + width > RIGHT + full:
+			at = Vector2(RIGHT, at.y + GIFT_STEP)
 		_add_rows(at, width, [row], GIFT_STEP)
 		at.x += width + 8.0
-	return at.y + GIFT_STEP + GIFT_GAP
+	return at.y + GIFT_STEP
 
 
-## The artifacts he took from chests and bosses on this hunt, under the gifts, in the order he took them.
+## The artifacts he took from chests and bosses on this hunt, under both columns, in the order he took them.
 func _add_artifacts(top: float) -> void:
 	var held := inventory.artifacts.held
 	if held.is_empty():
