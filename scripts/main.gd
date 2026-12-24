@@ -216,7 +216,7 @@ func go_home(depth: int) -> void:
 	_chosen = null
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	_offers = MapOffer.three(rng)
+	_offers = MapOffer.doors(depth, rng)
 	if sparring == null:
 		player.inventory.deeds.refill(depth, rng)
 	_arrive()
@@ -268,7 +268,7 @@ func _choose_next(stage: int) -> void:
 	_next_stage = stage
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	_offers = MapOffer.three(rng)
+	_offers = MapOffer.doors(stage, rng)
 	(_views[Station.Kind.MAPS] as MapTableView).set_offers(_offers, stage, true)
 	get_tree().paused = true
 	_views[Station.Kind.MAPS].open()

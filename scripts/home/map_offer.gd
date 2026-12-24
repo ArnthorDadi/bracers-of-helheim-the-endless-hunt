@@ -53,6 +53,8 @@ var dangers: Array[Danger] = []
 var prizes: Array[Prize] = []
 var biome := Biome.Kind.BARROW
 var reward := Reward.NONE
+## Which of Level.BOSSES ends the hunt behind this door, when it is the last one. Below zero the map decides.
+var ender := -1
 
 
 ## Souls and renown this map pays on top, once its boss is down.
@@ -70,6 +72,16 @@ func gifts() -> int:
 
 
 ## One plain map, one with a danger, and one with two. Each danger brings a prize.
+## Three doors to `stage`. Before the last one each leads to another end boss, so who he faces is his to choose.
+static func doors(stage: int, rng: RandomNumberGenerator) -> Array[MapOffer]:
+	var offers := three(rng)
+	if Run.is_last(stage):
+		var first := rng.randi() % Level.BOSSES.size()
+		for i: int in offers.size():
+			offers[i].ender = (first + i) % Level.BOSSES.size()
+	return offers
+
+
 static func three(rng: RandomNumberGenerator) -> Array[MapOffer]:
 	var offers: Array[MapOffer] = []
 	# Never three of the same kind of place.
