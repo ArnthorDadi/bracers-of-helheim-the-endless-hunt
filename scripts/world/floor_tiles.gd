@@ -26,6 +26,8 @@ const SNOWED_IN := 0.42
 ## Where the floor is this worn, single stones are gone; here, all of them.
 ## Where the floor runs this hot, fire shows in its joints.
 const HOT := 0.2
+## Fire in the floor is never brighter than this, so the red of an attack warning stays the brightest thing on it.
+const FIRE_MOST := 0.62
 const WORN := 0.02
 const BARE := 0.34
 ## Share of cells with something lying on them.
@@ -125,7 +127,7 @@ func _add_fire(cell: Vector2i, heat: float) -> void:
 	var glow := clampf((heat - HOT) * 2.6, 0.0, 1.0)
 	# From a dull red to the biome's fire, and near white where it is hottest.
 	var color := Color(0.55, 0.08, 0.04).lerp(_biome.fire, glow).lerp(Color(1.0, 0.9, 0.55), maxf(0.0, glow - 0.75) * 1.6)
-	color.a = 0.35 + 0.65 * glow
+	color.a = lerpf(0.25, FIRE_MOST, glow)
 	var wide := GAP * (1.2 + glow * 1.3)
 	for part: Rect2 in SPLITS[dice.randi() % SPLITS.size()]:
 		# Along the two far sides of each stone: together they would make every joint once.
