@@ -714,17 +714,14 @@ func worst_armor() -> int:
 	return worst
 
 
-## The smith's work: the lowest piece he wears is made a grade better, and a bare slot gets its first piece.
-## Returns what it was called and what it is called now, or nothing when there was nothing to better.
-func smith_work() -> Array[String]:
-	var worst := worst_armor()
-	if worst < 0:
-		return []
-	var old := armor[worst]
-	var grade := 0 if old == null else int(old.grade) + 1
-	armor[worst] = ArmorForge.make(worst as Armor.Slot, grade as Armor.Grade)
+## The smith's work on the road: an orb of each kind, for the bracer is all he wears that can be worked on.
+## False when the bag had no room for one of them.
+func smith_work() -> bool:
+	var all := true
+	for kind: int in Orb.Kind.size():
+		all = add_orbs(kind as Orb.Kind, 1) and all
 	changed.emit()
-	return ["" if old == null else old.title, armor[worst].title]
+	return all
 
 
 ## Puts on the armor in a slot of the bag. What he wore there takes its place.
