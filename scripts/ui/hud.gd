@@ -218,6 +218,11 @@ func _draw_skills() -> void:
 		_centered("No skill rune! Press I.", size.y - 50, 18, Color(1, 0.5, 0.4))
 
 
+## "Sworn: Haste, Fury" for the start of a boss's fight. "" when no oath stands.
+static func sworn_line(oaths: Array[int]) -> String:
+	return "" if oaths.is_empty() else "Sworn: %s" % Oaths.names(oaths)
+
+
 func _draw_boss_bar() -> void:
 	if not _card.is_shown():
 		_centered(level.boss.title, 42, 20, Color(1.0, 0.75, 0.6))
@@ -225,6 +230,8 @@ func _draw_boss_bar() -> void:
 		var fades := clampf(BOSS_WAY_TIME - _boss_met, 0.0, 1.0) * _boss_filled
 		if fades > 0.0:
 			_centered(Level.way_of(level.boss.title, true), 90, 15, Color(0.9, 0.86, 0.8, fades))
+			# And what he swore to fight under, while there is still time to remember it.
+			_centered(sworn_line(player.inventory.oaths), 112, 15, Color(MapTableView.OATH, fades))
 	_boss_health.draw(self, Rect2(size.x / 2.0 - 240, 52, 480, 16), Color(0.8, 0.18, 0.14), Color(0.75, 0.6, 0.45), _boss_filled)
 
 

@@ -906,6 +906,7 @@ func _test_stash() -> void:
 	_check("a glint is a band inside what it crosses, starting out of sight left of it and never catching the mouse", [glint_band.get_parent() == glinting, glinting.clip_contents, glint_band.position.x < 0.0, glint_band.mouse_filter], [true, true, true, Control.MOUSE_FILTER_IGNORE])
 	glinting.free()
 	_check("a sworn oath's card in the stats says what it does and what it pays", [StatsView.oath_card(Oaths.BLOOD).contains("All healing is halved"), StatsView.oath_card(Oaths.BLOOD).contains("+3 renown if the hunt is won.")], [true, true])
+	_check("a boss's fight names the sworn oaths in their own order, and says nothing when none stand", [Hud.sworn_line([] as Array[int]), Hud.sworn_line([Oaths.BLOOD, 1] as Array[int])], ["", "Sworn: Haste, Blood"])
 	var quiet_road := MapOffer.new()
 	var hard_road := MapOffer.new()
 	hard_road.dangers = [MapOffer.Danger.TOUGH] as Array[MapOffer.Danger]
