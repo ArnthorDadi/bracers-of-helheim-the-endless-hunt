@@ -49,7 +49,8 @@ const EXTRA_RUNES := 3
 ## Gifts behind a door with two dangers.
 const CURSED_GIFTS := 2
 ## Behind a cursed door every blow lands harder: two gifts were worth more than two dangers cost.
-const CURSE_HARM := 1.3
+## At 1.3 the bot won a hunt of cursed doors only 2 times in 12, at 1.25 it won 5: the aim is about half.
+const CURSE_HARM := 1.25
 
 var dangers: Array[Danger] = []
 ## Dangers he swore to bear on every map of this hunt. They change nothing about the door: not its mood, gifts or trophies.

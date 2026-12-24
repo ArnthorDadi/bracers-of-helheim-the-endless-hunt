@@ -870,8 +870,8 @@ func _test_stash() -> void:
 	curse_rng.seed = 5
 	var curse_even := MapOffer.doors(4, curse_rng)
 	var curse_odd := MapOffer.doors(5, curse_rng)
-	_check("a cursed door makes blows land 30% harder, and the gods give twice behind it only before every other stage",
-		[curse_even[2].is_cursed(), curse_even[2].harm(), curse_even[1].harm(), curse_even[2].gifts(), curse_odd[2].gifts(), curse_even[1].gifts()], [true, 1.3, 1.0, 2, 1, 1])
+	_check("a cursed door makes blows land 25% harder, and the gods give twice behind it only before every other stage",
+		[curse_even[2].is_cursed(), curse_even[2].harm(), curse_even[1].harm(), curse_even[2].gifts(), curse_odd[2].gifts(), curse_even[1].gifts()], [true, 1.25, 1.0, 2, 1, 1])
 	var stride_gifts := Blessings.new()
 	stride_gifts.taken = [11, 11] as Array[int]
 	var stride_rng := RandomNumberGenerator.new()
