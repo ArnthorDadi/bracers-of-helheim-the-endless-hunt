@@ -859,6 +859,8 @@ func _test_stash() -> void:
 			oath_bag.renown, oath_bag.most_oaths, FallView.oath_row(oath_bag), oath_next.oaths, oath_next.most_oaths, Oaths.line(0, false), Oaths.line(2, true)],
 		[[0, 2], true, 1.6, 1.0, 1, 1, 5, 2, ["Oaths kept", 2, " of 3   +5 renown  the most yet", FallView.GOLD], [], 2, "Iron: Draugr have 40% more health  +2 renown", "Sworn: %s  +3 renown" % MapOffer.DANGERS[MapOffer.Danger.WRATH]])
 	oath_bag.swear(1)
+	_check("a fall names the oaths it broke, in their own order", [Oaths.names(oath_bag.oaths), FallView.broken_row(oath_bag)],
+		["Iron, Haste, Wrath", ["Oaths broken", 3, "  Iron, Haste, Wrath: 7 renown lost", FallView.RED]])
 	SaveFile.write("user://oath_test.json", oath_bag, 1)
 	var oath_again := Inventory.new()
 	SaveFile.read("user://oath_test.json", oath_again)

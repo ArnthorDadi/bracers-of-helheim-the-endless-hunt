@@ -64,7 +64,14 @@ func show(level: Level, killer: String) -> void:
 		_stages_row = _rows.size()
 		_rows.append(["Stages cleared", level.depth - 1, "", Color.WHITE])
 	_add_kept(level.player.inventory)
+	if not level.player.inventory.oaths.is_empty():
+		_rows.append(broken_row(level.player.inventory))
 	_gifts = gifts_text("Gifts lost", level.player.inventory.blessings.taken)
+
+
+## The oaths that fell with him, and the renown they would have paid.
+static func broken_row(inventory: Inventory) -> Array:
+	return ["Oaths broken", inventory.oaths.size(), "  %s: %d renown lost" % [Oaths.names(inventory.oaths), Oaths.renown(inventory.oaths)], RED]
 
 
 ## The oaths he kept through the hunt, and what they paid.
