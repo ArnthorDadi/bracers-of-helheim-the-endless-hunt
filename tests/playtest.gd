@@ -88,6 +88,7 @@ func _run() -> void:
 		await _check_hardest_blow()
 		await _check_stone_teasers()
 		await _check_who_waits()
+		await _check_rune_gift()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -790,6 +791,28 @@ func _check_bolt() -> void:
 	var unhurt: Array = wounds.call()
 	thunderer._strike_bolt(SkillUse.of(thunderer.skills[0]))
 	_expect("aimed at nothing, it strikes nobody", wounds.call() == unhurt)
+	await _close()
+
+
+## Every third offering holds a gift for a skill rune on his bracer, and taking it changes that skill.
+func _check_rune_gift() -> void:
+	await _open()
+	_main.start_map(3, 5)
+	await process_frame
+	var runed_bag: Inventory = _main.player.inventory
+	runed_bag.blessings.taken = [0, 3] as Array[int]
+	var damage_was: float = (runed_bag.bracer.resolve()[0] as SkillSpec).parts.values().reduce(func(sum: float, part: float) -> float: return sum + part, 0.0)
+	_main._choose_next(4)
+	_main._views[Station.Kind.MAPS]._cards[0].pressed.emit()
+	await process_frame
+	var runed_cards: Array[Button] = _main.blessing_view._cards
+	_expect("the third offering is open with three gifts", _main.blessing_view.visible and runed_cards.size() == 3)
+	runed_cards[2].pressed.emit()
+	await process_frame
+	var damage_now: float = (runed_bag.bracer.resolve()[0] as SkillSpec).parts.values().reduce(func(sum: float, part: float) -> float: return sum + part, 0.0)
+	_expect("its last gift is for the hammer on his bracer, and the hammer hits harder: %.1f -> %.1f" % [damage_was, damage_now],
+		runed_bag.blessings.taken == ([0, 3, 20] as Array[int]) and # Bare before; then Thor's Fury a quarter more, and the forging half again.
+		is_equal_approx(damage_now, damage_was * 1.25 * 1.5))
 	await _close()
 
 

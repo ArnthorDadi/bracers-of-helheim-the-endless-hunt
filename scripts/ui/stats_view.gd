@@ -165,6 +165,8 @@ static func gift_card(gifts: Blessings, blessing: int) -> String:
 	var lines: PackedStringArray = [Blessings.text(blessing)]
 	if held > 1:
 		lines.append(BuildText.quiet("You carry %d, and each gives this." % held))
+	if Blessings.is_runed(blessing):
+		lines.append(BuildText.quiet("Given for a rune on your bracer."))
 	if Blessings.is_joined(blessing):
 		var both := Blessings.parents(blessing)
 		lines.append(BuildText.quiet("Joined gift of %s and %s." % [Blessings.title(both[0]), Blessings.title(both[1])]))

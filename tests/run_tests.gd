@@ -782,6 +782,32 @@ func _test_stash() -> void:
 	_check("late draugr run faster each stage", [Run.late_haste(3), snappedf(Run.late_haste(4), 0.001), snappedf(Run.late_haste(10), 0.01)], [1.0, 1.025, 1.19])
 	var bolt_rune := RuneLibrary.find(&"storm")
 	_check("the rune stone says what stands between him and a rune", [RuneStoneView.price_line(bolt_rune, 8), RuneStoneView.price_line(bolt_rune, 12)], ["4 more renown carves it", "Click to carve it for 12 renown"])
+	var runed := Blessings.new()
+	var hammer_only: Array[StringName] = [&"mjolnir"]
+	var two_skills: Array[StringName] = [&"mjolnir", &"storm"]
+	runed.taken = [0, 3] as Array[int]
+	var third_time := [runed.runed_now(hammer_only), runed.runed_now([] as Array[StringName]), runed.runed_now([&"nifl"] as Array[StringName])]
+	runed.taken = [0] as Array[int]
+	third_time.append(runed.runed_now(hammer_only))
+	runed.taken = [0, 20] as Array[int]
+	third_time.append_array([runed.runed_now(hammer_only), runed.runed_now(two_skills)])
+	_check("every third offering holds a gift for a skill rune he carries and has none for", third_time, [20, -1, 22, -1, -1, 23])
+	runed.taken = [0, 3] as Array[int]
+	var plain_rng := RandomNumberGenerator.new()
+	plain_rng.seed = 77
+	var runed_rng := RandomNumberGenerator.new()
+	runed_rng.seed = 77
+	var plain_three := runed.offer(plain_rng)
+	var runed_three := runed.offer(runed_rng, hammer_only)
+	_check("a rune gift takes the last place and draws no random number", [runed_three.slice(0, 2) == plain_three.slice(0, 2), runed_three[2], plain_rng.randi() == runed_rng.randi(), plain_three.any(Blessings.is_runed)], [true, 20, true, false])
+	runed.taken = [20, 23] as Array[int]
+	var runed_mods := runed.mods()
+	var hammer_tags: Array[StringName] = RuneLibrary.find(&"mjolnir").tags
+	var bolt_tags: Array[StringName] = RuneLibrary.find(&"storm").tags
+	var slam_tags: Array[StringName] = RuneLibrary.find(&"jotunn").tags
+	_check("a rune gift touches its own skill only", [StatMod.total(10.0, &"damage", runed_mods, hammer_tags), StatMod.total(10.0, &"damage", runed_mods, bolt_tags), StatMod.total(10.0, &"damage", runed_mods, slam_tags),
+		StatMod.total(3.0, &"chains", runed_mods, bolt_tags), StatMod.total(0.0, &"chains", runed_mods, hammer_tags)], [15.0, 10.0, 10.0, 6.0, 0.0])
+	_check("a rune gift's card names what it is for", [BlessingView.describe(runed, 21).contains("For a rune on your bracer"), BlessingView.describe(runed, 21).contains("Given once"), StatsView.gift_card(runed, 20).contains("rune on your bracer")], [true, true, true])
 	var slayer := Inventory.new()
 	slayer.renown = 0
 	_check("the first fall of an end boss pays renown, the next does not", [slayer.take_trophy(1), slayer.renown, slayer.take_trophy(1), slayer.renown, slayer.trophies, slayer.take_trophy(-1), slayer.after_run().trophies], [true, 3, false, 3, [0, 2, 0], false, [0, 2, 0]])
@@ -962,7 +988,7 @@ func _test_stash() -> void:
 	for joined: int in Blessings.JOINED:
 		var both := Blessings.parents(joined)
 		joined_ok = joined_ok and both.size() == 2 and both[0] != both[1] and not Blessings.is_joined(both[0]) and not Blessings.is_joined(both[1]) and int(Blessings.ALL[joined][5]) == 1
-	_check("every joined gift is born of two plain ones, and every gift past the plain ones is joined", [joined_ok, Blessings.JOINED.size(), Blessings.ALL.size()], [true, 6, 20])
+	_check("every joined gift is born of two plain ones, and every gift past the plain ones is joined or for a rune", [joined_ok, Blessings.JOINED.size(), Blessings.RUNED.size(), Blessings.ALL.size()], [true, 6, 4, 24])
 	var seeker := Blessings.new()
 	seeker.taken = [8] as Array[int]
 	_check("a card says what a gift leads to", [BlessingView.describe(seeker, 0).contains("Opens Mjolnir's Wrath"), BlessingView.describe(seeker, 0).contains("With Surtr's Brand, opens Ragnarok's Ember"), BlessingView.describe(seeker, 3).contains("pens"), BlessingView.describe(seeker, 14).contains("Joined gift of Thor's Fury and Thor's Spark")], [true, true, false, true])

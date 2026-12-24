@@ -25,9 +25,18 @@ const ALL: Array[Array] = [
 	["Valkyrie's Mark", "+25% chance of a critical hit", &"crit_chance", StatMod.Kind.FLAT, 0.25, 1, Color("ffd76a")],
 	["Huginn and Muninn", "Throws 2 more of whatever you throw", &"projectiles", StatMod.Kind.FLAT, 2.0, 1, Color("ffd76a")],
 	["Einherjar's Feast", "+6 health for each kill", &"life_on_kill", StatMod.Kind.FLAT, 6.0, 1, Color("ffd76a")],
+	# Rune gifts, from here on: see RUNED. The eighth is the tag of the skills it touches.
+	["Brokk's Forging", "Mjölnir's Call hits 50% harder", &"damage", StatMod.Kind.MORE, 0.5, 1, Color("b48cff"), &"projectile"],
+	["Jörd's Weight", "Jötunn Slam strikes 60% wider", &"radius", StatMod.Kind.INCREASED, 0.6, 1, Color("b48cff"), &"physical"],
+	["Hvergelmir's Flow", "Breath of Niflheim is ready twice as fast", &"speed", StatMod.Kind.INCREASED, 1.0, 1, Color("b48cff"), &"ice"],
+	["Thrud's Reach", "Wrath of Thor leaps to 3 more enemies", &"chains", StatMod.Kind.FLAT, 3.0, 1, Color("b48cff"), &"bolt"],
 ]
 ## Gifts two gods give together: offered only to one who holds a gift of each, and held once. They are what a hunt is steered towards.
 const JOINED := {14: [0, 8], 15: [6, 9], 16: [7, 0], 17: [1, 10], 18: [13, 5], 19: [2, 12]}
+## Gifts for one skill rune: offered only while that rune sits on his bracer, and held once.
+const RUNED := {20: &"mjolnir", 21: &"jotunn", 22: &"nifl", 23: &"storm"}
+## A rune gift takes the last place of every third offering.
+const RUNED_EVERY := 3
 ## How many he chooses from.
 const OFFERED := 3
 
@@ -62,6 +71,26 @@ static func parents(blessing: int) -> Array[int]:
 	return both
 
 
+static func is_runed(blessing: int) -> bool:
+	return RUNED.has(blessing)
+
+
+## The skill rune a rune gift is for. Empty for any other gift.
+static func rune_of(blessing: int) -> StringName:
+	return RUNED.get(blessing, &"")
+
+
+## The rune gift that this offering holds, or -1: every third offering, one for a skill he carries and has no gift for yet.
+func runed_now(carried: Array[StringName]) -> int:
+	if taken.size() % RUNED_EVERY != RUNED_EVERY - 1:
+		return -1
+	var fitting: Array[int] = []
+	for blessing: int in RUNED:
+		if carried.has(RUNED[blessing]) and held(blessing) == 0:
+			fitting.append(blessing)
+	return -1 if fitting.is_empty() else fitting[(taken.size() / RUNED_EVERY) % fitting.size()]
+
+
 ## Whether he could be offered this one now.
 func is_open(blessing: int) -> bool:
 	if held(blessing) >= int(ALL[blessing][5]):
@@ -80,12 +109,13 @@ func leads_to(blessing: int) -> Array[Array]:
 
 
 ## Three different ones that he can still hold more of. Fewer when there are not three left.
-## No random number is drawn for joined gifts until one is ready, so hunts without them roll as before.
-func offer(rng: RandomNumberGenerator) -> Array[int]:
+## No random number is drawn for joined gifts until one is ready, and none for rune gifts, so hunts without them roll as before.
+## `carried` are the skill runes on his bracer.
+func offer(rng: RandomNumberGenerator, carried: Array[StringName] = []) -> Array[int]:
 	var open: Array[int] = []
 	var ready: Array[int] = []
 	for blessing: int in ALL.size():
-		if is_open(blessing):
+		if is_open(blessing) and not is_runed(blessing):
 			(ready if is_joined(blessing) else open).append(blessing)
 	var picked: Array[int] = []
 	# A joined gift he has earned is always among them, first.
@@ -93,6 +123,9 @@ func offer(rng: RandomNumberGenerator) -> Array[int]:
 		picked.append(ready[rng.randi() % ready.size()])
 	while picked.size() < OFFERED and not open.is_empty():
 		picked.append(open.pop_at(rng.randi() % open.size()))
+	var runed := runed_now(carried)
+	if runed >= 0 and picked.size() == OFFERED:
+		picked[OFFERED - 1] = runed
 	return picked
 
 
@@ -101,7 +134,8 @@ func mods() -> Array[StatMod]:
 	var all: Array[StatMod] = []
 	for blessing: int in ALL.size():
 		if held(blessing) > 0:
-			all.append(StatMod.make(ALL[blessing][2], ALL[blessing][3], float(ALL[blessing][4]) * held(blessing)))
+			var row: Array = ALL[blessing]
+			all.append(StatMod.make(row[2], row[3], float(row[4]) * held(blessing), row[7] if row.size() > 7 else &""))
 	return all
 
 
