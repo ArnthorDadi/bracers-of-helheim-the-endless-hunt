@@ -2942,17 +2942,13 @@ func _check_home() -> void:
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 8
-	for rarity: Bracer.Rarity in [Bracer.Rarity.NORMAL, Bracer.Rarity.MAGIC, Bracer.Rarity.RARE, Bracer.Rarity.MYTHIC]:
-		bag.pick_up(Loot.of_bracer(BracerForge.roll(rarity, 2, rng)))
-	bag.add_orbs(Orb.Kind.EMBER, 10)
+	bag.add_orbs(Orb.Kind.EMBER, 11)
 	await _go_to(Station.Kind.FORGE)
 	await _press(&"use")
 	await _screenshot("home_forge")
-	await _choose("Break down normal")
-	_expect("a second press breaks nothing more", (root.gui_get_focus_owner() as Button).text == "Done")
-	_expect("the forge breaks down the simple ones", _spare().size() == 2 and _orbs(Orb.Kind.THREAD) == 1 and _orbs(Orb.Kind.EMBER) == 11)
+	_expect("the forge breaks nothing down, for there is no bag of spare gear: it opens on Done", not _has_button("Break down") and (root.gui_get_focus_owner() as Button).text == "Done")
 	await _choose("Add a socket")
-	_expect("and adds a linked socket", bag.bracer.socket_count == 3 and bag.bracer.links.has(Vector2i(1, 2)) and _orbs(Orb.Kind.EMBER) == 1)
+	_expect("it adds a linked socket", bag.bracer.socket_count == 3 and bag.bracer.links.has(Vector2i(1, 2)) and _orbs(Orb.Kind.EMBER) == 1)
 	_expect("what he can't pay for is greyed out", _button("Add a socket").disabled)
 	var forge_purse := bag.gold
 	bag.gold = 0
@@ -2969,8 +2965,6 @@ func _check_home() -> void:
 	bag.gold = forge_purse
 	(_main._views[Station.Kind.FORGE] as ForgeView)._refresh()
 	await process_frame
-	await _choose("Break down rare")
-	_expect("mythics are never broken down", _spare().size() == 1 and (_spare()[0] as Bracer).rarity == Bracer.Rarity.MYTHIC)
 	await _choose("Done")
 	_expect("Done leaves", _main._open_view() == null and not paused)
 

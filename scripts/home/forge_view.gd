@@ -10,7 +10,7 @@ var _menu: MenuList
 func _init() -> void:
 	super()
 	_title = "Forge"
-	_line = "Break down what you don't wear, buy what you lack, and make what you wear better."
+	_line = "Buy what you lack, and make what you wear better."
 
 
 func _draw() -> void:
@@ -37,9 +37,6 @@ func _refresh() -> void:
 	_menu = MenuList.new()
 	_menu.position = Vector2(80, 222)
 	add_child(_menu)
-	_add_scrap("Break down normal and magic", Bracer.Rarity.MAGIC)
-	_add_scrap("Break down rare too", Bracer.Rarity.RARE)
-	_menu.add_heading("Mythic and locked gear is never broken down here.", 16)
 	var cost := inventory.socket_cost()
 	var embers := inventory.find_orb(Orb.Kind.EMBER)
 	if cost == 0:
@@ -53,20 +50,9 @@ func _refresh() -> void:
 	if focused >= 0 and focused < _menu.get_child_count() and _menu.get_child(focused) is Button and not (_menu.get_child(focused) as Button).disabled:
 		(_menu.get_child(focused) as Button).grab_focus()
 	else:
-		# Never on another choice, or a second press would break down more than he asked for.
+		# Never on another choice, or a second press would buy more than he asked for.
 		done.grab_focus()
 	queue_redraw()
-
-
-func _add_scrap(text: String, highest: Bracer.Rarity) -> void:
-	var slots := inventory.scrap_slots(highest)
-	var gains := {Orb.Kind.THREAD: 0, Orb.Kind.EMBER: 0}
-	for slot: int in slots:
-		var value := Inventory.scrap_value(inventory.slots[slot] as Gear)
-		for kind: Orb.Kind in gains:
-			gains[kind] += value[kind]
-	var result := "none" if slots.is_empty() else "%d for %d threads, %d embers" % [slots.size(), gains[Orb.Kind.THREAD], gains[Orb.Kind.EMBER]]
-	_add_choice("%s:  %s" % [text, result], not slots.is_empty(), _scrap.bind(highest))
 
 
 func _add_choice(text: String, possible: bool, action: Callable) -> void:
@@ -78,12 +64,6 @@ func _add_choice(text: String, possible: bool, action: Callable) -> void:
 		button.mouse_entered.disconnect(button.grab_focus)
 		button.mouse_default_cursor_shape = Control.CURSOR_ARROW
 		button.add_theme_color_override("font_disabled_color", Color(QUIET, 0.45))
-
-
-func _scrap(highest: Bracer.Rarity) -> void:
-	if inventory.salvage_all(highest) > 0:
-		Sound.play(&"salvage")
-	_refresh()
 
 
 func _buy(kind: Orb.Kind) -> void:
