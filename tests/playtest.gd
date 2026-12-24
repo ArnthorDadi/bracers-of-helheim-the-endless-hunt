@@ -123,6 +123,7 @@ func _run() -> void:
 		await _check_rebind()
 		await _check_menu_standards()
 		await _check_leaper()
+		await _check_ranged_threat()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -4855,4 +4856,85 @@ func _check_leaper() -> void:
 	near.queue_free()
 	level.enemies.erase(near)
 	level.awake.erase(near)
+	await _close()
+
+
+## Archers shoot ahead of a running hunter and loose twice on late maps; a warlock mends the others and casts at him.
+func _check_ranged_threat() -> void:
+	await _open()
+	_main.start_map(3, 11)
+	await process_frame
+	var level := _main.level
+	var player := _main.player
+	_expect("a warlock with every third pack from the third map, none before", level.has_warlock(2) and not level.has_warlock(1) and Level.WARLOCKS_FROM == 3)
+	for enemy: Draugr in level.enemies.duplicate():
+		enemy.queue_free()
+	level.enemies.clear()
+	level.awake.clear()
+	player._grace_left = 1000.0
+	var archer: Archer = level.spawn(Level.ARCHER, player.ground + Vector2(300, 0))
+	archer._speed = 0.0
+	player._velocity = Vector2(0, 200)
+	var ahead := archer.aim_point()
+	player._velocity = Vector2.ZERO
+	_expect("an archer aims ahead of a running hunter and straight at a standing one: %s" % [ahead - player.ground],
+		ahead.y > player.ground.y + 60.0 and is_equal_approx(ahead.x, player.ground.x) and archer.aim_point().is_equal_approx(player.ground))
+	var arrows := func() -> int: return level.get_children().filter(func(node: Node) -> bool: return node is Arrow).size() + level.find_children("*", "Arrow", true, false).size()
+	var shots: Array[int] = []
+	for depth: int in [3, Archer.VOLLEY_FROM]:
+		level.depth = depth
+		for old: Node in level.find_children("*", "Arrow", true, false):
+			old.free()
+		archer._reload_left = 0.0
+		archer._second = false
+		archer._state = Draugr.State.CHASE
+		level.wake(archer)
+		var seen := {}
+		for frame: int in 110:
+			await process_frame
+			for arrow: Node in level.find_children("*", "Arrow", true, false):
+				seen[arrow.get_instance_id()] = true
+		shots.append(seen.size())
+	level.depth = 3
+	_expect("one arrow a draw on early maps, two from the sixth: %s" % [shots], shots == [1, 2])
+	archer.queue_free()
+	level.enemies.erase(archer)
+	level.awake.erase(archer)
+	var warlock: Warlock = level.spawn(Level.WARLOCK, player.ground + Vector2(260, 0))
+	warlock._speed = 0.0
+	var hurt := level.spawn(Level.DRAUGR, player.ground + Vector2(200, 80))
+	hurt._speed = 0.0
+	hurt.damage = 0.0
+	var far := level.spawn(Level.DRAUGR, player.ground + Vector2(260 + Warlock.MEND_REACH + 80.0, 0))
+	far._speed = 0.0
+	far.damage = 0.0
+	for enemy: Draugr in [warlock, hurt, far]:
+		level.wake(enemy)
+	hurt.health = hurt.max_health * 0.4
+	far.health = far.max_health * 0.4
+	warlock.health = warlock.max_health * 0.5
+	warlock._mend_left = 0.0
+	warlock._bolt_left = 100.0
+	for frame: int in 5:
+		await process_frame
+	_expect("a warlock mends the wounded near her, not those far off, not herself: %.2f %.2f %.2f" % [hurt.health / hurt.max_health, far.health / far.max_health, warlock.health / warlock.max_health],
+		is_equal_approx(hurt.health, hurt.max_health * (0.4 + Warlock.MEND_SHARE)) and is_equal_approx(far.health, far.max_health * 0.4) and is_equal_approx(warlock.health, warlock.max_health * 0.5))
+	hurt.health = hurt.max_health
+	far.health = far.max_health
+	warlock._mend_left = 0.0
+	for frame: int in 5:
+		await process_frame
+	_expect("with no one wounded she saves it", warlock._mend_left <= 0.0)
+	player._grace_left = 0.0
+	player.health = player.max_health()
+	warlock._bolt_left = 0.0
+	for frame: int in 180:
+		await process_frame
+		if player.health < player.max_health():
+			break
+	_expect("and her bolt hurts a hunter who stands in its line", player.health < player.max_health() and warlock.kind_name == "Seidkona")
+	for enemy: Draugr in [warlock, hurt, far]:
+		enemy.queue_free()
+		level.enemies.erase(enemy)
+		level.awake.erase(enemy)
 	await _close()
