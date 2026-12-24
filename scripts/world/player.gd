@@ -38,7 +38,9 @@ const BASE_HEALTH := 100.0
 ## No single blow takes more of his health than this share. Deep down, numbers outgrow him, and one hit from full
 ## to dead teaches nothing.
 const HARDEST_BLOW := 0.5
-const HIT_GRACE := 0.25
+## Seconds after a blow in which no other lands: what a swarm can do to him at its worst. A quarter second let
+## a pack on the second map land four blows a second, full to dead in about four seconds; lone enemies strike slower than this.
+const HIT_GRACE := 0.4
 ## Over the horns.
 const BAR_HEIGHT := 108.0
 ## Once on each map a blow that would kill him does not. For a moment nothing can hurt him, and
