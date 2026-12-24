@@ -109,7 +109,7 @@ func _draw_light() -> void:
 
 func _draw_words(words: Node2D) -> void:
 	var near := _level.station_near() == self
-	var title := "F: %s" % NAMES[kind] if near else NAMES[kind]
+	var title := "%s: %s" % [Keys.name_of(&"use", true), NAMES[kind]] if near else NAMES[kind]
 	var font_size := 22 if near else 17
 	TitleCard.draw_text(words, title, Vector2(-TitleCard.width_of(title, font_size) / 2.0, -LABEL_HEIGHTS[kind]), font_size, LIT if near else QUIET, 6)
 

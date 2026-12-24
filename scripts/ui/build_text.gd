@@ -5,7 +5,6 @@ extends RefCounted
 const BETTER := "8cf08c"
 const WORSE := "ff8a73"
 const QUIET := "9fb0c4"
-const KEYS: Array[String] = ["Left click", "Right click", "Q", "E"]
 const RARITIES: Array[String] = ["Normal", "Magic", "Rare", "Mythic"]
 const NEEDS := {&"projectile": "a skill that throws", &"area": "a skill that hits an area", &"chain": "a skill that can jump between enemies"}
 
@@ -149,7 +148,7 @@ static func _armor_bonuses(piece: Armor) -> PackedStringArray:
 
 
 static func lock_hint(gear: Gear) -> String:
-	return "Locked against breaking down\nF: unlock it" if gear.locked else "F: lock it against breaking down"
+	return ("Locked against breaking down\n%s: unlock it" if gear.locked else "%s: lock it against breaking down") % Keys.name_of(&"use")
 
 
 static func wear_hint(gear: Gear) -> String:
@@ -165,7 +164,7 @@ static func colored(text: String, color: String) -> String:
 
 
 static func key(number: int) -> String:
-	return KEYS[number] if number < KEYS.size() else "No key"
+	return Keys.name_of(Player.SKILL_ACTIONS[number]) if number < Player.SKILL_ACTIONS.size() else "No key"
 
 
 static func skill(p_rune: Rune, socket: int, p_bracer: Bracer) -> PackedStringArray:

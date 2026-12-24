@@ -2,7 +2,6 @@ class_name SkillBar
 extends RefCounted
 ## The skill runes at the bottom of the screen. A rune kicks when it is used, and flashes when a slow one is ready again.
 
-const KEYS: Array[String] = ["LMB", "RMB", "Q", "E"]
 const ICON := 58.0
 const GAP := 12.0
 const KICK_TIME := 0.16
@@ -57,4 +56,4 @@ func draw(canvas: CanvasItem, size: Vector2, skills: Array[SkillSpec], cooldowns
 		if flash > 0.0:
 			canvas.draw_rect(rect, Color(1, 1, 1, 0.45 * flash))
 			canvas.draw_rect(place.grow(3.0 + 14.0 * (1.0 - flash)), Color(skills[i].rune.color, flash), false, 3.0)
-		TitleCard.draw_text(canvas, KEYS[i], place.position + Vector2(0, ICON + 20), 15, Color.WHITE, 5)
+		TitleCard.draw_text(canvas, Keys.name_of(Player.SKILL_ACTIONS[i], true) if i < Player.SKILL_ACTIONS.size() else "", place.position + Vector2(0, ICON + 20), 15, Color.WHITE, 5)
