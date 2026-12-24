@@ -574,17 +574,6 @@ func _test_home() -> void:
 	bag.add_orbs(Orb.Kind.EMBER, 95)
 	_check("sockets up to five", [bag.add_socket(), bag.add_socket(), bag.add_socket(), bag.add_socket()], [true, true, true, false])
 	_check("all paid, all linked", [bag.find_orb(Orb.Kind.EMBER), bag.bracer.linked_sockets()], [null, 5])
-	bag.slots[0] = RuneLibrary.find(&"leap")
-	var worn := bag.bracer.sockets[0]
-	bag.feed_rune(bag.slots[0], [bag.slots[0], worn])
-	_check("a rune eats neither itself nor worn ones", [bag.slots[0].level, bag.bracer.sockets[0]], [1, worn])
-	bag.slots[1] = worn
-	bag.bracer.sockets[0] = null
-	bag.feed_rune(bag.slots[0], [worn])
-	_check("his last skill is never eaten", bag.slots[1], worn)
-	bag.slots[2] = RuneLibrary.find(&"nifl")
-	bag.feed_rune(bag.slots[0], [worn, bag.slots[2]])
-	_check("one of two skills may be", [bag.slots[1] == null, bag.slots[2] == null], [true, false])
 	for i: int in Inventory.SLOTS:
 		bag.slots[i] = BracerForge.roll(Bracer.Rarity.MAGIC, 1, rng)
 	_check("a full bag can be broken down", [bag.salvage_all(Bracer.Rarity.MAGIC), bag.find_orb(Orb.Kind.EMBER).count], [Inventory.SLOTS, Inventory.SLOTS])

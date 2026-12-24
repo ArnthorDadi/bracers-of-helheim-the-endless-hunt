@@ -22,7 +22,7 @@ var sparring: Sparring
 @onready var _travel_view: TravelView = $Interface/TravelView
 @onready var _views: Dictionary[Station.Kind, StationView] = {
 	Station.Kind.MAPS: MapTableView.new(), Station.Kind.FORGE: ForgeView.new(), Station.Kind.RUNES: RuneStoneView.new(),
-	Station.Kind.STASH: StashView.new(), Station.Kind.WELL: WellView.new()}
+	Station.Kind.WELL: WellView.new()}
 @onready var stats_view := StatsView.new()
 @onready var minimap: Minimap = $Interface/Minimap
 @onready var menu_tabs := MenuTabs.new()

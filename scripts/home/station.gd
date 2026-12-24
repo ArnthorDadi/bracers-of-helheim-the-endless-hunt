@@ -2,10 +2,10 @@ class_name Station
 extends Node2D
 ## A place at home where the player can do something. Its name floats above it.
 
-enum Kind { MAPS, FORGE, RUNES, STASH, WELL }
+enum Kind { MAPS, FORGE, RUNES, WELL }
 
-const NAMES: Array[String] = ["Map table", "Forge", "Rune stone", "Stash", "Mimir's well"]
-const LABEL_HEIGHTS: Array[float] = [78.0, 104.0, 168.0, 92.0, 74.0]
+const NAMES: Array[String] = ["Map table", "Forge", "Rune stone", "Mimir's well"]
+const LABEL_HEIGHTS: Array[float] = [78.0, 104.0, 168.0, 74.0]
 const REACH := 105.0
 const LIT := Color(1.0, 0.8, 0.45)
 const QUIET := Color(0.75, 0.8, 0.88, 0.75)

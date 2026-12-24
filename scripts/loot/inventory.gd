@@ -528,24 +528,9 @@ func add_socket() -> bool:
 	return true
 
 
-## Levels a rune gives to another: half its own, but at least one.
-static func rune_worth(rune: Rune) -> int:
-	return ceili(rune.level / 2.0)
-
-
 ## Whether he would have no skill left without this rune and those in `gone`.
 func is_last_skill(rune: Rune, gone: Array[Rune] = []) -> bool:
 	return rune.is_skill() and not runes().any(func(other: Rune) -> bool: return other != rune and other.is_skill() and not gone.has(other))
-
-
-## Uses up runes from the bag to raise another. Worn runes and his last skill are left alone.
-func feed_rune(target: Rune, food: Array[Rune]) -> void:
-	for rune: Rune in food:
-		var slot := slots.find(rune)
-		if rune != target and slot >= 0 and not is_last_skill(rune):
-			slots[slot] = null
-			target.level += rune_worth(rune)
-	changed.emit()
 
 
 func _spend(orb: Orb, count: int) -> void:
