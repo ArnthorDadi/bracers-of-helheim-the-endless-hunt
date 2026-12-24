@@ -21,12 +21,18 @@ const LIES_AT := Vector2(300.0, 36.0)
 const WALK := 0.8
 const EYES := 14
 const EYE := Color(0.4, 1.0, 0.95)
+const WOLF: Texture2D = preload("res://assets/sprites/wolf_frames.png")
+const DRAUGR: Texture2D = preload("res://assets/sprites/draugr_frames.png")
 
 var options: Array = []
 var _main: Main
 var _layer := CanvasLayer.new()
 var _words := Control.new()
-var _menu := MenuList.new()
+var _menu: MenuList
+## The rows of the first page, by option.
+var _row_buttons: Array[Button] = []
+## True on the first page, where the rows move him about.
+var _on_rows := false
 var _picked := 0
 var _started := false
 var _age := 0.0
@@ -36,6 +42,11 @@ var _stroke_left := 0.0
 var _step_left := 0.0
 var _threat := 0.0
 var _eyes := Node2D.new()
+## The hunt itself, out in the dark: wolves that pace and the dead that stand.
+var _dark := Node2D.new()
+var _prowlers: Array[Node2D] = []
+## Where each eye shines this frame, and how brightly.
+var _glints: Array[Vector3] = []
 var _light := Color.WHITE
 var _follow := 1.0
 ## Seconds the chosen row has stayed chosen. The eyes come closer the longer he waits.
@@ -62,6 +73,28 @@ func _ready() -> void:
 	_show_labels(false)
 	_light = _main._darkness.color
 	_main._darkness.color = Color(0.015, 0.02, 0.04)
+	_dark.z_index = 40
+	_main.level.add_child(_dark)
+	for i: int in EYES:
+		var prowler := Node2D.new()
+		if i % 3 == 2:
+			for part: int in 3:
+				var sprite := Sprite2D.new()
+				sprite.texture = DRAUGR
+				sprite.hframes = 10
+				sprite.vframes = 3
+				sprite.frame_coords = Vector2i(0, part)
+				sprite.position = Vector2(0, -16)
+				prowler.add_child(sprite)
+		else:
+			var sprite := Sprite2D.new()
+			sprite.texture = WOLF
+			sprite.hframes = 7
+			sprite.position = Vector2(0, -18)
+			prowler.add_child(sprite)
+		prowler.modulate.a = 0.0
+		_dark.add_child(prowler)
+		_prowlers.append(prowler)
 	_eyes.material = Iso.glow()
 	_eyes.z_index = 50
 	_eyes.draw.connect(_draw_eyes)
@@ -104,20 +137,58 @@ func _show_name() -> void:
 func _show_rows() -> void:
 	if _started:
 		return
-	_menu.carved = true
+	var menu := MenuList.new()
+	menu.carved = true
+	_row_buttons.clear()
 	for i: int in options.size():
 		var option: Dictionary = options[i]
-		var row := _menu.add_item(option["name"], _choose.bind(i))
+		var row := menu.add_item(option["name"], _choose.bind(i))
+		_row_buttons.append(row)
 		row.focus_entered.connect(func() -> void:
 			_picked = i
 			_waited = 0.0)
 		if i == 0:
-			_menu.add_child(_saved_game())
+			menu.add_child(_saved_game())
 		elif i == options.size() - 1:
-			_menu.tint(row, Title.DANGER.darkened(0.25), Title.DANGER)
-	_words.add_child(_menu)
-	_menu.position = Vector2(78, 372)
-	_menu.focus_first()
+			menu.tint(row, Title.DANGER.darkened(0.25), Title.DANGER)
+	_open(menu)
+	_on_rows = true
+	# Back from a page, on the row it was opened from.
+	_row_buttons[_picked].grab_focus()
+
+
+func _open(page: MenuList) -> void:
+	if _menu != null:
+		_menu.queue_free()
+	_menu = page
+	_on_rows = false
+	_words.add_child(page)
+	page.position = Vector2(78, minf(372.0, size.y - page.get_combined_minimum_size().y - 56.0))
+	page.focus_first()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _started or _menu == null:
+		return
+	if event.is_action_pressed(&"ui_cancel") and not _on_rows:
+		Sound.play(&"ui_press")
+		_show_rows()
+	elif _on_rows and event is InputEventMouseMotion:
+		_point_at(false)
+	elif _on_rows and event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		_point_at(true)
+
+
+## The mouse on a thing in the hall chooses its row, and a click there presses it.
+func _point_at(press: bool) -> void:
+	var mouse := _main.level.get_local_mouse_position()
+	var things := {0: Level.STATIONS[Station.Kind.MAPS], 1: Level.HEARTH, 3: Level.STATIONS[Station.Kind.RUNES]}
+	for row: int in things:
+		if mouse.distance_to(Iso.to_screen(DungeonMap.to_ground(things[row])) + Vector2(0, -24)) < 58.0:
+			_row_buttons[row].grab_focus()
+			if press:
+				_row_buttons[row].pressed.emit()
+			return
 
 
 ## What Continue goes back to: the bracer on his arm, drawn as the game draws it, and how deep he has come.
@@ -156,11 +227,13 @@ func _process(delta: float) -> void:
 	_main._darkness.color = _main._darkness.color.lerp(_light, 1.0 - exp(-1.1 * delta))
 	if _started:
 		_handed += delta
-		_threat = move_toward(_threat, 0.0, delta * 2.0)
+		_threat = move_toward(_threat, 0.0, delta * 0.75)
+		_prowl(delta)
 		_eyes.queue_redraw()
 		if _handed > 1.2:
 			if is_processing() and _threat <= 0.0:
 				_eyes.queue_free()
+				_dark.queue_free()
 				set_process(false)
 			return
 		# From the picture of the hall to the camera that follows him.
@@ -182,6 +255,7 @@ func _process(delta: float) -> void:
 		_growled = true
 		Sound.play(&"wolf_growl", 6.0, 0.8)
 	_threat = move_toward(_threat, (row[3] as float) if _age > 2.5 else 0.0, delta * 0.5)
+	_prowl(delta)
 	_eyes.queue_redraw()
 	_walk(delta, DungeonMap.to_ground(row[0]), DungeonMap.to_ground(row[1]))
 
@@ -226,36 +300,91 @@ func _walk(delta: float, to: Vector2, at: Vector2) -> void:
 		_step_left = 0.3
 
 
-## Pairs of eyes in the dark round the hall. More of them open the nearer the chosen row is to the hunt.
-func _draw_eyes() -> void:
-	if _threat <= 0.0:
-		return
+## Moves the hunt in the dark. More of it shows the nearer the chosen row is to the hunt, it comes closer
+## the longer he waits, and it runs when the game begins.
+func _prowl(delta: float) -> void:
+	_glints.clear()
 	for i: int in EYES:
+		var prowler := _prowlers[i]
 		var seen := clampf(_threat * EYES - i, 0.0, 1.0)
+		prowler.modulate = Color(0.75, 0.9, 1.0, seen)
 		if seen <= 0.0:
 			continue
-		# Spread unevenly, and pacing a little along the wall.
-		# Only in the dark on this side of the hall and to its right, where they can be seen.
-		var turn := 0.5 + (fposmod(i * 0.618, 1.0) - 0.5) * 2.5 + sin(_age * 0.13 + i * 1.7) * 0.07
-		var far := 8.1 + fposmod(i * 1.93, 2.8) - minf(_waited * 0.1, 1.0) * _threat
-		var at := Iso.to_screen(DungeonMap.to_ground(HALL_MIDDLE + Vector2.from_angle(turn) * Vector2(far, far * 0.92)))
-		var blink := smoothstep(0.0, 0.05, absf(fposmod(_age / (4.3 + fposmod(i * 0.77, 3.0)) + i * 0.31, 1.0) - 0.5))
-		var big := 1.5 + fposmod(i * 0.61, 1.3)
-		var bright := seen * blink
-		for ring: int in 5:
-			_eyes.draw_circle(at, (22.0 - ring * 4.0) * big, Color(EYE, 0.022 * bright))
-		for side: float in [-1.0, 1.0]:
-			var eye := at + Vector2(side * 6.0 * big, 0)
-			# A slit, slanting down towards the nose.
-			var slit: PackedVector2Array = []
-			for corner: Vector2 in [Vector2(-4.5, 0), Vector2(0, -2.2), Vector2(4.5, 0), Vector2(0, 1.6)]:
-				slit.append(eye + Vector2(corner.x, corner.y - corner.x * side * 0.3) * big)
-			_eyes.draw_colored_polygon(slit, Color(EYE.lerp(Color.WHITE, 0.5), bright))
+		var wolf := i % 3 != 2
+		# Outside the two near walls of the hall, where there is dark to stand in.
+		var along_wall := 0.08 + fposmod(i * 0.618, 0.84)
+		var out := 1.7 + fposmod(i * 1.93, 2.6) - minf(_waited * 0.09, 1.0) * _threat + _handed * 7.0
+		var swing := sin(_age * 0.28 + i * 2.1)
+		var pace := swing * (1.4 if wolf else 0.0)
+		var moves := wolf and absf(cos(_age * 0.28 + i * 2.1)) > 0.3
+		var cell: Vector2
+		var wall_way: Vector2
+		if i % 2 == 0:
+			cell = Vector2(40.0 + 12.0 * along_wall + pace, 51.0 + out)
+			wall_way = Vector2(1, 0)
+		else:
+			cell = Vector2(52.0 + out, 40.0 + 11.0 * along_wall + pace)
+			wall_way = Vector2(0, 1)
+		var at := Iso.to_screen(DungeonMap.to_ground(cell))
+		var middle := Iso.to_screen(DungeonMap.to_ground(HALL_MIDDLE))
+		var going := Iso.to_screen(DungeonMap.to_ground(wall_way) - DungeonMap.to_ground(Vector2.ZERO)).x * cos(_age * 0.28 + i * 2.1)
+		var faces := signf(going) if moves and not _started else signf(middle.x - at.x)
+		if _started:
+			faces = -signf(middle.x - at.x)
+		var size := 2.4 if wolf else 2.25
+		prowler.position = at
+		prowler.scale = Vector2(size * faces, size)
+		if wolf:
+			var sprite := prowler.get_child(0) as Sprite2D
+			if _started:
+				sprite.frame = 1 + int(_age * 12.0 + i) % 4
+			else:
+				sprite.frame = [0, 2, 0, 4][int(_age * 3.2 + i) % 4] if moves else 0
+			_glints.append(Vector3(at.x + 19.0 * size * faces, at.y - 23.0 * size, seen))
+		else:
+			# The dead only sway.
+			prowler.rotation = sin(_age * 0.9 + i) * 0.04
+			for side: float in [-1.0, 1.0]:
+				_glints.append(Vector3(at.x + side * 1.6 * size, at.y - 22.5 * size, seen))
+
+
+func _draw_eyes() -> void:
+	for glint: Vector3 in _glints:
+		var at := Vector2(glint.x, glint.y)
+		var flicker := 0.8 + 0.2 * sin(_age * 3.0 + glint.x)
+		for ring: int in 4:
+			_eyes.draw_circle(at, 13.0 - ring * 3.0, Color(EYE, 0.03 * glint.z * flicker))
+		_eyes.draw_rect(Rect2(at - Vector2(2, 1.5), Vector2(4, 3)), Color(EYE.lerp(Color.WHITE, 0.6), glint.z * flicker))
 
 
 func _choose(row: int) -> void:
 	chose.emit(options[row]["name"])
-	if row != 0 or _started:
+	if _started:
+		return
+	match row:
+		1:
+			var ask := MenuList.new()
+			ask.carved = true
+			ask.add_heading("Start over?", 26)
+			ask.add_note("Depth %s and all your loot and runes would be lost" % _roman(options[0]["depth"]), Color(0.9, 0.92, 0.95))
+			ask.add_note("").custom_minimum_size.y = 6
+			ask.add_item("Keep my save", _show_rows)
+			ask.tint(ask.add_item("Burn it and start over", _show_rows), Title.DANGER.darkened(0.15), Title.DANGER)
+			_open(ask)
+		2:
+			var spar := SparMenu.new()
+			spar.carved = true
+			spar.closed.connect(_show_rows)
+			spar.chosen.connect(func(kind: String) -> void:
+				chose.emit("Sparring against %s" % kind)
+				_show_rows())
+			_open(spar)
+		3:
+			var settings := SettingsMenu.new()
+			settings.carved = true
+			settings.closed.connect(_show_rows)
+			_open(settings)
+	if row != 0:
 		return
 	# The same room, the same moment: the words leave and his hands are yours.
 	_started = true
@@ -263,6 +392,7 @@ func _choose(row: int) -> void:
 	Sound.play(&"power_up")
 	Sound.play(&"howl", 9.0, 0.7)
 	_menu.release_focus()
+	_on_rows = false
 	_show_labels(true)
 	var interface := _main.get_node("Interface") as CanvasLayer
 	interface.visible = true

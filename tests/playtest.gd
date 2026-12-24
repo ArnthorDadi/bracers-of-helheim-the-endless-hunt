@@ -2157,6 +2157,11 @@ func _check_offers() -> void:
 	for node: Node in level.get_children():
 		if node is FloorTiles and (node as FloorTiles)._shine != null and not (node as FloorTiles)._shine._points.is_empty():
 			alight += 1
+	var vented := 0
+	for node: Node in level.actors.get_children():
+		if node is Wall and (node as Wall)._shine != null and not (node as Wall)._shine._points.is_empty():
+			vented += 1
+	_expect("fire shows through vents in %d of its walls, none of them behind a torch" % vented, vented > 3 and level.torches.all(func(torch: Torch) -> bool: return not torch.get_parent() is Wall or (torch.get_parent() as Wall)._shine == null))
 	_expect("an ember forge has fire in %d pieces of its floor, and its own things by the walls" % alight, level.biome.kind == Biome.Kind.FORGE and alight > 5 and level.props.size() > 25 and level.props.all(fits))
 	_main.go_home(2)
 	await process_frame
