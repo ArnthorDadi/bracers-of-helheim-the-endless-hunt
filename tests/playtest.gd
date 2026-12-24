@@ -122,6 +122,7 @@ func _run() -> void:
 		await _check_break_down_click()
 		await _check_rebind()
 		await _check_menu_standards()
+		await _check_leaper()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -4794,4 +4795,64 @@ func _check_menu_standards() -> void:
 	_expect("back from the question is the pause list, the hunt not given up", gave[0] == 0 and (_main.pause_menu._page.stops()[0] as Button).text == "Continue")
 	_main.pause_menu.back()
 	paused = false
+	await _close()
+
+
+## The leaper jumps from afar onto where the hunter stood when it crouched: a step aside saves him.
+func _check_leaper() -> void:
+	await _open()
+	_main.start_map(2, 11)
+	await process_frame
+	var level := _main.level
+	var player := _main.player
+	var kinds: Array[bool] = []
+	for depth: int in [1, 2, 6]:
+		level.depth = depth
+		var leapers := 0
+		for index: int in 8:
+			leapers += int(level._kind(index) == Level.LEAPER)
+		kinds.append(leapers == level.leapers_in_pack())
+	level.depth = 2
+	_expect("no leaper on the first map, one a pack from the second, two from the sixth: %s" % [kinds], kinds == [true, true, true] and level.leapers_in_pack() == 1)
+	for enemy: Draugr in level.enemies.duplicate():
+		enemy.queue_free()
+	level.enemies.clear()
+	level.awake.clear()
+	var results: Array = []
+	for stay: bool in [true, false]:
+		player._grace_left = 0.0
+		player.health = player.max_health()
+		var leaper: Leaper = level.spawn(Level.LEAPER, player.ground + Vector2(240, 0))
+		leaper._rest = 0.0
+		level.wake(leaper)
+		for frame: int in 120:
+			await process_frame
+			if leaper.is_leaping():
+				break
+		var warned: bool = leaper.is_leaping() and is_instance_valid(leaper._ring)
+		var stood := player.ground
+		if not stay:
+			player.ground += Vector2(0, 140)
+			player.position = Iso.to_screen(player.ground)
+		for frame: int in 120:
+			await process_frame
+			if not leaper.is_leaping():
+				break
+		results.append([warned, leaper.ground.distance_to(stood) < 12.0, player.health < player.max_health()])
+		leaper.queue_free()
+		level.enemies.erase(leaper)
+		level.awake.erase(leaper)
+		await process_frame
+	_expect("it shows a ring, lands where he stood and hurts him there; a step aside and it hits nothing: %s" % [results],
+		results == [[true, true, true], [true, true, false]])
+	var near: Leaper = level.spawn(Level.LEAPER, player.ground + Vector2(60, 0))
+	near._rest = 0.0
+	near._speed = 0.0
+	level.wake(near)
+	for frame: int in 30:
+		await process_frame
+	_expect("up close it does not jump", not near.is_leaping() and near.kind_name.ends_with("Leaper"))
+	near.queue_free()
+	level.enemies.erase(near)
+	level.awake.erase(near)
 	await _close()

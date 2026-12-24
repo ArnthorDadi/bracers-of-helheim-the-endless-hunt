@@ -29,6 +29,7 @@ const SHIELD_BEARER: PackedScene = preload("res://scenes/shield_bearer.tscn")
 const HEXER: PackedScene = preload("res://scenes/hexer.tscn")
 const CHANTER: PackedScene = preload("res://scenes/chanter.tscn")
 const WOLF: PackedScene = preload("res://scenes/wolf.tscn")
+const LEAPER: PackedScene = preload("res://scenes/leaper.tscn")
 ## They take turns, map by map.
 ## The true boss, below the last map.
 const HEL := preload("res://scenes/hel.tscn")
@@ -55,6 +56,9 @@ const ARCHERS := 2
 const MOST_ARCHERS := 4
 ## One in each pack from here on, and two from twice as deep.
 const BLOATED_FROM := 3
+## Leapers in a pack: one from this map on, two from the later one.
+const LEAPERS_FROM := 2
+const TWO_LEAPERS_FROM := 6
 ## From here on, every WOLF_PACK_EACH-th pack is wolves only. It is smaller, because they are faster.
 const WOLVES_FROM := 4
 const WOLF_PACK_EACH := 4
@@ -479,7 +483,19 @@ func first_packs(packs: Array[Vector2i]) -> Array[Vector2i]:
 func _kind(index: int) -> PackedScene:
 	if index < archers_in_pack():
 		return ARCHER
-	return BLOATED if index < archers_in_pack() + depth / BLOATED_FROM and index < archers_in_pack() + 2 else DRAUGR
+	var special := index - archers_in_pack()
+	if special < leapers_in_pack():
+		return LEAPER
+	special -= leapers_in_pack()
+	return BLOATED if special < depth / BLOATED_FROM and special < 2 else DRAUGR
+
+
+func leapers_in_pack() -> int:
+	return 0 if depth < LEAPERS_FROM else 1 if depth < TWO_LEAPERS_FROM else 2
+
+
+func leapers_leaping() -> int:
+	return awake.filter(func(enemy: Draugr) -> bool: return enemy is Leaper and (enemy as Leaper).is_leaping()).size()
 
 
 ## One more every second map.
