@@ -41,7 +41,6 @@ const RARITY_WEIGHTS := {
 var kind: Kind
 var rune: Rune
 var bracer: Bracer
-var armor: Armor
 ## Only for an artifact: its id in Artifacts.
 var artifact: StringName
 ## Only for gold.
@@ -65,11 +64,6 @@ static func of_bracer(p_bracer: Bracer) -> Loot:
 	loot.bracer = p_bracer
 	return loot
 
-
-static func of_armor(p_armor: Armor) -> Loot:
-	var loot := of(Kind.ARMOR)
-	loot.armor = p_armor
-	return loot
 
 
 static func of_artifact(id: StringName) -> Loot:
@@ -209,9 +203,9 @@ func color() -> Color:
 	return gear().color()
 
 
-## The bracer or armor, or null.
+## The bracer, or null.
 func gear() -> Gear:
-	return armor if kind == Kind.ARMOR else bracer
+	return bracer
 
 
 ## Worth a light beam and a shout.

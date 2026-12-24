@@ -104,8 +104,6 @@ func _draw() -> void:
 			ItemArt.draw_rune(self, Rect2(lift - Vector2(13, 13), Vector2(26, 26)), loot.rune)
 		Loot.Kind.BRACER:
 			ItemArt.draw_bracer(self, Rect2(lift - Vector2(18, 22), Vector2(36, 36)), loot.bracer)
-		Loot.Kind.ARMOR:
-			ItemArt.draw_armor(self, Rect2(lift - Vector2(16, 18), Vector2(30, 30)), loot.armor)
 		Loot.Kind.ARTIFACT:
 			ItemArt.draw_artifact(self, Rect2(lift - Vector2(16, 18), Vector2(30, 30)), loot.artifact)
 		Loot.Kind.THREAD, Loot.Kind.EMBER, Loot.Kind.AWL:

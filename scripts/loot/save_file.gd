@@ -27,7 +27,6 @@ static func write(path: String, inventory: Inventory, depth: int) -> bool:
 		"version": VERSION,
 		"depth": depth,
 		"bracer": _pack_bracer(inventory.bracer),
-		"armor": inventory.armor.map(_pack_item),
 		"slots": inventory.slots.map(_pack_item),
 		"gold": inventory.gold,
 		"stash": inventory.stash.map(func(tab: Array) -> Array: return tab.map(_pack_item)),
@@ -66,8 +65,6 @@ static func read(path: String, inventory: Inventory) -> Dictionary:
 		DirAccess.rename_absolute(path, "%s.broken-%d" % [path, int(Time.get_unix_time_from_system())])
 		return {"result": Result.BROKEN, "depth": 1}
 	inventory.bracer = _unpack_bracer(data["bracer"])
-	for i: int in Armor.Slot.size():
-		inventory.armor[i] = _unpack_item(data["armor"][i])
 	for i: int in Inventory.SLOTS:
 		inventory.slots[i] = _unpack_item(data["slots"][i])
 	inventory.gold = int(data["gold"])
@@ -242,9 +239,6 @@ static func _upgrade(old: Dictionary) -> Dictionary:
 static func _pack_item(item: RefCounted) -> Variant:
 	if item is Orb:
 		return {"orb": (item as Orb).kind, "count": (item as Orb).count}
-	if item is Armor:
-		var armor := item as Armor
-		return {"slot": armor.slot, "title": armor.title, "grade": armor.grade, "quality": armor.quality, "locked": armor.locked}
 	return _pack_bracer(item as Bracer) if item is Bracer else _pack_rune(item as Rune)
 
 
@@ -254,12 +248,8 @@ static func _unpack_item(data: Variant) -> RefCounted:
 	if data.has("orb"):
 		return Orb.create(int(data["orb"]) as Orb.Kind, int(data["count"]))
 	if data.has("slot"):
-		# Older armor had a rarity and bonuses of its own. It becomes the grade nearest to it.
-		var grade := int(data["grade"]) if data.has("grade") else ArmorForge.LOWEST[int(data["rarity"])]
-		# Armor from before grades had a range gave the least of its grade, and still does.
-		var armor := ArmorForge.make(int(data["slot"]) as Armor.Slot, grade as Armor.Grade, float(data.get("quality", 0.0)))
-		armor.locked = data.get("locked", false)
-		return armor
+		# Armor from an older save: there is none any more, and the slot it lay in is empty.
+		return null
 	return _unpack_bracer(data) if data.has("sockets") else _unpack_rune(data)
 
 
@@ -318,7 +308,6 @@ static func _unpack_bracer(data: Variant) -> Bracer:
 
 static func _is_valid(data: Dictionary) -> bool:
 	return _in_range(data.get("version"), VERSION, VERSION) and _in_range(data.get("depth"), 1, Run.DEPTHS) and data.get("bracer") != null and _is_bracer(data["bracer"]) \
-		and _is_list(data.get("armor"), Armor.Slot.size(), _is_armor) and range(Armor.Slot.size()).all(func(i: int) -> bool: return data["armor"][i] == null or int(data["armor"][i]["slot"]) == i) \
 		and _is_list(data.get("slots"), Inventory.SLOTS, _is_item) \
 		and _in_range(data.get("gold"), 0, MAX_GOLD) and _is_list(data.get("stash"), -1, _is_tab) \
 		and _in_range(data["stash"].size(), 1, Inventory.TAB_COSTS.size() + 1) \
@@ -342,14 +331,9 @@ static func _is_item(data: Variant) -> bool:
 	if data is Dictionary and data.has("orb"):
 		return _in_range(data["orb"], 0, Orb.Kind.size() - 1) and _is_number(data.get("count")) and data["count"] >= 1
 	if data is Dictionary and data.has("slot"):
-		return _is_armor(data)
+		# Armor from an older save, dropped when it is read.
+		return not data.has("orb")
 	return _is_bracer(data) if data is Dictionary and data.has("sockets") else _is_rune(data)
-
-
-static func _is_armor(data: Variant) -> bool:
-	return data == null or (data is Dictionary and not data.has("orb") and _in_range(data.get("slot"), 0, Armor.Slot.size() - 1) and data.get("title") is String \
-		and (_in_range(data.get("grade"), 0, Armor.Grade.size() - 1) or (not data.has("grade") and _in_range(data.get("rarity"), 0, Gear.Rarity.size() - 1))) and data.get("locked", false) is bool \
-		and (not data.has("quality") or (_is_number(data["quality"]) and data["quality"] >= 0.0 and data["quality"] <= 1.0)))
 
 
 static func _is_rune(data: Variant) -> bool:

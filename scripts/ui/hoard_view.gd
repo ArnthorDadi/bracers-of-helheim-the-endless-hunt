@@ -365,9 +365,7 @@ func compare_words(prize: Loot) -> String:
 	if prize.gear() == null:
 		return ""
 	var hint := "Taking it destroys what you wear."
-	if prize.kind == Loot.Kind.BRACER:
-		return "%s\n%s" % [BuildText.colored(prize.bracer.title, prize.color().to_html(false)), BuildText.bracer(inventory.preview(prize.bracer), inventory.bracer, inventory.lost_runes(prize.bracer), hint)]
-	return "%s\n%s" % [BuildText.colored(prize.armor.title, prize.color().to_html(false)), BuildText.armor(prize.armor, inventory.armor[prize.armor.slot], hint)]
+	return "%s\n%s" % [BuildText.colored(prize.bracer.title, prize.color().to_html(false)), BuildText.bracer(inventory.preview(prize.bracer), inventory.bracer, inventory.lost_runes(prize.bracer), hint)]
 
 
 func _refresh_compare() -> void:
@@ -601,8 +599,6 @@ static func tag(prize: Loot) -> String:
 			return "Skill rune" if prize.rune.is_skill() else "Support rune"
 		Loot.Kind.BRACER:
 			return "Bracer"
-		Loot.Kind.ARMOR:
-			return "Armor"
 		Loot.Kind.GOLD:
 			return "Gold"
 		Loot.Kind.THREAD, Loot.Kind.EMBER, Loot.Kind.AWL:
@@ -638,8 +634,6 @@ func _draw_prize(canvas: CanvasItem, prize: Loot, rect: Rect2, moved := Vector2.
 			ItemArt.draw_rune(canvas, rect, prize.rune)
 		Loot.Kind.BRACER:
 			ItemArt.draw_bracer(canvas, rect, prize.bracer)
-		Loot.Kind.ARMOR:
-			ItemArt.draw_armor(canvas, rect, prize.armor)
 		Loot.Kind.ARTIFACT:
 			ItemArt.draw_artifact(canvas, rect, prize.artifact)
 		Loot.Kind.THREAD, Loot.Kind.EMBER, Loot.Kind.AWL:

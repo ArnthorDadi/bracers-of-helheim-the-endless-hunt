@@ -351,10 +351,7 @@ func _test_inventory() -> void:
 	bagless.bracer.sockets[0] = RuneLibrary.find(&"mjolnir")
 	var weak := Bracer.new()
 	weak.socket_count = 2
-	var first_boots := ArmorForge.make(Armor.Slot.BOOTS, Armor.Grade.C)
-	var worse_boots := ArmorForge.make(Armor.Slot.BOOTS, Armor.Grade.F)
-	var picked := [bagless.pick_up(Loot.of_rune(RuneLibrary.find(&"splinter"))) != "", bagless.pick_up(Loot.of_rune(RuneLibrary.find(&"reach"))),
-		bagless.pick_up(Loot.of_armor(first_boots)) != "", bagless.pick_up(Loot.of_armor(worse_boots)), bagless.pick_up(Loot.of_bracer(weak))]
+	var picked := [bagless.pick_up(Loot.of_rune(RuneLibrary.find(&"splinter"))) != "", bagless.pick_up(Loot.of_rune(RuneLibrary.find(&"reach"))), bagless.pick_up(Loot.of_bracer(weak))]
 	var relics := Inventory.new()
 	var relic_dice := RandomNumberGenerator.new()
 	relic_dice.seed = 3
@@ -387,13 +384,13 @@ func _test_inventory() -> void:
 		rolled.append(Loot.prize(3, 0.0, relic_dice))
 	_check("no pick rolls armor any more, and artifacts are rolled in its place",
 		[rolled.any(func(one: Loot) -> bool: return one.kind == Loot.Kind.ARMOR), rolled.any(func(one: Loot) -> bool: return one.kind == Loot.Kind.ARTIFACT)], [false, true])
-	_check("picked up, a rune goes into the bracer and gear goes on, or it is not taken: nothing is laid in a bag",
-		[picked, bagless.bracer.sockets[1].id, bagless.armor[Armor.Slot.BOOTS] == first_boots, bagless.slots.count(null)], [[true, "", true, "", ""], &"splinter", true, Inventory.SLOTS])
+	_check("picked up, a rune goes into the bracer, and a rune he owns or a worse bracer is not taken: nothing is laid in a bag",
+		[picked, bagless.bracer.sockets[1].id, bagless.slots.count(null)], [[true, "", ""], &"splinter", Inventory.SLOTS])
 	var awl_mythic := _bracer(ALL, [])
 	awl_mythic.rarity = Gear.Rarity.MYTHIC
-	_check("an awl is refused by mythic bracers and by armor, and is loot a chest can offer", [Orb.create(Orb.Kind.AWL).problem(awl_mythic) != "", Orb.create(Orb.Kind.AWL).problem(ArmorForge.make(Armor.Slot.BOOTS, Armor.Grade.C)) != "",
+	_check("an awl is refused by mythic bracers, and is loot a chest can offer", [Orb.create(Orb.Kind.AWL).problem(awl_mythic) != "",
 		Loot.of(Loot.Kind.AWL).title(), Loot.of(Loot.Kind.AWL).says(), Orb.Kind.size() == Orb.TITLES.size() and Orb.Kind.size() == Orb.PICTURES.size() and Orb.Kind.size() == Inventory.ORB_PRICES.size() and RuneArt.PICTURES.has(&"awl")],
-		[true, true, "Sindri's Awl", "New sockets for a bracer", true])
+		[true, "Sindri's Awl", "New sockets for a bracer", true])
 	var awl_dice := RandomNumberGenerator.new()
 	awl_dice.seed = 11
 	var awl_seen := 0
@@ -699,64 +696,13 @@ func _test_armor() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 6
 	var bad := 0
-	var unnamed := {}
-	for i: int in 600:
-		var piece := ArmorForge.roll(i % 4 as Gear.Rarity, 1 + i % 20, rng)
-		var lowest: int = ArmorForge.LOWEST[i % 4]
-		var fits: bool = piece.mods.size() == 1 and piece.mods[0].stat == ArmorForge.AFFIXES[piece.slot][0][0] and piece.mods[0].value >= ArmorForge.band(piece.slot, piece.grade)[0] - 0.0001 and piece.mods[0].value <= ArmorForge.band(piece.slot, piece.grade)[1] + 0.0001
-		bad += int(piece.title == "" or not fits or piece.grade < lowest or piece.grade > mini(lowest + 1, Armor.Grade.S) or piece.rarity != Armor.RARITIES[piece.grade])
-		for mod: StatMod in piece.mods:
-			if mod.brief().ends_with(" ") or mod.describe().contains("_") or TitleCard.width_of(mod.brief(), 13) > ItemTile.BAG_SIZE.x:
-				unnamed[mod.stat] = mod.brief()
-	_check("rolled armor is valid", bad, 0)
-	_check("a helmet strikes true, a chest survives, boots move", range(3).map(func(worn_at: int) -> StringName: return ArmorForge.make(worn_at as Armor.Slot, Armor.Grade.C).mods[0].stat), [&"crit_chance", &"max_health", &"move_speed"])
-	_check("every grade gives more than the one below", ArmorForge.VALUES.all(func(row: Array) -> bool: return range(1, row.size()).all(func(step: int) -> bool: return row[step] > row[step - 1])), true)
-	_check("the best of a slot has its own name", [ArmorForge.make(Armor.Slot.BOOTS, Armor.Grade.S).title, ArmorForge.make(Armor.Slot.BOOTS, Armor.Grade.B).title, ArmorForge.make(Armor.Slot.BOOTS, Armor.Grade.S).letter()], ["Sleipnir's Shoes", "Runed Boots", "S"])
 	var keen := Inventory.new()
-	keen.armor[Armor.Slot.HELMET] = ArmorForge.make(Armor.Slot.HELMET, Armor.Grade.A)
+	keen.artifacts.take(&"tyr_hand")
 	keen.boons.ranks[8] = 2
-	_check("a helmet and the well both sharpen his eye", snappedf(keen.stat(&"crit_chance", 0.0), 0.001), 0.21)
+	_check("Tyr's Hand and the well both sharpen his eye", snappedf(keen.stat(&"crit_chance", 0.0), 0.001), 0.21)
 	_check("a critical hit lands twice as hard", Player.crit_parts({&"physical": 10.0, &"fire": 2.0}), {&"physical": 20.0, &"fire": 4.0})
-	_check("an ember works on armor and a thread does not", [Orb.create(Orb.Kind.EMBER, 1).problem(keen.armor[0]), Orb.create(Orb.Kind.THREAD, 1).problem(keen.armor[0]) != ""], ["", true])
-	var bands_ok := true
-	for band_slot: int in Armor.Slot.size():
-		for band_grade: int in Armor.Grade.size():
-			var grade_band := ArmorForge.band(band_slot as Armor.Slot, band_grade as Armor.Grade)
-			bands_ok = bands_ok and grade_band[1] > grade_band[0] and is_equal_approx(grade_band[0], ArmorForge.VALUES[band_slot][band_grade])
-			if band_grade > 0:
-				bands_ok = bands_ok and grade_band[0] > ArmorForge.band(band_slot as Armor.Slot, (band_grade - 1) as Armor.Grade)[1]
-	_check("every grade is a range, and no two grades of a slot overlap", bands_ok, true)
-	_check("a piece lies in its grade's range by its own roll: least, most, between", [ArmorForge.make(Armor.Slot.CHEST, Armor.Grade.B).mods[0].value, ArmorForge.make(Armor.Slot.CHEST, Armor.Grade.B, 1.0).mods[0].value,
-		ArmorForge.make(Armor.Slot.CHEST, Armor.Grade.B, 0.5).mods[0].value, BuildText.grade_range(ArmorForge.make(Armor.Slot.CHEST, Armor.Grade.B)), BuildText.grade_range(ArmorForge.make(Armor.Slot.HELMET, Armor.Grade.S))],
-		[28.0, 37.0, 33.0, "Grade B gives 28 to 37", "Grade S gives 20% to 25%"])
-	var band_rng := RandomNumberGenerator.new()
-	band_rng.seed = 7
-	var dice_before := band_rng.state
-	var rolled_piece := ArmorForge.roll(Gear.Rarity.RARE, 3, band_rng)
-	var plain_rng := RandomNumberGenerator.new()
-	plain_rng.seed = 7
-	plain_rng.randi()
-	plain_rng.randi()
-	var rolled_band := ArmorForge.band(rolled_piece.slot, rolled_piece.grade)
-	_check("a rolled piece lies in its range and draws the caller's dice no more than before", [rolled_piece.mods[0].value >= rolled_band[0] - 0.0001 and rolled_piece.mods[0].value <= rolled_band[1] + 0.0001, band_rng.state == plain_rng.state, dice_before != band_rng.state], [true, true, true])
-	var kept_piece: Armor = SaveFile._unpack_item(SaveFile._pack_item(ArmorForge.make(Armor.Slot.BOOTS, Armor.Grade.C, 1.0)))
-	_check("the save keeps where in its range a piece lies, and older armor reads as the least", [kept_piece.mods[0].value, (SaveFile._unpack_item({"slot": 2, "title": "x", "grade": 2}) as Armor).mods[0].value], [0.09, 0.07])
-	var old_helm: Armor = SaveFile._unpack_item({"slot": 0, "title": "Grim Gaze", "rarity": 2, "mods": [["find", 1, 0.3, ""]], "locked": true})
-	_check("armor from before grades gets one", [old_helm.grade, old_helm.mods.size(), old_helm.mods[0].stat, old_helm.locked, SaveFile._is_armor({"slot": 0, "title": "x", "rarity": 2, "mods": []}), SaveFile._is_armor({"slot": 0, "title": "x", "grade": 9})], [Armor.Grade.B, 1, &"crit_chance", true, true, false])
-	_check("every bonus has words that fit", unnamed, {})
-	var bracer_stats := BracerForge.AFFIXES.map(func(affix: Array) -> StringName: return affix[0])
-	_check("bracers and armor share no bonus", ArmorForge.AFFIXES.any(func(table: Array) -> bool: return table.any(func(affix: Array) -> bool: return bracer_stats.has(affix[0]))), false)
+	_check("armor in an older save is dropped when it is read, and the save still counts as sound", [SaveFile._unpack_item({"slot": 0, "title": "Grim Gaze", "rarity": 2, "mods": [["find", 1, 0.3, ""]], "locked": true}), SaveFile._is_item({"slot": 2, "title": "x", "grade": 2})], [null, true])
 	var bag := Inventory.new()
-	var mail := Armor.new()
-	mail.slot = Armor.Slot.CHEST
-	mail.mods = [StatMod.make(&"max_health", StatMod.Kind.FLAT, 30.0)]
-	bag.slots[0] = mail
-	var power := bag.bracer.power()
-	_check("worn armor counts", [bag.wear_armor(0), bag.stat(&"max_health", 100.0), bag.bracer.power()], [true, 130.0, power])
-	bag.slots.fill(Bracer.new())
-	_check("no room to take it off", bag.take_off(Armor.Slot.CHEST), false)
-	bag.slots[3] = null
-	_check("off again", [bag.take_off(Armor.Slot.CHEST), bag.slots[3], bag.stat(&"max_health", 100.0)], [true, mail, 100.0])
 	var lucky := 0
 	var usual := 0
 	for i: int in 4000:
@@ -784,7 +730,7 @@ func _test_stash() -> void:
 	bag.move_item(bag.slots, bag.slots.find(bag.find_orb(Orb.Kind.EMBER)), tab, 9)
 	_check("orbs join their stack", [(tab[5] as Orb).count, tab[9], bag.find_orb(Orb.Kind.EMBER)], [7, null, null])
 	bag.add_orbs(Orb.Kind.EMBER, 1)
-	var armor := ArmorForge.make(Armor.Slot.HELMET, Armor.Grade.F)
+	var armor := Bracer.new()
 	bag.slots[10] = armor
 	bag.move_item(bag.slots, 10, tab, 5)
 	_check("orbs that are swapped out join theirs too", [bag.find_orb(Orb.Kind.EMBER).count, tab[5] == armor, bag.slots.filter(func(item: RefCounted) -> bool: return item is Orb).size()], [8, true, 1])
@@ -847,7 +793,7 @@ func _test_stash() -> void:
 		var old := good.duplicate(true)
 		old["version"] = version
 		old["slots"] = old["stash"][0]
-		for item: Variant in old["slots"] + old["armor"] + [old["bracer"]]:
+		for item: Variant in old["slots"] + [old["bracer"]]:
 			if item != null:
 				item.erase("locked")
 		for key: String in ["met", "gold", "stash"] + (["armor"] if version == 2 else []):
@@ -892,7 +838,7 @@ func _test_stash() -> void:
 	var risen := hunter.after_run()
 	_check("the next hunter has his start and his memory, nothing more", [risen.gold, risen.owned_runes().size(), risen.slots.count(null), risen.bracer.socket_count, risen.met, risen.records["runs"], risen.deeds.active.size()], [0, 1, Inventory.SLOTS, 2, ["Wolves"], 1, 3])
 	hunter.new_run()
-	_check("nothing survives a hunt", [hunter.gold, hunter.owned_runes().size(), hunter.slots.count(null), hunter.stash.size(), hunter.armor.count(null), hunter.met, hunter.deeds.active.size()], [0, 1, Inventory.SLOTS, 1, 3, ["Wolves"], 3])
+	_check("nothing survives a hunt", [hunter.gold, hunter.owned_runes().size(), hunter.slots.count(null), hunter.stash.size(), hunter.met, hunter.deeds.active.size()], [0, 1, Inventory.SLOTS, 1, ["Wolves"], 3])
 	_check("bosses take turns on the way, and the map picks who ends the hunt", [range(1, 7).map(func(stage: int) -> int: return Level.boss_of(stage, 77)), range(4).map(func(end_seed: int) -> int: return Level.boss_of(Run.LENGTH, end_seed)), Level.boss_of(Run.LENGTH, -1)], [[0, 1, 2, 0, 1, 2], [0, 1, 2, 0], 2])
 	hunter.end_run(Run.LENGTH, true)
 	_check("a won hunt counts its last stage", [hunter.records["runs"], hunter.records["wins"], hunter.records["deepest"]], [2, 1, Run.LENGTH])
@@ -1402,7 +1348,7 @@ func _test_stash() -> void:
 	ungraded_file.store_string(JSON.stringify(ungraded))
 	ungraded_file.close()
 	var regraded := Inventory.new()
-	_check("a version 10 save gets a ninth boon and graded armor", [SaveFile.read(path, regraded)["result"], regraded.boons.ranks, regraded.armor[1].grade, regraded.armor[1].mods.size()], [SaveFile.Result.LOADED, [1, 0, 0, 0, 0, 0, 0, 0, 0], Armor.Grade.S, 1])
+	_check("a version 10 save gets a ninth boon, and the armor in it is dropped", [SaveFile.read(path, regraded)["result"], regraded.boons.ranks], [SaveFile.Result.LOADED, [1, 0, 0, 0, 0, 0, 0, 0, 0]])
 	var ungifted := JSON.parse_string(FileAccess.get_file_as_string(path)) as Dictionary
 	ungifted["version"] = 11
 	ungifted["boons"] = [1, 0, 0, 0, 0, 0, 0, 0, 0]
@@ -1531,7 +1477,7 @@ func _test_stash() -> void:
 	var named_twice: Array[String] = []
 	var named_all: Array = Blessings.ALL.map(func(row: Array) -> String: return row[0]) + RuneLibrary.all().map(func(rune: Rune) -> String: return rune.title) \
 		+ BracerForge.MYTHICS.map(func(row: Array) -> String: return row[0]) + Boons.ALL.map(func(row: Array) -> String: return row[0]) \
-		+ Growth.RISES.map(func(row: Array) -> String: return row[0]) + Array(ArmorForge.BEST)
+		+ Growth.RISES.map(func(row: Array) -> String: return row[0])
 	for name_read: String in named_all:
 		if named.has(name_read):
 			named_twice.append(name_read)
@@ -1648,7 +1594,7 @@ func _test_loot_pack() -> void:
 	var bag := Inventory.new()
 	for rarity: Gear.Rarity in [Gear.Rarity.MAGIC, Gear.Rarity.MYTHIC, Gear.Rarity.NORMAL, Gear.Rarity.RARE]:
 		bag.stow(Loot.of_bracer(BracerForge.roll(rarity, 1, rng)))
-		bag.stow(Loot.of_armor(ArmorForge.roll(rarity, 1, rng)))
+		bag.stow(Loot.of_bracer(BracerForge.roll(rarity, 1, rng)))
 	bag.stow(Loot.of_rune(RuneLibrary.find(&"splinter")))
 	bag.stow(Loot.of_rune(RuneLibrary.find(&"nifl")))
 	bag.stow(Loot.of(Loot.Kind.EMBER))

@@ -2,7 +2,7 @@ class_name BracerForge
 extends RefCounted
 ## Makes random bracers and rerolls their links and bonuses.
 
-## All about killing. Armor has the rest. stat, kind, tag, lowest, highest, weight
+## All about killing. stat, kind, tag, lowest, highest, weight
 const AFFIXES: Array[Array] = [
 	[&"damage", StatMod.Kind.INCREASED, &"", 0.12, 0.25, 10],
 	[&"damage", StatMod.Kind.INCREASED, &"lightning", 0.25, 0.5, 8],

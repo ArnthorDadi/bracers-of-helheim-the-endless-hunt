@@ -142,7 +142,6 @@ func _run() -> void:
 		await _check_home()
 		await _check_offers()
 	if _part == "armor":
-		await _check_armor_screen()
 		await _check_armor_effects()
 	if _part == "stats":
 		await _check_stats()
@@ -545,10 +544,6 @@ func _wear_best() -> void:
 	for i: int in Inventory.SLOTS:
 		if bag.slots[i] is Bracer and bag.preview(bag.slots[i] as Bracer).power() > bag.bracer.power():
 			bag.equip(i)
-		elif bag.slots[i] is Armor:
-			var worn := bag.armor[(bag.slots[i] as Armor).slot]
-			if worn == null or (bag.slots[i] as Armor).grade > worn.grade:
-				bag.wear_armor(i)
 
 
 ## Bracers in the bag.
@@ -1507,8 +1502,8 @@ func _check_smith() -> void:
 		await process_frame
 		await process_frame
 	var anvil_now: Array = anvil_count_of.call()
-	_expect("through the smith's door he has one more orb of each kind, and no armor: %s to %s" % [anvil_was, anvil_now],
-		range(Orb.Kind.size()).all(func(kind: int) -> bool: return anvil_now[kind] == anvil_was[kind] + 1) and anvil_bag.armor.all(func(piece: Armor) -> bool: return piece == null))
+	_expect("through the smith's door he has one more orb of each kind, %s to %s" % [anvil_was, anvil_now],
+		range(Orb.Kind.size()).all(func(kind: int) -> bool: return anvil_now[kind] == anvil_was[kind] + 1))
 	_main.smith_odds = MapOffer.SMITH_ODDS
 	_main.luck_odds = Blessings.LUCK_ODDS
 	await _close()
@@ -2778,9 +2773,6 @@ func _check_save() -> void:
 	bag.stow(Loot.of_rune(RuneLibrary.find(&"mjolnir")))
 	bag.stow(Loot.of_rune(RuneLibrary.find(&"nifl")))
 	bag.stow(Loot.of(Loot.Kind.EMBER))
-	for i: int in 6:
-		bag.stow(Loot.of_armor(ArmorForge.roll(Gear.Rarity.RARE, 4, rng)))
-	bag.wear_armor(bag.slots.find_custom(func(item: RefCounted) -> bool: return item is Armor))
 	bag.equip(1)
 	bag.socket_rune(bag.slots.find(bag.find_rune(&"nifl")), bag.bracer.first_empty())
 	var before := _fingerprint()
@@ -2794,9 +2786,9 @@ func _check_save() -> void:
 	await _close()
 
 	var odd: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
-	odd["armor"][0] = {"orb": 0, "slot": 0, "title": "Odd", "rarity": 1, "mods": []}
+	odd["slots"][0] = {"orb": 0, "slot": 0, "title": "Odd", "rarity": 1, "mods": []}
 	var short: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
-	short["armor"] = [null]
+	short["slots"] = [null]
 	for text: String in [JSON.stringify(odd), JSON.stringify(short), "{ half a fi", "[]", "{\"version\": 1, \"depth\": 3}",
 			FileAccess.get_file_as_string(path).replace("\"socket_count\": ", "\"socket_count\": 9")]:
 		var file := FileAccess.open(path, FileAccess.WRITE)
@@ -3011,69 +3003,6 @@ func _check_home() -> void:
 	await _close()
 
 
-func _armor(slot: Armor.Slot, stat: StringName, value: float, kind := StatMod.Kind.FLAT) -> Armor:
-	var piece := Armor.new()
-	piece.slot = slot
-	piece.title = Armor.NAMES[slot]
-	piece.rarity = Gear.Rarity.MAGIC
-	piece.mods = [StatMod.make(stat, kind, value)]
-	return piece
-
-
-func _check_armor_screen() -> void:
-	await _open()
-	var screen := _main.bracer_screen
-	var bag := _main.player.inventory
-	_main.toggle_bracer()
-	var helmet := _armor(Armor.Slot.HELMET, &"find", 0.3, StatMod.Kind.INCREASED)
-	var other := _armor(Armor.Slot.HELMET, &"warn", 1.0)
-	var boots := _armor(Armor.Slot.BOOTS, &"dodges", 1.0)
-	for piece: Armor in [helmet, other, boots]:
-		bag.stow(Loot.of_armor(piece))
-	var tiles := screen._bag_tiles
-	var worn := screen._armor_tiles
-	await _click(tiles[0])
-	_expect("a click wears armor", bag.armor[Armor.Slot.HELMET] == helmet and bag.slots[0] == null and worn[0].item == helmet)
-	await _click(tiles[1])
-	_expect("another helmet swaps with it", bag.armor[Armor.Slot.HELMET] == other and bag.slots[1] == helmet)
-	await _drag(tiles[2], worn[Armor.Slot.CHEST])
-	_expect("boots don't go on the chest", bag.armor[Armor.Slot.CHEST] == null and bag.slots[2] == boots)
-	await _drag(tiles[2], worn[Armor.Slot.BOOTS])
-	_expect("they go on the feet", bag.armor[Armor.Slot.BOOTS] == boots and _main.player.max_dodges() == Player.DODGES + 1)
-	await _hover(tiles[1])
-	_expect("the card compares with what he wears", screen._card.visible and screen._card._text.text.contains("You wear: Helmet"))
-	await _drag(worn[Armor.Slot.BOOTS], tiles[1])
-	_expect("boots don't swap with a helmet", bag.armor[Armor.Slot.BOOTS] == boots)
-	await _drag(worn[Armor.Slot.BOOTS], tiles[9])
-	var stayed := bag.armor[Armor.Slot.BOOTS] == boots and bag.slots[9] == null
-	await _click(worn[Armor.Slot.HELMET])
-	_expect("armor is not taken off, by a drag or a click, for there is no bag: %s" % screen._note.text, stayed and bag.armor[Armor.Slot.HELMET] == other and screen._note.text == BracerScreen.NO_BAG_ARMOR)
-	# What follows still plays with loose armor.
-	bag.take_off(Armor.Slot.BOOTS, 9)
-	_expect("without boots the dodge they gave is gone", bag.slots[9] == boots and _main.player.max_dodges() == Player.DODGES and _main.player.dodges <= Player.DODGES)
-	bag.take_off(Armor.Slot.HELMET)
-	await process_frame
-	await _click(tiles[1])
-	bag.add_orbs(Orb.Kind.EMBER, 2)
-	bag.add_orbs(Orb.Kind.THREAD, 1)
-	bag.changed.emit()
-	var before := helmet.mods
-	before = before.duplicate()
-	await _click(tiles[bag.slots.find(bag.find_orb(Orb.Kind.EMBER))], MOUSE_BUTTON_RIGHT)
-	await _click(worn[Armor.Slot.HELMET])
-	var helm_band := ArmorForge.band(helmet.slot, helmet.grade)
-	_expect("an ember rolls what armor gives again, inside its grade: %s to %s" % [before[0].value, helmet.mods[0].value],
-		not is_equal_approx(helmet.mods[0].value, before[0].value) and helmet.mods[0].value >= helm_band[0] - 0.0001 and helmet.mods[0].value <= helm_band[1] + 0.0001 and _orbs(Orb.Kind.EMBER) == 1)
-	await _click(tiles[bag.slots.find(bag.find_orb(Orb.Kind.THREAD))], MOUSE_BUTTON_RIGHT)
-	await _click(worn[Armor.Slot.HELMET])
-	_expect("a thread does not work on armor", _orbs(Orb.Kind.THREAD) == 1 and screen._note.text.begins_with("Armor has no sockets"))
-	screen.put_back()
-	await _click(tiles[9], MOUSE_BUTTON_RIGHT, true)
-	# One ember was spent on the helmet above.
-	_expect("armor breaks down too", bag.slots[9] == null and _orbs(Orb.Kind.EMBER) == 2)
-	await _close()
-
-
 ## The sheet must notice every bonus that gear can have, and tell which item it comes from.
 func _check_stats() -> void:
 	await _open()
@@ -3156,16 +3085,6 @@ func _check_stats() -> void:
 		return values
 	var plain: Dictionary = show.call()
 	var missed: Array[StringName] = []
-	for slot: int in Armor.Slot.size():
-		for affix: Array in ArmorForge.AFFIXES[slot]:
-			bag.armor = [null, null, null]
-			bag.armor[slot] = _armor(slot as Armor.Slot, affix[0], affix[4], affix[1])
-			bag.armor[slot].title = "Test Piece"
-			var worn: Dictionary = show.call()
-			var changed := worn.keys().filter(func(label: String) -> bool: return worn[label][0] != plain[label][0])
-			if changed.size() != 1 or not worn[changed[0]][1].contains("Test Piece"):
-				missed.append(affix[0])
-	bag.armor = [null, null, null]
 	bag.bracer.mods = [StatMod.make(&"explode", StatMod.Kind.FLAT, 0.2), StatMod.make(&"damage", StatMod.Kind.INCREASED, 0.5)]
 	var loaded: Dictionary = show.call()
 	for label: String in ["Slain enemies explode", "Mjölnir's Call"]:
@@ -3287,15 +3206,15 @@ func _check_filter() -> void:
 	await _close()
 
 
-## What armor does in a fight, one bonus at a time.
+## What the bonuses he can hold do in a fight, one at a time. Worn as a bonus of the bracer.
 func _check_armor_effects() -> void:
 	await _open()
 	_main.start_map(1, 11)
 	var level := _main.level
 	var player := _main.player
-	var wear := func(slot: Armor.Slot, stat: StringName, value: float, kind := StatMod.Kind.INCREASED) -> void:
-		player.inventory.armor = [null, null, null]
-		player.inventory.armor[slot] = _armor(slot, stat, value, kind)
+	var wear := func(stat: StringName, value: float, kind := StatMod.Kind.INCREASED) -> void:
+		player.inventory.bracer.mods = [StatMod.make(stat, kind, value)]
+		player.inventory.bless()
 		player.inventory.changed.emit()
 	var hit := func() -> float:
 		player.health = 100.0
@@ -3305,11 +3224,11 @@ func _check_armor_effects() -> void:
 	for i: int in 40:
 		await process_frame
 	_expect("a hit without armor", is_equal_approx(hit.call(), 20.0))
-	wear.call(Armor.Slot.CHEST, &"damage_taken", -0.25)
+	wear.call(&"damage_taken", -0.25)
 	_expect("a chest softens hits", is_equal_approx(hit.call(), 15.0))
-	wear.call(Armor.Slot.CHEST, &"damage_taken", -3.0)
+	wear.call(&"damage_taken", -3.0)
 	_expect("but never stops them", is_equal_approx(hit.call(), 8.0))
-	wear.call(Armor.Slot.CHEST, &"regen", 6.0, StatMod.Kind.FLAT)
+	wear.call(&"regen", 6.0, StatMod.Kind.FLAT)
 	player.health = 50.0
 	for i: int in 60:
 		await process_frame
@@ -3325,7 +3244,7 @@ func _check_armor_effects() -> void:
 			drop.free()
 		return moved
 	var near_only: bool = await pulled.call()
-	wear.call(Armor.Slot.HELMET, &"pickup", 1.0)
+	wear.call(&"pickup", 1.0)
 	_expect("loot comes from further away", not near_only and await pulled.call())
 	var minimap: Minimap = _main.find_children("*", "Minimap", true, false)[0]
 	var seen := func() -> int:
@@ -3335,11 +3254,11 @@ func _check_armor_effects() -> void:
 				cells += int(minimap._image.get_pixel(x, y).a > 0.0)
 		return cells
 	var seen_before: int = seen.call()
-	wear.call(Armor.Slot.HELMET, &"sight", 1.0)
+	wear.call(&"sight", 1.0)
 	await process_frame
 	await process_frame
 	_expect("the map opens up at once: %d to %d" % [seen_before, seen.call()], seen.call() > seen_before)
-	wear.call(Armor.Slot.CHEST, &"blood", 1.0)
+	wear.call(&"blood", 1.0)
 	player.health = 10.0
 	level.actors.add_child(Drop.create(level, Loot.of(Loot.Kind.BLOOD), player.ground, player.ground))
 	for i: int in 60:
@@ -3355,18 +3274,18 @@ func _check_armor_effects() -> void:
 		while player.is_dodging():
 			await process_frame
 		return from.distance_to(player.ground)
-	player.inventory.armor = [null, null, null]
+	player.inventory.bracer.mods = []
 	player.inventory.changed.emit()
 	var usual: float = await dodge.call()
-	wear.call(Armor.Slot.BOOTS, &"dodge_length", 0.4)
+	wear.call(&"dodge_length", 0.4)
 	var longer: float = await dodge.call()
 	_expect("boots lengthen the dodge: %d to %d" % [usual, longer], longer > usual * 1.25)
-	wear.call(Armor.Slot.BOOTS, &"dodge_recharge", 1.0)
+	wear.call(&"dodge_recharge", 1.0)
 	player.dodges = 0.0
 	for i: int in 125:
 		await process_frame
 	_expect("and bring it back sooner", player.dodges == player.max_dodges())
-	wear.call(Armor.Slot.BOOTS, &"fire_trail", 0.5, StatMod.Kind.FLAT)
+	wear.call(&"fire_trail", 0.5, StatMod.Kind.FLAT)
 	var start := player.ground
 	level.raise_draugr(start)
 	var burning: Draugr = level.awake.back()
@@ -3387,14 +3306,10 @@ func _check_armor_effects() -> void:
 		await process_frame
 	_expect("a new map puts the fire out", not level.actors.get_children().any(func(node: Node) -> bool: return node is FireTrail))
 
-	# The body shows what he wears.
-	wear.call(Armor.Slot.CHEST, &"max_health", 30.0, StatMod.Kind.FLAT)
-	var paint := func(part: Sprite2D) -> Color: return (part.material as ShaderMaterial).get_shader_parameter(&"metal")
-	_expect("his body shows it", paint.call(player._body._torso) == Armor.GRADE_COLORS[Armor.Grade.F] and paint.call(player._body._head).a == 0.0)
 	var views: Array[bool] = []
 	for facing: Vector2 in [Vector2.UP, Vector2(1, -1), Vector2(1, -0.25), Vector2.RIGHT, Vector2(1, -0.25), Vector2.DOWN]:
 		player._body.animate(0.02, Vector2.ZERO, facing)
-		views.append(player._body._head.texture == VikingBody.BACK and player._body._torso.texture == VikingBody.BACK and player._body._torso.material.get_shader_parameter(&"back"))
+		views.append(player._body._head.texture == VikingBody.BACK and player._body._torso.texture == VikingBody.BACK)
 	var body := player._body
 	var arms := func() -> Vector2i: return body._torso.frame_coords if body._torso.texture == VikingBody.ATTACK else Vector2i(-1, -1)
 	for attack: Array in [[Rune.Shape.PROJECTILE, Vector2.DOWN, Vector2i(0, 0)], [Rune.Shape.SLAM, Vector2.UP, Vector2i(3, 1)], [Rune.Shape.NOVA, Vector2.DOWN, Vector2i(0, 2)]]:
@@ -3530,7 +3445,7 @@ func _button(text: String) -> Button:
 ## Everything a save must keep, as text.
 func _fingerprint() -> String:
 	var bag := _main.player.inventory
-	return str(([bag.bracer] + bag.armor + bag.slots).map(SaveFile._pack_item))
+	return str(([bag.bracer] + bag.slots).map(SaveFile._pack_item))
 
 
 func _check_screen() -> void:
@@ -5264,21 +5179,6 @@ func _check_chest_pick() -> void:
 	view.leave()
 	await process_frame
 	_expect("he may leave them all: nothing is taken and the fight goes on", not view.visible and not paused and drops.call().size() == 1)
-	var old_helm := ArmorForge.make(Armor.Slot.HELMET, Armor.Grade.D)
-	var new_helm := ArmorForge.make(Armor.Slot.HELMET, Armor.Grade.A)
-	bag.armor[Armor.Slot.HELMET] = old_helm
-	var three: Array[Loot] = [Loot.of(Loot.Kind.EMBER), Loot.of_rune(RuneLibrary.find(&"nifl")), Loot.of_armor(new_helm)]
-	_main._open_hoard(three, 0, common.ground, false)
-	view._age = view.shown_after()
-	await process_frame
-	var helm_words := view.compare_words(view._prizes[2])
-	_expect("gear is shown beside what he wears in its place, and says the old piece is destroyed",
-		view._prizes[2].armor == new_helm and helm_words.contains("You wear: %s" % old_helm.title) and helm_words.contains("destroys what you wear") and view._compare.visible
-		and view.compare_words(view._prizes[0]) == "")
-	view.take(2)
-	await process_frame
-	_expect("taking it puts it on at once, and the old piece is gone, not in the bag", bag.armor[Armor.Slot.HELMET] == new_helm and not bag.slots.has(old_helm) and not bag.slots.has(new_helm)
-		and not paused and drops.call().size() == 1)
 	var worn_runes := bag.bracer.sockets.filter(func(rune: Rune) -> bool: return rune != null)
 	var old_bracer := bag.bracer
 	var rng := RandomNumberGenerator.new()
@@ -5366,16 +5266,9 @@ func _check_boss_pick() -> void:
 	for frame: int in 6:
 		await process_frame
 	var gear_screen := _main.bracer_screen
-	var no_armor: bool = not gear_screen._armor_label.visible and gear_screen._armor_tiles.all(func(tile: ItemTile) -> bool: return not tile.visible)
-	bag.armor[Armor.Slot.BOOTS] = ArmorForge.make(Armor.Slot.BOOTS, Armor.Grade.C)
-	bag.changed.emit()
-	await process_frame
-	var old_armor: bool = gear_screen._armor_label.visible and gear_screen._armor_tiles[Armor.Slot.BOOTS].visible
-	bag.armor[Armor.Slot.BOOTS] = null
-	bag.changed.emit()
 	_main.toggle_bracer()
 	await process_frame
-	_expect("the Gear screen has no armor column unless a piece is worn since an older hunt, and lists his artifacts in two columns of seven under the orbs", no_armor and old_armor
+	_expect("the Gear screen has no armor column, and lists his artifacts in two columns of seven under the orbs", not gear_screen.find_children("*", "Label", true, false).any(func(label: Label) -> bool: return label.text == "Armor")
 		and BracerScreen.artifact_at(1).y > BracerScreen.artifact_at(0).y and BracerScreen.artifact_at(7).x > BracerScreen.artifact_at(0).x and BracerScreen.artifact_at(7).y == BracerScreen.artifact_at(0).y
 		and BracerScreen.artifact_at(13).y < 680.0)
 	_expect("what he holds is listed in the Stats screen with what it does, and named on the fall screen", in_stats
