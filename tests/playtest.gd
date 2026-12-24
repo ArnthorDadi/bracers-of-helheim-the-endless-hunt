@@ -205,6 +205,9 @@ func _climb(map_seed: int) -> void:
 		for sworn_oath: int in Oaths.ALL.size():
 			_main.player.inventory.swear(sworn_oath)
 	print("oaths: %s" % Oaths.names(_main.player.inventory.oaths))
+	# One of the hunts takes the cursed door every time, so every round weighs it against the quiet one.
+	var climb_door := 2 if map_seed == 22 and OS.get_environment("CLIMB_DOOR") == "" else clampi(int(OS.get_environment("CLIMB_DOOR")), 0, 2)
+	print("door: %d" % climb_door)
 	_main.start_map(1, map_seed)
 	var way_on: MapTableView = _main._views[Station.Kind.MAPS]
 	for stage: int in range(1, Run.LENGTH + 1):
@@ -232,12 +235,13 @@ func _climb(map_seed: int) -> void:
 			wounds[3] * 100.0, wounds[2] * 100.0, wounds[4], hunted.last_hit_by, _main.level.boss.spoken_name() if _main.level.boss != null else "down"])
 		if won or not cleared or stage >= maxi(1, int(OS.get_environment("CLIMB_STAGES")) if OS.get_environment("CLIMB_STAGES") != "" else Run.LENGTH):
 			break
-		# Through the first door, whatever it holds.
-		way_on._cards[0].pressed.emit()
+		# Through the first door, whatever it holds; CLIMB_DOOR=2 takes the cursed one instead, to weigh the doors.
+		way_on._cards[climb_door].pressed.emit()
 		await process_frame
-		# And the first gift offered.
-		_main.blessing_view._cards[0].pressed.emit()
-		await process_frame
+		# And the first gift offered, as often as the gods give behind that door.
+		while _main.blessing_view.visible:
+			_main.blessing_view._cards[0].pressed.emit()
+			await process_frame
 	await _close()
 
 

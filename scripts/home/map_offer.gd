@@ -48,10 +48,14 @@ const EXTRA_RENOWN := 2
 const EXTRA_RUNES := 3
 ## Gifts behind a door with two dangers.
 const CURSED_GIFTS := 2
+## Behind a cursed door every blow lands harder: two gifts were worth more than two dangers cost.
+const CURSE_HARM := 1.3
 
 var dangers: Array[Danger] = []
 ## Dangers he swore to bear on every map of this hunt. They change nothing about the door: not its mood, gifts or trophies.
 var sworn: Array[Danger] = []
+## Whether the gods give twice behind it when it is cursed. On the way they do so before every other stage.
+var gives_twice := true
 var prizes: Array[Prize] = []
 var biome := Biome.Kind.BARROW
 var reward := Reward.NONE
@@ -68,9 +72,18 @@ func renown() -> int:
 	return EXTRA_RENOWN if prizes.has(Prize.RENOWN) else 0
 
 
+func is_cursed() -> bool:
+	return dangers.size() >= CURSED
+
+
+## What a blow against him is multiplied by on this map.
+func harm() -> float:
+	return CURSE_HARM if is_cursed() else 1.0
+
+
 ## How many gifts of the gods wait behind this door on the way. The worst road is watched most closely.
 func gifts() -> int:
-	return CURSED_GIFTS if dangers.size() >= 2 else 1
+	return CURSED_GIFTS if is_cursed() and gives_twice else 1
 
 
 ## One plain map, one with a danger, and one with two. Each danger brings a prize.
@@ -81,6 +94,9 @@ const CURSED := 2
 
 static func doors(stage: int, rng: RandomNumberGenerator) -> Array[MapOffer]:
 	var offers := three(rng)
+	# A second gift before every stage made the cursed door the only one worth taking.
+	for offer: MapOffer in offers:
+		offer.gives_twice = stage % 2 == 0
 	if Run.is_last(stage):
 		var first := rng.randi() % Level.BOSSES.size()
 		for i: int in offers.size():
