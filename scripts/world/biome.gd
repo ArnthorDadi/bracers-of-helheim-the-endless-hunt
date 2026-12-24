@@ -2,13 +2,13 @@ class_name Biome
 extends RefCounted
 ## What a map is made of: its floor and walls, its light and its air.
 
-enum Kind { BARROW, ICE }
+enum Kind { BARROW, ICE, FORGE }
 ## How the floor is laid.
 enum Ground { FLAGSTONES, ICE }
 ## How a wall is built: even courses, stones of all sizes as they were found, or one sheer face.
 enum Masonry { COURSES, FIELDSTONE, SHEER }
 ## Small things that lie flat on the floor.
-enum Litter { BONES, RUBBLE, SNOW, SHARDS }
+enum Litter { BONES, RUBBLE, SNOW, SHARDS, EMBERS }
 
 var kind: Kind
 ## In the name of a map: "Quiet barrow".
@@ -38,6 +38,8 @@ var arena_strength := 0.45
 ## Hang from the upper edge of a wall. None when clear.
 var icicles := Color(0, 0, 0, 0)
 var roots := Color(0, 0, 0, 0)
+## Fire that shows in the joints of the floor where it runs hot, and in coals. None when clear.
+var fire := Color(0, 0, 0, 0)
 ## Multiplies the light away from the player.
 var light := Color.WHITE
 var mist := Color(0.62, 0.72, 0.85)
@@ -54,7 +56,7 @@ static var _hall: Biome
 
 static func of(wanted: Kind) -> Biome:
 	if _all.is_empty():
-		_all = [_barrow(), _ice()]
+		_all = [_barrow(), _ice(), _forge()]
 	return _all[wanted]
 
 
@@ -99,6 +101,36 @@ static func _barrow() -> Biome:
 	biome.map_floor = Color(0.6, 0.54, 0.46, 0.85)
 	biome.litter = [Litter.BONES, Litter.BONES, Litter.RUBBLE]
 	biome.props = [Prop.Kind.URN, Prop.Kind.URN, Prop.Kind.PILLAR, Prop.Kind.RUNE_STONE]
+	return biome
+
+
+## Black basalt with fire in its joints, drifts of ash, smoke low down and sparks rising.
+static func _forge() -> Biome:
+	var biome := Biome.new()
+	biome.kind = Kind.FORGE
+	biome.noun = "ember forge"
+	biome.ground = Ground.FLAGSTONES
+	# Dark, but not so dark that a draugr is lost on it.
+	biome.floor_low = Color(0.2, 0.18, 0.2)
+	biome.floor_high = Color(0.35, 0.31, 0.32)
+	biome.patch = Color(0.52, 0.49, 0.47)
+	biome.fire = Color(1.0, 0.45, 0.1)
+	biome.wall_left = Color(0.32, 0.27, 0.28)
+	biome.wall_right = Color(0.2, 0.16, 0.18)
+	biome.wall_top = Color(0.1, 0.08, 0.09)
+	biome.wall_slab = Color(0.16, 0.12, 0.12)
+	biome.wall_line = Color(0.8, 0.42, 0.2)
+	biome.arena = Color(0.75, 0.16, 0.1)
+	biome.arena_strength = 0.5
+	biome.light = Color(1.22, 0.98, 0.84)
+	biome.mist = Color(0.42, 0.33, 0.3)
+	biome.mist_strength = 0.4
+	biome.mote = Color(1.0, 0.62, 0.2)
+	# Sparks go up faster than dust.
+	biome.mote_drift = Vector2(1.4, 2.6)
+	biome.map_floor = Color(0.62, 0.42, 0.34, 0.85)
+	biome.litter = [Litter.EMBERS, Litter.EMBERS, Litter.RUBBLE, Litter.SNOW, Litter.BONES]
+	biome.props = [Prop.Kind.ANVIL, Prop.Kind.BRAZIER, Prop.Kind.BRAZIER, Prop.Kind.PILLAR]
 	return biome
 
 

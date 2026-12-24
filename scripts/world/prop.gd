@@ -2,17 +2,20 @@ class_name Prop
 extends Node2D
 ## Something that stands at the foot of a wall and is only there to be looked at: he walks past it.
 
-enum Kind { URN, PILLAR, RUNE_STONE, ICE_SPIKES, BOULDER }
+enum Kind { URN, PILLAR, RUNE_STONE, ICE_SPIKES, BOULDER, ANVIL, BRAZIER }
 
 ## Drawn small and shown larger, so its edges are as coarse as the rest.
 const SIZE := 1.6
 const SHADOW := Color(0.0, 0.0, 0.02, 0.32)
 const CLAY := Color(0.5, 0.32, 0.2)
 const RUNE := Color(0.45, 0.85, 0.8)
+const IRON := Color(0.3, 0.31, 0.36)
 
 var kind: Kind
 var _biome: Biome
 var _dice := RandomNumberGenerator.new()
+## Coals and the like, at full strength in the dark.
+var _shining := Node2D.new()
 
 
 static func create(p_kind: Kind, ground: Vector2, biome: Biome, dice_seed: int) -> Prop:
@@ -22,6 +25,9 @@ static func create(p_kind: Kind, ground: Vector2, biome: Biome, dice_seed: int) 
 	prop._dice.seed = dice_seed
 	prop.position = Iso.to_screen(ground)
 	prop.scale = Vector2(SIZE, SIZE)
+	prop._shining.material = Iso.glow()
+	prop._shining.draw.connect(prop._draw_shine)
+	prop.add_child(prop._shining)
 	return prop
 
 
@@ -39,6 +45,43 @@ func _draw() -> void:
 			_draw_spikes()
 		Kind.BOULDER:
 			_draw_boulder()
+		Kind.ANVIL:
+			_draw_anvil()
+		Kind.BRAZIER:
+			_draw_brazier()
+
+
+func _draw_shine() -> void:
+	if kind != Kind.BRAZIER:
+		return
+	for coal: Vector3 in [Vector3(-6, -21, 3), Vector3(-1, -23, 4), Vector3(5, -21, 3), Vector3(1, -20, 2.5)]:
+		_shining.draw_rect(Rect2(coal.x - coal.z, coal.y - coal.z * 0.6, coal.z * 2.0, coal.z * 1.2), _biome.fire.lerp(Color(1.0, 0.85, 0.4), 0.2 * (coal.z - 2.0)))
+
+
+## An anvil on a block of wood.
+func _draw_anvil() -> void:
+	_shadow(15.0)
+	var wood := Color(0.33, 0.22, 0.14)
+	draw_rect(Rect2(-9, -12, 9, 12), wood)
+	draw_rect(Rect2(0, -12, 9, 12), wood.darkened(0.3))
+	draw_line(Vector2(-9, -11), Vector2(9, -11), wood.lightened(0.2), 2.0)
+	# Foot, waist, and the face with its horn to one side.
+	draw_rect(Rect2(-7, -15, 14, 3), IRON.darkened(0.25))
+	draw_rect(Rect2(-4, -20, 8, 5), IRON.darkened(0.1))
+	draw_colored_polygon([Vector2(-17, -24), Vector2(-9, -26), Vector2(10, -26), Vector2(10, -20), Vector2(-8, -20)], IRON)
+	draw_colored_polygon([Vector2(1, -26), Vector2(10, -26), Vector2(10, -20), Vector2(1, -20)], IRON.darkened(0.28))
+	draw_line(Vector2(-9, -25.5), Vector2(10, -25.5), IRON.lightened(0.4), 1.5)
+
+
+## An iron bowl of coals on three legs.
+func _draw_brazier() -> void:
+	_shadow(13.0)
+	for leg: float in [-8.0, 0.0, 8.0]:
+		draw_line(Vector2(leg * 0.5, -15), Vector2(leg, 0), IRON.darkened(0.3), 2.0)
+	draw_colored_polygon([Vector2(-11, -22), Vector2(11, -22), Vector2(7, -14), Vector2(-7, -14)], IRON)
+	draw_colored_polygon([Vector2(1, -22), Vector2(11, -22), Vector2(7, -14), Vector2(1, -14)], IRON.darkened(0.3))
+	draw_rect(Rect2(-12, -24, 24, 3), IRON.lightened(0.18))
+	draw_rect(Rect2(-9, -25, 18, 3), Color(0.1, 0.07, 0.07))
 
 
 func _shadow(wide: float) -> void:

@@ -1,17 +1,17 @@
 extends Control
-## PROTOTYPE, throwaway. Three radically different first screens, to pick from or steal bits of.
+## PROTOTYPE, throwaway. Two different first screens, to pick from or steal bits of.
 ## Run: godot scenes/title_prototype.tscn            (add `-- variant B` to start on another)
 ## Tab and Shift+Tab switch, or the arrows in the bar. Nothing here starts the game or touches the save:
 ## the bar says what a choice would have done.
 
 const VARIANTS := [
-	["A", "The bracer is the menu", "res://scripts/menu/prototype/variant_bracer.gd", "← →  turn to a rune      Enter  strike it"],
-	["B", "Walk to choose", "res://scripts/menu/prototype/variant_camp.gd", "WASD  walk      Enter  use what you stand by"],
-	["C", "The carved stone", "res://scripts/menu/prototype/variant_stone.gd", "↑ ↓  follow the serpent      Enter  choose"],
+	["A", "The gate", "res://scripts/menu/prototype/variant_gate.gd", "← →  choose      Enter  select"],
+	["B", "The title is the hall", "res://scripts/menu/prototype/variant_hall.gd", "↑ ↓  choose      Enter on Continue hands you the game"],
 ]
 
 var _at := 0
-var _stage: ProtoStage
+var _stage: Control
+var _bar_layer := CanvasLayer.new()
 var _label := Label.new()
 var _said := Label.new()
 
@@ -35,7 +35,10 @@ func _ready() -> void:
 	for label: Label in [_label, _said]:
 		label.add_theme_color_override("font_color", Color.BLACK)
 		label.add_theme_font_size_override("font_size", 14)
-	add_child(bar)
+	# On a layer of its own: the hall variant brings the game's camera, which would move it.
+	_bar_layer.layer = 50
+	add_child(_bar_layer)
+	_bar_layer.add_child(bar)
 	bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -44,7 +47,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var asked := args.find("variant")
 	if asked >= 0 and asked + 1 < args.size():
-		_at = maxi(0, "ABC".find(args[asked + 1].to_upper()))
+		_at = maxi(0, "AB".find(args[asked + 1].to_upper()))
 	_show()
 
 
@@ -90,8 +93,8 @@ func _show() -> void:
 		_stage.queue_free()
 	var variant: Array = VARIANTS[_at]
 	_stage = (load(variant[2]) as GDScript).new()
-	_stage.options = _options()
-	_stage.chose.connect(func(what: String) -> void: _said.text = "   would open: %s" % what)
+	_stage.set(&"options", _options())
+	_stage.connect(&"chose", func(what: String) -> void: _said.text = "   would open: %s" % what)
 	add_child(_stage)
 	move_child(_stage, 0)
 	_label.text = "%s · %s      %s      Tab  next" % [variant[0], variant[1], variant[3]]
