@@ -11,22 +11,23 @@ const WIDTH := 230.0
 const GOLD := Color(1.0, 0.85, 0.45)
 
 var _title := ""
-## Each is [label, number, color, whether the number is seconds].
+## Each is [label, number, color, whether the number is seconds, whether it is his best yet].
 var _rows: Array[Array] = []
 ## Negative while there is nothing to show.
 var _age := -1.0
 var _rows_heard := 0
 
 
-func show(level: Level, seconds: float, gold: int) -> void:
+## `beaten` is what Inventory.beat returned.
+func show(level: Level, seconds: float, gold: int, beaten: Array[String] = []) -> void:
 	_age = 0.0
 	_rows_heard = 0
 	_title = "Depth %d cleared" % level.depth
-	_rows = [["Kills", level.kills, Color.WHITE, false]]
+	_rows = [["Kills", level.kills, Color.WHITE, false, beaten.has("kills")]]
 	if level.best_streak >= StreakView.LEAST:
-		_rows.append(["Longest streak", level.best_streak, KillStreak.color_of(level.best_streak), false])
-	_rows.append(["Time", int(seconds), Color.WHITE, true])
-	_rows.append(["Gold found", gold, Loot.GOLD_COLOR, false])
+		_rows.append(["Longest streak", level.best_streak, KillStreak.color_of(level.best_streak), false, beaten.has("streak")])
+	_rows.append(["Time", maxi(1, int(seconds)), Color.WHITE, true, beaten.has("time")])
+	_rows.append(["Gold found", gold, Loot.GOLD_COLOR, false, false])
 
 
 ## The boss drops gold too, and he picks it up after the count began.
@@ -38,6 +39,11 @@ func found(gold: int) -> void:
 ## Label and number of every row, as they end.
 func rows() -> Array:
 	return _rows.map(func(row: Array) -> Array: return [row[0], row[1]])
+
+
+## Labels of the rows marked as his best yet.
+func bests() -> Array:
+	return _rows.filter(func(row: Array) -> bool: return row[4]).map(func(row: Array) -> String: return row[0])
 
 
 func clear() -> void:
@@ -54,6 +60,8 @@ func update(delta: float) -> void:
 	_age += delta
 	while _rows_heard < _rows.size() and _age >= _row_start(_rows_heard):
 		Sound.play(&"socket", 2.0, pow(2.0, _rows_heard * 3.0 / 12.0))
+		if _rows[_rows_heard][4]:
+			Sound.play(&"streak", -4.0, 1.5)
 		_rows_heard += 1
 
 
@@ -75,6 +83,9 @@ func draw(canvas: CanvasItem, corner: Vector2) -> void:
 		var number := "%d:%02d" % [counted / 60, counted % 60] if row[3] else str(counted)
 		var y := corner.y + 32.0 + i * ROW_HEIGHT
 		TitleCard.draw_text(canvas, row[0], Vector2(left, y), 17, Color(1, 1, 1, 0.7 * alpha), 4)
+		if row[4] and age >= COUNT_TIME:
+			# Once the number has landed.
+			TitleCard.draw_text(canvas, "best yet", Vector2(left + TitleCard.width_of(row[0], 17) + 8.0, y - 1.0), 13, Color(GOLD, minf(1.0, (age - COUNT_TIME) / 0.2)), 4)
 		TitleCard.draw_text(canvas, number, Vector2(corner.x - TitleCard.width_of(number, 20), y + 1), 20, Color(row[2], alpha), 5)
 
 

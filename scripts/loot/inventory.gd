@@ -28,6 +28,8 @@ var gold := 0
 var met: Array[String] = []
 ## What he has set out to do. Kept here so it is saved with his things.
 var deeds := Deeds.new()
+## The best he has done on one cleared map: most kills, longest streak, and fewest seconds. 0 for none yet.
+var records := {"kills": 0, "streak": 0, "time": 0}
 ## Items in the bag he has not looked at yet. Not saved.
 var fresh: Array[RefCounted] = []
 var rng := RandomNumberGenerator.new()
@@ -95,6 +97,26 @@ static func empty_tab() -> Array[RefCounted]:
 func tab_cost() -> int:
 	var bought := stash.size() - 1
 	return TAB_COSTS[bought] if bought < TAB_COSTS.size() else 0
+
+
+## A map was cleared. Returns which records it beat, and keeps the new ones.
+## The first clear sets them all and beats none, so the word means something.
+func beat(kills: int, streak: int, seconds: int) -> Array[String]:
+	var beaten: Array[String] = []
+	var first: bool = records["time"] == 0
+	for key: String in ["kills", "streak"]:
+		var now: int = kills if key == "kills" else streak
+		if now > records[key]:
+			records[key] = now
+			if not first:
+				beaten.append(key)
+	seconds = maxi(1, seconds)
+	if first or seconds < records["time"]:
+		records["time"] = seconds
+		if not first:
+			beaten.append("time")
+	changed.emit()
+	return beaten
 
 
 ## One orb for gold. False when he cannot pay, or has no room for it.
