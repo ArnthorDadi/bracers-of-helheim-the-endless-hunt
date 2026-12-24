@@ -4,7 +4,9 @@ extends RefCounted
 
 ## Name, what one rank gives, stat, kind, value a rank, most ranks, souls for the first rank.
 const ALL: Array[Array] = [
-	["Vigor", "+10 max health", &"max_health", StatMod.Kind.FLAT, 10.0, 5, 2],
+	# At +10 five ranks won a cursed hunt no more often than none (4 of 12 against 6 of 18), while five ranks
+	# of Mending, Iron hide or Wrath each won 5 of 6.
+	["Vigor", "+15 max health", &"max_health", StatMod.Kind.FLAT, 15.0, 5, 2],
 	["Mending", "+0.4 health a second", &"regen", StatMod.Kind.FLAT, 0.4, 5, 2],
 	["Iron hide", "4% less damage taken", &"damage_taken", StatMod.Kind.INCREASED, -0.04, 5, 3],
 	["Wrath", "6% more damage", &"damage", StatMod.Kind.INCREASED, 0.06, 5, 3],
