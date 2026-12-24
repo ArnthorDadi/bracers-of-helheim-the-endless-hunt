@@ -17,6 +17,11 @@ const LINES := {
 	Biome.Kind.FORGE: ["Muspelheim's edge", "Thralls of Muspel's sons. Surtr's fire still burns in them."],
 }
 
+## Why the gods give to a dead man: said over the first gift of a hunt.
+const WHY_GODS := "The dead who rise threaten the gods too. So they arm the one who hunts them."
+## Why Hel bargains: said over her card.
+const WHY_HEL := "Each soul spent at Mimir's well is one Hel loses, so she buys you back."
+
 
 static func folk(kind: Biome.Kind) -> String:
 	return FOLK[kind]
