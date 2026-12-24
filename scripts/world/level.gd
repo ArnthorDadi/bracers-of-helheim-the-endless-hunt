@@ -114,6 +114,8 @@ var is_swept := false
 ## Seconds the map has been empty. A split elite's twins come a moment after it dies.
 var _empty_for := 0.0
 var boss: Boss
+## Which of BOSSES he is. Below zero where another waits.
+var boss_kind := -1
 var portal: Portal
 var kills := 0
 var streak := KillStreak.new()
@@ -511,11 +513,13 @@ static func boss_of(stage: int, map_seed: int) -> int:
 
 
 func _populate() -> void:
+	boss_kind = -1
 	if Run.is_depths(depth):
 		boss = spawn(HEL, map.boss_at()) as Boss
 	else:
 		var last_one := Run.is_last(depth) and offer.ender >= 0
-		boss = spawn(BOSSES[offer.ender if last_one else boss_of(depth, rng.seed)], map.boss_at()) as Boss
+		boss_kind = offer.ender if last_one else boss_of(depth, rng.seed)
+		boss = spawn(BOSSES[boss_kind], map.boss_at()) as Boss
 		if Run.is_last(depth):
 			boss.crown()
 	var packs := map.spread_spots(PACKS, PACK_GAP, SAFE_CELLS, rng)

@@ -34,6 +34,7 @@ static func write(path: String, inventory: Inventory, depth: int) -> bool:
 		"met": inventory.met,
 		"deeds": inventory.deeds.pack(),
 		"records": inventory.records,
+		"trophies": inventory.trophies,
 		"souls": inventory.souls,
 		"boons": inventory.boons.ranks,
 		"blessings": inventory.blessings.taken,
@@ -67,6 +68,11 @@ static func read(path: String, inventory: Inventory) -> Dictionary:
 	inventory.deeds.unpack(data["deeds"])
 	for key: String in inventory.records:
 		inventory.records[key] = int(data["records"][key])
+	# Saves from before the trophies have none.
+	var kept: Variant = data.get("trophies")
+	if kept is Array and (kept as Array).size() == inventory.trophies.size() and (kept as Array).all(_is_number):
+		for i: int in inventory.trophies.size():
+			inventory.trophies[i] = maxi(0, int((kept as Array)[i]))
 	inventory.souls = int(data["souls"])
 	inventory.boons.unpack(data["boons"])
 	inventory.blessings.unpack(data["blessings"])
