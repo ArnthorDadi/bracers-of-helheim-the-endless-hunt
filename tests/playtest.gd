@@ -5294,6 +5294,14 @@ func _check_boss_pick() -> void:
 	_main.start_map(3, 11)
 	await process_frame
 	_expect("a new map forgets a hoard that was still to come", _main.level._boss_pick_in <= 0.0)
+	var armory := MapOffer.new()
+	armory.reward = MapOffer.Reward.ARMOR
+	_main.start_map(3, 11, armory)
+	await process_frame
+	var promised := _main.level.boss_prizes(Vector2(40, 40))
+	_expect("a room of armor keeps its word in the boss's three: two rare pieces of armor and one more: %s" % [promised.map(func(prize: Loot) -> String: return prize.title())],
+		promised.size() == 3 and promised[0].armor != null and promised[1].armor != null and promised[0].armor.rarity == Gear.Rarity.RARE and promised[1].armor.rarity == Gear.Rarity.RARE
+		and MapOffer.REWARDS[MapOffer.Reward.ARMOR].contains("boss's three"))
 	_main.ceremonies = false
 	await _close()
 
