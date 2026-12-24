@@ -29,6 +29,9 @@ func _ready() -> void:
 	add_switch("Damage numbers", Settings.damage_numbers, func(on: bool) -> void:
 		Settings.damage_numbers = on
 		_commit())
+	add_switch("Auto attack", Settings.auto_fire, func(on: bool) -> void:
+		Settings.auto_fire = on
+		_commit())
 	add_slider("Screen effects", Settings.screen_effects, func(value: float) -> void:
 		Settings.screen_effects = value
 		_commit())
