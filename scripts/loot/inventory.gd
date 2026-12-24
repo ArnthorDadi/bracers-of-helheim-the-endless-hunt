@@ -23,6 +23,8 @@ var bracer := Bracer.new():
 	set(value):
 		bracer = value
 		bless()
+## Who he met on the way to each stage of this hunt: MapOffer.MET_SMITH and MET_SHRINE added up, by stage. Gone with the hunt.
+var road: Dictionary[int, int] = {}
 ## Worn armor by Armor.Slot. Null when he wears none there.
 var armor: Array[Armor] = [null, null, null]
 ## Runes, bracers, armor and orbs, in any order. Null is an empty slot.

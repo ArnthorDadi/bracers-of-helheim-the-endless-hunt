@@ -896,6 +896,11 @@ func _test_stash() -> void:
 	altar.shrine = true
 	altar.prizes = [MapOffer.Prize.SOULS] as Array[MapOffer.Prize]
 	_check("a shrine of Hel adds 2 souls to what the map's boss yields, on top of the door's own", [altar_plain, altar.souls()], [0, MapOffer.EXTRA_SOULS + MapOffer.SHRINE_SOULS])
+	_check("the track marks a road by who was met on it, the smith first", [MapTableView.met_colors(0).size(), MapTableView.met_colors(MapOffer.MET_SHRINE), MapTableView.met_colors(MapOffer.MET_SMITH | MapOffer.MET_SHRINE)],
+		[0, [MapOffer.SHRINE_COLOR] as Array[Color], [MapOffer.SMITH_COLOR, MapOffer.SHRINE_COLOR] as Array[Color]])
+	_check("a new hunt remembers no road of the last", [Inventory.new().road.size()], [0])
+	_check("the end screens tell who was met on the way, and nothing when nobody was", [FallView.met_text({} as Dictionary[int, int]), FallView.met_text({2: 1, 4: 2, 5: 3, 7: 1} as Dictionary[int, int])],
+		["", "Met on the way: Brokk 3 times, Hel's shrine twice"])
 	var quiet_road := MapOffer.new()
 	var hard_road := MapOffer.new()
 	hard_road.dangers = [MapOffer.Danger.TOUGH] as Array[MapOffer.Danger]

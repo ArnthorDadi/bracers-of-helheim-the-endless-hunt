@@ -36,6 +36,8 @@ var _closing := ""
 ## What is within reach at home, and the gifts of this hunt: lines under the numbers.
 var _next: Array[String] = []
 var _gifts := ""
+## Who he met on the way in this hunt, in one line. "" when nobody.
+var _met := ""
 var _inventory: Inventory
 ## The row that counts cleared stages, until it is known whether that is a record. -1 when there is none.
 var _stages_row := -1
@@ -67,6 +69,7 @@ func show(level: Level, killer: String) -> void:
 	if not level.player.inventory.oaths.is_empty():
 		_rows.append(broken_row(level.player.inventory))
 	_gifts = gifts_text("Gifts lost", level.player.inventory.blessings.taken)
+	_met = met_text(level.player.inventory.road)
 
 
 ## The two ways on from a fall: the hall, or at once through the quiet door with the same oaths.
@@ -130,7 +133,7 @@ static func trophy_row(inventory: Inventory) -> Array:
 
 
 ## The hunt is won: at the last stage, or `below` it where Hel fell. `hint` says that there is a below.
-func show_win(inventory: Inventory, below: bool, hint: bool, gifts: Array[int] = []) -> void:
+func show_win(inventory: Inventory, below: bool, hint: bool, gifts: Array[int] = [], road: Dictionary[int, int] = {}) -> void:
 	_age = 0.0
 	_rows_heard = 0
 	_color = HEL if below else GOLD
@@ -147,6 +150,7 @@ func show_win(inventory: Inventory, below: bool, hint: bool, gifts: Array[int] =
 		_rows.append(oath_row(inventory))
 	_stages_row = -1
 	_gifts = gifts_text("Gifts carried", gifts)
+	_met = met_text(road)
 
 
 func age() -> float:
@@ -181,6 +185,18 @@ static func next_steps(inventory: Inventory) -> Array[String]:
 	return steps
 
 
+## Who was met on the roads of a hunt, in one line: "Met on the way: Brokk twice, Hel's shrine once". "" when nobody.
+static func met_text(road: Dictionary[int, int]) -> String:
+	var names: PackedStringArray = []
+	for who: Array in [[MapOffer.MET_SMITH, "Brokk"], [MapOffer.MET_SHRINE, "Hel's shrine"]]:
+		var times := 0
+		for met: int in road.values():
+			times += int(met & int(who[0]) != 0)
+		if times > 0:
+			names.append("%s %s" % [who[1], "once" if times == 1 else ("twice" if times == 2 else "%d times" % times)])
+	return "" if names.is_empty() else "Met on the way: %s" % ", ".join(names)
+
+
 ## The gifts of a hunt in one line, each named once. "" when there were none.
 static func gifts_text(label: String, gifts: Array[int]) -> String:
 	var names: PackedStringArray = []
@@ -208,6 +224,10 @@ func draw(canvas: CanvasItem, size: Vector2) -> void:
 	canvas.draw_rect(Rect2(Vector2.ZERO, size), Color(DARKNESS, DARKNESS.a * minf(1.0, _age / DARK_TIME)))
 	var rows_at := 92.0 + (_story.size() * STORY_HEIGHT + 14.0 if not _story.is_empty() else 0.0)
 	var notes: Array[String] = _next.duplicate()
+	# The hunt's own story last: who he met, then what he carried.
+	var soft_from := notes.size()
+	if _met != "":
+		notes.append(_met)
 	if _gifts != "":
 		notes.append(_gifts)
 	var closing_at := rows_at + 24.0 + maxi(3, _rows.size()) * ROW_HEIGHT + (notes.size() * NOTE_HEIGHT + 12.0 if not notes.is_empty() else 0.0)
@@ -226,7 +246,7 @@ func draw(canvas: CanvasItem, size: Vector2) -> void:
 	# Early, so nobody has to wait for the numbers.
 	var notes_in := smoothstep(0.0, 0.4, _age - _row_start(_rows.size()))
 	for i: int in notes.size():
-		var gift_line := _gifts != "" and i == notes.size() - 1
+		var gift_line := i >= soft_from
 		_centered(canvas, notes[i], closing_at - 12.0 - (notes.size() - i) * NOTE_HEIGHT, 17, Color(Color(0.8, 0.86, 0.95) if gift_line else NEXT, notes_in))
 	_centered(canvas, _closing, closing_at, 18, words)
 	canvas.draw_set_transform(Vector2.ZERO)

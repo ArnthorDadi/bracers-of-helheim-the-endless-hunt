@@ -432,12 +432,14 @@ func _go_through() -> void:
 			hud.show_message("The quiet road closed your wounds: +%d health" % roundi(_rested), Color(0.55, 0.9, 0.6))
 		_rested = 0.0
 		if offer.shrine:
+			player.inventory.road[stage] = int(player.inventory.road.get(stage, 0)) | MapOffer.MET_SHRINE
 			hud.show_message("Hel's shrine drank %d health: the boss here yields %d more souls" % [roundi(_drunk), MapOffer.SHRINE_SOULS], MapOffer.SHRINE_COLOR)
 		_drunk = 0.0
 		if offer.smith:
 			# Before his health is set, so better mail does not read as a wound.
 			var made := player.inventory.smith_work()
 			if not made.is_empty():
+				player.inventory.road[stage] = int(player.inventory.road.get(stage, 0)) | MapOffer.MET_SMITH
 				Sound.play(&"anvil")
 				hud.show_message("Brokk forges you a %s" % made[1] if made[0] == "" else "Brokk's work: %s is now %s" % [made[0], made[1]], MapOffer.SMITH_COLOR)
 		player.health = maxf(1.0, player.max_health() - wounds)
@@ -471,8 +473,9 @@ func _travel() -> void:
 				Sound.play(&"streak", 0.0, 0.5)
 				var below := Run.is_depths(level.depth)
 				var gifts := player.inventory.blessings.taken.duplicate()
+				var road := player.inventory.road.duplicate()
 				_begin_anew("Hel has fallen" if below else "The hunt is won", HEL_COLOR if below else Color(1.0, 0.85, 0.45))
-				hud.show_ending(below, not below and not won_before, gifts)
+				hud.show_ending(below, not below and not won_before, gifts, road)
 				return
 			_choose_next(_next_depth())
 			return

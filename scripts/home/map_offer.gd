@@ -107,6 +107,9 @@ const SHRINE_ODDS := 0.2
 const SHRINE_PRICE := 0.2
 const SHRINE_SOULS := 2
 const SHRINE_COLOR := Color(0.62, 0.8, 1.0)
+## What a hunt remembers of a road (Inventory.road).
+const MET_SMITH := 1
+const MET_SHRINE := 2
 ## A shrine of Hel stands on this road: health now, more souls when the boss falls.
 var shrine := false
 ## Brokk waits on this road: the worst piece of armor he wears comes out a grade better.
