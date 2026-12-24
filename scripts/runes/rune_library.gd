@@ -54,6 +54,15 @@ static func all() -> Array[Rune]:
 		_support(&"oath", "Blood Oath", "Heals on hit", "Heals 1 health for each enemy hit, up to 5 each time you use the skill. 10% less damage.", &"", Color("ff5a6e"),
 			[0.3, 0.1, 0.3, 0.9, 0.3, 0.1, 0.7, 0.3, 0.7, 0.3, 0.3, 0.5, 0.3, 0.5, 0.7, 0.9],
 			[StatMod.make(&"life_on_hit", StatMod.Kind.FLAT, 1.0), StatMod.make(&"damage", StatMod.Kind.MORE, -0.1)]),
+		_support(&"eye", "Odin's Eye", "+20% crit", "+20% chance of a critical hit with this skill, for double damage. 10% less damage.", &"", Color("e070d0"),
+			[0.15, 0.5, 0.5, 0.25, 0.5, 0.25, 0.85, 0.5, 0.85, 0.5, 0.5, 0.75, 0.5, 0.75, 0.15, 0.5, 0.5, 0.4, 0.5, 0.6],
+			[StatMod.make(&"skill_crit", StatMod.Kind.FLAT, 0.2), StatMod.make(&"damage", StatMod.Kind.MORE, -0.1)]),
+		_support(&"maw", "Ginnungagap", "Pulls in", "Enemies that are hit are pulled to the middle. 15% less damage.", &"area", Color("7a6cf0"),
+			[0.15, 0.15, 0.4, 0.4, 0.85, 0.15, 0.6, 0.4, 0.15, 0.85, 0.4, 0.6, 0.85, 0.85, 0.6, 0.6],
+			[StatMod.make(&"pull", StatMod.Kind.FLAT, 1.0), StatMod.make(&"damage", StatMod.Kind.MORE, -0.15)]),
+		_support(&"pyre", "Surtr's Pyre", "Burns ground", "Leaves fire on the ground, which burns for 60% of the damage over 2 seconds. 15% less damage.", &"area", Color("ff9a3c"),
+			[0.5, 0.1, 0.25, 0.6, 0.25, 0.6, 0.5, 0.9, 0.5, 0.9, 0.75, 0.6, 0.75, 0.6, 0.5, 0.1, 0.5, 0.5, 0.5, 0.9],
+			[StatMod.make(&"burning", StatMod.Kind.FLAT, 0.6), StatMod.make(&"damage", StatMod.Kind.MORE, -0.15)]),
 	]
 
 

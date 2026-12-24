@@ -9,6 +9,10 @@ signal hurt(share: float)
 const SPEED := 235.0
 ## How much harder a critical hit lands.
 const CRIT_DAMAGE := 2.0
+## Share of the way to the middle of a pulling skill that an enemy is thrown each second, at first.
+const PULL := 8.5
+## Between the flames a burning skill leaves.
+const FLAME_GAP := 52.0
 ## A run without attacking builds up to a sprint.
 const SPRINT := 0.38
 const SPRINT_AFTER := 0.45
@@ -195,9 +199,9 @@ func crit_chance() -> float:
 	return clampf(inventory.stat(&"crit_chance", 0.0), 0.0, 1.0)
 
 
-## Whether this hit of a skill is a critical one. Draws no random number when it can't be.
-func rolls_crit() -> bool:
-	var chance := crit_chance()
+## Whether this hit of a skill is a critical one; `added` is what the skill's supports give. Draws no random number when it can't be.
+func rolls_crit(added := 0.0) -> bool:
+	var chance := clampf(crit_chance() + added, 0.0, 1.0)
 	return chance > 0.0 and randf() < chance
 
 
@@ -462,11 +466,13 @@ func _cast(index: int) -> void:
 			GroundCrack.smash(level, at, spec.radius, spec.rune.color)
 			_hit_area(use, at, 150.0)
 			_aftershock(use, at)
+			_burn_ground(spec, at)
 			camera.shake(4.0)
 		Rune.Shape.NOVA:
 			IceSpike.burst(level, ground, spec.radius)
 			_hit_area(use, ground, 60.0)
 			_aftershock(use, ground)
+			_burn_ground(spec, ground)
 
 
 func _fall_in(delta: float) -> void:
@@ -501,6 +507,22 @@ func _aftershock(use: SkillUse, at: Vector2) -> void:
 	_hit_area(use, at, 0.0, use.spec.aftershock)
 
 
+## Fire over the ground that an area skill hit: rings of flames, close enough to leave no gap.
+func _burn_ground(spec: SkillSpec, at: Vector2) -> void:
+	if spec.burning <= 0.0:
+		return
+	var fire := FireTrail.create(level, spec.hit_damage() * spec.burning)
+	level.add_effect(fire)
+	var reach := 0.0
+	while reach <= maxf(0.0, spec.radius - FireTrail.WIDTH):
+		var flames := maxi(1, roundi(TAU * reach / FLAME_GAP))
+		for i: int in flames:
+			var flame := at + Vector2.from_angle(TAU * i / flames) * reach
+			if level.map.has_line(at, flame):
+				fire.light(flame)
+		reach += FLAME_GAP
+
+
 ## `share` is how much of the skill's damage lands.
 func _hit_area(use: SkillUse, at: Vector2, knockback: float, share := 1.0) -> void:
 	var spec := use.spec
@@ -510,8 +532,10 @@ func _hit_area(use: SkillUse, at: Vector2, knockback: float, share := 1.0) -> vo
 	level.add_effect(Burst.create(at, spec.radius, spec.rune.color))
 	for enemy: Draugr in level.enemies_within(at, spec.radius):
 		var away := ground.direction_to(enemy.ground)
-		var crit := rolls_crit()
-		enemy.take_hit(Player.crit_parts(parts) if crit else parts, away * knockback, away, crit)
+		var crit := rolls_crit(spec.crit_chance)
+		# Fast enough to cover the way to the middle before it wears off.
+		var push := (at - enemy.ground) * PULL if spec.pulls else away * knockback
+		enemy.take_hit(Player.crit_parts(parts) if crit else parts, push, away, crit)
 		heal(use.healing())
 
 

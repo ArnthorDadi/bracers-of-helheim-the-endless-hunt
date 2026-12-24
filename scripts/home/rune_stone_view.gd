@@ -2,6 +2,9 @@ class_name RuneStoneView
 extends StationView
 ## Carves runes he does not know yet. Only known runes are found on a hunt.
 
+## The most runes that fit in rows of full height.
+const ROOMY := 7
+
 var _menu: MenuList
 
 
@@ -26,6 +29,9 @@ func _refresh() -> void:
 	_menu.position = Vector2(80, 196)
 	add_child(_menu)
 	var unknown := RuneLibrary.all().filter(func(rune: Rune) -> bool: return not inventory.known.has(rune.id))
+	if unknown.size() > ROOMY:
+		_menu.row_height = 32.0
+		_menu.font_size = 20
 	if unknown.is_empty():
 		_menu.add_heading("Every rune is carved.", 20)
 	for rune: Rune in unknown:

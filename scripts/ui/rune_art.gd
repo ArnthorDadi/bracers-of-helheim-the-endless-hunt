@@ -61,6 +61,18 @@ const PICTURES := {
 	&"oath": [
 		".....oo.....", ".....oo.....", "....oooo....", "....oooo....", "...oooooo...", "..oowooooo..",
 		"..owwooooo..", ".oowwoooooo.", ".oowooooooo.", ".ooooooooodo", "..ooooooddo.", "....oooo...."],
+	# An eye.
+	&"eye": [
+		"............", "............", "...oooooo...", ".oowwwwwwoo.", "oowwwddwwwoo", "owwwddddwwwo",
+		"owwwddddwwwo", "oowwwddwwwoo", ".oowwwwwwoo.", "...oooooo...", "............", "............"],
+	# A dark hole that draws all in.
+	&"maw": [
+		"w..........w", ".w........w.", "..w.oooo.w..", "...oddddo...", "..oddddddo..", "..oddddddo..",
+		"..oddddddo..", "..oddddddo..", "...oddddo...", "..w.oooo.w..", ".w........w.", "w..........w"],
+	# Fire on the ground.
+	&"pyre": [
+		"............", ".....o......", "....oo......", "....ooo..o..", "..o.owo.oo..", "..ooowwooo..",
+		".oowwwwwwoo.", ".owwwwwwwwo.", ".oowwwwwwoo.", "dddddddddddd", "dddddddddddd", "............"],
 	# A spool of thread.
 	&"thread": [
 		"............", "..ssssssss..", "..ssssssss..", "...owoooo...", "...oowooo...", "...dddddd...",
