@@ -953,6 +953,7 @@ func _check_cairn() -> void:
 	_expect("with all three about, each door holds one meeting, the cairn its own, never before an end boss, named on its card: %d %d %s %d %s" % [mound_meetings, mound_door, mound_alone, mound_last, mound_tag],
 		mound_meetings == 3 and mound_door >= 0 and mound_alone and mound_last == 0 and mound_tag)
 	var mound_before: int = _main.player.inventory.blessings.taken.size()
+	var mound_heard: int = int(Sound.play_counts.get(&"cairn", 0))
 	_main._views[Station.Kind.MAPS]._cards[maxi(mound_door, 0)].pressed.emit()
 	await process_frame
 	var mound_offered: int = 0
@@ -965,6 +966,7 @@ func _check_cairn() -> void:
 	var mound_told := false
 	for mound_line: Array in _main.hud._messages:
 		mound_told = mound_told or str(mound_line[0]).begins_with("From a fallen hunter's cairn: ")
+	_expect("the cairn has a sound of its own, once: %d" % (int(Sound.play_counts.get(&"cairn", 0)) - mound_heard), int(Sound.play_counts.get(&"cairn", 0)) - mound_heard == 1)
 	_expect("the cairn gives one gift on top of the door's own, says which, and the hunt remembers it: %d %s %s" % [mound_got, mound_told, _main.player.inventory.road],
 		mound_got == 1 and mound_told and int(_main.player.inventory.road.get(3, 0)) & MapOffer.MET_CAIRN != 0)
 	_main.smith_odds = MapOffer.SMITH_ODDS
@@ -1107,6 +1109,8 @@ func _check_shrine() -> void:
 	var altar_quiet: bool = _main._offers[altar_door].dangers.is_empty()
 	_main.player.health = _main.player.max_health()
 	var altar_full: float = _main.player.max_health()
+	var altar_heard: int = int(Sound.play_counts.get(&"shrine", 0))
+	var altar_hexes: int = int(Sound.play_counts.get(&"hex", 0))
 	_main._views[Station.Kind.MAPS]._cards[altar_door].pressed.emit()
 	await process_frame
 	var altar_left: float = _main.player.health / altar_full
@@ -1117,6 +1121,8 @@ func _check_shrine() -> void:
 	var altar_told := false
 	for altar_line: Array in _main.hud._messages:
 		altar_told = altar_told or str(altar_line[0]).begins_with("Hel's shrine drank 20 health")
+	_expect("the shrine has a sound of its own, once, and no longer the hexer's: %d %d" % [int(Sound.play_counts.get(&"shrine", 0)) - altar_heard, int(Sound.play_counts.get(&"hex", 0)) - altar_hexes],
+		int(Sound.play_counts.get(&"shrine", 0)) - altar_heard == 1 and int(Sound.play_counts.get(&"hex", 0)) == altar_hexes)
 	_expect("the shrine drinks a fifth of his health at the door, says so, and its boss yields 2 more souls: %.2f %s %d (quiet %s)" % [altar_left, altar_told, altar_pays, altar_quiet],
 		absf(altar_left - 0.8) < 0.01 and altar_told and altar_pays == MapOffer.SHRINE_SOULS)
 	_main.smith_odds = MapOffer.SMITH_ODDS

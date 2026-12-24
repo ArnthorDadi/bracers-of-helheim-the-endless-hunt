@@ -365,7 +365,7 @@ func _choose(offer: MapOffer) -> void:
 			var before_shrine := player.health
 			player.health = maxf(1.0, player.health - player.max_health() * MapOffer.SHRINE_PRICE)
 			_drunk = before_shrine - player.health
-			Sound.play(&"hex")
+			Sound.play(&"shrine")
 		if not _offer_gift():
 			_go_through()
 		return
@@ -448,7 +448,7 @@ func _go_through() -> void:
 			if not left.is_empty():
 				player.inventory.take_blessing(left[0])
 				player.inventory.road[stage] = int(player.inventory.road.get(stage, 0)) | MapOffer.MET_CAIRN
-				Sound.play(&"rest")
+				Sound.play(&"cairn")
 				hud.show_message("From a fallen hunter's cairn: %s" % Blessings.title(left[0]), MapOffer.CAIRN_COLOR)
 		if offer.smith:
 			# Before his health is set, so better mail does not read as a wound.
