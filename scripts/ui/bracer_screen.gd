@@ -318,11 +318,14 @@ func _use_held(tile: ItemTile, shift: bool) -> void:
 		return
 	var kind := _held.kind
 	var color := _held.color()
-	player.inventory.use_orb(kind, target, player.level.depth)
+	if not player.inventory.use_orb(kind, target, player.level.depth):
+		# Only an awl can fail here: the runes it would push out have nowhere to go.
+		_say("No room in your bag for the runes that would lose their socket.", ItemTile.WORSE)
+		return
 	Sound.play(&"reroll")
 	var shown := _worn_tile if worn else tile
 	_effects.flash(shown.position + shown.size / 2.0, shown.size.x, color)
-	if worn and kind == Orb.Kind.THREAD:
+	if worn and kind != Orb.Kind.EMBER:
 		_light_links((target as Bracer).links)
 	elif worn:
 		_glow(_bonuses)

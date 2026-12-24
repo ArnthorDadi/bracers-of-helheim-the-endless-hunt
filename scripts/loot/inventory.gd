@@ -16,7 +16,7 @@ const TAB_COSTS: Array[int] = [300, 700, 1500, 3000, 6000]
 const WIN_SOULS := 5
 const SKILL_PRICE := 12
 const SUPPORT_PRICE := 6
-const ORB_PRICES: Array[int] = [40, 60]
+const ORB_PRICES: Array[int] = [40, 60, 90]
 ## Embers for a bracer's third, fourth and fifth socket.
 const SOCKET_COSTS := {3: 10, 4: 25, 5: 60}
 
@@ -99,8 +99,8 @@ func _init() -> void:
 func pick_up(loot: Loot) -> String:
 	var message := "+ " + loot.title()
 	match loot.kind:
-		Loot.Kind.THREAD, Loot.Kind.EMBER:
-			if not add_orbs(Orb.Kind.THREAD if loot.kind == Loot.Kind.THREAD else Orb.Kind.EMBER, 1):
+		Loot.Kind.THREAD, Loot.Kind.EMBER, Loot.Kind.AWL:
+			if not add_orbs(Loot.ORBS[loot.kind], 1):
 				return ""
 		Loot.Kind.RUNE:
 			var owned := find_rune(loot.rune.id)
@@ -752,6 +752,12 @@ func use_orb(kind: Orb.Kind, target: Gear, depth: int) -> bool:
 	var orb := find_orb(kind)
 	if orb == null or orb.problem(target) != "":
 		return false
+	if kind == Orb.Kind.AWL:
+		if not _reroll_sockets(target as Bracer):
+			return false
+		_spend(orb, 1)
+		changed.emit()
+		return true
 	_spend(orb, 1)
 	if kind == Orb.Kind.THREAD:
 		var linked := target as Bracer
@@ -763,6 +769,27 @@ func use_orb(kind: Orb.Kind, target: Gear, depth: int) -> bool:
 	else:
 		BracerForge.reroll_mods(target as Bracer, depth, rng)
 	changed.emit()
+	return true
+
+
+## An awl's work: another number of sockets, two to the most there is, never what it had. Runes in
+## sockets that are gone go to the bag; false, and nothing changes, when the bag has no room for them.
+func _reroll_sockets(target: Bracer) -> bool:
+	var count := target.socket_count
+	while count == target.socket_count:
+		count = rng.randi_range(2, Bracer.MAX_SOCKETS)
+	var lost: Array[Rune] = []
+	for socket: int in range(count, Bracer.MAX_SOCKETS):
+		if target.sockets[socket] != null:
+			lost.append(target.sockets[socket])
+	if lost.size() > slots.count(null):
+		return false
+	for socket: int in range(count, Bracer.MAX_SOCKETS):
+		target.sockets[socket] = null
+	for rune: Rune in lost:
+		_store(rune)
+	target.socket_count = count
+	BracerForge.reroll_links(target, rng)
 	return true
 
 
