@@ -251,7 +251,15 @@ func _climb(map_seed: int) -> void:
 				if hunted.last_hit_by != boss_now.spoken_name():
 					boss_wounds[1] += share
 		hunted.hurt.connect(count_wound)
+		# Frames in which the boss was awake and standing: how long his fight lasted.
+		var boss_frames: Array = [0]
+		var count_boss := func() -> void:
+			var boss_up := _main.level.boss
+			if boss_up != null and is_instance_valid(boss_up) and _main.level.awake.has(boss_up):
+				boss_frames[0] += 1
+		process_frame.connect(count_boss)
 		var time := await _play_map(false)
+		process_frame.disconnect(count_boss)
 		hunted.hurt.disconnect(count_wound)
 		var bag := _main.player.inventory
 		var won: bool = bag.records["wins"] > wins_before
@@ -267,7 +275,7 @@ func _climb(map_seed: int) -> void:
 		var harm_words: PackedStringArray = []
 		for harm_name: String in harm_names:
 			harm_words.append("%s %.0f%%" % [harm_name, float(hunted.harm[harm_name]) * 100.0])
-		print("harm %d: %s; the boss fight took %.0f%%, of it %.0f%% from his helpers" % [stage, ", ".join(harm_words), boss_wounds[0] * 100.0, boss_wounds[1] * 100.0])
+		print("harm %d: %s; the boss fight lasted %.0fs and took %.0f%%, of it %.0f%% from his helpers" % [stage, ", ".join(harm_words), boss_frames[0] / 60.0, boss_wounds[0] * 100.0, boss_wounds[1] * 100.0])
 		if won or not cleared or stage >= maxi(1, int(OS.get_environment("CLIMB_STAGES")) if OS.get_environment("CLIMB_STAGES") != "" else Run.LENGTH):
 			# What the gods gave him, so a weak hunt can be told from a weak build.
 			print("gifts: %s" % ", ".join(gift_names))
@@ -1688,7 +1696,7 @@ func _check_end_bosses() -> void:
 	_main.start_map(Run.LENGTH, Level.boss_of(Run.LENGTH - 1, 0))
 	var ender := _main.level.boss
 	_expect("the one who ends it is the same kind, stronger, and calls the dead three times",
-		ender.get_script() == uncrowned.get_script() and is_equal_approx(ender.max_health, way_health * 1.32 * Run.LATE_HEALTH * Boss.END_HEALTH) and ender._summons_left == 3 and ender.title == ender.end_title)
+		ender.get_script() == uncrowned.get_script() and is_equal_approx(ender.max_health, way_health * 1.32 * Run.LATE_HEALTH * Boss.END_HEALTH * Boss.sturdy(Run.LENGTH) / Boss.sturdy(Run.LENGTH - 1)) and ender._summons_left == 3 and ender.title == ender.end_title)
 	_main.player.place(_main.level.map.constrain(ender.ground + Vector2(-400, 0), 14.0))
 	_main.player._grace_left = 99.0
 	_main.level.wake(ender)
