@@ -5,7 +5,7 @@ extends RefCounted
 enum Danger { SWARM, GRAVES, TOUGH, HASTE, WRATH }
 enum Prize { FORTUNE, HOARD, RUNES, SMITH }
 ## What clearing the room gives for certain. It is why he picks one door over another.
-enum Reward { NONE, RUNES, FORGE, ARMOR, GOLD, ORBS }
+enum Reward { NONE, RUNES, FORGE, ARMOR, GOLD, ORBS, REST }
 
 ## By the number of dangers. The biome gives the rest of the name.
 const MOODS: Array[String] = ["Quiet", "Restless", "Cursed"]
@@ -27,11 +27,14 @@ const REWARDS: Array[String] = [
 	"A bracer socket",
 	"2 rare armor pieces",
 	"A hoard of gold",
-	"4 embers, 4 threads"]
-const REWARD_COLORS: Array[Color] = [Color.WHITE, Color(0.5, 0.75, 1.0), Color(1.0, 0.6, 0.25), Color(0.8, 0.85, 0.9), Color(1.0, 0.8, 0.4), Color(0.75, 0.6, 1.0)]
+	"4 embers, 4 threads",
+	"Rest: half your health back"]
+const REWARD_COLORS: Array[Color] = [Color.WHITE, Color(0.5, 0.75, 1.0), Color(1.0, 0.6, 0.25), Color(0.8, 0.85, 0.9), Color(1.0, 0.8, 0.4), Color(0.75, 0.6, 1.0), Color(0.5, 0.9, 0.55)]
 const REWARD_RUNES := 2
 const REWARD_ARMOR := 2
 const REWARD_ORBS := 4
+## The share of his health a room of rest gives back. Wounds are carried from room to room.
+const REWARD_REST := 0.5
 ## Gold for a room of gold on the first stage, and how much more on each deeper one.
 const REWARD_GOLD := 80
 const REWARD_GOLD_GROWTH := 25

@@ -560,6 +560,9 @@ func _test_home() -> void:
 	_check("a room of orbs gives four of each", prize_room.reward_loot(rng, [], 1).size(), 8)
 	prize_room.reward = MapOffer.Reward.FORGE
 	_check("a socket does not lie on the ground", prize_room.reward_loot(rng, [], 1).size(), 0)
+	prize_room.reward = MapOffer.Reward.REST
+	_check("nor does rest", prize_room.reward_loot(rng, [], 1).size(), 0)
+	_check("every prize has its words and its color", [MapOffer.REWARDS.size(), MapOffer.REWARD_COLORS.size()], [MapOffer.Reward.size(), MapOffer.Reward.size()])
 	var socketed := Inventory.new()
 	var sockets_given := 0
 	while socketed.grant_socket():
