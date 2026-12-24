@@ -498,6 +498,30 @@ const BOSS_TITLES: Array[String] = ["Hrodvar, the Barrow Jarl", "Gullveig, the B
 const END_TITLES: Array[String] = ["Hrodvar, King Under the Barrow", "Gullveig, Thrice Burned", "Garm, Unchained"]
 
 
+## How each of BOSSES fights, in a line: what to watch for and when to strike.
+const BOSS_WAYS: Array[String] = [
+	"Slams around him, leaps at you and throws his axe. Strike while his hands are empty.",
+	"Keeps away, throws spears in a fan and curses where you stand. Strike when she rests.",
+	"Charges along a strip he shows first. Strike when he is out of breath.",
+]
+const CROWNED_WAY := "Crowned, he rages when nearly down."
+const HEL_WAY := "Spears in a full ring, curses beside you as well as on you, and a blast if you come close."
+
+
+## How the boss of that name fights, or nothing for a name that is not a boss's.
+## `brief` leaves out what the crown adds: the line under his health bar has to end before the map.
+static func way_of(title: String, brief := false) -> String:
+	if BOSS_TITLES.has(title):
+		return BOSS_WAYS[BOSS_TITLES.find(title)]
+	if END_TITLES.has(title):
+		var kind := END_TITLES.find(title)
+		if brief:
+			return BOSS_WAYS[kind]
+		# Gullveig is the only woman among them.
+		return "%s %s" % [BOSS_WAYS[kind], CROWNED_WAY.replace(", he ", ", she ") if kind == 1 else CROWNED_WAY]
+	return HEL_WAY if title == Hel.TITLE else ""
+
+
 ## Who waits at the end of a map behind this door, or nothing where that is not known.
 static func waits(stage: int, door: MapOffer) -> String:
 	if Run.is_depths(stage):

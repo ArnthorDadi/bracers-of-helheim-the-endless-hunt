@@ -4,6 +4,8 @@ extends Seer
 ## with more of everything: spears in a full ring, curses that fall around the player as well as on him,
 ## and a blast for whoever comes close. She calls the dead three times, and rages when she is nearly down.
 
+const TITLE := "Hel, Queen of the Dead"
+
 ## Against the seer at the same depth.
 const HEL_HEALTH := 2.0
 const HEL_DAMAGE := 1.35
@@ -24,7 +26,7 @@ var _blast_wait := 0.0
 
 func setup(p_level: Level, at: Vector2) -> void:
 	super(p_level, at)
-	title = "Hel, Queen of the Dead"
+	title = TITLE
 	short_name = "Hel"
 	subtitle = "Every hunt ends at her table"
 	end_title = title

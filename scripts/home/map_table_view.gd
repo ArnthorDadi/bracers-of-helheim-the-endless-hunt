@@ -24,7 +24,16 @@ func set_offers(offers: Array[MapOffer], depth: int, on_the_way := false) -> voi
 		card.queue_free()
 	_cards.clear()
 	for i: int in offers.size():
-		_cards.append(_add_card(offers[i], Vector2(80 + i * (CARD.x + GAP), 156), on_the_way, Level.waits(depth, offers[i])))
+		var who := Level.waits(depth, offers[i])
+		var card := _add_card(offers[i], Vector2(80 + i * (CARD.x + GAP), 156), on_the_way, who)
+		# How the one behind this door fights, under the cards while it is pointed at. In the hall the footer says how to leave.
+		if on_the_way and Level.way_of(who) != "":
+			var says := func() -> void:
+				_footer = "%s: %s" % [who.get_slice(",", 0), Level.way_of(who)]
+				queue_redraw()
+			card.focus_entered.connect(says)
+			card.mouse_entered.connect(says)
+		_cards.append(card)
 
 
 func _draw() -> void:
