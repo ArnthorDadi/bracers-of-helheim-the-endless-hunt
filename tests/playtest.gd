@@ -3238,20 +3238,33 @@ func _check_filter() -> void:
 	bag.changed.emit()
 	var left: Drop = await drop.call(Loot.of_bracer(BracerForge.roll(Gear.Rarity.NORMAL, 1, rng)))
 	_expect("junk stays on the ground", left != null and _spare().is_empty())
-	_expect("better gear does not", await drop.call(Loot.of_bracer(BracerForge.roll(Gear.Rarity.MAGIC, 1, rng))) == null and _spare().size() == 1)
-	_expect("runes always come along", await drop.call(Loot.of_rune(RuneLibrary.find(&"leap"))) == null and bag.find_rune(&"leap") != null)
-	_main.toggle_bracer()
-	await _click(screen._junk)
-	_main.toggle_bracer()
+	# No bag: gear past the filter goes on when it betters what he wears, and else stays where it lies.
+	var found := Loot.of_bracer(BracerForge.roll(Gear.Rarity.MAGIC, 1, rng))
+	var better := bag.why_left(found) == ""
+	var lying: Drop = await drop.call(found)
+	_expect("better gear goes on at once, and gear that is no better stays on the ground: %s" % ("worn" if better else bag.why_left(found)),
+		(lying == null) == better and (bag.bracer == found.bracer) == better and _spare().is_empty())
+	if lying != null:
+		lying.queue_free()
+	var loose_skill := Loot.of_rune(RuneLibrary.find(&"leap"))
+	var room := bag.why_left(loose_skill) == ""
+	var rune_lying: Drop = await drop.call(loose_skill)
+	_expect("a rune comes along when it has a socket, and never into a bag", (rune_lying == null) == room and (bag.find_rune(&"leap") != null) == room and not bag.slots.has(loose_skill.rune))
+	if rune_lying != null:
+		rune_lying.queue_free()
+	Settings.break_junk = true
 	for i: int in 50:
 		await process_frame
-	_expect("or it breaks down at once", not is_instance_valid(left) and _spare().size() == 1 and _orbs(Orb.Kind.THREAD) == 1)
+	_expect("or it breaks down at once", not is_instance_valid(left) and _spare().is_empty() and _orbs(Orb.Kind.THREAD) == 1)
 	var changes := [0]
 	bag.changed.connect(func() -> void: changes[0] += 1)
 	_expect("gold comes along and is counted", await drop.call(Loot.of_gold(12)) == null and bag.gold == 12)
 	_expect("without a save for every coin", changes[0] == 0)
 
-	await drop.call(Loot.of_bracer(BracerForge.roll(Gear.Rarity.RARE, 1, rng)))
+	# What is left of the bag's own handling, for gear and runes that lie in the store.
+	bag.pick_up(Loot.of_rune(RuneLibrary.find(&"reach")))
+	bag.pick_up(Loot.of_bracer(BracerForge.roll(Gear.Rarity.MAGIC, 1, rng)))
+	bag.pick_up(Loot.of_bracer(BracerForge.roll(Gear.Rarity.RARE, 1, rng)))
 	_main.toggle_bracer()
 	var gear := bag.slots.rfind_custom(func(item: RefCounted) -> bool: return item is Gear)
 	_expect("new items are marked", screen._bag_tiles[gear].is_new)

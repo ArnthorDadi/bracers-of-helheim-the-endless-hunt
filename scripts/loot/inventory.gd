@@ -124,6 +124,35 @@ func pick_up(loot: Loot) -> String:
 	return message
 
 
+## Why a thing on the ground is not for him, or "" when he would take it. There is no bag: gear goes
+## on only when it betters what he wears, and a rune only when it grows one he has or finds a socket.
+func why_left(loot: Loot) -> String:
+	match loot.kind:
+		Loot.Kind.RUNE:
+			if find_rune(loot.rune.id) == null and open_socket_for(loot.rune) < 0:
+				return "No socket for %s." % loot.rune.title
+		Loot.Kind.BRACER:
+			if preview(loot.bracer).power() <= bracer.power():
+				return "Your bracer is the better one."
+		Loot.Kind.ARMOR:
+			var worn := armor[loot.armor.slot]
+			if worn != null and loot.armor.grade <= worn.grade:
+				return "Your %s is as good." % Armor.NAMES[loot.armor.slot].to_lower()
+	return ""
+
+
+## Takes a thing from the ground. Gear goes on at once and what he wore is destroyed; a rune grows one
+## he has or goes into the bracer; orbs are counted. "" when it is left where it lies: see `why_left`.
+func take_found(loot: Loot) -> String:
+	if why_left(loot) != "":
+		return ""
+	if loot.gear() != null:
+		return replace_with(loot)
+	if loot.kind == Loot.Kind.RUNE:
+		return take_rune(loot)
+	return pick_up(loot)
+
+
 func add_gold(amount: int) -> void:
 	gold += amount
 	gold_changed.emit()
