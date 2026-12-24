@@ -35,6 +35,7 @@ static func write(path: String, inventory: Inventory, depth: int) -> bool:
 		"deeds": inventory.deeds.pack(),
 		"records": inventory.records,
 		"trophies": inventory.trophies,
+		"cursed_trophies": inventory.cursed_trophies,
 		"souls": inventory.souls,
 		"boons": inventory.boons.ranks,
 		"blessings": inventory.blessings.taken,
@@ -73,6 +74,10 @@ static func read(path: String, inventory: Inventory) -> Dictionary:
 	if kept is Array and (kept as Array).size() == inventory.trophies.size() and (kept as Array).all(_is_number):
 		for i: int in inventory.trophies.size():
 			inventory.trophies[i] = maxi(0, int((kept as Array)[i]))
+	var kept_cursed: Variant = data.get("cursed_trophies")
+	if kept_cursed is Array and (kept_cursed as Array).size() == inventory.cursed_trophies.size() and (kept_cursed as Array).all(_is_number):
+		for i: int in inventory.cursed_trophies.size():
+			inventory.cursed_trophies[i] = clampi(int((kept_cursed as Array)[i]), 0, 1)
 	inventory.souls = int(data["souls"])
 	inventory.boons.unpack(data["boons"])
 	inventory.blessings.unpack(data["blessings"])

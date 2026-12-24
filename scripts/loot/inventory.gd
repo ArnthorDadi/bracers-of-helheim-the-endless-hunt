@@ -43,6 +43,12 @@ var trophies: Array[int] = [0, 0, 0]
 ## The end boss of the hunt he won last, and whether that was its first fall. For the win screen; not saved.
 var last_trophy := -1
 var trophy_is_new := false
+## Which end bosses he has slain behind a cursed door, 1 or 0 each: the harder trophy, once the plain ones are his.
+var cursed_trophies: Array[int] = [0, 0, 0]
+## Renown for the first time an end boss falls behind a cursed door.
+const CURSED_RENOWN := 5
+## Whether the last win took such a trophy.
+var trophy_is_cursed := false
 var records := {"kills": 0, "streak": 0, "time": 0, "runs": 0, "wins": 0, "deepest": 0}
 ## Taken from the bosses he fells, and spent at the well. They outlast every hunt.
 var souls := 0
@@ -149,14 +155,19 @@ func earn_souls(count: int) -> void:
 
 
 ## An end boss fell. The first fall of each pays renown; returns whether this was it.
-func take_trophy(ender: int) -> bool:
+## Behind a `cursed` door the first fall pays once more, whenever it comes.
+func take_trophy(ender: int, cursed := false) -> bool:
 	if ender < 0 or ender >= trophies.size():
 		return false
 	trophies[ender] += 1
 	last_trophy = ender
 	trophy_is_new = trophies[ender] == 1
+	trophy_is_cursed = cursed and cursed_trophies[ender] == 0
 	if trophies[ender] == 1:
 		earn_renown(TROPHY_RENOWN)
+	if trophy_is_cursed:
+		cursed_trophies[ender] = 1
+		earn_renown(CURSED_RENOWN)
 	changed.emit()
 	return trophies[ender] == 1
 
@@ -215,6 +226,8 @@ func after_run() -> Inventory:
 	next.trophies = trophies
 	next.last_trophy = last_trophy
 	next.trophy_is_new = trophy_is_new
+	next.cursed_trophies = cursed_trophies
+	next.trophy_is_cursed = trophy_is_cursed
 	next.souls = souls
 	next.renown = renown
 	next.known = known
