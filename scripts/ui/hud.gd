@@ -109,7 +109,7 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	# The summary after a fall has its own count, which no longer changes.
 	if not player.is_dead():
-		_text("Home" if level.is_home else "Depth %d    Kills %d" % [level.depth, level.kills], Vector2(24, 36), 20)
+		_text("Home" if level.is_home else "%s    Kills %d" % [Run.title(level.depth), level.kills], Vector2(24, 36), 20)
 		if not level.is_home and level.left() <= FEW_LEFT and (level.left() > 0 or level.hidden() > 0) and banner == "":
 			# Only near the end, when it is a reason to stay and not a chore.
 			var ambushes := "" if level.hidden() == 0 else "%s%d ambush%s" % ["" if level.left() == 0 else "  +  ", level.hidden(), "" if level.hidden() == 1 else "es"]

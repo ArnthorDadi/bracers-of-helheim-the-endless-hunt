@@ -33,6 +33,8 @@ var _offers: Array[MapOffer] = []
 var _chosen: MapOffer
 ## Seconds since he took gold that is not saved yet, or -1. Coins come too fast to save each.
 var _gold_age := -1.0
+## He has fallen and not yet stood up in the hall. What he carries is already lost.
+var _run_over := false
 
 
 func _ready() -> void:
@@ -68,6 +70,11 @@ func _ready() -> void:
 	# Deferred, because the portal that asks for the next map is part of the old one.
 	level.finished.connect(_travel, CONNECT_DEFERRED)
 	player.died.connect(func() -> void:
+		if sparring == null:
+			# At once, so leaving the game on the way down does not save him.
+			_run_over = true
+			player.inventory.end_run(level.depth, false)
+			_save()
 		Sound.play(&"death")
 		Sound.play_music(&"dungeon"))
 	var loaded := {"result": SaveFile.Result.MISSING, "depth": 1}
@@ -176,7 +183,7 @@ func start_map(depth: int, map_seed: int = randi(), offer := MapOffer.new()) -> 
 	_apply_settings()
 	_arrive()
 	Sound.play_music(&"dungeon")
-	hud.show_message("Depth %d" % depth, Color(0.8, 0.9, 1.0))
+	hud.show_message(Run.title(depth), Color(0.8, 0.9, 1.0))
 	_save()
 
 
@@ -251,12 +258,18 @@ func _travel() -> void:
 	# A point below the player puts the words above him.
 	if level.is_home:
 		start_map(level.depth, randi(), _chosen)
-		hud.announce("Depth %d" % level.depth, _chosen.title(), _chosen.color(), player.position + Vector2.DOWN)
+		hud.announce(Run.title(level.depth), _chosen.title(), _chosen.color(), player.position + Vector2.DOWN)
 	else:
 		if _next_depth() > level.depth:
 			player.inventory.deeds.cleared(level.offer)
+			if Run.is_last(level.depth):
+				player.inventory.end_run(level.depth, true)
+				Sound.play(&"streak", 0.0, 0.5)
+				_begin_anew("The hunt is won", Color(1.0, 0.85, 0.45))
+				hud.show_message("Hunts won: %d of %d" % [player.inventory.records["wins"], player.inventory.records["runs"]], Color(1.0, 0.85, 0.45))
+				return
 		go_home(_next_depth())
-		hud.announce("Home", "Depth %d awaits" % level.depth, Color(1.0, 0.8, 0.45), player.position + Vector2.DOWN)
+		hud.announce("Home", "%s awaits" % Run.title(level.depth), Color(1.0, 0.8, 0.45), player.position + Vector2.DOWN)
 
 
 func _give_up() -> void:
@@ -265,7 +278,12 @@ func _give_up() -> void:
 	if sparring != null:
 		sparring.again()
 		return
-	go_home(_next_depth())
+	if _next_depth() > level.depth:
+		# The portal already had him: the map counts.
+		_travel()
+		return
+	player.inventory.end_run(level.depth, false)
+	_begin_anew("The hunt is abandoned", Color(0.8, 0.9, 1.0))
 
 
 func toggle_bracer() -> void:
@@ -299,7 +317,15 @@ func restart() -> void:
 	if sparring != null:
 		sparring.again()
 		return
-	go_home(level.depth)
+	_begin_anew("A new hunt", Color(1.0, 0.8, 0.45))
+
+
+## The hunt is over and counted. He stands in the hall with what a new hunter has.
+func _begin_anew(title: String, color: Color) -> void:
+	_run_over = false
+	player.inventory.new_run()
+	go_home(1)
+	hud.announce(title, "%s awaits" % Run.title(1), color, player.position + Vector2.DOWN)
 
 
 ## From here on nothing is saved: the gear he came with is what the file keeps.
@@ -340,5 +366,7 @@ func _next_depth() -> int:
 ## Runs on every inventory change and every new map, so quitting at any time is safe.
 func _save() -> void:
 	_gold_age = -1.0
-	if sparring == null and save_path != "" and not SaveFile.write(save_path, player.inventory, _next_depth()):
+	# After a fall the file already holds the next hunt, whatever he still carries on screen.
+	var kept := player.inventory.after_run() if _run_over else player.inventory
+	if sparring == null and save_path != "" and not SaveFile.write(save_path, kept, 1 if _run_over else _next_depth()):
 		hud.show_message("Could not save the game!", Color(1.0, 0.5, 0.4))
