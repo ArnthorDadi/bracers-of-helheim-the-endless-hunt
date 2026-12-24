@@ -26,7 +26,7 @@ const REWARDS: Array[String] = [
 	"",
 	"2 new runes",
 	"A bracer socket",
-	"2 rare armor pieces",
+	"2 rare armor in the boss's three",
 	"A hoard of gold",
 	"4 embers, 4 threads",
 	"Half your health back"]
@@ -190,8 +190,8 @@ func reward_loot(rng: RandomNumberGenerator, owned: Array[StringName], depth: in
 				missing.erase(rune)
 				drops.append(Loot.of_rune(rune))
 		Reward.ARMOR:
-			for i: int in REWARD_ARMOR:
-				drops.append(Loot.of_armor(ArmorForge.roll(Gear.Rarity.RARE, depth, rng)))
+			# Not on the ground: gear is only ever taken from a pick, in place of what he wears (reward_armor).
+			pass
 		Reward.GOLD:
 			drops.append(Loot.of_gold(REWARD_GOLD + REWARD_GOLD_GROWTH * (depth - 1)))
 		Reward.ORBS:
@@ -199,6 +199,15 @@ func reward_loot(rng: RandomNumberGenerator, owned: Array[StringName], depth: in
 				drops.append(Loot.of(Loot.Kind.EMBER))
 				drops.append(Loot.of(Loot.Kind.THREAD))
 	return drops
+
+
+## The promised armor of a room of armor: it takes the place of two of the three in the boss's hoard.
+func reward_armor(rng: RandomNumberGenerator, depth: int) -> Array[Loot]:
+	var pieces: Array[Loot] = []
+	if reward == Reward.ARMOR:
+		for i: int in REWARD_ARMOR:
+			pieces.append(Loot.of_armor(ArmorForge.roll(Gear.Rarity.RARE, depth, rng)))
+	return pieces
 
 
 ## What the boss drops on top of his own loot.

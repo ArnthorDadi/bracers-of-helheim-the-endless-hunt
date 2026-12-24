@@ -449,7 +449,12 @@ func boss_prizes(at: Vector2) -> Array[Loot]:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = hash([map_seed_used, Vector2i(at), depth])
 	var find := player.inventory.stat(&"find", 1.0) - 1.0
-	return [Loot.choice(depth, find, dice), Loot.choice(depth, find, dice), Loot.treasure(depth, dice)]
+	var prizes: Array[Loot] = [Loot.choice(depth, find, dice), Loot.choice(depth, find, dice), Loot.treasure(depth, dice)]
+	# A room of armor keeps its word here: its two pieces are two of the three.
+	var promised := offer.reward_armor(dice, depth)
+	for i: int in mini(promised.size(), 2):
+		prizes[i] = promised[i]
+	return prizes
 
 
 func _tick_boss_pick(delta: float) -> void:
