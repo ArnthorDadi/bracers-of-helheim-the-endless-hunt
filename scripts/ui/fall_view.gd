@@ -67,6 +67,16 @@ func show(level: Level, killer: String) -> void:
 	_gifts = gifts_text("Gifts lost", level.player.inventory.blessings.taken)
 
 
+## Which end boss fell, and how many of them have: the reason to take another door next time.
+static func trophy_row(inventory: Inventory) -> Array:
+	var slain := inventory.trophies.filter(func(times: int) -> bool: return times > 0).size()
+	# The name without the byname: the row is short.
+	var fallen: String = Level.END_TITLES[inventory.last_trophy].get_slice(",", 0)
+	var times := inventory.trophies[inventory.last_trophy]
+	var note := "%s's first fall: +%d renown" % [fallen, Inventory.TROPHY_RENOWN] if inventory.trophy_is_new else "%s, %d times now" % [fallen, times]
+	return ["End bosses slain", slain, " of %d   %s" % [inventory.trophies.size(), note], GOLD]
+
+
 ## The hunt is won: at the last stage, or `below` it where Hel fell. `hint` says that there is a below.
 func show_win(inventory: Inventory, below: bool, hint: bool, gifts: Array[int] = []) -> void:
 	_age = 0.0
@@ -74,10 +84,13 @@ func show_win(inventory: Inventory, below: bool, hint: bool, gifts: Array[int] =
 	_color = HEL if below else GOLD
 	_title = "Hel has fallen" if below else "The hunt is won"
 	_killer = "Helheim has no queen" if below else "The last of them lies still"
-	_story = HEL_STORY if below else (STIRS if hint else [] as Array[String])
+	var no_story: Array[String] = []
+	_story = HEL_STORY if below else (STIRS if hint else no_story)
 	_closing = WIN_WORDS
 	_rows = [["Hunts won", inventory.records["wins"], "", GOLD], ["Hunts begun", inventory.records["runs"], "", Color.WHITE]]
 	_add_kept(inventory)
+	if not below and inventory.last_trophy >= 0:
+		_rows.append(trophy_row(inventory))
 	_stages_row = -1
 	_gifts = gifts_text("Gifts carried", gifts)
 

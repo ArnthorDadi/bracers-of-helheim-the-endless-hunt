@@ -22,6 +22,9 @@ var _main: Main
 var _failed := false
 var _field: PackedInt32Array = []
 var _field_goal := Vector2i(-1, -1)
+var _stall_foe: Draugr = null
+var _stall_health := 0.0
+var _stall_since := 0.0
 var _seen := {}
 ## Corpses on the map when its boss was dead.
 var _bodies := 0
@@ -89,6 +92,7 @@ func _run() -> void:
 		await _check_stone_teasers()
 		await _check_who_waits()
 		await _check_rune_gift()
+		await _check_trophy_won()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -237,6 +241,7 @@ func _play_map(still: bool) -> float:
 			_steer()
 		await process_frame
 		time += STEP
+		_watch_stall(time)
 		if fmod(time, 1.0) < STEP and _part.begins_with("climb"):
 			_wear_best()
 		if _main.player.inventory.slots.count(null) < 2:
@@ -258,6 +263,21 @@ func _capture_moments(time: float) -> void:
 		if moments[moment] and not _seen.has(moment):
 			_seen[moment] = true
 			await _screenshot("%s_%s" % [_part, moment])
+
+
+## Says so when he has fought the same enemy for a long while without hurting it: that is how the bot gets stuck.
+func _watch_stall(time: float) -> void:
+	var stalled_foe := _main.level.nearest_enemy(_main.player.ground, 420.0)
+	if stalled_foe == null or stalled_foe != _stall_foe or not is_equal_approx(stalled_foe.health, _stall_health):
+		_stall_foe = stalled_foe
+		_stall_health = stalled_foe.health if stalled_foe != null else 0.0
+		_stall_since = time
+		return
+	if time - _stall_since > 20.0:
+		_stall_since = time
+		print("stall: %s at %s, he at %s, gap %.0f, health %.0f of %.0f, awake %s, state %s, ward %.1f, trait %s, his skill %s" % [stalled_foe.spoken_name(), DungeonMap.to_grid(stalled_foe.ground),
+			DungeonMap.to_grid(_main.player.ground), stalled_foe.ground.distance_to(_main.player.ground), stalled_foe.health, stalled_foe.max_health, _main.level.awake.has(stalled_foe),
+			stalled_foe._state, stalled_foe.ward_left, stalled_foe.elite_trait, _main.player.skills[0].rune.id if not _main.player.skills.is_empty() else &"none"])
 
 
 ## Fights what it sees, then loots, then opens chests, then heads for the boss.
@@ -791,6 +811,28 @@ func _check_bolt() -> void:
 	var unhurt: Array = wounds.call()
 	thunderer._strike_bolt(SkillUse.of(thunderer.skills[0]))
 	_expect("aimed at nothing, it strikes nobody", wounds.call() == unhurt)
+	await _close()
+
+
+## Winning the last map takes its boss as a trophy, pays for the first, and the win screen says so.
+func _check_trophy_won() -> void:
+	await _open()
+	var trophy_door := MapOffer.new()
+	trophy_door.ender = 2
+	_main.start_map(Run.LENGTH, 11, trophy_door)
+	var trophy_bag: Inventory = _main.player.inventory
+	trophy_bag.trophies.fill(0)
+	trophy_bag.renown = 0
+	_main.level.portal = Portal.create(_main.level, _main.player.ground)
+	_main.level.add_effect(_main.level.portal)
+	_main.level.portal._taking = 0.1
+	_main._travel()
+	await process_frame
+	var trophy_last: Array = _main.hud._fall._rows.back()
+	_expect("the win took the boss behind the door as a trophy and paid for it: %s" % [trophy_last.slice(0, 3)],
+		_main.player.inventory.trophies == ([0, 0, 1] as Array[int]) and _main.player.inventory.renown >= Inventory.TROPHY_RENOWN and trophy_last[0] == "End bosses slain" and trophy_last[1] == 1
+		and String(trophy_last[2]).contains("Garm's first fall"))
+	_main.hud.close_ending()
 	await _close()
 
 
