@@ -136,7 +136,7 @@ static func worth(loot: Loot) -> int:
 			return 0
 		Loot.Kind.BLOOD:
 			return 1
-		Loot.Kind.THREAD, Loot.Kind.EMBER:
+		Loot.Kind.THREAD, Loot.Kind.EMBER, Loot.Kind.AWL:
 			return 2
 		Loot.Kind.RUNE:
 			return 5
@@ -455,5 +455,5 @@ func _draw_prize(canvas: CanvasItem, prize: Loot, rect: Rect2, moved := Vector2.
 			ItemArt.draw_bracer(canvas, rect, prize.bracer)
 		Loot.Kind.ARMOR:
 			ItemArt.draw_armor(canvas, rect, prize.armor)
-		Loot.Kind.THREAD, Loot.Kind.EMBER:
-			ItemArt.draw_orb(canvas, rect, Orb.create(Orb.Kind.THREAD if prize.kind == Loot.Kind.THREAD else Orb.Kind.EMBER))
+		Loot.Kind.THREAD, Loot.Kind.EMBER, Loot.Kind.AWL:
+			ItemArt.draw_orb(canvas, rect, Orb.create(Loot.ORBS[prize.kind]))

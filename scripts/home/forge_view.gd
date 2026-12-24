@@ -26,7 +26,7 @@ func _draw() -> void:
 		var orb := inventory.find_orb(kind)
 		var place := Rect2(80 + i * 190, 150, 44, 44)
 		ItemArt.draw_picture(self, place, RuneArt.picture(Orb.PICTURES[kind], Orb.COLORS[kind]), 0.9)
-		TitleCard.draw_text(self, "%d %s" % [0 if orb == null else orb.count, ["threads", "embers"][kind]], place.position + Vector2(54, 30), 20, Orb.COLORS[kind], 4)
+		TitleCard.draw_text(self, "%d %s" % [0 if orb == null else orb.count, Orb.PLURALS[kind]], place.position + Vector2(54, 30), 20, Orb.COLORS[kind], 4)
 	TitleCard.draw_text(self, "%d gold" % inventory.gold, Vector2(80 + Orb.Kind.size() * 190 + 54, 180), 20, GOLD, 4)
 
 
@@ -48,7 +48,7 @@ func _refresh() -> void:
 		_add_choice("Add a socket to your bracer:  %d embers" % cost, embers != null and embers.count >= cost, _add_socket)
 		_menu.add_heading("The new socket is linked to the one above it.", 16)
 	for kind: int in Orb.Kind.size():
-		_add_choice("Buy %s:  %d gold" % [["a thread", "an ember"][kind], Inventory.ORB_PRICES[kind]], inventory.gold >= Inventory.ORB_PRICES[kind], _buy.bind(kind))
+		_add_choice("Buy %s:  %d gold" % [["a thread", "an ember", "an awl"][kind], Inventory.ORB_PRICES[kind]], inventory.gold >= Inventory.ORB_PRICES[kind], _buy.bind(kind))
 	var done := _menu.add_item("Done", close)
 	if focused >= 0 and focused < _menu.get_child_count() and _menu.get_child(focused) is Button and not (_menu.get_child(focused) as Button).disabled:
 		(_menu.get_child(focused) as Button).grab_focus()

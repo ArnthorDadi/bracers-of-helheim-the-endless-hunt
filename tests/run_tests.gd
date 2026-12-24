@@ -321,6 +321,37 @@ func _test_inventory() -> void:
 	_check("a thread is not wasted on two sockets", Orb.create(Orb.Kind.THREAD).problem(tight) != "", true)
 	var mods := target.mods.duplicate()
 	_check("an ember rerolls bonuses", bag.use_orb(Orb.Kind.EMBER, target, 5) and target.mods != mods and bag.find_orb(Orb.Kind.EMBER).count == 2, true)
+	var awl_bag := Inventory.new()
+	awl_bag.rng.seed = 5
+	awl_bag.add_orbs(Orb.Kind.AWL, 30)
+	var awl_target := _bracer(ALL, [&"mjolnir", &"splinter", &"leap", &"reach", &"ember"])
+	awl_target.rarity = Gear.Rarity.RARE
+	# The test's link lists are constants, which cannot be changed in place.
+	awl_target.links = ALL.duplicate()
+	var awl_counts := {}
+	var awl_ok := true
+	var awl_before := awl_target.socket_count
+	for turn: int in 30:
+		var awl_used := awl_bag.use_orb(Orb.Kind.AWL, awl_target, 3)
+		awl_ok = awl_ok and awl_used and awl_target.socket_count != awl_before and awl_target.socket_count >= 2 and awl_target.socket_count <= Bracer.MAX_SOCKETS \
+			and not awl_target.links.is_empty() and awl_target.links.all(func(link: Vector2i) -> bool: return link.y < awl_target.socket_count) \
+			and range(awl_target.socket_count, Bracer.MAX_SOCKETS).all(func(socket: int) -> bool: return awl_target.sockets[socket] == null)
+		awl_before = awl_target.socket_count
+		awl_counts[awl_before] = true
+	var awl_runes: int = awl_target.sockets.filter(func(rune: Rune) -> bool: return rune != null).size() + awl_bag.slots.filter(func(item: RefCounted) -> bool: return item is Rune).size()
+	_check("an awl gives a bracer another number of sockets each time, two to five, links that fit, and no rune is lost: it goes to the bag",
+		[awl_ok, awl_counts.size(), awl_runes, awl_bag.find_orb(Orb.Kind.AWL) == null], [true, 4, 5, true])
+	var awl_mythic := _bracer(ALL, [])
+	awl_mythic.rarity = Gear.Rarity.MYTHIC
+	_check("an awl is refused by mythic bracers and by armor, and is loot a chest can offer", [Orb.create(Orb.Kind.AWL).problem(awl_mythic) != "", Orb.create(Orb.Kind.AWL).problem(ArmorForge.make(Armor.Slot.BOOTS, Armor.Grade.C)) != "",
+		Loot.of(Loot.Kind.AWL).title(), Loot.of(Loot.Kind.AWL).says(), Orb.Kind.size() == Orb.TITLES.size() and Orb.Kind.size() == Orb.PICTURES.size() and Orb.Kind.size() == Inventory.ORB_PRICES.size() and RuneArt.PICTURES.has(&"awl")],
+		[true, true, "Sindri's Awl", "New sockets for a bracer", true])
+	var awl_dice := RandomNumberGenerator.new()
+	awl_dice.seed = 11
+	var awl_seen := 0
+	for turn: int in 400:
+		awl_seen += int(Loot.choice(3, 0.0, awl_dice).kind == Loot.Kind.AWL)
+	_check("about one chest prize in twelve is an awl: %d of 400" % awl_seen, awl_seen > 15 and awl_seen < 55, true)
 	small.mods = [StatMod.make(&"max_health", StatMod.Kind.FLAT, -40.0)]
 	_check("mythic drawback lowers health", bag.stat(&"max_health", 100.0), 60.0)
 	var mythic_dice := RandomNumberGenerator.new()

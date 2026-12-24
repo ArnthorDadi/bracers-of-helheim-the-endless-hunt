@@ -2,7 +2,10 @@ class_name Loot
 extends RefCounted
 ## One thing that can lie on the ground, and the tables that decide what drops.
 
-enum Kind { BLOOD, THREAD, EMBER, RUNE, BRACER, ARMOR, GOLD }
+## AWL is last so the numbers of the older kinds stay what they were.
+enum Kind { BLOOD, THREAD, EMBER, RUNE, BRACER, ARMOR, GOLD, AWL }
+## The orb each kind of loot is, for those that are orbs.
+const ORBS := {Kind.THREAD: Orb.Kind.THREAD, Kind.EMBER: Orb.Kind.EMBER, Kind.AWL: Orb.Kind.AWL}
 enum Source { DRAUGR, ELITE, CHEST, BOSS }
 
 const HEAL := 20.0
@@ -126,10 +129,12 @@ static func prize(depth: int, find: float, rng: RandomNumberGenerator) -> Loot:
 ## One of the three a chest offers: an orb, a rune or gear. No gold: the chest spills that beside them.
 static func choice(depth: int, find: float, rng: RandomNumberGenerator) -> Loot:
 	var at := rng.randf()
-	if at < 0.14:
+	if at < 0.12:
 		return of(Kind.THREAD)
-	if at < 0.3:
+	if at < 0.26:
 		return of(Kind.EMBER)
+	if at < 0.34:
+		return of(Kind.AWL)
 	if at < 0.55:
 		var runes := RuneLibrary.pool()
 		return of_rune(runes[rng.randi() % runes.size()])
@@ -152,10 +157,8 @@ func title() -> String:
 			return "Blood"
 		Kind.GOLD:
 			return "%d gold" % amount
-		Kind.THREAD:
-			return Orb.TITLES[Orb.Kind.THREAD]
-		Kind.EMBER:
-			return Orb.TITLES[Orb.Kind.EMBER]
+		Kind.THREAD, Kind.EMBER, Kind.AWL:
+			return Orb.TITLES[ORBS[kind]]
 		Kind.RUNE:
 			return rune.title
 	return gear().title
@@ -166,10 +169,8 @@ func says() -> String:
 	match kind:
 		Kind.GOLD, Kind.BLOOD:
 			return ""
-		Kind.THREAD:
-			return Orb.SHORTS[Orb.Kind.THREAD] + " for a bracer"
-		Kind.EMBER:
-			return Orb.SHORTS[Orb.Kind.EMBER] + " for a bracer"
+		Kind.THREAD, Kind.EMBER, Kind.AWL:
+			return Orb.SHORTS[ORBS[kind]] + " for a bracer"
 		Kind.RUNE:
 			return "%s rune: %s" % ["Skill" if rune.is_skill() else "Support", rune.short]
 	var words: PackedStringArray = []
@@ -186,10 +187,8 @@ func color() -> Color:
 			return Color(0.95, 0.25, 0.3)
 		Kind.GOLD:
 			return GOLD_COLOR
-		Kind.THREAD:
-			return Orb.COLORS[Orb.Kind.THREAD]
-		Kind.EMBER:
-			return Orb.COLORS[Orb.Kind.EMBER]
+		Kind.THREAD, Kind.EMBER, Kind.AWL:
+			return Orb.COLORS[ORBS[kind]]
 		Kind.RUNE:
 			return Color(0.4, 0.95, 0.85)
 	return gear().color()

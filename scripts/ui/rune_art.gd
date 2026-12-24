@@ -81,6 +81,10 @@ const PICTURES := {
 	&"thread": [
 		"............", "..ssssssss..", "..ssssssss..", "...owoooo...", "...oowooo...", "...dddddd...",
 		"...owoooo.o.", "...oowooo..o", "...dddddd..o", "..sssssssso.", "..ssssssss..", "............"],
+	# An awl: a round handle and a spike, point down.
+	&"awl": [
+		"............", "....dddd....", "...dooood...", "...dowood...", "...dooood...", "....dddd....",
+		".....ww.....", ".....ww.....", ".....wo.....", ".....wo.....", ".....w......", "............"],
 	# A glowing coal.
 	&"coal": [
 		"............", "............", "....dddd....", "..ddooddd...", ".ddowwodddd.", ".dowwwoodod.",

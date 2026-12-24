@@ -105,8 +105,8 @@ func _draw() -> void:
 			ItemArt.draw_bracer(self, Rect2(lift - Vector2(18, 22), Vector2(36, 36)), loot.bracer)
 		Loot.Kind.ARMOR:
 			ItemArt.draw_armor(self, Rect2(lift - Vector2(16, 18), Vector2(30, 30)), loot.armor)
-		Loot.Kind.THREAD, Loot.Kind.EMBER:
-			ItemArt.draw_orb(self, Rect2(lift - Vector2(12, 14), Vector2(24, 24)), Orb.create(Orb.Kind.THREAD if loot.kind == Loot.Kind.THREAD else Orb.Kind.EMBER))
+		Loot.Kind.THREAD, Loot.Kind.EMBER, Loot.Kind.AWL:
+			ItemArt.draw_orb(self, Rect2(lift - Vector2(12, 14), Vector2(24, 24)), Orb.create(Loot.ORBS[loot.kind]))
 		_:
 			draw_circle(lift, 7.0, color.darkened(0.4))
 			draw_circle(lift, 5.0, color)
