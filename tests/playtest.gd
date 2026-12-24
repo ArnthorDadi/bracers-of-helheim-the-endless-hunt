@@ -186,6 +186,16 @@ func _climb(map_seed: int) -> void:
 	seed(map_seed)
 	await _open()
 	_main.player.inventory.rng.seed = map_seed
+	# One of the hunts is sworn, so every round shows how hard the oaths make it.
+	# CLIMB_OATHS=0,2 swears those instead, to try one alone.
+	var asked_oaths := OS.get_environment("CLIMB_OATHS")
+	if asked_oaths != "":
+		for asked_oath: String in asked_oaths.split(","):
+			_main.player.inventory.swear(int(asked_oath))
+	elif map_seed == 23:
+		for sworn_oath: int in Oaths.ALL.size():
+			_main.player.inventory.swear(sworn_oath)
+	print("oaths: %s" % Oaths.names(_main.player.inventory.oaths))
 	_main.start_map(1, map_seed)
 	var way_on: MapTableView = _main._views[Station.Kind.MAPS]
 	for stage: int in range(1, Run.LENGTH + 1):
@@ -211,7 +221,7 @@ func _climb(map_seed: int) -> void:
 			MapOffer.REWARDS[_main.level.offer.reward], _power(), bag.owned_runes().size(), bag.bracer.socket_count, bag.gold])
 		print("wounds %d: %d hits took %.0f%% of his health, lowest %.0f%%, hardest %.0f%% from %s, last from %s, boss %s" % [stage, wounds[0], wounds[1] * 100.0,
 			wounds[3] * 100.0, wounds[2] * 100.0, wounds[4], hunted.last_hit_by, _main.level.boss.spoken_name() if _main.level.boss != null else "down"])
-		if won or not cleared:
+		if won or not cleared or stage >= maxi(1, int(OS.get_environment("CLIMB_STAGES")) if OS.get_environment("CLIMB_STAGES") != "" else Run.LENGTH):
 			break
 		# Through the first door, whatever it holds.
 		way_on._cards[0].pressed.emit()
@@ -275,7 +285,7 @@ func _watch_stall(time: float) -> void:
 		return
 	if time - _stall_since > 20.0:
 		_stall_since = time
-		print("stall: %s at %s, he at %s, gap %.0f, health %.0f of %.0f, awake %s, state %s, ward %.1f, trait %s, his skill %s" % [stalled_foe.spoken_name(), DungeonMap.to_grid(stalled_foe.ground),
+		print("stall: map %d, %s at %s, he at %s, gap %.0f, health %.0f of %.0f, awake %s, state %s, ward %.1f, trait %s, his skill %s" % [_main.level.map_seed_used, stalled_foe.spoken_name(), DungeonMap.to_grid(stalled_foe.ground),
 			DungeonMap.to_grid(_main.player.ground), stalled_foe.ground.distance_to(_main.player.ground), stalled_foe.health, stalled_foe.max_health, _main.level.awake.has(stalled_foe),
 			stalled_foe._state, stalled_foe.ward_left, stalled_foe.elite_trait, _main.player.skills[0].rune.id if not _main.player.skills.is_empty() else &"none"])
 

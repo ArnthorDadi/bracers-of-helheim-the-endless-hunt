@@ -24,6 +24,9 @@ func set_offers(offers: Array[MapOffer], depth: int, on_the_way := false) -> voi
 	_footer = "Choose where the hunt goes next" if on_the_way else "Esc: back"
 	var swears := not on_the_way and depth == 1
 	_line = "%s. %s" % [Run.title(depth), "The last of this hunt." if Run.is_last(depth) else ("Swear an oath: a harder hunt, more renown." if swears else "Harder maps pay better.")]
+	# On the way the oaths stand: a reminder of what he swore.
+	if on_the_way and not inventory.oaths.is_empty():
+		_line = "%s. Sworn: %s." % [Run.title(depth), Oaths.names(inventory.oaths)]
 	for card: Button in _cards:
 		card.queue_free()
 	_cards.clear()

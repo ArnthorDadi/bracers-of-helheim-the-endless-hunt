@@ -104,6 +104,8 @@ var biome := Biome.hall()
 ## Only at home.
 var stations: Array[Station] = []
 var map: DungeonMap
+## The seed the map was built from, so a playtest can name a map to look at again.
+var map_seed_used := 0
 ## Everything alive, including sleepers.
 var enemies: Array[Draugr] = []
 var awake: Array[Draugr] = []
@@ -231,6 +233,7 @@ func _clear(p_depth: int, map_seed: int) -> void:
 	_end_streak()
 	player.camera.stop_look()
 	rng.seed = map_seed
+	map_seed_used = map_seed
 	map = DungeonMap.new(map_seed)
 	for child: Node in actors.get_children():
 		if child != player:

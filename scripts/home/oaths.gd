@@ -29,6 +29,15 @@ static func line(oath: int, sworn: bool) -> String:
 	return "%s: %s  +%d renown" % ["Sworn" if sworn else name_of(oath).get_slice(" ", 2), MapOffer.DANGERS[danger_of(oath)], renown_of(oath)]
 
 
+## "Iron, Haste": the sworn ones by the last word of their names, in the order of ALL.
+static func names(sworn: Array[int]) -> String:
+	var said: Array[String] = []
+	for oath: int in ALL.size():
+		if sworn.has(oath):
+			said.append(name_of(oath).get_slice(" ", 2))
+	return ", ".join(said)
+
+
 ## The dangers these oaths lay on a map.
 static func dangers(sworn: Array[int]) -> Array[MapOffer.Danger]:
 	var laid: Array[MapOffer.Danger] = []
