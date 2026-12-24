@@ -1,37 +1,107 @@
 class_name ControlsMenu
 extends MenuList
-## What every key does. Reached from the settings, so the game screen need not say it.
+## What every key does, and the place to change it. Reached from the settings, so the game screen need not say it.
+## Choose a row, then press the key or mouse button it should have. A key another row had changes places with it.
 
 signal closed
 
-## What is done, and with what.
-const KEYS: Array[Array] = [
-	["Move", "W A S D"],
-	["Aim", "Mouse"],
-	["Use a rune", "The key shown on its slot"],
-	["Dodge", "Space"],
-	["Use what you stand at", "F"],
-	["Gear and bag", "I"],
-	["Stats", "C"],
-	["Map", "Tab"],
-	["Menu, or back", "Esc"]]
+const ASK := "Press a key or mouse button.  Esc: keep %s"
+const HINT := "Choose a row to change its key."
+## Rows that are told, not chosen: [what is done, with what].
+const FIXED: Array[Array] = [["Aim", "Mouse"], ["Menu, or back", "Esc"]]
+
+## The action whose row waits for a key, or &"".
+var _waiting := &""
+var _rows: Dictionary[StringName, Button] = {}
+var _note: Label
 
 
 func _ready() -> void:
-	row_height = 38.0
-	add_theme_constant_override("separation", 5)
+	row_height = 26.0
+	font_size = 18
+	add_theme_constant_override("separation", 0)
 	add_heading("Controls")
-	for key: Array in KEYS:
-		var line := add_note("%s" % key[0], Color(0.9, 0.92, 0.95))
-		line.add_theme_font_size_override("font_size", 19)
-		line.custom_minimum_size = Vector2(430, 26)
-		var with := Label.new()
-		with.text = key[1]
-		with.add_theme_font_size_override("font_size", 19)
-		with.add_theme_color_override("font_color", MenuList.LIT)
-		with.add_theme_constant_override("outline_size", 5)
-		with.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.05, 0.9))
-		with.position = Vector2(250, 0)
-		line.add_child(with)
-	add_note("").custom_minimum_size.y = 6
+	# Plain letters for these rows also on the title: a key can be any sign, and the cut letters have only some.
+	var cut := carved
+	carved = false
+	for row: Array in Keys.ACTIONS:
+		var action: StringName = row[0]
+		_rows[action] = add_item("", wait_for.bind(action))
+	for told: Array in FIXED:
+		var line := add_note("%s:  %s" % [told[0], told[1]])
+		line.add_theme_font_size_override("font_size", 18)
+		line.custom_minimum_size.y = row_height
+	_note = add_note(HINT, MenuList.LIT)
+	_note.add_theme_font_size_override("font_size", 16)
+	_note.custom_minimum_size = Vector2(430, 30)
+	_note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	carved = cut
+	row_height = 38.0
+	font_size = 26
+	add_item("Reset to defaults", _reset)
 	add_item("Back", closed.emit)
+	_show()
+
+
+## The row of this action now takes the next key or mouse button.
+func wait_for(action: StringName) -> void:
+	_waiting = action
+	_say(ASK % Keys.name_of(action))
+	_show()
+
+
+func is_waiting() -> bool:
+	return _waiting != &""
+
+
+## Before anything else sees it: the next press is the new key, Esc keeps the old one.
+func _input(event: InputEvent) -> void:
+	if _waiting == &"" or not is_visible_in_tree():
+		return
+	if event.is_action_pressed(&"ui_cancel"):
+		_say("%s keeps %s." % [_words(_waiting), Keys.name_of(_waiting)])
+		_waiting = &""
+		_show()
+		get_viewport().set_input_as_handled()
+		return
+	if not (event is InputEventKey or event is InputEventMouseButton):
+		return
+	# Nothing else may act on a press or release while a row waits: not the row under the mouse, not the game.
+	get_viewport().set_input_as_handled()
+	if not Keys.usable(event):
+		return
+	var action := _waiting
+	_waiting = &""
+	var other := Keys.bind(action, event)
+	var said := "%s is now %s." % [_words(action), Keys.name_of(action)]
+	if other != &"":
+		said += "  %s took %s." % [_words(other), Keys.name_of(other)]
+	_say(said)
+	Sound.play(&"socket")
+	Settings.save()
+	_show()
+
+
+func _reset() -> void:
+	_waiting = &""
+	Keys.reset()
+	Settings.save()
+	_say("Every key is as the game came.")
+	_show()
+
+
+func _words(action: StringName) -> String:
+	for row: Array in Keys.ACTIONS:
+		if row[0] == action:
+			return row[1]
+	return String(action)
+
+
+func _say(text: String) -> void:
+	_note.text = text
+
+
+func _show() -> void:
+	for row: Array in Keys.ACTIONS:
+		var action: StringName = row[0]
+		_rows[action].text = "%s:  %s" % [row[1], "..." if action == _waiting else Keys.name_of(action)]

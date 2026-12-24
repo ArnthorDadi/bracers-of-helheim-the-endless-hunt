@@ -120,6 +120,7 @@ func _run() -> void:
 		await _check_settings_rows()
 		await _check_pointer()
 		await _check_break_down_click()
+		await _check_rebind()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -4702,3 +4703,45 @@ func _check_break_down_click() -> void:
 	_expect("and found when the click carries it", ItemTile.shift_down(bare))
 	_main.toggle_bracer()
 	await _close()
+
+
+## The Controls screen gives an action a new key, and the settings file keeps it.
+func _check_rebind() -> void:
+	var kept := Settings.path
+	Settings.path = "user://playtest_keys_%d.cfg" % OS.get_process_id()
+	DirAccess.remove_absolute(Settings.path)
+	var menu := ControlsMenu.new()
+	root.add_child(menu)
+	for frame: int in 5:
+		await process_frame
+	var rows: Array[Node] = menu.find_children("*", "Button", true, false)
+	var dodge: Button = rows.filter(func(row: Button) -> bool: return row.text.begins_with("Dodge"))[0]
+	_expect("every action has a row with its key, and the screen offers a way back to the shipped keys: %d %s" % [rows.size(), dodge.text],
+		rows.size() == Keys.ACTIONS.size() + 2 and dodge.text == "Dodge:  Space" and rows.any(func(row: Button) -> bool: return row.text == "Reset to defaults"))
+	dodge.pressed.emit()
+	_expect("a chosen row waits and says how to leave it: %s" % menu._note.text, menu.is_waiting() and dodge.text == "Dodge:  ..." and menu._note.text.contains("Esc"))
+	var esc := InputEventAction.new()
+	esc.action = &"ui_cancel"
+	esc.pressed = true
+	menu._input(esc)
+	_expect("Esc keeps the old key", not menu.is_waiting() and dodge.text == "Dodge:  Space" and Keys.is_default())
+	dodge.pressed.emit()
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_Q
+	key.pressed = true
+	menu._input(key)
+	_expect("the next key is the new one, and the row that had it takes the old: %s" % menu._note.text,
+		not menu.is_waiting() and dodge.text == "Dodge:  Q" and Keys.name_of(&"skill_3") == "Space" and menu._note.text.contains("Third rune took Space"))
+	_expect("the labels in the game follow", BuildText.key(2) == "Space" and InputMap.event_is_action(key, &"dodge") and not InputMap.event_is_action(key, &"skill_3"))
+	Keys.reset()
+	Settings._loaded = false
+	Settings.load_once()
+	_expect("the settings file kept it", Keys.name_of(&"dodge") == "Q" and Keys.chosen().size() == 2)
+	rows.filter(func(row: Button) -> bool: return row.text == "Reset to defaults")[0].pressed.emit()
+	Settings._loaded = false
+	Settings.load_once()
+	_expect("reset brings the shipped keys back, in the file too", Keys.is_default() and dodge.text == "Dodge:  Space")
+	menu.queue_free()
+	DirAccess.remove_absolute(Settings.path)
+	Settings.path = kept
+	await process_frame

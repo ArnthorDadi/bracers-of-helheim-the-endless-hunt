@@ -9,7 +9,8 @@ signal stepped(way: int)
 enum Tab { NONE = -1, GEAR, STATS }
 
 const TITLES: Array[String] = ["Gear", "Stats"]
-const KEYS: Array[String] = ["I", "C"]
+## The actions that open each tab, for the key drawn on it.
+const KEYS: Array[StringName] = [&"bracer", &"stats"]
 const HEIGHT := 46.0
 const WIDTH := 150.0
 const GOLD := StationView.GOLD
@@ -80,7 +81,7 @@ func _draw() -> void:
 		var width := TitleCard.width_of(TITLES[tab], 20) + 34.0
 		var at := place.position + Vector2((WIDTH - width) / 2.0, 30)
 		TitleCard.draw_text(self, TITLES[tab], at, 20, color, 0)
-		_draw_key(KEYS[tab], at + Vector2(width - 12.0, -7), color)
+		_draw_key(Keys.name_of(KEYS[tab], true), at + Vector2(width - 12.0, -7), color)
 	for i: int in 2:
 		var arrow := _buttons[i - 2]
 		_draw_key("QE"[i], arrow.position + arrow.size / 2.0, Color.WHITE if arrow.is_hovered() else QUIET)
@@ -88,7 +89,9 @@ func _draw() -> void:
 
 ## A key cap around `middle`.
 func _draw_key(key: String, middle: Vector2, color: Color) -> void:
-	var cap := Rect2(middle - Vector2(12, 12), Vector2(24, 24))
+	# A long word, as for a key he chose himself, widens the cap.
+	var wide := maxf(24.0, TitleCard.width_of(key, 14) + 10.0)
+	var cap := Rect2(middle - Vector2(wide / 2.0, 12), Vector2(wide, 24))
 	draw_rect(cap, Color(0.02, 0.03, 0.05))
 	draw_rect(cap, Color(color, 0.7), false, 1.5)
 	TitleCard.draw_text(self, key, middle + Vector2(-TitleCard.width_of(key, 14) / 2.0, 5), 14, color, 0)

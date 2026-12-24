@@ -39,6 +39,11 @@ static func load_once() -> void:
 	pickup = clampi(int(file.get_value("game", "pickup", pickup)), Gear.Rarity.NORMAL, Gear.Rarity.RARE) as Gear.Rarity
 	break_junk = bool(file.get_value("game", "break_junk", break_junk))
 	auto_fire = bool(file.get_value("game", "auto_fire", auto_fire))
+	var own_keys := {}
+	if file.has_section("keys"):
+		for action: String in file.get_section_keys("keys"):
+			own_keys[action] = String(file.get_value("keys", action, ""))
+	Keys.apply(own_keys)
 	screen_effects = clampf(float(file.get_value("game", "screen_shake", screen_effects)), 0.0, 1.0)
 
 
@@ -56,6 +61,9 @@ static func save() -> void:
 	file.set_value("game", "pickup", pickup)
 	file.set_value("game", "break_junk", break_junk)
 	file.set_value("game", "auto_fire", auto_fire)
+	var own_keys := Keys.chosen()
+	for action: String in own_keys:
+		file.set_value("keys", action, own_keys[action])
 	file.save(path)
 
 

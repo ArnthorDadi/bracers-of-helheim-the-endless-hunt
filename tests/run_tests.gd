@@ -1368,6 +1368,34 @@ func _test_stash() -> void:
 		[Lore.FOLK.size(), Lore.LINES.size(), Biome.Kind.size(), Lore.a("Eldthrall"), Lore.a("Hrimthrall Archer"), Lore.a(Lore.WOLF),
 			Lore.LINES.values().all(func(line: Array) -> bool: return line.size() == 2 and not (line[1] as String).contains("Hrodvar"))],
 		[3, 3, 3, "an Eldthrall", "a Hrimthrall Archer", "a Fenris Whelp", true])
+	var q_key := InputEventKey.new()
+	q_key.physical_keycode = KEY_Q
+	q_key.pressed = true
+	var esc_key := InputEventKey.new()
+	esc_key.physical_keycode = KEY_ESCAPE
+	esc_key.pressed = true
+	var rebind_wheel := InputEventMouseButton.new()
+	rebind_wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	rebind_wheel.pressed = true
+	var rebind_side := InputEventMouseButton.new()
+	rebind_side.button_index = MOUSE_BUTTON_XBUTTON1
+	rebind_side.pressed = true
+	var shipped_dodge := Keys.code_of(&"dodge")
+	var rebind_took := Keys.bind(&"dodge", q_key)
+	var rebind_after_swap := [Keys.code_of(&"dodge"), Keys.code_of(&"skill_3"), Keys.chosen().size(), Keys.is_default()]
+	var rebind_again := Keys.bind(&"dodge", q_key)
+	Keys.bind(&"map", rebind_side)
+	var rebind_kept := Keys.chosen()
+	Keys.reset()
+	var rebind_back := [Keys.code_of(&"dodge") == shipped_dodge, Keys.is_default()]
+	rebind_kept["no_such_action"] = "k:65"
+	rebind_kept["stats"] = "nonsense"
+	Keys.apply(rebind_kept)
+	var rebind_laid := [Keys.code_of(&"dodge"), Keys.code_of(&"map"), Keys.name_of(&"map"), Keys.name_of(&"map", true), Keys.name_of(&"skill_1", true), Keys.code_of(&"stats") != ""]
+	Keys.reset()
+	_check("a key of his own: a clash changes places, nothing is left without a key, reset brings the shipped keys rebind_back, the file's choices are rebind_laid over them, Esc and the rebind_wheel are refused",
+		[rebind_took, rebind_after_swap, rebind_again, rebind_back, rebind_laid, Keys.usable(q_key), Keys.usable(esc_key), Keys.usable(rebind_wheel), Keys.usable(rebind_side), Keys.is_default()],
+		[&"skill_3", ["k:%d" % KEY_Q, shipped_dodge, 2, false], &"", [true, true], ["k:%d" % KEY_Q, "m:%d" % MOUSE_BUTTON_XBUTTON1, "Mouse button 8", "M8", "LMB", true], true, false, false, true, true])
 	var arrow := Pointer.image(Pointer.Kind.ARROW)
 	var ring := Pointer.image(Pointer.Kind.AIM)
 	var arrow_gold := 0

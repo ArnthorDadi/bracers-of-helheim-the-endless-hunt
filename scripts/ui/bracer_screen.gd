@@ -284,7 +284,7 @@ func _wear(slot: int) -> void:
 
 func _salvage(tile: ItemTile) -> void:
 	if (tile.item as Gear).locked:
-		_say("It is locked. Press F on it to unlock.", ItemTile.WORSE)
+		_say("It is locked. Press %s on it to unlock." % Keys.name_of(&"use"), ItemTile.WORSE)
 		return
 	var color := (tile.item as Gear).color()
 	var done := player.inventory.salvage(tile.index)
@@ -468,7 +468,7 @@ func _draw_captions() -> void:
 		if rune.is_skill():
 			var spec := bracer.spec_at(tile.index)
 			first = "%d damage" % roundi(spec.hit_damage()) + ("  x%d" % spec.projectiles if spec.projectiles > 1 else "")
-			second = BuildText.KEYS[bracer.skill_number(tile.index)]
+			second = BuildText.key(bracer.skill_number(tile.index))
 		elif tile.idle:
 			second = {"Not linked": "Not linked to a skill", "No skill": "No skill to help", "Wrong skill": "Doesn't fit the linked skill"}[BuildText.problem(tile.index, bracer)]
 			color = ItemTile.WORSE

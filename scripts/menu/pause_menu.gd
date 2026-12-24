@@ -71,6 +71,7 @@ func _swap(page: MenuList) -> void:
 	if _page != null:
 		_page.queue_free()
 	_page = page
-	page.position = Vector2(size.x / 2.0 - 190.0, 170.0)
 	add_child(page)
+	# Tall pages move up, so the last row stays on screen.
+	page.position = Vector2(size.x / 2.0 - 190.0, minf(170.0, size.y - page.get_combined_minimum_size().y - 24.0))
 	page.focus_first()
