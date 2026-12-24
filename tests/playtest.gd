@@ -102,6 +102,7 @@ func _run() -> void:
 		await _check_quiet_road()
 		await _check_smith()
 		await _check_road_sounds()
+		await _check_shrine()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -134,6 +135,7 @@ func _open(save_path: String = "") -> void:
 	_main.player.use_mouse = false
 	# The smith comes by chance and changes what he wears: only his own check lets him.
 	_main.smith_odds = 0.0
+	_main.shrine_odds = 0.0
 	# The Norns too: one offering in eight would change its title and what a gift gives.
 	_main.luck_odds = 0.0
 
@@ -907,15 +909,63 @@ func _check_quiet_road() -> void:
 		_main._choose_next(3 + road_door)
 		_main._views[Station.Kind.MAPS]._cards[road_door].pressed.emit()
 		await process_frame
+		# Measured before the gifts: Freyja's Grace heals too, and made this fail one run in a few.
+		road_got.append(_main.player.health / road_full - 0.5)
 		while _main.blessing_view.visible:
 			_main.blessing_view._cards[0].pressed.emit()
 			await process_frame
 			await process_frame
-		# A gift may raise his health, so measure against what he can hold now.
-		road_got.append(_main.player.health / _main.player.max_health() - 0.5 * road_full / _main.player.max_health())
 	_main.luck_odds = Blessings.LUCK_ODDS
 	_expect("a quiet road closes his wounds by 15%% and a road with a danger by nothing: %.2f and %.2f" % [road_got[0], road_got[1]],
 		absf(road_got[0] - 0.15) < 0.03 and absf(road_got[1]) < 0.03)
+	await _close()
+
+
+## Rarely a shrine of Hel stands on a road on the way: it drinks a fifth of his health and the boss there yields more souls.
+func _check_shrine() -> void:
+	await _open()
+	_main.start_map(2, 7)
+	await process_frame
+	_main.smith_odds = 1.0
+	_main.shrine_odds = 1.0
+	_main._choose_next(Run.LENGTH)
+	var altar_last := 0
+	for altar_offer: MapOffer in _main._offers:
+		altar_last += int(altar_offer.shrine)
+	_main._choose_next(3)
+	await process_frame
+	var altar_door := 0
+	var altar_count := 0
+	var altar_shared := 0
+	for altar_at: int in _main._offers.size():
+		var altar_offer: MapOffer = _main._offers[altar_at]
+		altar_shared += int(altar_offer.shrine and altar_offer.smith)
+		if altar_offer.shrine:
+			altar_door = altar_at
+			altar_count += 1
+	var altar_tags := 0
+	for altar_card: Button in _main._views[Station.Kind.MAPS]._cards:
+		altar_tags += int(altar_card.find_child("ShrineTag", true, false) != null)
+	_expect("a shrine stands on one road of three, never the smith's, never before an end boss, named on its card: %d %d %d %d" % [altar_count, altar_shared, altar_last, altar_tags],
+		altar_count == 1 and altar_shared == 0 and altar_last == 0 and altar_tags == 1)
+	var altar_pays: int = _main._offers[altar_door].souls() - (MapOffer.EXTRA_SOULS if _main._offers[altar_door].prizes.has(MapOffer.Prize.SOULS) else 0)
+	var altar_quiet: bool = _main._offers[altar_door].dangers.is_empty()
+	_main.player.health = _main.player.max_health()
+	var altar_full: float = _main.player.max_health()
+	_main._views[Station.Kind.MAPS]._cards[altar_door].pressed.emit()
+	await process_frame
+	var altar_left: float = _main.player.health / altar_full
+	while _main.blessing_view.visible:
+		_main.blessing_view._cards[0].pressed.emit()
+		await process_frame
+		await process_frame
+	var altar_told := false
+	for altar_line: Array in _main.hud._messages:
+		altar_told = altar_told or str(altar_line[0]).begins_with("Hel's shrine drank 20 health")
+	_expect("the shrine drinks a fifth of his health at the door, says so, and its boss yields 2 more souls: %.2f %s %d (quiet %s)" % [altar_left, altar_told, altar_pays, altar_quiet],
+		absf(altar_left - 0.8) < 0.01 and altar_told and altar_pays == MapOffer.SHRINE_SOULS)
+	_main.smith_odds = MapOffer.SMITH_ODDS
+	_main.shrine_odds = MapOffer.SHRINE_ODDS
 	await _close()
 
 
