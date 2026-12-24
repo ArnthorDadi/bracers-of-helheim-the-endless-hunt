@@ -1,10 +1,12 @@
 class_name MapTableView
 extends StationView
-## Three maps side by side: what each one costs, and what it pays.
+## Three maps side by side: what each one costs, what it pays, and what the place looks like.
 
 signal chosen(offer: MapOffer)
 
-const CARD := Vector2(352, 370)
+const CARD := Vector2(352, 460)
+## The picture of the place, along the foot of a card.
+const PICTURE := 100.0
 const GAP := 32.0
 
 var _cards: Array[Button] = []
@@ -17,7 +19,7 @@ func set_offers(offers: Array[MapOffer], depth: int) -> void:
 		card.queue_free()
 	_cards.clear()
 	for i: int in offers.size():
-		_cards.append(_add_card(offers[i], Vector2(80 + i * (CARD.x + GAP), 170)))
+		_cards.append(_add_card(offers[i], Vector2(80 + i * (CARD.x + GAP), 156)))
 
 
 func open() -> void:
@@ -44,6 +46,10 @@ func _add_card(offer: MapOffer, at: Vector2) -> Button:
 	text.add_theme_font_size_override("normal_font_size", 19)
 	text.text = _describe(offer)
 	card.add_child(text)
+	var picture := BiomePicture.create(Biome.of(offer.biome), offer.color())
+	picture.position = Vector2(24, CARD.y - PICTURE - 20)
+	picture.size = Vector2(CARD.x - 48, PICTURE)
+	card.add_child(picture)
 	return card
 
 
