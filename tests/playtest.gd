@@ -2200,7 +2200,8 @@ func _check_skill_bar() -> void:
 	await _open()
 	var player := _main.player
 	var bar := _main.hud._skills
-	player.inventory.bracer.sockets[1] = RuneLibrary.find(&"nifl")
+	# He has one skill: the first skill rune. A slow one goes there.
+	player.inventory.bracer.sockets[0] = RuneLibrary.find(&"nifl")
 	player.inventory.changed.emit()
 	var skill := -1
 	for i: int in player.skills.size():
@@ -2756,7 +2757,9 @@ func _check_save() -> void:
 
 	await _open(path)
 	_expect("relaunch restores depth and all gear", _fingerprint() == before and _main.level.depth == 4)
-	_expect("saved skills work", _main.player.skills.size() == 2 and _main.player.health == _main.player.max_health())
+	# Two skill runes were saved in the bracer. Both are still there, and the first is the one he casts.
+	_expect("saved runes are in the bracer and the first skill is his", _main.player.skills.size() == 1 and _main.player.skills[0].rune == _main.player.inventory.bracer.main_rune()
+		and _main.player.inventory.bracer.sockets.filter(func(rune: Rune) -> bool: return rune != null and rune.is_skill()).size() == 2 and _main.player.health == _main.player.max_health())
 	await _close()
 
 	var odd: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))

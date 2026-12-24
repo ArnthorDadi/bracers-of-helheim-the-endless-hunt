@@ -362,7 +362,8 @@ func _refresh() -> void:
 	for tile: ItemTile in _socket_tiles:
 		tile.closed = tile.index >= bracer.socket_count
 		_put(tile, null if tile.closed else bracer.sockets[tile.index])
-		tile.idle = tile.item != null and not (tile.item as Rune).is_skill() and BuildText.problem(tile.index, bracer) != ""
+		# Dimmed: a skill rune that is not the one cast, or a support that helps nothing.
+		tile.idle = tile.item != null and (bracer.is_idle(tile.index) if (tile.item as Rune).is_skill() else BuildText.problem(tile.index, bracer) != "")
 	_put(_worn_tile, bracer)
 	for tile: ItemTile in _armor_tiles:
 		_put(tile, inventory.armor[tile.index])
@@ -468,9 +469,9 @@ func _draw_captions() -> void:
 		if rune.is_skill():
 			var spec := bracer.spec_at(tile.index)
 			first = "%d damage" % roundi(spec.hit_damage()) + ("  x%d" % spec.projectiles if spec.projectiles > 1 else "")
-			second = BuildText.key(bracer.skill_number(tile.index))
+			second = "Not cast: not your first skill" if bracer.is_idle(tile.index) else BuildText.key(0)
 		elif tile.idle:
-			second = {"Not linked": "Not linked to a skill", "No skill": "No skill to help", "Wrong skill": "Doesn't fit the linked skill"}[BuildText.problem(tile.index, bracer)]
+			second = {"Too many": "Only four supports help", "No skill": "No skill to help", "Wrong skill": "Doesn't fit your skill"}[BuildText.problem(tile.index, bracer)]
 			color = ItemTile.WORSE
 		else:
 			var helped := bracer.resolve().filter(func(spec: SkillSpec) -> bool: return spec.supports.has(rune))

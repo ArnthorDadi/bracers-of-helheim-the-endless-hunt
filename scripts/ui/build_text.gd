@@ -123,12 +123,12 @@ static func change(label: String, before: Variant, after: Variant) -> String:
 
 ## Why a support in the bracer helps nothing, or "" when it does help.
 static func problem(socket: int, p_bracer: Bracer) -> String:
-	if p_bracer.flows().any(func(flow: Array) -> bool: return flow[1] == socket):
-		return ""
-	var group := p_bracer.group_of(socket)
-	if group.size() == 1:
-		return "Not linked"
-	return "Wrong skill" if group.any(func(other: int) -> bool: return p_bracer.sockets[other] != null and p_bracer.sockets[other].is_skill()) else "No skill"
+	var main := p_bracer.main_rune()
+	if main == null:
+		return "No skill"
+	if not p_bracer.supports().has(p_bracer.sockets[socket]):
+		return "Too many"
+	return "" if p_bracer.sockets[socket].supports(main) else "Wrong skill"
 
 
 static func _bonuses(p_bracer: Bracer) -> PackedStringArray:
@@ -170,8 +170,10 @@ static func key(number: int) -> String:
 static func skill(p_rune: Rune, socket: int, p_bracer: Bracer) -> PackedStringArray:
 	var spec := p_bracer.spec_at(socket) if socket >= 0 else SkillSpec.build(p_rune, [], p_bracer.skill_mods())
 	var lines: PackedStringArray = []
-	if socket >= 0:
-		lines.append("Key: %s" % key(p_bracer.skill_number(socket)))
+	if socket >= 0 and p_bracer.is_idle(socket):
+		lines.append(colored("Does nothing here: only the first skill rune is cast.", WORSE))
+	elif socket >= 0:
+		lines.append("Key: %s" % key(0))
 	else:
 		lines.append("In this bracer, without supports:")
 	lines.append("%d damage, %.1f times a second" % [roundi(spec.hit_damage()), 1.0 / spec.cooldown])
