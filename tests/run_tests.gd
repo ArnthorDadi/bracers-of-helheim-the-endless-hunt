@@ -858,6 +858,14 @@ func _test_stash() -> void:
 		[oath_sworn, is_equal_approx(oath_door.times(MapOffer.Danger.TOUGH, 1.4), 1.96), oath_door.times(MapOffer.Danger.WRATH, 1.6), oath_door.times(MapOffer.Danger.HASTE, 1.2), oath_door.dangers.size(), oath_door.gifts(),
 			oath_bag.renown, oath_bag.most_oaths, FallView.oath_row(oath_bag), oath_next.oaths, oath_next.most_oaths, Oaths.line(0, false), Oaths.line(2, true)],
 		[[0, 2], true, 1.6, 1.0, 1, 1, 5, 2, ["Oaths kept", 2, " of 5   +5 renown  the most yet", FallView.GOLD], [0, 2], 2, "Iron +2: Draugr +40% health", "Sworn: Wrath  +3 renown"])
+	var deal_gifts := Blessings.new()
+	deal_gifts.taken = [0, 8] as Array[int]
+	var deal_most: int = Blessings.ALL[0][5]
+	var deal_full := Blessings.new()
+	for deal_i: int in deal_most - 1:
+		deal_full.taken.append(0)
+	_check("Hel's bargain doubles a plain gift with room for two, never a joined or rune gift", [deal_gifts.can_double(1), deal_gifts.can_double(14), deal_gifts.can_double(20), deal_full.can_double(0), Blessings.BARGAIN_STAGES,
+		BlessingView.describe(deal_gifts, 1, true).contains("Hel's bargain: given twice, for 30% of your health")], [true, false, false, false, [5, 8], true])
 	_check("two oaths are no danger of a door, and each oath says what it does", [Oaths.dangers([0, Oaths.FURY, Oaths.BLOOD] as Array[int]), Oaths.renown([Oaths.FURY, Oaths.BLOOD] as Array[int]), Oaths.line(Oaths.FURY, false), Oaths.told(Oaths.BLOOD)],
 		[[MapOffer.Danger.TOUGH], 6, "Fury +3: Bosses rage at once", "Oath of Blood. All healing is halved: wounds stay with him. +3 renown if the hunt is won."])
 	oath_bag.swear(1)

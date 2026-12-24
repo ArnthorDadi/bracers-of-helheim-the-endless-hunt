@@ -97,6 +97,7 @@ func _run() -> void:
 		await _check_trophy_won()
 		await _check_hunt_again()
 		await _check_oath_teeth()
+		await _check_bargain()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -851,6 +852,36 @@ func _check_trophy_won() -> void:
 		_main.player.inventory.trophies == ([0, 0, 1] as Array[int]) and _main.player.inventory.renown >= Inventory.TROPHY_RENOWN and trophy_last[0] == "End bosses slain" and trophy_last[1] == 1
 		and String(trophy_last[2]).contains("Garm's first fall"))
 	_main.hud.close_ending()
+	await _close()
+
+
+## Before stages 5 and 8 the last gift is Hel's bargain: twice the gift for 30% of his health. The other cards stay as they are.
+func _check_bargain() -> void:
+	await _open()
+	var deal_bag: Inventory = _main.player.inventory
+	_main.start_map(3, 7)
+	await process_frame
+	_main._choose_next(4)
+	_main._views[Station.Kind.MAPS]._cards[0].pressed.emit()
+	await process_frame
+	var deal_plain: int = _main.blessing_view._bargain
+	_main.blessing_view._cards[0].pressed.emit()
+	await process_frame
+	await process_frame
+	_main.player.health = _main.player.max_health()
+	_main._choose_next(5)
+	_main._views[Station.Kind.MAPS]._cards[0].pressed.emit()
+	await process_frame
+	var deal_card: int = _main.blessing_view._bargain
+	var deal_before: int = deal_bag.blessings.taken.size()
+	_main.blessing_view._cards[2].pressed.emit()
+	await process_frame
+	await process_frame
+	var deal_taken: Array[int] = deal_bag.blessings.taken
+	var deal_share: float = _main.player.health / _main.player.max_health()
+	_expect("Hel's bargain is the last card before stage 5, not before stage 4", deal_plain == -1 and deal_card == 2)
+	_expect("the bargain gives the gift twice and takes 30%% of his health: %d gifts more, health at %d%%" % [deal_taken.size() - deal_before, roundi(deal_share * 100.0)],
+		deal_taken.size() == deal_before + 2 and deal_taken[-1] == deal_taken[-2] and deal_share > 0.65 and deal_share <= 0.75 and _main.level.depth == 5)
 	await _close()
 
 

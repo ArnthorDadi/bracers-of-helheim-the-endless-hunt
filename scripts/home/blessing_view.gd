@@ -6,9 +6,13 @@ signal chosen(blessing: int)
 
 const CARD := Vector2(352, 300)
 const GAP := 32.0
+const BARGAIN := Color(1.0, 0.45, 0.35)
 
 var _cards: Array[Button] = []
 var _picked := false
+## The card that is Hel's bargain, or -1, and whether he took it.
+var _bargain := -1
+var bargained := false
 
 
 func _init() -> void:
@@ -19,14 +23,18 @@ func _init() -> void:
 
 
 ## `second` for the gift a cursed road adds.
-func set_offers(blessings: Array[int], second := false) -> void:
+## `bargain` is the card that comes twice for a price, or -1.
+func set_offers(blessings: Array[int], second := false, bargain := -1) -> void:
 	_picked = false
+	_bargain = bargain
+	bargained = false
 	_title = "A second gift, for the cursed road" if second else "A gift of the gods"
+	_line = "Choose one. It is yours until the hunt ends." if bargain < 0 else "Choose one. The last is Hel's bargain: more, at a price."
 	for card: Button in _cards:
 		card.queue_free()
 	_cards.clear()
 	for i: int in blessings.size():
-		_cards.append(_add_card(blessings[i], Vector2(80 + i * (CARD.x + GAP), 176)))
+		_cards.append(_add_card(blessings[i], Vector2(80 + i * (CARD.x + GAP), 176), i == bargain))
 
 
 func open() -> void:
@@ -58,14 +66,15 @@ func _draw() -> void:
 		at.x += TitleCard.width_of(words, 17) + 28
 
 
-func _add_card(blessing: int, at: Vector2) -> Button:
+func _add_card(blessing: int, at: Vector2, bargain := false) -> Button:
 	var card := Button.new()
 	card.position = at
 	card.size = CARD
-	style_card(card, Blessings.color(blessing))
+	style_card(card, BARGAIN if bargain else Blessings.color(blessing))
 	card.pressed.connect(func() -> void:
 		Sound.play(&"power_up")
 		_picked = true
+		bargained = bargain
 		close()
 		chosen.emit(blessing))
 	add_child(card)
@@ -76,15 +85,17 @@ func _add_card(blessing: int, at: Vector2) -> Button:
 	text.position = Vector2(24, 26)
 	text.size = CARD - Vector2(48, 52)
 	text.add_theme_font_size_override("normal_font_size", 21)
-	text.text = describe(inventory.blessings, blessing)
+	text.text = describe(inventory.blessings, blessing, bargain)
 	card.add_child(text)
 	return card
 
 
 ## What a card says: the gift, how it stands with what he carries, and what it leads to.
-static func describe(gifts: Blessings, blessing: int) -> String:
+static func describe(gifts: Blessings, blessing: int, bargain := false) -> String:
 	var held := gifts.held(blessing)
 	var lines: PackedStringArray = ["[font_size=30][color=#%s]%s[/color][/font_size]" % [Blessings.color(blessing).to_html(false), Blessings.title(blessing)]]
+	if bargain:
+		lines.append("[font_size=18][color=#%s]Hel's bargain: given twice, for %d%% of your health[/color][/font_size]" % [BARGAIN.to_html(false), roundi(Blessings.BARGAIN_PRICE * 100.0)])
 	if Blessings.is_joined(blessing):
 		var both := Blessings.parents(blessing)
 		lines.append("[font_size=18][color=#%s]Joined gift of %s and %s[/color][/font_size]" % [GOLD.to_html(false), Blessings.title(both[0]), Blessings.title(both[1])])
@@ -96,7 +107,8 @@ static func describe(gifts: Blessings, blessing: int) -> String:
 	if Blessings.is_joined(blessing) or Blessings.is_runed(blessing):
 		lines.append("[color=#%s]Given once.[/color]" % QUIET.to_html(false))
 	else:
-		lines.append("[color=#%s]%s[/color]" % [QUIET.to_html(false), "New to this hunt." if held == 0 else "You carry %d. This adds another." % held])
+		var adds := "two more" if bargain else "another"
+		lines.append("[color=#%s]%s[/color]" % [QUIET.to_html(false), "New to this hunt." if held == 0 else "You carry %d. This adds %s." % [held, adds]])
 	# Only the first time: after that the way is already open or already known.
 	if held == 0:
 		for way: Array in gifts.leads_to(blessing):
