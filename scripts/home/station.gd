@@ -37,6 +37,7 @@ static func create(level: Level, p_kind: Kind, at: Vector2) -> Station:
 	words.draw.connect(station._draw_words.bind(words))
 	station.add_child(words)
 	station._light.draw.connect(words.queue_redraw)
+	Paper.copies(station, station._paint)
 	return station
 
 
@@ -50,26 +51,31 @@ func is_near() -> bool:
 
 
 func _draw() -> void:
-	draw_set_transform(Vector2.ZERO, 0.0, Iso.SQUASH)
-	draw_circle(Vector2.ZERO, 58.0, Color(0, 0, 0, 0.3))
-	draw_set_transform(Vector2.ZERO)
+	_paint(self)
+
+
+## The station, on itself or on one of the copies that are its paper edge.
+func _paint(on: CanvasItem) -> void:
+	on.draw_set_transform(Vector2.ZERO, 0.0, Iso.SQUASH)
+	on.draw_circle(Vector2.ZERO, 58.0, Color(0, 0, 0, 0.3))
+	on.draw_set_transform(Vector2.ZERO)
 	if kind == Kind.WELL:
 		# A ring of stone, low enough to look into.
 		var ring := Triangles.new()
 		_add_box(ring, 44.0, 0.0, 26.0, Color(0.38, 0.42, 0.48))
 		_add_top(ring, 34.0, 26.0, Color(0.05, 0.09, 0.11))
-		ring.draw_on(self)
+		ring.draw_on(on)
 		return
 	var model := StationModels.of(kind)
 	if model != null:
-		model.draw_on(self, Vector2.ZERO, StationModels.ANGLE)
+		model.draw_on(on, Vector2.ZERO, StationModels.ANGLE)
 		return
 	# The rune stone, on a low step.
 	var shape := Triangles.new()
 	_add_box(shape, 38.0, 0.0, 12.0, Color(0.36, 0.41, 0.48))
 	shape.add_quad([Vector2(-26, -8), Vector2(6, 2), Vector2(4, -138), Vector2(-20, -122)], Color(0.42, 0.48, 0.56))
 	shape.add_quad([Vector2(6, 2), Vector2(26, -8), Vector2(20, -116), Vector2(4, -138)], Color(0.26, 0.31, 0.38))
-	shape.draw_on(self)
+	shape.draw_on(on)
 
 
 func _draw_light() -> void:

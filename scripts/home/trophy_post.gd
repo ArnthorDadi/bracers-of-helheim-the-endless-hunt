@@ -18,6 +18,8 @@ const NEAR := 1.5
 var kind := 0
 var _level: Level
 var _age := 0.0
+## The copies that are its paper edge, when the paper look is on.
+var _edges: Array[Node2D] = []
 
 
 static func create(level: Level, p_kind: int) -> TrophyPost:
@@ -25,6 +27,7 @@ static func create(level: Level, p_kind: int) -> TrophyPost:
 	post._level = level
 	post.kind = p_kind
 	post.position = Iso.to_screen(DungeonMap.to_ground(CELLS[p_kind]))
+	post._edges = Paper.copies(post, post._paint)
 	return post
 
 
@@ -61,35 +64,48 @@ static func nearest(ground: Vector2) -> int:
 func _process(delta: float) -> void:
 	_age += delta
 	queue_redraw()
+	for copy: Node2D in _edges:
+		copy.queue_redraw()
 
 
 func _draw() -> void:
+	_paint(self)
+	_draw_words()
+
+
+## The post and its plaque, on itself or on one of the copies that are its paper edge.
+func _paint(on: CanvasItem) -> void:
 	var now := state(_level.player.inventory if _level.player != null else null, kind)
-	draw_set_transform(Vector2.ZERO, 0.0, Iso.SQUASH)
-	draw_circle(Vector2.ZERO, 14.0, Color(0, 0, 0, 0.3))
-	draw_set_transform(Vector2.ZERO)
-	draw_rect(Rect2(-3, -HEIGHT, 6, HEIGHT), WOOD)
-	draw_rect(Rect2(-3, -HEIGHT, 2, HEIGHT), WOOD.lightened(0.15))
+	on.draw_set_transform(Vector2.ZERO, 0.0, Iso.SQUASH)
+	on.draw_circle(Vector2.ZERO, 14.0, Color(0, 0, 0, 0.3))
+	on.draw_set_transform(Vector2.ZERO)
+	on.draw_rect(Rect2(-3, -HEIGHT, 6, HEIGHT), WOOD)
+	on.draw_rect(Rect2(-3, -HEIGHT, 2, HEIGHT), WOOD.lightened(0.15))
 	var middle := Vector2(0, -HEIGHT - PLAQUE + 4.0)
 	if now == State.CURSED:
 		var beat := 0.75 + 0.25 * sin(_age * 3.0)
-		draw_circle(middle, PLAQUE + 5.0, Color(CURSE, 0.35 * beat))
-		draw_arc(middle, PLAQUE + 2.5, 0.0, TAU, 28, Color(CURSE, beat), 2.5)
-	draw_circle(middle, PLAQUE, WOOD.darkened(0.35))
-	draw_circle(middle, PLAQUE - 2.5, DULL if now == State.NONE else Station.LIT)
+		on.draw_circle(middle, PLAQUE + 5.0, Color(CURSE, 0.35 * beat))
+		on.draw_arc(middle, PLAQUE + 2.5, 0.0, TAU, 28, Color(CURSE, beat), 2.5)
+	on.draw_circle(middle, PLAQUE, WOOD.darkened(0.35))
+	on.draw_circle(middle, PLAQUE - 2.5, DULL if now == State.NONE else Station.LIT)
 	var ink := DULL.darkened(0.45) if now == State.NONE else Color(0.25, 0.13, 0.05)
 	match kind:
 		0:
 			# Hrodvar: a king's crown.
-			draw_colored_polygon(PackedVector2Array([middle + Vector2(-8, 6), middle + Vector2(-8, -5), middle + Vector2(-4, 0), middle + Vector2(0, -7),
+			on.draw_colored_polygon(PackedVector2Array([middle + Vector2(-8, 6), middle + Vector2(-8, -5), middle + Vector2(-4, 0), middle + Vector2(0, -7),
 				middle + Vector2(4, 0), middle + Vector2(8, -5), middle + Vector2(8, 6)]), ink)
 		1:
 			# Gullveig: a flame, for the thrice burned.
-			draw_colored_polygon(PackedVector2Array([middle + Vector2(0, -9), middle + Vector2(6, 0), middle + Vector2(4, 7), middle + Vector2(-4, 7), middle + Vector2(-6, 0), middle + Vector2(-2, -2)]), ink)
+			on.draw_colored_polygon(PackedVector2Array([middle + Vector2(0, -9), middle + Vector2(6, 0), middle + Vector2(4, 7), middle + Vector2(-4, 7), middle + Vector2(-6, 0), middle + Vector2(-2, -2)]), ink)
 		2:
 			# Garm: two fangs.
-			draw_colored_polygon(PackedVector2Array([middle + Vector2(-8, -6), middle + Vector2(-1, -6), middle + Vector2(-4, 8)]), ink)
-			draw_colored_polygon(PackedVector2Array([middle + Vector2(1, -6), middle + Vector2(8, -6), middle + Vector2(4, 8)]), ink)
+			on.draw_colored_polygon(PackedVector2Array([middle + Vector2(-8, -6), middle + Vector2(-1, -6), middle + Vector2(-4, 8)]), ink)
+			on.draw_colored_polygon(PackedVector2Array([middle + Vector2(1, -6), middle + Vector2(8, -6), middle + Vector2(4, 8)]), ink)
+
+
+## What it says to him when he stands by it: over the post, and no part of its edge.
+func _draw_words() -> void:
+	var now := state(_level.player.inventory if _level.player != null else null, kind)
 	if _level.player != null and nearest(_level.player.ground) == kind:
 		var said := words(_level.player.inventory, kind)
 		var top := -HEIGHT - PLAQUE * 2.0 - 34.0
