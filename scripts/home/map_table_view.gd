@@ -56,10 +56,11 @@ func set_offers(offers: Array[MapOffer], depth: int, on_the_way := false) -> voi
 func _draw() -> void:
 	super()
 	# What he has set out to do, beside the title: a reason to pick one map over another.
-	TitleCard.draw_text(self, "Deeds", Vector2(700, 58), 18, GOLD, 4)
+	# All three rows end above the oaths' row (y 131), which the third once ran into.
+	TitleCard.draw_text(self, "Deeds", Vector2(700, DEEDS_AT - 23.0), 18, GOLD, 4)
 	var row := 0
 	for deed: Deeds.Deed in inventory.deeds.active:
-		var at := Vector2(700, 84 + row * 23)
+		var at := Vector2(700, DEEDS_AT + row * DEED_HEIGHT)
 		TitleCard.draw_text(self, deed.text(), at, 17, Color(0.9, 0.92, 0.95), 4)
 		TitleCard.draw_text(self, deed.progress(), at + Vector2(300, 0), 17, QUIET, 4)
 		TitleCard.draw_text(self, "%d renown" % deed.renown, at + Vector2(400, 0), 17, Station.RUNE, 4)
@@ -148,6 +149,9 @@ func _draw_met_legend() -> void:
 		at -= 30.0
 
 
+## The first deed's baseline and the rows' height: the last of three ends at 110, clear of the oaths.
+const DEEDS_AT := 68.0
+const DEED_HEIGHT := 21.0
 const TRACK_DONE := 0
 const TRACK_NOW := 1
 const TRACK_AHEAD := 2

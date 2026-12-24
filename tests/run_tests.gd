@@ -959,6 +959,7 @@ func _test_stash() -> void:
 	_check("the table's track shows his cairn while it is ahead or at the doors, not once he is past it, and says what it keeps",
 		[track_none, MapTableView.cairn_stage(track_bag, 1), MapTableView.cairn_stage(track_bag, 4), MapTableView.cairn_stage(track_bag, 5), MapTableView.cairn_words(track_bag)],
 		[0, 4, 4, 0, "Your cairn keeps %s" % Blessings.title(1)])
+	_check("three deeds on the map table end above the oaths' row", MapTableView.DEEDS_AT + 2.0 * MapTableView.DEED_HEIGHT + 6.0 < 131.0, true)
 	var quiet_road := MapOffer.new()
 	var hard_road := MapOffer.new()
 	hard_road.dangers = [MapOffer.Danger.TOUGH] as Array[MapOffer.Danger]
