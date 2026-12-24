@@ -109,6 +109,63 @@ const PICTURES := {
 	&"flash": [
 		"......oowo..", ".....oowo...", "....oowo....", "...oowo.....", "..ooowwooo..", "..ddowwood..",
 		".....owoo...", "....owoo....", "...owoo.....", "..owod......", "..ood.......", "..d........."],
+	# The artifacts, each by its id after "relic_".
+	# A broken spear point.
+	&"relic_gungnir": [
+		"............", ".........ww.", "........wwo.", ".......wood.", "......wood..", ".....wood...",
+		"....sodd....", "...ss.d.....", "..ss........", ".ss.........", ".s..........", "............"],
+	# A whetstone, worn in the middle.
+	&"relic_whetstone": [
+		"............", "............", "..wwwwwww...", ".woooooood..", ".woooooodd..", ".wooddoood..",
+		".woooooodd..", ".woooooood..", "..ddddddd...", "............", "............", "............"],
+	# An open hand.
+	&"relic_tyr_hand": [
+		"............", "...w.w.w....", "...o.o.o.w..", "...o.o.o.o..", "...o.o.o.o..", ".w.ooooooo..",
+		".oooooooood.", "..oooooooo..", "..oooooood..", "...oooood...", "...dddddd...", "............"],
+	# A knotted thread.
+	&"relic_gleipnir": [
+		"............", "..ooo..ooo..", ".w..o.o..d..", ".w...o...d..", ".w..o.o..d..", "..oo...oo...",
+		"....o.o.....", ".....o......", "....o.o.....", "...o...o....", "..d.....d...", "............"],
+	# A raven feather.
+	&"relic_feather": [
+		"............", ".....ww.....", "....wodo....", "...wwodoo...", "...wodooo...", "...wwodoo...",
+		"...wodooo...", "....wodo....", "....wodd....", ".....s......", ".....s......", "............"],
+	# A knuckle bone.
+	&"relic_knuckle": [
+		"............", ".ww......ww.", "wooo....oood", "wooooooooooo", ".ooooooooood", ".ooooooooood",
+		"wooooooooooo", "wooo....oood", ".dd......dd.", "............", "............", "............"],
+	# A horseshoe.
+	&"relic_horseshoe": [
+		"............", "...wwwwww...", "..woooooood.", ".woo....ood.", ".wo......od.", ".wo......od.",
+		".wo......od.", ".wo......od.", ".wo......od.", ".ood....ood.", ".ddd....ddd.", "............"],
+	# A belt with its buckle.
+	&"relic_megingjord": [
+		"............", "............", "............", "ooooowwwoooo", "oooowdddwooo", "ddddw...wddd",
+		"oooowdddwooo", "ooooowwwoooo", "............", "............", "............", "............"],
+	# A necklace with one stone.
+	&"relic_brisingamen": [
+		"............", ".o........o.", ".o........o.", "..o......o..", "..o......o..", "...o....o...",
+		"....o..o....", ".....ww.....", "....woow....", "....oood....", ".....dd.....", "............"],
+	# A seed with a first leaf.
+	&"relic_seed": [
+		"............", "......ww....", ".....woo....", ".....oo.....", "......o.....", "....ssss....",
+		"...ssssss...", "..sswsssss..", "..sssssssd..", "...ssssdd...", "....sddd....", "............"],
+	# A wolf fang.
+	&"relic_fang": [
+		"............", "..wwoooood..", "..wooooood..", "..woooood...", "...wooood...", "...woood....",
+		"....wood....", "....wood....", ".....wod....", ".....wd.....", "......d.....", "............"],
+	# A coal with fire in it.
+	&"relic_coal": [
+		"............", "............", "....dddd....", "..ddooddd...", ".ddowwodddd.", ".dowwwoodod.",
+		".doowoddood.", ".ddoodddwod.", ".dddoddoood.", "..ddddddod..", "...ddddd....", "............"],
+	# A falling tear.
+	&"relic_tear": [
+		"............", ".....w......", ".....w......", "....wo......", "....woo.....", "...woood....",
+		"..wwooood...", "..woooood...", "..wooooodd..", "..ooooodd...", "...ooddd....", "............"],
+	# A small bolt.
+	&"relic_spark": [
+		"............", "......www...", ".....wwo....", "....wwo.....", "...wwo......", "..wwwwwww...",
+		".....wwo....", "....wwo.....", "...wwo......", "..wo........", "..d.........", "............"],
 }
 
 static var _textures: Dictionary[StringName, ImageTexture] = {}
