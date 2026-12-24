@@ -3,7 +3,7 @@ extends Control
 ## The living picture of the title: the gate of Helheim, him small in front of it, and the choices in a row
 ## under it. The gate answers the chosen row.
 
-## He is through the gate and the screen is white: time to start the game.
+## He is through the gate and the light has taken the screen: time to start the game.
 signal entered
 
 ## Painted small and scaled up, which gives the picture its pixels.
@@ -19,7 +19,7 @@ const ROW_HEIGHT := 21.0
 const ROW_GAP := 54.0
 ## Seconds between his practice strokes on the sparring row.
 const STROKE_REST := 1.5
-## Seconds from the press to the white screen being done with.
+## Seconds from the press to the game starting.
 const ENTER_TIME := 2.4
 ## Where pages opened over the picture are read: the left of it goes dark.
 const VEIL := 0.62
@@ -27,6 +27,7 @@ const NAME := "BRACERS OF HELHEIM"
 const UNDER_NAME := "THE ENDLESS HUNT"
 const NAME_HEIGHT := 50.0
 const UNDER_HEIGHT := 15.0
+const LEADS_HEIGHT := 58.0
 ## The light takes the screen at the end and the words are cut dark in it. With screen effects turned down
 ## the screen goes dark instead of flashing white, and the words are pale.
 const AFTER_DARK := Color(0.02, 0.07, 0.1)
@@ -51,10 +52,11 @@ var _frame := SubViewportContainer.new()
 var _holder := Node2D.new()
 var _viking: VikingBody
 var _over := Control.new()
-## Drawn over the white at the end: where he is going.
+## Drawn over the flooded screen at the end: where he is going.
 var _after := Control.new()
 var _note := Label.new()
 var _leads_to := ""
+var _leads_width := 0.0
 var _drift := Vector2.ZERO
 var _stroke_left := 0.0
 var _strokes := 0
@@ -117,7 +119,7 @@ func _notification(what: int) -> void:
 
 ## A choice in the row under the picture. `note` is the quiet line shown while it is the chosen one, and
 ## `lit_color` the colour of its words then.
-func add_row(text: String, action: Callable, mood: Mood, note := "", note_color := MenuList.NOTE, lit_color := MenuList.LIT) -> Button:
+func add_row(text: String, action: Callable, answer: Mood, note := "", note_color := MenuList.NOTE, lit_color := MenuList.LIT) -> Button:
 	var row := Row.new()
 	row.button = Button.new()
 	row.button.text = text
@@ -133,7 +135,7 @@ func add_row(text: String, action: Callable, mood: Mood, note := "", note_color 
 		Sound.play(&"ui_press")
 		action.call())
 	row.button.visible = _rows_shown
-	row.mood = mood
+	row.mood = answer
 	row.note = note
 	row.note_color = note_color
 	row.lit_color = lit_color
@@ -194,11 +196,11 @@ func _pick(row: int) -> void:
 	_tell()
 
 
-func _set_mood(mood: Mood) -> void:
-	if mood == Mood.SPAR and _mood != Mood.SPAR:
+func _set_mood(to: Mood) -> void:
+	if to == Mood.SPAR and _mood != Mood.SPAR:
 		_stroke_left = 0.0
 		_strokes = 0
-	_mood = mood
+	_mood = to
 
 
 ## The quiet line under the row says what the chosen one is.
@@ -209,7 +211,7 @@ func _tell() -> void:
 
 
 ## Through the gate: the doors swing wide, he walks in and the light takes the screen. `leads_to` is cut
-## into the white.
+## into the flooded screen.
 func enter(leads_to: String) -> void:
 	if _entering >= 0.0:
 		return
@@ -217,6 +219,7 @@ func enter(leads_to: String) -> void:
 	strike()
 	_entering = 0.0
 	_leads_to = leads_to.to_upper()
+	_leads_width = RuneTitle.width_of(_leads_to, LEADS_HEIGHT)
 	_shake = 0.8
 	_viking.swing(Rune.Shape.SLAM, Vector2.UP)
 	Sound.play(&"portal_enter")
@@ -402,10 +405,11 @@ func _draw_after() -> void:
 	if _entering < 1.1:
 		return
 	var shown := smoothstep(1.1, 1.4, _entering)
-	var height := 58.0
-	var width := RuneTitle.width_of(_leads_to, height)
+	var height := LEADS_HEIGHT
+	var width := _leads_width
 	var at := Vector2((size.x - width) / 2.0, size.y / 2.0 - height / 2.0 - 10.0)
-	var color := RuneTitle.ICE.lerp(AFTER_DARK, Settings.screen_effects)
+	# Dark on the lighter half of what the screen can flood to, pale on the darker.
+	var color := AFTER_DARK if Settings.screen_effects >= 0.5 else RuneTitle.ICE
 	RuneTitle.carve(_after, _leads_to, at, height, 8.5, color, (_entering - 1.1) / 0.6, shown)
 	var rule := width * 0.5 * clampf((_entering - 1.5) / 0.4, 0.0, 1.0)
 	_after.draw_line(Vector2(size.x / 2.0 - rule, at.y + height + 22.0), Vector2(size.x / 2.0 + rule, at.y + height + 22.0), Color(color, 0.8 * shown), 3.0)

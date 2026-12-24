@@ -57,7 +57,8 @@ func _spar_request() -> String:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"ui_cancel") and not _leaving:
+	# Only from a page: on the first one there is nowhere to go back to.
+	if event.is_action_pressed(&"ui_cancel") and not _leaving and _page != null:
 		show_menu()
 
 

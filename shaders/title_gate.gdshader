@@ -6,7 +6,7 @@ uniform vec2 size = vec2(427.0, 240.0);
 uniform vec2 drift = vec2(0.0);
 // How far the doors stand open, 0 to 1.
 uniform float open = 0.3;
-// White-out as he walks in, 0 to 1.
+// How far the light has taken the screen as he walks in, 0 to 1.
 uniform float flood = 0.0;
 // What the screen floods to: white light, or dark when screen effects are turned down.
 uniform vec3 flood_color = vec3(0.93, 1.0, 1.0);
@@ -69,7 +69,7 @@ vec2 horn_point(float t) {
 	return mix(a, mix(vec2(0.27, -0.03), vec2(0.2, -0.29), t), t);
 }
 
-// Below zero inside the horned shade of the title sky: skull, jaw, neck, shoulders and horns.
+// Below zero inside the horned shade: skull, jaw, neck, shoulders and horns.
 float shade_distance(vec2 p) {
 	vec2 q = vec2(abs(p.x), p.y);
 	float skull = length(q * vec2(1.0, 0.8)) - 0.098;
