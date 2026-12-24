@@ -1490,6 +1490,8 @@ func _check_norns() -> void:
 	_main.blessing_view._cards[1].pressed.emit()
 	await process_frame
 	await process_frame
+	# Dice that end the offering on a gift he can take twice, so that Hel has something to bargain with.
+	_main.player.inventory.rng.seed = 3
 	_main._choose_next(8)
 	_main._views[Station.Kind.MAPS]._cards[0].pressed.emit()
 	await process_frame
@@ -1501,7 +1503,7 @@ func _check_norns() -> void:
 	var norn_taken: Array[int] = norn_bag.blessings.taken
 	_expect("the Norns smile on the middle gift when the dice say so, and give it twice for nothing: %d gifts more" % (norn_taken.size() - norn_before - 1),
 		norn_none == -1 and norn_card == 1 and norn_taken.size() == norn_before + 3 and norn_taken[norn_before] == norn_taken[norn_before + 1] and _main.player.health >= norn_health)
-	_expect("the Norns stay away when Hel bargains", norn_with_hel == ([-1, 2] as Array[int]))
+	_expect("the Norns stay away when Hel bargains: %s" % [norn_with_hel], norn_with_hel == ([-1, 2] as Array[int]))
 	await _close()
 
 

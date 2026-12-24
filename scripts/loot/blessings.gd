@@ -47,6 +47,9 @@ const ALL: Array[Array] = [
 	# Gifts for blasts (see BLAST): worth nothing to a thrower, so they are offered only to one who carries a skill that blasts.
 	["Jörmungandr's Thrash", "Blasts strike again, for 25% of the hit", &"aftershock", StatMod.Kind.FLAT, 0.25, 2, Color("7ad0b0"), &"area"],
 	["Surtr's Wake", "Blasts leave fire on the ground, burning for 30% of the hit", &"burning", StatMod.Kind.FLAT, 0.3, 2, Color("ff9a3c"), &"area"],
+	# Gifts for skills that jump from one enemy to the next (see CHAIN): offered only to one who carries such a skill.
+	["Ratatoskr's Errand", "Skills that jump reach 1 more enemy", &"chains", StatMod.Kind.FLAT, 1.0, 2, Color("6fd08c"), &"chain"],
+	["Thjalfi's Run", "Skills that jump are ready 15% faster", &"speed", StatMod.Kind.INCREASED, 0.15, 2, Color("ffe066"), &"chain"],
 ]
 ## Gifts two gods give together: offered only to one who holds a gift of each, and held once. They are what a hunt is steered towards.
 const JOINED := {14: [0, 8], 15: [6, 9], 16: [7, 0], 17: [1, 10], 18: [13, 5], 19: [2, 12], 26: [24, 3], 27: [25, 11]}
@@ -55,6 +58,9 @@ const RUNED := {20: &"mjolnir", 21: &"jotunn", 22: &"nifl", 23: &"storm", 28: &"
 ## Gifts that touch only skills that blast, and the skill runes that do: offered only while one of those sits on his bracer.
 const BLAST: Array[int] = [32, 33]
 const BLAST_RUNES: Array[StringName] = [&"jotunn", &"nifl"]
+## The same for skills that jump.
+const CHAIN: Array[int] = [34, 35]
+const CHAIN_RUNES: Array[StringName] = [&"mjolnir", &"storm"]
 ## A rune gift takes the last place of every third offering.
 const RUNED_EVERY := 3
 ## How many he chooses from.
@@ -165,7 +171,7 @@ func offer(rng: RandomNumberGenerator, carried: Array[StringName] = []) -> Array
 	var open: Array[int] = []
 	var ready: Array[int] = []
 	for blessing: int in ALL.size():
-		if is_open(blessing) and not is_runed(blessing) and (not BLAST.has(blessing) or BLAST_RUNES.any(carried.has)):
+		if is_open(blessing) and not is_runed(blessing) and fits(blessing, carried):
 			(ready if is_joined(blessing) else open).append(blessing)
 	var picked: Array[int] = []
 	# A joined gift he has earned is always among them, first.
@@ -177,6 +183,15 @@ func offer(rng: RandomNumberGenerator, carried: Array[StringName] = []) -> Array
 	if runed >= 0 and picked.size() == OFFERED:
 		picked[OFFERED - 1] = runed
 	return picked
+
+
+## False for a gift that touches only a kind of skill he does not carry.
+static func fits(blessing: int, carried: Array[StringName]) -> bool:
+	if BLAST.has(blessing):
+		return BLAST_RUNES.any(carried.has)
+	if CHAIN.has(blessing):
+		return CHAIN_RUNES.any(carried.has)
+	return true
 
 
 ## Everything he holds, as one change a stat.
