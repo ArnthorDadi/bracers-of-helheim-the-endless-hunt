@@ -5,6 +5,8 @@ const MESSAGE_TIME := 3.5
 const MAX_MESSAGES := 6
 const BOSS_BAR_TIME := 0.9
 const LEVEL_FLASH_TIME := 0.7
+## Shares of the level bar the gold fills in a second, catching up with what a kill gave.
+const LEVEL_FILL_SPEED := 0.5
 const TIP_TIME := 6.0
 ## With this many enemies or fewer on the map, their number is shown.
 const FEW_LEFT := 20
@@ -30,6 +32,8 @@ var _boss_filled := 0.0
 var _boss_met := 0.0
 ## From 1 to 0 after a level is taken: the bar and its words light up.
 var _level_flash := 0.0
+## How much of the level bar is gold. It runs after the true share, so a kill is seen filling it.
+var _level_shown := 0.0
 const BOSS_WAY_TIME := 8.0
 var _card := TitleCard.new()
 var _streak := StreakView.new()
@@ -125,6 +129,9 @@ func _process(delta: float) -> void:
 		_boss_met = _boss_met + delta if _boss_awake() else 0.0
 		_streak.update(level.streak, delta)
 		_level_flash = maxf(0.0, _level_flash - level.hit_stop.real_delta / LEVEL_FLASH_TIME)
+		var share := player.inventory.growth.share()
+		# A new level, or a new hunt, starts the bar over.
+		_level_shown = share if share < _level_shown else move_toward(_level_shown, share, LEVEL_FILL_SPEED * level.hit_stop.real_delta)
 		_skills.update(player.skills, player.cooldowns, delta)
 		if player.is_dead() or _ending:
 			_fall.update(level.hit_stop.real_delta)
@@ -200,12 +207,19 @@ func is_level_lit() -> bool:
 	return _level_flash > 0.0
 
 
+## The gold share of the level bar, for checks.
+func level_shown() -> float:
+	return _level_shown
+
+
 ## A thin bar under the health that kills fill, and the level it leads from.
 func _draw_level() -> void:
 	var growth := player.inventory.growth
 	var bar := Rect2(24, size.y - 21, 280, 5)
 	draw_rect(bar, Color(0.0, 0.0, 0.0, 0.55))
-	draw_rect(Rect2(bar.position, Vector2(bar.size.x * growth.share(), bar.size.y)), Color(1.0, 0.85, 0.4))
+	# What the last kills gave is white, until the gold has caught up.
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * growth.share(), bar.size.y)), Color(1.0, 0.98, 0.9))
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * minf(_level_shown, growth.share()), bar.size.y)), Color(1.0, 0.85, 0.4))
 	if _level_flash > 0.0:
 		# The whole bar, as it was the moment it filled, swelling and fading.
 		draw_rect(bar.grow(4.0 * _level_flash), Color(1.0, 0.95, 0.75, _level_flash))

@@ -4454,6 +4454,10 @@ func _check_levels() -> void:
 		kill.call()
 	await process_frame
 	_expect("kills fill the bar: %d of %d, still level 1" % [growth.xp, Growth.need(1)], growth.level() == 1 and growth.xp == Growth.FIRST - 1 and not _main.level_view.visible and not paused)
+	var gold_at_once: float = _main.hud.level_shown()
+	for frame: int in 240:
+		await process_frame
+	_expect("the bar's gold runs after what the kills gave, and catches up", gold_at_once < growth.share() - 0.3 and is_equal_approx(_main.hud.level_shown(), growth.share()))
 	var damage_before := player.inventory.stat(&"damage", 100.0)
 	var health_before := player.max_health()
 	kill.call()
