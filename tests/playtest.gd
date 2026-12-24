@@ -78,6 +78,7 @@ func _run() -> void:
 		await _check_torches()
 		await _check_end_bosses()
 		await _check_hel()
+		await _check_endings()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -726,6 +727,30 @@ func _check_danger() -> void:
 	await _close()
 
 
+## A won hunt ends on a screen of its own, which a key closes, and a fall says what he keeps.
+func _check_endings() -> void:
+	await _open()
+	var ended_bag := _main.player.inventory
+	ended_bag.souls = 3
+	_main.hud.show_ending(false, true)
+	await _press(&"bracer")
+	_expect("the ending holds the screen at first", _main.hud.is_ending() and not _main.bracer_screen.visible)
+	_main.hud._fall._age = Main.ENDING_WAIT + 0.1
+	await _press(&"bracer")
+	_expect("then any key closes it, and does nothing else", not _main.hud.is_ending() and not _main.bracer_screen.visible)
+	await _press(&"bracer")
+	_expect("after that keys work again", _main.bracer_screen.visible)
+	await _press(&"bracer")
+	_main.start_map(2, 4)
+	_main.player.has_last_stand = false
+	_main.player._grace_left = 0.0
+	_main.player.take_damage(1e9, true, "a test")
+	await process_frame
+	var kept_rows := _main.hud._fall._rows.map(func(row: Array) -> String: return "%s %d" % [row[0], row[1]])
+	_expect("a fall says what he keeps", _main.player.is_dead() and kept_rows.has("Souls kept 3") and kept_rows.has("Renown kept %d" % ended_bag.renown) and _main.hud._fall._closing == FallView.FALL_WORDS)
+	await _close()
+
+
 ## Below the last map waits the true boss, for those who have won before.
 func _check_hel() -> void:
 	await _open()
@@ -1117,16 +1142,16 @@ func _check_fall() -> void:
 		if player.is_dead():
 			break
 	_expect("the killer is named", fall._killer == "Slain by an Ancient Draugr" and fall._title == "You fell at stage 3 of %d" % Run.LENGTH)
-	_expect("the end is summed up: %s" % [fall._rows], fall._rows.map(func(row: Array) -> Array: return [row[1], row[2]]) == [[5, ""], [5, ""], [24, "%"]])
+	_expect("the end is summed up: %s" % [fall._rows], fall._rows.map(func(row: Array) -> Array: return [row[1], row[2]]) == [[5, ""], [5, ""], [24, "%"], [0, ""], [0, ""]])
 	level.kills += 10
 	for i: int in 150:
 		await process_frame
-	_expect("rows come one by one, and what happens later doesn't count", fall._rows_heard == 3 and fall._rows[0][1] == 5)
+	_expect("rows come one by one, and what happens later doesn't count", fall._rows_heard == 5 and fall._rows[0][1] == 5)
 	_main.restart()
 	await process_frame
 	player._grace_left = 0.0
 	_kill(player)
-	_expect("a new map starts a new count", fall._rows.size() == 1 and fall._rows[0][1] == 0 and fall._killer == "" and fall._age == 0.0)
+	_expect("a new map starts a new count", fall._rows.size() == 3 and fall._rows[0][1] == 0 and fall._killer == "" and fall._age == 0.0)
 	for i: int in 60:
 		await process_frame
 	var press := InputEventAction.new()
@@ -1141,7 +1166,7 @@ func _check_fall() -> void:
 	level.wake(level.boss)
 	player._grace_left = 0.0
 	_kill(player)
-	_expect("an unhurt boss has 100% left", fall._rows.back()[1] == 100)
+	_expect("an unhurt boss has 100% left", fall._rows[-3][1] == 100)
 	await _close()
 
 
@@ -1756,6 +1781,8 @@ func _check_home() -> void:
 	_main._travel()
 	await process_frame
 	_expect("clearing the last stage wins the hunt, and a new one begins with nothing", level.is_home and level.depth == 1 and player.inventory.gold == 0 and player.inventory.records["wins"] == 1 and player.inventory.records["runs"] == hunts_ended + 1 and player.inventory.records["deepest"] == Run.LENGTH)
+	_expect("a first win ends on its own screen, which hints at what is below", _main.hud.is_ending() and _main.hud._fall._title == "The hunt is won" and _main.hud._fall._story == FallView.STIRS)
+	_main.hud.close_ending()
 	await _press(&"ui_cancel")
 	_expect("there is nothing to give up at home", _main.pause_menu.visible and not _has_button("Give up"))
 	await _press(&"ui_cancel")

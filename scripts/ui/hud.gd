@@ -28,6 +28,8 @@ var _boss_filled := 0.0
 var _card := TitleCard.new()
 var _streak := StreakView.new()
 var _fall := FallView.new()
+## A won hunt is shown over the hall until a key is pressed.
+var _ending := false
 var _clear := ClearView.new()
 ## Seconds on this map so far, and the gold he came with.
 var _map_time := 0.0
@@ -54,6 +56,24 @@ func show_tip(title: String, text: String) -> void:
 
 
 ## The words stay off whatever they are about: low when it is above the player, else high.
+func show_ending(below: bool, hint: bool) -> void:
+	_ending = true
+	_fall.show_win(player.inventory, below, hint)
+
+
+func close_ending() -> void:
+	_ending = false
+
+
+func is_ending() -> bool:
+	return _ending
+
+
+## Seconds the ending has been up.
+func ending_age() -> float:
+	return _fall.age() if _ending else 0.0
+
+
 func announce(title: String, line: String, color: Color, at: Vector2) -> void:
 	_card_height = 0.72 if at.y <= player.position.y else 0.2
 	_card.show(title, line, color)
@@ -98,7 +118,7 @@ func _process(delta: float) -> void:
 		_boss_filled = minf(1.0, _boss_filled + delta / BOSS_BAR_TIME) if _boss_awake() else 0.0
 		_streak.update(level.streak, delta)
 		_skills.update(player.skills, player.cooldowns, delta)
-		if player.is_dead():
+		if player.is_dead() or _ending:
 			_fall.update(level.hit_stop.real_delta)
 		_health.update(player.health, player.max_health(), delta)
 		if level.boss != null:
@@ -121,7 +141,8 @@ func _draw() -> void:
 	_draw_skills()
 	if _boss_awake():
 		_draw_boss_bar()
-	if level.is_home:
+	# The ending has the middle of the screen to itself.
+	if level.is_home and not _ending:
 		_centered("Choose your next map at the map table" if level.portal == null else "Walk into the portal", size.y - 116, 20, Color(1.0, 0.85, 0.55))
 	for i: int in _messages.size():
 		var message := _messages[_messages.size() - 1 - i]
@@ -137,6 +158,8 @@ func _draw() -> void:
 		_clear.draw(self, Vector2(size.x - 30, 330))
 		_card.draw(self, Vector2(size.x / 2.0, size.y * _card_height))
 	else:
+		_fall.draw(self, size)
+	if _ending and not player.is_dead():
 		_fall.draw(self, size)
 
 
