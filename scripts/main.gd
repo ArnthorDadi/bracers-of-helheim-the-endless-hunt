@@ -54,6 +54,9 @@ func _ready() -> void:
 	(_views[Station.Kind.MAPS] as MapTableView).chosen.connect(_choose)
 	level.message.connect(hud.show_message)
 	level.deeds = player.inventory.deeds
+	level.cleared.connect(func() -> void:
+		if sparring == null:
+			hud.show_clear())
 	player.inventory.deeds.done.connect(_reward)
 	level.announced.connect(hud.announce)
 	level.tip.connect(hud.show_tip)

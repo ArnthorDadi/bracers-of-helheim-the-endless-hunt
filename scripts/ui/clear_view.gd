@@ -1,0 +1,82 @@
+class_name ClearView
+extends RefCounted
+## What the map came to, counted up at the side once its boss is down. It stays until he leaves.
+
+## Seconds until the heading, so the boss's own words come first.
+const WAIT := 1.4
+const ROW_GAP := 0.3
+const COUNT_TIME := 0.45
+const ROW_HEIGHT := 28.0
+const WIDTH := 230.0
+const GOLD := Color(1.0, 0.85, 0.45)
+
+var _title := ""
+## Each is [label, number, color, whether the number is seconds].
+var _rows: Array[Array] = []
+## Negative while there is nothing to show.
+var _age := -1.0
+var _rows_heard := 0
+
+
+func show(level: Level, seconds: float, gold: int) -> void:
+	_age = 0.0
+	_rows_heard = 0
+	_title = "Depth %d cleared" % level.depth
+	_rows = [["Kills", level.kills, Color.WHITE, false]]
+	if level.best_streak >= StreakView.LEAST:
+		_rows.append(["Longest streak", level.best_streak, KillStreak.color_of(level.best_streak), false])
+	_rows.append(["Time", int(seconds), Color.WHITE, true])
+	_rows.append(["Gold found", gold, Loot.GOLD_COLOR, false])
+
+
+## The boss drops gold too, and he picks it up after the count began.
+func found(gold: int) -> void:
+	if is_shown():
+		_rows[-1][1] = gold
+
+
+## Label and number of every row, as they end.
+func rows() -> Array:
+	return _rows.map(func(row: Array) -> Array: return [row[0], row[1]])
+
+
+func clear() -> void:
+	_age = -1.0
+
+
+func is_shown() -> bool:
+	return _age >= 0.0
+
+
+func update(delta: float) -> void:
+	if _age < 0.0:
+		return
+	_age += delta
+	while _rows_heard < _rows.size() and _age >= _row_start(_rows_heard):
+		Sound.play(&"socket", 2.0, pow(2.0, _rows_heard * 3.0 / 12.0))
+		_rows_heard += 1
+
+
+## `corner` is the top right of the list.
+func draw(canvas: CanvasItem, corner: Vector2) -> void:
+	if _age < WAIT:
+		return
+	var shown := minf(1.0, (_age - WAIT) / 0.25)
+	var left := corner.x - WIDTH
+	canvas.draw_rect(Rect2(left - 14.0, corner.y - 26.0, WIDTH + 28.0, 44.0 + _rows.size() * ROW_HEIGHT), Color(0.02, 0.03, 0.05, 0.55 * shown))
+	TitleCard.draw_text(canvas, _title, Vector2(left, corner.y), 20, Color(GOLD, shown), 5)
+	for i: int in _rows.size():
+		var age := _age - _row_start(i)
+		if age < 0.0:
+			continue
+		var row := _rows[i]
+		var alpha := minf(1.0, age / 0.15)
+		var counted := roundi(float(row[1]) * ease(minf(1.0, age / COUNT_TIME), 0.4))
+		var number := "%d:%02d" % [counted / 60, counted % 60] if row[3] else str(counted)
+		var y := corner.y + 32.0 + i * ROW_HEIGHT
+		TitleCard.draw_text(canvas, row[0], Vector2(left, y), 17, Color(1, 1, 1, 0.7 * alpha), 4)
+		TitleCard.draw_text(canvas, number, Vector2(corner.x - TitleCard.width_of(number, 20), y + 1), 20, Color(row[2], alpha), 5)
+
+
+static func _row_start(index: int) -> float:
+	return WAIT + 0.35 + index * ROW_GAP
