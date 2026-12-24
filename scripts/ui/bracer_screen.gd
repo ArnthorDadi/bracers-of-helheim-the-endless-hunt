@@ -224,12 +224,17 @@ func _add_tile(place: ItemTile.Place, index: int, at: Vector2, tile_size: Vector
 
 func _click(tile: ItemTile, button: MouseButton, shift: bool) -> void:
 	if button == MOUSE_BUTTON_RIGHT:
-		if put_back():
+		# Shift + right click on gear always means "break it down", whatever is on the mouse:
+		# an orb still held from the last use must not swallow the click.
+		var breaking := shift and tile.item is Gear
+		if put_back() and not breaking:
 			return
-		if tile.item is Orb:
-			_hold(tile.item as Orb)
-		elif tile.place == ItemTile.Place.BAG and tile.item is Gear and shift:
+		if breaking and tile.place == ItemTile.Place.BAG:
 			_salvage(tile)
+		elif breaking:
+			_say("Take it off first: only gear in the bag can be broken down.", ItemTile.WORSE)
+		elif tile.item is Orb:
+			_hold(tile.item as Orb)
 	elif _held != null:
 		_use_held(tile, shift)
 	elif tile.place == ItemTile.Place.SOCKET and tile.item != null:

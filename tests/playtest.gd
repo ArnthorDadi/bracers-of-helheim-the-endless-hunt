@@ -119,6 +119,7 @@ func _run() -> void:
 		await _check_auto_fire()
 		await _check_settings_rows()
 		await _check_pointer()
+		await _check_break_down_click()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -4666,4 +4667,38 @@ func _check_pointer() -> void:
 	paused = false
 	_expect("the arrowhead in the hall, the aiming ring in a hunt, the arrowhead again while the hunt is paused: %s" % [[hall, hunt, held]],
 		[hall, hunt, held] == [Pointer.Kind.ARROW, Pointer.Kind.AIM, Pointer.Kind.ARROW])
+	await _close()
+
+
+## Shift + right click breaks bag gear down every time: also with an orb still on the mouse,
+## and worn gear answers instead of staying silent.
+func _check_break_down_click() -> void:
+	await _open()
+	var bag := _main.player.inventory
+	var screen := _main.bracer_screen
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for slot: int in bag.slots.size():
+		bag.slots[slot] = null
+	bag.slots[0] = BracerForge.roll(Gear.Rarity.MAGIC, 1, rng)
+	bag.slots[1] = BracerForge.roll(Gear.Rarity.MAGIC, 1, rng)
+	bag.add_orbs(Orb.Kind.EMBER, 2)
+	bag.changed.emit()
+	_main.toggle_bracer()
+	await process_frame
+	var ember := bag.slots.find(bag.find_orb(Orb.Kind.EMBER))
+	await _click(screen._bag_tiles[ember], MOUSE_BUTTON_RIGHT)
+	var holding: bool = screen._held != null
+	await _click(screen._bag_tiles[0], MOUSE_BUTTON_RIGHT, true)
+	_expect("Shift and right click break gear down with an orb still on the mouse, and the orb is let go: %s %s %s" % [holding, bag.slots[0], screen._held],
+		holding and not bag.slots[0] is Gear and screen._held == null)
+	await _click(screen._bag_tiles[1], MOUSE_BUTTON_RIGHT, true)
+	_expect("and the next one at the first click", not bag.slots[1] is Gear)
+	await _click(screen._worn_tile, MOUSE_BUTTON_RIGHT, true)
+	_expect("worn gear says why it stays: %s" % screen._note.text, bag.bracer != null and screen._note.text.contains("Take it off"))
+	var bare := InputEventMouseButton.new()
+	_expect("Shift is read from the click", not ItemTile.shift_down(bare))
+	bare.shift_pressed = true
+	_expect("and found when the click carries it", ItemTile.shift_down(bare))
+	_main.toggle_bracer()
 	await _close()
