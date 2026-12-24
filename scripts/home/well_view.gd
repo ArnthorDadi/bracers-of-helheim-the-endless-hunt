@@ -44,10 +44,15 @@ func _refresh() -> void:
 	queue_redraw()
 
 
-## One line a boon: its name, how far it is, what a rank gives and what the next one costs.
+## One line a boon: its name, how far it is, what a rank gives, what he has of it once that is more than one rank,
+## and what the next one costs.
 func text_of(boon: int) -> String:
 	var price := inventory.boons.cost(boon)
-	return "%s  %d of %d:  %s  -  %s" % [Boons.ALL[boon][0], inventory.boons.ranks[boon], Boons.most(boon), Boons.ALL[boon][1],
+	var rank: int = inventory.boons.ranks[boon]
+	var gives: String = Boons.ALL[boon][1]
+	if rank >= 2 and StatMod.times(gives, rank) != "":
+		gives += ", you have %s" % StatMod.times(gives, rank)
+	return "%s  %d of %d:  %s  -  %s" % [Boons.ALL[boon][0], rank, Boons.most(boon), gives,
 		"full" if price == 0 else "%d souls" % price]
 
 

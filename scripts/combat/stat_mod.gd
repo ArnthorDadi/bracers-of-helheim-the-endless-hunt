@@ -22,6 +22,16 @@ static func make(p_stat: StringName, p_kind: Kind, p_value: float, p_tag: String
 	return mod
 
 
+## The first number in `words`, taken `count` times, with its sign and percent: "+6 max health" three times is "+18".
+## For what is held several times and adds up. "" when the words hold no number.
+static func times(words: String, count: int) -> String:
+	var found := RegEx.create_from_string("(\\+?)(\\d+(?:\\.\\d+)?)(%?)").search(words)
+	if found == null:
+		return ""
+	var sum := found.get_string(2).to_float() * count
+	return found.get_string(1) + (("%.2f" % sum).rstrip("0").rstrip(".") if found.get_string(2).contains(".") else str(roundi(sum))) + found.get_string(3)
+
+
 ## Text for item tooltips, such as "24% increased ice damage".
 func describe() -> String:
 	var percent := "%d%%" % roundi(absf(value) * 100.0)

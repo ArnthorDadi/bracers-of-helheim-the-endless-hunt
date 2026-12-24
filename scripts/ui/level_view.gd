@@ -92,14 +92,9 @@ static func held_text(rise: int, held: int) -> String:
 	if held == 0:
 		return "New to this hunt."
 	var words: String = Growth.RISES[rise][1]
-	var found := RegEx.create_from_string("(\\+?)(\\d+(?:\\.\\d+)?)(%?)").search(words)
-	if found == null:
+	if StatMod.times(words, held) == "":
 		return "Chosen %d time%s." % [held, "" if held == 1 else "s"]
-	var one := found.get_string(2).to_float()
-	var say := func(times: int) -> String:
-		var sum := one * times
-		return found.get_string(1) + (("%.2f" % sum).rstrip("0").rstrip(".") if found.get_string(2).contains(".") else str(roundi(sum))) + found.get_string(3)
-	return "Now %s, with this %s." % [say.call(held), say.call(held + 1)]
+	return "Now %s, with this %s." % [StatMod.times(words, held), StatMod.times(words, held + 1)]
 
 
 func _draw() -> void:
