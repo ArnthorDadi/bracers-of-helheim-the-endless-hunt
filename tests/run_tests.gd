@@ -517,6 +517,7 @@ func _test_home() -> void:
 	_check("each biome has its own name, floor and walls", looks.size(), Biome.Kind.size())
 	_check("fire in the floor stays dimmer than an attack warning", FloorTiles.FIRE_MOST < 0.7, true)
 	_check("only the ember forge has fire in its floor", [Biome.of(Biome.Kind.BARROW).fire.a, Biome.of(Biome.Kind.ICE).fire.a, Biome.of(Biome.Kind.FORGE).fire.a], [0.0, 0.0, 1.0])
+	_check("only the hall is built of timber, with shields on its walls", [Biome.hall().masonry == Biome.Masonry.TIMBER, Biome.hall().shields.size() > 2, range(Biome.Kind.size()).any(func(kind: int) -> bool: return Biome.of(kind).masonry == Biome.Masonry.TIMBER or not Biome.of(kind).shields.is_empty())], [true, true, false])
 	_check("the hall is none of them, and has nothing lying about", [Biome.hall().noun, Biome.hall().litter.size(), Biome.hall().props.size(), Biome.hall().roots.a], ["hall", 0, 0, 0.0])
 	for kind: int in Biome.Kind.size():
 		var biome := Biome.of(kind as Biome.Kind)

@@ -7,7 +7,12 @@ const COURSE := 18.0
 const JOINT := 0.018
 ## Of the top that is a slab, inside its rim.
 const SLAB := 0.86
+## Of tall timber faces that have a shield hung on them.
+const HUNG := 0.45
+const IRON := Color(0.36, 0.37, 0.42)
 
+## Nothing is hung on it: a torch has the place.
+var bare := false
 var _height: float
 var _tint: float
 var _biome: Biome
@@ -54,6 +59,9 @@ func _add_face(shape: Triangles, from: Vector2, to: Vector2, color: Color, dice:
 	if _biome.masonry == Biome.Masonry.SHEER:
 		_add_sheer(shape, from, to, color, dice)
 		return
+	if _biome.masonry == Biome.Masonry.TIMBER:
+		_add_timber(shape, from, to, color, dice)
+		return
 	var courses := maxi(1, roundi(_height / COURSE))
 	var tall := _height / courses
 	shape.add_quad([from, to, to + Vector2(0, -_height), from + Vector2(0, -_height)], color.darkened(0.55))
@@ -80,6 +88,69 @@ func _add_face(shape: Triangles, from: Vector2, to: Vector2, color: Color, dice:
 			shape.add_quad([a + low, b + low, b + high, a + high], stone)
 			# The upper edge catches the light.
 			shape.add_quad([a + high + Vector2(0, 2.5), b + high + Vector2(0, 2.5), b + high, a + high], stone.lightened(0.14))
+
+
+## One face of a longhouse: upright staves between a sill beam and a wall plate, a post where the face begins.
+func _add_timber(shape: Triangles, from: Vector2, to: Vector2, color: Color, dice: RandomNumberGenerator) -> void:
+	var up := Vector2(0, -_height)
+	shape.add_quad([from, to, to + up, from + up], color.darkened(0.6))
+	var sill := minf(9.0, _height * 0.25)
+	var plate := minf(8.0, _height * 0.22)
+	var staves := 5
+	for stave: int in staves:
+		var a := from.lerp(to, float(stave) / staves + JOINT)
+		var b := from.lerp(to, float(stave + 1) / staves - JOINT)
+		var wood := color.lightened(dice.randf_range(0.0, 0.08)) if dice.randf() < 0.5 else color.darkened(dice.randf_range(0.0, 0.18))
+		var low := Vector2(0, -sill)
+		var high := Vector2(0, -_height + plate)
+		# Darker with smoke towards the roof, and with damp towards the floor.
+		var mid := low.lerp(high, 0.5)
+		shape.add_quad([a + low, b + low, b + mid, a + mid], wood.darkened(0.1))
+		shape.add_quad([a + mid, b + mid, b + high, a + high], wood)
+		# One edge of every stave catches the light.
+		shape.add_quad([a + low, a + low + Vector2(1.5, 0), a + high + Vector2(1.5, 0), a + high], wood.lightened(0.16))
+		if dice.randf() < 0.35 and _height > 30.0:
+			var knot := a.lerp(b, 0.5) + low.lerp(high, dice.randf_range(0.15, 0.85))
+			shape.add_quad([knot + Vector2(-2, -3), knot + Vector2(2, -3), knot + Vector2(2, 3), knot + Vector2(-2, 3)], wood.darkened(0.35))
+	# The beams, each with a lit upper edge.
+	var beam := color.darkened(0.3)
+	shape.add_quad([from, to, to + Vector2(0, -sill), from + Vector2(0, -sill)], beam.lerp(_biome.patch, 0.4))
+	shape.add_quad([from + Vector2(0, -sill), to + Vector2(0, -sill), to + Vector2(0, -sill + 2.0), from + Vector2(0, -sill + 2.0)], beam.lightened(0.2))
+	shape.add_quad([from + up + Vector2(0, plate), to + up + Vector2(0, plate), to + up, from + up], beam)
+	shape.add_quad([from + up + Vector2(0, plate), to + up + Vector2(0, plate), to + up + Vector2(0, plate - 2.0), from + up + Vector2(0, plate - 2.0)], beam.darkened(0.4))
+	# The post.
+	var post := from.lerp(to, 0.09)
+	shape.add_quad([from, post, post + up, from + up], beam.lightened(0.08))
+	shape.add_quad([post, post + Vector2(1.5, 0), post + Vector2(1.5, 0) + up, post + up], beam.darkened(0.45))
+	if not _biome.shields.is_empty() and _height > 50.0 and dice.randf() < HUNG and not bare:
+		_add_shield(shape, from.lerp(to, 0.56) + up * 0.52, (to - from).normalized(), minf(19.0, _height * 0.26), dice)
+
+
+## A round shield flat against a face that runs along `along`: two colours in quarters, an iron rim and boss.
+func _add_shield(shape: Triangles, at: Vector2, along: Vector2, size: float, dice: RandomNumberGenerator) -> void:
+	var first := _biome.shields[dice.randi() % _biome.shields.size()]
+	var second := _biome.shields[dice.randi() % _biome.shields.size()]
+	if second == first:
+		second = first.darkened(0.35)
+	var turned := dice.randf() * TAU
+	var halves := dice.randf() < 0.5
+	var points := 16
+	var rim := func(i: int, reach: float) -> Vector2:
+		var angle := TAU * i / points
+		return at + along * cos(angle) * reach + Vector2(0, -sin(angle) * reach)
+	for i: int in points:
+		# Its shadow on the wall, then the rim, then the painted boards.
+		shape.add_quad([at + Vector2(2, 3), rim.call(i, size) + Vector2(2, 3), rim.call(i + 1, size) + Vector2(2, 3), at + Vector2(2, 3)], Color(0, 0, 0, 0.35))
+	for i: int in points:
+		shape.add_quad([at, rim.call(i, size), rim.call(i + 1, size), at], IRON)
+	for i: int in points:
+		var part := int(floor((TAU * (i + 0.5) / points + turned) / (PI if halves else PI * 0.5)))
+		var paint := first if part % 2 == 0 else second
+		shape.add_quad([at, rim.call(i, size * 0.86), rim.call(i + 1, size * 0.86), at], paint)
+	for i: int in points:
+		shape.add_quad([at, rim.call(i, size * 0.26), rim.call(i + 1, size * 0.26), at], IRON.lightened(0.25))
+	for i: int in points:
+		shape.add_quad([at, rim.call(i, size * 0.12), rim.call(i + 1, size * 0.12), at], IRON.lightened(0.6))
 
 
 ## One face of ice: upright facets of different shades, light caught in some, a crack here and there, frost at the foot.

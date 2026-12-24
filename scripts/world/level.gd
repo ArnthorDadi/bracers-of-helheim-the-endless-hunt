@@ -539,6 +539,7 @@ func _hang_torches(tall: Dictionary) -> void:
 				continue
 			var torch := Torch.create(player, side, Torch.COLD_FIRE if cold else Torch.FIRE)
 			(tall[cell] as Wall).add_child(torch)
+			(tall[cell] as Wall).bare = true
 			torches.append(torch)
 			taken.append(cell)
 
