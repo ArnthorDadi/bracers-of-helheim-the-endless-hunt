@@ -120,6 +120,7 @@ func _draw() -> void:
 		var row: Array = Growth.RISES[_offers[card]]
 		var color: Color = row[5]
 		var marked := card == _cursor and is_listening()
+		Paper.sheet(self, rect, risen)
 		draw_rect(rect, Color(PANEL, risen))
 		draw_rect(rect, Color(color, risen * (1.0 if marked else 0.55)), false, 4.0 if marked else 2.0)
 		if marked:

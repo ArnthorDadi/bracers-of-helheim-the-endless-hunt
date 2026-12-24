@@ -79,6 +79,15 @@ static func copies(thing: Node2D, paint: Callable) -> Array[Node2D]:
 	return made
 
 
+## A board of a menu as a sheet of paper lying on the screen: its thrown shadow and its pale edge, drawn on
+## `on` before the board itself is. `seen` fades both with the board. Nothing when the look is off.
+static func sheet(on: CanvasItem, board: Rect2, seen := 1.0) -> void:
+	if not Paper.on:
+		return
+	on.draw_rect(Rect2(board.position + Vector2(7.0, 8.0), board.size), Color(0.0, 0.0, 0.0, 0.45 * seen))
+	on.draw_rect(board.grow(4.0), Color(EDGE, seen))
+
+
 ## The page's grain over the world, carried by him so it is always under the camera.
 static func grain(carrier: Node2D) -> void:
 	if not on:
