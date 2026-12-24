@@ -1574,7 +1574,7 @@ func _check_home() -> void:
 	var level := _main.level
 	var player := _main.player
 	var bag := player.inventory
-	_expect("the game starts at home, in peace", level.is_home and level.enemies.is_empty() and level.ambushes.is_empty() and level.stations.size() == 4)
+	_expect("the game starts at home, in peace", level.is_home and level.enemies.is_empty() and level.ambushes.is_empty() and level.stations.size() == Station.Kind.size())
 	for i: int in 40:
 		await process_frame
 	await _screenshot("home")
@@ -1650,7 +1650,9 @@ func _check_home() -> void:
 	_expect("his wounds go through the door with him: %d" % roundi(player.health), is_equal_approx(player.health, player.max_health() - 60.0) or absf(player.health - 40.0) < 2.0)
 	level.offer.reward = MapOffer.Reward.REST
 	player.health = 20.0
+	var souls_had := player.inventory.souls
 	_main._give_reward()
+	_expect("the boss of the second stage leaves a soul", player.inventory.souls == souls_had + Inventory.souls_for(2) and Inventory.souls_for(2) == 1)
 	_expect("a room of rest gives half his health back", absf(player.health - 20.0 - player.max_health() * MapOffer.REWARD_REST) < 2.0)
 	level.offer.reward = door_prize
 	_expect("the door he takes is the next stage, with the prize it showed", not level.is_home and level.depth == 2 and level.offer.reward == door_prize and door_prize != MapOffer.Reward.NONE and not doors.visible and not paused and _main._next_stage == 0)

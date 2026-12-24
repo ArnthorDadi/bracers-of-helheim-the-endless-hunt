@@ -22,7 +22,7 @@ var sparring: Sparring
 @onready var _travel_view: TravelView = $Interface/TravelView
 @onready var _views: Dictionary[Station.Kind, StationView] = {
 	Station.Kind.MAPS: MapTableView.new(), Station.Kind.FORGE: ForgeView.new(), Station.Kind.RUNES: RuneStoneView.new(),
-	Station.Kind.STASH: StashView.new()}
+	Station.Kind.STASH: StashView.new(), Station.Kind.WELL: WellView.new()}
 @onready var stats_view := StatsView.new()
 @onready var minimap: Minimap = $Interface/Minimap
 @onready var menu_tabs := MenuTabs.new()
@@ -267,20 +267,26 @@ func _keep_choosing() -> void:
 func _give_reward() -> void:
 	if sparring != null:
 		return
-	if level.offer.reward == MapOffer.Reward.REST:
-		player.heal(player.max_health() * MapOffer.REWARD_REST)
-		Sound.play(&"equip")
-		hud.show_message("You rest, and your wounds close", MapOffer.REWARD_COLORS[MapOffer.Reward.REST])
-		return
-	if level.offer.reward != MapOffer.Reward.FORGE:
-		return
-	if player.inventory.grant_socket():
-		Sound.play(&"equip")
-		hud.show_message("Your bracer has a new socket", MapOffer.REWARD_COLORS[MapOffer.Reward.FORGE])
-	else:
-		# Every socket is there already.
-		player.inventory.add_orbs(Orb.Kind.EMBER, MapOffer.REWARD_ORBS)
-		hud.show_message("+ %d Dwarven Embers" % MapOffer.REWARD_ORBS, MapOffer.REWARD_COLORS[MapOffer.Reward.FORGE])
+	# The boss's soul is his whatever happens next. A fall keeps it.
+	var souls := Inventory.souls_for(level.depth)
+	player.inventory.earn_souls(souls)
+	var words := "+ %d %s" % [souls, "soul" if souls == 1 else "souls"]
+	var color := WellView.SOUL
+	match level.offer.reward:
+		MapOffer.Reward.REST:
+			player.heal(player.max_health() * MapOffer.REWARD_REST)
+			words = "You rest, and your wounds close    " + words
+			color = MapOffer.REWARD_COLORS[MapOffer.Reward.REST]
+		MapOffer.Reward.FORGE:
+			color = MapOffer.REWARD_COLORS[MapOffer.Reward.FORGE]
+			if player.inventory.grant_socket():
+				words = "Your bracer has a new socket    " + words
+			else:
+				# Every socket is there already.
+				player.inventory.add_orbs(Orb.Kind.EMBER, MapOffer.REWARD_ORBS)
+				words = "+ %d Dwarven Embers    %s" % [MapOffer.REWARD_ORBS, words]
+	Sound.play(&"equip")
+	hud.show_message(words, color)
 
 
 ## He can still change his mind until he walks in.

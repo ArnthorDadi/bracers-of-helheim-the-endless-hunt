@@ -78,7 +78,7 @@ const PACK_GAP := 10.0
 ## No pack within this many cells from the start, so none is awake or in plain view there.
 const SAFE_CELLS := 16.0
 ## Cells in the hall.
-const STATIONS := {Station.Kind.FORGE: Vector2(41.6, 46), Station.Kind.RUNES: Vector2(46.5, 41.6), Station.Kind.MAPS: Vector2(49, 44), Station.Kind.STASH: Vector2(41.6, 49)}
+const STATIONS := {Station.Kind.FORGE: Vector2(41.6, 46), Station.Kind.RUNES: Vector2(46.5, 41.6), Station.Kind.MAPS: Vector2(49, 44), Station.Kind.STASH: Vector2(41.6, 49), Station.Kind.WELL: Vector2(44.8, 49.2)}
 const HEARTH := Vector2(45, 45)
 const HALL_PORTAL := Vector2(42, 42)
 ## Share of the cells in front of a wall where something stands, and how far from the start the first may be.

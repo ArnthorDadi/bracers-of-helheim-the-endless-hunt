@@ -11,8 +11,9 @@ enum Result { LOADED, MISSING, BROKEN }
 ## 4 did not remember which enemy tips were shown.
 ## 5 had no deeds.
 ## 6 kept no records.
+## 8 had no souls and no boons.
 ## 7 had maps without end. Its depth becomes the stage of a hunt under way.
-const VERSION := 8
+const VERSION := 9
 ## More than anyone can earn, and still safe to add to.
 const MAX_GOLD := 1000000000
 
@@ -30,6 +31,8 @@ static func write(path: String, inventory: Inventory, depth: int) -> bool:
 		"met": inventory.met,
 		"deeds": inventory.deeds.pack(),
 		"records": inventory.records,
+		"souls": inventory.souls,
+		"boons": inventory.boons.ranks,
 	}
 	# Written beside the old save and then swapped in, so a crash can't leave half a file.
 	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
@@ -58,6 +61,9 @@ static func read(path: String, inventory: Inventory) -> Dictionary:
 	inventory.deeds.unpack(data["deeds"])
 	for key: String in inventory.records:
 		inventory.records[key] = int(data["records"][key])
+	inventory.souls = int(data["souls"])
+	inventory.boons.unpack(data["boons"])
+	inventory.bless()
 	inventory.stash.clear()
 	for tab: Array in data["stash"]:
 		inventory.stash.append(Inventory.empty_tab())
@@ -127,6 +133,13 @@ static func _parse(path: String) -> Dictionary:
 	if _in_range(data.get("version"), 7, 7) and data.get("records") is Dictionary and _is_number(data.get("depth")):
 		data["depth"] = clampi(int(data["depth"]), 1, Run.LENGTH)
 		data["records"].merge({"runs": 0, "wins": 0, "deepest": data["depth"] - 1})
+		data["version"] = 8
+	if _in_range(data.get("version"), 8, 8):
+		data["souls"] = 0
+		var no_boons: Array[int] = []
+		no_boons.resize(Boons.COUNT)
+		no_boons.fill(0)
+		data["boons"] = no_boons
 		data["version"] = VERSION
 	return data if _is_valid(data) else {}
 
@@ -235,6 +248,7 @@ static func _is_valid(data: Dictionary) -> bool:
 		and _in_range(data["stash"].size(), 1, Inventory.TAB_COSTS.size() + 1) \
 		and _is_list(data.get("met"), -1, func(kind: Variant) -> bool: return kind is String) \
 		and _is_list(data.get("deeds"), -1, _is_deed) and data["deeds"].size() <= Deeds.COUNT \
+		and _in_range(data.get("souls"), 0, 10000000) and _is_list(data.get("boons"), Boons.COUNT, func(rank: Variant) -> bool: return _in_range(rank, 0, 100)) \
 		and data.get("records") is Dictionary and ["kills", "streak", "time", "runs", "wins", "deepest"].all(func(key: String) -> bool: return _in_range(data["records"].get(key), 0, 10000000))
 
 
