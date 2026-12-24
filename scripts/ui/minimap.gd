@@ -3,6 +3,8 @@ extends Control
 ## Shows the parts of the dungeon the player has been near. Sits in a corner, or large and see-through over the whole screen.
 
 const SIGHT := 12
+## With this many enemies or fewer left, each is marked.
+const LAST_FEW := 5
 const CELL := 2.3
 const LARGE_CELL := 7.0
 const LARGE_ALPHA := 0.75
@@ -95,6 +97,11 @@ func _draw() -> void:
 		for spot: Vector2 in level.ambushes:
 			if is_seen(spot):
 				_mark(center, spot, Color(0.3, 0.9, 0.45), 3.5)
+	if level.left() <= LAST_FEW:
+		# The last ones show wherever they are, so nobody combs the whole map for one draugr.
+		for enemy: Draugr in level.enemies:
+			if enemy != level.boss:
+				_mark(center, enemy.ground, Color(1.0, 0.55, 0.3), 2.5)
 	if level.boss != null and is_seen(level.boss.ground):
 		_mark(center, level.boss.ground, Color(1.0, 0.25, 0.2), 4.5)
 	if level.portal != null:

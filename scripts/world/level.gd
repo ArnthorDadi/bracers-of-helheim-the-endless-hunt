@@ -7,6 +7,8 @@ signal leaving
 signal finished
 ## The boss is down.
 signal cleared
+## The boss is down and nothing else is left either. Once per map.
+signal swept
 signal message(text: String, color: Color)
 ## Big words across the screen, about something at `at` on the screen plane.
 ## A few words about a kind of enemy the player meets for the first time.
@@ -63,6 +65,8 @@ const FIRST_PACK_SHARE := 0.5
 ## Places where draugr climb out of the ground around the player.
 const AMBUSHES := 9
 const AMBUSH_SIZE := 5
+## Seconds a map must stay empty before it counts as swept.
+const SWEEP_WAIT := 0.6
 const GROWTH := 2
 const MOST_GROWTH := 10
 const AMBUSH_RANGE := 230.0
@@ -102,6 +106,11 @@ var map: DungeonMap
 var enemies: Array[Draugr] = []
 var awake: Array[Draugr] = []
 var ambushes: Array[Vector2] = []
+## Graves that have not let their draugr out yet.
+var graves := 0
+var is_swept := false
+## Seconds the map has been empty. A split elite's twins come a moment after it dies.
+var _empty_for := 0.0
 var boss: Boss
 var portal: Portal
 var kills := 0
@@ -134,6 +143,13 @@ func _process(delta: float) -> void:
 		player_field = map.distance_field(cell, FIELD_LIMIT)
 	if streak.run_down(delta):
 		_end_streak()
+	if not is_home and not is_swept and boss == null and portal != null and left() == 0 and hidden() == 0:
+		_empty_for += delta
+		if _empty_for >= SWEEP_WAIT:
+			is_swept = true
+			swept.emit()
+	else:
+		_empty_for = 0.0
 	_wake_left -= delta
 	if _wake_left <= 0.0:
 		_wake_left = WAKE_CHECK
@@ -216,6 +232,9 @@ func _clear(p_depth: int, map_seed: int) -> void:
 	enemies.clear()
 	awake.clear()
 	ambushes.clear()
+	graves = 0
+	is_swept = false
+	_empty_for = 0.0
 	torches.clear()
 	boss = null
 	portal = null
@@ -241,8 +260,20 @@ func raise_draugr(at: Vector2) -> void:
 	wake(spawn(DRAUGR, at))
 
 
+## Enemies standing on the map, the boss not counted.
+func left() -> int:
+	return enemies.size() - int(boss != null and enemies.has(boss))
+
+
+## Ambushes nobody has walked into yet, and one more while graves are still opening.
+## How many draugr an ambush holds is not known before it springs.
+func hidden() -> int:
+	return ambushes.size() + int(graves > 0)
+
+
 ## A draugr that climbs out of the ground and then attacks.
 func dig_up(at: Vector2) -> void:
+	graves = maxi(0, graves - 1)
 	var enemy := spawn(DRAUGR, at)
 	enemy.rise()
 	wake(enemy)
@@ -440,6 +471,7 @@ func _spring_ambush() -> void:
 		var at := map.constrain(player.ground + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(130.0, 290.0), Draugr.RADIUS)
 		if at.distance_to(player.ground) > 110.0 and map.has_line(player.ground, at):
 			add_effect(Grave.create(self, at, rng.randf() * 0.9))
+			graves += 1
 
 
 func _wake_nearby() -> void:
