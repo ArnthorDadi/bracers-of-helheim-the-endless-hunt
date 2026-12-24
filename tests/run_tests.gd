@@ -778,7 +778,8 @@ func _test_stash() -> void:
 	_check("a first win says what stirs below, and what he keeps", [end_words._title, end_words._story, end_words._rows.map(func(row: Array) -> Array: return [row[0], row[1]]), end_words._closing],
 		["The hunt is won", FallView.STIRS, [["Hunts won", 1], ["Hunts begun", 2], ["Souls kept", 4], ["Renown kept", 9]], FallView.WIN_WORDS])
 	_check("the bolt has thunder of its own, and a critical hit a sound", [Player.CAST_SOUNDS[Rune.Shape.BOLT], Sound.EFFECTS.has(&"thunder"), Sound.EFFECTS.has(&"crit"), ResourceLoader.exists("res://assets/audio/sfx/crit.ogg"), ResourceLoader.exists("res://assets/audio/sfx/thunder.ogg")], [&"thunder", true, true, true, true])
-	_check("the early stages are as they were, and the late ones harder each time", [Run.late_health(1), Run.late_health(3), Run.late_damage(3), snappedf(Run.late_health(4), 0.01), snappedf(Run.late_health(10), 0.01), snappedf(Run.late_damage(10), 0.01), Run.late_health(11) > Run.late_health(10)], [1.0, 1.0, 1.0, 1.18, 3.19, 1.95, true])
+	_check("the early stages are as they were, and the late ones harder each time", [Run.late_health(1), Run.late_health(3), Run.late_damage(3), snappedf(Run.late_health(4), 0.01), snappedf(Run.late_health(10), 0.01), snappedf(Run.late_damage(10), 0.01), Run.late_health(11) > Run.late_health(10)], [1.0, 1.0, 1.0, 1.18, 3.19, 1.23, true])
+	_check("late draugr run faster each stage", [Run.late_haste(3), snappedf(Run.late_haste(4), 0.001), snappedf(Run.late_haste(10), 0.01)], [1.0, 1.025, 1.19])
 	var bolt_rune := RuneLibrary.find(&"storm")
 	_check("the rune stone says what stands between him and a rune", [RuneStoneView.price_line(bolt_rune, 8), RuneStoneView.price_line(bolt_rune, 12)], ["4 more renown carves it", "Click to carve it for 12 renown"])
 	var last_doors := MapOffer.doors(Run.LENGTH, RandomNumberGenerator.new())
