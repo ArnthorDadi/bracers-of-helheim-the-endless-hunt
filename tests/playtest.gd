@@ -198,9 +198,11 @@ func _climb(map_seed: int) -> void:
 	await _open()
 	_main.player.inventory.rng.seed = map_seed
 	# One of the hunts is sworn, so every round shows how hard the oaths make it.
-	# CLIMB_OATHS=0,2 swears those instead, to try one alone.
+	# CLIMB_OATHS=0,2 swears those instead, to try one alone; CLIMB_OATHS=none swears nothing.
 	var asked_oaths := OS.get_environment("CLIMB_OATHS")
-	if asked_oaths != "":
+	if asked_oaths == "none":
+		pass
+	elif asked_oaths != "":
 		for asked_oath: String in asked_oaths.split(","):
 			_main.player.inventory.swear(int(asked_oath))
 	elif map_seed == 23:
@@ -212,6 +214,8 @@ func _climb(map_seed: int) -> void:
 	print("door: %d" % climb_door)
 	_main.start_map(1, map_seed)
 	var way_on: MapTableView = _main._views[Station.Kind.MAPS]
+	# The gifts he holds, kept here because a won hunt empties his bag.
+	var gift_names: PackedStringArray = []
 	for stage: int in range(1, Run.LENGTH + 1):
 		var wins_before: int = _main.player.inventory.records["wins"]
 		# How the stage hurt him: [hits, shares of his health lost, the largest, his lowest health, who hit hardest].
@@ -236,14 +240,23 @@ func _climb(map_seed: int) -> void:
 		print("wounds %d: %d hits took %.0f%% of his health, lowest %.0f%%, hardest %.0f%% from %s, last from %s, boss %s" % [stage, wounds[0], wounds[1] * 100.0,
 			wounds[3] * 100.0, wounds[2] * 100.0, wounds[4], hunted.last_hit_by, _main.level.boss.spoken_name() if _main.level.boss != null else "down"])
 		if won or not cleared or stage >= maxi(1, int(OS.get_environment("CLIMB_STAGES")) if OS.get_environment("CLIMB_STAGES") != "" else Run.LENGTH):
+			# What the gods gave him, so a weak hunt can be told from a weak build.
+			print("gifts: %s" % ", ".join(gift_names))
 			break
 		# Through the first door, whatever it holds; CLIMB_DOOR=2 takes the cursed one instead, to weigh the doors.
 		way_on._cards[climb_door].pressed.emit()
 		await process_frame
-		# And the first gift offered, as often as the gods give behind that door.
+		# And a gift, as often as the gods give behind that door: another card each stage, so no hunt is
+		# built from one card alone (the first card every time once gave four gifts of speed and no hunt won).
+		# Before stages 5 and 8 that is the last card, Hel's bargain.
 		while _main.blessing_view.visible:
-			_main.blessing_view._cards[0].pressed.emit()
+			var gift_held: int = _main.player.inventory.blessings.taken.size()
+			var gift_cards: Array = _main.blessing_view._cards
+			gift_cards[stage % gift_cards.size()].pressed.emit()
 			await process_frame
+			var gifts_now: Array[int] = _main.player.inventory.blessings.taken
+			for gift_at: int in range(gift_held, gifts_now.size()):
+				gift_names.append(Blessings.title(gifts_now[gift_at]))
 	await _close()
 
 
