@@ -44,11 +44,17 @@ const ALL: Array[Array] = [
 	["Hrungnir's Tread", "Jötunn Slam is ready 40% faster", &"speed", StatMod.Kind.INCREASED, 0.4, 1, Color("b48cff"), &"physical"],
 	["Ymir's Marrow", "Breath of Niflheim hits 50% harder", &"damage", StatMod.Kind.MORE, 0.5, 1, Color("b48cff"), &"ice"],
 	["Magni's Arm", "Wrath of Thor hits 50% harder", &"damage", StatMod.Kind.MORE, 0.5, 1, Color("b48cff"), &"bolt"],
+	# Gifts for blasts (see BLAST): worth nothing to a thrower, so they are offered only to one who carries a skill that blasts.
+	["Jörmungandr's Coil", "Blasts strike again, for 25% of the hit", &"aftershock", StatMod.Kind.FLAT, 0.25, 2, Color("7ad0b0"), &"area"],
+	["Surtr's Wake", "Blasts leave fire on the ground, burning for 30% of the hit", &"burning", StatMod.Kind.FLAT, 0.3, 2, Color("ff9a3c"), &"area"],
 ]
 ## Gifts two gods give together: offered only to one who holds a gift of each, and held once. They are what a hunt is steered towards.
 const JOINED := {14: [0, 8], 15: [6, 9], 16: [7, 0], 17: [1, 10], 18: [13, 5], 19: [2, 12], 26: [24, 3], 27: [25, 11]}
 ## Gifts for one skill rune, two for each: offered only while that rune sits on his bracer, and held once.
 const RUNED := {20: &"mjolnir", 21: &"jotunn", 22: &"nifl", 23: &"storm", 28: &"mjolnir", 29: &"jotunn", 30: &"nifl", 31: &"storm"}
+## Gifts that touch only skills that blast, and the skill runes that do: offered only while one of those sits on his bracer.
+const BLAST: Array[int] = [32, 33]
+const BLAST_RUNES: Array[StringName] = [&"jotunn", &"nifl"]
 ## A rune gift takes the last place of every third offering.
 const RUNED_EVERY := 3
 ## How many he chooses from.
@@ -159,7 +165,7 @@ func offer(rng: RandomNumberGenerator, carried: Array[StringName] = []) -> Array
 	var open: Array[int] = []
 	var ready: Array[int] = []
 	for blessing: int in ALL.size():
-		if is_open(blessing) and not is_runed(blessing):
+		if is_open(blessing) and not is_runed(blessing) and (not BLAST.has(blessing) or BLAST_RUNES.any(carried.has)):
 			(ready if is_joined(blessing) else open).append(blessing)
 	var picked: Array[int] = []
 	# A joined gift he has earned is always among them, first.
