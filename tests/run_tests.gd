@@ -592,6 +592,10 @@ func _test_reading() -> void:
 	for id: StringName in RuneArt.PICTURES:
 		var rows: Array = RuneArt.PICTURES[id]
 		_check("picture of %s is square" % id, rows.size() == RuneArt.SIDE and rows.all(func(row: String) -> bool: return row.length() == RuneArt.SIDE), true)
+	var relic_pictures := {}
+	for relic_row: Array in Artifacts.ALL:
+		relic_pictures["".join(RuneArt.PICTURES.get(StringName("relic_%s" % relic_row[0]), []))] = true
+	_check("every artifact has a picture of its own, and no two are alike", [relic_pictures.size(), relic_pictures.has("")], [Artifacts.ALL.size(), false])
 	_check("every rune has a picture and a tag", RuneLibrary.all().all(func(rune: Rune) -> bool: return RuneArt.PICTURES.has(rune.id) and rune.short != ""), true)
 
 
