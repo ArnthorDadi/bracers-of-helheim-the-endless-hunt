@@ -23,6 +23,8 @@ const CRACKED := 0.13
 const SHEETS := 4
 const ICE_CRACKED := 0.3
 const SNOWED_IN := 0.42
+## A cell is asked this many times each way where the snow lies.
+const DRIFT := 4
 ## Where the floor is this worn, single stones are gone; here, all of them.
 ## Where the floor runs this hot, fire shows in its joints.
 const HOT := 0.2
@@ -77,7 +79,7 @@ func _draw() -> void:
 				continue
 			var shade := clampf(0.5 + _noise.get_noise_2d(x, y) * 0.8, 0.0, 1.0)
 			var color := _biome.floor_low.lerp(_biome.floor_high, shade)
-			var damp := _noise.get_noise_2d(x * 0.6 + 200.0, y * 0.6) * 1.4
+			var damp := _damp_at(Vector2(x, y))
 			if _map.in_arena(cell):
 				color = color.lerp(_biome.arena, _biome.arena_strength)
 				damp = 0.0
@@ -163,9 +165,16 @@ func _add_earth(shape: Triangles, cell: Vector2i, dice: RandomNumberGenerator) -
 func _add_ice(shape: Triangles, cell: Vector2i, color: Color, damp: float) -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = hash(cell)
-	if damp > SNOWED_IN:
+	# Where the drift lies is asked of several places in the cell, so that its edge runs through cells and not around them.
+	var under: Array[Vector2] = []
+	if damp > 0.1:
+		for i: int in DRIFT * DRIFT:
+			var at := Vector2(i % DRIFT + 0.5, i / DRIFT + 0.5) / DRIFT
+			if _damp_at(Vector2(cell) + at - Vector2(0.5, 0.5)) > SNOWED_IN:
+				under.append(at)
+	var snow := _biome.patch.darkened(dice.randf_range(0.0, 0.08))
+	if under.size() == DRIFT * DRIFT:
 		# No joints in snow: one soft cover, a little uneven.
-		var snow := _biome.patch.darkened(dice.randf_range(0.0, 0.08))
 		shape.add_quad(_quad(cell, Vector2.ZERO, Vector2.ONE), snow)
 		if dice.randf() < 0.5:
 			var from := Vector2(dice.randf_range(0.1, 0.5), dice.randf_range(0.1, 0.5))
@@ -182,6 +191,25 @@ func _add_ice(shape: Triangles, cell: Vector2i, color: Color, damp: float) -> vo
 			_add_glint(shape, cell, part, sheet.lightened(0.2), dice)
 		if dice.randf() < ICE_CRACKED:
 			_add_crack(shape, cell, part, sheet.lightened(0.45), dice)
+	# The edge of a drift: lobes of snow over the ice, each with a rim of shade that shows only where the drift ends.
+	var lobes: Array[Vector3] = []
+	for at: Vector2 in under:
+		lobes.append(Vector3(at.x + dice.randf_range(-0.05, 0.05), at.y + dice.randf_range(-0.05, 0.05), dice.randf_range(0.19, 0.25)))
+	for lobe: Vector3 in lobes:
+		_add_lobe(shape, cell, Vector2(lobe.x, lobe.y) + Vector2(0.02, 0.02), lobe.z + 0.02, snow.darkened(0.2))
+	for lobe: Vector3 in lobes:
+		_add_lobe(shape, cell, Vector2(lobe.x, lobe.y), lobe.z, snow)
+
+
+## How wet, mossy or snowed in the floor is at a place on the map, in cells.
+func _damp_at(at: Vector2) -> float:
+	return _noise.get_noise_2d(at.x * 0.6 + 200.0, at.y * 0.6) * 1.4
+
+
+## A rounded patch that stays inside its cell.
+static func _add_lobe(shape: Triangles, cell: Vector2i, at: Vector2, half: float, color: Color) -> void:
+	for reach: Vector2 in [Vector2(half, half * 0.55), Vector2(half * 0.55, half), Vector2(half * 0.82, half * 0.82)]:
+		shape.add_quad(_quad(cell, (at - reach).clamp(Vector2.ZERO, Vector2.ONE), (at + reach).clamp(Vector2.ZERO, Vector2.ONE)), color)
 
 
 ## A streak of light across a sheet, slanted the same way on all of them.

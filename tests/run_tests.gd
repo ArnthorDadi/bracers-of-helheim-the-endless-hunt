@@ -517,6 +517,10 @@ func _test_home() -> void:
 	_check("each biome has its own name, floor and walls", looks.size(), Biome.Kind.size())
 	_check("fire in the floor stays dimmer than an attack warning", FloorTiles.FIRE_MOST < 0.7, true)
 	_check("only the ember forge has fire in its floor", [Biome.of(Biome.Kind.BARROW).fire.a, Biome.of(Biome.Kind.ICE).fire.a, Biome.of(Biome.Kind.FORGE).fire.a], [0.0, 0.0, 1.0])
+	var lobe := Triangles.new()
+	FloorTiles._add_lobe(lobe, Vector2i(3, 4), Vector2(0.95, 0.02), 0.25, Color.WHITE)
+	var cell_shape := Geometry2D.convex_hull(FloorTiles._quad(Vector2i(3, 4), Vector2(-0.001, -0.001), Vector2(1.001, 1.001)))
+	_check("snow at the edge of a drift stays inside its cell", Array(lobe._points).all(func(point: Vector2) -> bool: return Geometry2D.is_point_in_polygon(point, cell_shape)), true)
 	_check("only the hall is built of timber, with shields on its walls", [Biome.hall().masonry == Biome.Masonry.TIMBER, Biome.hall().shields.size() > 2, range(Biome.Kind.size()).any(func(kind: int) -> bool: return Biome.of(kind).masonry == Biome.Masonry.TIMBER or not Biome.of(kind).shields.is_empty())], [true, true, false])
 	_check("the hall is none of them, and has nothing lying about", [Biome.hall().noun, Biome.hall().litter.size(), Biome.hall().props.size(), Biome.hall().roots.a], ["hall", 0, 0, 0.0])
 	for kind: int in Biome.Kind.size():

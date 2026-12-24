@@ -84,7 +84,7 @@ func _options() -> Array:
 		{"name": "New game", "note": "Start again at depth 1"},
 		{"name": "Sparring", "note": "Fight one kind of enemy"},
 		{"name": "Settings", "note": "Sound and screen"},
-		{"name": "Quit", "note": "Leave Helheim"},
+		{"name": "Quit", "note": "They will wait"},
 	]
 
 
