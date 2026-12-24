@@ -51,6 +51,9 @@ func _draw() -> void:
 
 ## Courses of stones from `from` to `to`, where every other course is moved half a stone.
 func _add_face(shape: Triangles, from: Vector2, to: Vector2, color: Color, dice: RandomNumberGenerator) -> void:
+	if _biome.masonry == Biome.Masonry.SHEER:
+		_add_sheer(shape, from, to, color, dice)
+		return
 	var courses := maxi(1, roundi(_height / COURSE))
 	var tall := _height / courses
 	shape.add_quad([from, to, to + Vector2(0, -_height), from + Vector2(0, -_height)], color.darkened(0.55))
@@ -77,6 +80,38 @@ func _add_face(shape: Triangles, from: Vector2, to: Vector2, color: Color, dice:
 			shape.add_quad([a + low, b + low, b + high, a + high], stone)
 			# The upper edge catches the light.
 			shape.add_quad([a + high + Vector2(0, 2.5), b + high + Vector2(0, 2.5), b + high, a + high], stone.lightened(0.14))
+
+
+## One face of ice: upright facets of different shades, light caught in some, a crack here and there, frost at the foot.
+func _add_sheer(shape: Triangles, from: Vector2, to: Vector2, color: Color, dice: RandomNumberGenerator) -> void:
+	var up := Vector2(0, -_height)
+	var at := 0.0
+	while at < 1.0:
+		var next := minf(1.0, at + dice.randf_range(0.16, 0.38))
+		if next > 0.9:
+			next = 1.0
+		var a := from.lerp(to, at)
+		var b := from.lerp(to, next)
+		var facet := color.lightened(dice.randf_range(0.0, 0.14)) if dice.randf() < 0.5 else color.darkened(dice.randf_range(0.0, 0.2))
+		# Deeper blue towards the floor.
+		shape.add_quad([a, b, b + up * 0.45, a + up * 0.45], facet.darkened(0.14))
+		shape.add_quad([a + up * 0.45, b + up * 0.45, b + up, a + up], facet)
+		# The edge between two facets.
+		shape.add_quad([a, a + Vector2(1.5, 0), a + Vector2(1.5, 0) + up, a + up], facet.darkened(0.3))
+		if dice.randf() < 0.5 and _height > 30.0:
+			var low := a.lerp(b, dice.randf_range(0.2, 0.5)) + up * dice.randf_range(0.15, 0.4)
+			var high := low + (b - a) * 0.3 + up * dice.randf_range(0.3, 0.45)
+			shape.add_quad([low, low + Vector2(2.5, 0), high + Vector2(2.5, 0), high], facet.lightened(0.32))
+		if dice.randf() < 0.3 and _height > 30.0:
+			var crack := a.lerp(b, dice.randf_range(0.3, 0.7)) + up * dice.randf_range(0.5, 0.9)
+			for piece: int in 3:
+				var on := crack + Vector2(dice.randf_range(-4.0, 4.0), dice.randf_range(6.0, 11.0))
+				shape.add_quad([crack, crack + Vector2(1.2, 0), on + Vector2(1.2, 0), on], _biome.wall_line)
+				crack = on
+		if dice.randf() < 0.6:
+			var deep := dice.randf_range(3.0, 7.0)
+			shape.add_quad([a, b, b + Vector2(0, -deep), a + Vector2(0, -deep * 0.5)], _biome.patch)
+		at = next
 
 
 ## Roots that have come through from above and hang down the face, on some walls.

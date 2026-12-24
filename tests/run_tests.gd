@@ -527,6 +527,8 @@ func _test_home() -> void:
 				same = same and what == FloorTiles.litter_on(Vector2i(x, y), biome) and (what < 0 or biome.litter.has(what))
 		_check("%s: things lie on about a tenth of the floor, the same each time: %d of 3600" % [biome.noun, littered], same and littered > 250 and littered < 470, true)
 		_check("%s has things to stand by its walls" % biome.noun, biome.props.is_empty(), false)
+		var stained := biome.floor_low.lerp(biome.floor_high, 0.5).lerp(biome.arena, biome.arena_strength)
+		_check("%s: the boss's floor is plainly red: %s" % [biome.noun, stained], stained.r > stained.g * 1.3 and stained.r > stained.b * 1.15, true)
 	var cold := MapOffer.new()
 	cold.biome = Biome.Kind.ICE
 	cold.dangers.append(MapOffer.Danger.SWARM)
