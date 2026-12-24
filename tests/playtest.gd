@@ -942,7 +942,7 @@ func _check_end_bosses() -> void:
 	_main.start_map(Run.LENGTH, Level.boss_of(Run.LENGTH - 1, 0))
 	var ender := _main.level.boss
 	_expect("the one who ends it is the same kind, stronger, and calls the dead three times",
-		ender.get_script() == uncrowned.get_script() and is_equal_approx(ender.max_health, way_health * 1.32 * Boss.END_HEALTH) and ender._summons_left == 3 and ender.title == ender.end_title)
+		ender.get_script() == uncrowned.get_script() and is_equal_approx(ender.max_health, way_health * 1.32 * Run.LATE_HEALTH * Boss.END_HEALTH) and ender._summons_left == 3 and ender.title == ender.end_title)
 	_main.player.place(_main.level.map.constrain(ender.ground + Vector2(-400, 0), 14.0))
 	_main.player._grace_left = 99.0
 	_main.level.wake(ender)

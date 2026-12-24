@@ -778,6 +778,7 @@ func _test_stash() -> void:
 	_check("a first win says what stirs below, and what he keeps", [end_words._title, end_words._story, end_words._rows.map(func(row: Array) -> Array: return [row[0], row[1]]), end_words._closing],
 		["The hunt is won", FallView.STIRS, [["Hunts won", 1], ["Hunts begun", 2], ["Souls kept", 4], ["Renown kept", 9]], FallView.WIN_WORDS])
 	_check("the bolt has thunder of its own, and a critical hit a sound", [Player.CAST_SOUNDS[Rune.Shape.BOLT], Sound.EFFECTS.has(&"thunder"), Sound.EFFECTS.has(&"crit"), ResourceLoader.exists("res://assets/audio/sfx/crit.ogg"), ResourceLoader.exists("res://assets/audio/sfx/thunder.ogg")], [&"thunder", true, true, true, true])
+	_check("the early stages are as they were, and the late ones harder each time", [Run.late_health(1), Run.late_health(3), Run.late_damage(3), snappedf(Run.late_health(4), 0.01), snappedf(Run.late_health(10), 0.01), snappedf(Run.late_damage(10), 0.01), Run.late_health(11) > Run.late_health(10)], [1.0, 1.0, 1.0, 1.18, 3.19, 1.95, true])
 	var roads := MapOffer.three(RandomNumberGenerator.new())
 	_check("only the road with two dangers is watched by the gods twice", roads.map(func(road: MapOffer) -> int: return road.gifts()), [1, 1, 2])
 	_check("and its card says so, on the way only", [MapTableView._describe(roads[2], true).contains("The gods give twice"), MapTableView._describe(roads[2]).contains("give twice"), MapTableView._describe(roads[1], true).contains("give twice")], [true, false, false])
