@@ -2169,7 +2169,10 @@ func _check_offers() -> void:
 	_expect("an ember forge has fire in %d pieces of its floor, and its own things by the walls" % alight, level.biome.kind == Biome.Kind.FORGE and alight > 5 and level.props.size() > 25 and level.props.all(fits))
 	_main.go_home(2)
 	await process_frame
-	_expect("nothing of a map is left standing in the hall", level.props.is_empty() and level.actors.get_children().all(func(node: Node) -> bool: return not node is Prop))
+	var room := func(prop: Prop) -> bool:
+		var cell := DungeonMap.to_cell(Iso.to_ground(prop.position))
+		return Level.STATIONS.values().all(func(place: Vector2) -> bool: return place.distance_to(Vector2(cell)) >= Level.STATION_ROOM - 1.0)
+	_expect("nothing of a map is left standing in the hall: its %d things are its own, clear of the stations" % level.props.size(), not level.props.is_empty() and level.props.all(func(prop: Prop) -> bool: return Biome.hall().props.has(prop.kind) and room.call(prop)) and level.actors.get_children().filter(func(node: Node) -> bool: return node is Prop).size() == level.props.size())
 	_expect("no shield hangs where a torch does", level.torches.all(func(torch: Torch) -> bool: return not torch.get_parent() is Wall or (torch.get_parent() as Wall).bare))
 	_expect("the hall is the hall, whatever map he came from", level.biome == Biome.hall() and _main._darkness.color.is_equal_approx(Settings.darkness()))
 	await _close()

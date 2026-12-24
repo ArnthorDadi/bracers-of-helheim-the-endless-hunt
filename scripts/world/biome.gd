@@ -82,6 +82,7 @@ static func hall() -> Biome:
 		_hall.wall_slab = Color(0.2, 0.27, 0.15)
 		_hall.wall_line = Color(0.66, 0.48, 0.28)
 		_hall.shields = [Color(0.62, 0.16, 0.13), Color(0.82, 0.74, 0.56), Color(0.16, 0.3, 0.46), Color(0.78, 0.58, 0.18), Color(0.12, 0.12, 0.14)]
+		_hall.props = [Prop.Kind.BARREL, Prop.Kind.BARREL, Prop.Kind.FURS, Prop.Kind.SACKS]
 		_hall.mist = Color(0.62, 0.52, 0.42)
 		_hall.mist_strength = 0.22
 	return _hall

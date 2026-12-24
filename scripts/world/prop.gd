@@ -2,7 +2,7 @@ class_name Prop
 extends Node2D
 ## Something that stands at the foot of a wall and is only there to be looked at: he walks past it.
 
-enum Kind { URN, PILLAR, RUNE_STONE, ICE_SPIKES, BOULDER, ANVIL, BRAZIER }
+enum Kind { URN, PILLAR, RUNE_STONE, ICE_SPIKES, BOULDER, ANVIL, BRAZIER, BARREL, FURS, SACKS }
 
 ## Drawn small and shown larger, so its edges are as coarse as the rest.
 const SIZE := 1.6
@@ -49,6 +49,12 @@ func _draw() -> void:
 			_draw_anvil()
 		Kind.BRAZIER:
 			_draw_brazier()
+		Kind.BARREL:
+			_draw_barrel()
+		Kind.FURS:
+			_draw_furs()
+		Kind.SACKS:
+			_draw_sacks()
 
 
 func _draw_shine() -> void:
@@ -56,6 +62,48 @@ func _draw_shine() -> void:
 		return
 	for coal: Vector3 in [Vector3(-6, -21, 3), Vector3(-1, -23, 4), Vector3(5, -21, 3), Vector3(1, -20, 2.5)]:
 		_shining.draw_rect(Rect2(coal.x - coal.z, coal.y - coal.z * 0.6, coal.z * 2.0, coal.z * 1.2), _biome.fire.lerp(Color(1.0, 0.85, 0.4), 0.2 * (coal.z - 2.0)))
+
+
+## A barrel of staves with two iron hoops, sometimes a smaller one beside it.
+func _draw_barrel() -> void:
+	_shadow(13.0)
+	var wood := Color(0.46, 0.31, 0.18).darkened(_dice.randf_range(0.0, 0.2))
+	for cask: Vector3 in ([Vector3(-3, 0, 1.0), Vector3(11, 3, 0.7)] if _dice.randf() < 0.4 else [Vector3(0, 0, 1.0)]):
+		var at := Vector2(cask.x, cask.y)
+		var wide := 9.0 * cask.z
+		var tall := 24.0 * cask.z
+		draw_colored_polygon([at + Vector2(-wide * 0.8, 0), at + Vector2(-wide, -tall * 0.5), at + Vector2(-wide * 0.8, -tall), at + Vector2(wide * 0.8, -tall), at + Vector2(wide, -tall * 0.5), at + Vector2(wide * 0.8, 0)], wood)
+		draw_colored_polygon([at + Vector2(1, 0), at + Vector2(1, -tall), at + Vector2(wide * 0.8, -tall), at + Vector2(wide, -tall * 0.5), at + Vector2(wide * 0.8, 0)], wood.darkened(0.3))
+		for stave: float in [-0.45, 0.0, 0.5]:
+			draw_line(at + Vector2(wide * stave, -1), at + Vector2(wide * stave, -tall + 1), wood.darkened(0.45), 1.0)
+		for hoop: float in [0.22, 0.78]:
+			draw_line(at + Vector2(-wide * 0.92, -tall * hoop), at + Vector2(wide * 0.92, -tall * hoop), IRON.lightened(0.1), 2.0)
+		draw_rect(Rect2(at.x - wide * 0.8, at.y - tall - 2.0, wide * 1.6, 3.0), wood.lightened(0.2))
+
+
+## A heap of hides, the top one with its pale side up.
+func _draw_furs() -> void:
+	_shadow(15.0)
+	var fur := Color(0.36, 0.27, 0.2).darkened(_dice.randf_range(0.0, 0.2))
+	for hide: int in 3:
+		var rise := Vector2(_dice.randf_range(-2.0, 2.0), -hide * 4.0)
+		var wide := 16.0 - hide * 2.0
+		var pelt := fur.lightened(0.1 * hide) if hide < 2 else Color(0.7, 0.64, 0.54)
+		draw_colored_polygon([rise + Vector2(-wide, -1), rise + Vector2(-wide * 0.5, -7), rise + Vector2(wide * 0.6, -7), rise + Vector2(wide, -2), rise + Vector2(wide * 0.5, 3), rise + Vector2(-wide * 0.6, 3)], pelt)
+		draw_line(rise + Vector2(-wide * 0.6, 3), rise + Vector2(wide * 0.5, 3), pelt.darkened(0.4), 2.0)
+	# A leg of the top hide hangs over the edge.
+	draw_colored_polygon([Vector2(9, -9), Vector2(15, -7), Vector2(14, 0), Vector2(10, -2)], Color(0.7, 0.64, 0.54).darkened(0.15))
+
+
+## Sacks of grain leaning on each other, tied at the neck.
+func _draw_sacks() -> void:
+	_shadow(14.0)
+	var cloth := Color(0.6, 0.52, 0.38).darkened(_dice.randf_range(0.0, 0.2))
+	for sack: Vector2 in [Vector2(-7, -1), Vector2(7, 1), Vector2(0, 4)]:
+		draw_colored_polygon([sack + Vector2(-7, 0), sack + Vector2(-8, -10), sack + Vector2(-3, -17), sack + Vector2(3, -17), sack + Vector2(8, -10), sack + Vector2(7, 0)], cloth)
+		draw_colored_polygon([sack + Vector2(1, 0), sack + Vector2(1, -17), sack + Vector2(3, -17), sack + Vector2(8, -10), sack + Vector2(7, 0)], cloth.darkened(0.25))
+		draw_line(sack + Vector2(-3, -17), sack + Vector2(3, -17), Color(0.3, 0.22, 0.14), 2.0)
+		draw_colored_polygon([sack + Vector2(-3, -18), sack + Vector2(0, -23), sack + Vector2(3, -18)], cloth.lightened(0.1))
 
 
 ## An anvil on a block of wood.
