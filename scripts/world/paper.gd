@@ -1,0 +1,49 @@
+class_name Paper
+## The paper-cutout look. On as the game comes; the settings page turns it off (`on`, kept by Settings).
+## Bodies and walls made after the switch changes follow it: the next stage, in practice.
+## Animation, colours and shapes stay what they are.
+## - a body becomes one piece of cut paper with a pale edge and a thrown shadow (wrap),
+## - walls get a pale cut edge along their top (Wall asks `on`),
+## - the page's grain lies over the world (grain).
+
+const CUT: Shader = preload("res://shaders/paper_cut.gdshader")
+const GRAIN: Shader = preload("res://shaders/paper_grain.gdshader")
+const EDGE := Color(0.93, 0.89, 0.78)
+## Half the side of the sheet of grain that follows him.
+const SHEET := 2400.0
+
+static var on := true
+
+
+## Everything a body draws with becomes one piece of paper. Its parts keep their order and their own paint.
+static func wrap(body: Node2D) -> void:
+	if not on or body.has_node(^"Paper"):
+		return
+	var piece := CanvasGroup.new()
+	piece.name = &"Paper"
+	piece.fit_margin = 14.0
+	piece.clear_margin = 14.0
+	var paint := ShaderMaterial.new()
+	paint.shader = CUT
+	piece.material = paint
+	for part: Node in body.get_children():
+		if part is CanvasItem:
+			body.remove_child(part)
+			piece.add_child(part)
+	body.add_child(piece)
+
+
+## The page's grain over the world, carried by him so it is always under the camera.
+static func grain(carrier: Node2D) -> void:
+	if not on:
+		return
+	var sheet := ColorRect.new()
+	sheet.name = &"Grain"
+	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sheet.position = Vector2(-SHEET, -SHEET)
+	sheet.size = Vector2(SHEET, SHEET) * 2.0
+	sheet.z_index = 200
+	var paint := ShaderMaterial.new()
+	paint.shader = GRAIN
+	sheet.material = paint
+	carrier.add_child(sheet)

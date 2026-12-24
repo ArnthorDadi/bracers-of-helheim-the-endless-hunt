@@ -36,6 +36,10 @@ func _ready() -> void:
 	_shown[&"auto_fire"] = add_switch("Auto attack", Settings.auto_fire, func(on: bool) -> void:
 		Settings.auto_fire = on
 		_commit())
+	# Bodies and walls take the look when they are made, so a change shows from the next stage.
+	_shown[&"paper_look"] = add_switch("Paper look (from the next stage)", Paper.on, func(on: bool) -> void:
+		Paper.on = on
+		_commit())
 	_shown[&"screen_effects"] = add_slider("Screen effects", Settings.screen_effects, func(value: float) -> void:
 		Settings.screen_effects = value
 		_commit())
@@ -58,7 +62,7 @@ func _commit() -> void:
 func _reset() -> void:
 	Settings.reset()
 	var fresh := {&"sound_volume": Settings.sound_volume, &"music_volume": Settings.music_volume, &"fullscreen": Settings.fullscreen, &"vsync": Settings.vsync,
-		&"damage_numbers": Settings.damage_numbers, &"auto_fire": Settings.auto_fire, &"screen_effects": Settings.screen_effects, &"brightness": Settings.brightness}
+		&"damage_numbers": Settings.damage_numbers, &"auto_fire": Settings.auto_fire, &"paper_look": Paper.on, &"screen_effects": Settings.screen_effects, &"brightness": Settings.brightness}
 	for value: StringName in _shown:
 		if _shown[value] is HSlider:
 			(_shown[value] as HSlider).value = fresh[value]

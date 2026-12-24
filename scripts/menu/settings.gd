@@ -28,6 +28,7 @@ static func reset() -> void:
 	vsync = true
 	damage_numbers = true
 	auto_fire = false
+	Paper.on = true
 	screen_effects = 1.0
 	brightness = 0.5
 	sound_volume = 0.8
@@ -51,6 +52,7 @@ static func load_once() -> void:
 	pickup = clampi(int(file.get_value("game", "pickup", pickup)), Gear.Rarity.NORMAL, Gear.Rarity.RARE) as Gear.Rarity
 	break_junk = bool(file.get_value("game", "break_junk", break_junk))
 	auto_fire = bool(file.get_value("game", "auto_fire", auto_fire))
+	Paper.on = bool(file.get_value("video", "paper_look", Paper.on))
 	var own_keys := {}
 	if file.has_section("keys"):
 		for action: String in file.get_section_keys("keys"):
@@ -73,6 +75,7 @@ static func save() -> void:
 	file.set_value("game", "pickup", pickup)
 	file.set_value("game", "break_junk", break_junk)
 	file.set_value("game", "auto_fire", auto_fire)
+	file.set_value("video", "paper_look", Paper.on)
 	var own_keys := Keys.chosen()
 	for action: String in own_keys:
 		file.set_value("keys", action, own_keys[action])
