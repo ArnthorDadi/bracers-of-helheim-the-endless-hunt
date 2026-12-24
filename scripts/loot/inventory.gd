@@ -627,7 +627,7 @@ func equip(slot: int) -> bool:
 
 
 ## Gear out of a chest goes on at once, and what he wore in its place is destroyed. Runes that find no
-## socket in a new bracer go to the bag, and are lost if it is full. Anything else is picked up.
+## socket in a new bracer are destroyed with it, never the one he casts. Anything else is picked up.
 ## Returns words for it.
 func replace_with(loot: Loot) -> String:
 	if loot.kind == Loot.Kind.ARMOR:
@@ -638,9 +638,6 @@ func replace_with(loot: Loot) -> String:
 	if loot.kind == Loot.Kind.BRACER:
 		var old_title := bracer.title
 		var fitted := _fit_runes(loot.bracer)
-		for rune: Rune in bracer.sockets:
-			if rune != null and not fitted.has(rune):
-				_store(rune)
 		bracer = loot.bracer
 		bracer.sockets = fitted
 		changed.emit()
@@ -834,22 +831,13 @@ func use_orb(kind: Orb.Kind, target: Gear, depth: int) -> bool:
 	return true
 
 
-## An awl's work: another number of sockets, two to the most there is, never what it had. Runes in
-## sockets that are gone go to the bag; false, and nothing changes, when the bag has no room for them.
+## An awl's work: another number of sockets, two to the most there is, never what it had. Runes move up
+## into the sockets that are left, and those that find none are destroyed, never the one he casts.
 func _reroll_sockets(target: Bracer) -> bool:
 	var count := target.socket_count
 	while count == target.socket_count:
 		count = rng.randi_range(2, Bracer.MAX_SOCKETS)
-	var lost: Array[Rune] = []
-	for socket: int in range(count, Bracer.MAX_SOCKETS):
-		if target.sockets[socket] != null:
-			lost.append(target.sockets[socket])
-	if lost.size() > slots.count(null):
-		return false
-	for socket: int in range(count, Bracer.MAX_SOCKETS):
-		target.sockets[socket] = null
-	for rune: Rune in lost:
-		_store(rune)
+	target.sockets = _squeezed(target.sockets, count)
 	target.socket_count = count
 	BracerForge.reroll_links(target, rng)
 	return true
@@ -877,12 +865,28 @@ func stat(id: StringName, base: float) -> float:
 ## The worn runes as they would sit in another bracer. Each keeps its socket if it can,
 ## and the rest fill empty ones from the top.
 func _fit_runes(other: Bracer) -> Array[Rune]:
+	return _squeezed(bracer.sockets, other.socket_count)
+
+
+## These runes in fewer sockets: each keeps its socket if it can, the rest fill empty ones from the top,
+## and what finds none is left out. The skill rune he casts is never left out: it takes the last support's place.
+static func _squeezed(sockets: Array[Rune], count: int) -> Array[Rune]:
 	var fitted: Array[Rune] = []
-	fitted.assign(bracer.sockets.slice(0, other.socket_count))
-	for rune: Rune in bracer.sockets.slice(other.socket_count):
+	fitted.assign(sockets.slice(0, count))
+	for rune: Rune in sockets.slice(count):
 		var free := fitted.find(null)
 		if rune != null and free >= 0:
 			fitted[free] = rune
+	var cast: Rune = null
+	for rune: Rune in sockets:
+		if cast == null and rune != null and rune.is_skill():
+			cast = rune
+	if cast != null and not fitted.has(cast):
+		var last := count - 1
+		for socket: int in count:
+			if fitted[socket] != null and not fitted[socket].is_skill():
+				last = socket
+		fitted[last] = cast
 	fitted.resize(Bracer.MAX_SOCKETS)
 	return fitted
 

@@ -338,9 +338,14 @@ func _test_inventory() -> void:
 			and range(awl_target.socket_count, Bracer.MAX_SOCKETS).all(func(socket: int) -> bool: return awl_target.sockets[socket] == null)
 		awl_before = awl_target.socket_count
 		awl_counts[awl_before] = true
-	var awl_runes: int = awl_target.sockets.filter(func(rune: Rune) -> bool: return rune != null).size() + awl_bag.slots.filter(func(item: RefCounted) -> bool: return item is Rune).size()
-	_check("an awl gives a bracer another number of sockets each time, two to five, links that fit, and no rune is lost: it goes to the bag",
-		[awl_ok, awl_counts.size(), awl_runes, awl_bag.find_orb(Orb.Kind.AWL) == null], [true, 4, 5, true])
+	var awl_runes: int = awl_target.sockets.filter(func(rune: Rune) -> bool: return rune != null).size()
+	var awl_bagged: int = awl_bag.slots.filter(func(item: RefCounted) -> bool: return item is Rune).size()
+	_check("an awl gives a bracer another number of sockets each time, two to five, links that fit; runes that lose their socket are destroyed, none goes to the bag, and the skill he casts stays",
+		[awl_ok, awl_counts.size(), awl_runes <= awl_target.socket_count and awl_runes < 5, awl_bagged, awl_target.main_rune() != null and awl_target.main_rune().id == &"mjolnir", awl_bag.find_orb(Orb.Kind.AWL) == null], [true, 4, true, 0, true, true])
+	var squeeze: Array[Rune] = [RuneLibrary.find(&"splinter"), RuneLibrary.find(&"reach"), null, RuneLibrary.find(&"mjolnir"), RuneLibrary.find(&"ember")]
+	var squeezed := Inventory._squeezed(squeeze, 2)
+	_check("squeezed into two sockets the skill rune takes the last support's place and the rest is left out",
+		[squeezed[0] == squeeze[0], squeezed[1] == squeeze[3], squeezed.count(null), squeezed.size()], [true, true, Bracer.MAX_SOCKETS - 2, Bracer.MAX_SOCKETS])
 	var awl_mythic := _bracer(ALL, [])
 	awl_mythic.rarity = Gear.Rarity.MYTHIC
 	_check("an awl is refused by mythic bracers and by armor, and is loot a chest can offer", [Orb.create(Orb.Kind.AWL).problem(awl_mythic) != "", Orb.create(Orb.Kind.AWL).problem(ArmorForge.make(Armor.Slot.BOOTS, Armor.Grade.C)) != "",

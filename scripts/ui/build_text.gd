@@ -43,7 +43,7 @@ static func bracer(next: Bracer, worn: Bracer, lost: int, hint: String) -> Strin
 	lines.append("")
 	lines.append(change("Attack power", roundi(worn.power()), roundi(next.power())))
 	if lost > 0:
-		lines.append(colored("%d of your runes won't fit and go to the bag" % lost, WORSE))
+		lines.append(colored("%d of your runes won't fit and are destroyed" % lost, WORSE))
 	lines.append(quiet("\nYou wear: %s" % worn.title))
 	for mod: StatMod in worn.mods:
 		lines.append(quiet(mod.describe()))
