@@ -101,6 +101,10 @@ const PICTURES := {
 	&"boots": [
 		"............", ".www..www...", ".ood..ood...", ".ood..ood...", ".ood..ood...", ".ood..ood...",
 		".oood.oood..", ".oooodooood.", ".oooodooood.", ".dddddddddd.", "............", "............"],
+	# A bolt.
+	&"flash": [
+		"......oowo..", ".....oowo...", "....oowo....", "...oowo.....", "..ooowwooo..", "..ddowwood..",
+		".....owoo...", "....owoo....", "...owoo.....", "..owod......", "..ood.......", "..d........."],
 }
 
 static var _textures: Dictionary[StringName, ImageTexture] = {}
