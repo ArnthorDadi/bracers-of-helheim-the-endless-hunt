@@ -13,9 +13,6 @@ static var brightness := 0.5
 static var sound_volume := 0.8
 static var music_volume := 0.7
 
-## Gear below this rarity stays on the ground, or is broken down when `break_junk` is on.
-static var pickup := Gear.Rarity.NORMAL
-static var break_junk := false
 ## His skills go off by themselves at the nearest enemy as soon as they are ready. He only moves and dodges.
 static var auto_fire := false
 
@@ -49,8 +46,6 @@ static func load_once() -> void:
 	sound_volume = clampf(float(file.get_value("audio", "sound_volume", sound_volume)), 0.0, 1.0)
 	music_volume = clampf(float(file.get_value("audio", "music_volume", music_volume)), 0.0, 1.0)
 	damage_numbers = bool(file.get_value("game", "damage_numbers", damage_numbers))
-	pickup = clampi(int(file.get_value("game", "pickup", pickup)), Gear.Rarity.NORMAL, Gear.Rarity.RARE) as Gear.Rarity
-	break_junk = bool(file.get_value("game", "break_junk", break_junk))
 	auto_fire = bool(file.get_value("game", "auto_fire", auto_fire))
 	Paper.on = bool(file.get_value("video", "paper_look", Paper.on))
 	var own_keys := {}
@@ -72,8 +67,6 @@ static func save() -> void:
 	file.set_value("audio", "music_volume", music_volume)
 	file.set_value("game", "damage_numbers", damage_numbers)
 	file.set_value("game", "screen_shake", screen_effects)
-	file.set_value("game", "pickup", pickup)
-	file.set_value("game", "break_junk", break_junk)
 	file.set_value("game", "auto_fire", auto_fire)
 	file.set_value("video", "paper_look", Paper.on)
 	var own_keys := Keys.chosen()

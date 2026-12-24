@@ -70,7 +70,7 @@ func _process(delta: float) -> void:
 				_take()
 		else:
 			_pull = PULL_START
-	elif not _told and not _is_junk() and ground.distance_to(_level.player.ground) < 22.0 and _level.player.inventory.why_left(loot) != "":
+	elif not _told and ground.distance_to(_level.player.ground) < 22.0 and _level.player.inventory.why_left(loot) != "":
 		# He stands on it and it stays: said once why.
 		_told = true
 		_level.message.emit(_level.player.inventory.why_left(loot), Color(1.0, 0.5, 0.4))
@@ -91,11 +91,6 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO, 0.0, Iso.SQUASH)
 		draw_arc(Vector2.ZERO, 24.0 * pulse, 0.0, TAU, 32, color, 3.0)
 		draw_set_transform(Vector2.ZERO)
-	# What he chose not to pick up stays dim and nameless.
-	if _is_junk() and not Settings.break_junk:
-		color.a = 0.35
-		draw_circle(lift, 6.0, color)
-		return
 	match loot.kind:
 		Loot.Kind.GOLD:
 			for i: int in clampi(2 + loot.amount / 6, 2, 6):
@@ -127,27 +122,18 @@ func is_mythic() -> bool:
 ## Blood stays on the ground until it's needed.
 func _wanted() -> bool:
 	var player := _level.player
-	if player.is_dead() or _retry_left > 0.0 or (_is_junk() and not Settings.break_junk):
+	if player.is_dead() or _retry_left > 0.0:
 		return false
 	# What would not serve him is not drawn to him: it lies there until it would.
-	if not _is_junk() and player.inventory.why_left(loot) != "":
+	if player.inventory.why_left(loot) != "":
 		return false
 	return loot.kind != Loot.Kind.BLOOD or player.health < player.max_health()
-
-
-func _is_junk() -> bool:
-	return loot.gear() != null and loot.gear().rarity < Settings.pickup
 
 
 func _take() -> void:
 	if loot.kind == Loot.Kind.GOLD:
 		_level.player.inventory.add_gold(loot.amount)
 		Sound.play(&"pickup", 0.0, _streak_pitch())
-		_show_taken()
-		queue_free()
-		return
-	if _is_junk() and _level.player.inventory.break_found(loot.gear()):
-		Sound.play(&"salvage", -8.0)
 		_show_taken()
 		queue_free()
 		return

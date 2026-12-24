@@ -167,15 +167,6 @@ func add_gold(amount: int) -> void:
 	gold_changed.emit()
 
 
-## Turns gear from the ground straight into orbs. False when they would not fit.
-func break_found(gear: Gear) -> bool:
-	if not _fits_orbs(scrap_value(gear), slots.count(null)):
-		return false
-	_gain_orbs(scrap_value(gear))
-	changed.emit()
-	return true
-
-
 static func empty_tab() -> Array[RefCounted]:
 	var tab: Array[RefCounted] = []
 	tab.resize(SLOTS)
@@ -459,29 +450,6 @@ static func _stack_in(list: Array, item: RefCounted) -> Orb:
 			if one is Orb and (one as Orb).kind == (item as Orb).kind:
 				return one
 	return null
-
-
-## Orbs first, then runes, bracers and armor, with the best on top.
-func sort(list: Array) -> void:
-	var items := list.filter(func(item: RefCounted) -> bool: return item != null)
-	var keys := {}
-	for item: RefCounted in items:
-		keys[item] = _sort_key(item)
-	items.sort_custom(func(one: RefCounted, two: RefCounted) -> bool: return keys[one] < keys[two])
-	list.fill(null)
-	for i: int in items.size():
-		list[i] = items[i]
-	changed.emit()
-
-
-## Arrays compare from the first value on.
-static func _sort_key(item: RefCounted) -> Array:
-	if item is Orb:
-		return [0, (item as Orb).kind, 0, ""]
-	if item is Rune:
-		return [1, int(not (item as Rune).is_skill()), -(item as Rune).level, (item as Rune).title]
-	var gear := item as Gear
-	return [2 if gear is Bracer else 3 + (gear as Armor).slot, -((gear as Armor).grade if gear is Armor else gear.rarity), int(not gear.locked), gear.title]
 
 
 func toggle_lock(gear: Gear) -> void:

@@ -1626,12 +1626,6 @@ func _test_loot_pack() -> void:
 	bag.stow(Loot.of_rune(RuneLibrary.find(&"nifl")))
 	bag.stow(Loot.of(Loot.Kind.EMBER))
 	_check("finds are new, orbs are not", bag.fresh.size(), 10)
-	var before := bag.slots.duplicate()
-	bag.sort(bag.slots)
-	_check("sorting keeps every item", [before.all(func(item: RefCounted) -> bool: return bag.slots.has(item)), bag.slots.count(null)], [true, before.count(null)])
-	_check("orbs, then skills, then supports", [bag.slots[0] is Orb, (bag.slots[1] as Rune).id, (bag.slots[2] as Rune).id], [true, &"nifl", &"splinter"])
-	_check("then bracers, the best first", bag.slots.slice(3, 7).map(func(item: RefCounted) -> int: return (item as Bracer).rarity), [3, 2, 1, 0])
-	_check("then armor", bag.slots.slice(7, 11).all(func(item: RefCounted) -> bool: return item is Armor), true)
 	var kept := bag.slots[5] as Gear
 	bag.toggle_lock(kept)
 	_check("locked gear can't be broken down", [bag.salvage(5), bag.scrap_slots(Gear.Rarity.MYTHIC).has(5)], [false, false])
@@ -1639,11 +1633,6 @@ func _test_loot_pack() -> void:
 	_check("not even in bulk", [bag.slots[5] == kept, bag.slots.filter(func(item: RefCounted) -> bool: return item is Gear).size()], [true, 3])
 	bag.toggle_lock(kept)
 	_check("unlocked it can", bag.salvage(5), true)
-	var embers := bag.find_orb(Orb.Kind.EMBER).count
-	_check("gear from the ground breaks down", [bag.break_found(BracerForge.roll(Gear.Rarity.MAGIC, 1, rng)), bag.find_orb(Orb.Kind.EMBER).count], [true, embers + 1])
-	var full := Inventory.new()
-	full.slots.fill(Bracer.new())
-	_check("but not without room", full.break_found(BracerForge.roll(Gear.Rarity.MAGIC, 1, rng)), false)
 	var gold := {}
 	for depth: int in [1, 10]:
 		for i: int in 300:
