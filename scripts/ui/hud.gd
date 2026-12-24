@@ -140,6 +140,8 @@ func _draw() -> void:
 			_text("%s%s" % ["" if level.left() == 0 else "%d left" % level.left(), ambushes], Vector2(24, 88), 17, TIP_COLOR)
 		_text("%d gold" % player.inventory.gold, Vector2(24, 62), 17, Loot.GOLD_COLOR)
 	_health.draw(self, Rect2(24, size.y - 50, 280, 24))
+	if not level.is_home and not player.is_dead():
+		_draw_level()
 	_draw_dodges()
 	_draw_last_stand()
 	_draw_skills()
@@ -184,6 +186,15 @@ func _draw_tip() -> void:
 
 func _boss_awake() -> bool:
 	return level.boss != null and level.awake.has(level.boss)
+
+
+## A thin bar under the health that kills fill, and the level it leads from.
+func _draw_level() -> void:
+	var growth := player.inventory.growth
+	var bar := Rect2(24, size.y - 21, 280, 5)
+	draw_rect(bar, Color(0.0, 0.0, 0.0, 0.55))
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * growth.share(), bar.size.y)), Color(1.0, 0.85, 0.4))
+	_text("Level %d" % growth.level(), Vector2(bar.end.x + 10.0, size.y - 13.0), 13, Color(1.0, 0.85, 0.4))
 
 
 ## Slanted bars beside the health that fill as dodges come back.

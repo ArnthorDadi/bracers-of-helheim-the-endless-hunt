@@ -75,6 +75,8 @@ var boons := Boons.new()
 var went_deeper := false
 ## Gifts of the gods, held until the hunt ends.
 var blessings := Blessings.new()
+## The levels of this hunt and the rises he chose. A fall takes them.
+var growth := Growth.new()
 ## Earned by deeds, and spent at the rune stone. It outlasts every hunt.
 var renown := 0
 ## Ids of the runes he knows. Only these are found on a hunt. They outlast every hunt too.
@@ -250,9 +252,16 @@ func take_blessing(blessing: int) -> void:
 	changed.emit()
 
 
-## Hands the worn bracer his boons and blessings, so his skills have them.
+## He chooses a rise for a level he reached.
+func take_rise(rise: int) -> void:
+	growth.take(rise)
+	bless()
+	changed.emit()
+
+
+## Hands the worn bracer his boons, blessings and rises, so his skills have them.
 func bless() -> void:
-	bracer.boons = boons.mods() + blessings.mods()
+	bracer.boons = boons.mods() + blessings.mods() + growth.mods()
 
 
 ## He falls on this stage: his cairn will stand there, keeping the last plain gift he took. With no such
@@ -319,6 +328,7 @@ func new_run() -> void:
 	stash = next.stash
 	gold = next.gold
 	blessings = next.blessings
+	growth = next.growth
 	bless()
 	fresh.clear()
 	gold_changed.emit()
@@ -747,6 +757,7 @@ func stat(id: StringName, base: float) -> float:
 		mods.append_array(gear.mods)
 	mods.append_array(boons.mods())
 	mods.append_array(blessings.mods())
+	mods.append_array(growth.mods())
 	return StatMod.total(base, id, mods, [])
 
 

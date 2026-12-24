@@ -11,6 +11,10 @@ signal cleared
 signal swept
 signal message(text: String, color: Color)
 ## The map's hoard was opened: what it offers, how rich it is (Chest.Tier), and where it stands.
+## He reached a level, or several: whoever hears it lets him choose his rises (Inventory.take_rise).
+signal leveled
+## Whether kills count towards levels. Off where a check needs his stats to stay what they are.
+var levels := true
 ## Whoever hears it answers with take_prize for the one prize he takes.
 signal hoard_opened(prizes: Array[Loot], tier: int, at: Vector2)
 ## Big words across the screen, about something at `at` on the screen plane.
@@ -399,6 +403,8 @@ func on_enemy_died(enemy: Draugr) -> void:
 	_mark_big_kills(enemy)
 	sound(&"draugr_die", enemy.ground)
 	player.heal(player.inventory.stat(&"life_on_kill", 0.0))
+	if levels and not is_home and deeds != null and player.inventory.growth.earn(Growth.BOSS if enemy == boss else Growth.ELITE if enemy.elite_name != "" else Growth.KILL) > 0:
+		leveled.emit()
 	drop_loot(enemy.loot_source, enemy.ground, LastLight.GATHER if enemy == boss else 0.0)
 	var explode := player.inventory.stat(&"explode", 0.0)
 	if explode > 0.0:
