@@ -84,6 +84,7 @@ func _run() -> void:
 		await _check_crit_feel()
 		await _check_cursed_door()
 		await _check_gifts_listed()
+		await _check_door_pay()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -772,6 +773,26 @@ func _check_bolt() -> void:
 	var unhurt: Array = wounds.call()
 	thunderer._strike_bolt(SkillUse.of(thunderer.skills[0]))
 	_expect("aimed at nothing, it strikes nobody", wounds.call() == unhurt)
+	await _close()
+
+
+## A door that pays in souls and renown gives them when its boss is down.
+func _check_door_pay() -> void:
+	await _open()
+	var rich_door := MapOffer.new()
+	rich_door.dangers = [MapOffer.Danger.HASTE, MapOffer.Danger.TOUGH] as Array[MapOffer.Danger]
+	rich_door.prizes = [MapOffer.Prize.SOULS, MapOffer.Prize.RENOWN] as Array[MapOffer.Prize]
+	_main.start_map(2, 11, rich_door)
+	var purse := _main.player.inventory
+	var souls_then := purse.souls
+	var renown_then := purse.renown
+	_main._give_reward()
+	_expect("its boss yields 2 more souls and the clearing 2 renown", purse.souls == souls_then + Inventory.souls_for(2) + 2 and purse.renown == renown_then + 2)
+	_main.start_map(2, 11)
+	souls_then = purse.souls
+	renown_then = purse.renown
+	_main._give_reward()
+	_expect("a plain door pays the boss's own souls only", purse.souls == souls_then + Inventory.souls_for(2) and purse.renown == renown_then)
 	await _close()
 
 
@@ -2431,7 +2452,7 @@ func _check_offers() -> void:
 		var draugr := level.enemies.filter(func(enemy: Draugr) -> bool: return enemy != level.boss and enemy.elite_name == "")
 		return {"draugr": draugr.size(), "ambushes": level.ambushes.size(), "health": draugr[0].max_health,
 			"speed": draugr.reduce(func(most: float, enemy: Draugr) -> float: return maxf(most, enemy._speed), 0.0), "boss": level.boss.max_health,
-			"chests": level.actors.get_children().filter(func(node: Node) -> bool: return node is Chest).size(), "loot": offer.boss_loot(level.rng).size()}
+			"souls": offer.souls(), "renown": offer.renown(), "loot": offer.boss_loot(level.rng).size()}
 	var plain: Dictionary = measure.call(MapOffer.new())
 	for case: Array in [[MapOffer.Danger.SWARM, "draugr", 1.3], [MapOffer.Danger.GRAVES, "ambushes", 1.7], [MapOffer.Danger.TOUGH, "health", 1.39],
 			[MapOffer.Danger.HASTE, "speed", 1.15], [MapOffer.Danger.WRATH, "boss", 1.59]]:
@@ -2439,7 +2460,7 @@ func _check_offers() -> void:
 		offer.dangers.append(case[0])
 		var got: Dictionary = measure.call(offer)
 		_expect("%s: %s from %s to %s" % [MapOffer.DANGERS[case[0]], case[1], plain[case[1]], got[case[1]]], got[case[1]] >= plain[case[1]] * case[2])
-	for case: Array in [[MapOffer.Prize.HOARD, "chests", 3], [MapOffer.Prize.RUNES, "loot", 3], [MapOffer.Prize.SMITH, "loot", 10]]:
+	for case: Array in [[MapOffer.Prize.SOULS, "souls", 2], [MapOffer.Prize.RUNES, "loot", 3], [MapOffer.Prize.RENOWN, "renown", 2]]:
 		var offer := MapOffer.new()
 		offer.prizes.append(case[0])
 		var got: Dictionary = measure.call(offer)

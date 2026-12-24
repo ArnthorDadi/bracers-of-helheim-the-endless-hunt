@@ -286,9 +286,12 @@ func _give_reward() -> void:
 	if sparring != null:
 		return
 	# The boss's soul is his whatever happens next. A fall keeps it.
-	var souls := Inventory.souls_for(level.depth)
+	var souls := Inventory.souls_for(level.depth) + level.offer.souls()
 	player.inventory.earn_souls(souls)
 	var words := "+ %d %s" % [souls, "soul" if souls == 1 else "souls"]
+	if level.offer.renown() > 0:
+		player.inventory.earn_renown(level.offer.renown())
+		words += "    + %d renown" % level.offer.renown()
 	var color := WellView.SOUL
 	match level.offer.reward:
 		MapOffer.Reward.REST:

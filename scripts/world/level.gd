@@ -532,8 +532,7 @@ func _populate() -> void:
 			ambushes.append(DungeonMap.to_ground(Vector2(spot)))
 	# Side places always hold a chest, so they are worth the walk.
 	var chests := map.nooks.duplicate()
-	var hoard := MapOffer.EXTRA_CHESTS if offer.prizes.has(MapOffer.Prize.HOARD) else 0
-	chests.append_array(map.spread_spots(CHESTS + hoard - chests.size(), PACK_GAP, SAFE_CELLS, rng))
+	chests.append_array(map.spread_spots(CHESTS - chests.size(), PACK_GAP, SAFE_CELLS, rng))
 	for spot: Vector2i in chests:
 		add_effect(Chest.create(self, DungeonMap.to_ground(Vector2(spot))))
 
