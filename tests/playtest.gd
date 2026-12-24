@@ -5354,6 +5354,22 @@ func _check_boss_pick() -> void:
 	var in_stats: bool = _main.stats_view._rows.any(func(row: Variant) -> bool: return row.card_title == promised[0].title() and row.card.contains(Artifacts.says(promised[0].artifact)))
 	_main.toggle_stats()
 	await process_frame
+	_main.toggle_bracer()
+	for frame: int in 6:
+		await process_frame
+	var gear_screen := _main.bracer_screen
+	var no_armor: bool = not gear_screen._armor_label.visible and gear_screen._armor_tiles.all(func(tile: ItemTile) -> bool: return not tile.visible)
+	bag.armor[Armor.Slot.BOOTS] = ArmorForge.make(Armor.Slot.BOOTS, Armor.Grade.C)
+	bag.changed.emit()
+	await process_frame
+	var old_armor: bool = gear_screen._armor_label.visible and gear_screen._armor_tiles[Armor.Slot.BOOTS].visible
+	bag.armor[Armor.Slot.BOOTS] = null
+	bag.changed.emit()
+	_main.toggle_bracer()
+	await process_frame
+	_expect("the Gear screen has no armor column unless a piece is worn since an older hunt, and lists his artifacts in two columns of seven under the orbs", no_armor and old_armor
+		and BracerScreen.artifact_at(1).y > BracerScreen.artifact_at(0).y and BracerScreen.artifact_at(7).x > BracerScreen.artifact_at(0).x and BracerScreen.artifact_at(7).y == BracerScreen.artifact_at(0).y
+		and BracerScreen.artifact_at(13).y < 680.0)
 	_expect("what he holds is listed in the Stats screen with what it does, and named on the fall screen", in_stats
 		and FallView.artifacts_text("Artifacts lost", bag.artifacts.held) == "Artifacts lost: %s" % promised[0].title() and FallView.artifacts_text("Artifacts lost", []) == "")
 	_expect("an artifact taken from a pick is his at once, replaces nothing, and no later pick offers it: %s" % [bag.artifacts.held],

@@ -26,6 +26,7 @@ const BAG_STEP := Vector2(98, 112)
 var _socket_tiles: Array[ItemTile] = []
 var _worn_tile: ItemTile
 var _armor_tiles: Array[ItemTile] = []
+var _armor_label := Label.new()
 var _bag_tiles: Array[ItemTile] = []
 var _title := Label.new()
 var _bonuses := Label.new()
@@ -137,9 +138,8 @@ func _build() -> void:
 	_add_label(_bonuses, Vector2(BAG_AT.x, 94), 16)
 	_bag_label.text = "Orbs"
 	_add_label(_bag_label, Vector2(BAG_AT.x, 198), 18)
-	var armor_label := Label.new()
-	armor_label.text = "Armor"
-	_add_label(armor_label, Vector2(ARMOR_X, 198), 18)
+	_armor_label.text = "Armor"
+	_add_label(_armor_label, Vector2(ARMOR_X, 198), 18)
 	_add_label(_note, Vector2(BAG_AT.x + 60, 200), 16)
 	var hint := Label.new()
 	hint.text = "Esc: close"
@@ -378,8 +378,12 @@ func _refresh() -> void:
 		# Dimmed: a skill rune that is not the one cast, or a support that helps nothing.
 		tile.idle = tile.item != null and (bracer.is_idle(tile.index) if (tile.item as Rune).is_skill() else BuildText.problem(tile.index, bracer) != "")
 	_put(_worn_tile, bracer)
+	# Armor is no longer found: its column shows only for a piece worn since an older hunt.
+	var armored := inventory.armor.any(func(piece: Armor) -> bool: return piece != null)
+	_armor_label.visible = armored
 	for tile: ItemTile in _armor_tiles:
 		_put(tile, inventory.armor[tile.index])
+		tile.visible = armored
 	_show_gold()
 	var power := bracer.power()
 	# No bag to look into: his orbs stand as counters. Gear or a rune left in the store by an older
@@ -471,7 +475,27 @@ func _stop_effects() -> void:
 
 
 ## What is in each socket, readable without hovering.
+## Where the artifact he took as number `index` stands in the list under the orbs: two columns of seven.
+static func artifact_at(index: int) -> Vector2:
+	return Vector2(BAG_AT.x + (index / 7) * 312.0, 392.0 + (index % 7) * 40.0)
+
+
+## The artifacts he holds, under the orbs: its picture, its name, and what it gives.
+func _draw_artifacts() -> void:
+	var held := player.inventory.artifacts.held
+	if held.is_empty():
+		return
+	TitleCard.draw_text(_captions, "Artifacts", Vector2(BAG_AT.x, 372.0), 18, Color.WHITE, 4)
+	for i: int in held.size():
+		var at := artifact_at(i)
+		ItemArt.draw_artifact(_captions, Rect2(at, Vector2(34, 34)), held[i])
+		TitleCard.draw_text(_captions, Artifacts.title(held[i]), at + Vector2(44, 15), 16, Artifacts.COLOR, 4)
+		# The first sentence: the second only explains what fire, ice or lightning do.
+		TitleCard.draw_text(_captions, Artifacts.says(held[i]).get_slice(". ", 0).trim_suffix("."), at + Vector2(44, 32), 13, ItemTile.QUIET, 4)
+
+
 func _draw_captions() -> void:
+	_draw_artifacts()
 	var bracer := player.inventory.bracer
 	for tile: ItemTile in _socket_tiles:
 		var y := tile.position.y
