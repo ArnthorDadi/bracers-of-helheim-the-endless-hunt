@@ -15,7 +15,8 @@ enum Result { LOADED, MISSING, BROKEN }
 ## 9 had no renown, knew every rune, and paid deeds in gold.
 ## 10 had armor with several bonuses and no grade, and eight boons.
 ## 7 had maps without end. Its depth becomes the stage of a hunt under way.
-const VERSION := 11
+## 11 had no blessings.
+const VERSION := 12
 ## More than anyone can earn, and still safe to add to.
 const MAX_GOLD := 1000000000
 
@@ -35,6 +36,7 @@ static func write(path: String, inventory: Inventory, depth: int) -> bool:
 		"records": inventory.records,
 		"souls": inventory.souls,
 		"boons": inventory.boons.ranks,
+		"blessings": inventory.blessings.taken,
 		"renown": inventory.renown,
 		"known": inventory.known.map(func(id: StringName) -> String: return String(id)),
 	}
@@ -67,6 +69,7 @@ static func read(path: String, inventory: Inventory) -> Dictionary:
 		inventory.records[key] = int(data["records"][key])
 	inventory.souls = int(data["souls"])
 	inventory.boons.unpack(data["boons"])
+	inventory.blessings.unpack(data["blessings"])
 	inventory.renown = int(data["renown"])
 	# In place: the rune library looks at this very list.
 	inventory.known.clear()
@@ -163,6 +166,9 @@ static func _parse(path: String) -> Dictionary:
 		if data.get("boons") is Array:
 			while data["boons"].size() < Boons.COUNT:
 				data["boons"].append(0)
+		data["version"] = 11
+	if _in_range(data.get("version"), 11, 11):
+		data["blessings"] = []
 		data["version"] = VERSION
 	return data if _is_valid(data) else {}
 
@@ -270,7 +276,7 @@ static func _is_valid(data: Dictionary) -> bool:
 		and _is_list(data.get("met"), -1, func(kind: Variant) -> bool: return kind is String) \
 		and _is_list(data.get("deeds"), -1, _is_deed) and data["deeds"].size() <= Deeds.COUNT \
 		and _in_range(data.get("renown"), 0, 10000000) and _is_list(data.get("known"), -1, func(id: Variant) -> bool: return id is String and RuneLibrary.find(StringName(id)) != null) \
-		and _in_range(data.get("souls"), 0, 10000000) and _is_list(data.get("boons"), Boons.COUNT, func(rank: Variant) -> bool: return _in_range(rank, 0, 100)) \
+		and data.get("blessings") is Array and _in_range(data.get("souls"), 0, 10000000) and _is_list(data.get("boons"), Boons.COUNT, func(rank: Variant) -> bool: return _in_range(rank, 0, 100)) \
 		and data.get("records") is Dictionary and ["kills", "streak", "time", "runs", "wins", "deepest"].all(func(key: String) -> bool: return _in_range(data["records"].get(key), 0, 10000000))
 
 

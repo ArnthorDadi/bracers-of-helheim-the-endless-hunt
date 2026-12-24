@@ -27,6 +27,7 @@ var sparring: Sparring
 	Station.Kind.MAPS: MapTableView.new(), Station.Kind.FORGE: ForgeView.new(), Station.Kind.RUNES: RuneStoneView.new(),
 	Station.Kind.WELL: WellView.new()}
 @onready var stats_view := StatsView.new()
+@onready var blessing_view := BlessingView.new()
 @onready var minimap: Minimap = $Interface/Minimap
 @onready var menu_tabs := MenuTabs.new()
 @onready var _darkness: CanvasModulate = $Level/Darkness
@@ -40,6 +41,9 @@ var _chosen: MapOffer
 var _gold_age := -1.0
 ## He has fallen and not yet stood up in the hall. What he carries is already lost.
 var _run_over := false
+## The door he picked on the way, and the stage behind it, while he chooses a blessing.
+var _door: MapOffer
+var _door_stage := 0
 
 
 func _ready() -> void:
@@ -53,7 +57,7 @@ func _ready() -> void:
 	pause_menu.left.connect(leave)
 	pause_menu.gave_up.connect(_give_up)
 	stats_view.player = player
-	for view: StationView in _views.values() + [stats_view]:
+	for view: StationView in _views.values() + [stats_view, blessing_view]:
 		view.inventory = player.inventory
 		view.closed.connect(func() -> void: get_tree().paused = false)
 		$Interface.add_child(view)
@@ -64,6 +68,7 @@ func _ready() -> void:
 	menu_tabs.chosen.connect(go_to_tab)
 	menu_tabs.stepped.connect(_step_tab)
 	(_views[Station.Kind.MAPS] as MapTableView).chosen.connect(_choose)
+	blessing_view.chosen.connect(_bless)
 	level.message.connect(hud.show_message)
 	level.deeds = player.inventory.deeds
 	level.cleared.connect(func() -> void:
@@ -232,7 +237,7 @@ func _arrive() -> void:
 
 
 func _open_view() -> StationView:
-	for view: StationView in _views.values() + [stats_view]:
+	for view: StationView in _views.values() + [stats_view, blessing_view]:
 		if view.visible:
 			return view
 	return null
@@ -303,17 +308,43 @@ func _give_reward() -> void:
 ## He can still change his mind until he walks in.
 func _choose(offer: MapOffer) -> void:
 	if _next_stage > 0:
-		var stage := _next_stage
+		# Before the door opens, the gods give him something for the road.
+		_door = offer
+		_door_stage = _next_stage
 		_next_stage = 0
+		var gifts := player.inventory.blessings.offer(player.inventory.rng)
+		if gifts.is_empty():
+			_go_through()
+			return
+		blessing_view.set_offers(gifts)
+		get_tree().paused = true
+		blessing_view.open()
+		return
+	_chosen = offer
+	level.open_portal()
+	hud.show_message("The portal leads to a %s" % offer.title().to_lower(), offer.color())
+
+
+func _bless(blessing: int) -> void:
+	var health_before := player.max_health()
+	player.inventory.take_blessing(blessing)
+	# More room for health comes filled.
+	player.health += maxf(0.0, player.max_health() - health_before)
+	_go_through()
+	hud.show_message("%s: %s" % [Blessings.title(blessing), Blessings.text(blessing)], Blessings.color(blessing))
+
+
+## On to the stage behind the door he picked.
+func _go_through() -> void:
+	if _door != null:
+		var stage := _door_stage
+		var offer := _door
+		_door = null
 		# Wounds go with him through the door. Only the hall makes him whole.
 		var wounds := player.max_health() - player.health
 		start_map(stage, randi(), offer)
 		player.health = maxf(1.0, player.max_health() - wounds)
 		hud.announce(Run.title(stage), offer.title(), offer.color(), player.position + Vector2.DOWN)
-		return
-	_chosen = offer
-	level.open_portal()
-	hud.show_message("The portal leads to a %s" % offer.title().to_lower(), offer.color())
 
 
 ## Through a portal: from home to a map, or from a map to home.

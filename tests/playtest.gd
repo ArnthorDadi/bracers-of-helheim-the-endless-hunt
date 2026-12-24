@@ -190,6 +190,9 @@ func _climb(map_seed: int) -> void:
 		# Through the first door, whatever it holds.
 		way_on._cards[0].pressed.emit()
 		await process_frame
+		# And the first gift offered.
+		_main.blessing_view._cards[0].pressed.emit()
+		await process_frame
 	await _close()
 
 
@@ -1815,6 +1818,16 @@ func _check_home() -> void:
 	player.health = 40.0
 	doors._cards[0].pressed.emit()
 	await process_frame
+	var gift_cards := _main.blessing_view._cards
+	_expect("behind the door the gods offer three gifts, and Esc does not refuse them", _main.blessing_view.visible and paused and gift_cards.size() == 3 and level.depth == 1)
+	await _press(&"ui_cancel")
+	_expect("he must choose", _main.blessing_view.visible)
+	# One that leaves his health alone.
+	player.inventory.rng.seed = 5
+	_main.blessing_view.set_offers([0, 1, 4] as Array[int])
+	_main.blessing_view._cards[0].pressed.emit()
+	await process_frame
+	_expect("the gift is his, and his skills hit harder for it", player.inventory.blessings.taken == ([0] as Array[int]) and not _main.blessing_view.visible and is_equal_approx(player.skills[0].hit_damage(), 22.0 * 1.25))
 	_expect("his wounds go through the door with him: %d" % roundi(player.health), is_equal_approx(player.health, player.max_health() - 60.0) or absf(player.health - 40.0) < 2.0)
 	level.offer.reward = MapOffer.Reward.REST
 	player.health = 20.0

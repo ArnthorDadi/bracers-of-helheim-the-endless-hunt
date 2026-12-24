@@ -883,15 +883,47 @@ func _test_stash() -> void:
 	ungraded_file.close()
 	var regraded := Inventory.new()
 	_check("a version 10 save gets a ninth boon and graded armor", [SaveFile.read(path, regraded)["result"], regraded.boons.ranks, regraded.armor[1].grade, regraded.armor[1].mods.size()], [SaveFile.Result.LOADED, [1, 0, 0, 0, 0, 0, 0, 0, 0], Armor.Grade.S, 1])
+	var ungifted := JSON.parse_string(FileAccess.get_file_as_string(path)) as Dictionary
+	ungifted["version"] = 11
+	ungifted["boons"] = [1, 0, 0, 0, 0, 0, 0, 0, 0]
+	ungifted["armor"] = [null, null, null]
+	var ungifted_file := FileAccess.open(path, FileAccess.WRITE)
+	ungifted_file.store_string(JSON.stringify(ungifted))
+	ungifted_file.close()
+	var gifted := Inventory.new()
+	_check("a version 11 save has no blessings yet", [SaveFile.read(path, gifted)["result"], gifted.blessings.taken], [SaveFile.Result.LOADED, [] as Array[int]])
+	gifted.take_blessing(0)
+	gifted.take_blessing(0)
+	gifted.take_blessing(5)
+	_check("blessings stack, and reach his skills and himself", [gifted.stat(&"damage", 100.0), gifted.stat(&"dodges", 1.0), gifted.bracer.skill_mods().size() >= 2], [150.0, 2.0, true])
+	var gift_path := "user://test_gifts_%d.json" % OS.get_process_id()
+	SaveFile.write(gift_path, gifted, 3)
+	var regifted := Inventory.new()
+	_check("blessings are saved with the hunt", [SaveFile.read(gift_path, regifted)["result"], regifted.blessings.taken, regifted.stat(&"dodges", 1.0)], [SaveFile.Result.LOADED, [0, 0, 5] as Array[int], 2.0])
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(gift_path))
+	_check("a new hunt has none of them", [gifted.after_run().blessings.taken.size(), gifted.after_run().stat(&"dodges", 1.0)], [0, 1.0])
+	var gift_rng := RandomNumberGenerator.new()
+	gift_rng.seed = 3
+	var full_hands := Blessings.new()
+	full_hands.taken = [5, 5] as Array[int]
+	var all_offers: Array[int] = []
+	for i: int in 60:
+		var three := full_hands.offer(gift_rng)
+		if three.size() != 3 or three[0] == three[1] or three[1] == three[2] or three[0] == three[2]:
+			all_offers.append(-1)
+		all_offers.append_array(three)
+	_check("three different gifts are offered, never one he can hold no more of", [all_offers.has(-1), all_offers.has(5), all_offers.has(0)], [false, false, true])
 	var misknown := JSON.parse_string(FileAccess.get_file_as_string(path)) as Dictionary
 	misknown["version"] = SaveFile.VERSION
 	misknown["renown"] = 0
 	misknown["known"] = ["mjolnir", "nonsense"]
+	misknown["blessings"] = []
 	_check("a rune nobody has heard of is refused", SaveFile._is_valid(misknown), false)
 	var drowned := JSON.parse_string(FileAccess.get_file_as_string(path)) as Dictionary
 	drowned["version"] = SaveFile.VERSION
 	drowned["souls"] = -3
 	drowned["boons"] = [0, 0]
+	drowned["blessings"] = []
 	_check("damaged souls and boons are refused", SaveFile._is_valid(drowned), false)
 	var bent := JSON.parse_string(FileAccess.get_file_as_string(path)) as Dictionary
 	bent["records"].erase("time")
