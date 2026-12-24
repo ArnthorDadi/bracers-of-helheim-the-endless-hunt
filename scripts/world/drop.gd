@@ -137,7 +137,7 @@ func _take() -> void:
 		return
 	var text := _level.player.inventory.pick_up(loot)
 	if text == "":
-		_level.message.emit("Bag full. Break something down (I)", Color(1.0, 0.5, 0.4))
+		_level.message.emit("Bag full. Break something down in your bag.", Color(1.0, 0.5, 0.4))
 		_retry_left = 4.0
 		_pull = PULL_START
 		return
