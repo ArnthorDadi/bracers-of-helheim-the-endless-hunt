@@ -11,6 +11,10 @@ const PULL_MAX := 950.0
 ## Pickups in quick succession climb this scale, in semitones.
 const SCALE: Array[int] = [0, 2, 4, 7, 9, 12]
 const STREAK_TIME := 0.7
+## A mythic lands with light and a shudder of the ground, and its beam stands wider than a rare one's.
+const MYTHIC_LIGHT := 110.0
+const MYTHIC_SHAKE := 5.0
+const MYTHIC_BEAM := 1.8
 
 static var _streak := 0
 static var _streak_ends := 0
@@ -43,6 +47,10 @@ static func create(level: Level, p_loot: Loot, from: Vector2, landing: Vector2, 
 func _process(delta: float) -> void:
 	if loot.is_special() and _age < POP_TIME and _age + delta >= POP_TIME:
 		_level.sound(&"drop_rare", _landing)
+		if is_mythic():
+			_level.add_effect(Burst.create(_landing, MYTHIC_LIGHT * 0.5, Color.WHITE))
+			_level.add_effect(Burst.create(_landing, MYTHIC_LIGHT, loot.color()))
+			_level.player.camera.shake(MYTHIC_SHAKE)
 	_age += delta
 	_retry_left -= delta
 	if _age < 0.0:
@@ -71,8 +79,9 @@ func _draw() -> void:
 	var lift := Vector2(0, -10.0 - sin(progress * PI) * 70.0 - sin(bounce * PI) * 14.0)
 	if loot.is_special() and progress >= 1.0:
 		var pulse := 0.75 + sin(_age * 4.0) * 0.25
-		draw_rect(Rect2(-9, -230, 18, 230), Color(color, 0.12 * pulse))
-		draw_rect(Rect2(-3, -230, 6, 230), Color(color, 0.45 * pulse))
+		var beam := MYTHIC_BEAM if is_mythic() else 1.0
+		draw_rect(Rect2(-9 * beam, -230, 18 * beam, 230), Color(color, 0.12 * pulse))
+		draw_rect(Rect2(-3 * beam, -230, 6 * beam, 230), Color(color, 0.45 * pulse))
 		draw_set_transform(Vector2.ZERO, 0.0, Iso.SQUASH)
 		draw_arc(Vector2.ZERO, 24.0 * pulse, 0.0, TAU, 32, color, 3.0)
 		draw_set_transform(Vector2.ZERO)
@@ -103,6 +112,10 @@ func _draw() -> void:
 			draw_circle(lift, 5.0, color)
 	if progress >= 1.0 and loot.kind != Loot.Kind.BLOOD and loot.kind != Loot.Kind.GOLD:
 		_draw_label(lift + Vector2(0, -20), color)
+
+
+func is_mythic() -> bool:
+	return loot.gear() != null and loot.gear().rarity == Gear.Rarity.MYTHIC
 
 
 ## Blood stays on the ground until it's needed.
