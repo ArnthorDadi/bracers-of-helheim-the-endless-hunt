@@ -74,6 +74,9 @@ func _draw() -> void:
 		if _shining != null:
 			_shining.queue_redraw()
 	shape.draw_on(self)
+	if Paper.on:
+		# PROTOTYPE: the cut edge of the paper along the top of both faces he sees.
+		draw_polyline([left + up, front + up, right + up], Paper.EDGE, 2.5)
 
 
 ## A barred opening low in the face between `from` and `to`, fire behind it, and the soot it has left up the wall.

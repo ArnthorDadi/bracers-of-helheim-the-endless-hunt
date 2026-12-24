@@ -116,6 +116,8 @@ var _bar := HealthBar.new()
 
 
 func _ready() -> void:
+	Paper.wrap($Body)
+	Paper.grain(self)
 	_bar.position.y = -BAR_HEIGHT
 	_bar.width = 58.0
 	_bar.is_player = true
