@@ -1,9 +1,7 @@
 class_name RuneTitle
-extends Control
-## The game's name in hand-cut letters. The strokes carve themselves in, then a glint passes now and then.
+extends RefCounted
+## The game's hand-cut letters, drawn on any canvas: its name on the title, and the rows of the menus.
 
-const CARVE_TIME := 1.6
-const GLINT_EVERY := 6.0
 ## Strokes per letter, as x and y pairs in a box one unit high.
 const LETTERS := {
 	"A": [[0.0, 1.0, 0.4, 0.0, 0.8, 1.0], [0.14, 0.68, 0.66, 0.58]],
@@ -38,48 +36,6 @@ const LETTERS := {
 const ICE := Color(0.78, 0.94, 1.0)
 const AMBER := Color(1.0, 0.68, 0.32)
 
-var _age := 0.0
-
-
-func _process(delta: float) -> void:
-	_age += delta
-	queue_redraw()
-
-
-func _draw() -> void:
-	_draw_line("BRACERS", Vector2(0, 0), 92.0, 13.0, ICE, 0.0)
-	_draw_line("OF HELHEIM", Vector2(0, 118), 58.0, 8.0, ICE, 0.35)
-	_draw_line("THE ENDLESS HUNT", Vector2(2, 200), 20.0, 3.0, AMBER, 0.9)
-
-
-func _draw_line(text: String, at: Vector2, height: float, weight: float, color: Color, delay: float) -> void:
-	var progress := clampf((_age - delay) / CARVE_TIME, 0.0, 1.0)
-	if progress <= 0.0:
-		return
-	var strokes: Array[PackedVector2Array] = []
-	for stroke: PackedVector2Array in strokes_of(text, at, height):
-		strokes.append(_part_of(stroke, progress))
-	var pulse := 0.8 + 0.2 * sin(_age * 1.7)
-	for stroke: PackedVector2Array in strokes:
-		_stroke(stroke, weight * 3.2, Color(color, 0.05 * pulse))
-		_stroke(stroke, weight * 2.1, Color(color, 0.09 * pulse))
-	for stroke: PackedVector2Array in strokes:
-		_stroke(stroke, weight + 6.0, Color(0.01, 0.03, 0.06, 0.95))
-	for stroke: PackedVector2Array in strokes:
-		_stroke(stroke, weight, color.darkened(0.42))
-	for stroke: PackedVector2Array in strokes:
-		var glint := fmod(_age, GLINT_EVERY) / 1.1 * 900.0 - 150.0
-		var near := 1.0 - clampf(absf(stroke[0].x + stroke[0].y * 0.4 - glint) / 90.0, 0.0, 1.0)
-		var lifted := stroke.duplicate()
-		for i: int in lifted.size():
-			lifted[i] -= Vector2(weight, weight) * 0.14
-		_stroke(lifted, weight * 0.55, color.lerp(Color.WHITE, near))
-
-
-func _stroke(points: PackedVector2Array, width: float, color: Color) -> void:
-	stroke_on(self, points, width, color)
-
-
 static func stroke_on(canvas: CanvasItem, points: PackedVector2Array, width: float, color: Color) -> void:
 	for i: int in points.size() - 1:
 		# Longer than needed at both ends, so corners close and tips look cut.
@@ -110,18 +66,22 @@ static func width_of(text: String, height: float) -> float:
 	return end
 
 
-## A line of capitals on any canvas, cut the way the title is but still.
-static func carve(canvas: CanvasItem, text: String, at: Vector2, height: float, weight: float, color: Color) -> void:
-	var strokes := strokes_of(text, at, height)
+## A line of capitals on any canvas. `progress` below 1 shows it still being cut, stroke by stroke.
+static func carve(canvas: CanvasItem, text: String, at: Vector2, height: float, weight: float, color: Color, progress := 1.0, alpha := 1.0) -> void:
+	if progress <= 0.0 or alpha <= 0.0:
+		return
+	var strokes: Array[PackedVector2Array] = []
+	for stroke: PackedVector2Array in strokes_of(text, at, height):
+		strokes.append(_part_of(stroke, progress))
 	for stroke: PackedVector2Array in strokes:
-		stroke_on(canvas, stroke, weight + 4.0, Color(0.01, 0.03, 0.06, 0.9))
+		stroke_on(canvas, stroke, weight + 4.0, Color(0.01, 0.03, 0.06, 0.9 * alpha))
 	for stroke: PackedVector2Array in strokes:
-		stroke_on(canvas, stroke, weight, color.darkened(0.42))
+		stroke_on(canvas, stroke, weight, Color(color.darkened(0.42), color.a * alpha))
 	for stroke: PackedVector2Array in strokes:
 		var lifted := stroke.duplicate()
 		for i: int in lifted.size():
 			lifted[i] -= Vector2(weight, weight) * 0.14
-		stroke_on(canvas, lifted, weight * 0.55, color)
+		stroke_on(canvas, lifted, weight * 0.55, Color(color, color.a * alpha))
 
 
 ## The first part of a stroke, as if it were still being carved.
