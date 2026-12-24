@@ -10,8 +10,9 @@ signal cleared
 ## The boss is down and nothing else is left either. Once per map.
 signal swept
 signal message(text: String, color: Color)
-## The map's hoard was opened: everything it holds, and how rich it is (Chest.Tier).
-signal hoard_opened(prizes: Array[Loot], tier: int)
+## The map's hoard was opened: what it offers, how rich it is (Chest.Tier), and where it stands.
+## Whoever hears it answers with take_prize for the one prize he takes.
+signal hoard_opened(prizes: Array[Loot], tier: int, at: Vector2)
 ## Big words across the screen, about something at `at` on the screen plane.
 ## A few words about a kind of enemy the player meets for the first time.
 signal tip(title: String, text: String)
@@ -352,19 +353,27 @@ func drop_loot(source: Loot.Source, at: Vector2, wait: float = 0.0) -> Array[Loo
 	return drops
 
 
-## The map's hoard gives what a chest gives, and now and then more: its own dice say how rich it is,
-## so the map's dice roll as if it were any chest. `forced` picks the tier, for tests and pictures.
+## The map's hoard offers two prizes, a rich one three, a king's three that are all rare or better, and he
+## takes ONE of them. Its own dice say how rich it is and what it offers. `forced` picks the tier, for tests and pictures.
 func open_hoard(at: Vector2, forced := -1) -> void:
-	var prizes := drop_loot(Loot.Source.CHEST, at)
+	# The map's dice still roll a chest here and throw it away, so the rest of the map is what it was
+	# before one chest became a hoard.
+	for unused: Loot in Loot.roll(Loot.Source.CHEST, depth, 0.0, _known_runes(), rng):
+		rng.randf()
+		rng.randf()
 	var dice := RandomNumberGenerator.new()
 	dice.seed = hash([map_seed_used, Vector2i(at)])
 	var tier := Chest.tier_of(dice.randf()) if forced < 0 else forced
-	var more: Array[Loot] = []
-	for i: int in Chest.EXTRA[tier]:
-		more.append(Loot.treasure(depth, dice) if tier == Chest.Tier.KINGLY and i == 0 else Loot.extra(depth, player.inventory.stat(&"find", 1.0) - 1.0, dice))
-	_scatter(more, at, LOOT_GAP * prizes.size(), dice)
-	prizes.append_array(more)
-	hoard_opened.emit(prizes, tier)
+	var find := player.inventory.stat(&"find", 1.0) - 1.0
+	var prizes: Array[Loot] = []
+	for i: int in Chest.PRIZES[tier]:
+		prizes.append(Loot.treasure(depth, dice) if tier == Chest.Tier.KINGLY else Loot.prize(depth, find, dice))
+	hoard_opened.emit(prizes, tier, at)
+
+
+## The one prize he took from the hoard jumps out of it.
+func take_prize(prize: Loot, at: Vector2) -> void:
+	add_effect(Drop.create(self, prize, at, at))
 
 
 func _scatter(drops: Array[Loot], at: Vector2, wait: float, dice: RandomNumberGenerator) -> void:

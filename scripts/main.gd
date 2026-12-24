@@ -59,6 +59,8 @@ var cairn_odds := MapOffer.CAIRN_ODDS
 var own_cairns := true
 ## Whether a hoard is opened with its ceremony, which stops the fight. Tests that only fight turn it off.
 var ceremonies := true
+## Where the hoard stands whose prize he is choosing.
+var _hoard_at := Vector2.ZERO
 ## What the shrine drank when its door was picked, told once he stands on the map.
 var _drunk := 0.0
 ## What the quiet road gave back when its door was picked, told once he stands on the map.
@@ -92,7 +94,9 @@ func _ready() -> void:
 	(_views[Station.Kind.MAPS] as MapTableView).chosen.connect(_choose)
 	blessing_view.chosen.connect(_bless)
 	$Interface.add_child(hoard_view)
-	hoard_view.closed.connect(func() -> void: get_tree().paused = false)
+	hoard_view.chosen.connect(func(prize: Loot) -> void:
+		get_tree().paused = false
+		level.take_prize(prize, _hoard_at))
 	level.hoard_opened.connect(_open_hoard)
 	level.message.connect(hud.show_message)
 	level.deeds = player.inventory.deeds
@@ -145,9 +149,12 @@ func _notification(what: int) -> void:
 		_save()
 
 
-## The fight stands still while the hoard shows what it held.
-func _open_hoard(prizes: Array[Loot], tier: int) -> void:
+## The fight stands still while the hoard's reels spin and he takes one prize. Without the ceremony he is
+## handed the best of them.
+func _open_hoard(prizes: Array[Loot], tier: int, at: Vector2) -> void:
+	_hoard_at = at
 	if not ceremonies or sparring != null or player.is_dead():
+		level.take_prize(HoardView.best(prizes), at)
 		return
 	get_tree().paused = true
 	hoard_view.open(prizes, tier)
@@ -155,9 +162,8 @@ func _open_hoard(prizes: Array[Loot], tier: int) -> void:
 
 func _input(event: InputEvent) -> void:
 	if hoard_view.visible:
-		# Any key or button hurries it, and none reaches the game behind it.
-		if event.is_pressed() and not event.is_echo() and not event is InputEventMouseMotion:
-			hoard_view.hurry()
+		# It takes every key and the mouse, and none reaches the game behind it.
+		hoard_view.handle(event)
 		get_viewport().set_input_as_handled()
 		return
 	if hud.is_ending():
