@@ -23,6 +23,8 @@ const HEXER: PackedScene = preload("res://scenes/hexer.tscn")
 const CHANTER: PackedScene = preload("res://scenes/chanter.tscn")
 const WOLF: PackedScene = preload("res://scenes/wolf.tscn")
 ## They take turns, map by map.
+## The true boss, below the last map.
+const HEL := preload("res://scenes/hel.tscn")
 const BOSSES: Array[PackedScene] = [preload("res://scenes/jarl.tscn"), preload("res://scenes/seer.tscn"), preload("res://scenes/garm.tscn")]
 const WAKE_RANGE := 520.0
 const WAKE_CHECK := 0.2
@@ -495,9 +497,12 @@ static func boss_of(stage: int, map_seed: int) -> int:
 
 
 func _populate() -> void:
-	boss = spawn(BOSSES[boss_of(depth, rng.seed)], map.boss_at()) as Boss
-	if Run.is_last(depth):
-		boss.crown()
+	if Run.is_depths(depth):
+		boss = spawn(HEL, map.boss_at()) as Boss
+	else:
+		boss = spawn(BOSSES[boss_of(depth, rng.seed)], map.boss_at()) as Boss
+		if Run.is_last(depth):
+			boss.crown()
 	var packs := map.spread_spots(PACKS, PACK_GAP, SAFE_CELLS, rng)
 	var first := first_packs(packs)
 	for spot: Vector2i in packs:

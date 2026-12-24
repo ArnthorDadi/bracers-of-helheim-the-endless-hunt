@@ -117,8 +117,10 @@ func tab_cost() -> int:
 ## A hunt ended at `stage`, which he had cleared or not. Only what he has learned is counted here;
 ## what he carries goes with `new_run`.
 func end_run(stage: int, won: bool) -> void:
-	records["runs"] += 1
-	records["wins"] += int(won)
+	# Below the last map the hunt is already won and counted.
+	if not Run.is_depths(stage):
+		records["runs"] += 1
+		records["wins"] += int(won)
 	records["deepest"] = maxi(records["deepest"], stage if won else stage - 1)
 	changed.emit()
 

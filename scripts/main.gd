@@ -3,6 +3,7 @@ extends Node
 ## The loop: choose a map at home, clear it, bring the loot home, go one map deeper.
 
 const GOLD_SAVE_TIME := 3.0
+const HEL_COLOR := Color(0.6, 0.88, 1.0)
 ## Gold for leaving nothing alive on a map.
 const SWEEP_GOLD := 20
 const SWEEP_GOLD_PER_DEPTH := 8
@@ -323,10 +324,16 @@ func _travel() -> void:
 		if _next_depth() > level.depth:
 			player.inventory.deeds.cleared(level.offer)
 			if Run.is_last(level.depth):
+				var won_before: bool = player.inventory.records["wins"] >= 1
 				player.inventory.end_run(level.depth, true)
+				if level.depth == Run.LENGTH and won_before:
+					_descend()
+					return
 				Sound.play(&"streak", 0.0, 0.5)
-				_begin_anew("The hunt is won", Color(1.0, 0.85, 0.45))
-				hud.show_message("Hunts won: %d of %d" % [player.inventory.records["wins"], player.inventory.records["runs"]], Color(1.0, 0.85, 0.45))
+				var below := Run.is_depths(level.depth)
+				_begin_anew("Hel has fallen" if below else "The hunt is won", HEL_COLOR if below else Color(1.0, 0.85, 0.45))
+				var tally := "Hunts won: %d of %d" % [player.inventory.records["wins"], player.inventory.records["runs"]]
+				hud.show_message(tally if below or won_before else "%s. Something stirs below the last map. Win again to find the way down." % tally, Color(1.0, 0.85, 0.45))
 				return
 			_choose_next(_next_depth())
 			return
@@ -383,6 +390,15 @@ func restart() -> void:
 
 
 ## The hunt is over and counted. He stands in the hall with what a new hunter has.
+## The hunt is won, and he has won before: the way down opens. Wounds go with him.
+func _descend() -> void:
+	var wounds := player.max_health() - player.health
+	start_map(Run.DEPTHS, randi())
+	player.health = maxf(1.0, player.max_health() - wounds)
+	Sound.play(&"streak", 0.0, 0.5)
+	hud.announce(Run.title(Run.DEPTHS), "The hunt is won. Its queen is not.", HEL_COLOR, player.position + Vector2.DOWN)
+
+
 func _begin_anew(title: String, color: Color) -> void:
 	_run_over = false
 	player.inventory.new_run()
