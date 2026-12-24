@@ -10,7 +10,14 @@ class_name Paper
 
 const CUT: Shader = preload("res://shaders/paper_cut.gdshader")
 const GRAIN: Shader = preload("res://shaders/paper_grain.gdshader")
+const FLAT: Shader = preload("res://shaders/paper_flat.gdshader")
 const EDGE := Color(0.93, 0.89, 0.78)
+## Where the copies of a drawn thing lie around it, to be its edge.
+const AROUND: Array[Vector2] = [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]
+## The edge of a drawn thing, in pixels of the screen.
+const DRAWN_EDGE := 1.5
+
+static var _flat: ShaderMaterial
 ## Half the side of the sheet of grain that follows him.
 const SHEET := 2400.0
 
@@ -43,6 +50,15 @@ static func edge(body: Node2D) -> void:
 	drawn.name = &"Edge"
 	body.add_child(drawn)
 	body.move_child(drawn, 0)
+
+
+## What paints a copy of a drawn thing as its pale edge: one for all of them, so they are drawn together.
+static func flat() -> ShaderMaterial:
+	if _flat == null:
+		_flat = ShaderMaterial.new()
+		_flat.shader = FLAT
+		_flat.set_shader_parameter(&"edge", EDGE)
+	return _flat
 
 
 ## The page's grain over the world, carried by him so it is always under the camera.

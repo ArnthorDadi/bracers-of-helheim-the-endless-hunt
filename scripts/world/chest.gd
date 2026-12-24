@@ -53,6 +53,8 @@ var _angle := 0.0
 var _slices: Slices
 ## At full strength in the dark.
 var _light := Node2D.new()
+## The copies that are its paper edge, when the paper look is on.
+var _edges: Array[Node2D] = []
 
 
 ## What a roll between 0 and 1 makes of a hoard.
@@ -73,6 +75,16 @@ static func create(level: Level, at: Vector2, p_hoard := false) -> Chest:
 	chest._light.material = Iso.glow()
 	chest._light.draw.connect(chest._draw_light)
 	chest.add_child(chest._light)
+	if Paper.on:
+		# Cut from paper: four flat copies of it lie behind it, one to each side, and show as its pale edge.
+		for way: Vector2 in Paper.AROUND:
+			var copy := Node2D.new()
+			copy.position = way * Paper.DRAWN_EDGE / chest.scale.x
+			copy.show_behind_parent = true
+			copy.material = Paper.flat()
+			copy.draw.connect(chest._paint.bind(copy))
+			chest.add_child(copy)
+			chest._edges.append(copy)
 	return chest
 
 
@@ -98,14 +110,21 @@ func _process(delta: float) -> void:
 	if not _burst and _age >= RATTLE:
 		_burst_open()
 	queue_redraw()
+	for copy: Node2D in _edges:
+		copy.queue_redraw()
 	_light.queue_redraw()
 	if _age > RATTLE + LIGHT_TIME:
 		set_process(false)
 
 
 func _draw() -> void:
-	draw_set_transform(Vector2.ZERO, 0.0, Iso.SQUASH)
-	draw_circle(Vector2.ZERO, 32.0, Color(0, 0, 0, 0.35))
+	_paint(self)
+
+
+## The chest as it is now, on itself or on one of the copies that are its paper edge.
+func _paint(on: CanvasItem) -> void:
+	on.draw_set_transform(Vector2.ZERO, 0.0, Iso.SQUASH)
+	on.draw_circle(Vector2.ZERO, 32.0, Color(0, 0, 0, 0.35))
 	var shake := 0.0 if _burst else sin(_age * 75.0) * _age / RATTLE
 	var at := Vector2(shake * 3.0, 0)
 	var angle := _angle + shake * 0.06
@@ -114,10 +133,10 @@ func _draw() -> void:
 		var flown := minf(1.0, (_age - RATTLE) / LID_TIME)
 		var behind := Iso.to_screen(Vector2(0, -SIZE.y * BLOCK * 1.15 * flown).rotated(_angle))
 		var height := lerpf(BODY * _slices.lift, 0.0, flown) + sin(flown * PI) * 34.0
-		_slices.draw_on(self, behind - Vector2(0, height), _angle + flown * TAU, BODY, LID_INSETS.size())
-	_slices.draw_on(self, at, angle, 0, BODY)
+		_slices.draw_on(on, behind - Vector2(0, height), _angle + flown * TAU, BODY, LID_INSETS.size())
+	_slices.draw_on(on, at, angle, 0, BODY)
 	if not _burst:
-		_slices.draw_on(self, at - Vector2(0, BODY * _slices.lift + absf(shake) * 4.0), angle, BODY, LID_INSETS.size())
+		_slices.draw_on(on, at - Vector2(0, BODY * _slices.lift + absf(shake) * 4.0), angle, BODY, LID_INSETS.size())
 
 
 ## Leaks out under the lid while it rattles, then shoots up.
