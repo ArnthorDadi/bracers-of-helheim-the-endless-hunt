@@ -28,6 +28,18 @@ static func create(p_kind: Kind, ground: Vector2, biome: Biome, dice_seed: int) 
 	prop._shining.material = Iso.glow()
 	prop._shining.draw.connect(prop._draw_shine)
 	prop.add_child(prop._shining)
+	if Paper.on:
+		# Cut from paper: four flat copies of it lie behind it, one to each side, and show as its pale edge.
+		for way: Vector2 in Paper.AROUND:
+			var copy := Prop.new()
+			copy.kind = p_kind
+			copy._biome = biome
+			copy._dice.seed = dice_seed
+			copy._shining.free()
+			copy.position = way * Paper.DRAWN_EDGE / SIZE
+			copy.show_behind_parent = true
+			copy.material = Paper.flat()
+			prop.add_child(copy)
 	return prop
 
 

@@ -5414,6 +5414,21 @@ func _check_paper_look() -> void:
 		edge != null and edge.get_index() == 0 and foe.find_child("Paper", true, false) == null and edge.get_child_count() >= 1
 		and copy.position.is_equal_approx(legs.position) and copy.region_rect.get_center().is_equal_approx((Vector2(legs.frame_coords) + Vector2(0.5, 0.5)) * frame)
 		and copy.region_rect.size.x > frame.x)
+	# Things that are drawn, not sprites: flat copies behind them are their edge.
+	var props := 0
+	var edged_props := 0
+	var chests := 0
+	var edged_chests := 0
+	for thing: Node in level.actors.get_children():
+		var copies := thing.get_children().filter(func(child: Node) -> bool: return child is Node2D and (child as Node2D).material == Paper.flat() and (child as Node2D).show_behind_parent).size()
+		if thing is Prop:
+			props += 1
+			edged_props += int(copies == 4)
+		elif thing is Chest:
+			chests += 1
+			edged_chests += int(copies == 4)
+	_expect("props and chests have a paper edge too: %d of %d props, %d of %d chests" % [edged_props, props, edged_chests, chests],
+		props > 0 and edged_props == props and chests > 0 and edged_chests == chests)
 	Paper.on = false
 	_main.start_map(4, 11)
 	await process_frame
