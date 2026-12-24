@@ -829,6 +829,12 @@ func _test_stash() -> void:
 				sight_wrong += 1
 				break
 	_check("whatever is in sight can be hit: no wall lies on a clear line (%d lines)" % sight_clear, [sight_wrong, sight_clear > 300], [0, true])
+	var ways_known: Array[String] = []
+	for boss_name: String in Level.BOSS_TITLES + Level.END_TITLES + ([Hel.TITLE] as Array[String]):
+		ways_known.append(Level.way_of(boss_name))
+	_check("every boss has a line on how he fights, the crowned ones a longer one", [ways_known.all(func(way: String) -> bool: return way.length() > 30 and way.length() < 140), ways_known.slice(3, 6).all(func(way: String) -> bool: return way.contains("rages")),
+		Level.way_of(Level.END_TITLES[1]).contains("she rages"), Level.way_of("A Wolf"), Level.way_of(Level.END_TITLES[2], true) == Level.BOSS_WAYS[2],
+		Level.BOSS_WAYS.all(func(way: String) -> bool: return way.length() <= 90), Level.HEL_WAY.length() <= 90], [true, true, true, "", true, true, true])
 	var way_marks := MapTableView.track(5, false)
 	var way_below := MapTableView.track(11, true)
 	_check("the way on shows the whole hunt: what is done, where he goes, who waits ahead", [way_marks.size(), way_marks[0], way_marks[4], way_marks[5], way_marks[9], way_below.size(), way_below[9], way_below[10]],

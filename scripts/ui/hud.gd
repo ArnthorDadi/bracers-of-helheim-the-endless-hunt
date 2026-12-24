@@ -25,6 +25,9 @@ var _health := LifeBar.new()
 var _boss_health := TrailBar.new()
 ## From 0 to 1 while the boss bar appears.
 var _boss_filled := 0.0
+## Seconds the boss has been awake, and how long his way of fighting is shown under his bar.
+var _boss_met := 0.0
+const BOSS_WAY_TIME := 8.0
 var _card := TitleCard.new()
 var _streak := StreakView.new()
 var _fall := FallView.new()
@@ -116,6 +119,7 @@ func _process(delta: float) -> void:
 		if not _clear.is_shown() and not player.is_dead():
 			_map_time += level.hit_stop.real_delta
 		_boss_filled = minf(1.0, _boss_filled + delta / BOSS_BAR_TIME) if _boss_awake() else 0.0
+		_boss_met = _boss_met + delta if _boss_awake() else 0.0
 		_streak.update(level.streak, delta)
 		_skills.update(player.skills, player.cooldowns, delta)
 		if player.is_dead() or _ending:
@@ -217,6 +221,10 @@ func _draw_skills() -> void:
 func _draw_boss_bar() -> void:
 	if not _card.is_shown():
 		_centered(level.boss.title, 42, 20, Color(1.0, 0.75, 0.6))
+		# How he fights, for the first seconds of the fight.
+		var fades := clampf(BOSS_WAY_TIME - _boss_met, 0.0, 1.0) * _boss_filled
+		if fades > 0.0:
+			_centered(Level.way_of(level.boss.title, true), 90, 15, Color(0.9, 0.86, 0.8, fades))
 	_boss_health.draw(self, Rect2(size.x / 2.0 - 240, 52, 480, 16), Color(0.8, 0.18, 0.14), Color(0.75, 0.6, 0.45), _boss_filled)
 
 
