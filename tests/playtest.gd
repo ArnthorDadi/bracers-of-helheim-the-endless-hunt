@@ -136,6 +136,7 @@ func _run() -> void:
 		await _check_boss_pick()
 		await _check_crafting_stop()
 		await _check_rune_pick()
+		await _check_paper_look()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -5372,4 +5373,35 @@ func _check_rune_pick() -> void:
 	_expect("a second skill rune goes to the bag, for he casts one, and a rune he has would grow: %s" % bag.rune_fate(support),
 		bag.slots.has(skill) and not bag.bracer.sockets.has(skill) and again_words.contains("it becomes level %d" % (level_before + second[2].rune.level)))
 	_main.ceremonies = false
+	await _close()
+
+
+## The paper-cutout look: on as the game comes, every body one piece of cut paper, and a switch that turns it off.
+func _check_paper_look() -> void:
+	var was := Paper.on
+	Paper.on = false
+	Settings.reset()
+	var reset_brings_it := Paper.on
+	await _open()
+	_main.start_map(3, 11)
+	await process_frame
+	var level := _main.level
+	var player := _main.player
+	var wrapped := func(body: Node) -> bool: return body.find_child("Paper", true, false) is CanvasGroup
+	var kinds := {}
+	for enemy: Draugr in level.enemies:
+		kinds[enemy.scene_file_path] = wrapped.call(enemy)
+	_expect("as the game comes he and every enemy are cut paper, and the page's grain lies over the world: %d kinds" % kinds.size(),
+		reset_brings_it and wrapped.call(player) and player.has_node(^"Grain") and kinds.size() >= 3 and not kinds.values().has(false))
+	var cast_before: int = Sound.play_counts.get(&"cast", 0)
+	player.aim = player.ground + Vector2(200, 0)
+	player._cast(0)
+	for frame: int in 30:
+		await process_frame
+	_expect("wrapped in paper he still casts and walks: nothing of him was lost", player.skills.size() == 1 and is_instance_valid(player.camera) and not player.is_dead())
+	Paper.on = false
+	_main.start_map(4, 11)
+	await process_frame
+	_expect("switched off, enemies of the next stage are as they were drawn before", _main.level.enemies.all(func(enemy: Draugr) -> bool: return not wrapped.call(enemy)))
+	Paper.on = was
 	await _close()
