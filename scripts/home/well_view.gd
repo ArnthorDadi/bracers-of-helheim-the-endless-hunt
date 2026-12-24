@@ -15,7 +15,7 @@ func _init() -> void:
 
 func _draw() -> void:
 	super()
-	TitleCard.draw_text(self, "%d %s" % [inventory.souls, "soul" if inventory.souls == 1 else "souls"], Vector2(80, 172), 26, SOUL, 5)
+	TitleCard.draw_text(self, "%d %s" % [inventory.souls, "soul" if inventory.souls == 1 else "souls"], Vector2(340, 82), 26, SOUL, 5)
 
 
 func _refresh() -> void:
@@ -23,7 +23,7 @@ func _refresh() -> void:
 	if _menu != null:
 		_menu.queue_free()
 	_menu = MenuList.new()
-	_menu.position = Vector2(80, 196)
+	_menu.position = Vector2(80, 144)
 	add_child(_menu)
 	for boon: int in Boons.COUNT:
 		var price := inventory.boons.cost(boon)

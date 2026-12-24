@@ -306,7 +306,7 @@ static func _sort_key(item: RefCounted) -> Array:
 	if item is Rune:
 		return [1, int(not (item as Rune).is_skill()), -(item as Rune).level, (item as Rune).title]
 	var gear := item as Gear
-	return [2 if gear is Bracer else 3 + (gear as Armor).slot, -gear.rarity, int(not gear.locked), gear.title]
+	return [2 if gear is Bracer else 3 + (gear as Armor).slot, -((gear as Armor).grade if gear is Armor else gear.rarity), int(not gear.locked), gear.title]
 
 
 func toggle_lock(gear: Gear) -> void:
@@ -574,8 +574,6 @@ func use_orb(kind: Orb.Kind, target: Gear, depth: int) -> bool:
 		var before := linked.links.duplicate()
 		while linked.links == before:
 			BracerForge.reroll_links(linked, rng)
-	elif target is Armor:
-		ArmorForge.reroll_mods(target as Armor, depth, rng)
 	else:
 		BracerForge.reroll_mods(target as Bracer, depth, rng)
 	changed.emit()

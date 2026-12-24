@@ -38,8 +38,8 @@ func texture() -> ImageTexture:
 
 ## Why it can't be used on this, or "" when it can.
 func problem(gear: Gear) -> String:
-	if kind == Kind.THREAD and gear is Armor:
-		return "Armor has no sockets to link."
+	if gear is Armor:
+		return "Its grade decides what armor gives."
 	if kind == Kind.THREAD and (gear as Bracer).socket_count <= 2:
 		return "Two sockets can only be linked one way."
 	if kind == Kind.EMBER and gear.rarity == Gear.Rarity.NORMAL:

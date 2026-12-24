@@ -586,13 +586,24 @@ func _test_armor() -> void:
 	var unnamed := {}
 	for i: int in 600:
 		var piece := ArmorForge.roll(i % 4 as Gear.Rarity, 1 + i % 20, rng)
-		var low: int = [1, 1, 3, 2][i % 4]
-		var high: int = [2, 2, 4, 3][i % 4]
-		bad += int(piece.title == "" or piece.rarity == Gear.Rarity.NORMAL or piece.mods.size() < low or piece.mods.size() > high)
+		var lowest: int = ArmorForge.LOWEST[i % 4]
+		var fits: bool = piece.mods.size() == 1 and piece.mods[0].stat == ArmorForge.AFFIXES[piece.slot][0][0] and piece.mods[0].value == ArmorForge.VALUES[piece.slot][piece.grade]
+		bad += int(piece.title == "" or not fits or piece.grade < lowest or piece.grade > mini(lowest + 1, Armor.Grade.S) or piece.rarity != Armor.RARITIES[piece.grade])
 		for mod: StatMod in piece.mods:
 			if mod.brief().ends_with(" ") or mod.describe().contains("_") or TitleCard.width_of(mod.brief(), 13) > ItemTile.BAG_SIZE.x:
 				unnamed[mod.stat] = mod.brief()
 	_check("rolled armor is valid", bad, 0)
+	_check("a helmet strikes true, a chest survives, boots move", range(3).map(func(worn_at: int) -> StringName: return ArmorForge.make(worn_at as Armor.Slot, Armor.Grade.C).mods[0].stat), [&"crit_chance", &"max_health", &"move_speed"])
+	_check("every grade gives more than the one below", ArmorForge.VALUES.all(func(row: Array) -> bool: return range(1, row.size()).all(func(step: int) -> bool: return row[step] > row[step - 1])), true)
+	_check("the best of a slot has its own name", [ArmorForge.make(Armor.Slot.BOOTS, Armor.Grade.S).title, ArmorForge.make(Armor.Slot.BOOTS, Armor.Grade.B).title, ArmorForge.make(Armor.Slot.BOOTS, Armor.Grade.S).letter()], ["Sleipnir's Shoes", "Runed Boots", "S"])
+	var keen := Inventory.new()
+	keen.armor[Armor.Slot.HELMET] = ArmorForge.make(Armor.Slot.HELMET, Armor.Grade.A)
+	keen.boons.ranks[8] = 2
+	_check("a helmet and the well both sharpen his eye", snappedf(keen.stat(&"crit_chance", 0.0), 0.001), 0.21)
+	_check("a critical hit lands twice as hard", Player.crit_parts({&"physical": 10.0, &"fire": 2.0}), {&"physical": 20.0, &"fire": 4.0})
+	_check("orbs do nothing to armor", Orb.create(Orb.Kind.EMBER, 1).problem(keen.armor[0]) != "", true)
+	var old_helm: Armor = SaveFile._unpack_item({"slot": 0, "title": "Grim Gaze", "rarity": 2, "mods": [["find", 1, 0.3, ""]], "locked": true})
+	_check("armor from before grades gets one", [old_helm.grade, old_helm.mods.size(), old_helm.mods[0].stat, old_helm.locked, SaveFile._is_armor({"slot": 0, "title": "x", "rarity": 2, "mods": []}), SaveFile._is_armor({"slot": 0, "title": "x", "grade": 9})], [Armor.Grade.B, 1, &"crit_chance", true, true, false])
 	_check("every bonus has words that fit", unnamed, {})
 	var bracer_stats := BracerForge.AFFIXES.map(func(affix: Array) -> StringName: return affix[0])
 	_check("bracers and armor share no bonus", ArmorForge.AFFIXES.any(func(table: Array) -> bool: return table.any(func(affix: Array) -> bool: return bracer_stats.has(affix[0]))), false)
@@ -634,7 +645,7 @@ func _test_stash() -> void:
 	bag.move_item(bag.slots, bag.slots.find(bag.find_orb(Orb.Kind.EMBER)), tab, 9)
 	_check("orbs join their stack", [(tab[5] as Orb).count, tab[9], bag.find_orb(Orb.Kind.EMBER)], [7, null, null])
 	bag.add_orbs(Orb.Kind.EMBER, 1)
-	var armor := Armor.new()
+	var armor := ArmorForge.make(Armor.Slot.HELMET, Armor.Grade.F)
 	bag.slots[10] = armor
 	bag.move_item(bag.slots, 10, tab, 5)
 	_check("orbs that are swapped out join theirs too", [bag.find_orb(Orb.Kind.EMBER).count, tab[5] == armor, bag.slots.filter(func(item: RefCounted) -> bool: return item is Orb).size()], [8, true, 1])
@@ -836,6 +847,18 @@ func _test_stash() -> void:
 	unknowing_file.close()
 	var relearner := Inventory.new()
 	_check("a version 9 save starts with the first runes, no renown, and deeds that pay renown", [SaveFile.read(path, relearner)["result"], relearner.renown, relearner.known.size(), relearner.deeds.active[0].renown], [SaveFile.Result.LOADED, 0, 7, 2])
+	var ungraded := JSON.parse_string(FileAccess.get_file_as_string(path)) as Dictionary
+	ungraded["version"] = 10
+	ungraded["renown"] = 0
+	ungraded["known"] = ["mjolnir"]
+	ungraded["deeds"] = []
+	ungraded["boons"] = [1, 0, 0, 0, 0, 0, 0, 0]
+	ungraded["armor"] = [null, {"slot": 1, "title": "Grim Hide", "rarity": 3, "mods": [["max_health", 0, 60.0, ""], ["move_speed", 1, -0.1, ""]], "locked": false}, null]
+	var ungraded_file := FileAccess.open(path, FileAccess.WRITE)
+	ungraded_file.store_string(JSON.stringify(ungraded))
+	ungraded_file.close()
+	var regraded := Inventory.new()
+	_check("a version 10 save gets a ninth boon and graded armor", [SaveFile.read(path, regraded)["result"], regraded.boons.ranks, regraded.armor[1].grade, regraded.armor[1].mods.size()], [SaveFile.Result.LOADED, [1, 0, 0, 0, 0, 0, 0, 0, 0], Armor.Grade.S, 1])
 	var misknown := JSON.parse_string(FileAccess.get_file_as_string(path)) as Dictionary
 	misknown["version"] = SaveFile.VERSION
 	misknown["renown"] = 0

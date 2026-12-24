@@ -6,6 +6,8 @@ const DURATION := 0.7
 const POP_TIME := 0.12
 const RISE := 135.0
 const GRAVITY := 340.0
+const CRIT_COLOR := Color(1.0, 0.93, 0.45)
+const CRIT_SIZE := 1.5
 
 var _text: String
 var _color: Color
@@ -14,16 +16,17 @@ var _velocity: Vector2
 var _age := 0.0
 
 
-static func create(at: Vector2, amount: float, color: Color, size: float = 1.0) -> DamageNumber:
+## A critical hit is larger, brighter and marked.
+static func create(at: Vector2, amount: float, color: Color, size: float = 1.0, crit := false) -> DamageNumber:
 	var number := DamageNumber.new()
 	var offset := Vector2(randf_range(-10, 10), randf_range(-6, 6))
 	number.visible = Settings.damage_numbers
 	number.position = at + offset
 	number.material = Iso.glow()
 	number.z_index = 10
-	number._text = str(roundi(amount))
-	number._color = color
-	number._size = size
+	number._text = "%d!" % roundi(amount) if crit else str(roundi(amount))
+	number._color = CRIT_COLOR if crit else color
+	number._size = size * CRIT_SIZE if crit else size
 	number._velocity = Vector2(offset.x * 3.0, -RISE)
 	number.scale = Vector2.ONE * _pop(0.0)
 	return number

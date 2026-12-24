@@ -12,8 +12,9 @@ const ALL: Array[Array] = [
 	["Storm", "Adds 5% of damage as lightning", &"added_lightning", StatMod.Kind.FLAT, 0.05, 3, 4],
 	["Piercing", "Thrown things pass through 1 more", &"pierces", StatMod.Kind.FLAT, 1.0, 2, 6],
 	["Second wind", "+1 dodge", &"dodges", StatMod.Kind.FLAT, 1.0, 1, 12],
+	["Keen eye", "+3% chance of a critical hit", &"crit_chance", StatMod.Kind.FLAT, 0.03, 5, 3],
 ]
-const COUNT := 8
+const COUNT := 9
 
 var ranks: Array[int] = []
 

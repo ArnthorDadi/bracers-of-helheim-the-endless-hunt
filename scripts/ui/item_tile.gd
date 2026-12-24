@@ -5,7 +5,7 @@ extends Control
 signal clicked(tile: ItemTile, button: MouseButton, shift: bool)
 signal item_dropped(from: ItemTile, to: ItemTile)
 
-enum Place { SOCKET, WORN, ARMOR, BAG, STASH }
+enum Place { SOCKET, WORN, ARMOR, BAG }
 
 const BETTER := Color(0.55, 0.94, 0.55)
 const WORSE := Color(1.0, 0.54, 0.45)
@@ -116,7 +116,7 @@ func _draw() -> void:
 	if closed:
 		_draw_cover(rect)
 		return
-	var boxed := place == Place.BAG or place == Place.ARMOR or place == Place.STASH
+	var boxed := place == Place.BAG or place == Place.ARMOR
 	if boxed:
 		draw_rect(rect, Color(0.09, 0.11, 0.15))
 		draw_rect(rect, (item as Gear).color().darkened(0.25) if item is Gear else Color(0.2, 0.25, 0.32), false, 2.0)
@@ -127,6 +127,8 @@ func _draw() -> void:
 		ItemArt.draw_bracer(self, picture, item as Bracer)
 	elif item is Armor:
 		ItemArt.draw_armor(self, picture.grow(-4.0), item as Armor)
+		if boxed:
+			TitleCard.draw_text(self, (item as Armor).letter(), Vector2(size.x - 17.0, 21.0), 16, (item as Armor).color(), 3)
 	elif place == Place.ARMOR:
 		ItemArt.draw_picture(self, picture.grow(-4.0), RuneArt.picture(Armor.PICTURES[index], Color(0.17, 0.21, 0.27)), 0.9)
 	elif item is Orb:
