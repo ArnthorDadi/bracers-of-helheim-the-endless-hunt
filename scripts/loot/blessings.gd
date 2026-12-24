@@ -39,11 +39,16 @@ const ALL: Array[Array] = [
 	# Joined gifts for those two (see JOINED), last for the same reason.
 	["Corpse-Gnawer", "The slain burst for 20% more of their health", &"explode", StatMod.Kind.FLAT, 0.2, 1, Color("ffd76a")],
 	["Sleipnir's Embers", "Your dodge's fire burns for 75% more of your hardest hit", &"fire_trail", StatMod.Kind.FLAT, 0.75, 1, Color("ffd76a")],
+	# A second rune gift for each skill (see RUNED), each on another side of the skill than its first.
+	["Eitri's Twin", "Mjölnir's Call throws 1 more hammer", &"projectiles", StatMod.Kind.FLAT, 1.0, 1, Color("b48cff"), &"projectile"],
+	["Hrungnir's Tread", "Jötunn Slam is ready 40% faster", &"speed", StatMod.Kind.INCREASED, 0.4, 1, Color("b48cff"), &"physical"],
+	["Ymir's Marrow", "Breath of Niflheim hits 50% harder", &"damage", StatMod.Kind.MORE, 0.5, 1, Color("b48cff"), &"ice"],
+	["Magni's Arm", "Wrath of Thor hits 50% harder", &"damage", StatMod.Kind.MORE, 0.5, 1, Color("b48cff"), &"bolt"],
 ]
 ## Gifts two gods give together: offered only to one who holds a gift of each, and held once. They are what a hunt is steered towards.
 const JOINED := {14: [0, 8], 15: [6, 9], 16: [7, 0], 17: [1, 10], 18: [13, 5], 19: [2, 12], 26: [24, 3], 27: [25, 11]}
-## Gifts for one skill rune: offered only while that rune sits on his bracer, and held once.
-const RUNED := {20: &"mjolnir", 21: &"jotunn", 22: &"nifl", 23: &"storm"}
+## Gifts for one skill rune, two for each: offered only while that rune sits on his bracer, and held once.
+const RUNED := {20: &"mjolnir", 21: &"jotunn", 22: &"nifl", 23: &"storm", 28: &"mjolnir", 29: &"jotunn", 30: &"nifl", 31: &"storm"}
 ## A rune gift takes the last place of every third offering.
 const RUNED_EVERY := 3
 ## How many he chooses from.

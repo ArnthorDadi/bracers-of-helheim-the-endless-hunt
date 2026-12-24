@@ -1067,7 +1067,7 @@ func _test_stash() -> void:
 	third_time.append(runed.runed_now(hammer_only))
 	runed.taken = [0, 20] as Array[int]
 	third_time.append_array([runed.runed_now(hammer_only), runed.runed_now(two_skills)])
-	_check("every third offering holds a gift for a skill rune he carries and has none for", third_time, [20, -1, 22, -1, -1, 23])
+	_check("every third offering holds a gift for a skill rune he carries and has none for", third_time, [20, -1, 22, -1, 28, 23])
 	runed.taken = [0, 3] as Array[int]
 	var plain_rng := RandomNumberGenerator.new()
 	plain_rng.seed = 77
@@ -1083,6 +1083,15 @@ func _test_stash() -> void:
 	var slam_tags: Array[StringName] = RuneLibrary.find(&"jotunn").tags
 	_check("a rune gift touches its own skill only", [StatMod.total(10.0, &"damage", runed_mods, hammer_tags), StatMod.total(10.0, &"damage", runed_mods, bolt_tags), StatMod.total(10.0, &"damage", runed_mods, slam_tags),
 		StatMod.total(3.0, &"chains", runed_mods, bolt_tags), StatMod.total(0.0, &"chains", runed_mods, hammer_tags)], [15.0, 10.0, 10.0, 6.0, 0.0])
+	runed.taken = [28, 29, 30, 31] as Array[int]
+	var second_mods := runed.mods()
+	var frost_tags: Array[StringName] = RuneLibrary.find(&"nifl").tags
+	_check("each skill has a second rune gift, and it too touches its own skill only",
+		[StatMod.total(1.0, &"projectiles", second_mods, hammer_tags), StatMod.total(1.0, &"projectiles", second_mods, bolt_tags),
+			StatMod.total(1.0, &"speed", second_mods, slam_tags), StatMod.total(1.0, &"speed", second_mods, hammer_tags),
+			StatMod.total(10.0, &"damage", second_mods, frost_tags), StatMod.total(10.0, &"damage", second_mods, bolt_tags), StatMod.total(10.0, &"damage", second_mods, hammer_tags),
+			[28, 29, 30, 31].map(Blessings.rune_of), [28, 29, 30, 31].all(func(gift: int) -> bool: return int(Blessings.ALL[gift][5]) == 1)],
+		[2.0, 1.0, 1.4, 1.0, 15.0, 15.0, 10.0, [&"mjolnir", &"jotunn", &"nifl", &"storm"], true])
 	_check("a rune gift's card names what it is for", [BlessingView.describe(runed, 21).contains("For a rune on your bracer"), BlessingView.describe(runed, 21).contains("Given once"), StatsView.gift_card(runed, 20).contains("rune on your bracer")], [true, true, true])
 	var slayer := Inventory.new()
 	slayer.renown = 0
@@ -1281,7 +1290,7 @@ func _test_stash() -> void:
 	for joined: int in Blessings.JOINED:
 		var both := Blessings.parents(joined)
 		joined_ok = joined_ok and both.size() == 2 and both[0] != both[1] and not Blessings.is_joined(both[0]) and not Blessings.is_joined(both[1]) and int(Blessings.ALL[joined][5]) == 1
-	_check("every joined gift is born of two plain ones, and every gift is plain, joined or for a rune", [joined_ok, Blessings.JOINED.size(), Blessings.RUNED.size(), Blessings.ALL.size()], [true, 8, 4, 28])
+	_check("every joined gift is born of two plain ones, and every gift is plain, joined or for a rune", [joined_ok, Blessings.JOINED.size(), Blessings.RUNED.size(), Blessings.ALL.size()], [true, 8, 8, 32])
 	var hoard_dice := RandomNumberGenerator.new()
 	hoard_dice.seed = 9
 	var hoard_tiers := [0, 0, 0]
