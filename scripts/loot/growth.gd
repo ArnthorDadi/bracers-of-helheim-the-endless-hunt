@@ -12,7 +12,7 @@ const RISES: Array[Array] = [
 	["Stride", "2% faster on your feet", &"move_speed", StatMod.Kind.INCREASED, 0.02, Color("d9a066")],
 	["Blood", "+0.25 health a second", &"regen", StatMod.Kind.FLAT, 0.25, Color("a8e06a")],
 	["Grit", "2% less damage taken", &"damage_taken", StatMod.Kind.INCREASED, -0.02, Color("c9d2e0")],
-	["Reach", "5% wider blasts", &"radius", StatMod.Kind.INCREASED, 0.05, Color("e6c84f")],
+	["Breadth", "5% wider blasts", &"radius", StatMod.Kind.INCREASED, 0.05, Color("e6c84f")],
 ]
 ## How many he chooses from.
 const OFFERED := 3
