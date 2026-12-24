@@ -36,9 +36,12 @@ const ALL: Array[Array] = [
 	# the other makes the dodge a weapon.
 	["Nidhogg's Rot", "The slain burst, for 12% of their health", &"explode", StatMod.Kind.FLAT, 0.12, 3, Color("8be07a")],
 	["Logi's Trail", "Your dodge leaves fire: 50% of your hardest hit", &"fire_trail", StatMod.Kind.FLAT, 0.5, 3, Color("ff9a3c")],
+	# Joined gifts for those two (see JOINED), last for the same reason.
+	["Corpse-Gnawer", "The slain burst for 20% more of their health", &"explode", StatMod.Kind.FLAT, 0.2, 1, Color("ffd76a")],
+	["Sleipnir's Embers", "Your dodge's fire burns for 75% more of your hardest hit", &"fire_trail", StatMod.Kind.FLAT, 0.75, 1, Color("ffd76a")],
 ]
 ## Gifts two gods give together: offered only to one who holds a gift of each, and held once. They are what a hunt is steered towards.
-const JOINED := {14: [0, 8], 15: [6, 9], 16: [7, 0], 17: [1, 10], 18: [13, 5], 19: [2, 12]}
+const JOINED := {14: [0, 8], 15: [6, 9], 16: [7, 0], 17: [1, 10], 18: [13, 5], 19: [2, 12], 26: [24, 3], 27: [25, 11]}
 ## Gifts for one skill rune: offered only while that rune sits on his bracer, and held once.
 const RUNED := {20: &"mjolnir", 21: &"jotunn", 22: &"nifl", 23: &"storm"}
 ## A rune gift takes the last place of every third offering.
