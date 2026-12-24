@@ -116,6 +116,7 @@ func _run() -> void:
 		await _check_hoard()
 		await _check_levels()
 		await _check_realms()
+		await _check_auto_fire()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -2537,7 +2538,7 @@ func _check_title() -> void:
 	await _screenshot("title_settings")
 	var file := ConfigFile.new()
 	file.load(Settings.path)
-	_expect("settings are saved", file.get_value("game", "damage_numbers") == false and file.get_value("video", "vsync") == false)
+	_expect("settings are saved", file.get_value("game", "damage_numbers") == false and file.get_value("video", "vsync") == false and file.has_section_key("game", "auto_fire"))
 	Settings.damage_numbers = true
 	Settings._loaded = false
 	Settings.load_once()
@@ -4578,4 +4579,44 @@ func _check_realms() -> void:
 	_main.start_map(1, 13, again)
 	await process_frame
 	_expect("a place is named once a hunt, and again on the next: %d then %d" % [told_twice, told.call(Biome.Kind.ICE)], told_twice == 0 and told.call(Biome.Kind.ICE) == 1)
+	await _close()
+
+
+## With auto attack on in the settings, his skills go off by themselves at the nearest enemy.
+func _check_auto_fire() -> void:
+	await _open()
+	_main.start_map(2, 11)
+	await process_frame
+	var level := _main.level
+	var player := _main.player
+	player._grace_left = 100.0
+	for enemy: Draugr in level.enemies.duplicate():
+		enemy.queue_free()
+	level.enemies.clear()
+	level.awake.clear()
+	var mark := level.spawn(Level.DRAUGR, player.ground + Vector2(Player.AUTO_RANGE - 120.0, 0))
+	mark._speed = 0.0
+	mark.max_health = 1e6
+	mark.health = 1e6
+	for frame: int in 40:
+		await process_frame
+	var idle: bool = mark.health == mark.max_health and player.cooldowns[0] == 0.0
+	Settings.auto_fire = true
+	for frame: int in 60:
+		await process_frame
+	var struck: bool = mark.health < mark.max_health
+	mark.ground = player.ground + Vector2(Player.AUTO_RANGE + 200.0, 0)
+	mark.position = Iso.to_screen(mark.ground)
+	for frame: int in 120:
+		await process_frame
+	var left: float = mark.health
+	for frame: int in 60:
+		await process_frame
+	Settings.auto_fire = false
+	var slam := SkillSpec.new()
+	slam.rune = RuneLibrary.find(&"jotunn")
+	slam.radius = 100.0
+	_expect("with auto attack off he waits for a key, with it on he strikes the nearest enemy by himself, and none too far off: %s %s %s" % [idle, struck, mark.health == left],
+		idle and struck and mark.health == left)
+	_expect("a slam waits until it would land: %d" % roundi(Player.auto_reach(slam)), Player.auto_reach(slam) == Player.AUTO_SLAM + 80.0 and Player.auto_reach(player.skills[0]) == Player.AUTO_RANGE)
 	await _close()

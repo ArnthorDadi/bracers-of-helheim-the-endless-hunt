@@ -60,6 +60,9 @@ const CAST_SOUNDS := {Rune.Shape.PROJECTILE: &"throw", Rune.Shape.SLAM: &"slam",
 ## How far a bolt of lightning reaches, and how near his aim its first enemy must stand.
 const BOLT_RANGE := 430.0
 const BOLT_AIM := 120.0
+## With auto attack on: how far off he picks a mark, and how far ahead of him a slam lands.
+const AUTO_RANGE := 420.0
+const AUTO_SLAM := 75.0
 const SKILL_ACTIONS: Array[StringName] = [&"skill_1", &"skill_2", &"skill_3", &"skill_4"]
 
 @export var level: Level
@@ -153,9 +156,16 @@ func _process(delta: float) -> void:
 		_dodge(delta)
 	else:
 		_run(move, delta)
+	var prey: Draugr = level.nearest_enemy(ground, AUTO_RANGE) if Settings.auto_fire and not level.is_home else null
 	for i: int in skills.size():
 		cooldowns[i] = maxf(0.0, cooldowns[i] - delta)
-		if Input.is_action_pressed(SKILL_ACTIONS[i]) and cooldowns[i] <= 0.0 and not is_dodging():
+		if cooldowns[i] > 0.0 or is_dodging():
+			continue
+		if Input.is_action_pressed(SKILL_ACTIONS[i]):
+			_cast(i)
+		elif prey != null and is_instance_valid(prey) and ground.distance_to(prey.ground) - prey.radius <= auto_reach(skills[i]):
+			# His own hand, not the pointer, picks the mark.
+			aim = prey.ground
 			_cast(i)
 	if move != Vector2.ZERO and _face_aim_left <= 0.0:
 		_facing = move
@@ -466,6 +476,16 @@ func _draw_wind() -> void:
 		draw_line(from, from + back * 34.0 * (1.0 - share * 0.5), Color(0.75, 0.9, 1.0, 0.4 * strength * sin(share * PI)), 2.0)
 
 
+## How near an enemy must be before a skill goes off by itself: a throw or a bolt from afar, a blast only when it would land.
+static func auto_reach(spec: SkillSpec) -> float:
+	match spec.rune.shape:
+		Rune.Shape.SLAM:
+			return AUTO_SLAM + spec.radius * 0.8
+		Rune.Shape.NOVA:
+			return spec.radius * 0.8
+	return AUTO_RANGE
+
+
 func _cast(index: int) -> void:
 	var spec := skills[index]
 	cooldowns[index] = spec.cooldown
@@ -487,7 +507,7 @@ func _cast(index: int) -> void:
 				var spread := (i - (spec.projectiles - 1) / 2.0) * 0.22
 				level.add_effect(Hammer.create(level, use, ground, direction.rotated(spread)))
 		Rune.Shape.SLAM:
-			var at := ground + direction * minf(75.0, ground.distance_to(aim))
+			var at := ground + direction * minf(AUTO_SLAM, ground.distance_to(aim))
 			if not level.map.has_line(ground, at):
 				at = ground
 			GroundCrack.smash(level, at, spec.radius, spec.rune.color)
