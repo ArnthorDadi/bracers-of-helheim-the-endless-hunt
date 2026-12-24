@@ -89,9 +89,29 @@ func _draw_track() -> void:
 		var met := met_colors(int(inventory.road.get(i + 1, 0)))
 		for m: int in met.size():
 			draw_circle(at + Vector2((m - (met.size() - 1) / 2.0) * 11.0, -16.0), 4.0, met[m])
+		# Where his last fall left a cairn, still ahead of him: something of his own to walk toward.
+		if i + 1 == cairn_stage(inventory, _depth):
+			_draw_cairn(at + Vector2(0, -19.0))
 		var words: String = mark[0]
 		var wide := ThemeDB.fallback_font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 		TitleCard.draw_text(self, words, at + Vector2(-wide / 2.0, 26.0), 14, color, 3)
+
+
+## The stage his own cairn waits on, when the doors have not led past it; 0 when none stands.
+static func cairn_stage(inventory: Inventory, stage: int) -> int:
+	return inventory.grave_stage if inventory.grave_stage >= stage and inventory.grave_gift >= 0 else 0
+
+
+## What the track's cairn stands for: "Your cairn keeps Tyr's Edge".
+static func cairn_words(inventory: Inventory) -> String:
+	return "Your cairn keeps %s" % Blessings.title(inventory.grave_gift)
+
+
+## Three stones, two under one.
+func _draw_cairn(at: Vector2) -> void:
+	for stone: Vector2 in [Vector2(-4.5, 3.0), Vector2(4.5, 3.0), Vector2(0, -3.5)]:
+		draw_circle(at + stone, 4.0, MapOffer.CAIRN_COLOR)
+		draw_arc(at + stone, 4.0, 0.0, TAU, 12, MapOffer.CAIRN_COLOR.darkened(0.45), 1.0)
 
 
 ## The colours of those met on one road, the smith first.
@@ -112,6 +132,12 @@ func _draw_met_legend() -> void:
 	for seen: int in inventory.road.values():
 		met |= seen
 	var at := size.x - 80.0
+	if cairn_stage(inventory, _depth) > 0:
+		var kept := cairn_words(inventory)
+		at -= ThemeDB.fallback_font.get_string_size(kept, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		TitleCard.draw_text(self, kept, Vector2(at, 688.0), 14, MapOffer.CAIRN_COLOR, 3)
+		_draw_cairn(Vector2(at - 13.0, 683.0))
+		at -= 40.0
 	for who: Array in [[MapOffer.MET_CAIRN, "Cairn", MapOffer.CAIRN_COLOR], [MapOffer.MET_SHRINE, "Hel's shrine", MapOffer.SHRINE_COLOR], [MapOffer.MET_SMITH, "Brokk", MapOffer.SMITH_COLOR]]:
 		if met & int(who[0]) == 0:
 			continue
