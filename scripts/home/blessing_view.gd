@@ -76,8 +76,32 @@ func _add_card(blessing: int, at: Vector2) -> Button:
 	text.position = Vector2(24, 26)
 	text.size = CARD - Vector2(48, 52)
 	text.add_theme_font_size_override("normal_font_size", 21)
-	var held := inventory.blessings.held(blessing)
-	text.text = "[font_size=30][color=#%s]%s[/color][/font_size]\n\n%s\n\n[color=#%s]%s[/color]" % [Blessings.color(blessing).to_html(false),
-		Blessings.title(blessing), Blessings.text(blessing), QUIET.to_html(false), "New to this hunt." if held == 0 else "You carry %d. This adds another." % held]
+	text.text = describe(inventory.blessings, blessing)
 	card.add_child(text)
 	return card
+
+
+## What a card says: the gift, how it stands with what he carries, and what it leads to.
+static func describe(gifts: Blessings, blessing: int) -> String:
+	var held := gifts.held(blessing)
+	var lines: PackedStringArray = ["[font_size=30][color=#%s]%s[/color][/font_size]" % [Blessings.color(blessing).to_html(false), Blessings.title(blessing)]]
+	if Blessings.is_joined(blessing):
+		var both := Blessings.parents(blessing)
+		lines.append("[font_size=18][color=#%s]Joined gift of %s and %s[/color][/font_size]" % [GOLD.to_html(false), Blessings.title(both[0]), Blessings.title(both[1])])
+	lines.append("")
+	lines.append(Blessings.text(blessing))
+	lines.append("")
+	if Blessings.is_joined(blessing):
+		lines.append("[color=#%s]Given once.[/color]" % QUIET.to_html(false))
+	else:
+		lines.append("[color=#%s]%s[/color]" % [QUIET.to_html(false), "New to this hunt." if held == 0 else "You carry %d. This adds another." % held])
+	# Only the first time: after that the way is already open or already known.
+	if held == 0:
+		for way: Array in gifts.leads_to(blessing):
+			var joined: int = way[0]
+			var other: int = way[1]
+			if gifts.held(other) > 0:
+				lines.append("[font_size=18][color=#%s]Opens %s[/color][/font_size]" % [GOLD.to_html(false), Blessings.title(joined)])
+			else:
+				lines.append("[font_size=18][color=#%s]With %s, opens %s[/color][/font_size]" % [QUIET.to_html(false), Blessings.title(other), Blessings.title(joined)])
+	return "\n".join(lines)

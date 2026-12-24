@@ -18,7 +18,16 @@ const ALL: Array[Array] = [
 	["Sleipnir's Stride", "10% faster on your feet", &"move_speed", StatMod.Kind.INCREASED, 0.1, 4, Color("d9a066")],
 	["Fenrir's Hunger", "+1 health for each enemy a skill hits", &"life_on_hit", StatMod.Kind.FLAT, 1.0, 3, Color("ff5a6e")],
 	["Hugin's Wing", "Thrown things pass through 1 more enemy", &"pierces", StatMod.Kind.FLAT, 1.0, 3, Color("c3d05a")],
+	# Joined gifts, from here on: see JOINED.
+	["Mjolnir's Wrath", "Hammers and bolts leap to 2 more enemies", &"chains", StatMod.Kind.FLAT, 2.0, 1, Color("ffd76a")],
+	["Fimbulwinter", "50% wider blasts", &"radius", StatMod.Kind.INCREASED, 0.5, 1, Color("ffd76a")],
+	["Ragnarok's Ember", "Adds 60% of damage as fire", &"added_fire", StatMod.Kind.FLAT, 0.6, 1, Color("ffd76a")],
+	["Valkyrie's Mark", "+25% chance of a critical hit", &"crit_chance", StatMod.Kind.FLAT, 0.25, 1, Color("ffd76a")],
+	["Huginn and Muninn", "Throws 2 more of whatever you throw", &"projectiles", StatMod.Kind.FLAT, 2.0, 1, Color("ffd76a")],
+	["Einherjar's Feast", "+6 health for each kill", &"life_on_kill", StatMod.Kind.FLAT, 6.0, 1, Color("ffd76a")],
 ]
+## Gifts two gods give together: offered only to one who holds a gift of each, and held once. They are what a hunt is steered towards.
+const JOINED := {14: [0, 8], 15: [6, 9], 16: [7, 0], 17: [1, 10], 18: [13, 5], 19: [2, 12]}
 ## How many he chooses from.
 const OFFERED := 3
 
@@ -42,13 +51,46 @@ func held(blessing: int) -> int:
 	return taken.count(blessing)
 
 
+static func is_joined(blessing: int) -> bool:
+	return JOINED.has(blessing)
+
+
+## The two gifts a joined one is born of. Empty for a plain gift.
+static func parents(blessing: int) -> Array[int]:
+	var both: Array[int] = []
+	both.assign(JOINED.get(blessing, []))
+	return both
+
+
+## Whether he could be offered this one now.
+func is_open(blessing: int) -> bool:
+	if held(blessing) >= int(ALL[blessing][5]):
+		return false
+	return parents(blessing).all(func(parent: int) -> bool: return held(parent) > 0)
+
+
+## What taking this plain gift leads to: [joined gift, the other gift it needs], for each joined gift he does not hold yet.
+func leads_to(blessing: int) -> Array[Array]:
+	var ways: Array[Array] = []
+	for joined: int in JOINED:
+		var both := parents(joined)
+		if both.has(blessing) and held(joined) == 0:
+			ways.append([joined, both[1 - both.find(blessing)]])
+	return ways
+
+
 ## Three different ones that he can still hold more of. Fewer when there are not three left.
+## No random number is drawn for joined gifts until one is ready, so hunts without them roll as before.
 func offer(rng: RandomNumberGenerator) -> Array[int]:
 	var open: Array[int] = []
+	var ready: Array[int] = []
 	for blessing: int in ALL.size():
-		if held(blessing) < int(ALL[blessing][5]):
-			open.append(blessing)
+		if is_open(blessing):
+			(ready if is_joined(blessing) else open).append(blessing)
 	var picked: Array[int] = []
+	# A joined gift he has earned is always among them, first.
+	if not ready.is_empty():
+		picked.append(ready[rng.randi() % ready.size()])
 	while picked.size() < OFFERED and not open.is_empty():
 		picked.append(open.pop_at(rng.randi() % open.size()))
 	return picked

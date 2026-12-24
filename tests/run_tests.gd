@@ -927,6 +927,22 @@ func _test_stash() -> void:
 			all_offers.append(-1)
 		all_offers.append_array(three)
 	_check("three different gifts are offered, never one he can hold no more of", [all_offers.has(-1), all_offers.has(5), all_offers.has(0)], [false, false, true])
+	_check("no joined gift is offered to one who has not earned it", all_offers.any(func(gift: int) -> bool: return Blessings.is_joined(gift)), false)
+	var paired := Blessings.new()
+	paired.taken = [0, 8] as Array[int]
+	var paired_offer := paired.offer(gift_rng)
+	_check("holding both of its gifts, the joined one is offered first, with two others", [paired_offer[0], paired_offer.size(), Blessings.is_joined(paired_offer[1]), Blessings.is_joined(paired_offer[2])], [14, 3, false, false])
+	paired.taken.append(14)
+	_check("it is given once", [paired.is_open(14), paired.offer(gift_rng).has(14)], [false, false])
+	_check("its strength is in his stats", StatMod.total(0.0, &"chains", paired.mods(), [] as Array[StringName]), 2.0)
+	var joined_ok := true
+	for joined: int in Blessings.JOINED:
+		var both := Blessings.parents(joined)
+		joined_ok = joined_ok and both.size() == 2 and both[0] != both[1] and not Blessings.is_joined(both[0]) and not Blessings.is_joined(both[1]) and int(Blessings.ALL[joined][5]) == 1
+	_check("every joined gift is born of two plain ones, and every gift past the plain ones is joined", [joined_ok, Blessings.JOINED.size(), Blessings.ALL.size()], [true, 6, 20])
+	var seeker := Blessings.new()
+	seeker.taken = [8] as Array[int]
+	_check("a card says what a gift leads to", [BlessingView.describe(seeker, 0).contains("Opens Mjolnir's Wrath"), BlessingView.describe(seeker, 0).contains("With Surtr's Brand, opens Ragnarok's Ember"), BlessingView.describe(seeker, 3).contains("pens"), BlessingView.describe(seeker, 14).contains("Joined gift of Thor's Fury and Thor's Spark")], [true, true, false, true])
 	var misknown := JSON.parse_string(FileAccess.get_file_as_string(path)) as Dictionary
 	misknown["version"] = SaveFile.VERSION
 	misknown["renown"] = 0
