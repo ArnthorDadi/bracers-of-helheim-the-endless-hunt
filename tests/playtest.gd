@@ -86,6 +86,7 @@ func _run() -> void:
 		await _check_gifts_listed()
 		await _check_door_pay()
 		await _check_hardest_blow()
+		await _check_stone_teasers()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -788,6 +789,28 @@ func _check_bolt() -> void:
 	var unhurt: Array = wounds.call()
 	thunderer._strike_bolt(SkillUse.of(thunderer.skills[0]))
 	_expect("aimed at nothing, it strikes nobody", wounds.call() == unhurt)
+	await _close()
+
+
+## At the rune stone a locked rune shows what it would do, and how far off it is.
+func _check_stone_teasers() -> void:
+	await _open()
+	_main.go_home(1)
+	var carver := _main.player.inventory
+	carver.renown = 8
+	_main.open_station(Station.Kind.RUNES)
+	await process_frame
+	var stone: RuneStoneView = _main._views[Station.Kind.RUNES]
+	var locked_rows := stone._shown.keys().filter(func(row: Button) -> bool: return row.disabled)
+	var open_rows := stone._shown.keys().filter(func(row: Button) -> bool: return not row.disabled)
+	_expect("with 8 renown skills are out of reach and supports are not: %d and %d" % [locked_rows.size(), open_rows.size()], locked_rows.size() > 0 and open_rows.size() > 0)
+	stone._point_at(locked_rows[0])
+	_expect("a rune out of reach still says what it does, and how far off it is", stone._card.visible and stone._card._text.text.contains("4 more renown carves it") and stone._card._text.text.contains("damage"))
+	stone._point_at(open_rows[0])
+	_expect("one within reach says what it costs", stone._card._text.text.contains("Click to carve it for 6 renown"))
+	stone._point_away(open_rows[0])
+	_expect("the card goes when he looks away", not stone._card.visible)
+	stone.close()
 	await _close()
 
 

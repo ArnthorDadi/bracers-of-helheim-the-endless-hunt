@@ -6,12 +6,17 @@ extends StationView
 const ROOMY := 7
 
 var _menu: MenuList
+## What the rune under the pointer does, so a locked one is something to want.
+var _card := HoverCard.new()
+## The rune each row carves, for the tests.
+var _shown: Dictionary[Button, Rune] = {}
 
 
 func _init() -> void:
 	super()
 	_title = "Rune stone"
 	_line = "Renown from deeds carves new runes. Only the runes you know are found on a hunt."
+	add_child(_card)
 
 
 func _draw() -> void:
@@ -28,6 +33,8 @@ func _refresh() -> void:
 	_menu = MenuList.new()
 	_menu.position = Vector2(80, 196)
 	add_child(_menu)
+	_shown.clear()
+	_card.visible = false
 	var unknown := RuneLibrary.all().filter(func(rune: Rune) -> bool: return not inventory.known.has(rune.id))
 	if unknown.size() > ROOMY:
 		_menu.row_height = 32.0
@@ -37,6 +44,15 @@ func _refresh() -> void:
 	for rune: Rune in unknown:
 		var button := _menu.add_item(text_of(rune), _carve.bind(rune.id))
 		button.custom_minimum_size.x = 760
+		button.icon = RuneArt.texture(rune)
+		button.expand_icon = true
+		button.add_theme_constant_override("icon_max_width", 22)
+		button.add_theme_constant_override("h_separation", 10)
+		_shown[button] = rune
+		button.mouse_entered.connect(_point_at.bind(button))
+		button.focus_entered.connect(_point_at.bind(button))
+		button.mouse_exited.connect(_point_away.bind(button))
+		button.focus_exited.connect(_point_away.bind(button))
 		if inventory.renown < Inventory.rune_price(rune):
 			button.disabled = true
 			button.focus_mode = Control.FOCUS_NONE
@@ -48,7 +64,27 @@ func _refresh() -> void:
 		(_menu.get_child(focused) as Button).grab_focus()
 	else:
 		done.grab_focus()
+	move_child(_card, -1)
 	queue_redraw()
+
+
+func _point_at(button: Button) -> void:
+	var rune := _shown[button]
+	_card.show_card(Rect2(_menu.position + button.position, button.size), rune.title, rune.color,
+		BuildText.rune(rune, -1, inventory.bracer, price_line(rune, inventory.renown)), RuneArt.texture(rune))
+
+
+func _point_away(button: Button) -> void:
+	if not button.has_focus() and not button.is_hovered():
+		_card.visible = false
+
+
+## What stands between him and this rune.
+static func price_line(rune: Rune, renown: int) -> String:
+	var price := Inventory.rune_price(rune)
+	if renown >= price:
+		return "Click to carve it for %d renown" % price
+	return "%d more renown carves it" % (price - renown)
 
 
 ## One line a rune: its name, what kind it is, what it does in a word or two, and its price.
