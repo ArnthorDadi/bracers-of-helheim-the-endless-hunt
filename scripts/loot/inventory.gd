@@ -10,6 +10,8 @@ signal gold_changed
 const SLOTS := 24
 ## Gold for the second tab of the stash and each after it.
 const TAB_COSTS: Array[int] = [300, 700, 1500, 3000, 6000]
+## Gold for one orb at the forge, by Orb.Kind.
+const ORB_PRICES: Array[int] = [40, 60]
 ## Embers for a bracer's third, fourth and fifth socket.
 const SOCKET_COSTS := {3: 10, 4: 25, 5: 60}
 
@@ -93,6 +95,16 @@ static func empty_tab() -> Array[RefCounted]:
 func tab_cost() -> int:
 	var bought := stash.size() - 1
 	return TAB_COSTS[bought] if bought < TAB_COSTS.size() else 0
+
+
+## One orb for gold. False when he cannot pay, or has no room for it.
+func buy_orb(kind: Orb.Kind) -> bool:
+	if gold < ORB_PRICES[kind] or not add_orbs(kind, 1):
+		return false
+	gold -= ORB_PRICES[kind]
+	gold_changed.emit()
+	changed.emit()
+	return true
 
 
 func buy_tab() -> bool:

@@ -646,6 +646,17 @@ func _test_stash() -> void:
 	while bag.buy_tab():
 		pass
 	_check("until he has them all", [bag.stash.size(), bag.tab_cost()], [Inventory.TAB_COSTS.size() + 1, 0])
+	var buyer := Inventory.new()
+	buyer.gold = Inventory.ORB_PRICES[Orb.Kind.THREAD] - 1
+	_check("an orb must be paid for", [buyer.buy_orb(Orb.Kind.THREAD), buyer.find_orb(Orb.Kind.THREAD) == null, buyer.gold], [false, true, Inventory.ORB_PRICES[Orb.Kind.THREAD] - 1])
+	buyer.gold = Inventory.ORB_PRICES[Orb.Kind.THREAD] + Inventory.ORB_PRICES[Orb.Kind.EMBER] * 2 + 5
+	_check("gold buys threads and embers, one at a time", [buyer.buy_orb(Orb.Kind.THREAD), buyer.buy_orb(Orb.Kind.EMBER), buyer.buy_orb(Orb.Kind.EMBER), buyer.find_orb(Orb.Kind.THREAD).count, buyer.find_orb(Orb.Kind.EMBER).count, buyer.gold], [true, true, true, 1, 2, 5])
+	var full := Inventory.new()
+	for i: int in Inventory.SLOTS:
+		if full.slots[i] == null:
+			full.slots[i] = Bracer.new()
+	full.gold = 500
+	_check("with no room for it, the gold stays", [full.buy_orb(Orb.Kind.EMBER), full.gold], [false, 500])
 
 	armor.locked = true
 	var path := "user://stash_save_%d.json" % OS.get_process_id()
