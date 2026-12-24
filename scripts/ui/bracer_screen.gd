@@ -225,6 +225,9 @@ func _add_tile(place: ItemTile.Place, index: int, at: Vector2, tile_size: Vector
 
 
 ## Said when he reaches for an orb on a stage.
+## There is no bag to take things out into.
+const NO_BAG_RUNE := "Drag it to another socket. Shift + right click destroys a support."
+const NO_BAG_ARMOR := "Armor is only replaced, by what a chest or a boss gives."
 const NO_CRAFTING := "Crafting waits for the hall, between stages."
 
 
@@ -238,12 +241,15 @@ func _click(tile: ItemTile, button: MouseButton, shift: bool) -> void:
 		# Shift + right click on gear always means "break it down", whatever is on the mouse:
 		# an orb still held from the last use must not swallow the click.
 		var breaking := shift and tile.item is Gear
-		if put_back() and not breaking:
+		var destroying := shift and tile.place == ItemTile.Place.SOCKET and tile.item is Rune
+		if put_back() and not breaking and not destroying:
 			return
-		if breaking and tile.place == ItemTile.Place.BAG:
+		if destroying:
+			_destroy(tile)
+		elif breaking and tile.place == ItemTile.Place.BAG:
 			_salvage(tile)
 		elif breaking:
-			_say("Take it off first: only gear in the bag can be broken down.", ItemTile.WORSE)
+			_say("What you wear is only replaced, by what a chest or a boss gives.", ItemTile.WORSE)
 		elif tile.item is Orb and not can_craft():
 			_say(NO_CRAFTING, ItemTile.WORSE)
 		elif tile.item is Orb:
@@ -251,7 +257,7 @@ func _click(tile: ItemTile, button: MouseButton, shift: bool) -> void:
 	elif _held != null:
 		_use_held(tile, shift)
 	elif tile.place == ItemTile.Place.SOCKET and tile.item != null:
-		_report(player.inventory.unsocket_rune(tile.index), &"socket", "Your bag is full.")
+		_say(NO_BAG_RUNE, ItemTile.QUIET)
 	elif tile.place == ItemTile.Place.BAG and tile.item is Rune:
 		var free := player.inventory.bracer.first_empty()
 		_report(free >= 0 and player.inventory.socket_rune(tile.index, free), &"socket", "No empty socket. Drag it onto a rune to swap.")
@@ -260,7 +266,7 @@ func _click(tile: ItemTile, button: MouseButton, shift: bool) -> void:
 	elif tile.place == ItemTile.Place.BAG and tile.item is Armor:
 		_report(player.inventory.wear_armor(tile.index), &"equip", "")
 	elif tile.place == ItemTile.Place.ARMOR and tile.item != null:
-		_report(player.inventory.take_off(tile.index as Armor.Slot), &"equip", "Your bag is full.")
+		_say(NO_BAG_ARMOR, ItemTile.QUIET)
 	elif tile.item is Orb:
 		_say("Right click it, then left click what to use it on.", ItemTile.QUIET)
 
@@ -272,9 +278,11 @@ func _move(from: ItemTile, to: ItemTile) -> void:
 			inventory.swap_sockets(from.index, to.index)
 			Sound.play(&"socket")
 		[ItemTile.Place.SOCKET, ItemTile.Place.BAG]:
-			# Another rune there takes the socket.
-			var swapped := to.item is Rune and inventory.socket_rune(to.index, from.index)
-			_report(swapped or inventory.unsocket_rune(from.index, to.index), &"socket", "Your bag is full.")
+			# A loose rune there takes the socket; nothing is taken out into a bag.
+			if to.item is Rune and inventory.socket_rune(to.index, from.index):
+				Sound.play(&"socket")
+			else:
+				_say(NO_BAG_RUNE, ItemTile.QUIET)
 		[ItemTile.Place.BAG, ItemTile.Place.SOCKET]:
 			inventory.socket_rune(from.index, to.index)
 			Sound.play(&"socket")
@@ -285,10 +293,25 @@ func _move(from: ItemTile, to: ItemTile) -> void:
 		[ItemTile.Place.BAG, ItemTile.Place.ARMOR]:
 			_report(inventory.wear_armor(from.index), &"equip", "")
 		[ItemTile.Place.ARMOR, ItemTile.Place.BAG]:
-			_report(inventory.take_off(from.index as Armor.Slot, to.index) if to.item == null else inventory.wear_armor(to.index), &"equip", "Your bag is full.")
+			if to.item is Armor and inventory.wear_armor(to.index):
+				Sound.play(&"equip")
+			else:
+				_say(NO_BAG_ARMOR, ItemTile.QUIET)
 		[ItemTile.Place.BAG, ItemTile.Place.BAG]:
 			inventory.swap_slots(from.index, to.index)
 			Sound.play(&"socket")
+
+
+## Shift + right click on a rune in a socket: a support is destroyed, the skill he casts is not.
+func _destroy(tile: ItemTile) -> void:
+	var rune := tile.item as Rune
+	if rune.is_skill():
+		_say("The skill you cast is only replaced, by a skill rune from a chest or a boss.", ItemTile.WORSE)
+		return
+	if player.inventory.destroy_support(tile.index):
+		_effects.flash(tile.position + tile.size / 2.0, tile.size.x, rune.color)
+		Sound.play(&"salvage")
+		_say("%s is destroyed." % rune.title, ItemTile.WORSE)
 
 
 func _wear(slot: int) -> void:
