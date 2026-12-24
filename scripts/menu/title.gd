@@ -3,12 +3,11 @@ extends Control
 ## First screen: continue, start over, change settings or quit.
 
 const MENU_AT := Vector2(78, 372)
-const FADE := 0.6
 ## Of a row that destroys something.
 const DANGER := Color(1.0, 0.42, 0.36)
 ## Added to the name of a save that New game replaced. Only the last one is kept.
 const OLD := ".old"
-const KEYS := "← →   choose          Enter   select          Esc   back"
+const KEYS := "Arrows   choose          Enter   select          Esc   back"
 
 ## Set before the scene enters the tree. Empty means no save, as scripted playtests need.
 var save_path := "user://save.json"
@@ -44,7 +43,8 @@ func _ready() -> void:
 	if _spar_request() != "":
 		# Asked for on the command line: straight in, without the walk through the gate.
 		_leaving = true
-		_start()
+		# Not now: the tree is still being built, and cannot take the game as a new child yet.
+		_start.call_deferred()
 
 
 ## The kind asked for with `-- spar [kind]` on the command line. Empty when none was, or it is done.
@@ -111,7 +111,7 @@ func show_menu() -> void:
 	_art.add_row("New game", play if depth == 0 else ask_new_game.bind(saved), TitleGate.Mood.READY, "Start at depth 1" if depth == 0 else "Start again at depth 1")
 	_art.add_row("Sparring", show_sparring, TitleGate.Mood.SPAR, "Fight one kind of enemy")
 	_art.add_row("Settings", show_settings, TitleGate.Mood.MARKS, "Sound, screen and controls")
-	_art.add_row("Quit", get_tree().quit, TitleGate.Mood.LEAVE, "They will wait", MenuList.NOTE, true)
+	_art.add_row("Quit", get_tree().quit, TitleGate.Mood.LEAVE, "They will wait", MenuList.NOTE, DANGER)
 	_art.show_rows(true)
 
 

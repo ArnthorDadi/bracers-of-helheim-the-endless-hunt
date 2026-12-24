@@ -8,6 +8,8 @@ uniform vec2 drift = vec2(0.0);
 uniform float open = 0.3;
 // White-out as he walks in, 0 to 1.
 uniform float flood = 0.0;
+// What the screen floods to: white light, or dark when screen effects are turned down.
+uniform vec3 flood_color = vec3(0.93, 1.0, 1.0);
 // How brightly the two fire bowls burn, 0 to 1. They are lit first.
 uniform float fires = 1.0;
 // How far the shade has risen in the light behind the doors, 0 to 1.
@@ -361,7 +363,8 @@ void fragment() {
 		// Never on the stones: the whole pair stays clear of the causeway's edge at its own lowest point.
 		float edge = W + 0.06 + (ey + 0.02 - FLOOR) / (1.0 - FLOOR) * 0.62;
 		float nearest = edge + 0.03 + 0.05;
-		float furthest = 0.78;
+		// Short of where the pillar comes to when the pointer pushes it inwards.
+		float furthest = 0.745;
 		float along = slots > 1.5 ? slot / (slots - 1.0) : 0.5;
 		vec2 middle = vec2(flank * (mix(nearest, furthest, along) + (hash(vec2(n, 2.0)) - 0.5) * 0.02), ey);
 		float open_now = step(n / 12.0, watchers - 0.01) * step(fract(TIME * (0.11 + hash(vec2(n, 3.0)) * 0.08) + hash(vec2(n, 4.0))), 0.95);
@@ -410,5 +413,5 @@ void fragment() {
 	color *= 1.0 - 0.38 * dot(UV - 0.5, UV - 0.5) * 2.0;
 	// Dark under the name at the top and the rows at the bottom.
 	color *= mix(0.8, 1.0, smoothstep(0.0, 0.2, p.y)) * mix(1.0, 0.7, smoothstep(0.82, 1.0, p.y));
-	COLOR = vec4(mix(color, vec3(0.93, 1.0, 1.0), flood), 1.0);
+	COLOR = vec4(mix(color, flood_color, flood), 1.0);
 }

@@ -23,16 +23,20 @@ const STROKE_REST := 1.5
 const ENTER_TIME := 2.4
 ## Where pages opened over the picture are read: the left of it goes dark.
 const VEIL := 0.62
+const NAME := "BRACERS OF HELHEIM"
+const UNDER_NAME := "THE ENDLESS HUNT"
+const NAME_HEIGHT := 50.0
+const UNDER_HEIGHT := 15.0
+## The light takes the screen at the end and the words are cut dark in it. With screen effects turned down
+## the screen goes dark instead of flashing white, and the words are pale.
+const AFTER_DARK := Color(0.02, 0.07, 0.1)
+const FLOOD_LIGHT := Color(0.93, 1.0, 1.0)
+const FLOOD_DARK := Color(0.0, 0.01, 0.03)
 
 ## How deep the saved game is. That many marks stay lit up the sides of the doorway.
 var depth := 0
 
-var _rows: Array[Button] = []
-var _moods: Array[Mood] = []
-var _notes: Array[String] = []
-var _note_colors: Array[Color] = []
-var _dangers: Array[bool] = []
-var _lit: Array[float] = []
+var _rows: Array[Row] = []
 var _picked := 0
 var _rows_shown := true
 var _mood := Mood.CALM
@@ -70,6 +74,8 @@ var _flash := 0.0
 var _glow := 0.0
 var _next_flash := 2.6
 var _bolt_x := 0.35
+var _name_width := RuneTitle.width_of(NAME, NAME_HEIGHT)
+var _under_width := RuneTitle.width_of(UNDER_NAME, UNDER_HEIGHT)
 
 
 func _ready() -> void:
@@ -104,65 +110,69 @@ func _ready() -> void:
 	_over.add_child(_note)
 
 
-## A choice in the row under the picture. `note` is the quiet line shown while it is the chosen one.
-func add_row(text: String, action: Callable, mood: Mood, note := "", note_color := MenuList.NOTE, danger := false) -> Button:
-	var row := Button.new()
-	row.text = text
-	row.flat = true
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED:
+		_place_rows()
+
+
+## A choice in the row under the picture. `note` is the quiet line shown while it is the chosen one, and
+## `lit_color` the colour of its words then.
+func add_row(text: String, action: Callable, mood: Mood, note := "", note_color := MenuList.NOTE, lit_color := MenuList.LIT) -> Button:
+	var row := Row.new()
+	row.button = Button.new()
+	row.button.text = text
+	row.button.flat = true
 	# The words are cut by _draw_over. The button is only there to be chosen and pressed.
-	for name: String in ["font_color", "font_focus_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
-		row.add_theme_color_override(name, Color.TRANSPARENT)
-	for name: String in ["normal", "focus", "hover", "pressed"]:
-		row.add_theme_stylebox_override(name, StyleBoxEmpty.new())
-	var at := _rows.size()
-	row.focus_entered.connect(_pick.bind(at))
-	row.mouse_entered.connect(row.grab_focus)
-	row.pressed.connect(func() -> void:
+	for color: String in ["font_color", "font_focus_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+		row.button.add_theme_color_override(color, Color.TRANSPARENT)
+	for box: String in ["normal", "focus", "hover", "pressed"]:
+		row.button.add_theme_stylebox_override(box, StyleBoxEmpty.new())
+	row.button.focus_entered.connect(_pick.bind(_rows.size()))
+	row.button.mouse_entered.connect(row.button.grab_focus)
+	row.button.pressed.connect(func() -> void:
 		Sound.play(&"ui_press")
 		action.call())
-	row.visible = _rows_shown
-	add_child(row)
+	row.button.visible = _rows_shown
+	row.mood = mood
+	row.note = note
+	row.note_color = note_color
+	row.lit_color = lit_color
+	row.width = RuneTitle.width_of(text.to_upper(), ROW_HEIGHT)
+	add_child(row.button)
 	_rows.append(row)
-	_moods.append(mood)
-	_notes.append(note)
-	_note_colors.append(note_color)
-	_dangers.append(danger)
-	_lit.append(0.0)
 	# Left and right walk the row, and so do up and down. It goes round at the ends.
 	for i: int in _rows.size():
-		var before := _rows[wrapi(i - 1, 0, _rows.size())].get_path()
-		var after := _rows[wrapi(i + 1, 0, _rows.size())].get_path()
-		_rows[i].focus_neighbor_left = before
-		_rows[i].focus_neighbor_top = before
-		_rows[i].focus_previous = before
-		_rows[i].focus_neighbor_right = after
-		_rows[i].focus_neighbor_bottom = after
-		_rows[i].focus_next = after
+		var before := _rows[wrapi(i - 1, 0, _rows.size())].button.get_path()
+		var after := _rows[wrapi(i + 1, 0, _rows.size())].button.get_path()
+		var button := _rows[i].button
+		button.focus_neighbor_left = before
+		button.focus_neighbor_top = before
+		button.focus_previous = before
+		button.focus_neighbor_right = after
+		button.focus_neighbor_bottom = after
+		button.focus_next = after
 	_place_rows()
-	return row
+	return row.button
 
 
 func clear_rows() -> void:
-	for row: Button in _rows:
+	for row: Row in _rows:
 		# At once: a row on its way out could still be found and pressed.
-		row.free()
+		row.button.free()
 	_rows.clear()
-	_moods.clear()
-	_notes.clear()
-	_note_colors.clear()
-	_dangers.clear()
-	_lit.clear()
 
 
 ## The row of choices gives way to a page opened over the picture, and comes back when the page shuts.
 func show_rows(shown: bool) -> void:
 	_rows_shown = shown
-	for row: Button in _rows:
-		row.visible = shown
+	for row: Row in _rows:
+		row.button.visible = shown
 	if shown and not _rows.is_empty():
+		# The wait for what is inside starts over.
+		_waited = 0.0
 		_picked = clampi(_picked, 0, _rows.size() - 1)
-		_rows[_picked].grab_focus()
-	_set_mood(_moods[_picked] if shown and not _rows.is_empty() else Mood.CALM)
+		_rows[_picked].button.grab_focus()
+	_set_mood(_rows[_picked].mood if shown and not _rows.is_empty() else Mood.CALM)
 	_tell()
 
 
@@ -180,7 +190,7 @@ func _pick(row: int) -> void:
 		_waited = 0.0
 		Sound.play(&"ui_move")
 	_picked = row
-	_set_mood(_moods[row])
+	_set_mood(_rows[row].mood)
 	_tell()
 
 
@@ -193,9 +203,9 @@ func _set_mood(mood: Mood) -> void:
 
 ## The quiet line under the row says what the chosen one is.
 func _tell() -> void:
-	var shown := _rows_shown and _picked < _notes.size()
-	_note.text = _notes[_picked] if shown else ""
-	_note.add_theme_color_override("font_color", _note_colors[_picked] if shown else MenuList.NOTE)
+	var shown := _rows_shown and _picked < _rows.size()
+	_note.text = _rows[_picked].note if shown else ""
+	_note.add_theme_color_override("font_color", _rows[_picked].note_color if shown else MenuList.NOTE)
 
 
 ## Through the gate: the doors swing wide, he walks in and the light takes the screen. `leads_to` is cut
@@ -284,7 +294,8 @@ func _process(delta: float) -> void:
 	_gate.set_shader_parameter(&"size", _painting.size)
 	_gate.set_shader_parameter(&"drift", _drift)
 	_gate.set_shader_parameter(&"open", _open)
-	_gate.set_shader_parameter(&"flood", _flood * Settings.screen_effects)
+	_gate.set_shader_parameter(&"flood", _flood)
+	_gate.set_shader_parameter(&"flood_color", FLOOD_DARK.lerp(FLOOD_LIGHT, Settings.screen_effects))
 	_gate.set_shader_parameter(&"fires", _fires)
 	_gate.set_shader_parameter(&"shade", smoothstep(0.0, 1.0, _shade))
 	_gate.set_shader_parameter(&"marks", _marks)
@@ -294,8 +305,8 @@ func _process(delta: float) -> void:
 	_gate.set_shader_parameter(&"pointer", Vector2((pointer.x - size.x / 2.0) / size.y, pointer.y / size.y))
 	# The eyes in the dark open one by one once the name is cut, and shut when he goes in.
 	_gate.set_shader_parameter(&"watchers", clampf((_age - 2.0) / 2.5, 0.0, 1.0) * (1.0 - clampf(_entering * 3.0, 0.0, 1.0)))
-	for i: int in _lit.size():
-		_lit[i] = lerpf(_lit[i], 1.0 if i == _picked else 0.0, 1.0 - exp(-14.0 * delta))
+	for i: int in _rows.size():
+		_rows[i].lit = lerpf(_rows[i].lit, 1.0 if i == _picked else 0.0, 1.0 - exp(-14.0 * delta))
 	# He walks up the causeway into the light, smaller as he goes, and gives a little ground when the shade
 	# comes to look.
 	var at := (STANDS + Vector2(0.0, 0.014) * smoothstep(0.3, 1.0, _shade) * (1.0 - walked)).lerp(Vector2(0.0, 0.69), walked)
@@ -327,51 +338,39 @@ func _process(delta: float) -> void:
 		facing = toward.normalized()
 	_viking.animate(delta, Vector2.UP * 1.2 if walked > 0.0 and walked < 1.0 else Vector2.ZERO, facing)
 	_veil = move_toward(_veil, 1.0 if not _rows_shown and not going else 0.0, delta * 4.0)
-	_place_rows()
+	_over.modulate.a = 1.0 - _flood
 	_note.modulate.a = clampf((_age - 2.0) / 0.4, 0.0, 1.0) * (1.0 - _veil) * (0.0 if going else 1.0)
 	_over.queue_redraw()
-	_after.queue_redraw()
+	if going:
+		_after.queue_redraw()
 
 
 func _row_y() -> float:
 	return size.y - 112.0
 
 
-## For each row, where its words start and how wide they are.
-func _row_places() -> Array[Vector2]:
-	var widths: Array[float] = []
-	var total := -ROW_GAP
-	for row: Button in _rows:
-		widths.append(RuneTitle.width_of(row.text.to_upper(), ROW_HEIGHT))
-		total += widths.back() + ROW_GAP
-	var places: Array[Vector2] = []
-	var at := (size.x - total) / 2.0
-	for width: float in widths:
-		places.append(Vector2(at, width))
-		at += width + ROW_GAP
-	return places
-
-
-## Each button lies on its own words, with room round them for the pointer.
+## Each row's words in a line across the middle, and its button on them with room round for the pointer.
 func _place_rows() -> void:
-	var places := _row_places()
-	for i: int in _rows.size():
-		_rows[i].position = Vector2(places[i].x - 14.0, _row_y() - 16.0)
-		_rows[i].size = Vector2(places[i].y + 28.0, ROW_HEIGHT + 32.0)
+	var total := -ROW_GAP
+	for row: Row in _rows:
+		total += row.width + ROW_GAP
+	var at := (size.x - total) / 2.0
+	for row: Row in _rows:
+		row.at = at
+		row.button.position = Vector2(at - 14.0, _row_y() - 16.0)
+		row.button.size = Vector2(row.width + 28.0, ROW_HEIGHT + 32.0)
+		at += row.width + ROW_GAP
 	_note.position = Vector2(0.0, _row_y() + 44.0)
 	_note.size = Vector2(size.x, 22.0)
 
 
 func _draw_over() -> void:
 	var c := _over
-	c.modulate.a = 1.0 - _flood
-	var name_width := RuneTitle.width_of("BRACERS OF HELHEIM", 50.0)
-	_carve_in(c, "BRACERS OF HELHEIM", Vector2((size.x - name_width) / 2.0, 34.0), 50.0, 7.5, RuneTitle.ICE, (_age - 0.6) / 0.8)
-	var under_width := RuneTitle.width_of("THE ENDLESS HUNT", 15.0)
-	_carve_in(c, "THE ENDLESS HUNT", Vector2((size.x - under_width) / 2.0, 101.0), 15.0, 2.4, RuneTitle.AMBER, (_age - 1.1) / 0.45)
+	RuneTitle.carve(c, NAME, Vector2((size.x - _name_width) / 2.0, 34.0), NAME_HEIGHT, 7.5, RuneTitle.ICE, (_age - 0.6) / 0.8)
+	RuneTitle.carve(c, UNDER_NAME, Vector2((size.x - _under_width) / 2.0, 101.0), UNDER_HEIGHT, 2.4, RuneTitle.AMBER, (_age - 1.1) / 0.45)
 	var ruled := clampf((_age - 1.3) / 0.4, 0.0, 1.0)
 	for end: float in [-1.0, 1.0]:
-		var from := size.x / 2.0 + end * (under_width / 2.0 + 18.0)
+		var from := size.x / 2.0 + end * (_under_width / 2.0 + 18.0)
 		c.draw_line(Vector2(from, 109.0), Vector2(from + end * 150.0 * ruled, 109.0), Color(RuneTitle.AMBER, 0.5 * ruled), 2.0)
 		c.draw_rect(Rect2(from + end * 150.0 * ruled - 3.0, 106.0, 6.0, 6.0), Color(RuneTitle.AMBER, 0.8 * ruled))
 	# A page is read on the dark of the left wall, and the rows wait behind it.
@@ -379,27 +378,26 @@ func _draw_over() -> void:
 		var dark := Color(0.0, 0.01, 0.03, 0.88 * _veil)
 		var clear := Color(0.0, 0.01, 0.03, 0.0)
 		c.draw_polygon([Vector2(0, 124), Vector2(size.x * VEIL, 124), Vector2(size.x * VEIL, size.y), Vector2(0, size.y)], [dark, clear, clear, dark])
-	var places := _row_places()
 	var y := _row_y()
-	for i: int in places.size():
-		var lit := _lit[i]
+	for i: int in _rows.size():
+		var row := _rows[i]
 		# One after another, rising into place.
 		var arrived := (1.0 - pow(1.0 - clampf((_age - 1.5 - i * 0.06) / 0.3, 0.0, 1.0), 3.0)) * (1.0 - _veil)
 		if arrived <= 0.0:
 			continue
-		var color := Color(MenuList.IDLE.darkened(0.25).lerp(Title.DANGER if _dangers[i] else MenuList.LIT, lit), arrived)
-		_carve_in(c, _rows[i].text.to_upper(), Vector2(places[i].x, y - 3.0 * lit + 14.0 * (1.0 - arrived)), ROW_HEIGHT, 3.4, color, 1.0, arrived)
-		if lit > 0.02:
+		var color := MenuList.IDLE.darkened(0.25).lerp(row.lit_color, row.lit)
+		RuneTitle.carve(c, row.button.text.to_upper(), Vector2(row.at, y - 3.0 * row.lit + 14.0 * (1.0 - arrived)), ROW_HEIGHT, 3.4, color, 1.0, arrived)
+		if row.lit > 0.02:
 			# A cut line under the chosen row, with a mark at each end.
 			var line := y + ROW_HEIGHT + 9.0
-			var reach := (places[i].y / 2.0 + 8.0) * lit
-			var middle := places[i].x + places[i].y / 2.0
-			c.draw_line(Vector2(middle - reach, line), Vector2(middle + reach, line), Color(color, lit * arrived), 2.0)
+			var reach := (row.width / 2.0 + 8.0) * row.lit
+			var middle := row.at + row.width / 2.0
+			c.draw_line(Vector2(middle - reach, line), Vector2(middle + reach, line), Color(color, row.lit * arrived), 2.0)
 			for end: float in [-1.0, 1.0]:
-				c.draw_rect(Rect2(middle + end * reach - 2.5, line - 2.5, 5.0, 5.0), Color(color, lit * arrived))
+				c.draw_rect(Rect2(middle + end * reach - 2.5, line - 2.5, 5.0, 5.0), Color(color, row.lit * arrived))
 
 
-## In the white, cut dark: where the gate has taken him.
+## Cut into the screen once the light has taken it: where the gate has led him.
 func _draw_after() -> void:
 	if _entering < 1.1:
 		return
@@ -407,34 +405,34 @@ func _draw_after() -> void:
 	var height := 58.0
 	var width := RuneTitle.width_of(_leads_to, height)
 	var at := Vector2((size.x - width) / 2.0, size.y / 2.0 - height / 2.0 - 10.0)
-	_carve_in(_after, _leads_to, at, height, 8.5, Color(0.02, 0.07, 0.1), (_entering - 1.1) / 0.6, shown)
+	var color := RuneTitle.ICE.lerp(AFTER_DARK, Settings.screen_effects)
+	RuneTitle.carve(_after, _leads_to, at, height, 8.5, color, (_entering - 1.1) / 0.6, shown)
 	var rule := width * 0.5 * clampf((_entering - 1.5) / 0.4, 0.0, 1.0)
-	_after.draw_line(Vector2(size.x / 2.0 - rule, at.y + height + 22.0), Vector2(size.x / 2.0 + rule, at.y + height + 22.0), Color(0.02, 0.07, 0.1, 0.8 * shown), 3.0)
-
-
-## Cut letters whose strokes are still being cut: `progress` of each, 0 to 1.
-func _carve_in(c: CanvasItem, text: String, at: Vector2, height: float, weight: float, color: Color, progress: float, alpha: float = 1.0) -> void:
-	if progress <= 0.0:
-		return
-	var strokes: Array[PackedVector2Array] = []
-	for stroke: PackedVector2Array in RuneTitle.strokes_of(text, at, height):
-		strokes.append(RuneTitle._part_of(stroke, minf(progress, 1.0)))
-	for stroke: PackedVector2Array in strokes:
-		RuneTitle.stroke_on(c, stroke, weight + 5.0, Color(0.01, 0.03, 0.06, 0.92 * alpha))
-	for stroke: PackedVector2Array in strokes:
-		RuneTitle.stroke_on(c, stroke, weight, Color(color.darkened(0.42), alpha * color.a))
-	for stroke: PackedVector2Array in strokes:
-		var lifted := stroke.duplicate()
-		for i: int in lifted.size():
-			lifted[i] -= Vector2(weight, weight) * 0.14
-		RuneTitle.stroke_on(c, lifted, weight * 0.55, Color(color, alpha * color.a))
+	_after.draw_line(Vector2(size.x / 2.0 - rule, at.y + height + 22.0), Vector2(size.x / 2.0 + rule, at.y + height + 22.0), Color(color, 0.8 * shown), 3.0)
 
 
 ## The cut letters have no figures, and these suit them better anyway.
 static func roman(number: int) -> String:
 	var out := ""
-	for step: Array in [[1000, "M"], [900, "CM"], [500, "D"], [400, "CD"], [100, "C"], [90, "XC"], [50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]]:
-		while number >= (step[0] as int):
-			out += step[1]
-			number -= step[0]
+	var values: Array[int] = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1]
+	var letters: Array[String] = ["M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"]
+	for i: int in values.size():
+		while number >= values[i]:
+			out += letters[i]
+			number -= values[i]
 	return out
+
+
+## One choice in the row under the picture.
+class Row:
+	var button: Button
+	var mood: TitleGate.Mood
+	var note: String
+	var note_color: Color
+	## Of its words while it is the chosen one.
+	var lit_color: Color
+	## 0 to 1: how far it has lit up as the chosen one.
+	var lit := 0.0
+	## Where its words start, and how wide they are.
+	var at := 0.0
+	var width := 0.0
