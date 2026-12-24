@@ -4,6 +4,11 @@ extends Draugr
 ## The one that ends a hunt is crowned: larger, stronger, calls the dead once more, and rages when he is nearly down.
 
 const ROAR_TIME := 0.8
+## Every boss's health, times this on the first stage and that on the last, evenly between. Without it a boss
+## of the first seven stages stood five to ten seconds and fell before he had shown what he does; the late
+## ones already stand long, for enemies' health outgrows his gifts there.
+const STURDY_FIRST := 2.0
+const STURDY_LAST := 1.2
 ## A crowned boss against the same boss on the way there.
 const END_HEALTH := 1.35
 const END_DAMAGE := 1.2
@@ -51,8 +56,12 @@ func setup(p_level: Level, at: Vector2) -> void:
 
 
 ## Health on the first map. It grows with depth and with the danger of the map.
+static func sturdy(depth: int) -> float:
+	return lerpf(STURDY_FIRST, STURDY_LAST, clampf((depth - 1.0) / (Run.LENGTH - 1.0), 0.0, 1.0))
+
+
 func _set_strength(first_health: float, first_damage: float) -> void:
-	max_health = first_health * pow(1.32, level.depth - 1) * Run.late_health(level.depth) * level.offer.times(MapOffer.Danger.WRATH, MapOffer.WRATH)
+	max_health = first_health * sturdy(level.depth) * pow(1.32, level.depth - 1) * Run.late_health(level.depth) * level.offer.times(MapOffer.Danger.WRATH, MapOffer.WRATH)
 	health = max_health
 	damage = first_damage * pow(1.12, level.depth - 1) * Run.late_damage(level.depth)
 	# Under the Oath of Fury he rages from the start, without the turn that marks it at 40%.
