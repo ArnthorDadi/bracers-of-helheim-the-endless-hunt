@@ -172,7 +172,7 @@ func make_elite(index: int) -> void:
 
 
 func _ready() -> void:
-	Paper.wrap(_body)
+	Paper.edge(_body)
 	_full_scale = _body.scale
 	_odd = get_index() % 2 == 1
 	add_child(_bar)
