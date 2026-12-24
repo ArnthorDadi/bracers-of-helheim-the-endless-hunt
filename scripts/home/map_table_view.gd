@@ -176,6 +176,12 @@ func _add_card(offer: MapOffer, at: Vector2, on_the_way := false, waits := "") -
 			trophy.name = "TrophyTag"
 			trophy.position = picture.position + Vector2(6, 30)
 			card.add_child(trophy)
+	if offer.smith:
+		# Never on an end boss's door, so the second row of the picture is free.
+		var smith := _tag(" Brokk the smith: armor a grade better ", MapOffer.SMITH_COLOR)
+		smith.name = "SmithTag"
+		smith.position = picture.position + Vector2(6, 30)
+		card.add_child(smith)
 	if inventory.deeds.wants(offer):
 		# On the picture, where no card's words can reach it.
 		var tag := _tag(" Counts for a deed ", GOLD)

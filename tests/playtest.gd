@@ -100,6 +100,7 @@ func _run() -> void:
 		await _check_bargain()
 		await _check_norns()
 		await _check_quiet_road()
+		await _check_smith()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -130,6 +131,8 @@ func _open(save_path: String = "") -> void:
 	root.add_child(_main)
 	await process_frame
 	_main.player.use_mouse = false
+	# The smith comes by chance and changes what he wears: only his own check lets him.
+	_main.smith_odds = 0.0
 
 
 func _close() -> void:
@@ -896,6 +899,50 @@ func _check_quiet_road() -> void:
 	_main.luck_odds = Blessings.LUCK_ODDS
 	_expect("a quiet road closes his wounds by 15%% and a road with a danger by nothing: %.2f and %.2f" % [road_got[0], road_got[1]],
 		absf(road_got[0] - 0.15) < 0.03 and absf(road_got[1]) < 0.03)
+	await _close()
+
+
+## Rarely a smith waits on one of the roads on the way: the worst piece he wears comes out a grade better.
+func _check_smith() -> void:
+	await _open()
+	var anvil_bag: Inventory = _main.player.inventory
+	_main.luck_odds = 0.0
+	_main.start_map(2, 7)
+	await process_frame
+	_main._choose_next(3)
+	var anvil_none := 0
+	for anvil_offer: MapOffer in _main._offers:
+		anvil_none += int(anvil_offer.smith)
+	_main.smith_odds = 1.0
+	_main._choose_next(Run.LENGTH)
+	var anvil_last := 0
+	for anvil_offer: MapOffer in _main._offers:
+		anvil_last += int(anvil_offer.smith)
+	_main._choose_next(3)
+	await process_frame
+	var anvil_door := -1
+	var anvil_count := 0
+	for anvil_at: int in _main._offers.size():
+		if _main._offers[anvil_at].smith:
+			anvil_door = anvil_at
+			anvil_count += 1
+	var anvil_tags := 0
+	for anvil_card: Button in _main._views[Station.Kind.MAPS]._cards:
+		anvil_tags += int(anvil_card.find_child("SmithTag", true, false) != null)
+	_expect("with no luck no smith waits, never before an end boss, else on one road of three, named on its card: %d %d %d %d" % [anvil_none, anvil_last, anvil_count, anvil_tags],
+		anvil_none == 0 and anvil_last == 0 and anvil_count == 1 and anvil_tags == 1)
+	var anvil_slot: int = anvil_bag.worst_armor()
+	var anvil_was: int = -1 if anvil_bag.armor[anvil_slot] == null else int(anvil_bag.armor[anvil_slot].grade)
+	_main._views[Station.Kind.MAPS]._cards[maxi(anvil_door, 0)].pressed.emit()
+	await process_frame
+	while _main.blessing_view.visible:
+		_main.blessing_view._cards[0].pressed.emit()
+		await process_frame
+		await process_frame
+	var anvil_now: int = -1 if anvil_bag.armor[anvil_slot] == null else int(anvil_bag.armor[anvil_slot].grade)
+	_expect("through the smith's door his worst armor is a grade better: %d to %d" % [anvil_was, anvil_now], anvil_now == anvil_was + 1)
+	_main.smith_odds = MapOffer.SMITH_ODDS
+	_main.luck_odds = Blessings.LUCK_ODDS
 	await _close()
 
 

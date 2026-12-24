@@ -48,6 +48,10 @@ var _gifts_left := 0
 ## The odds that the Norns smile on a gift offering, and their dice. Tests set the odds.
 var luck_odds := Blessings.LUCK_ODDS
 var _luck := RandomNumberGenerator.new()
+## How often a smith waits on one of the roads on the way: 0 never, 1 always.
+var smith_odds := MapOffer.SMITH_ODDS
+## The smith's own dice, so the doors stay what they would have been without him.
+var _fate := RandomNumberGenerator.new()
 var _door_stage := 0
 
 
@@ -280,6 +284,9 @@ func _choose_next(stage: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	_offers = MapOffer.doors(stage, rng)
+	# Rarely Brokk waits on one of the three roads. Not before an end boss: that door has enough to say.
+	if not Run.is_last(stage) and player.inventory.worst_armor() >= 0 and _fate.randf() < smith_odds:
+		_offers[_fate.randi() % _offers.size()].smith = true
 	(_views[Station.Kind.MAPS] as MapTableView).set_offers(_offers, stage, true)
 	get_tree().paused = true
 	_views[Station.Kind.MAPS].open()
@@ -399,6 +406,12 @@ func _go_through() -> void:
 		# Wounds go with him through the door. Only the hall makes him whole.
 		var wounds := player.max_health() - player.health
 		start_map(stage, randi(), offer)
+		if offer.smith:
+			# Before his health is set, so better mail does not read as a wound.
+			var made := player.inventory.smith_work()
+			if not made.is_empty():
+				Sound.play(&"equip")
+				hud.show_message("Brokk forges you a %s" % made[1] if made[0] == "" else "Brokk's work: %s is now %s" % [made[0], made[1]], MapOffer.SMITH_COLOR)
 		player.health = maxf(1.0, player.max_health() - wounds)
 		hud.announce(Run.title(stage), offer.title(), offer.color(), player.position + Vector2.DOWN)
 

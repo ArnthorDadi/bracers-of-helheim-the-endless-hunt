@@ -98,6 +98,11 @@ func gifts() -> int:
 ## Three doors to `stage`. Before the last one each leads to another end boss, so who he faces is his to choose.
 ## How many dangers make a door cursed.
 const CURSED := 2
+## How often a smith waits on one of the three roads on the way.
+const SMITH_ODDS := 0.2
+const SMITH_COLOR := Color(1.0, 0.72, 0.38)
+## Brokk waits on this road: the worst piece of armor he wears comes out a grade better.
+var smith := false
 
 
 static func doors(stage: int, rng: RandomNumberGenerator) -> Array[MapOffer]:
