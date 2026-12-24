@@ -14,6 +14,9 @@ const SKILL_STEP := 46.0
 const GROUP_GAP := 42.0
 const GIFT_GAP := 36.0
 const GIFT_STEP := 27.0
+## Over the figure's head, left of the columns.
+const OATHS_LEFT := 80.0
+const OATHS_WIDTH := 232.0
 
 ## One line of the sheet. Hovering it shows where the number comes from.
 class Row extends Control:
@@ -114,6 +117,7 @@ func _refresh() -> void:
 		_yes_no("Ambushes on the map", &"warn"),
 	])
 	_add_gifts(maxf(left_end.y, right_end.y) + GIFT_GAP)
+	_add_oaths()
 	# Over the rows.
 	move_child(_card, -1)
 
@@ -157,6 +161,33 @@ func _add_gifts(top: float) -> void:
 			at = Vector2(LEFT, at.y + GIFT_STEP)
 		_add_rows(at, width, [row], GIFT_STEP)
 		at.x += width + 8.0
+
+
+## The oaths this hunt is sworn under, over the figure's head: what he took on himself, and what it pays.
+## After the gifts, so every older row keeps its place.
+func _add_oaths() -> void:
+	if inventory.oaths.is_empty():
+		return
+	_headings.append(["Oaths sworn", Vector2(OATHS_LEFT, TOP), OATHS_WIDTH])
+	var at := Vector2(OATHS_LEFT, TOP + 14.0)
+	for oath: int in Oaths.ALL.size():
+		if not inventory.oaths.has(oath):
+			continue
+		var row := Row.new()
+		row.value = Oaths.word_of(oath)
+		row.color = MapTableView.OATH
+		row.card_title = Oaths.name_of(oath)
+		row.card = oath_card(oath)
+		var width := TitleCard.width_of(row.value, 17) + 16.0
+		if at.x + width > OATHS_LEFT + OATHS_WIDTH:
+			at = Vector2(OATHS_LEFT, at.y + GIFT_STEP)
+		_add_rows(at, width, [row], GIFT_STEP)
+		at.x += width + 8.0
+
+
+## What a sworn oath says when pointed at: what it does and what keeping it pays.
+static func oath_card(oath: int) -> String:
+	return "%s\n%s" % [Oaths.ALL[oath][4], BuildText.quiet("+%d renown if the hunt is won." % Oaths.renown_of(oath))]
 
 
 ## What a gift he holds says when pointed at: what it gives, and what it is on the way to.
