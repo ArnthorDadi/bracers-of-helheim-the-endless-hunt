@@ -130,7 +130,7 @@ func _one_map(runes: Array) -> void:
 		_expect("standing still gets you killed", _main.player.is_dead())
 	elif _part != "start":
 		# The starting runes alone may fail: picked up loot is meant to be worn.
-		_expect("map finished", _main.level.depth == 2)
+		_expect("map finished", _main._next_stage == 2)
 	_check_bodies(runes)
 	_check_fight_sounds()
 	print("%s: %.0fs, %d health, %d kills, boss %s" % [_part, time, int(_main.player.health), _main.level.kills,
@@ -1156,11 +1156,17 @@ func _check_travel() -> void:
 	_expect("the journey waits while the game is paused", level.depth == 1)
 	_main.toggle_bracer()
 	for i: int in 60:
-		if level.depth == 2:
+		if _main._next_stage == 2:
 			break
 		await process_frame
-	_expect("he arrives at home, ready for a deeper map", level.is_home and level.depth == 2 and level.portal == null and not player._taken and _main.hud._card.is_shown())
-	_expect("and is saved there", SaveFile.peek_depth(path) == 2)
+	var way_on: MapTableView = _main._views[Station.Kind.MAPS]
+	_expect("the portal leaves him before three doors", not level.is_home and _main._next_stage == 2 and way_on.visible)
+	_expect("and the next stage is saved", SaveFile.peek_depth(path) == 2)
+	# Home by hand, not through a door: the checks after this one count on the dice as they fall this way.
+	_main._next_stage = 0
+	way_on.close()
+	_main.go_home(2)
+	_expect("wherever he goes next, he stands free", level.depth == 2 and level.portal == null and not player._taken)
 	_main.save_path = ""
 	DirAccess.remove_absolute(path)
 	for i: int in 60:
@@ -1626,7 +1632,17 @@ func _check_home() -> void:
 	level.boss.take_hit({&"physical": 1e9}, Vector2.ZERO)
 	level.portal._age = Portal.DELAY
 	await _enter_portal()
-	_expect("a cleared map leads home, one deeper", level.is_home and level.depth == 2 and level.portal == null and SaveFile.peek_depth(path) == 2)
+	var doors: MapTableView = _main._views[Station.Kind.MAPS]
+	_expect("a cleared map leads to three doors, not home, and the next stage is saved", not level.is_home and doors.visible and paused and _main._next_stage == 2 and SaveFile.peek_depth(path) == 2)
+	doors.close()
+	await process_frame
+	await process_frame
+	_expect("he cannot back out of choosing", doors.visible and paused)
+	var door_prize := _main._offers[0].reward
+	doors._cards[0].pressed.emit()
+	await process_frame
+	_expect("the door he takes is the next stage, with the prize it showed", not level.is_home and level.depth == 2 and level.offer.reward == door_prize and door_prize != MapOffer.Reward.NONE and not doors.visible and not paused and _main._next_stage == 0)
+	_main.go_home(2)
 	_main.start_map(2)
 	player._grace_left = 0.0
 	_kill(player)
@@ -1641,7 +1657,11 @@ func _check_home() -> void:
 	_main._save()
 	await _press(&"ui_cancel")
 	await _choose("Give up")
-	_expect("giving up inside the portal keeps the cleared map", level.is_home and level.depth == 3 and SaveFile.peek_depth(path) == 3)
+	_expect("giving up inside the portal keeps the cleared map", not level.is_home and _main._next_stage == 3 and doors.visible and SaveFile.peek_depth(path) == 3)
+	_main._next_stage = 0
+	doors.close()
+	await process_frame
+	await process_frame
 	_main.start_map(2)
 	await _press(&"ui_cancel")
 	await _choose("Give up")

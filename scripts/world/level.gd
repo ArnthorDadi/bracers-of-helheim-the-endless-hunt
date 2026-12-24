@@ -332,6 +332,7 @@ func drop_loot(source: Loot.Source, at: Vector2, wait: float = 0.0) -> void:
 	var drops := Loot.roll(source, depth, find, _known_runes(), rng, player.inventory.stat(&"drop_chance", 1.0))
 	if source == Loot.Source.BOSS:
 		drops.append_array(offer.boss_loot(rng))
+		drops.append_array(offer.reward_loot(rng, _known_runes(), depth))
 	for loot: Loot in drops:
 		var landing := map.constrain(at + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(30.0, 110.0), 20.0)
 		if not map.has_line(at, landing):

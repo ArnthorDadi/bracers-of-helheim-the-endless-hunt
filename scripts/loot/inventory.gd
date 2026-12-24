@@ -437,6 +437,16 @@ func socket_cost() -> int:
 	return SOCKET_COSTS.get(bracer.socket_count + 1, 0)
 
 
+## A socket for nothing, linked like a bought one. False when the bracer has them all.
+func grant_socket() -> bool:
+	if bracer.socket_count >= Bracer.MAX_SOCKETS:
+		return false
+	bracer.links.append(Vector2i(bracer.socket_count - 1, bracer.socket_count))
+	bracer.socket_count += 1
+	changed.emit()
+	return true
+
+
 ## The new socket comes linked to the one above it. False when he can't pay.
 func add_socket() -> bool:
 	var embers := find_orb(Orb.Kind.EMBER)
