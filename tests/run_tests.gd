@@ -1267,7 +1267,7 @@ func _test_stash() -> void:
 		[[0.0, 0.0], true, true, false, true, true, "The slain burst, for 24% of their health", "Your dodge leaves fire: 100% of your hardest hit", false, true])
 	var seeker := Blessings.new()
 	seeker.taken = [8] as Array[int]
-	_check("a card says what a gift leads to", [BlessingView.describe(seeker, 0).contains("Opens Mjolnir's Wrath"), BlessingView.describe(seeker, 0).contains("With Surtr's Brand, opens Ragnarok's Ember"), BlessingView.describe(seeker, 3).contains("pens"), BlessingView.describe(seeker, 14).contains("Joined gift of Thor's Fury and Thor's Spark")], [true, true, false, true])
+	_check("a card says what a gift leads to", [BlessingView.describe(seeker, 0).contains("Opens Mjolnir's Wrath"), BlessingView.describe(seeker, 0).contains("With Surtr's Brand: Ragnarok's Ember"), BlessingView.describe(seeker, 3).contains("pens") or BlessingView.describe(seeker, 3).contains("With "), BlessingView.describe(seeker, 14).contains("Joined gift of Thor's Fury and Thor's Spark")], [true, true, false, true])
 	seeker.taken = [8, 0, 0, 14] as Array[int]
 	_check("a gift he holds says what it gives and what it is on the way to", [StatsView.gift_card(seeker, 0).contains("+25% damage"), StatsView.gift_card(seeker, 0).contains("You carry 2"), StatsView.gift_card(seeker, 0).contains("With Surtr's Brand, opens Ragnarok's Ember"), StatsView.gift_card(seeker, 0).contains("Mjolnir"), StatsView.gift_card(seeker, 14).contains("Joined gift of Thor's Fury and Thor's Spark")], [true, true, true, false, true])
 	seeker.taken = [8, 0] as Array[int]

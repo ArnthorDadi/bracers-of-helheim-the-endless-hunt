@@ -7,6 +7,8 @@ signal chosen(blessing: int)
 const CARD := Vector2(352, 300)
 const GAP := 32.0
 const BARGAIN := Color(1.0, 0.45, 0.35)
+## Size of the line that says which joined gift a card leads to.
+const WAY_SIZE := 15
 
 var _cards: Array[Button] = []
 var _picked := false
@@ -139,5 +141,6 @@ static func describe(gifts: Blessings, blessing: int, bargain := false, lucky :=
 			if gifts.held(other) > 0:
 				lines.append("[font_size=18][color=#%s]Opens %s[/color][/font_size]" % [GOLD.to_html(false), Blessings.title(joined)])
 			else:
-				lines.append("[font_size=18][color=#%s]With %s, opens %s[/color][/font_size]" % [QUIET.to_html(false), Blessings.title(other), Blessings.title(joined)])
+				# Short and small enough for one line each: Thor's Fury leads two ways, and two wrapped lines ran off the card.
+				lines.append("[font_size=%d][color=#%s]With %s: %s[/color][/font_size]" % [WAY_SIZE, QUIET.to_html(false), Blessings.title(other), Blessings.title(joined)])
 	return "\n".join(lines)
