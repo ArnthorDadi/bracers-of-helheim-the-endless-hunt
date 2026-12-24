@@ -41,6 +41,8 @@ var _run_over := false
 
 func _ready() -> void:
 	Settings.load_once()
+	# From here on, a hunt only turns up the runes this player knows.
+	RuneLibrary.known = player.inventory.known
 	Sound.apply_settings()
 	_apply_settings()
 	pause_menu.settings_changed.connect(_apply_settings)
@@ -239,9 +241,9 @@ func _sweep() -> void:
 
 ## A deed is done: it pays at once, wherever he is.
 func _reward(deed: Deeds.Deed) -> void:
-	player.inventory.add_gold(deed.gold)
+	player.inventory.earn_renown(deed.renown)
 	Sound.play(&"streak")
-	hud.show_message("Deed done: %s   +%d gold" % [deed.text(), deed.gold], Color(1.0, 0.8, 0.45))
+	hud.show_message("Deed done: %s   +%d renown" % [deed.text(), deed.renown], Station.RUNE)
 
 
 ## Between two stages there is no hall: three doors, and he must take one.

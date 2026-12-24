@@ -28,7 +28,7 @@ const REWARDS: Array[String] = [
 	"2 rare armor pieces",
 	"A hoard of gold",
 	"4 embers, 4 threads",
-	"Rest: half your health back"]
+	"Half your health back"]
 const REWARD_COLORS: Array[Color] = [Color.WHITE, Color(0.5, 0.75, 1.0), Color(1.0, 0.6, 0.25), Color(0.8, 0.85, 0.9), Color(1.0, 0.8, 0.4), Color(0.75, 0.6, 1.0), Color(0.5, 0.9, 0.55)]
 const REWARD_RUNES := 2
 const REWARD_ARMOR := 2
@@ -96,9 +96,9 @@ func reward_loot(rng: RandomNumberGenerator, owned: Array[StringName], depth: in
 	var drops: Array[Loot] = []
 	match reward:
 		Reward.RUNES:
-			var missing := RuneLibrary.all().filter(func(rune: Rune) -> bool: return not owned.has(rune.id))
+			var missing := RuneLibrary.pool().filter(func(rune: Rune) -> bool: return not owned.has(rune.id))
 			for i: int in REWARD_RUNES:
-				var pool: Array[Rune] = RuneLibrary.all() if missing.is_empty() else missing
+				var pool: Array[Rune] = RuneLibrary.pool() if missing.is_empty() else missing
 				var rune := pool[rng.randi() % pool.size()]
 				missing.erase(rune)
 				drops.append(Loot.of_rune(rune))
@@ -118,7 +118,7 @@ func reward_loot(rng: RandomNumberGenerator, owned: Array[StringName], depth: in
 func boss_loot(rng: RandomNumberGenerator) -> Array[Loot]:
 	var drops: Array[Loot] = []
 	if prizes.has(Prize.RUNES):
-		var runes := RuneLibrary.all()
+		var runes := RuneLibrary.pool()
 		for i: int in EXTRA_RUNES:
 			drops.append(Loot.of_rune(runes[rng.randi() % runes.size()]))
 	if prizes.has(Prize.SMITH):

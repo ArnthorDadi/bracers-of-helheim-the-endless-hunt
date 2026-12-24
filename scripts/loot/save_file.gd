@@ -12,8 +12,9 @@ enum Result { LOADED, MISSING, BROKEN }
 ## 5 had no deeds.
 ## 6 kept no records.
 ## 8 had no souls and no boons.
+## 9 had no renown, knew every rune, and paid deeds in gold.
 ## 7 had maps without end. Its depth becomes the stage of a hunt under way.
-const VERSION := 9
+const VERSION := 10
 ## More than anyone can earn, and still safe to add to.
 const MAX_GOLD := 1000000000
 
@@ -33,6 +34,8 @@ static func write(path: String, inventory: Inventory, depth: int) -> bool:
 		"records": inventory.records,
 		"souls": inventory.souls,
 		"boons": inventory.boons.ranks,
+		"renown": inventory.renown,
+		"known": inventory.known.map(func(id: StringName) -> String: return String(id)),
 	}
 	# Written beside the old save and then swapped in, so a crash can't leave half a file.
 	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
@@ -63,6 +66,11 @@ static func read(path: String, inventory: Inventory) -> Dictionary:
 		inventory.records[key] = int(data["records"][key])
 	inventory.souls = int(data["souls"])
 	inventory.boons.unpack(data["boons"])
+	inventory.renown = int(data["renown"])
+	# In place: the rune library looks at this very list.
+	inventory.known.clear()
+	for id: String in data["known"]:
+		inventory.known.append(StringName(id))
 	inventory.bless()
 	inventory.stash.clear()
 	for tab: Array in data["stash"]:
@@ -140,6 +148,15 @@ static func _parse(path: String) -> Dictionary:
 		no_boons.resize(Boons.COUNT)
 		no_boons.fill(0)
 		data["boons"] = no_boons
+		data["version"] = 9
+	if _in_range(data.get("version"), 9, 9):
+		data["renown"] = 0
+		data["known"] = RuneLibrary.STARTING.map(func(id: StringName) -> String: return String(id))
+		# Deeds paid gold, in the tens. Renown comes in ones.
+		if data.get("deeds") is Array:
+			for deed: Variant in data["deeds"]:
+				if deed is Array and deed.size() == 5:
+					deed[4] = 2
 		data["version"] = VERSION
 	return data if _is_valid(data) else {}
 
@@ -248,6 +265,7 @@ static func _is_valid(data: Dictionary) -> bool:
 		and _in_range(data["stash"].size(), 1, Inventory.TAB_COSTS.size() + 1) \
 		and _is_list(data.get("met"), -1, func(kind: Variant) -> bool: return kind is String) \
 		and _is_list(data.get("deeds"), -1, _is_deed) and data["deeds"].size() <= Deeds.COUNT \
+		and _in_range(data.get("renown"), 0, 10000000) and _is_list(data.get("known"), -1, func(id: Variant) -> bool: return id is String and RuneLibrary.find(StringName(id)) != null) \
 		and _in_range(data.get("souls"), 0, 10000000) and _is_list(data.get("boons"), Boons.COUNT, func(rank: Variant) -> bool: return _in_range(rank, 0, 100)) \
 		and data.get("records") is Dictionary and ["kills", "streak", "time", "runs", "wins", "deepest"].all(func(key: String) -> bool: return _in_range(data["records"].get(key), 0, 10000000))
 

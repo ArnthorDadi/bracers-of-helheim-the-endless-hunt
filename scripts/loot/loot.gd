@@ -82,10 +82,10 @@ static func roll(source: Source, depth: int, find: float, owned: Array[StringNam
 				drops.append(_roll_one(source, depth, find, rng))
 		Source.CHEST:
 			drops.append(of_bracer(_roll_bracer(source, depth, find, rng)))
-			var skills := RuneLibrary.all().filter(func(rune: Rune) -> bool: return rune.is_skill())
+			var skills := RuneLibrary.pool().filter(func(rune: Rune) -> bool: return rune.is_skill())
 			var missing := skills.filter(func(rune: Rune) -> bool: return not owned.has(rune.id))
 			# He starts with one skill. The first chest always has a second.
-			if missing.size() >= skills.size() - 1:
+			if not missing.is_empty() and missing.size() >= skills.size() - 1:
 				drops.append(of_rune(missing[rng.randi() % missing.size()]))
 			for i: int in 3:
 				drops.append(_roll_one(source, depth, find, rng))
@@ -150,7 +150,7 @@ static func _roll_one(source: Source, depth: int, find: float, rng: RandomNumber
 	if at < 0.47:
 		return of(Kind.EMBER)
 	if at < 0.64:
-		var runes := RuneLibrary.all()
+		var runes := RuneLibrary.pool()
 		return of_rune(runes[rng.randi() % runes.size()])
 	if rng.randf() < ARMOR_SHARE:
 		return of_armor(ArmorForge.roll(_roll_rarity(source, find, rng), depth, rng))
@@ -169,13 +169,13 @@ static func _roll_rarity(source: Source, find: float, rng: RandomNumberGenerator
 
 
 static func _fitting_support(skill: StringName, rng: RandomNumberGenerator) -> Rune:
-	var fits := RuneLibrary.all().filter(func(rune: Rune) -> bool: return rune.supports(RuneLibrary.find(skill)))
+	var fits := RuneLibrary.pool().filter(func(rune: Rune) -> bool: return rune.supports(RuneLibrary.find(skill)))
 	return fits[rng.randi() % fits.size()]
 
 
 ## A rune the player lacks, or any rune once they have them all.
 static func _new_rune(owned: Array[StringName], rng: RandomNumberGenerator) -> Rune:
-	var runes := RuneLibrary.all()
+	var runes := RuneLibrary.pool()
 	var missing := runes.filter(func(rune: Rune) -> bool: return not owned.has(rune.id))
 	var pool: Array[Rune] = runes if missing.is_empty() else missing
 	return pool[rng.randi() % pool.size()]

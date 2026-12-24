@@ -33,7 +33,7 @@ func _draw() -> void:
 		var at := Vector2(700, 84 + row * 23)
 		TitleCard.draw_text(self, deed.text(), at, 17, Color(0.9, 0.92, 0.95), 4)
 		TitleCard.draw_text(self, deed.progress(), at + Vector2(300, 0), 17, QUIET, 4)
-		TitleCard.draw_text(self, "%d gold" % deed.gold, at + Vector2(400, 0), 17, GOLD, 4)
+		TitleCard.draw_text(self, "%d renown" % deed.renown, at + Vector2(400, 0), 17, Station.RUNE, 4)
 		row += 1
 
 

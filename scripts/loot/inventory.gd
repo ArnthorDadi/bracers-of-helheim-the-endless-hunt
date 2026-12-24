@@ -12,6 +12,8 @@ const SLOTS := 24
 const TAB_COSTS: Array[int] = [300, 700, 1500, 3000, 6000]
 ## Gold for one orb at the forge, by Orb.Kind.
 const WIN_SOULS := 5
+const SKILL_PRICE := 12
+const SUPPORT_PRICE := 6
 const ORB_PRICES: Array[int] = [40, 60]
 ## Embers for a bracer's third, fourth and fifth socket.
 const SOCKET_COSTS := {3: 10, 4: 25, 5: 60}
@@ -39,6 +41,10 @@ var records := {"kills": 0, "streak": 0, "time": 0, "runs": 0, "wins": 0, "deepe
 var souls := 0
 ## What the souls have bought. They outlast every hunt too.
 var boons := Boons.new()
+## Earned by deeds, and spent at the rune stone. It outlasts every hunt.
+var renown := 0
+## Ids of the runes he knows. Only these are found on a hunt. They outlast every hunt too.
+var known: Array[StringName] = RuneLibrary.STARTING.duplicate()
 ## Items in the bag he has not looked at yet. Not saved.
 var fresh: Array[RefCounted] = []
 var rng := RandomNumberGenerator.new()
@@ -127,6 +133,27 @@ func earn_souls(count: int) -> void:
 	changed.emit()
 
 
+func earn_renown(count: int) -> void:
+	renown += count
+	changed.emit()
+
+
+## Renown to carve a rune he does not know. A skill is worth two supports.
+static func rune_price(rune: Rune) -> int:
+	return SKILL_PRICE if rune.is_skill() else SUPPORT_PRICE
+
+
+## Carves a rune into the stone, if he has the renown and does not know it.
+func learn_rune(id: StringName) -> bool:
+	var rune := RuneLibrary.find(id)
+	if rune == null or known.has(id) or renown < rune_price(rune):
+		return false
+	renown -= rune_price(rune)
+	known.append(id)
+	changed.emit()
+	return true
+
+
 ## One more rank of a boon, if he has the souls and there is a rank left.
 func buy_boon(boon: int) -> bool:
 	var price := boons.cost(boon)
@@ -151,6 +178,8 @@ func after_run() -> Inventory:
 	next.deeds = deeds
 	next.records = records
 	next.souls = souls
+	next.renown = renown
+	next.known = known
 	next.boons = boons
 	next.bless()
 	return next

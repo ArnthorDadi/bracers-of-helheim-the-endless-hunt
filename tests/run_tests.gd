@@ -808,6 +808,50 @@ func _test_stash() -> void:
 	soulless_file.close()
 	var unblessed := Inventory.new()
 	_check("a version 8 save has no souls and no boons yet", [SaveFile.read(path, unblessed)["result"], unblessed.souls, unblessed.boons.mods().size()], [SaveFile.Result.LOADED, 0, 0])
+	var carver := Inventory.new()
+	_check("he starts knowing two skills and five supports", [carver.known.size(), carver.known.has(&"mjolnir"), carver.known.has(&"jotunn"), carver.known.has(&"nifl")], [7, true, true, false])
+	_check("no renown carves nothing", [carver.learn_rune(&"nifl"), carver.known.size()], [false, 7])
+	carver.earn_renown(Inventory.SKILL_PRICE + Inventory.SUPPORT_PRICE)
+	_check("a skill costs two supports", [carver.learn_rune(&"nifl"), carver.renown, carver.learn_rune(&"oath"), carver.renown, carver.known.size()], [true, Inventory.SUPPORT_PRICE, true, 0, 9])
+	carver.earn_renown(50)
+	_check("a known rune and an unheard-of one are not carved", [carver.learn_rune(&"nifl"), carver.learn_rune(&"nonsense"), carver.renown], [false, false, 50])
+	_check("while nobody says what he knows, every rune can be found", RuneLibrary.pool().size(), RuneLibrary.all().size())
+	RuneLibrary.known = carver.known
+	var found_ids := RuneLibrary.pool().map(func(rune: Rune) -> StringName: return rune.id)
+	_check("only known runes can be found", [found_ids.size(), found_ids.has(&"oath"), found_ids.has(&"leap")], [9, true, false])
+	var chest_dice := RandomNumberGenerator.new()
+	chest_dice.seed = 5
+	var dropped_ids := {}
+	for roll: int in 300:
+		for loot: Loot in Loot.roll(Loot.Source.CHEST, 3, 0.0, [&"mjolnir"], chest_dice):
+			if loot.rune != null:
+				dropped_ids[loot.rune.id] = true
+	_check("and chests hold no others", dropped_ids.keys().all(func(id: StringName) -> bool: return carver.known.has(id)) and dropped_ids.size() > 3, true)
+	var lone_skill: Array[StringName] = [&"mjolnir", &"splinter"]
+	RuneLibrary.known = lone_skill
+	_check("a chest opens even when he knows one skill only", Loot.roll(Loot.Source.CHEST, 1, 0.0, [&"mjolnir"], chest_dice).size() > 0, true)
+	RuneLibrary.known = []
+	SaveFile.write(path, carver, 2)
+	var recarved := Inventory.new()
+	var same_list := recarved.known
+	_check("renown and known runes are saved, into the list he already had", [SaveFile.read(path, recarved)["result"], recarved.renown, recarved.known, is_same(same_list, recarved.known)], [SaveFile.Result.LOADED, 50, carver.known, true])
+	var next_hunter := carver.after_run()
+	_check("a fall leaves his renown and what he knows", [next_hunter.renown, is_same(next_hunter.known, carver.known)], [50, true])
+	var unknowing := JSON.parse_string(FileAccess.get_file_as_string(path)) as Dictionary
+	unknowing["version"] = 9
+	unknowing.erase("renown")
+	unknowing.erase("known")
+	unknowing["deeds"] = [[0, 40, 3, 0, 54]]
+	var unknowing_file := FileAccess.open(path, FileAccess.WRITE)
+	unknowing_file.store_string(JSON.stringify(unknowing))
+	unknowing_file.close()
+	var relearner := Inventory.new()
+	_check("a version 9 save starts with the first runes, no renown, and deeds that pay renown", [SaveFile.read(path, relearner)["result"], relearner.renown, relearner.known.size(), relearner.deeds.active[0].renown], [SaveFile.Result.LOADED, 0, 7, 2])
+	var misknown := JSON.parse_string(FileAccess.get_file_as_string(path)) as Dictionary
+	misknown["version"] = SaveFile.VERSION
+	misknown["renown"] = 0
+	misknown["known"] = ["mjolnir", "nonsense"]
+	_check("a rune nobody has heard of is refused", SaveFile._is_valid(misknown), false)
 	var drowned := JSON.parse_string(FileAccess.get_file_as_string(path)) as Dictionary
 	drowned["version"] = SaveFile.VERSION
 	drowned["souls"] = -3
@@ -866,7 +910,7 @@ func _test_stash() -> void:
 	deeds.cleared(hard)
 	_check("both are paid when he walks out", paid, [Deeds.Kind.SLAY, Deeds.Kind.PLACE, Deeds.Kind.PERIL])
 	deeds.refill(9, RandomNumberGenerator.new())
-	_check("at home three new ones wait, worth more deeper down", [deeds.active.size(), deeds.active.all(func(deed: Deeds.Deed) -> bool: return deed.have == 0), deeds.active[0].gold > slay.gold], [3, true, true])
+	_check("at home three new ones wait, worth more deeper down", [deeds.active.size(), deeds.active.all(func(deed: Deeds.Deed) -> bool: return deed.have == 0), deeds.active[0].renown > slay.renown], [3, true, true])
 
 
 func _test_loot_pack() -> void:
