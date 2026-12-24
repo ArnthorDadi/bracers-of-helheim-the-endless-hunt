@@ -2,6 +2,10 @@ class_name SkillSpec
 extends RefCounted
 ## A skill rune with its linked supports already worked out.
 
+## Enemies a bolt of lightning jumps to with no support, and what is left of its damage after each jump.
+const BOLT_JUMPS := 3.0
+const BOLT_FALLOFF := 0.8
+
 var rune: Rune
 var supports: Array[Rune] = []
 ## Linked, but the skill lacks the tag they need.
@@ -56,6 +60,8 @@ static func build(p_rune: Rune, linked: Array[Rune], character_mods: Array[StatM
 		spec.chains = roundi(StatMod.total(0.0, &"chains", mods, tags))
 		spec.pierces = roundi(StatMod.total(0.0, &"pierces", mods, tags))
 		spec.returns = StatMod.total(0.0, &"returns", mods, tags) > 0.0
+	elif p_rune.shape == Rune.Shape.BOLT:
+		spec.chains = roundi(StatMod.total(BOLT_JUMPS, &"chains", mods, tags))
 	else:
 		spec.aftershock = StatMod.total(0.0, &"aftershock", mods, tags)
 		spec.pulls = StatMod.total(0.0, &"pull", mods, tags) > 0.0

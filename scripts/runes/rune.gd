@@ -3,7 +3,7 @@ extends Resource
 ## A skill rune does something on its own. A support rune changes linked skills.
 
 enum Kind { SKILL, SUPPORT }
-enum Shape { NONE, PROJECTILE, SLAM, NOVA }
+enum Shape { NONE, PROJECTILE, SLAM, NOVA, BOLT }
 
 @export var id: StringName
 @export var title: String

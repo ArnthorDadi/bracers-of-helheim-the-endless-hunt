@@ -107,6 +107,10 @@ func _test_supports() -> void:
 	var sharp := _bracer(ALL, [&"mjolnir", &"eye", &"maw", &"pyre"]).resolve()[0]
 	_check("a thrown hammer takes the eye, not the maw or the pyre", [sharp.crit_chance, sharp.pulls, sharp.burning, sharp.ignored.size()], [0.2, false, 0.0, 2])
 	_check("the new supports are carved, not known from the start", [&"eye", &"maw", &"pyre"].map(func(id: StringName) -> Array: return [RuneLibrary.find(id) != null, RuneLibrary.STARTING.has(id)]), [[true, false], [true, false], [true, false]])
+	var thunder := _bracer(ALL, [&"storm", &"leap", &"splinter", &"reach"]).resolve()[0]
+	_check("a bolt jumps three times, and leap adds two", [thunder.chains, thunder.projectiles, thunder.ignored.size()], [5, 0, 2])
+	_check("only leap takes its damage", thunder.hit_damage(), 26.0 * 0.85)
+	_check("the bolt is carved for the price of a skill", [RuneLibrary.STARTING.has(&"storm"), Inventory.rune_price(RuneLibrary.find(&"storm"))], [false, Inventory.SKILL_PRICE])
 	var quake := _bracer(ALL, [&"jotunn", &"echo", &"weight", &"rime"]).resolve()[0]
 	_check("echo hits again", quake.aftershock, 0.5)
 	_check("weight hits harder", float(quake.parts[&"physical"]), 34.0 * 0.9 * 1.9)

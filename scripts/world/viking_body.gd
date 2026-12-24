@@ -8,7 +8,7 @@ const FRONT: Texture2D = preload("res://assets/sprites/viking.png")
 const BACK: Texture2D = preload("res://assets/sprites/viking_back.png")
 ## The chest and arms in an attack: three poses from the front, then three from behind.
 const ATTACK: Texture2D = preload("res://assets/sprites/viking_attack.png")
-const ATTACK_ROWS := {Rune.Shape.PROJECTILE: 0, Rune.Shape.SLAM: 1, Rune.Shape.NOVA: 2}
+const ATTACK_ROWS := {Rune.Shape.PROJECTILE: 0, Rune.Shape.SLAM: 1, Rune.Shape.NOVA: 2, Rune.Shape.BOLT: 0}
 ## When each pose ends. The first is short, since the attack itself comes at once.
 const POSE_ENDS: Array[float] = [0.04, 0.14, 0.23]
 const ARMOR: Shader = preload("res://shaders/armor.gdshader")
@@ -78,7 +78,7 @@ func swing(shape: Rune.Shape, toward: Vector2) -> void:
 		_attack = 0.0
 		_attack_row = ATTACK_ROWS[shape]
 	match shape:
-		Rune.Shape.PROJECTILE:
+		Rune.Shape.PROJECTILE, Rune.Shape.BOLT:
 			_swing = 1.0
 			_lunge = toward * 9.0
 			_stretch_speed += 1.5

@@ -51,7 +51,10 @@ const STEP_TIME := 0.29
 const ARRIVE_TIME := 0.32
 const ARRIVE_HEIGHT := 330.0
 const AFTERSHOCK_DELAY := 0.4
-const CAST_SOUNDS := {Rune.Shape.PROJECTILE: &"throw", Rune.Shape.SLAM: &"slam", Rune.Shape.NOVA: &"frost"}
+const CAST_SOUNDS := {Rune.Shape.PROJECTILE: &"throw", Rune.Shape.SLAM: &"slam", Rune.Shape.NOVA: &"frost", Rune.Shape.BOLT: &"blink"}
+## How far a bolt of lightning reaches, and how near his aim its first enemy must stand.
+const BOLT_RANGE := 430.0
+const BOLT_AIM := 120.0
 const SKILL_ACTIONS: Array[StringName] = [&"skill_1", &"skill_2", &"skill_3", &"skill_4"]
 
 @export var level: Level
@@ -473,6 +476,9 @@ func _cast(index: int) -> void:
 			_hit_area(use, ground, 60.0)
 			_aftershock(use, ground)
 			_burn_ground(spec, ground)
+		Rune.Shape.BOLT:
+			_strike_bolt(use)
+			camera.shake(2.5)
 
 
 func _fall_in(delta: float) -> void:
@@ -505,6 +511,34 @@ func _aftershock(use: SkillUse, at: Vector2) -> void:
 		return
 	Sound.play(CAST_SOUNDS[use.spec.rune.shape])
 	_hit_area(use, at, 0.0, use.spec.aftershock)
+
+
+## Lightning to the enemy nearest his aim, then on to the nearest one not yet struck, each time a little weaker.
+func _strike_bolt(use: SkillUse) -> void:
+	var spec := use.spec
+	var reach := ground + ground.direction_to(aim) * minf(BOLT_RANGE, ground.distance_to(aim))
+	var struck: Array[Draugr] = []
+	var path: Array[Vector2] = [ground]
+	var share := 1.0
+	var target := level.nearest_enemy(reach, BOLT_AIM)
+	while target != null and struck.size() <= spec.chains:
+		var from := path[-1]
+		var at := target.ground
+		struck.append(target)
+		path.append(at)
+		var parts := {}
+		for element: StringName in spec.parts:
+			parts[element] = spec.parts[element] * share
+		var crit := rolls_crit(spec.crit_chance)
+		target.take_hit(Player.crit_parts(parts) if crit else parts, from.direction_to(at) * 40.0, from.direction_to(at), crit)
+		heal(use.healing())
+		level.add_effect(Sparks.create(Iso.to_screen(at), Vector2(0, -Bolt.CHEST), Vector2.UP, spec.rune.color, 0.5))
+		share *= SkillSpec.BOLT_FALLOFF
+		target = level.nearest_enemy(at, spec.radius, struck)
+	if struck.is_empty():
+		# Into the ground, so a miss is seen too.
+		path.append(reach if level.map.has_line(ground, reach) else ground)
+	level.add_effect(Bolt.create(path, spec.rune.color))
 
 
 ## Fire over the ground that an area skill hit: rings of flames, close enough to leave no gap.

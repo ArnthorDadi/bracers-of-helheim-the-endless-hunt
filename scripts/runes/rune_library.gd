@@ -13,7 +13,7 @@ static var known: Array[StringName] = []
 static func all() -> Array[Rune]:
 	return [
 		_skill(&"mjolnir", "Mjölnir's Call", "Throw", "Throw a hammer that shocks. Shocked enemies take more damage from later hits.",
-			Rune.Shape.PROJECTILE, &"lightning", [&"projectile", &"lightning"], 22.0, 0.45, 16.0, Color("7fb8ff"),
+			Rune.Shape.PROJECTILE, &"lightning", [&"projectile", &"chain", &"lightning"], 22.0, 0.45, 16.0, Color("7fb8ff"),
 			[0.35, 0.12, 0.35, 0.88, 0.35, 0.3, 0.68, 0.5, 0.68, 0.5, 0.35, 0.7]),
 		_skill(&"jotunn", "Jötunn Slam", "Smash", "Smash the ground in front of you.",
 			Rune.Shape.SLAM, &"physical", [&"area", &"physical"], 34.0, 0.75, 95.0, Color("d9a066"),
@@ -21,10 +21,13 @@ static func all() -> Array[Rune]:
 		_skill(&"nifl", "Breath of Niflheim", "Frost burst", "Burst of frost around you. Chills and slows.",
 			Rune.Shape.NOVA, &"ice", [&"area", &"ice"], 20.0, 1.4, 165.0, Color("a8f0f0"),
 			[0.5, 0.1, 0.5, 0.9]),
+		_skill(&"storm", "Wrath of Thor", "Chain bolt", "Lightning strikes the enemy nearest your aim and jumps to 3 more. Each jump hits 20% softer. Shocks.",
+			Rune.Shape.BOLT, &"lightning", [&"chain", &"lightning"], 26.0, 0.9, 190.0, Color("ffe066"),
+			[0.6, 0.1, 0.3, 0.5, 0.3, 0.5, 0.65, 0.5, 0.65, 0.5, 0.35, 0.9]),
 		_support(&"splinter", "Splinter", "+2 thrown", "+2 projectiles, 30% less damage.", &"projectile", Color("9d7bea"),
 			[0.5, 0.9, 0.5, 0.1, 0.5, 0.5, 0.2, 0.15, 0.5, 0.5, 0.8, 0.15],
 			[StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0), StatMod.make(&"damage", StatMod.Kind.MORE, -0.3)]),
-		_support(&"leap", "Leaping Bolt", "+2 jumps", "Projectiles jump to 2 more enemies, 15% less damage.", &"projectile", Color("6fd08c"),
+		_support(&"leap", "Leaping Bolt", "+2 jumps", "The skill jumps to 2 more enemies, 15% less damage.", &"chain", Color("6fd08c"),
 			[0.65, 0.1, 0.3, 0.4, 0.3, 0.4, 0.7, 0.6, 0.7, 0.6, 0.35, 0.9],
 			[StatMod.make(&"chains", StatMod.Kind.FLAT, 2.0), StatMod.make(&"damage", StatMod.Kind.MORE, -0.15)]),
 		_support(&"reach", "Ymir's Reach", "+45% radius", "45% increased radius.", &"area", Color("e6c84f"),
