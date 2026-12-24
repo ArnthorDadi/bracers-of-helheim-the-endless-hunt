@@ -153,6 +153,8 @@ func _draw() -> void:
 	_health.draw(self, Rect2(24, size.y - 50, 280, 24))
 	if not level.is_home and not player.is_dead():
 		_draw_level()
+	if level.is_timed():
+		_draw_clock()
 	_draw_dodges()
 	_draw_last_stand()
 	_draw_skills()
@@ -193,6 +195,26 @@ func _draw_tip() -> void:
 	draw_rect(Rect2(left - 18, y - 24, 4, 36), Color(TIP_COLOR, alpha))
 	_text(title, Vector2(left, y), 19, Color(TIP_COLOR, alpha))
 	_text(_tips[0][1], Vector2(left + title_width, y), 19, Color(1, 1, 1, alpha))
+
+
+## What the clock shows, as minutes and seconds.
+func clock_words() -> String:
+	var seconds := ceili(level.time_left)
+	return "%d:%02d" % [seconds / 60, seconds % 60]
+
+
+func is_clock_red() -> bool:
+	return level.time_left <= Level.LAST_SECONDS
+
+
+## Top middle, or under the boss's bar while he is fought. Red and beating in the last seconds.
+func _draw_clock() -> void:
+	var y := 126.0 if _boss_awake() else 40.0
+	if not is_clock_red():
+		_centered(clock_words(), y, 24, Color(0.95, 0.9, 0.8))
+		return
+	var beat := 1.0 - fposmod(level.time_left, 1.0)
+	_centered(clock_words(), y + 4.0, roundi(30.0 + 8.0 * (1.0 - beat)), Color(1.0, 0.25 + 0.3 * beat, 0.2 + 0.25 * beat))
 
 
 func _boss_awake() -> bool:

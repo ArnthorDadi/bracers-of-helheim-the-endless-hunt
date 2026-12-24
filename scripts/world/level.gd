@@ -36,6 +36,11 @@ const LEAPER: PackedScene = preload("res://scenes/leaper.tscn")
 const HEL := preload("res://scenes/hel.tscn")
 const BOSSES: Array[PackedScene] = [preload("res://scenes/jarl.tscn"), preload("res://scenes/seer.tscn"), preload("res://scenes/garm.tscn")]
 const WAKE_RANGE := 520.0
+## Seconds he has on a map to bring its boss down. When they are gone, he falls.
+const STAGE_TIME := 300.0
+## From here on the clock is red and each second is heard.
+const LAST_SECONDS := 30.0
+const HOUR := "the hour: your time ran out"
 const WAKE_CHECK := 0.2
 ## In cells. Further away, a pack loses his trail.
 const FIELD_LIMIT := 40
@@ -147,6 +152,9 @@ var player_field: PackedInt32Array = []
 var rng := RandomNumberGenerator.new()
 ## Sends the dead at him while the map's boss lives.
 var swarm: Swarm
+var time_left := STAGE_TIME
+## Off for a map without a clock.
+var timed := true
 
 var _floor: Array[FloorTiles] = []
 var _player_cell := Vector2i(-1, -1)
@@ -176,10 +184,28 @@ func _process(delta: float) -> void:
 		_empty_for = 0.0
 	if swarm != null:
 		swarm.tick(delta)
+	if is_timed():
+		_run_clock(delta)
 	_wake_left -= delta
 	if _wake_left <= 0.0:
 		_wake_left = WAKE_CHECK
 		_wake_nearby()
+
+
+## The clock runs on a hunt's map while its boss and the hunter both live.
+func is_timed() -> bool:
+	return timed and not is_home and boss != null and not player.is_dead()
+
+
+func _run_clock(delta: float) -> void:
+	var before := time_left
+	time_left = maxf(0.0, time_left - delta)
+	if before > 60.0 and time_left <= 60.0:
+		message.emit("One minute left", Color(1.0, 0.6, 0.45))
+	if time_left <= LAST_SECONDS and ceilf(before) != ceilf(time_left):
+		Sound.play(&"heartbeat")
+	if time_left <= 0.0:
+		player.fall_now(HOUR)
 
 
 ## In squares, so the renderer can skip those out of sight.
@@ -256,6 +282,7 @@ func _clear(p_depth: int, map_seed: int) -> void:
 	rng.seed = map_seed
 	map_seed_used = map_seed
 	swarm = Swarm.new(self, map_seed)
+	time_left = STAGE_TIME
 	map = DungeonMap.new(map_seed)
 	for child: Node in actors.get_children():
 		if child != player:

@@ -131,6 +131,7 @@ func _run() -> void:
 		await _check_exp_shards()
 		await _check_menace()
 		await _check_swarm_stage()
+		await _check_clock()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -5127,4 +5128,49 @@ func _check_swarm_stage() -> void:
 	_expect("when the boss falls the swarm ends and the way on opens where he fell", level.swarm.groups == groups_at_fall and not level.swarm.is_coming()
 		and level.portal != null and level.portal.ground.distance_to(fell_at) < 60.0 and level.portal.ground.distance_to(level.map.boss_at()) > 80.0)
 	Menace.swarm = 0.0
+	await _close()
+
+
+## A map has a clock. It is shown, it turns red and is heard at the end, and when it is out he falls.
+func _check_clock() -> void:
+	await _open()
+	_expect("no clock in the hall", not _main.level.is_timed())
+	_main.start_map(3, 11)
+	await process_frame
+	var level := _main.level
+	var player := _main.player
+	for enemy: Draugr in level.enemies.duplicate():
+		if enemy != level.boss:
+			level.enemies.erase(enemy)
+			enemy.queue_free()
+	level.awake.clear()
+	for frame: int in 60:
+		await process_frame
+	_expect("a map starts with five minutes and they run: %s" % _main.hud.clock_words(), level.is_timed() and Level.STAGE_TIME == 300.0 and _main.hud.clock_words() == "4:59" and not _main.hud.is_clock_red())
+	level.time_left = 60.4
+	var beats_before: int = int(Sound.play_counts.get(&"heartbeat", 0))
+	for frame: int in 60:
+		await process_frame
+	_expect("a minute from the end he is told", _main.hud._messages.any(func(message: Array) -> bool: return message[0] == "One minute left") and int(Sound.play_counts.get(&"heartbeat", 0)) == beats_before)
+	level.time_left = 10.4
+	for frame: int in 150:
+		await process_frame
+	_expect("in the last seconds the clock is red and each second is heard: %s, %d beats" % [_main.hud.clock_words(), int(Sound.play_counts.get(&"heartbeat", 0)) - beats_before],
+		_main.hud.is_clock_red() and _main.hud.clock_words() == "0:08" and int(Sound.play_counts.get(&"heartbeat", 0)) - beats_before in [2, 3])
+	# Nothing saves him: not the moment after a hit, not a dodge.
+	player._grace_left = 1000.0
+	level.time_left = 0.2
+	for frame: int in 30:
+		await process_frame
+	_expect("when it is out he falls at once, whatever guards him, and the fall names the hour", player.is_dead() and player.last_hit_by == Level.HOUR and not level.is_timed())
+	await _close()
+	await _open()
+	_main.start_map(3, 11)
+	await process_frame
+	level = _main.level
+	level.time_left = 5.0
+	level.boss.take_hit({&"physical": 1e9}, Vector2.ZERO, Vector2.RIGHT)
+	for frame: int in 420:
+		await process_frame
+	_expect("with the boss down the clock stops and he lives", not level.is_timed() and not _main.player.is_dead() and level.time_left > 4.0)
 	await _close()
