@@ -137,6 +137,7 @@ func _run() -> void:
 		await _check_crafting_stop()
 		await _check_rune_pick()
 		await _check_paper_look()
+		await _check_orb_counters()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -3220,10 +3221,16 @@ func _check_filter() -> void:
 			await process_frame
 		return one if is_instance_valid(one) and not one.is_queued_for_deletion() else null
 	var screen := _main.bracer_screen
+	# The filter shows only with gear or a rune loose in the bag: a bracer lies there while he sets it.
+	var loose := bag.slots.find(null)
+	bag.slots[loose] = BracerForge.roll(Gear.Rarity.MAGIC, 1, rng)
+	bag.changed.emit()
 	_main.toggle_bracer()
 	await _click(screen._filter)
 	_expect("the filter is a click away", Settings.pickup == Gear.Rarity.MAGIC and screen._filter.text.contains("magic") and screen._junk.visible)
 	_main.toggle_bracer()
+	bag.slots[loose] = null
+	bag.changed.emit()
 	var left: Drop = await drop.call(Loot.of_bracer(BracerForge.roll(Gear.Rarity.NORMAL, 1, rng)))
 	_expect("junk stays on the ground", left != null and _spare().is_empty())
 	_expect("better gear does not", await drop.call(Loot.of_bracer(BracerForge.roll(Gear.Rarity.MAGIC, 1, rng))) == null and _spare().size() == 1)
@@ -5485,4 +5492,35 @@ func _check_paper_look() -> void:
 			edged += int(thing.get_children().filter(func(child: Node) -> bool: return child is Node2D and (child as Node2D).material == Paper.flat()).size() == 4)
 	_expect("in the hall the stations, the hearth and the trophy posts have a paper edge: %d of %d" % [edged, stood], stood >= 6 and edged == stood)
 	Paper.on = was
+	await _close()
+
+
+## No bag to look into: orbs stand as counters, and a slot shows only when it holds something or he drags.
+func _check_orb_counters() -> void:
+	await _open()
+	_main.start_map(2, 11)
+	await process_frame
+	var bag := _main.player.inventory
+	var screen := _main.bracer_screen
+	for slot: int in bag.slots.size():
+		bag.slots[slot] = null
+	bag.add_orbs(Orb.Kind.EMBER, 2)
+	bag.add_orbs(Orb.Kind.AWL, 1)
+	bag.changed.emit()
+	_main.toggle_bracer()
+	for frame: int in 20:
+		await process_frame
+	var seen := screen._bag_tiles.filter(func(tile: ItemTile) -> bool: return tile.visible).size()
+	var plain: bool = screen._bag_label.text == "Orbs" and not screen._sort.visible and not screen._filter.visible and not screen._junk.visible
+	screen.notification(Control.NOTIFICATION_DRAG_BEGIN)
+	var dragging := screen._bag_tiles.all(func(tile: ItemTile) -> bool: return tile.visible)
+	screen.notification(Control.NOTIFICATION_DRAG_END)
+	var after := screen._bag_tiles.filter(func(tile: ItemTile) -> bool: return tile.visible).size()
+	bag.slots[bag.slots.find(null)] = RuneLibrary.find(&"reach")
+	bag.changed.emit()
+	await process_frame
+	_expect("orbs stand as counters with no bag around them, empty slots show only while he drags, and a loose rune brings the bag's name and buttons back: %d seen" % seen,
+		seen == 2 and plain and dragging and after == 2 and screen._bag_label.text == "Bag" and screen._sort.visible and screen._filter.visible
+		and screen._bag_tiles.filter(func(tile: ItemTile) -> bool: return tile.visible).size() == 3)
+	_main.toggle_bracer()
 	await _close()
