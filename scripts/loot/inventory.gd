@@ -41,6 +41,8 @@ var records := {"kills": 0, "streak": 0, "time": 0, "runs": 0, "wins": 0, "deepe
 var souls := 0
 ## What the souls have bought. They outlast every hunt too.
 var boons := Boons.new()
+## Gifts of the gods, held until the hunt ends.
+var blessings := Blessings.new()
 ## Earned by deeds, and spent at the rune stone. It outlasts every hunt.
 var renown := 0
 ## Ids of the runes he knows. Only these are found on a hunt. They outlast every hunt too.
@@ -168,9 +170,16 @@ func buy_boon(boon: int) -> bool:
 	return true
 
 
-## Hands the worn bracer his boons, so his skills have them.
+## Takes a gift of the gods for the rest of the hunt.
+func take_blessing(blessing: int) -> void:
+	blessings.taken.append(blessing)
+	bless()
+	changed.emit()
+
+
+## Hands the worn bracer his boons and blessings, so his skills have them.
 func bless() -> void:
-	bracer.boons = boons.mods()
+	bracer.boons = boons.mods() + blessings.mods()
 
 
 ## What he owns as a new hunt begins: nothing he wore or carried, everything he has learned.
@@ -195,6 +204,8 @@ func new_run() -> void:
 	slots = next.slots
 	stash = next.stash
 	gold = next.gold
+	blessings = next.blessings
+	bless()
 	fresh.clear()
 	gold_changed.emit()
 	changed.emit()
@@ -596,6 +607,7 @@ func stat(id: StringName, base: float) -> float:
 	for gear: Gear in worn():
 		mods.append_array(gear.mods)
 	mods.append_array(boons.mods())
+	mods.append_array(blessings.mods())
 	return StatMod.total(base, id, mods, [])
 
 
