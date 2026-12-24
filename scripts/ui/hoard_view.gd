@@ -39,6 +39,8 @@ var tier := 0
 var inventory: Inventory
 ## A common chest, not the map's hoard.
 var plain := false
+## Whose hoard it is, when it is a boss's. "" for a chest's own title.
+var words := ""
 ## Beside the reels: what the gear under the cursor would change, and what he wears there now.
 var _compare := RichTextLabel.new()
 var _compared: Loot
@@ -330,7 +332,7 @@ func _draw() -> void:
 	var known := _age - shown_after()
 	if known >= 0.0:
 		var pop := 1.0 + 0.35 * maxf(0.0, 1.0 - known / 0.18)
-		var words := "A chest" if plain else TITLES[tier]
+		var words := self.words if self.words != "" else "A chest" if plain else TITLES[tier]
 		var title_size := roundi(44 * pop)
 		var width := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x
 		draw_string(font, Vector2((size.x - width) / 2.0, size.y * 0.13 + title_size * 0.35), words, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, TITLE_COLORS[tier])
@@ -431,7 +433,9 @@ func _draw_reels(font: Font) -> void:
 				# The one he is about to take stands out and says what it does; the others step back.
 				var beat := 0.5 + 0.5 * sin(_age * 6.0)
 				draw_rect(window.grow(7.0 + 3.0 * beat), Color(1, 1, 1, 0.85), false, 3.0)
-				draw_string(font, Vector2(size.x / 2.0 - 400.0, window.end.y + 78.0), _prizes[reel].says(), HORIZONTAL_ALIGNMENT_CENTER, 800.0, 17, Color(0.92, 0.94, 0.98))
+				# Gear says it beside the reels, with what he wears: a line here too would run under that.
+				if _prizes[reel].gear() == null or inventory == null:
+					draw_string(font, Vector2(size.x / 2.0 - 400.0, window.end.y + 78.0), _prizes[reel].says(), HORIZONTAL_ALIGNMENT_CENTER, 800.0, 17, Color(0.92, 0.94, 0.98))
 			else:
 				draw_rect(window, Color(0.0, 0.0, 0.0, 0.45))
 

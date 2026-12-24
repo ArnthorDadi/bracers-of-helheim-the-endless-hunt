@@ -183,7 +183,7 @@ func _notification(what: int) -> void:
 
 ## The fight stands still while the hoard's reels spin and he takes one prize. Without the ceremony he is
 ## handed the best of them.
-func _open_hoard(prizes: Array[Loot], tier: int, at: Vector2, golden := true) -> void:
+func _open_hoard(prizes: Array[Loot], tier: int, at: Vector2, golden := true, title := "") -> void:
 	_hoard_at = at
 	if not ceremonies or sparring != null or player.is_dead():
 		level.take_prize(HoardView.best(prizes), at)
@@ -191,6 +191,7 @@ func _open_hoard(prizes: Array[Loot], tier: int, at: Vector2, golden := true) ->
 	get_tree().paused = true
 	hoard_view.inventory = player.inventory
 	hoard_view.plain = not golden
+	hoard_view.words = title
 	hoard_view.open(prizes, tier)
 
 

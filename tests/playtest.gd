@@ -133,6 +133,7 @@ func _run() -> void:
 		await _check_swarm_stage()
 		await _check_clock()
 		await _check_chest_pick()
+		await _check_boss_pick()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -1968,9 +1969,12 @@ func _check_boss_moments() -> void:
 	_expect("the words land, they don't just appear", card.is_shown() and card._age < TitleCard.LAND)
 	await wait.call(18)
 	_expect("a dead boss warns of no attack", not level.actors.get_children().any(func(node: Node) -> bool: return node is Telegraph or node is Lane))
-	_expect("the boss's loot waits for the burst", card.is_shown() and drops.call(false) == 9 and drops.call(true) == 0)
+	# His gold and blood and what the map promised. The rest is a choice of three (see _check_boss_pick).
+	var spilled: int = drops.call(false)
+	_expect("the boss's gold waits for the burst: %d drops" % spilled, card.is_shown() and spilled >= 1 and drops.call(true) == 0)
 	await wait.call(150)
-	_expect("then all of it comes out", drops.call(true) == 9 and drops.call(false) == 9 and Sound.play_counts.has(&"boss_fall"))
+	# Without the ceremony he is handed the best of the three, as one more drop.
+	_expect("then all of it comes out, and one prize with it", drops.call(true) == spilled + 1 and drops.call(false) == spilled + 1 and Sound.play_counts.has(&"boss_fall"))
 	level.build(1, 11)
 	player.place(level.map.constrain(level.boss.ground + Vector2(-400, 0), 14.0))
 	level.wake(level.boss)
@@ -5250,5 +5254,39 @@ func _check_chest_pick() -> void:
 	for frame: int in 120:
 		await process_frame
 	_expect("an orb or a rune is picked up as before", (0 if bag.find_orb(Orb.Kind.EMBER) == null else bag.find_orb(Orb.Kind.EMBER).count) == embers_before + 1)
+	_main.ceremonies = false
+	await _close()
+
+
+## A fallen boss scatters no gear: he leaves a choice of three under his own name, one of them rare gear or better.
+func _check_boss_pick() -> void:
+	await _open()
+	_main.start_map(2, 11)
+	await process_frame
+	var level := _main.level
+	var player := _main.player
+	var view := _main.hoard_view
+	_main.ceremonies = true
+	player._grace_left = 100000.0
+	var fallen := level.boss.short_name
+	player.place(level.map.start_at())
+	level.boss.take_hit({&"physical": 1e9}, Vector2.RIGHT)
+	await process_frame
+	var gear_drops := func() -> int: return level.actors.get_children().filter(func(node: Node) -> bool: return node is Drop and (node as Drop).loot.gear() != null).size()
+	_expect("his death has its moment first: the fight is not stopped at once", not view.visible and not paused and level.portal != null)
+	var frames := 0
+	while not view.visible and frames < 900:
+		await process_frame
+		frames += 1
+	_expect("then his hoard opens under his name, with three to take one of: %s after %d frames" % [view.words, frames],
+		view.visible and paused and view.words == "%s's hoard" % fallen and view._prizes.size() == 3 and gear_drops.call() == 0)
+	_expect("one of the three is rare gear or better", view._prizes.any(func(prize: Loot) -> bool: return prize.gear() != null and prize.gear().rarity >= Gear.Rarity.RARE))
+	view._age = view.shown_after()
+	view.leave()
+	await process_frame
+	_expect("left or taken, the hunt goes on and the way on is open", not view.visible and not paused and level.portal != null)
+	_main.start_map(3, 11)
+	await process_frame
+	_expect("a new map forgets a hoard that was still to come", _main.level._boss_pick_in <= 0.0)
 	_main.ceremonies = false
 	await _close()
