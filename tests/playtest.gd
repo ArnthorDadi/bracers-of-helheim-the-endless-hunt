@@ -2155,6 +2155,7 @@ func _check_offers() -> void:
 	_main.go_home(2)
 	await process_frame
 	_expect("nothing of a map is left standing in the hall", level.props.is_empty() and level.actors.get_children().all(func(node: Node) -> bool: return not node is Prop))
+	_expect("no shield hangs where a torch does", level.torches.all(func(torch: Torch) -> bool: return not torch.get_parent() is Wall or (torch.get_parent() as Wall).bare))
 	_expect("the hall is the hall, whatever map he came from", level.biome == Biome.hall() and _main._darkness.color.is_equal_approx(Settings.darkness()))
 	await _close()
 
