@@ -969,6 +969,10 @@ func _test_stash() -> void:
 	_check("the end screens remember stages won by a thread, beside who was met or alone, and the track draws no mark for it",
 		[FallView.met_text({2: 8} as Dictionary[int, int]), FallView.met_text({2: 9, 3: 8, 5: 2} as Dictionary[int, int]), FallView.met_text({1: 8, 2: 8, 3: 8} as Dictionary[int, int]), MapTableView.met_colors(MapOffer.WON_THREAD).size()],
 		["Won by a thread once", "Met on the way: Brokk once, Hel's shrine once   ·   Won by a thread twice", "Won by a thread 3 times", 0])
+	var well_prices := Boons.new()
+	var all_ranks := func(priced: int) -> int: return range(1, int(Boons.ALL[priced][5]) + 1).reduce(func(sum: int, rank: int) -> int: return sum + int(Boons.ALL[priced][6]) * rank, 0)
+	_check("Mending costs what Iron hide and Wrath cost, and Vigor, the weakest of the four, less",
+		[well_prices.cost(1), well_prices.cost(2), well_prices.cost(3), well_prices.cost(0), all_ranks.call(1), all_ranks.call(0)], [3, 3, 3, 2, 45, 30])
 	var quiet_road := MapOffer.new()
 	var hard_road := MapOffer.new()
 	hard_road.dangers = [MapOffer.Danger.TOUGH] as Array[MapOffer.Danger]
