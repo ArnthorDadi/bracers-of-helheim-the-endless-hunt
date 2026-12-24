@@ -99,9 +99,9 @@ void fragment() {
 	vec2 p = vec2((UV.x - 0.5) * size.x / size.y, UV.y);
 	// Where the pillars at the sides stand. On a screen less wide than it was drawn for they come in with its
 	// edges, and the eyes in the dark come in with them, a little smaller.
-	float half_width = size.x / size.y * 0.5;
-	float pillar_at = min(0.86, half_width - 0.029);
-	float narrowed = clamp(half_width / 0.889, 0.7, 1.0);
+	float screen_half = size.x / size.y * 0.5;
+	float pillar_at = min(0.86, screen_half - 0.0289);
+	float narrowed = clamp(screen_half / (16.0 / 9.0 * 0.5), 0.7, 1.0);
 	float gap = W * mix(0.02, 0.6, open);
 	float glow = 0.25 + 0.75 * open;
 	vec2 w = p + drift * 0.012;
@@ -365,14 +365,17 @@ void fragment() {
 		float dealt = flank < 0.0 ? LEFT_SIZES[int(one)] : RIGHT_SIZES[int(one)];
 		float big = mix(0.007, 0.021, dealt) * narrowed * (0.93 + 0.07 * sin(TIME * 0.7 + n * 1.9));
 		float ey = 0.724 + row * 0.05 + (hash(vec2(n, 1.0)) - 0.5) * 0.01;
-		// Never on the stones: the whole pair stays clear of the causeway's edge at its own lowest point.
-		float edge = W + 0.06 + (ey + 0.02 - FLOOR) / (1.0 - FLOOR) * 0.62;
+		// A row is laid out as one, from where its lowest pair could be, so all its pairs agree on their places.
+		// Never on the stones: every pair stays clear of the causeway's edge at the row's lowest point.
+		float edge = W + 0.06 + (0.724 + row * 0.05 + 0.025 - FLOOR) / (1.0 - FLOOR) * 0.62;
 		float nearest = edge + 0.03 + 0.05;
-		// Short of where the pillar comes to when the pointer pushes it inwards, but never back onto the stones.
-		float furthest = max(pillar_at - 0.115, nearest);
-		// Only as many pairs in a row as there is room for with a gap between them, and none behind a pillar.
-		float fit = clamp(floor((furthest - nearest) / (0.105 * narrowed)) + 1.0, 1.0, slots);
-		float room = step(slot, fit - 0.5) * step(nearest, pillar_at - 0.06 * narrowed);
+		// The widest pair, its own stray step, and how far the pointer pushes the pillar inwards.
+		float clear = 0.0515 * narrowed + 0.04;
+		// Only as many pairs in a row as there is room for with a gap between them. A row with no room for
+		// even one between the stones and the pillar stays shut.
+		float furthest = max(pillar_at - clear, nearest);
+		float fit = clamp(floor((furthest - nearest) / (0.112 * narrowed)) + 1.0, 1.0, slots);
+		float room = step(slot, fit - 0.5) * step(nearest, pillar_at - clear);
 		float along = fit > 1.5 ? slot / (fit - 1.0) : 0.5;
 		vec2 middle = vec2(flank * (mix(nearest, furthest, along) + (hash(vec2(n, 2.0)) - 0.5) * 0.02), ey);
 		float open_now = room * step(n / 12.0, watchers - 0.01) * step(fract(TIME * (0.11 + hash(vec2(n, 3.0)) * 0.08) + hash(vec2(n, 4.0))), 0.95);
