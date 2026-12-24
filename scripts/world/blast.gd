@@ -1,15 +1,14 @@
 class_name Blast
 extends Node2D
-## Goes off after a warning. It hurts the player and every enemy inside.
+## Goes off after a warning. It hurts the player, and never another enemy: the dead do not harm their own.
 
 const COLOR := Color(0.75, 1.0, 0.3)
 
 var _level: Level
 var _ground: Vector2
 var _radius: float
-## To the player and to enemies.
+## To the player.
 var _damage: float
-var _enemy_damage: float
 var _name: String
 var _fuse: float
 var _warning: Telegraph
@@ -24,19 +23,18 @@ var _gore: Array[Color] = Bloated.GORE
 
 
 static func create(source: Bloated, fuse: float) -> Blast:
-	var blast := create_at(source.level, source.ground, Bloated.BLAST_RADIUS, source.damage, source.blast_damage, source.spoken_name(), fuse)
+	var blast := create_at(source.level, source.ground, Bloated.BLAST_RADIUS, source.damage, source.spoken_name(), fuse)
 	blast._source = source
 	return blast
 
 
 ## A blast that belongs to no living enemy.
-static func create_at(level: Level, ground: Vector2, radius: float, damage: float, enemy_damage: float, name: String, fuse: float, color := COLOR, gore: Array[Color] = Bloated.GORE) -> Blast:
+static func create_at(level: Level, ground: Vector2, radius: float, damage: float, name: String, fuse: float, color := COLOR, gore: Array[Color] = Bloated.GORE) -> Blast:
 	var blast := Blast.new()
 	blast._level = level
 	blast._ground = ground
 	blast._radius = radius
 	blast._damage = damage
-	blast._enemy_damage = enemy_damage
 	blast._name = name
 	blast._fuse = fuse
 	blast._color = color
@@ -89,6 +87,3 @@ func _go_off() -> void:
 		player.take_damage(_damage, true, _name)
 	if is_instance_valid(_source) and _source.health > 0.0:
 		_source.burst()
-	for enemy: Draugr in _level.enemies_within(_ground, _radius):
-		var away := _ground.direction_to(enemy.ground)
-		enemy.take_hit({&"physical": _enemy_damage}, away * 260.0)

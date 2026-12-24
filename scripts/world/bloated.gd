@@ -12,11 +12,8 @@ const SWELL_TIME := 1.0
 const TOUGHER := 2.0
 const SLOWER := 0.62
 const HARDER := 3.0
-## To other enemies, in healths of an ordinary draugr.
-const BLAST_SHARE := 1.1
 const GORE: Array[Color] = [Color(0.75, 1.0, 0.3), Color(0.45, 0.6, 0.2), Color(0.86, 0.84, 0.74)]
 
-var blast_damage := 0.0
 var _blast: Blast
 
 
@@ -25,7 +22,6 @@ func setup(p_level: Level, at: Vector2) -> void:
 	tip_title = "Bloated draugr"
 	kind_name = "Bloated %s" % kind_name
 	tip = "They burst when they die. Stand back, or kill them chilled."
-	blast_damage = max_health * BLAST_SHARE
 	max_health *= TOUGHER
 	health = max_health
 	damage *= HARDER

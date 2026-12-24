@@ -25,8 +25,6 @@ const WINDUP := 0.35
 const VOLATILE_RADIUS := 125.0
 const VOLATILE_FUSE := 0.9
 const VOLATILE_COLOR := Color(1.0, 0.55, 0.15)
-## To other enemies, in healths of his own kind.
-const VOLATILE_SHARE := 1.1
 ## How many rise from a Twin-souled elite.
 const TWINS := 2
 const RECOVER := 0.7
@@ -86,8 +84,6 @@ var elite_name := ""
 var elite_color := Color.WHITE
 ## &"bursts", &"splits" or nothing.
 var elite_trait := &""
-## Health of his kind before he was made an elite.
-var _plain_health := 0.0
 var ailments := Ailments.new()
 ## Seconds a Chanter's ward still holds. While it does, blows do less.
 var ward_left := 0.0
@@ -152,7 +148,6 @@ func make_elite(index: int) -> void:
 	elite_name = "%s %s" % [elite[0], kind_name]
 	elite_color = elite[1]
 	elite_trait = elite[6]
-	_plain_health = max_health
 	if elite_trait == &"bursts":
 		tip_title = "Volatile elites"
 		tip = "They burst a moment after they die. Step back, or kill them chilled."
@@ -416,7 +411,7 @@ func _lose_health(amount: float, fling := Vector2.ZERO) -> void:
 func _die_as_elite() -> void:
 	# Frozen through, a Volatile elite shatters like a bloated draugr and nothing bursts.
 	if elite_trait == &"bursts" and not ailments.is_chilled():
-		level.add_effect(Blast.create_at(level, ground, VOLATILE_RADIUS, damage, _plain_health * VOLATILE_SHARE, spoken_name(), VOLATILE_FUSE, VOLATILE_COLOR, BONE))
+		level.add_effect(Blast.create_at(level, ground, VOLATILE_RADIUS, damage, spoken_name(), VOLATILE_FUSE, VOLATILE_COLOR, BONE))
 		level.sound(&"bloat_swell", ground)
 	elif elite_trait == &"splits":
 		for i: int in TWINS:
