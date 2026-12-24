@@ -499,7 +499,7 @@ func _kind(index: int) -> PackedScene:
 
 
 func leapers_in_pack() -> int:
-	return 0 if depth < LEAPERS_FROM else 1 if depth < TWO_LEAPERS_FROM else 2
+	return 0 if depth < LEAPERS_FROM else 1 if depth < TWO_LEAPERS_FROM and not Menace.more_kinds else 2
 
 
 func leapers_leaping() -> int:
@@ -520,7 +520,7 @@ func has_hexers(pack: int) -> bool:
 
 
 func has_warlock(pack: int) -> bool:
-	return depth >= WARLOCKS_FROM and pack % 3 == 2
+	return depth >= WARLOCKS_FROM and (pack % 2 == 1 if Menace.more_kinds else pack % 3 == 2)
 
 
 func has_shields(pack: int) -> bool:
@@ -625,7 +625,7 @@ func _populate() -> void:
 	for spot: Vector2i in packs:
 		var pack_at := DungeonMap.to_ground(Vector2(spot))
 		var pack: Array[Draugr] = []
-		var size := (PACK_SIZE + rng.randi_range(0, 4) + _growth()) * offer.times(MapOffer.Danger.SWARM, MapOffer.LARGER)
+		var size := (PACK_SIZE + rng.randi_range(0, 4) + _growth()) * offer.times(MapOffer.Danger.SWARM, MapOffer.LARGER) * Menace.pack
 		var wolves := has_wolves(packs.find(spot))
 		for i: int in roundi(size * (WOLF_PACK_SHARE if wolves else FIRST_PACK_SHARE if first.has(spot) else 1.0)):
 			pack.append(spawn(WOLF if wolves else _kind(i), pack_at + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(10.0, PACK_SPREAD)))

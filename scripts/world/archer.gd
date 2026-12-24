@@ -20,6 +20,8 @@ const MOST_AIMING := 5
 const LEAD := 0.75
 ## From this map on a second arrow follows the first after a short draw.
 const VOLLEY_FROM := 6
+## With Menace.more_kinds.
+const EARLY_VOLLEY_FROM := 3
 const SECOND_DRAW := 0.4
 const HARDER := 1.6
 const FRAILER := 0.7
@@ -87,7 +89,7 @@ func _think(delta: float) -> void:
 				level.add_effect(Arrow.create(level, ground + _aim * radius, _aim, damage, spoken_name()))
 		State.RECOVER:
 			_timer -= delta
-			if _timer <= 0.0 and level.depth >= VOLLEY_FROM and not _second and not target.is_dead():
+			if _timer <= 0.0 and level.depth >= (EARLY_VOLLEY_FROM if Menace.more_kinds else VOLLEY_FROM) and not _second and not target.is_dead():
 				_second = true
 				_state = State.WINDUP
 				_timer = SECOND_DRAW
