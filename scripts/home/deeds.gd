@@ -17,7 +17,7 @@ class Deed extends RefCounted:
 	var have := 0
 	## For PLACE: the Biome.Kind to clear a map in.
 	var biome := 0
-	var gold := 0
+	var renown := 0
 
 	func is_done() -> bool:
 		return have >= need
@@ -48,12 +48,12 @@ func refill(depth: int, rng: RandomNumberGenerator) -> void:
 		match deed.kind:
 			Kind.SLAY:
 				deed.need = 30 + 10 * mini(depth, 7)
-				deed.gold = 30 + 12 * depth
+				deed.renown = 2 + depth / 4
 			Kind.PLACE:
 				deed.biome = rng.randi() % Biome.Kind.size()
-				deed.gold = 20 + 10 * depth
+				deed.renown = 2 + depth / 4
 			Kind.PERIL:
-				deed.gold = 30 + 14 * depth
+				deed.renown = 3 + depth / 4
 		active.append(deed)
 	active.sort_custom(func(a: Deed, b: Deed) -> bool: return a.kind < b.kind)
 
@@ -85,7 +85,7 @@ func _add(counts: Callable) -> void:
 
 
 func pack() -> Array:
-	return active.map(func(deed: Deed) -> Array: return [deed.kind, deed.need, deed.have, deed.biome, deed.gold])
+	return active.map(func(deed: Deed) -> Array: return [deed.kind, deed.need, deed.have, deed.biome, deed.renown])
 
 
 ## `data` has passed SaveFile's checks.
@@ -97,5 +97,5 @@ func unpack(data: Array) -> void:
 		deed.need = int(packed[1])
 		deed.have = int(packed[2])
 		deed.biome = int(packed[3])
-		deed.gold = int(packed[4])
+		deed.renown = int(packed[4])
 		active.append(deed)

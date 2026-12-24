@@ -1611,8 +1611,8 @@ func _check_home() -> void:
 	var slay := deeds.active[0]
 	for i: int in slay.need:
 		deeds.killed()
-	_expect("a deed pays its gold the moment it is done", slay.is_done() and _main.player.inventory.gold == purse + slay.gold)
-	_main.player.inventory.gold = purse
+	_expect("a deed pays its renown the moment it is done, and no gold", slay.is_done() and _main.player.inventory.gold == purse and _main.player.inventory.renown == slay.renown and slay.renown > 0)
+	_main.player.inventory.renown = 0
 	slay.have = 0
 	await _press(&"bracer")
 	_expect("the bracer stays shut meanwhile", not _main.bracer_screen.visible)
@@ -1735,25 +1735,15 @@ func _check_home() -> void:
 	await _go_to(Station.Kind.RUNES)
 	await _press(&"use")
 	var stone: RuneStoneView = _main._views[Station.Kind.RUNES]
-	var tile := func(id: StringName) -> RuneTile:
-		return stone._tiles.filter(func(one: RuneTile) -> bool: return (one.item as Rune).id == id)[0]
-	await _click(tile.call(&"splinter"))
-	await _click(tile.call(&"mjolnir"))
-	_expect("a worn rune is not food", stone._target.id == &"splinter" and stone._food.is_empty() and stone._feed.disabled)
-	await _click(tile.call(&"leap"))
-	await _click(tile.call(&"nifl"))
+	_expect("the stone lists the runes he does not know, ", stone.visible and paused and bag.known.size() == RuneLibrary.STARTING.size()
+		and stone._menu.get_children().filter(func(row: Node) -> bool: return row is Button).size() == RuneLibrary.all().size() - RuneLibrary.STARTING.size() + 1)
+	bag.renown = Inventory.SKILL_PRICE
+	stone._refresh()
+	await process_frame
 	await _screenshot("home_runes")
-	await _click(tile.call(&"nifl"))
-	_expect("a second click spares a rune", stone._food.size() == 1)
-	await _click(stone._feed)
-	_expect("the stone feeds one rune to another", bag.find_rune(&"splinter").level == 3 and bag.find_rune(&"leap") == null and bag.find_rune(&"nifl") != null)
-	for i: int in 4:
-		if stone._target != null:
-			await _click(tile.call(stone._target.id))
-	(tile.call(&"splinter") as RuneTile).grab_focus()
-	await _press(&"ui_accept")
-	await _press(&"ui_right")
-	_expect("keys choose runes too", stone._target.id == &"splinter" and root.gui_get_focus_owner() is RuneTile and (root.gui_get_focus_owner() as RuneTile).item != stone._target)
+	await _choose(RuneStoneView.text_of(RuneLibrary.find(&"nifl")))
+	_expect("renown carves a rune, and then it can be found", bag.known.has(&"nifl") and bag.renown == 0 and RuneLibrary.pool().any(func(rune: Rune) -> bool: return rune.id == &"nifl")
+		and not RuneLibrary.pool().any(func(rune: Rune) -> bool: return rune.id == &"oath"))
 	await _press(&"ui_cancel")
 	_expect("Esc leaves the stone", _main._open_view() == null and not paused)
 	await _close()

@@ -3,6 +3,13 @@ extends RefCounted
 ## Every rune in the prototype. Tune numbers here.
 
 
+## What he knows from the start: two skills and a handful of supports. The rest is carved at the rune stone.
+const STARTING: Array[StringName] = [&"mjolnir", &"jotunn", &"splinter", &"reach", &"haste", &"ember", &"weight"]
+
+## Ids of the runes the player knows. The game points this at his own list; empty means no one has, and nothing is held back.
+static var known: Array[StringName] = []
+
+
 static func all() -> Array[Rune]:
 	return [
 		_skill(&"mjolnir", "Mjölnir's Call", "Throw", "Throw a hammer that shocks. Shocked enemies take more damage from later hits.",
@@ -48,6 +55,13 @@ static func all() -> Array[Rune]:
 			[0.3, 0.1, 0.3, 0.9, 0.3, 0.1, 0.7, 0.3, 0.7, 0.3, 0.3, 0.5, 0.3, 0.5, 0.7, 0.9],
 			[StatMod.make(&"life_on_hit", StatMod.Kind.FLAT, 1.0), StatMod.make(&"damage", StatMod.Kind.MORE, -0.1)]),
 	]
+
+
+## The runes a hunt can turn up: the ones he knows. Everything, while nobody has said what he knows.
+static func pool() -> Array[Rune]:
+	if known.is_empty():
+		return all()
+	return all().filter(func(rune: Rune) -> bool: return known.has(rune.id))
 
 
 static func find(id: StringName) -> Rune:
