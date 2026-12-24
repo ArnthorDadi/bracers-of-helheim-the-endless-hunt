@@ -4447,6 +4447,22 @@ func _check_levels() -> void:
 	var level := _main.level
 	var player := _main.player
 	var growth := player.inventory.growth
+	var fall_dice := RandomNumberGenerator.new()
+	fall_dice.seed = 3
+	var fall_rings := func(at: Vector2) -> int: return level.actors.get_children().filter(func(node: Node) -> bool: return node is Burst and (node as Burst).position.distance_to(Iso.to_screen(at)) < 2.0).size()
+	var fall_spots: Array[Vector2] = [player.ground + Vector2(400, 0), player.ground + Vector2(0, 400)]
+	var fall_drops: Array[Drop] = []
+	for fall_rarity: Bracer.Rarity in [Bracer.Rarity.MYTHIC, Bracer.Rarity.RARE]:
+		fall_drops.append(Drop.create(level, Loot.of_bracer(BracerForge.roll(fall_rarity, 3, fall_dice)), player.ground, fall_spots[fall_drops.size()]))
+		level.add_effect(fall_drops.back())
+	for frame: int in 30:
+		await process_frame
+	_expect("a mythic lands in two rings of light and a rare one in none: %d and %d" % [fall_rings.call(fall_spots[0]), fall_rings.call(fall_spots[1])],
+		fall_rings.call(fall_spots[0]) == 2 and fall_rings.call(fall_spots[1]) == 0 and fall_drops[0].is_mythic() and not fall_drops[1].is_mythic())
+	for fall_drop: Drop in fall_drops:
+		fall_drop.queue_free()
+	for frame: int in 30:
+		await process_frame
 	level.levels = true
 	_main.ceremonies = true
 	for foe: Draugr in level.enemies.duplicate():
