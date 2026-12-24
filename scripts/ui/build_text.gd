@@ -102,9 +102,13 @@ static func changes(before: SkillSpec, after: SkillSpec) -> PackedStringArray:
 			["Passes through", before.pierces, after.pierces],
 			["Second hit", roundi(before.hit_damage() * before.aftershock), roundi(after.hit_damage() * after.aftershock)],
 			["Health for each enemy hit", roundi(before.life_on_hit), roundi(after.life_on_hit)],
+			["Added chance of a critical hit, %", roundi(before.crit_chance * 100.0), roundi(after.crit_chance * 100.0)],
+			["Fire on the ground", roundi(before.hit_damage() * before.burning), roundi(after.hit_damage() * after.burning)],
 			["Radius", roundi(before.radius) if _hits_area(before) else 0, roundi(after.radius) if _hits_area(after) else 0]]:
 		if one[1] != one[2]:
 			lines.append(change(one[0], one[1], one[2]))
+	if after.pulls and not before.pulls:
+		lines.append(colored("Pulls enemies to the middle", BETTER))
 	if after.returns and not before.returns:
 		lines.append(colored("Comes back and hits again", BETTER))
 	if not is_equal_approx(before.cooldown, after.cooldown):
@@ -184,6 +188,12 @@ static func skill(p_rune: Rune, socket: int, p_bracer: Bracer) -> PackedStringAr
 		lines.append("Radius %d" % roundi(spec.radius))
 	if spec.aftershock > 0.0:
 		lines.append("Hits again for %d" % roundi(spec.hit_damage() * spec.aftershock))
+	if spec.crit_chance > 0.0:
+		lines.append("+%d%% chance of a critical hit" % roundi(spec.crit_chance * 100.0))
+	if spec.pulls:
+		lines.append("Pulls enemies to the middle")
+	if spec.burning > 0.0:
+		lines.append("Leaves fire that burns for %d" % roundi(spec.hit_damage() * spec.burning))
 	if spec.life_on_hit > 0.0:
 		lines.append("Heals %d for each enemy hit, up to %d each use" % [roundi(spec.life_on_hit), roundi(SkillUse.MAX_HEALING)])
 	for support: Rune in spec.supports:

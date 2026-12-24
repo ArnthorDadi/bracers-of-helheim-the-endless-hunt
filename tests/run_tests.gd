@@ -101,6 +101,12 @@ func _test_supports() -> void:
 	var flight := _bracer(ALL, [&"mjolnir", &"recall", &"fang", &"oath"]).resolve()[0]
 	_check("recall, fang and oath work together", [flight.returns, flight.pierces, flight.life_on_hit], [true, 2, 1.0])
 	_check("each takes some damage", flight.hit_damage(), 22.0 * 0.7 * 0.9 * 0.9)
+	var sink := _bracer(ALL, [&"jotunn", &"eye", &"maw", &"pyre"]).resolve()[0]
+	_check("eye, maw and pyre change a slam", [sink.crit_chance, sink.pulls, sink.burning, sink.ignored.size()], [0.2, true, 0.6, 0])
+	_check("and each takes some damage", sink.hit_damage(), 34.0 * 0.9 * 0.85 * 0.85)
+	var sharp := _bracer(ALL, [&"mjolnir", &"eye", &"maw", &"pyre"]).resolve()[0]
+	_check("a thrown hammer takes the eye, not the maw or the pyre", [sharp.crit_chance, sharp.pulls, sharp.burning, sharp.ignored.size()], [0.2, false, 0.0, 2])
+	_check("the new supports are carved, not known from the start", [&"eye", &"maw", &"pyre"].map(func(id: StringName) -> Array: return [RuneLibrary.find(id) != null, RuneLibrary.STARTING.has(id)]), [[true, false], [true, false], [true, false]])
 	var quake := _bracer(ALL, [&"jotunn", &"echo", &"weight", &"rime"]).resolve()[0]
 	_check("echo hits again", quake.aftershock, 0.5)
 	_check("weight hits harder", float(quake.parts[&"physical"]), 34.0 * 0.9 * 1.9)
