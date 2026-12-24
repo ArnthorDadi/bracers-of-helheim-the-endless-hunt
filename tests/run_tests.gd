@@ -761,6 +761,14 @@ func _test_stash() -> void:
 	_check("a fall below the last map is no new hunt and no loss", [hunter.records["runs"], hunter.records["wins"], hunter.records["deepest"]], [2, 1, Run.LENGTH])
 	hunter.end_run(Run.DEPTHS, true)
 	_check("a win there is remembered as how deep he got", [hunter.records["runs"], hunter.records["wins"], hunter.records["deepest"]], [2, 1, Run.DEPTHS])
+	var end_words := FallView.new()
+	hunter.souls = 4
+	hunter.renown = 9
+	end_words.show_win(hunter, false, true)
+	_check("a first win says what stirs below, and what he keeps", [end_words._title, end_words._story, end_words._rows.map(func(row: Array) -> Array: return [row[0], row[1]]), end_words._closing],
+		["The hunt is won", FallView.STIRS, [["Hunts won", 1], ["Hunts begun", 2], ["Souls kept", 4], ["Renown kept", 9]], FallView.WIN_WORDS])
+	end_words.show_win(hunter, true, false)
+	_check("Hel's fall has an ending of its own", [end_words._title, end_words._story.size(), end_words._color], ["Hel has fallen", 3, FallView.HEL])
 	_check("the place below has a name, and is past the last stage", [Run.title(Run.DEPTHS), Run.title(Run.LENGTH), Run.is_depths(Run.LENGTH), Run.is_depths(Run.DEPTHS), Run.is_last(Run.DEPTHS)], ["Helheim", "Stage 10 of 10", false, true, true])
 	_check("the hunt has an end", [Run.is_last(Run.LENGTH - 1), Run.is_last(Run.LENGTH), Run.title(3)], [false, true, "Stage 3 of %d" % Run.LENGTH])
 	# As the game wrote it before it kept records.

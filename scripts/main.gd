@@ -4,6 +4,8 @@ extends Node
 
 const GOLD_SAVE_TIME := 3.0
 const HEL_COLOR := Color(0.6, 0.88, 1.0)
+## Seconds before a key closes the ending.
+const ENDING_WAIT := 1.0
 ## Gold for leaving nothing alive on a map.
 const SWEEP_GOLD := 20
 const SWEEP_GOLD_PER_DEPTH := 8
@@ -109,6 +111,12 @@ func _notification(what: int) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if hud.is_ending():
+		# Not at once, so the key that was held when the hunt ended does not skip it.
+		if event.is_pressed() and not event.is_echo() and hud.ending_age() > ENDING_WAIT:
+			hud.close_ending()
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed(&"ui_cancel"):
 		_step_back()
 		get_viewport().set_input_as_handled()
@@ -332,8 +340,7 @@ func _travel() -> void:
 				Sound.play(&"streak", 0.0, 0.5)
 				var below := Run.is_depths(level.depth)
 				_begin_anew("Hel has fallen" if below else "The hunt is won", HEL_COLOR if below else Color(1.0, 0.85, 0.45))
-				var tally := "Hunts won: %d of %d" % [player.inventory.records["wins"], player.inventory.records["runs"]]
-				hud.show_message(tally if below or won_before else "%s. Something stirs below the last map. Win again to find the way down." % tally, Color(1.0, 0.85, 0.45))
+				hud.show_ending(below, not below and not won_before)
 				return
 			_choose_next(_next_depth())
 			return
