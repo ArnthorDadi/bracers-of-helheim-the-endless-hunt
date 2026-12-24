@@ -6,6 +6,8 @@ const GOLD_SAVE_TIME := 3.0
 const HEL_COLOR := Color(0.6, 0.88, 1.0)
 ## Seconds before a key closes the ending.
 const ENDING_WAIT := 1.0
+## How far the light of a level taken reaches from him.
+const RISE_LIGHT := 150.0
 ## Gold for leaving nothing alive on a map.
 const SWEEP_GOLD := 20
 const SWEEP_GOLD_PER_DEPTH := 8
@@ -191,6 +193,10 @@ func _rise(rise: int) -> void:
 	# More room for health comes filled.
 	player.health += maxf(0.0, player.max_health() - health_before)
 	hud.show_message("%s: %s" % [Growth.RISES[rise][0], Growth.RISES[rise][1]], Growth.RISES[rise][5])
+	# The fight comes back with light bursting from him: gold for the level, and wider in the colour of what he chose.
+	level.add_effect(Burst.create(player.ground, RISE_LIGHT * 0.6, StationView.GOLD))
+	level.add_effect(Burst.create(player.ground, RISE_LIGHT, Growth.RISES[rise][5]))
+	hud.flash_level()
 
 
 func _input(event: InputEvent) -> void:

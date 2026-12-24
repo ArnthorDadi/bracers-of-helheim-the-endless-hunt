@@ -4476,6 +4476,13 @@ func _check_levels() -> void:
 	await press.call(&"ui_accept")
 	_expect("choosing one closes it, the fight goes on, and the rise is his: %s" % Growth.RISES[chosen][0], not view.visible and not paused and growth.taken == [chosen] and growth.waiting == 0
 		and (player.inventory.stat(&"damage", 100.0) > damage_before or player.max_health() > health_before or player.inventory.stat(Growth.RISES[chosen][2], 1.0) != 1.0))
+	_expect("light bursts from him and the bar lights up", _main.hud.is_level_lit()
+		and _main.level.actors.get_children().filter(func(node: Node) -> bool: return node is Burst and (node as Burst).position.distance_to(Iso.to_screen(player.ground)) < 40.0).size() == 2)
+	# The kill that filled the bar froze time, and under a fixed frame rate that freeze runs long.
+	level.hit_stop.cancel()
+	for frame: int in 60:
+		await process_frame
+	_expect("and both are gone in a second", not _main.hud.is_level_lit() and not _main.level.actors.get_children().any(func(node: Node) -> bool: return node is Burst))
 	var boss_worth := Growth.need(2) + Growth.need(3)
 	growth.earn(boss_worth - 1)
 	_expect("two levels at once wait for two choices", growth.waiting == 1 and growth.level() == 3)
