@@ -16,12 +16,18 @@ var _rows: Array[Array] = []
 ## Negative while there is nothing to show.
 var _age := -1.0
 var _rows_heard := 0
+## Under the rows: what is still on the map. Gold once there is nothing.
+var _left := ""
+var _swept := false
+var _swept_at := 0.0
 
 
 ## `beaten` is what Inventory.beat returned.
 func show(level: Level, seconds: float, gold: int, beaten: Array[String] = []) -> void:
 	_age = 0.0
 	_rows_heard = 0
+	_swept = false
+	_left = ""
 	_title = "Depth %d cleared" % level.depth
 	_rows = [["Kills", level.kills, Color.WHITE, false, beaten.has("kills")]]
 	if level.best_streak >= StreakView.LEAST:
@@ -46,7 +52,27 @@ func bests() -> Array:
 	return _rows.filter(func(row: Array) -> bool: return row[4]).map(func(row: Array) -> String: return row[0])
 
 
+## The last row tells what he walked past, or that there was nothing.
+func leave(enemies: int, ambushes: int) -> void:
+	if not is_shown() or _swept:
+		return
+	_left = "%d left behind" % enemies if ambushes == 0 else "%d left, %d ambush%s" % [enemies, ambushes, "" if ambushes == 1 else "es"]
+
+
+func sweep() -> void:
+	_swept = true
+	_swept_at = _age
+	_left = "Map swept"
+	Sound.play(&"streak", -2.0, 2.0)
+
+
+func is_swept() -> bool:
+	return _swept
+
+
 func clear() -> void:
+	_swept = false
+	_left = ""
 	_age = -1.0
 
 
@@ -71,7 +97,7 @@ func draw(canvas: CanvasItem, corner: Vector2) -> void:
 		return
 	var shown := minf(1.0, (_age - WAIT) / 0.25)
 	var left := corner.x - WIDTH
-	canvas.draw_rect(Rect2(left - 14.0, corner.y - 26.0, WIDTH + 28.0, 44.0 + _rows.size() * ROW_HEIGHT), Color(0.02, 0.03, 0.05, 0.55 * shown))
+	canvas.draw_rect(Rect2(left - 14.0, corner.y - 26.0, WIDTH + 28.0, 44.0 + (_rows.size() + 1) * ROW_HEIGHT), Color(0.02, 0.03, 0.05, 0.55 * shown))
 	TitleCard.draw_text(canvas, _title, Vector2(left, corner.y), 20, Color(GOLD, shown), 5)
 	for i: int in _rows.size():
 		var age := _age - _row_start(i)
@@ -87,6 +113,12 @@ func draw(canvas: CanvasItem, corner: Vector2) -> void:
 			# Once the number has landed.
 			TitleCard.draw_text(canvas, "best yet", Vector2(left + TitleCard.width_of(row[0], 17) + 8.0, y - 1.0), 13, Color(GOLD, minf(1.0, (age - COUNT_TIME) / 0.2)), 4)
 		TitleCard.draw_text(canvas, number, Vector2(corner.x - TitleCard.width_of(number, 20), y + 1), 20, Color(row[2], alpha), 5)
+
+
+	if _left != "" and _age >= _row_start(_rows.size()):
+		var y := corner.y + 32.0 + _rows.size() * ROW_HEIGHT
+		var pop := 1.0 + 0.25 * maxf(0.0, 1.0 - (_age - _swept_at) / 0.3) if _swept else 1.0
+		TitleCard.draw_text(canvas, _left, Vector2(left, y), roundi(17 * pop), Color(GOLD, 1.0) if _swept else Color(1, 1, 1, 0.55), 4)
 
 
 static func _row_start(index: int) -> float:

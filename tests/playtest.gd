@@ -380,7 +380,8 @@ func _has_button(text: String) -> bool:
 
 ## Waits for the fade, then returns the running game.
 func _wait_for_main() -> Main:
-	for i: int in 90:
+	# Long enough for the walk through the gate.
+	for i: int in int(TitleGate.ENTER_TIME * 60.0) + 40:
 		await process_frame
 	var found := root.find_children("*", "Main", false, false)
 	return found[0] as Main if found.size() == 1 and root.find_children("*", "Title", false, false).is_empty() else null
@@ -418,6 +419,21 @@ func _check_hit_stops() -> void:
 	var tally := _main.hud._clear
 	_expect("the first map cleared is nobody's best yet", tally.bests().is_empty() and _main.player.inventory.records["kills"] == level.kills and _main.player.inventory.records["time"] >= 1)
 	_expect("and the map is counted up: %s" % [tally.rows()], tally.is_shown() and tally.rows()[0] == ["Kills", level.kills] and tally.rows()[-1][0] == "Gold found")
+	var stragglers := level.left()
+	_expect("with the boss down, %d are still on the map and it is not swept" % stragglers, stragglers == level.enemies.size() and not level.is_swept and not tally.is_swept())
+	var sweep_purse := _main.player.inventory.gold
+	for straggler: Draugr in level.enemies.duplicate():
+		level.enemies.erase(straggler)
+		level.awake.erase(straggler)
+		straggler.queue_free()
+	level.ambushes.clear()
+	# By hand, because waiting here would let the portal take him home.
+	level._process(0.01)
+	_expect("an empty map is not swept at once, for twins may still rise", not level.is_swept)
+	level._process(Level.SWEEP_WAIT)
+	_expect("once nothing is left the map is swept, and that pays", level.is_swept and tally.is_swept() and _main.player.inventory.gold == sweep_purse + Main.SWEEP_GOLD + Main.SWEEP_GOLD_PER_DEPTH * level.depth)
+	level._process(1.0)
+	_expect("and only once", _main.player.inventory.gold == sweep_purse + Main.SWEEP_GOLD + Main.SWEEP_GOLD_PER_DEPTH * level.depth)
 	_main.start_map(10, 11)
 	_expect("a new map runs at full speed", not frozen.call())
 	player._grace_left = 0.0
@@ -1327,14 +1343,20 @@ func _check_title() -> void:
 	await _choose("Back")
 
 	await process_frame
+	_expect("the first page is a row under the gate, not a list", _main_menu_page() == null and _has_button("New game") and _has_button("Quit"))
+	# The lists are the pages opened from it. Sparring has plain rows, and starts on its first.
+	SparMenu.last = 0
+	await _choose("Sparring")
+	await process_frame
 	var page := _main_menu_page()
-	var first := page.get_child(0) as Button
+	var buttons := page.find_children("*", "Button", false, false)
+	var first := buttons[0] as Button
 	var margin := func(button: Button) -> float: return button.get_theme_stylebox(&"normal").content_margin_left
-	_expect("rows come in one after another", first.modulate.a > (page.get_child(2) as Control).modulate.a and margin.call(first) > MenuList.MARGIN + MenuList.STEP)
+	_expect("rows come in one after another", first.modulate.a > (buttons[2] as Control).modulate.a and margin.call(first) > MenuList.MARGIN + MenuList.STEP)
 	for i: int in 60:
 		await process_frame
-	_expect("only the chosen button steps out", margin.call(first) > MenuList.MARGIN + 13.0 and is_equal_approx(margin.call(page.get_child(1)), MenuList.MARGIN)
-		and (page.get_child(2) as Control).modulate.a == 1.0)
+	_expect("only the chosen button steps out", margin.call(first) > MenuList.MARGIN + 13.0 and is_equal_approx(margin.call(buttons[1]), MenuList.MARGIN)
+		and (buttons[2] as Control).modulate.a == 1.0)
 	var redraws := [0]
 	first.draw.connect(func() -> void: redraws[0] += 1)
 	for i: int in 20:
@@ -1345,14 +1367,19 @@ func _check_title() -> void:
 	page._flashes[first] = 1.0
 	await process_frame
 	_expect("a press lights the button up", highlight.bg_color.a > 0.4)
+	await _choose("Back")
+	await process_frame
+	_expect("back from a page, the row is there again, on the choice it was left at", (root.gui_get_focus_owner() as Button).text == "Sparring")
 	await _check_lightning()
+	(root.find_children("*", "Button", true, false).filter(func(button: Node) -> bool: return (button as Button).text == "New game")[0] as Button).grab_focus()
+	await process_frame
 
-	# Keys only: focus starts on the first button.
+	# Keys only.
 	await _press(&"ui_accept")
 	var art := (root.find_children("*", "Title", true, false).back() as Title)._art
 	for i: int in 15:
 		await process_frame
-	_expect("the picture comes closer", art.scale.x > 1.0 and art._light() > 0.0)
+	_expect("the picture rushes the gate, under lightning", art.zoom() > 1.0 and art._light() > 0.0 and not _has_button("New game"))
 	_main = await _wait_for_main()
 	_expect("New game starts at home, with the keyboard", _main != null and _main.level.is_home and _main.level.depth == 1)
 	_main.start_map(1)
@@ -1414,21 +1441,26 @@ func _check_title() -> void:
 		for i: int in 40:
 			await process_frame
 	await chosen.call("Quit")
-	_expect("about to quit, he turns his back", scene.mood() == TitleArt.Mood.LEAVE and scene._viking._from_behind)
+	_expect("about to quit, the doors slam and he turns to you", scene.mood() == TitleGate.Mood.LEAVE and scene._open < 0.1 and scene._slammed and not scene._viking._from_behind)
 	await chosen.call("Continue")
-	_expect("a row that starts the hunt wakes the sparks and the shade", scene.mood() == TitleArt.Mood.READY and scene._wake == 1.0 and not scene._viking._from_behind and scene._embers.speed_scale > 2.0)
-	await chosen.call("Sparring")
-	_expect("on the sparring row he practises: two strokes, then a breath", scene.mood() == TitleArt.Mood.SPAR and scene._wake == 0.0 and scene._strokes == 2 and scene._stroke_left > 0.5)
-	for i: int in int(TitleArt.STROKE_REST * 60.0):
+	for i: int in 30:
 		await process_frame
-	_expect("and again while the row stays chosen", scene._strokes >= 3)
+	_expect("a row that starts the hunt opens the doors", scene.mood() == TitleGate.Mood.READY and scene._open > 0.4)
+	for i: int in 260:
+		await process_frame
+	_expect("and wait there, and what is inside comes to look", scene._shade > 0.5 and scene._roared)
+	await chosen.call("Sparring")
+	_expect("on the sparring row he practises", scene.mood() == TitleGate.Mood.SPAR and scene._strokes == 1 and scene._shade < 0.5)
+	for i: int in int(TitleGate.STROKE_REST * 60.0) + 5:
+		await process_frame
+	_expect("and again while the row stays chosen", scene._strokes >= 2)
 	await chosen.call("Settings")
 	var strokes := scene._strokes
 	for i: int in 150:
 		await process_frame
-	_expect("another row ends the practice", scene._strokes == strokes)
+	_expect("another row ends the practice, and lights the marks round the doorway", scene._strokes == strokes and scene._marks == 1.0)
 	await _choose("New game")
-	_expect("another page calms the picture", scene.mood() == TitleArt.Mood.CALM)
+	_expect("another page calms the picture", scene.mood() == TitleGate.Mood.CALM)
 	_expect("the warning says what would be lost, and starts on the safe row", _note_shown("Depth 3") and (root.gui_get_focus_owner() as Button).text == "Keep my save")
 	await _choose("Delete it")
 	_main = await _wait_for_main()

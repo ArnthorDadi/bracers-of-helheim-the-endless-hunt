@@ -5,6 +5,8 @@ const MESSAGE_TIME := 3.5
 const MAX_MESSAGES := 6
 const BOSS_BAR_TIME := 0.9
 const TIP_TIME := 6.0
+## With this many enemies or fewer on the map, their number is shown.
+const FEW_LEFT := 20
 const TIP_COLOR := Color(1.0, 0.85, 0.55)
 const DODGE_READY := Color(0.32, 0.81, 1.0)
 const DODGE_FILLING := Color(0.09, 0.25, 0.31)
@@ -62,6 +64,11 @@ func show_clear() -> void:
 	_clear.show(level, _map_time, player.inventory.gold - _gold_before, player.inventory.beat(level.kills, level.best_streak, int(_map_time)))
 
 
+## Nothing is left on the map: the tally says so.
+func show_swept() -> void:
+	_clear.sweep()
+
+
 func clear_for_new_map() -> void:
 	_clear.clear()
 	_map_time = 0.0
@@ -84,6 +91,7 @@ func _process(delta: float) -> void:
 		# Real seconds, so the words land hard even in slow motion.
 		_card.update(level.hit_stop.real_delta)
 		_clear.found(player.inventory.gold - _gold_before)
+		_clear.leave(level.left(), level.hidden())
 		_clear.update(level.hit_stop.real_delta)
 		if not _clear.is_shown() and not player.is_dead():
 			_map_time += level.hit_stop.real_delta
@@ -102,6 +110,10 @@ func _draw() -> void:
 	# The summary after a fall has its own count, which no longer changes.
 	if not player.is_dead():
 		_text("Home" if level.is_home else "Depth %d    Kills %d" % [level.depth, level.kills], Vector2(24, 36), 20)
+		if not level.is_home and level.left() <= FEW_LEFT and (level.left() > 0 or level.hidden() > 0) and banner == "":
+			# Only near the end, when it is a reason to stay and not a chore.
+			var ambushes := "" if level.hidden() == 0 else "%s%d ambush%s" % ["" if level.left() == 0 else "  +  ", level.hidden(), "" if level.hidden() == 1 else "es"]
+			_text("%s%s" % ["" if level.left() == 0 else "%d left" % level.left(), ambushes], Vector2(24, 88), 17, TIP_COLOR)
 		_text("%d gold" % player.inventory.gold, Vector2(24, 62), 17, Loot.GOLD_COLOR)
 	_health.draw(self, Rect2(24, size.y - 50, 280, 24))
 	_draw_dodges()

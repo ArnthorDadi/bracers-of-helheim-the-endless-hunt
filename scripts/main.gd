@@ -3,6 +3,9 @@ extends Node
 ## The loop: choose a map at home, clear it, bring the loot home, go one map deeper.
 
 const GOLD_SAVE_TIME := 3.0
+## Gold for leaving nothing alive on a map.
+const SWEEP_GOLD := 20
+const SWEEP_GOLD_PER_DEPTH := 8
 
 ## Set before the scene enters the tree. Empty turns saving off, as scripted playtests need.
 var save_path := "user://save.json"
@@ -57,6 +60,7 @@ func _ready() -> void:
 	level.cleared.connect(func() -> void:
 		if sparring == null:
 			hud.show_clear())
+	level.swept.connect(_sweep)
 	player.inventory.deeds.done.connect(_reward)
 	level.announced.connect(hud.announce)
 	level.tip.connect(hud.show_tip)
@@ -210,6 +214,16 @@ func _open_view() -> StationView:
 		if view.visible:
 			return view
 	return null
+
+
+## Nothing is left on the map: a little gold for the trouble.
+func _sweep() -> void:
+	if sparring != null:
+		return
+	var gold := SWEEP_GOLD + SWEEP_GOLD_PER_DEPTH * level.depth
+	player.inventory.add_gold(gold)
+	hud.show_swept()
+	hud.show_message("Map swept   +%d gold" % gold, Color(1.0, 0.8, 0.45))
 
 
 ## A deed is done: it pays at once, wherever he is.
