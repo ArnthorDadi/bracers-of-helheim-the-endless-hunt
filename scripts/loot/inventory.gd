@@ -529,12 +529,21 @@ func rune_fate(rune: Rune) -> String:
 	var owned := find_rune(rune.id)
 	if owned != null:
 		return "You have it: it becomes level %d." % (owned.level + rune.level)
+	var cast := bracer.main_rune()
+	# A support only feeds the skills it is made for: said before he pays for it.
+	var unfed := "" if rune.is_skill() or cast == null or rune.supports(cast) else " It does not feed %s." % cast.title
 	if open_socket_for(rune) >= 0:
-		return "Goes into an empty socket%s." % ("" if rune.is_skill() or bracer.main_rune() == null else " and feeds %s" % bracer.main_rune().title)
+		if unfed != "":
+			return "Goes into an empty socket.%s" % unfed
+		return "Goes into an empty socket%s." % ("" if rune.is_skill() or cast == null else " and feeds %s" % cast.title)
 	if rune.is_skill():
-		return "Taking it destroys %s, which you cast now." % bracer.main_rune().title
+		var idle: PackedStringArray = []
+		for support: Rune in bracer.supports():
+			if not support.supports(rune):
+				idle.append(support.title)
+		return "Taking it destroys %s, which you cast now.%s" % [cast.title, "" if idle.is_empty() else " %s will not feed it." % " and ".join(idle)]
 	if not swap_choices(rune).is_empty():
-		return "Replaces one of your supports, which is destroyed: you choose which."
+		return "Replaces one of your supports, which is destroyed: you choose which.%s" % unfed
 	return "Goes to your bag: %s." % ("four supports already feed your skill" if bracer.supports().size() >= Bracer.MOST_SUPPORTS else "no socket is empty")
 
 
