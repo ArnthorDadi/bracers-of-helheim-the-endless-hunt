@@ -119,6 +119,9 @@ func _ready() -> void:
 			# Gear goes on at once and what he wore is gone.
 			hud.show_message(player.inventory.replace_with(prize), prize.color())
 			Sound.play(&"equip")
+		elif prize.kind == Loot.Kind.ARTIFACT:
+			hud.show_message(player.inventory.take_artifact(prize.artifact), prize.color())
+			Sound.play(&"equip")
 		elif prize.kind == Loot.Kind.RUNE:
 			# A rune he can use at once goes into the bracer; one he has grows; a support with no socket
 			# replaces the one he chose. With no room in the bag

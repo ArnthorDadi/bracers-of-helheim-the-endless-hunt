@@ -1135,7 +1135,7 @@ func _check_hoard() -> void:
 	var hoard_drops := func() -> Array: return _main.level.actors.get_children().filter(func(node: Node) -> bool: return node is Drop and (node as Drop).loot.kind != Loot.Kind.GOLD)
 	_expect("a king's hoard offers three prizes, all rare gear or better, and gives nothing but its gold yet: %d prizes" % hoard_view._prizes.size(),
 		hoard_view.tier == Chest.Tier.KINGLY and hoard_drops.call().is_empty() and hoard_view._prizes.size() == 3
-			and hoard_view._prizes.all(func(prize: Loot) -> bool: return prize.gear() != null and prize.gear().rarity >= Gear.Rarity.RARE))
+			and hoard_view._prizes.all(func(prize: Loot) -> bool: return prize.kind == Loot.Kind.ARTIFACT or (prize.gear() != null and prize.gear().rarity >= Gear.Rarity.RARE)))
 	var hoard_worths: Array = hoard_view._prizes.map(func(prize: Loot) -> int: return HoardView.worth(prize))
 	var hoard_sorted := hoard_worths.duplicate()
 	hoard_sorted.sort()
@@ -5295,7 +5295,7 @@ func _check_boss_pick() -> void:
 		frames += 1
 	_expect("then his hoard opens under his name, with three to take one of: %s after %d frames" % [view.words, frames],
 		view.visible and paused and view.words == "%s's hoard" % fallen and view._prizes.size() == 3 and gear_drops.call() == 0)
-	_expect("one of the three is rare gear or better", view._prizes.any(func(prize: Loot) -> bool: return prize.gear() != null and prize.gear().rarity >= Gear.Rarity.RARE))
+	_expect("one of the three is rare gear or better", view._prizes.any(func(prize: Loot) -> bool: return prize.kind == Loot.Kind.ARTIFACT or (prize.gear() != null and prize.gear().rarity >= Gear.Rarity.RARE)))
 	view._age = view.shown_after()
 	view.leave()
 	await process_frame
@@ -5308,9 +5308,24 @@ func _check_boss_pick() -> void:
 	_main.start_map(3, 11, armory)
 	await process_frame
 	var promised := _main.level.boss_prizes(Vector2(40, 40))
-	_expect("a room of armor keeps its word in the boss's three: two rare pieces of armor and one more: %s" % [promised.map(func(prize: Loot) -> String: return prize.title())],
-		promised.size() == 3 and promised[0].armor != null and promised[1].armor != null and promised[0].armor.rarity == Gear.Rarity.RARE and promised[1].armor.rarity == Gear.Rarity.RARE
-		and MapOffer.REWARDS[MapOffer.Reward.ARMOR].contains("boss's three"))
+	_expect("a room of artifacts keeps its word in the boss's three: two artifacts, not the same, and one more: %s" % [promised.map(func(prize: Loot) -> String: return prize.title())],
+		promised.size() == 3 and promised[0].kind == Loot.Kind.ARTIFACT and promised[1].kind == Loot.Kind.ARTIFACT and promised[0].artifact != promised[1].artifact
+		and MapOffer.REWARDS[MapOffer.Reward.ARMOR].contains("artifacts in the boss's three"))
+	# Taken from a pick it is his at once, replaces nothing, and is not offered again.
+	var bag := _main.player.inventory
+	var bracer_before := bag.bracer
+	var relic_prizes: Array[Loot] = [promised[0], Loot.of(Loot.Kind.EMBER), Loot.of(Loot.Kind.THREAD)]
+	_main._open_hoard(relic_prizes, 0, _main.player.ground, false)
+	await process_frame
+	_main.hoard_view._age = _main.hoard_view.shown_after()
+	var said: String = _main.hoard_view.compare_words(promised[0])
+	_main.hoard_view.chosen.emit(promised[0])
+	_main.hoard_view.hide()
+	await process_frame
+	var again := _main.level.boss_prizes(Vector2(40, 40))
+	_expect("an artifact taken from a pick is his at once, replaces nothing, and no later pick offers it: %s" % [bag.artifacts.held],
+		bag.artifacts.held == ([promised[0].artifact] as Array[StringName]) and bag.bracer == bracer_before and said.contains("replaces nothing")
+		and bag.bracer.boons.size() > 0 and again.all(func(prize: Loot) -> bool: return prize.kind != Loot.Kind.ARTIFACT or prize.artifact != promised[0].artifact))
 	_main.ceremonies = false
 	await _close()
 

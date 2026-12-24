@@ -267,8 +267,8 @@ func _test_loot() -> void:
 	for i: int in 400:
 		for loot: Loot in Loot.roll(Loot.Source.ELITE, 1, 0.0, [], rng):
 			kinds[loot.kind] = kinds.get(loot.kind, 0) + 1
-	_check("armor and bracers both drop often", kinds.get(Loot.Kind.ARMOR, 0) > 60 and kinds.get(Loot.Kind.BRACER, 0) > 60, true)
-	_check("the boss drops armor", Loot.roll(Loot.Source.BOSS, 1, 0.0, [], rng).any(func(loot: Loot) -> bool: return loot.armor != null), true)
+	_check("artifacts and bracers are both rolled often, and armor never", [kinds.get(Loot.Kind.ARTIFACT, 0) > 60 and kinds.get(Loot.Kind.BRACER, 0) > 60, kinds.get(Loot.Kind.ARMOR, 0)], [true, 0])
+	_check("the boss's roll holds an artifact", Loot.roll(Loot.Source.BOSS, 1, 0.0, [], rng).any(func(loot: Loot) -> bool: return loot.kind == Loot.Kind.ARTIFACT), true)
 	var plain := _count_top_rolls(0.0)
 	_check("better loot bonus helps", _count_top_rolls(2.0) > plain, true)
 
@@ -355,6 +355,38 @@ func _test_inventory() -> void:
 	var worse_boots := ArmorForge.make(Armor.Slot.BOOTS, Armor.Grade.F)
 	var picked := [bagless.pick_up(Loot.of_rune(RuneLibrary.find(&"splinter"))) != "", bagless.pick_up(Loot.of_rune(RuneLibrary.find(&"reach"))),
 		bagless.pick_up(Loot.of_armor(first_boots)) != "", bagless.pick_up(Loot.of_armor(worse_boots)), bagless.pick_up(Loot.of_bracer(weak))]
+	var relics := Inventory.new()
+	var relic_dice := RandomNumberGenerator.new()
+	relic_dice.seed = 3
+	relics.bracer.sockets[0] = RuneLibrary.find(&"mjolnir")
+	var thrown_before := relics.bracer.boons.size()
+	var first := relics.take_found(Loot.of_artifact(&"gungnir"))
+	var again := relics.take_found(Loot.of_artifact(&"gungnir"))
+	_check("an artifact is taken once, for good, and his skills have it at once",
+		[first, again, relics.artifacts.held, relics.bracer.boons.size() - thrown_before, relics.why_left(Loot.of_artifact(&"gungnir")) != ""],
+		["Gungnir's Splinter is yours", "", [&"gungnir"] as Array[StringName], 1, true])
+	relics.take_artifact(&"megingjord")
+	_check("one that touches him and not his skills counts too", relics.stat(&"max_health", 100.0), 140.0)
+	var three: Array[Loot] = [Loot.of_artifact(&"gungnir"), Loot.of_artifact(&"coal"), Loot.of_artifact(&"coal")]
+	relics.fresh_artifacts(three, relic_dice)
+	var ids := three.map(func(one: Loot) -> StringName: return one.artifact)
+	_check("no pick offers one he holds or the same one twice",
+		[three.all(func(one: Loot) -> bool: return one.kind == Loot.Kind.ARTIFACT), ids.has(&"gungnir"), ids.has(&"megingjord"), ids.count(&"coal"), ids[0] != ids[2]], [true, false, false, 1, true])
+	for one: Array in Artifacts.ALL:
+		relics.take_artifact(one[0])
+	var none_left: Array[Loot] = [Loot.of_artifact(&"coal")]
+	relics.fresh_artifacts(none_left, relic_dice)
+	var kept_relics := Artifacts.new()
+	kept_relics.unpack(relics.artifacts.pack() + ["no_such_thing"])
+	_check("holding them all he is offered an ember, a save keeps them by id, and a fall takes them",
+		[none_left[0].kind, kept_relics.held.size(), relics.after_run().artifacts.held.size()], [Loot.Kind.EMBER, Artifacts.ALL.size(), 0])
+	var rolled: Array[Loot] = []
+	for i: int in 300:
+		rolled.append(Loot.choice(3, 0.0, relic_dice))
+		rolled.append(Loot.treasure(3, relic_dice))
+		rolled.append(Loot.prize(3, 0.0, relic_dice))
+	_check("no pick rolls armor any more, and artifacts are rolled in its place",
+		[rolled.any(func(one: Loot) -> bool: return one.kind == Loot.Kind.ARMOR), rolled.any(func(one: Loot) -> bool: return one.kind == Loot.Kind.ARTIFACT)], [false, true])
 	_check("picked up, a rune goes into the bracer and gear goes on, or it is not taken: nothing is laid in a bag",
 		[picked, bagless.bracer.sockets[1].id, bagless.armor[Armor.Slot.BOOTS] == first_boots, bagless.slots.count(null)], [[true, "", true, "", ""], &"splinter", true, Inventory.SLOTS])
 	var awl_mythic := _bracer(ALL, [])
@@ -635,7 +667,7 @@ func _test_home() -> void:
 	var prize_runes := prize_room.reward_loot(rng, [&"mjolnir"], 3)
 	_check("a room of runes gives two he does not have, and not the same twice", [prize_runes.size(), prize_runes.all(func(loot: Loot) -> bool: return loot.rune != null and loot.rune.id != &"mjolnir"), prize_runes[0].rune.id != prize_runes[1].rune.id], [2, true, true])
 	prize_room.reward = MapOffer.Reward.ARMOR
-	_check("a room of armor gives two rare pieces", prize_room.reward_armor(rng, 3).map(func(loot: Loot) -> int: return loot.armor.rarity), [Gear.Rarity.RARE, Gear.Rarity.RARE])
+	_check("a room of artifacts gives two", prize_room.reward_armor(rng, 3).map(func(loot: Loot) -> int: return loot.kind), [Loot.Kind.ARTIFACT, Loot.Kind.ARTIFACT])
 	_check("which do not lie on the ground: they are in the boss's three", prize_room.reward_loot(rng, [], 3).size(), 0)
 	_check("and no other room has them", MapOffer.new().reward_armor(rng, 3).size(), 0)
 	prize_room.reward = MapOffer.Reward.GOLD

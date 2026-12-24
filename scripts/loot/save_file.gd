@@ -43,6 +43,7 @@ static func write(path: String, inventory: Inventory, depth: int) -> bool:
 		"souls": inventory.souls,
 		"boons": inventory.boons.ranks,
 		"blessings": inventory.blessings.taken,
+		"artifacts": inventory.artifacts.pack(),
 		"growth": inventory.growth.pack(),
 		"renown": inventory.renown,
 		"known": inventory.known.map(func(id: StringName) -> String: return String(id)),
@@ -112,6 +113,8 @@ static func read(path: String, inventory: Inventory) -> Dictionary:
 	inventory.souls = int(data["souls"])
 	inventory.boons.unpack(data["boons"])
 	inventory.blessings.unpack(data["blessings"])
+	# Saves from before there were artifacts have none.
+	inventory.artifacts.unpack(data.get("artifacts"))
 	# Saves from before there were levels have none.
 	if data.get("growth") is Array:
 		inventory.growth.unpack(data["growth"])

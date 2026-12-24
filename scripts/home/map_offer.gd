@@ -26,7 +26,7 @@ const REWARDS: Array[String] = [
 	"",
 	"2 new runes",
 	"A bracer socket",
-	"2 rare armor in the boss's three",
+	"2 artifacts in the boss's three",
 	"A hoard of gold",
 	"4 embers, 4 threads",
 	"Half your health back"]
@@ -201,12 +201,12 @@ func reward_loot(rng: RandomNumberGenerator, owned: Array[StringName], depth: in
 	return drops
 
 
-## The promised armor of a room of armor: it takes the place of two of the three in the boss's hoard.
+## The promised artifacts of such a room: they take the place of two of the three in the boss's hoard.
 func reward_armor(rng: RandomNumberGenerator, depth: int) -> Array[Loot]:
 	var pieces: Array[Loot] = []
 	if reward == Reward.ARMOR:
 		for i: int in REWARD_ARMOR:
-			pieces.append(Loot.of_armor(ArmorForge.roll(Gear.Rarity.RARE, depth, rng)))
+			pieces.append(Loot.of_artifact(Artifacts.roll(rng)))
 	return pieces
 
 

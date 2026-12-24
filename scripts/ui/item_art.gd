@@ -31,6 +31,23 @@ static func draw_armor(canvas: CanvasItem, rect: Rect2, armor: Armor) -> void:
 	draw_picture(canvas, rect, RuneArt.picture(Armor.PICTURES[armor.slot], armor.color()), 0.9)
 
 
+## A cut stone in the artifacts' colour, with the first letter of its name: each has no picture of its own yet.
+static func draw_artifact(canvas: CanvasItem, rect: Rect2, id: StringName) -> void:
+	var middle := rect.get_center()
+	var half := rect.size.x * 0.4
+	var stone: PackedVector2Array = [middle + Vector2(0, -half), middle + Vector2(half * 0.8, -half * 0.25), middle + Vector2(half * 0.5, half),
+		middle + Vector2(-half * 0.5, half), middle + Vector2(-half * 0.8, -half * 0.25)]
+	canvas.draw_colored_polygon(stone, Artifacts.COLOR.darkened(0.55))
+	var inner: PackedVector2Array = []
+	for point: Vector2 in stone:
+		inner.append(middle + (point - middle) * 0.82)
+	canvas.draw_colored_polygon(inner, Artifacts.COLOR.darkened(0.2))
+	canvas.draw_line(stone[0], middle + Vector2(0, half * 0.1), Artifacts.COLOR.lightened(0.5), maxf(1.0, rect.size.x * 0.03))
+	var letter := Artifacts.title(id).left(1)
+	var font_size := maxi(10, int(rect.size.x * 0.34))
+	TitleCard.draw_text(canvas, letter, Vector2(middle.x - TitleCard.width_of(letter, font_size) / 2.0, middle.y + font_size * 0.42), font_size, Color.WHITE, 4)
+
+
 static func draw_orb(canvas: CanvasItem, rect: Rect2, orb: Orb) -> void:
 	draw_picture(canvas, rect, orb.texture(), 0.9)
 	if orb.count > 1:

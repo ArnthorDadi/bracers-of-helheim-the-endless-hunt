@@ -75,6 +75,7 @@ var boons := Boons.new()
 var went_deeper := false
 ## Gifts of the gods, held until the hunt ends.
 var blessings := Blessings.new()
+var artifacts := Artifacts.new()
 ## The levels of this hunt and the rises he chose. A fall takes them.
 var growth := Growth.new()
 ## Earned by deeds, and spent at the rune stone. It outlasts every hunt.
@@ -143,6 +144,9 @@ func why_left(loot: Loot) -> String:
 		Loot.Kind.BRACER:
 			if preview(loot.bracer).power() <= bracer.power():
 				return "Your bracer is the better one."
+		Loot.Kind.ARTIFACT:
+			if artifacts.has(loot.artifact):
+				return "You hold %s already." % Artifacts.title(loot.artifact)
 		Loot.Kind.ARMOR:
 			var worn := armor[loot.armor.slot]
 			if worn != null and loot.armor.grade <= worn.grade:
@@ -150,11 +154,37 @@ func why_left(loot: Loot) -> String:
 	return ""
 
 
+## An artifact is his for the whole hunt: nothing is replaced, and his skills have it at once.
+func take_artifact(id: StringName) -> String:
+	if artifacts.has(id) or Artifacts.row(id).is_empty():
+		return ""
+	artifacts.take(id)
+	bless()
+	changed.emit()
+	return "%s is yours" % Artifacts.title(id)
+
+
+## So no pick offers one he holds or the same one twice: such a one becomes another he lacks, or an
+## ember once he holds them all.
+func fresh_artifacts(prizes: Array[Loot], rng: RandomNumberGenerator) -> void:
+	var seen: Array[StringName] = []
+	for i: int in prizes.size():
+		if prizes[i].kind != Loot.Kind.ARTIFACT:
+			continue
+		if artifacts.has(prizes[i].artifact) or seen.has(prizes[i].artifact):
+			var left := artifacts.open(seen)
+			prizes[i] = Loot.of(Loot.Kind.EMBER) if left.is_empty() else Loot.of_artifact(left[rng.randi() % left.size()])
+		if prizes[i].kind == Loot.Kind.ARTIFACT:
+			seen.append(prizes[i].artifact)
+
+
 ## Takes a thing from the ground. Gear goes on at once and what he wore is destroyed; a rune grows one
 ## he has or goes into the bracer; orbs are counted. "" when it is left where it lies: see `why_left`.
 func take_found(loot: Loot) -> String:
 	if why_left(loot) != "":
 		return ""
+	if loot.kind == Loot.Kind.ARTIFACT:
+		return take_artifact(loot.artifact)
 	if loot.gear() != null:
 		return replace_with(loot)
 	if loot.kind == Loot.Kind.RUNE:
@@ -290,7 +320,7 @@ func take_rise(rise: int) -> void:
 
 ## Hands the worn bracer his boons, blessings and rises, so his skills have them.
 func bless() -> void:
-	bracer.boons = boons.mods() + blessings.mods() + growth.mods()
+	bracer.boons = boons.mods() + blessings.mods() + growth.mods() + artifacts.mods()
 
 
 ## He falls on this stage: his cairn will stand there, keeping the last plain gift he took. With no such
@@ -357,6 +387,7 @@ func new_run() -> void:
 	stash = next.stash
 	gold = next.gold
 	blessings = next.blessings
+	artifacts = next.artifacts
 	growth = next.growth
 	bless()
 	fresh.clear()
@@ -884,6 +915,7 @@ func stat(id: StringName, base: float) -> float:
 		mods.append_array(gear.mods)
 	mods.append_array(boons.mods())
 	mods.append_array(blessings.mods())
+	mods.append_array(artifacts.mods())
 	mods.append_array(growth.mods())
 	return StatMod.total(base, id, mods, [])
 
