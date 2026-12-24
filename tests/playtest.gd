@@ -80,6 +80,7 @@ func _run() -> void:
 		await _check_hel()
 		await _check_endings()
 		await _check_new_supports()
+		await _check_bolt()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -278,7 +279,7 @@ func _fight_from(enemy: Draugr, still: bool) -> void:
 	if enemy != null:
 		player.aim = enemy.ground
 		if not still:
-			var melee := not player.skills.is_empty() and player.skills[0].rune.shape != Rune.Shape.PROJECTILE
+			var melee := not player.skills.is_empty() and player.skills[0].rune.shape in [Rune.Shape.SLAM, Rune.Shape.NOVA]
 			var away := enemy.ground.direction_to(player.ground)
 			var wanted := (70.0 if melee else 230.0) + enemy.radius
 			move = away * clampf((wanted - enemy.ground.distance_to(player.ground)) / 40.0, -1.0, 1.0) + away.orthogonal() * 0.7
@@ -725,6 +726,46 @@ func _check_danger() -> void:
 	for i: int in 180:
 		bar.update(100.0 - i * 0.1, 135.0, 0.016)
 	_expect("the pale part drains during burn", bar._trail - bar._share < 0.06)
+	await _close()
+
+
+## Lightning that strikes the enemy at his aim and jumps on, weaker each time.
+func _check_bolt() -> void:
+	await _open()
+	_main.start_map(2, 11)
+	var thunderer := _main.player
+	var storm_arm := thunderer.inventory.bracer
+	for i: int in storm_arm.sockets.size():
+		storm_arm.sockets[i] = null
+	storm_arm.links = [Vector2i(0, 1)] as Array[Vector2i]
+	storm_arm.sockets[0] = RuneLibrary.find(&"storm")
+	thunderer._refresh()
+	for foe: Draugr in _main.level.enemies:
+		foe.max_health = 9000.0
+		foe.health = 9000.0
+	var crowd: Array[Draugr] = _main.level.enemies.filter(func(enemy: Draugr) -> bool: return not enemy is Boss).slice(0, 7)
+	for i: int in crowd.size():
+		crowd[i].ground = _main.level.map.constrain(crowd[0].ground + Vector2(i * 30.0, 0), 14.0)
+	thunderer.place(_main.level.map.constrain(crowd[0].ground + Vector2(-150, 0), 14.0))
+	var wounds := func() -> Array:
+		var lost: Array = _main.level.enemies.map(func(enemy: Draugr) -> int: return roundi(9000.0 - enemy.health)).filter(func(amount: int) -> bool: return amount > 0)
+		lost.sort()
+		return lost
+	thunderer.aim = crowd[0].ground
+	thunderer._strike_bolt(SkillUse.of(thunderer.skills[0]))
+	var bolt_wounds: Array = wounds.call()
+	_expect("a bolt strikes four enemies, each softer than the last: %s" % [bolt_wounds], bolt_wounds.size() == 4 and bolt_wounds[3] > bolt_wounds[2] and bolt_wounds[2] > bolt_wounds[1] and bolt_wounds[1] > bolt_wounds[0])
+	_expect("and is seen", _main.find_children("*", "", true, false).any(func(node: Node) -> bool: return node is Bolt))
+	for foe: Draugr in _main.level.enemies:
+		foe.health = 9000.0
+	storm_arm.sockets[1] = RuneLibrary.find(&"leap")
+	thunderer._refresh()
+	thunderer._strike_bolt(SkillUse.of(thunderer.skills[0]))
+	_expect("leap sends it to two more", (wounds.call() as Array).size() == 6)
+	thunderer.aim = thunderer.ground + Vector2(0, -2000)
+	var unhurt: Array = wounds.call()
+	thunderer._strike_bolt(SkillUse.of(thunderer.skills[0]))
+	_expect("aimed at nothing, it strikes nobody", wounds.call() == unhurt)
 	await _close()
 
 

@@ -17,6 +17,10 @@ const PICTURES := {
 	&"nifl": [
 		".....ww.....", ".o...ww...o.", "..o..ww..o..", "...o.ww.o...", "....oooo....", "wwwwowwowwww",
 		"wwwwowwowwww", "....oooo....", "...o.ww.o...", "..o..ww..o..", ".o...ww...o.", ".....ww....."],
+	# A bolt of lightning.
+	&"storm": [
+		"......wwww..", ".....wooo...", "....wooo....", "...wooo.....", "..wooooooo..", "..dddwooo...",
+		".....wooo...", "....wooo....", "...wooo.....", "...woo......", "...wo.......", "...d........"],
 	# One way becomes three.
 	&"splinter": [
 		"oooo.ww.oooo", "oo..wwww..oo", "o.o.wwww.o.o", "o..o.ww.o..o", "....owwo....", ".....ww.....",

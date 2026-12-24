@@ -7,7 +7,7 @@ const WORSE := "ff8a73"
 const QUIET := "9fb0c4"
 const KEYS: Array[String] = ["Left click", "Right click", "Q", "E"]
 const RARITIES: Array[String] = ["Normal", "Magic", "Rare", "Mythic"]
-const NEEDS := {&"projectile": "a skill that throws", &"area": "a skill that hits an area"}
+const NEEDS := {&"projectile": "a skill that throws", &"area": "a skill that hits an area", &"chain": "a skill that can jump between enemies"}
 
 
 ## `hint` says what the mouse and keys do with it, when that is not the usual.
@@ -224,7 +224,7 @@ static func _support(p_rune: Rune, socket: int, p_bracer: Bracer) -> PackedStrin
 
 
 static func _hits_area(spec: SkillSpec) -> bool:
-	return spec.rune.shape != Rune.Shape.PROJECTILE
+	return spec.rune.shape == Rune.Shape.SLAM or spec.rune.shape == Rune.Shape.NOVA
 
 
 static func _name(p_rune: Rune) -> String:
