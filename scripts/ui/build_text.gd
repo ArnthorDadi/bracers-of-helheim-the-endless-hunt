@@ -144,7 +144,15 @@ static func _armor_bonuses(piece: Armor) -> PackedStringArray:
 	var lines: PackedStringArray = [quiet("Grade %s %s" % [piece.letter(), Armor.NAMES[piece.slot].to_lower()])]
 	for mod: StatMod in piece.mods:
 		lines.append(mod.describe())
+	lines.append(quiet(grade_range(piece)))
 	return lines
+
+
+## What its grade can give, least to most: "Grade B gives 28 to 37". An ember rolls a piece again inside it.
+static func grade_range(piece: Armor) -> String:
+	var band := ArmorForge.band(piece.slot, piece.grade)
+	var whole := ArmorForge.STEP[piece.slot] >= 1.0
+	return "Grade %s gives %s to %s" % [piece.letter(), "%d" % roundi(band[0]) if whole else "%d%%" % roundi(band[0] * 100.0), "%d" % roundi(band[1]) if whole else "%d%%" % roundi(band[1] * 100.0)]
 
 
 static func lock_hint(gear: Gear) -> String:

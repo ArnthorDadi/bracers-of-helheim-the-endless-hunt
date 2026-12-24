@@ -241,7 +241,7 @@ static func _pack_item(item: RefCounted) -> Variant:
 		return {"orb": (item as Orb).kind, "count": (item as Orb).count}
 	if item is Armor:
 		var armor := item as Armor
-		return {"slot": armor.slot, "title": armor.title, "grade": armor.grade, "locked": armor.locked}
+		return {"slot": armor.slot, "title": armor.title, "grade": armor.grade, "quality": armor.quality, "locked": armor.locked}
 	return _pack_bracer(item as Bracer) if item is Bracer else _pack_rune(item as Rune)
 
 
@@ -253,7 +253,8 @@ static func _unpack_item(data: Variant) -> RefCounted:
 	if data.has("slot"):
 		# Older armor had a rarity and bonuses of its own. It becomes the grade nearest to it.
 		var grade := int(data["grade"]) if data.has("grade") else ArmorForge.LOWEST[int(data["rarity"])]
-		var armor := ArmorForge.make(int(data["slot"]) as Armor.Slot, grade as Armor.Grade)
+		# Armor from before grades had a range gave the least of its grade, and still does.
+		var armor := ArmorForge.make(int(data["slot"]) as Armor.Slot, grade as Armor.Grade, float(data.get("quality", 0.0)))
 		armor.locked = data.get("locked", false)
 		return armor
 	return _unpack_bracer(data) if data.has("sockets") else _unpack_rune(data)
@@ -344,7 +345,8 @@ static func _is_item(data: Variant) -> bool:
 
 static func _is_armor(data: Variant) -> bool:
 	return data == null or (data is Dictionary and not data.has("orb") and _in_range(data.get("slot"), 0, Armor.Slot.size() - 1) and data.get("title") is String \
-		and (_in_range(data.get("grade"), 0, Armor.Grade.size() - 1) or (not data.has("grade") and _in_range(data.get("rarity"), 0, Gear.Rarity.size() - 1))) and data.get("locked", false) is bool)
+		and (_in_range(data.get("grade"), 0, Armor.Grade.size() - 1) or (not data.has("grade") and _in_range(data.get("rarity"), 0, Gear.Rarity.size() - 1))) and data.get("locked", false) is bool \
+		and (not data.has("quality") or (_is_number(data["quality"]) and data["quality"] >= 0.0 and data["quality"] <= 1.0)))
 
 
 static func _is_rune(data: Variant) -> bool:

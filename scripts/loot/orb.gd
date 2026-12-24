@@ -8,7 +8,7 @@ const TITLES: Array[String] = ["Norn's Thread", "Dwarven Ember"]
 const SHORTS: Array[String] = ["New links", "New bonuses"]
 const TEXTS: Array[String] = [
 	"Rerolls which sockets of a bracer are linked.",
-	"Rerolls the bonuses of a magic or rare bracer or piece of armor."]
+	"Rerolls the bonuses of a magic or rare bracer, or what a piece of armor gives within its grade."]
 const COLORS: Array[Color] = [Color(0.75, 0.6, 1.0), Color(1.0, 0.6, 0.25)]
 ## Pictures in RuneArt.
 const PICTURES: Array[StringName] = [&"thread", &"coal"]
@@ -39,7 +39,7 @@ func texture() -> ImageTexture:
 ## Why it can't be used on this, or "" when it can.
 func problem(gear: Gear) -> String:
 	if gear is Armor:
-		return "Its grade decides what armor gives."
+		return "" if kind == Kind.EMBER else "Armor has no sockets to link."
 	if kind == Kind.THREAD and (gear as Bracer).socket_count <= 2:
 		return "Two sockets can only be linked one way."
 	if kind == Kind.EMBER and gear.rarity == Gear.Rarity.NORMAL:

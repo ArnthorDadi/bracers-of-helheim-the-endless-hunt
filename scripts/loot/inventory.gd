@@ -758,6 +758,8 @@ func use_orb(kind: Orb.Kind, target: Gear, depth: int) -> bool:
 		var before := linked.links.duplicate()
 		while linked.links == before:
 			BracerForge.reroll_links(linked, rng)
+	elif target is Armor:
+		ArmorForge.reroll(target as Armor, rng)
 	else:
 		BracerForge.reroll_mods(target as Bracer, depth, rng)
 	changed.emit()

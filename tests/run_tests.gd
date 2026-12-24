@@ -622,7 +622,7 @@ func _test_armor() -> void:
 	for i: int in 600:
 		var piece := ArmorForge.roll(i % 4 as Gear.Rarity, 1 + i % 20, rng)
 		var lowest: int = ArmorForge.LOWEST[i % 4]
-		var fits: bool = piece.mods.size() == 1 and piece.mods[0].stat == ArmorForge.AFFIXES[piece.slot][0][0] and piece.mods[0].value == ArmorForge.VALUES[piece.slot][piece.grade]
+		var fits: bool = piece.mods.size() == 1 and piece.mods[0].stat == ArmorForge.AFFIXES[piece.slot][0][0] and piece.mods[0].value >= ArmorForge.band(piece.slot, piece.grade)[0] - 0.0001 and piece.mods[0].value <= ArmorForge.band(piece.slot, piece.grade)[1] + 0.0001
 		bad += int(piece.title == "" or not fits or piece.grade < lowest or piece.grade > mini(lowest + 1, Armor.Grade.S) or piece.rarity != Armor.RARITIES[piece.grade])
 		for mod: StatMod in piece.mods:
 			if mod.brief().ends_with(" ") or mod.describe().contains("_") or TitleCard.width_of(mod.brief(), 13) > ItemTile.BAG_SIZE.x:
@@ -636,7 +636,30 @@ func _test_armor() -> void:
 	keen.boons.ranks[8] = 2
 	_check("a helmet and the well both sharpen his eye", snappedf(keen.stat(&"crit_chance", 0.0), 0.001), 0.21)
 	_check("a critical hit lands twice as hard", Player.crit_parts({&"physical": 10.0, &"fire": 2.0}), {&"physical": 20.0, &"fire": 4.0})
-	_check("orbs do nothing to armor", Orb.create(Orb.Kind.EMBER, 1).problem(keen.armor[0]) != "", true)
+	_check("an ember works on armor and a thread does not", [Orb.create(Orb.Kind.EMBER, 1).problem(keen.armor[0]), Orb.create(Orb.Kind.THREAD, 1).problem(keen.armor[0]) != ""], ["", true])
+	var bands_ok := true
+	for band_slot: int in Armor.Slot.size():
+		for band_grade: int in Armor.Grade.size():
+			var grade_band := ArmorForge.band(band_slot as Armor.Slot, band_grade as Armor.Grade)
+			bands_ok = bands_ok and grade_band[1] > grade_band[0] and is_equal_approx(grade_band[0], ArmorForge.VALUES[band_slot][band_grade])
+			if band_grade > 0:
+				bands_ok = bands_ok and grade_band[0] > ArmorForge.band(band_slot as Armor.Slot, (band_grade - 1) as Armor.Grade)[1]
+	_check("every grade is a range, and no two grades of a slot overlap", bands_ok, true)
+	_check("a piece lies in its grade's range by its own roll: least, most, between", [ArmorForge.make(Armor.Slot.CHEST, Armor.Grade.B).mods[0].value, ArmorForge.make(Armor.Slot.CHEST, Armor.Grade.B, 1.0).mods[0].value,
+		ArmorForge.make(Armor.Slot.CHEST, Armor.Grade.B, 0.5).mods[0].value, BuildText.grade_range(ArmorForge.make(Armor.Slot.CHEST, Armor.Grade.B)), BuildText.grade_range(ArmorForge.make(Armor.Slot.HELMET, Armor.Grade.S))],
+		[28.0, 37.0, 33.0, "Grade B gives 28 to 37", "Grade S gives 20% to 25%"])
+	var band_rng := RandomNumberGenerator.new()
+	band_rng.seed = 7
+	var dice_before := band_rng.state
+	var rolled_piece := ArmorForge.roll(Gear.Rarity.RARE, 3, band_rng)
+	var plain_rng := RandomNumberGenerator.new()
+	plain_rng.seed = 7
+	plain_rng.randi()
+	plain_rng.randi()
+	var rolled_band := ArmorForge.band(rolled_piece.slot, rolled_piece.grade)
+	_check("a rolled piece lies in its range and draws the caller's dice no more than before", [rolled_piece.mods[0].value >= rolled_band[0] - 0.0001 and rolled_piece.mods[0].value <= rolled_band[1] + 0.0001, band_rng.state == plain_rng.state, dice_before != band_rng.state], [true, true, true])
+	var kept_piece: Armor = SaveFile._unpack_item(SaveFile._pack_item(ArmorForge.make(Armor.Slot.BOOTS, Armor.Grade.C, 1.0)))
+	_check("the save keeps where in its range a piece lies, and older armor reads as the least", [kept_piece.mods[0].value, (SaveFile._unpack_item({"slot": 2, "title": "x", "grade": 2}) as Armor).mods[0].value], [0.09, 0.07])
 	var old_helm: Armor = SaveFile._unpack_item({"slot": 0, "title": "Grim Gaze", "rarity": 2, "mods": [["find", 1, 0.3, ""]], "locked": true})
 	_check("armor from before grades gets one", [old_helm.grade, old_helm.mods.size(), old_helm.mods[0].stat, old_helm.locked, SaveFile._is_armor({"slot": 0, "title": "x", "rarity": 2, "mods": []}), SaveFile._is_armor({"slot": 0, "title": "x", "grade": 9})], [Armor.Grade.B, 1, &"crit_chance", true, true, false])
 	_check("every bonus has words that fit", unnamed, {})
