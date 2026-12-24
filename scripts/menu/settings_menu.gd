@@ -4,6 +4,8 @@ extends MenuList
 
 signal closed
 signal changed
+## He asked what the keys do.
+signal controls_wanted
 
 
 func _ready() -> void:
@@ -33,6 +35,7 @@ func _ready() -> void:
 	add_slider("Dungeon light", Settings.brightness, func(value: float) -> void:
 		Settings.brightness = value
 		_commit())
+	add_item("Controls", controls_wanted.emit)
 	add_item("Back", closed.emit)
 
 

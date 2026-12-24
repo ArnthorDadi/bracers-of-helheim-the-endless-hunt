@@ -9,6 +9,7 @@ signal settings_changed
 
 var _page: MenuList
 var _in_settings := false
+var _in_controls := false
 var _on_map := true
 
 
@@ -23,9 +24,11 @@ func open(on_map := true) -> void:
 	_show_list()
 
 
-## One step back: from settings to the list, from the list to the game.
+## One step back: from the controls to settings, from settings to the list, from the list to the game.
 func back() -> void:
-	if _in_settings:
+	if _in_controls:
+		_show_settings()
+	elif _in_settings:
 		_show_list()
 	else:
 		visible = false
@@ -34,6 +37,7 @@ func back() -> void:
 
 func _show_list() -> void:
 	_in_settings = false
+	_in_controls = false
 	var menu := MenuList.new()
 	menu.add_heading("Paused")
 	menu.add_item("Continue", back)
@@ -48,9 +52,18 @@ func _show_list() -> void:
 
 func _show_settings() -> void:
 	_in_settings = true
+	_in_controls = false
 	var menu := SettingsMenu.new()
 	menu.closed.connect(back)
+	menu.controls_wanted.connect(_show_controls)
 	menu.changed.connect(settings_changed.emit)
+	_swap(menu)
+
+
+func _show_controls() -> void:
+	_in_controls = true
+	var menu := ControlsMenu.new()
+	menu.closed.connect(back)
 	_swap(menu)
 
 
