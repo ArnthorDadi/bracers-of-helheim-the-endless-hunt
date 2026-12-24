@@ -4762,8 +4762,10 @@ func _check_rebind() -> void:
 	key.pressed = true
 	menu._input(key)
 	_expect("the next key is the new one, and the row that had it takes the old: %s" % menu._note.text,
-		not menu.is_waiting() and dodge.text == "Dodge:  Q" and Keys.name_of(&"skill_3") == "Space" and menu._note.text.contains("Third rune took Space"))
-	_expect("the labels in the game follow", BuildText.key(2) == "Space" and InputMap.event_is_action(key, &"dodge") and not InputMap.event_is_action(key, &"skill_3"))
+		not menu.is_waiting() and dodge.text == "Dodge:  Q" and Keys.name_of(&"skill_3") == "Space" and menu._note.text.contains("In a menu: tab to the left took Space"))
+	_expect("the keys follow, and he has one attack key and no key for a second rune",
+		InputMap.event_is_action(key, &"dodge") and not InputMap.event_is_action(key, &"skill_3") and BuildText.key(0) == "Left click" and BuildText.key(1) == "No key"
+		and Player.SKILL_ACTIONS.size() == 1 and not Keys.ACTIONS.any(func(row: Array) -> bool: return row[0] == &"skill_2") and not rows.any(func(row: Button) -> bool: return row.text.contains("rune")))
 	Keys.reset()
 	Settings._loaded = false
 	Settings.load_once()

@@ -63,7 +63,8 @@ const BOLT_AIM := 120.0
 ## With auto attack on: how far off he picks a mark, and how far ahead of him a slam lands.
 const AUTO_RANGE := 420.0
 const AUTO_SLAM := 75.0
-const SKILL_ACTIONS: Array[StringName] = [&"skill_1", &"skill_2", &"skill_3", &"skill_4"]
+## He has one skill, and this casts it.
+const SKILL_ACTIONS: Array[StringName] = [&"skill_1"]
 
 @export var level: Level
 
@@ -161,7 +162,7 @@ func _process(delta: float) -> void:
 		cooldowns[i] = maxf(0.0, cooldowns[i] - delta)
 		if cooldowns[i] > 0.0 or is_dodging():
 			continue
-		if Input.is_action_pressed(SKILL_ACTIONS[i]):
+		if i < SKILL_ACTIONS.size() and Input.is_action_pressed(SKILL_ACTIONS[i]):
 			_cast(i)
 		elif prey != null and is_instance_valid(prey) and ground.distance_to(prey.ground) - prey.radius <= auto_reach(skills[i]):
 			# His own hand, not the pointer, picks the mark.
