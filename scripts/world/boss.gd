@@ -12,6 +12,10 @@ const END_CALLS := 3
 ## The share of his health below which a crowned boss rages, and how much faster he then does everything.
 const RAGE_AT := 0.4
 const RAGE_SPEED := 1.3
+## Real seconds time stops and then takes to speed up again when the rage begins, and the reach of the ring it sends out.
+const RAGE_STOP := 0.14
+const RAGE_SLOW := 0.6
+const RAGE_RING := 280.0
 const RAGE_COLOR := Color(1.5, 0.72, 0.6)
 
 var title := ""
@@ -113,6 +117,9 @@ func _rage() -> void:
 	elite_color = RAGE_COLOR
 	_roar()
 	level.player.camera.shake(7.0)
+	# The fight holds its breath as it turns.
+	level.hit_stop.strike(RAGE_STOP, RAGE_SLOW)
+	level.add_effect(Burst.create(ground, RAGE_RING, RAGE_COLOR))
 	level.message.emit("%s rages!" % short_name, Color(1.0, 0.45, 0.35))
 
 

@@ -81,6 +81,7 @@ func _run() -> void:
 		await _check_endings()
 		await _check_new_supports()
 		await _check_bolt()
+		await _check_crit_feel()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -769,6 +770,36 @@ func _check_bolt() -> void:
 	var unhurt: Array = wounds.call()
 	thunderer._strike_bolt(SkillUse.of(thunderer.skills[0]))
 	_expect("aimed at nothing, it strikes nobody", wounds.call() == unhurt)
+	await _close()
+
+
+## A critical hit is heard and felt apart from a plain one, and so is the moment a crowned boss turns.
+func _check_crit_feel() -> void:
+	await _open()
+	_main.start_map(10, 11)
+	var arena: Level = _main.level
+	var struck: Draugr = arena.enemies.filter(func(enemy: Draugr) -> bool: return not enemy is Boss)[0]
+	struck.max_health = 9000.0
+	struck.health = 9000.0
+	# Within hearing.
+	_main.player.place(arena.map.constrain(struck.ground + Vector2(60, 0), 14.0))
+	var crit_sounds := func() -> int: return int(Sound.play_counts.get(&"crit", 0))
+	var heard_before: int = crit_sounds.call()
+	arena.hit_stop.cancel()
+	struck.take_hit({&"physical": 10.0}, Vector2.RIGHT)
+	_expect("a plain hit has no sound of a critical one and stops nothing", crit_sounds.call() == heard_before and arena.hit_stop._freeze_left == 0.0 and struck._flash == struck.hit_flash)
+	await create_timer(0.2).timeout
+	struck.take_hit({&"physical": 10.0}, Vector2.RIGHT, Vector2.RIGHT, true)
+	_expect("a critical hit is heard, stops time for a blink and flashes brighter", crit_sounds.call() == heard_before + 1 and arena.hit_stop._freeze_left > 0.0 and arena.hit_stop._slow_left == 0.0 and struck._flash > struck.hit_flash)
+	var held := arena.hit_stop._freeze_left
+	struck.take_hit({&"physical": 10.0}, Vector2.RIGHT, Vector2.RIGHT, true)
+	_expect("a second one right after does not stop it longer", arena.hit_stop._freeze_left == held)
+	arena.hit_stop.cancel()
+	var rings := func() -> int: return _main.find_children("*", "", true, false).filter(func(node: Node) -> bool: return node is Burst).size()
+	var rings_before: int = rings.call()
+	arena.boss._rage()
+	_expect("a boss that turns holds the fight still and sends out a ring", arena.hit_stop._freeze_left > 0.1 and arena.hit_stop._slow_left > 0.0 and rings.call() == rings_before + 1)
+	arena.hit_stop.cancel()
 	await _close()
 
 
