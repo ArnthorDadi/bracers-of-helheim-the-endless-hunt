@@ -1,15 +1,15 @@
 class_name LevelView
 extends Control
-## A level reached: the fight stands still and he chooses one of three small rises. The mouse or left and
-## right mark a card, a click or the accept key takes it. There is no way out but to choose.
+## A level reached: the fight stands still and he chooses one of three small rises. They stand as a column
+## of cards, as the prizes of a chest do. The mouse or up and down mark a card, a click or the accept key takes it. There is no way out but to choose.
 
 signal chosen(rise: int)
 
 const GOLD := Color(1.0, 0.85, 0.4)
 const QUIET := Color(0.62, 0.69, 0.77)
 const PANEL := Color(0.05, 0.07, 0.11)
-const CARD := Vector2(300, 190)
-const GAP := 28.0
+const CARD := Vector2(600, 88)
+const GAP := 12.0
 ## No key or click chooses sooner than this, in real seconds: he was in the middle of a fight, hammering.
 const DEAF := 0.6
 
@@ -60,6 +60,13 @@ func handle(event: InputEvent) -> void:
 					take(card)
 		return
 	for way: int in [-1, 1]:
+		if event.is_action_pressed(&"ui_up" if way < 0 else &"ui_down") or event.is_action_pressed(&"move_up" if way < 0 else &"move_down"):
+			var next := clampi(_cursor + way, 0, _offers.size() - 1)
+			if next != _cursor:
+				_cursor = next
+				Sound.play(&"ui_move")
+			return
+		# Left and right walk them too, round and round, as when they stood side by side.
 		if event.is_action_pressed(&"ui_left" if way < 0 else &"ui_right") or event.is_action_pressed(&"move_left" if way < 0 else &"move_right"):
 			_cursor = posmod(_cursor + way, _offers.size())
 			Sound.play(&"ui_move")
@@ -83,8 +90,7 @@ func _process(delta: float) -> void:
 
 
 func _card(card: int) -> Rect2:
-	var wide := _offers.size() * CARD.x + (_offers.size() - 1) * GAP
-	return Rect2((size.x - wide) / 2.0 + card * (CARD.x + GAP), size.y * 0.36, CARD.x, CARD.y)
+	return Rect2((size.x - CARD.x) / 2.0, size.y * 0.36 + card * (CARD.y + GAP), CARD.x, CARD.y)
 
 
 ## The foot of a card: what he has of this rise now and what choosing it makes it, in the rise's own number ("Now +6, with this +12.").
@@ -126,7 +132,14 @@ func _draw() -> void:
 		if marked:
 			var beat := 0.5 + 0.5 * sin(_age * 6.0)
 			draw_rect(rect.grow(6.0 + 2.0 * beat), Color(1, 1, 1, 0.8), false, 2.0)
-		draw_string(font, rect.position + Vector2(22, 48), row[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(color, risen))
-		draw_multiline_string(font, rect.position + Vector2(22, 92), row[1], HORIZONTAL_ALIGNMENT_LEFT, CARD.x - 44.0, 20, 3, Color(1, 1, 1, risen))
+		# Its mark stands at the left end, as a prize's picture does: a rise, in the rise's own colour.
+		var mark := Rect2(rect.position, Vector2(CARD.y, CARD.y))
+		draw_rect(mark, Color(color, risen * 0.16))
+		draw_line(Vector2(mark.end.x, mark.position.y), mark.end, Color(color, risen * (1.0 if marked else 0.55)), 2.0)
+		var middle := mark.get_center()
+		draw_colored_polygon([middle + Vector2(0, -22), middle + Vector2(20, 2), middle + Vector2(8, 2), middle + Vector2(8, 22), middle + Vector2(-8, 22), middle + Vector2(-8, 2), middle + Vector2(-20, 2)], Color(color, risen))
+		var left := mark.end.x + 20.0
 		var held := _growth.held(_offers[card])
-		draw_string(font, rect.position + Vector2(22, CARD.y - 20.0), held_text(_offers[card], held), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(QUIET, risen))
+		draw_string(font, Vector2(left, rect.position.y + 33.0), row[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(color, risen))
+		draw_string(font, Vector2(rect.end.x - 276.0, rect.position.y + 30.0), held_text(_offers[card], held), HORIZONTAL_ALIGNMENT_RIGHT, 260.0, 14, Color(QUIET, risen))
+		draw_multiline_string(font, Vector2(left, rect.position.y + 60.0), row[1], HORIZONTAL_ALIGNMENT_LEFT, rect.end.x - left - 16.0, 16, 1, Color(1, 1, 1, risen))
