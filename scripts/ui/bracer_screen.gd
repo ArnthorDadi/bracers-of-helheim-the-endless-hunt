@@ -50,6 +50,10 @@ var _shown_bracer: Bracer
 var _shown_links: Array[Vector2i] = []
 var _gold := Label.new()
 var _filter := Button.new()
+var _sort := Button.new()
+var _bag_label := Label.new()
+## While something is dragged every slot shows, so it can be put down.
+var _dragging := false
 var _junk := Button.new()
 
 
@@ -134,9 +138,8 @@ func _build() -> void:
 
 	_add_label(_title, Vector2(BAG_AT.x, 54), 28)
 	_add_label(_bonuses, Vector2(BAG_AT.x, 94), 16)
-	var bag_label := Label.new()
-	bag_label.text = "Bag"
-	_add_label(bag_label, Vector2(BAG_AT.x, 198), 18)
+	_bag_label.text = "Orbs"
+	_add_label(_bag_label, Vector2(BAG_AT.x, 198), 18)
 	var armor_label := Label.new()
 	armor_label.text = "Armor"
 	_add_label(armor_label, Vector2(ARMOR_X, 198), 18)
@@ -147,9 +150,8 @@ func _build() -> void:
 	_add_label(hint, Vector2(BAG_AT.x, 688), 15)
 	_add_label(_gold, Vector2(BAG_AT.x + 380, 198), 18)
 	_gold.modulate = Loot.GOLD_COLOR
-	var sort := Button.new()
-	sort.text = "Sort"
-	_add_button(sort, Rect2(BAG_AT.x + 502, 196, 80, 28), func() -> void:
+	_sort.text = "Sort"
+	_add_button(_sort, Rect2(BAG_AT.x + 502, 196, 80, 28), func() -> void:
 		player.inventory.sort(player.inventory.slots)
 		Sound.play(&"socket"))
 	_add_button(_filter, Rect2(BAG_AT.x + 86, 684, 262, 28), func() -> void:
@@ -199,7 +201,7 @@ func _change_filter() -> void:
 func _show_filter() -> void:
 	_filter.text = "Pick up gear: %s" % ["everything", "magic or better", "rare or better"][Settings.pickup]
 	_junk.text = "The rest: %s" % ("break it down" if Settings.break_junk else "leave it")
-	_junk.visible = Settings.pickup > Gear.Rarity.NORMAL
+	_junk.visible = _filter.visible and Settings.pickup > Gear.Rarity.NORMAL
 
 
 func _show_gold() -> void:
@@ -383,8 +385,16 @@ func _refresh() -> void:
 		_put(tile, inventory.armor[tile.index])
 	_show_gold()
 	var power := bracer.power()
+	# No bag to look into: his orbs stand as counters. Gear or a rune that did not go on (sparring, a
+	# chest he died over) still shows, with what sorts and filters it; empty slots only while he drags.
+	var loose := inventory.slots.any(func(item: RefCounted) -> bool: return item is Gear or item is Rune)
+	_bag_label.text = "Bag" if loose else "Orbs"
+	_sort.visible = loose
+	_filter.visible = loose
+	_junk.visible = loose and Settings.pickup > Gear.Rarity.NORMAL
 	for tile: ItemTile in _bag_tiles:
 		_put(tile, inventory.slots[tile.index])
+		tile.visible = tile.item != null or _dragging
 		tile.is_new = inventory.fresh.has(tile.item)
 		if tile.item is Bracer:
 			tile.change = inventory.gain(tile.item as Bracer)
@@ -565,11 +575,15 @@ func _watch(control: Control) -> void:
 			_update_card())
 
 
-## The card would be in the way of a dragged item.
+## The card would be in the way of a dragged item, and the empty slots show so it can be put down.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_DRAG_BEGIN:
 		_hovered = null
 		_card.visible = false
+	if what == NOTIFICATION_DRAG_BEGIN or what == NOTIFICATION_DRAG_END:
+		_dragging = what == NOTIFICATION_DRAG_BEGIN
+		for tile: ItemTile in _bag_tiles:
+			tile.visible = tile.item != null or _dragging
 
 
 static func _link_start(link: Vector2i) -> Vector2:
