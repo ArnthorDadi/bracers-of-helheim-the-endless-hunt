@@ -340,6 +340,15 @@ EFFECTS = {
     "equip": lambda r: mixed((0, hiss(r, 0.1, 400, 2600, 40), 1.0), (0.06, ring([523, 1130, 1720, 2590], 0.6, 9), 0.5), (0, drum(r, 90, 0.25, 0.3), 0.6)),
     "salvage": lambda r: mixed(*[(i * 0.06, ring([r.uniform(700, 1900), r.uniform(2000, 4200)], 0.35, 16), 0.5) for i in range(4)], (0, hiss(r, 0.3, 500, 3000, 14), 0.7)),
     "reroll": lambda r: mixed(*[(at, ring([1046, 2410, 3890], 0.5, 12), 0.6) for at in (0, 0.16, 0.36)], (0.36, arpeggio((12, 17, 19), 0.05, 0.8), 0.6)),
+    # The Norns smile: three bright bells climbing, over a breath of voices.
+    "norns": lambda r: mixed(*[(i * 0.13, ring([f, f * 2.01, f * 3.02], 1.6, 3.2), 0.5) for i, f in enumerate((1318, 1760, 2637))],
+                             (0.1, choir(r, note(12), 1.2, 0.25, 0.9), 0.1), (0.38, arpeggio((24, 28, 31, 36), 0.06, 1.1, 2.2), 0.35)),
+    # The quiet road: a long soft breath and one low warm bell.
+    "rest": lambda r: mixed((0, whoosh(r, 1.3, 250, 1100), 0.7), (0.25, ring([392, 588, 784], 1.3, 3.5), 0.35),
+                            (0.3, sweep(260, 390, 0.8, 3) * np.sin(np.pi * seconds(0.8) / 0.8), 0.18)),
+    # Brokk at work: two hammer blows on the anvil, the second ringing out.
+    "anvil": lambda r: mixed(*[(at, mixed((0, ring([1240, 2010, 3170, 4460], length, decay), 0.7), (0, hiss(r, 0.05, 1800, 8000, 70), 1.0),
+                                          (0, drum(r, 110, 0.18, 0.6), 0.7)), gain) for at, length, decay, gain in ((0, 0.3, 14, 0.8), (0.24, 1.1, 5, 1.0))]),
 }
 MUSIC = {"title": (title, -19), "dungeon": (dungeon, -23), "boss": (boss, -17)}
 

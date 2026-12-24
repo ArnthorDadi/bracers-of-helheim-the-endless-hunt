@@ -50,6 +50,8 @@ var luck_odds := Blessings.LUCK_ODDS
 var _luck := RandomNumberGenerator.new()
 ## How often a smith waits on one of the roads on the way: 0 never, 1 always.
 var smith_odds := MapOffer.SMITH_ODDS
+## What the quiet road gave back when its door was picked, told once he stands on the map.
+var _rested := 0.0
 ## The smith's own dice, so the doors stay what they would have been without him.
 var _fate := RandomNumberGenerator.new()
 var _door_stage := 0
@@ -338,7 +340,11 @@ func _choose(offer: MapOffer) -> void:
 		_gifts_left = offer.gifts()
 		# A quiet road lets wounds close a little, before any bargain is struck on it.
 		# Through heal, so the Oath of Blood halves it.
+		var wounded := player.health
 		player.heal(player.max_health() * offer.rest())
+		_rested = player.health - wounded
+		if _rested >= 1.0:
+			Sound.play(&"rest")
 		if not _offer_gift():
 			_go_through()
 		return
@@ -369,6 +375,8 @@ func _offer_gift() -> bool:
 	if not second and bargain < 0 and gifts.size() == Blessings.OFFERED and _luck.randf() < luck_odds and player.inventory.blessings.can_double(gifts[Blessings.LUCKY_CARD]):
 		lucky = Blessings.LUCKY_CARD
 	blessing_view.set_offers(gifts, second, bargain, lucky)
+	if lucky >= 0:
+		Sound.play(&"norns")
 	get_tree().paused = true
 	blessing_view.open()
 	return true
@@ -406,11 +414,14 @@ func _go_through() -> void:
 		# Wounds go with him through the door. Only the hall makes him whole.
 		var wounds := player.max_health() - player.health
 		start_map(stage, randi(), offer)
+		if _rested >= 1.0:
+			hud.show_message("The quiet road closed your wounds: +%d health" % roundi(_rested), Color(0.55, 0.9, 0.6))
+		_rested = 0.0
 		if offer.smith:
 			# Before his health is set, so better mail does not read as a wound.
 			var made := player.inventory.smith_work()
 			if not made.is_empty():
-				Sound.play(&"equip")
+				Sound.play(&"anvil")
 				hud.show_message("Brokk forges you a %s" % made[1] if made[0] == "" else "Brokk's work: %s is now %s" % [made[0], made[1]], MapOffer.SMITH_COLOR)
 		player.health = maxf(1.0, player.max_health() - wounds)
 		hud.announce(Run.title(stage), offer.title(), offer.color(), player.position + Vector2.DOWN)

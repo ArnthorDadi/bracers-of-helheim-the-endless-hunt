@@ -101,6 +101,7 @@ func _run() -> void:
 		await _check_norns()
 		await _check_quiet_road()
 		await _check_smith()
+		await _check_road_sounds()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -133,6 +134,8 @@ func _open(save_path: String = "") -> void:
 	_main.player.use_mouse = false
 	# The smith comes by chance and changes what he wears: only his own check lets him.
 	_main.smith_odds = 0.0
+	# The Norns too: one offering in eight would change its title and what a gift gives.
+	_main.luck_odds = 0.0
 
 
 func _close() -> void:
@@ -899,6 +902,45 @@ func _check_quiet_road() -> void:
 	_main.luck_odds = Blessings.LUCK_ODDS
 	_expect("a quiet road closes his wounds by 15%% and a road with a danger by nothing: %.2f and %.2f" % [road_got[0], road_got[1]],
 		absf(road_got[0] - 0.15) < 0.03 and absf(road_got[1]) < 0.03)
+	await _close()
+
+
+## The Norns, the quiet road and the smith each have a sound of their own, and the road says what it gave.
+func _check_road_sounds() -> void:
+	await _open()
+	_main.start_map(2, 7)
+	# A sound just played by the check before is not played again at once.
+	for chime_wait: int in 45:
+		await process_frame
+	var chime_before: Array[int] = []
+	for chime_name: StringName in [&"rest", &"norns", &"anvil"]:
+		chime_before.append(int(Sound.play_counts.get(chime_name, 0)))
+	_main.luck_odds = 1.0
+	_main.smith_odds = 1.0
+	_main._fate.seed = 5
+	_main.player.health = _main.player.max_health() * 0.5
+	_main._choose_next(3)
+	# The quiet door, whoever waits behind it.
+	for chime_offer: MapOffer in _main._offers:
+		chime_offer.smith = chime_offer == _main._offers[0]
+	_main._views[Station.Kind.MAPS]._cards[0].pressed.emit()
+	await process_frame
+	while _main.blessing_view.visible:
+		_main.blessing_view._cards[0].pressed.emit()
+		await process_frame
+		await process_frame
+	var chime_got: Array[int] = []
+	var chime_at := 0
+	for chime_name: StringName in [&"rest", &"norns", &"anvil"]:
+		chime_got.append(int(Sound.play_counts.get(chime_name, 0)) - chime_before[chime_at])
+		chime_at += 1
+	var chime_told := false
+	for chime_line: Array in _main.hud._messages:
+		chime_told = chime_told or str(chime_line[0]).begins_with("The quiet road closed your wounds: +")
+	_expect("the quiet road, the Norns and the smith each sound once, and the road says what it gave: %s %s" % [chime_got, chime_told],
+		chime_got == ([1, 1, 1] as Array[int]) and chime_told)
+	_main.smith_odds = MapOffer.SMITH_ODDS
+	_main.luck_odds = Blessings.LUCK_ODDS
 	await _close()
 
 
