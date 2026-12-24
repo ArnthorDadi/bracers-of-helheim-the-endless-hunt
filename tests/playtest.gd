@@ -5419,6 +5419,8 @@ func _check_paper_look() -> void:
 	var edged_props := 0
 	var chests := 0
 	var edged_chests := 0
+	var torches := 0
+	var edged_torches := 0
 	for thing: Node in level.actors.get_children():
 		var copies := thing.get_children().filter(func(child: Node) -> bool: return child is Node2D and (child as Node2D).material == Paper.flat() and (child as Node2D).show_behind_parent).size()
 		if thing is Prop:
@@ -5427,8 +5429,12 @@ func _check_paper_look() -> void:
 		elif thing is Chest:
 			chests += 1
 			edged_chests += int(copies == 4)
-	_expect("props and chests have a paper edge too: %d of %d props, %d of %d chests" % [edged_props, props, edged_chests, chests],
-		props > 0 and edged_props == props and chests > 0 and edged_chests == chests)
+		for torch: Node in thing.get_children():
+			if torch is Torch:
+				torches += 1
+				edged_torches += int(torch.get_children().filter(func(child: Node) -> bool: return child is Node2D and (child as Node2D).material == Paper.flat()).size() == 4)
+	_expect("props, chests and the walls' torches have a paper edge too: %d of %d props, %d of %d chests, %d of %d torches" % [edged_props, props, edged_chests, chests, edged_torches, torches],
+		props > 0 and edged_props == props and chests > 0 and edged_chests == chests and torches > 0 and edged_torches == torches)
 	Paper.on = false
 	_main.start_map(4, 11)
 	await process_frame
