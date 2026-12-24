@@ -37,6 +37,8 @@ func setup(p_level: Level, at: Vector2) -> void:
 	title = "Garm, Hound of Hel"
 	short_name = "Garm"
 	subtitle = "The hunt ends here"
+	end_title = "Garm, Unchained"
+	end_subtitle = "Nothing holds him now"
 	call_text = "Garm calls his pack!"
 	summoned = 4
 	_set_strength(HEALTH, DAMAGE)

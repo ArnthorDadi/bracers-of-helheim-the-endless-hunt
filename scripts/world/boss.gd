@@ -1,16 +1,32 @@
 class_name Boss
 extends Draugr
 ## What all map bosses share: an entrance, a roar, and calling the dead at 2/3 and 1/3 health.
+## The one that ends a hunt is crowned: larger, stronger, calls the dead once more, and rages when he is nearly down.
 
 const ROAR_TIME := 0.8
+## A crowned boss against the same boss on the way there.
+const END_HEALTH := 1.35
+const END_DAMAGE := 1.2
+const END_SIZE := 1.18
+const END_CALLS := 3
+## The share of his health below which a crowned boss rages, and how much faster he then does everything.
+const RAGE_AT := 0.4
+const RAGE_SPEED := 1.3
+const RAGE_COLOR := Color(1.5, 0.72, 0.6)
 
 var title := ""
 ## As in "Hrodvar has fallen".
 var short_name := ""
 var subtitle := ""
+## What he is called when he ends a hunt.
+var end_title := ""
+var end_subtitle := ""
+var is_end := false
+var is_raging := false
 ## Draugr called each time.
 var summoned := 8
 var call_text := ""
+var _calls := 2
 var _summons_left := 2
 ## Looks only: the body swells while roaring.
 var _roar_left := 0.0
@@ -37,6 +53,21 @@ func _set_strength(first_health: float, first_damage: float) -> void:
 	damage = first_damage * pow(1.12, level.depth - 1)
 
 
+## Makes him the end of a hunt. Call once, after setup.
+func crown() -> void:
+	is_end = true
+	title = end_title
+	subtitle = end_subtitle
+	max_health *= END_HEALTH
+	health = max_health
+	damage *= END_DAMAGE
+	_calls = END_CALLS
+	_summons_left = END_CALLS
+	_full_scale *= END_SIZE
+	_body.scale = _full_scale
+	bar_height *= END_SIZE
+
+
 func spoken_name() -> String:
 	return title
 
@@ -48,7 +79,9 @@ func wake() -> void:
 
 func _process(delta: float) -> void:
 	_roar_left = maxf(0.0, _roar_left - delta)
-	super(delta)
+	if is_end and not is_raging and health > 0.0 and health < max_health * RAGE_AT:
+		_rage()
+	super(delta * RAGE_SPEED if is_raging else delta)
 
 
 func _animate() -> void:
@@ -75,6 +108,14 @@ func _roar() -> void:
 	level.add_effect(Roar.create(ground))
 
 
+func _rage() -> void:
+	is_raging = true
+	elite_color = RAGE_COLOR
+	_roar()
+	level.player.camera.shake(7.0)
+	level.message.emit("%s rages!" % short_name, Color(1.0, 0.45, 0.35))
+
+
 func _warn(warning: Node2D) -> void:
 	_warnings = _warnings.filter(func(old: Variant) -> bool: return is_instance_valid(old))
 	_warnings.append(warning)
@@ -82,7 +123,7 @@ func _warn(warning: Node2D) -> void:
 
 
 func _call_the_dead() -> void:
-	if _summons_left <= 0 or health >= max_health * _summons_left / 3.0:
+	if _summons_left <= 0 or health >= max_health * _summons_left / (_calls + 1.0):
 		return
 	_summons_left -= 1
 	_roar()
