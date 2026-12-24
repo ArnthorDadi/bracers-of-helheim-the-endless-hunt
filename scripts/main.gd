@@ -29,6 +29,7 @@ var sparring: Sparring
 @onready var stats_view := StatsView.new()
 @onready var blessing_view := BlessingView.new()
 @onready var hoard_view := HoardView.new()
+@onready var level_view := LevelView.new()
 @onready var minimap: Minimap = $Interface/Minimap
 @onready var menu_tabs := MenuTabs.new()
 @onready var _darkness: CanvasModulate = $Level/Darkness
@@ -98,6 +99,14 @@ func _ready() -> void:
 		get_tree().paused = false
 		level.take_prize(prize, _hoard_at))
 	level.hoard_opened.connect(_open_hoard)
+	$Interface.add_child(level_view)
+	level_view.chosen.connect(func(rise: int) -> void:
+		_rise(rise)
+		if player.inventory.growth.waiting > 0:
+			level_view.open(player.inventory.growth)
+		else:
+			get_tree().paused = false)
+	level.leveled.connect(_level_up)
 	level.message.connect(hud.show_message)
 	level.deeds = player.inventory.deeds
 	level.cleared.connect(func() -> void:
@@ -160,7 +169,36 @@ func _open_hoard(prizes: Array[Loot], tier: int, at: Vector2) -> void:
 	hoard_view.open(prizes, tier)
 
 
+## A level reached: the fight stands still while he chooses a rise. Without the ceremony he is handed the
+## first of the three.
+func _level_up() -> void:
+	var growth := player.inventory.growth
+	if growth.waiting == 0 or player.is_dead():
+		return
+	Sound.play(&"power_up")
+	hud.show_message("Level %d" % growth.level(), StationView.GOLD)
+	if not ceremonies:
+		while growth.waiting > 0:
+			_rise(growth.offer()[0])
+		return
+	get_tree().paused = true
+	level_view.open(growth)
+
+
+func _rise(rise: int) -> void:
+	var health_before := player.max_health()
+	player.inventory.take_rise(rise)
+	# More room for health comes filled.
+	player.health += maxf(0.0, player.max_health() - health_before)
+	hud.show_message("%s: %s" % [Growth.RISES[rise][0], Growth.RISES[rise][1]], Growth.RISES[rise][5])
+
+
 func _input(event: InputEvent) -> void:
+	if level_view.visible:
+		# It takes every key and the mouse, and none reaches the game behind it.
+		level_view.handle(event)
+		get_viewport().set_input_as_handled()
+		return
 	if hoard_view.visible:
 		# It takes every key and the mouse, and none reaches the game behind it.
 		hoard_view.handle(event)

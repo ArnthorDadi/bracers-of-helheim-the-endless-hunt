@@ -114,6 +114,7 @@ func _run() -> void:
 		await _check_thread()
 		await _check_rot_and_trail()
 		await _check_hoard()
+		await _check_levels()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -153,6 +154,8 @@ func _open(save_path: String = "") -> void:
 	_main.ceremonies = false
 	# The Norns too: one offering in eight would change its title and what a gift gives.
 	_main.luck_odds = 0.0
+	# And levels, whose rises would change what a blow does: only hunts and their own check have them.
+	_main.level.levels = false
 
 
 func _close() -> void:
@@ -240,6 +243,9 @@ func _climb(map_seed: int) -> void:
 	for asked_gift: String in OS.get_environment("CLIMB_GIFTS").split(",", false):
 		_main.player.inventory.take_blessing(int(asked_gift))
 	print("given: %s" % [_main.player.inventory.blessings.taken])
+	# CLIMB_LEVELS=0 hunts without levels, to weigh them against none.
+	_main.level.levels = OS.get_environment("CLIMB_LEVELS") != "0"
+	print("levels: %s" % _main.level.levels)
 	# One of the hunts takes the cursed door every time, so every round weighs it against the quiet one.
 	var climb_door := 2 if map_seed == 22 and OS.get_environment("CLIMB_DOOR") == "" else clampi(int(OS.get_environment("CLIMB_DOOR")), 0, 2)
 	print("door: %d" % climb_door)
@@ -298,6 +304,7 @@ func _climb(map_seed: int) -> void:
 		print("stage %d: %s after %.0fs, %d health, prize %s, power %d, %d runes, %d sockets, %d gold" % [stage,
 			"cleared" if cleared else ("died" if _main.player.is_dead() else "ran out of time"), time, roundi(_main.player.health),
 			MapOffer.REWARDS[_main.level.offer.reward], _power(), bag.owned_runes().size(), bag.bracer.socket_count, bag.gold])
+		print("level %d: %d, rises %s" % [stage, bag.growth.level(), bag.growth.taken])
 		print("wounds %d: %d hits took %.0f%% of his health, lowest %.0f%%, hardest %.0f%% from %s, last from %s, boss %s" % [stage, wounds[0], wounds[1] * 100.0,
 			wounds[3] * 100.0, wounds[2] * 100.0, wounds[4], hunted.last_hit_by, _main.level.boss.spoken_name() if _main.level.boss != null else "down"])
 		# Who took it from him, over the whole hunt so far: the wounds line only names the hardest blow.
@@ -4423,3 +4430,64 @@ func _check_archers() -> void:
 		most = maxi(most, level.archers_aiming())
 	_expect("few take aim at once: %d" % most, most > 0 and most <= Archer.MOST_AIMING)
 	await _close()
+
+
+## Kills fill a bar, a full bar is a level, and a level stops the fight for a choice of three small rises.
+func _check_levels() -> void:
+	_main.start_map(3, 5)
+	await process_frame
+	var level := _main.level
+	var player := _main.player
+	var growth := player.inventory.growth
+	level.levels = true
+	_main.ceremonies = true
+	for foe: Draugr in level.enemies.duplicate():
+		foe.process_mode = Node.PROCESS_MODE_DISABLED
+	var kill := func() -> void:
+		var foe := level.spawn(Level.DRAUGR, player.ground + Vector2(260, 0))
+		foe.take_hit({&"physical": 100000.0}, Vector2.ZERO, Vector2.RIGHT)
+	for kills: int in Growth.FIRST - 1:
+		kill.call()
+	await process_frame
+	_expect("kills fill the bar: %d of %d, still level 1" % [growth.xp, Growth.need(1)], growth.level() == 1 and growth.xp == Growth.FIRST - 1 and not _main.level_view.visible and not paused)
+	var damage_before := player.inventory.stat(&"damage", 100.0)
+	var health_before := player.max_health()
+	kill.call()
+	await process_frame
+	await process_frame
+	var view := _main.level_view
+	_expect("a full bar is level 2: the fight stands still and three different rises are offered", growth.level() == 2 and growth.waiting == 1 and growth.xp == 0 and view.visible and paused
+		and view.offers().size() == 3 and view.offers()[0] != view.offers()[1] and view.offers()[1] != view.offers()[2] and view.offers()[0] != view.offers()[2])
+	var press := func(action: StringName) -> void:
+		for down: bool in [true, false]:
+			var key := InputEventAction.new()
+			key.action = action
+			key.pressed = down
+			Input.parse_input_event(key)
+			await process_frame
+			await process_frame
+	await press.call(&"ui_accept")
+	_expect("it hears nothing at first: he was hammering keys in a fight", not view.is_listening() and view.visible and growth.waiting == 1)
+	view._opened_at -= 1000
+	await press.call(&"skill_1")
+	_expect("no key but his choice closes it", view.visible and paused and growth.waiting == 1)
+	await press.call(&"ui_left")
+	var chosen: int = view.offers()[0]
+	await press.call(&"ui_accept")
+	_expect("choosing one closes it, the fight goes on, and the rise is his: %s" % Growth.RISES[chosen][0], not view.visible and not paused and growth.taken == [chosen] and growth.waiting == 0
+		and (player.inventory.stat(&"damage", 100.0) > damage_before or player.max_health() > health_before or player.inventory.stat(Growth.RISES[chosen][2], 1.0) != 1.0))
+	var boss_worth := Growth.need(2) + Growth.need(3)
+	growth.earn(boss_worth - 1)
+	_expect("two levels at once wait for two choices", growth.waiting == 1 and growth.level() == 3)
+	growth.waiting = 0
+	growth.taken.append(0)
+	_main.ceremonies = false
+	level.levels = true
+	growth.xp = Growth.need(growth.level()) - 1
+	var rises_before := growth.taken.size()
+	kill.call()
+	await process_frame
+	_expect("without the ceremony a rise is handed over and nothing stops", growth.taken.size() == rises_before + 1 and growth.waiting == 0 and not view.visible and not paused)
+	player.inventory.new_run()
+	_expect("a new hunt starts at level 1 with nothing", player.inventory.growth.level() == 1 and player.inventory.growth.taken.is_empty() and player.inventory.stat(&"damage", 100.0) <= damage_before)
+	level.levels = false

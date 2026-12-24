@@ -981,6 +981,32 @@ func _test_stash() -> void:
 	finder.new_run()
 	finder.take_blessing(15)
 	finder.take_blessing(14)
+	var grown := Growth.new()
+	var grown_levels := [grown.earn(Growth.FIRST - 1), grown.earn(1), grown.level(), grown.waiting, grown.xp]
+	var grown_offer := grown.offer()
+	var grown_twin := Growth.new()
+	grown_twin.hunt = grown.hunt
+	grown_twin.waiting = 1
+	var grown_same := grown_offer == grown_twin.offer() and grown_offer == grown.offer()
+	grown.take(grown_offer[0])
+	grown.take(grown_offer[1])
+	var grown_two := grown.earn(Growth.need(2) + Growth.need(3) + 5)
+	grown.take(0)
+	grown.take(0)
+	var grown_back := Growth.new()
+	grown_back.unpack(grown.pack())
+	var grown_bad := Growth.new()
+	grown_bad.unpack([5, 1, 7, 99, -1, 2])
+	var grown_bag := Inventory.new()
+	grown_bag.growth.earn(Growth.FIRST)
+	grown_bag.take_rise(0)
+	var grown_damage := grown_bag.stat(&"damage", 100.0)
+	grown_bag.new_run()
+	_check("kills fill a bar, a full bar is a level with one rise to choose from three, a rise is chosen once a level, and a save keeps it all",
+		[grown_levels, grown_offer.size(), grown_same, grown_two, grown.level(), grown.xp, grown.taken.size(), grown_back.pack() == grown.pack(), grown_bad.taken, grown_bad.waiting],
+		[[0, 1, 2, 1, 0], 3, true, 2, 4, 5, 3, true, [2] as Array[int], 1])
+	_check("a rise is small, it is in his stats, and a new hunt has none", [is_equal_approx(grown_damage, 104.0), is_equal_approx(grown_bag.stat(&"damage", 100.0), 100.0), grown_bag.growth.level(),
+		Growth.need(1), Growth.need(2)], [true, true, 1, Growth.FIRST, Growth.FIRST + Growth.STEP])
 	_check("a joined gift is found once, on the first hunt that holds it, and a new hunt keeps the tally",
 		[finds, finder.found, Blessings.found_words(15, 1), Blessings.found_words(19, 8)],
 		[[15, 14] as Array[int], [15, 14] as Array[int], "Never held before: Fimbulwinter. 1 of 8 joined gifts found.", "Never held before: Einherjar's Feast. Every joined gift found."])
