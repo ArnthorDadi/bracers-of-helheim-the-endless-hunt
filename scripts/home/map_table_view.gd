@@ -212,12 +212,14 @@ func _add_card(offer: MapOffer, at: Vector2, on_the_way := false, waits := "") -
 		var smith := _tag(" Brokk the smith: armor a grade better ", MapOffer.SMITH_COLOR)
 		smith.name = "SmithTag"
 		smith.position = picture.position + Vector2(6, 30)
+		Flourish.glint(smith, MapOffer.SMITH_COLOR.lightened(0.5))
 		card.add_child(smith)
 	if offer.shrine:
 		# Never on the smith's door nor an end boss's, so the same row is free.
 		var shrine := _tag(" Hel's shrine: %d%% health now, +%d souls " % [roundi(MapOffer.SHRINE_PRICE * 100.0), MapOffer.SHRINE_SOULS], MapOffer.SHRINE_COLOR)
 		shrine.name = "ShrineTag"
 		shrine.position = picture.position + Vector2(6, 30)
+		Flourish.glint(shrine, MapOffer.SHRINE_COLOR.lightened(0.5))
 		card.add_child(shrine)
 	if inventory.deeds.wants(offer):
 		# On the picture, where no card's words can reach it.
