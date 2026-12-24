@@ -87,6 +87,8 @@ func _add_card(blessing: int, at: Vector2, bargain := false, lucky := false) -> 
 		close()
 		chosen.emit(blessing))
 	add_child(card)
+	if lucky:
+		Flourish.glint(card, Color(GOLD, 0.7), 110.0)
 	var text := RichTextLabel.new()
 	text.bbcode_enabled = true
 	text.scroll_active = false

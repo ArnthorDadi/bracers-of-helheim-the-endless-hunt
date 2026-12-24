@@ -104,6 +104,7 @@ func _run() -> void:
 		await _check_road_sounds()
 		await _check_shrine()
 		await _check_road_marks()
+		await _check_flourish()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -919,6 +920,47 @@ func _check_quiet_road() -> void:
 	_main.luck_odds = Blessings.LUCK_ODDS
 	_expect("a quiet road closes his wounds by 15%% and a road with a danger by nothing: %.2f and %.2f" % [road_got[0], road_got[1]],
 		absf(road_got[0] - 0.15) < 0.03 and absf(road_got[1]) < 0.03)
+	await _close()
+
+
+## What is rare on the way glints: the smith's and the shrine's tags and the Norns' card, and it moves.
+func _check_flourish() -> void:
+	await _open()
+	_main.start_map(2, 7)
+	await process_frame
+	_main.smith_odds = 1.0
+	_main.shrine_odds = 1.0
+	_main.luck_odds = 1.0
+	_main._choose_next(3)
+	await process_frame
+	var glint_tags := 0
+	var glint_plain := 0
+	for glint_card: Button in _main._views[Station.Kind.MAPS]._cards:
+		for glint_name: String in ["SmithTag", "ShrineTag"]:
+			var glint_tag: Node = glint_card.find_child(glint_name, true, false)
+			glint_tags += int(glint_tag != null and glint_tag.has_node("Glint"))
+		glint_plain += int(glint_card.find_child("BossTag", true, false).has_node("Glint"))
+	_main._views[Station.Kind.MAPS]._cards[0].pressed.emit()
+	await process_frame
+	var glint_cards := 0
+	var glint_band: Control = null
+	for glint_at: int in _main.blessing_view._cards.size():
+		if _main.blessing_view._cards[glint_at].has_node("Glint"):
+			glint_cards += 1
+			glint_band = _main.blessing_view._cards[glint_at].get_node("Glint")
+	var glint_from := glint_band.position.x if glint_band != null else 0.0
+	for i: int in 40:
+		await process_frame
+	var glint_moved := glint_band != null and glint_band.position.x > glint_from + 50.0
+	_expect("the smith's tag, the shrine's tag and the Norns' card glint and nothing else does, and the glint crosses the card: %d %d %d %s" % [glint_tags, glint_plain, glint_cards, glint_moved],
+		glint_tags == 2 and glint_plain == 0 and glint_cards == 1 and glint_moved)
+	while _main.blessing_view.visible:
+		_main.blessing_view._cards[0].pressed.emit()
+		await process_frame
+		await process_frame
+	_main.smith_odds = MapOffer.SMITH_ODDS
+	_main.shrine_odds = MapOffer.SHRINE_ODDS
+	_main.luck_odds = Blessings.LUCK_ODDS
 	await _close()
 
 
