@@ -241,7 +241,7 @@ func _add_card(offer: MapOffer, at: Vector2, on_the_way := false, waits := "") -
 			card.add_child(trophy)
 	if offer.smith:
 		# Never on an end boss's door, so the second row of the picture is free.
-		var smith := _tag(" Brokk the smith: armor a grade better ", MapOffer.SMITH_COLOR)
+		var smith := _tag(" Brokk the smith: an orb of each kind ", MapOffer.SMITH_COLOR)
 		smith.name = "SmithTag"
 		smith.position = picture.position + Vector2(6, 30)
 		Flourish.glint(smith, MapOffer.SMITH_COLOR.lightened(0.5))

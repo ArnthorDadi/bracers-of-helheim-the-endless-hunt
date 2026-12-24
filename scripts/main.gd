@@ -423,7 +423,7 @@ func _choose_next(stage: int) -> void:
 	rng.randomize()
 	_offers = MapOffer.doors(stage, rng)
 	# Rarely Brokk waits on one of the three roads. Not before an end boss: that door has enough to say.
-	if not Run.is_last(stage) and player.inventory.worst_armor() >= 0 and _fate.randf() < smith_odds:
+	if not Run.is_last(stage) and _fate.randf() < smith_odds:
 		_offers[_fate.randi() % _offers.size()].smith = true
 	# And rarely a shrine of Hel stands on a road, never the smith's: a card's picture has room for one of them.
 	if not Run.is_last(stage) and _fate.randf() < shrine_odds:
@@ -602,12 +602,10 @@ func _go_through() -> void:
 				hud.show_message(("Your own cairn%s kept this for you: %s" % ["" if offer.cairn_by == "" else ", where %s felled you," % offer.cairn_by, Blessings.title(left[0])]) if is_own
 					else "From a fallen hunter's cairn: %s" % Blessings.title(left[0]), MapOffer.CAIRN_COLOR)
 		if offer.smith:
-			# Before his health is set, so better mail does not read as a wound.
-			var made := player.inventory.smith_work()
-			if not made.is_empty():
-				player.inventory.road[stage] = int(player.inventory.road.get(stage, 0)) | MapOffer.MET_SMITH
-				Sound.play(&"anvil")
-				hud.show_message("Brokk forges you a %s" % made[1] if made[0] == "" else "Brokk's work: %s is now %s" % [made[0], made[1]], MapOffer.SMITH_COLOR)
+			player.inventory.smith_work()
+			player.inventory.road[stage] = int(player.inventory.road.get(stage, 0)) | MapOffer.MET_SMITH
+			Sound.play(&"anvil")
+			hud.show_message("Brokk's work: an orb of each kind", MapOffer.SMITH_COLOR)
 		player.health = maxf(1.0, player.max_health() - wounds)
 		hud.announce(Run.title(stage), offer.title(), offer.color(), player.position + Vector2.DOWN)
 

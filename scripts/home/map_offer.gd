@@ -124,7 +124,7 @@ var cairn_gift := -1
 var cairn_by := ""
 ## A shrine of Hel stands on this road: health now, more souls when the boss falls.
 var shrine := false
-## Brokk waits on this road: the worst piece of armor he wears comes out a grade better.
+## Brokk waits on this road: he hands over an orb of each kind.
 var smith := false
 
 

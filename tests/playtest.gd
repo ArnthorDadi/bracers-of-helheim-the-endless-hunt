@@ -1468,7 +1468,7 @@ func _check_road_sounds() -> void:
 	await _close()
 
 
-## Rarely a smith waits on one of the roads on the way: the worst piece he wears comes out a grade better.
+## Rarely a smith waits on one of the roads on the way: he hands over an orb of each kind.
 func _check_smith() -> void:
 	await _open()
 	var anvil_bag: Inventory = _main.player.inventory
@@ -1497,16 +1497,18 @@ func _check_smith() -> void:
 		anvil_tags += int(anvil_card.find_child("SmithTag", true, false) != null)
 	_expect("with no luck no smith waits, never before an end boss, else on one road of three, named on its card: %d %d %d %d" % [anvil_none, anvil_last, anvil_count, anvil_tags],
 		anvil_none == 0 and anvil_last == 0 and anvil_count == 1 and anvil_tags == 1)
-	var anvil_slot: int = anvil_bag.worst_armor()
-	var anvil_was: int = -1 if anvil_bag.armor[anvil_slot] == null else int(anvil_bag.armor[anvil_slot].grade)
+	var anvil_count_of := func() -> Array:
+		return range(Orb.Kind.size()).map(func(kind: int) -> int: return 0 if anvil_bag.find_orb(kind as Orb.Kind) == null else anvil_bag.find_orb(kind as Orb.Kind).count)
+	var anvil_was: Array = anvil_count_of.call()
 	_main._views[Station.Kind.MAPS]._cards[maxi(anvil_door, 0)].pressed.emit()
 	await process_frame
 	while _main.blessing_view.visible:
 		_main.blessing_view._cards[0].pressed.emit()
 		await process_frame
 		await process_frame
-	var anvil_now: int = -1 if anvil_bag.armor[anvil_slot] == null else int(anvil_bag.armor[anvil_slot].grade)
-	_expect("through the smith's door his worst armor is a grade better: %d to %d" % [anvil_was, anvil_now], anvil_now == anvil_was + 1)
+	var anvil_now: Array = anvil_count_of.call()
+	_expect("through the smith's door he has one more orb of each kind, and no armor: %s to %s" % [anvil_was, anvil_now],
+		range(Orb.Kind.size()).all(func(kind: int) -> bool: return anvil_now[kind] == anvil_was[kind] + 1) and anvil_bag.armor.all(func(piece: Armor) -> bool: return piece == null))
 	_main.smith_odds = MapOffer.SMITH_ODDS
 	_main.luck_odds = Blessings.LUCK_ODDS
 	await _close()
