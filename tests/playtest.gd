@@ -5384,10 +5384,12 @@ func _check_rune_pick() -> void:
 	var level_before := support.level
 	var cast_before := bag.bracer.main_rune()
 	var again_words := view.compare_words(view._prizes[view._prizes.find(second[2])])
+	var idle_words := bag.rune_fate(skill)
+	var idle_right := idle_words.contains("%s will not feed it" % support.title) == (not support.supports(skill))
 	view.take(view._prizes.find(second[1]))
 	await process_frame
-	_expect("a skill rune taken takes the place of the one he cast, which is destroyed, and a rune he has would grow: %s" % bag.rune_fate(support),
-		bag.bracer.main_rune() == skill and not bag.slots.has(skill) and bag.find_rune(cast_before.id) == null and player.skills.size() == 1 and player.skills[0].rune == skill
+	_expect("a skill rune taken takes the place of the one he cast, which is destroyed, the pick names supports that will not feed it, and a rune he has would grow: %s / %s" % [idle_words, bag.rune_fate(support)],
+		idle_right and not support.supports(skill) and bag.bracer.main_rune() == skill and not bag.slots.has(skill) and bag.find_rune(cast_before.id) == null and player.skills.size() == 1 and player.skills[0].rune == skill
 		and again_words.contains("it becomes level %d" % (level_before + second[2].rune.level)))
 	# No socket is empty: a support he does not have must take the place of one he has.
 	var reach := RuneLibrary.find(&"reach")
