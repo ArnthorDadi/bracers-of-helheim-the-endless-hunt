@@ -30,6 +30,8 @@ var sparring: Sparring
 
 ## What the map table offers on this visit, and what he chose.
 var _offers: Array[MapOffer] = []
+## The stage he is choosing a room for, between two maps of a hunt. 0 when he is not.
+var _next_stage := 0
 var _chosen: MapOffer
 ## Seconds since he took gold that is not saved yet, or -1. Coins come too fast to save each.
 var _gold_age := -1.0
@@ -63,6 +65,8 @@ func _ready() -> void:
 		if sparring == null:
 			hud.show_clear())
 	level.swept.connect(_sweep)
+	level.cleared.connect(_give_reward)
+	_views[Station.Kind.MAPS].closed.connect(_keep_choosing.call_deferred)
 	player.inventory.deeds.done.connect(_reward)
 	level.announced.connect(hud.announce)
 	level.tip.connect(hud.show_tip)
@@ -240,8 +244,46 @@ func _reward(deed: Deeds.Deed) -> void:
 	hud.show_message("Deed done: %s   +%d gold" % [deed.text(), deed.gold], Color(1.0, 0.8, 0.45))
 
 
+## Between two stages there is no hall: three doors, and he must take one.
+func _choose_next(stage: int) -> void:
+	_save()
+	_next_stage = stage
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	_offers = MapOffer.three(rng)
+	(_views[Station.Kind.MAPS] as MapTableView).set_offers(_offers, stage, true)
+	get_tree().paused = true
+	_views[Station.Kind.MAPS].open()
+
+
+## Esc closes any station, but here it would leave him nowhere.
+func _keep_choosing() -> void:
+	if _next_stage > 0 and not is_queued_for_deletion():
+		get_tree().paused = true
+		_views[Station.Kind.MAPS].open()
+
+
+## The room's own reward, when it is not something that lies on the ground.
+func _give_reward() -> void:
+	if sparring != null or level.offer.reward != MapOffer.Reward.FORGE:
+		return
+	if player.inventory.grant_socket():
+		Sound.play(&"equip")
+		hud.show_message("Your bracer has a new socket", MapOffer.REWARD_COLORS[MapOffer.Reward.FORGE])
+	else:
+		# Every socket is there already.
+		player.inventory.add_orbs(Orb.Kind.EMBER, MapOffer.REWARD_ORBS)
+		hud.show_message("+ %d Dwarven Embers" % MapOffer.REWARD_ORBS, MapOffer.REWARD_COLORS[MapOffer.Reward.FORGE])
+
+
 ## He can still change his mind until he walks in.
 func _choose(offer: MapOffer) -> void:
+	if _next_stage > 0:
+		var stage := _next_stage
+		_next_stage = 0
+		start_map(stage, randi(), offer)
+		hud.announce(Run.title(stage), offer.title(), offer.color(), player.position + Vector2.DOWN)
+		return
 	_chosen = offer
 	level.open_portal()
 	hud.show_message("The portal leads to a %s" % offer.title().to_lower(), offer.color())
@@ -268,6 +310,8 @@ func _travel() -> void:
 				_begin_anew("The hunt is won", Color(1.0, 0.85, 0.45))
 				hud.show_message("Hunts won: %d of %d" % [player.inventory.records["wins"], player.inventory.records["runs"]], Color(1.0, 0.85, 0.45))
 				return
+			_choose_next(_next_depth())
+			return
 		go_home(_next_depth())
 		hud.announce("Home", "%s awaits" % Run.title(level.depth), Color(1.0, 0.8, 0.45), player.position + Vector2.DOWN)
 

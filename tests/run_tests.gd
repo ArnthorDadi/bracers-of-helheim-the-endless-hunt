@@ -544,6 +544,27 @@ func _test_home() -> void:
 	_check("every danger and prize turns up", [dangers.size(), prizes.size()], [MapOffer.Danger.size(), MapOffer.Prize.size()])
 	_check("every danger and prize has words", [MapOffer.DANGERS.size(), MapOffer.PRIZES.size()], [MapOffer.Danger.size(), MapOffer.Prize.size()])
 	_check("a plain map drops nothing extra", MapOffer.new().boss_loot(rng).size(), 0)
+	_check("and has no prize", MapOffer.new().reward_loot(rng, [], 3).size(), 0)
+	var doors := MapOffer.three(rng)
+	var door_prizes := doors.map(func(door: MapOffer) -> int: return door.reward)
+	_check("three doors have three different prizes", [door_prizes.has(MapOffer.Reward.NONE), door_prizes[0] != door_prizes[1], door_prizes[1] != door_prizes[2], door_prizes[0] != door_prizes[2]], [false, true, true, true])
+	var prize_room := MapOffer.new()
+	prize_room.reward = MapOffer.Reward.RUNES
+	var prize_runes := prize_room.reward_loot(rng, [&"mjolnir"], 3)
+	_check("a room of runes gives two he does not have, and not the same twice", [prize_runes.size(), prize_runes.all(func(loot: Loot) -> bool: return loot.rune != null and loot.rune.id != &"mjolnir"), prize_runes[0].rune.id != prize_runes[1].rune.id], [2, true, true])
+	prize_room.reward = MapOffer.Reward.ARMOR
+	_check("a room of armor gives two rare pieces", prize_room.reward_loot(rng, [], 3).map(func(loot: Loot) -> int: return loot.armor.rarity), [Gear.Rarity.RARE, Gear.Rarity.RARE])
+	prize_room.reward = MapOffer.Reward.GOLD
+	_check("a room of gold pays more deeper down", [prize_room.reward_loot(rng, [], 1)[0].amount, prize_room.reward_loot(rng, [], 4)[0].amount], [MapOffer.REWARD_GOLD, MapOffer.REWARD_GOLD + 3 * MapOffer.REWARD_GOLD_GROWTH])
+	prize_room.reward = MapOffer.Reward.ORBS
+	_check("a room of orbs gives four of each", prize_room.reward_loot(rng, [], 1).size(), 8)
+	prize_room.reward = MapOffer.Reward.FORGE
+	_check("a socket does not lie on the ground", prize_room.reward_loot(rng, [], 1).size(), 0)
+	var socketed := Inventory.new()
+	var sockets_given := 0
+	while socketed.grant_socket():
+		sockets_given += 1
+	_check("sockets are given until the bracer has them all, each linked", [socketed.bracer.socket_count, sockets_given, socketed.bracer.links.size()], [Bracer.MAX_SOCKETS, Bracer.MAX_SOCKETS - 2, Bracer.MAX_SOCKETS - 1])
 
 	var bag := Inventory.new()
 	_check("no socket without embers", bag.add_socket(), false)

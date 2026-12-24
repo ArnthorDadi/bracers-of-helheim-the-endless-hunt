@@ -12,8 +12,10 @@ const GAP := 32.0
 var _cards: Array[Button] = []
 
 
-func set_offers(offers: Array[MapOffer], depth: int) -> void:
-	_title = "Map table"
+## `on_the_way` between two stages of a hunt, where a door must be picked.
+func set_offers(offers: Array[MapOffer], depth: int, on_the_way := false) -> void:
+	_title = "The way on" if on_the_way else "Map table"
+	_footer = "Choose where the hunt goes next" if on_the_way else "Esc: back"
 	_line = "%s. %s" % [Run.title(depth), "The last of this hunt." if Run.is_last(depth) else "Harder maps pay better."]
 	for card: Button in _cards:
 		card.queue_free()
@@ -80,17 +82,20 @@ func _add_card(offer: MapOffer, at: Vector2) -> Button:
 
 
 static func _describe(offer: MapOffer) -> String:
-	var lines: PackedStringArray = ["[font_size=28][color=#%s]%s[/color][/font_size]" % [offer.color().to_html(false), offer.title()], ""]
+	var lines: PackedStringArray = ["[font_size=28][color=#%s]%s[/color][/font_size]" % [offer.color().to_html(false), offer.title()]]
+	# Right under the name: it is what the door is picked for.
+	lines.append("" if offer.reward == MapOffer.Reward.NONE else "[font_size=20][color=#%s]Prize: %s[/color][/font_size]" % [MapOffer.REWARD_COLORS[offer.reward].to_html(false), MapOffer.REWARDS[offer.reward]])
+	lines.append("")
 	if offer.dangers.is_empty():
 		lines.append("Nothing out of the ordinary.")
 		lines.append("")
-		lines.append("The usual loot.")
+		lines.append("No bonus.")
 	else:
 		lines.append("[color=#%s]Danger[/color]" % Color(1.0, 0.45, 0.35).to_html(false))
 		for danger: MapOffer.Danger in offer.dangers:
 			lines.append(MapOffer.DANGERS[danger])
 		lines.append("")
-		lines.append("[color=#%s]Reward[/color]" % Color(0.55, 0.94, 0.55).to_html(false))
+		lines.append("[color=#%s]Bonus[/color]" % Color(0.55, 0.94, 0.55).to_html(false))
 		for prize: MapOffer.Prize in offer.prizes:
 			lines.append(MapOffer.PRIZES[prize])
 	return "\n".join(lines)

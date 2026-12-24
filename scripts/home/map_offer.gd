@@ -4,6 +4,8 @@ extends RefCounted
 
 enum Danger { SWARM, GRAVES, TOUGH, HASTE, WRATH }
 enum Prize { FORTUNE, HOARD, RUNES, SMITH }
+## What clearing the room gives for certain. It is why he picks one door over another.
+enum Reward { NONE, RUNES, FORGE, ARMOR, GOLD, ORBS }
 
 ## By the number of dangers. The biome gives the rest of the name.
 const MOODS: Array[String] = ["Quiet", "Restless", "Cursed"]
@@ -19,6 +21,20 @@ const PRIZES: Array[String] = [
 	"3 more chests",
 	"The boss drops 3 more runes",
 	"The boss drops 5 embers and 5 threads"]
+const REWARDS: Array[String] = [
+	"",
+	"2 new runes",
+	"A bracer socket",
+	"2 rare armor pieces",
+	"A hoard of gold",
+	"4 embers, 4 threads"]
+const REWARD_COLORS: Array[Color] = [Color.WHITE, Color(0.5, 0.75, 1.0), Color(1.0, 0.6, 0.25), Color(0.8, 0.85, 0.9), Color(1.0, 0.8, 0.4), Color(0.75, 0.6, 1.0)]
+const REWARD_RUNES := 2
+const REWARD_ARMOR := 2
+const REWARD_ORBS := 4
+## Gold for a room of gold on the first stage, and how much more on each deeper one.
+const REWARD_GOLD := 80
+const REWARD_GOLD_GROWTH := 25
 const LARGER := 1.4
 const TOUGHER := 1.4
 const FASTER := 1.2
@@ -30,6 +46,7 @@ const EXTRA_ORBS := 5
 var dangers: Array[Danger] = []
 var prizes: Array[Prize] = []
 var biome := Biome.Kind.BARROW
+var reward := Reward.NONE
 
 
 ## One plain map, one with a danger, and one with two. Each danger brings a prize.
@@ -49,6 +66,12 @@ static func three(rng: RandomNumberGenerator) -> Array[MapOffer]:
 			if not offer.prizes.has(prize):
 				offer.prizes.append(prize)
 		offers.append(offer)
+	# Three different ones, rolled last so the maps themselves stay as they were on a seed.
+	var rewards: Array[int] = []
+	for kind: int in range(1, Reward.size()):
+		rewards.insert(rng.randi() % (rewards.size() + 1), kind)
+	for i: int in offers.size():
+		offers[i].reward = rewards[i] as Reward
 	return offers
 
 
@@ -63,6 +86,29 @@ func color() -> Color:
 ## `amount` when the map has this danger, else 1.
 func times(danger: Danger, amount: float) -> float:
 	return amount if dangers.has(danger) else 1.0
+
+
+## What lies where the boss fell, for clearing the room. A socket is not loot: Main gives it.
+func reward_loot(rng: RandomNumberGenerator, owned: Array[StringName], depth: int) -> Array[Loot]:
+	var drops: Array[Loot] = []
+	match reward:
+		Reward.RUNES:
+			var missing := RuneLibrary.all().filter(func(rune: Rune) -> bool: return not owned.has(rune.id))
+			for i: int in REWARD_RUNES:
+				var pool: Array[Rune] = RuneLibrary.all() if missing.is_empty() else missing
+				var rune := pool[rng.randi() % pool.size()]
+				missing.erase(rune)
+				drops.append(Loot.of_rune(rune))
+		Reward.ARMOR:
+			for i: int in REWARD_ARMOR:
+				drops.append(Loot.of_armor(ArmorForge.roll(Gear.Rarity.RARE, depth, rng)))
+		Reward.GOLD:
+			drops.append(Loot.of_gold(REWARD_GOLD + REWARD_GOLD_GROWTH * (depth - 1)))
+		Reward.ORBS:
+			for i: int in REWARD_ORBS:
+				drops.append(Loot.of(Loot.Kind.EMBER))
+				drops.append(Loot.of(Loot.Kind.THREAD))
+	return drops
 
 
 ## What the boss drops on top of his own loot.
