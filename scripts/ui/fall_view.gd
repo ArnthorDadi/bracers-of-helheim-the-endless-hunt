@@ -53,7 +53,7 @@ func show(level: Level, killer: String) -> void:
 	_story = []
 	_closing = FALL_WORDS
 	_title = "You fell at %s" % Run.title(level.depth).to_lower()
-	_killer = "" if killer == "" else "Slain by %s" % killer
+	_killer = slain_words(killer, level.player.harm)
 	_rows = [["Kills", level.kills, "", Color.WHITE]]
 	if level.best_streak >= StreakView.LEAST:
 		_rows.append(["Longest streak", level.best_streak, "", KillStreak.color_of(level.best_streak)])
@@ -67,6 +67,23 @@ func show(level: Level, killer: String) -> void:
 	if not level.player.inventory.oaths.is_empty():
 		_rows.append(broken_row(level.player.inventory))
 	_gifts = gifts_text("Gifts lost", level.player.inventory.blessings.taken)
+
+
+## Who struck last, and who hurt him most over the whole hunt, which is often someone else: so a fall teaches.
+static func slain_words(killer: String, harm: Dictionary[String, float]) -> String:
+	var worst := ""
+	for attacker: String in harm:
+		if worst == "" or harm[attacker] > harm[worst]:
+			worst = attacker
+	var slain := "" if killer == "" else "Slain by %s" % killer
+	if worst == "":
+		return slain
+	var took := "%d%% of your health" % roundi(harm[worst] * 100.0)
+	if worst == killer:
+		return "%s, who hurt you most this hunt: %s" % [slain, took]
+	# A boss by his name alone: the line is long.
+	var most := "hurt most by %s: %s" % [worst.get_slice(",", 0), took]
+	return most[0].to_upper() + most.substr(1) if slain == "" else "%s   ·   %s" % [slain, most]
 
 
 ## The oaths that fell with him, and the renown they would have paid.

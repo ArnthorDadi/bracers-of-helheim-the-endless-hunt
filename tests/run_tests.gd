@@ -866,6 +866,11 @@ func _test_stash() -> void:
 	SaveFile.read("user://oath_test.json", oath_again)
 	DirAccess.remove_absolute("user://oath_test.json")
 	_check("sworn oaths and the most kept are in the save", [oath_again.oaths, oath_again.most_oaths], [[0, 2, 1], 2])
+	var harm_done: Dictionary[String, float] = {"a Draugr": 0.4, "Garm, Hound of Hel": 1.26, "a Draugr Archer": 1.2}
+	var harm_none: Dictionary[String, float] = {}
+	_check("a fall names who struck last and who hurt him most over the hunt",
+		[FallView.slain_words("a Draugr", harm_done), FallView.slain_words("Garm, Hound of Hel", harm_done), FallView.slain_words("a Draugr", harm_none), FallView.slain_words("", harm_none), FallView.slain_words("", harm_done)],
+		["Slain by a Draugr   ·   hurt most by Garm: 126% of your health", "Slain by Garm, Hound of Hel, who hurt you most this hunt: 126% of your health", "Slain by a Draugr", "", "Hurt most by Garm: 126% of your health"])
 	var way_marks := MapTableView.track(5, false)
 	var way_below := MapTableView.track(11, true)
 	_check("the way on shows the whole hunt: what is done, where he goes, who waits ahead", [way_marks.size(), way_marks[0], way_marks[4], way_marks[5], way_marks[9], way_below.size(), way_below[9], way_below[10]],

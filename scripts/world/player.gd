@@ -76,6 +76,8 @@ var dodges := float(DODGES)
 var pickup_range := PICKUP_RANGE
 ## Who landed the last hit, as in "slain by". Empty when unknown.
 var last_hit_by := ""
+## Who hurt him this hunt: attacker's name -> shares of his health taken. Cleared when a hunt begins.
+var harm: Dictionary[String, float] = {}
 ## Not used yet on this map.
 var has_last_stand := true
 
@@ -338,6 +340,8 @@ func take_damage(amount: float, heavy := false, attacker := "") -> void:
 	if is_dead() and has_last_stand:
 		_make_last_stand()
 	var share := amount / max_health()
+	if attacker != "":
+		harm[attacker] = harm.get(attacker, 0.0) + share
 	hurt.emit(share)
 	# With a minus, so it is not mistaken for damage he deals.
 	level.add_effect(DamageNumber.create(position + Vector2(0, -BAR_HEIGHT), -amount, HURT_COLOR, lerpf(1.1, 1.6, minf(1.0, share * 3.0))))
