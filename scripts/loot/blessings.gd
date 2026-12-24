@@ -15,7 +15,8 @@ const ALL: Array[Array] = [
 	["Thor's Spark", "Adds 20% of damage as lightning. Lightning shocks.", &"added_lightning", StatMod.Kind.FLAT, 0.2, 5, Color("7fb8ff")],
 	["Ymir's Span", "25% wider blasts", &"radius", StatMod.Kind.INCREASED, 0.25, 4, Color("e6c84f")],
 	["Hermod's Haste", "Skills are 15% faster", &"speed", StatMod.Kind.INCREASED, 0.15, 5, Color("e8e8f0")],
-	["Sleipnir's Stride", "10% faster on your feet", &"move_speed", StatMod.Kind.INCREASED, 0.1, 4, Color("d9a066")],
+	# Held twice at most: it wins no fight, and a hunt built from it alone cannot be won.
+	["Sleipnir's Stride", "10% faster on your feet", &"move_speed", StatMod.Kind.INCREASED, 0.1, 2, Color("d9a066")],
 	["Fenrir's Hunger", "+1 health for each enemy a skill hits", &"life_on_hit", StatMod.Kind.FLAT, 1.0, 3, Color("ff5a6e")],
 	["Hugin's Wing", "Thrown things pass through 1 more enemy", &"pierces", StatMod.Kind.FLAT, 1.0, 3, Color("c3d05a")],
 	# Joined gifts, from here on: see JOINED.

@@ -872,6 +872,14 @@ func _test_stash() -> void:
 	var curse_odd := MapOffer.doors(5, curse_rng)
 	_check("a cursed door makes blows land 30% harder, and the gods give twice behind it only before every other stage",
 		[curse_even[2].is_cursed(), curse_even[2].harm(), curse_even[1].harm(), curse_even[2].gifts(), curse_odd[2].gifts(), curse_even[1].gifts()], [true, 1.3, 1.0, 2, 1, 1])
+	var stride_gifts := Blessings.new()
+	stride_gifts.taken = [11, 11] as Array[int]
+	var stride_rng := RandomNumberGenerator.new()
+	var stride_seen := false
+	for stride_try: int in 40:
+		stride_rng.seed = stride_try
+		stride_seen = stride_seen or stride_gifts.offer(stride_rng).has(11)
+	_check("the gift of speed is held twice at most, so no hunt is built from it", [int(Blessings.ALL[11][5]), stride_gifts.is_open(11), stride_seen], [2, false, false])
 	var quiet_road := MapOffer.new()
 	var hard_road := MapOffer.new()
 	hard_road.dangers = [MapOffer.Danger.TOUGH] as Array[MapOffer.Danger]
