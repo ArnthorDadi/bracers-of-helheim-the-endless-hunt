@@ -2,7 +2,9 @@ class_name Paper
 ## The paper-cutout look. On as the game comes; the settings page turns it off (`on`, kept by Settings).
 ## Bodies and walls made after the switch changes follow it: the next stage, in practice.
 ## Animation, colours and shapes stay what they are.
-## - a body becomes one piece of cut paper with a pale edge and a thrown shadow (wrap),
+## - his body becomes one piece of cut paper with a pale edge and a thrown shadow (wrap),
+## - an enemy's body gets the same edge and shadow drawn behind its sprites (edge): there are many of them,
+##   and a wrapped body costs a copy of the screen each,
 ## - walls get a pale cut edge along their top (Wall asks `on`),
 ## - the page's grain lies over the world (grain).
 
@@ -31,6 +33,16 @@ static func wrap(body: Node2D) -> void:
 			body.remove_child(part)
 			piece.add_child(part)
 	body.add_child(piece)
+
+
+## The same look for a body made of sprites, for a few draws: see PaperEdge.
+static func edge(body: Node2D) -> void:
+	if not on or body.has_node(^"Edge"):
+		return
+	var drawn := PaperEdge.new()
+	drawn.name = &"Edge"
+	body.add_child(drawn)
+	body.move_child(drawn, 0)
 
 
 ## The page's grain over the world, carried by him so it is always under the camera.

@@ -108,4 +108,7 @@ func _take(body: Node2D, half: float, lies_at: float) -> void:
 func _settle() -> void:
 	z_index = -1
 	_body.modulate = _tint
+	var edge := _body.get_node_or_null(^"Edge") as PaperEdge
+	if edge != null:
+		edge.rest()
 	set_process(false)

@@ -5387,7 +5387,7 @@ func _check_paper_look() -> void:
 	await process_frame
 	var level := _main.level
 	var player := _main.player
-	var wrapped := func(body: Node) -> bool: return body.find_child("Paper", true, false) is CanvasGroup
+	var wrapped := func(body: Node) -> bool: return body.find_child("Paper", true, false) is CanvasGroup or body.find_child("Edge", true, false) is PaperEdge
 	var kinds := {}
 	for enemy: Draugr in level.enemies:
 		kinds[enemy.scene_file_path] = wrapped.call(enemy)
@@ -5399,6 +5399,21 @@ func _check_paper_look() -> void:
 	for frame: int in 30:
 		await process_frame
 	_expect("wrapped in paper he still casts and walks: nothing of him was lost", player.skills.size() == 1 and is_instance_valid(player.camera) and not player.is_dead())
+	# The many are not wrapped: a wrapped body costs a copy of the screen, and a swarm is seventy of them.
+	var foe: Draugr = level.enemies[0]
+	var edge := foe.find_child("Edge", true, false) as PaperEdge
+	var legs: Sprite2D = foe.get_node(^"Body/Legs")
+	legs.frame = (legs.frame + 1) % (legs.hframes * legs.vframes)
+	legs.position.x += 3.0
+	# He sleeps, so nothing of him runs: the edge is asked as a frame of his would ask it.
+	if edge != null:
+		edge._process(0.0)
+	var copy: Sprite2D = edge.get_child(0) if edge != null else null
+	var frame := legs.texture.get_size() / Vector2(legs.hframes, legs.vframes)
+	_expect("an enemy's edge is drawn behind his sprites, with no layer of his own, and follows them: %s" % (copy.region_rect if copy != null else Rect2()),
+		edge != null and edge.get_index() == 0 and foe.find_child("Paper", true, false) == null and edge.get_child_count() >= 1
+		and copy.position.is_equal_approx(legs.position) and copy.region_rect.get_center().is_equal_approx((Vector2(legs.frame_coords) + Vector2(0.5, 0.5)) * frame)
+		and copy.region_rect.size.x > frame.x)
 	Paper.on = false
 	_main.start_map(4, 11)
 	await process_frame
