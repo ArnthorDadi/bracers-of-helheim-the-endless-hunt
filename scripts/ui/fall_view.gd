@@ -15,6 +15,9 @@ const RED := Color(1.0, 0.42, 0.36)
 const GOLD := Color(1.0, 0.8, 0.4)
 const HEL := Color(0.6, 0.88, 1.0)
 const STORY_HEIGHT := 28.0
+const NOTE_HEIGHT := 26.0
+## Of the lines that say what waits at home.
+const NEXT := Color(0.62, 0.95, 0.75)
 const FALL_WORDS := "The hunt is over, and all you carried is lost.    R: back to the hall"
 const WIN_WORDS := "Press any key to begin a new hunt"
 const STIRS: Array[String] = ["Something stirs below the last map.", "Win again to find the way down."]
@@ -30,6 +33,12 @@ var _color := RED
 ## Lines between the title and the numbers.
 var _story: Array[String] = []
 var _closing := FALL_WORDS
+## What is within reach at home, and the gifts of this hunt: lines under the numbers.
+var _next: Array[String] = []
+var _gifts := ""
+var _inventory: Inventory
+## The row that counts cleared stages, until it is known whether that is a record. -1 when there is none.
+var _stages_row := -1
 ## Each is [label, number, text after the number, color].
 var _rows: Array[Array] = []
 var _age := 0.0
@@ -51,11 +60,15 @@ func show(level: Level, killer: String) -> void:
 	if level.boss != null and level.awake.has(level.boss):
 		# Never 0, because he is still standing. Divided first, or rounding can make it 101.
 		_rows.append(["%s's health left" % level.boss.short_name, ceili(100.0 * (level.boss.health / level.boss.max_health)), "%", GOLD])
+	if not Run.is_depths(level.depth):
+		_stages_row = _rows.size()
+		_rows.append(["Stages cleared", level.depth - 1, "", Color.WHITE])
 	_add_kept(level.player.inventory)
+	_gifts = gifts_text("Gifts lost", level.player.inventory.blessings.taken)
 
 
 ## The hunt is won: at the last stage, or `below` it where Hel fell. `hint` says that there is a below.
-func show_win(inventory: Inventory, below: bool, hint: bool) -> void:
+func show_win(inventory: Inventory, below: bool, hint: bool, gifts: Array[int] = []) -> void:
 	_age = 0.0
 	_rows_heard = 0
 	_color = HEL if below else GOLD
@@ -65,6 +78,8 @@ func show_win(inventory: Inventory, below: bool, hint: bool) -> void:
 	_closing = WIN_WORDS
 	_rows = [["Hunts won", inventory.records["wins"], "", GOLD], ["Hunts begun", inventory.records["runs"], "", Color.WHITE]]
 	_add_kept(inventory)
+	_stages_row = -1
+	_gifts = gifts_text("Gifts carried", gifts)
 
 
 func age() -> float:
@@ -75,9 +90,47 @@ func age() -> float:
 func _add_kept(inventory: Inventory) -> void:
 	_rows.append(["Souls kept", inventory.souls, "", Station.SOUL])
 	_rows.append(["Renown kept", inventory.renown, "", Station.RUNE])
+	_inventory = inventory
+	_next = next_steps(inventory)
+
+
+## What his souls and renown can buy at home, or how far off the cheapest thing is. A reason to go again.
+static func next_steps(inventory: Inventory) -> Array[String]:
+	var steps: Array[String] = []
+	var cheapest: Rune = null
+	for rune: Rune in RuneLibrary.all():
+		if not inventory.known.has(rune.id) and (cheapest == null or Inventory.rune_price(rune) < Inventory.rune_price(cheapest)):
+			cheapest = rune
+	if cheapest != null:
+		var short := Inventory.rune_price(cheapest) - inventory.renown
+		steps.append("The rune stone can carve %s now." % cheapest.title if short <= 0 else "%d more renown carves %s." % [short, cheapest.title])
+	var boon := -1
+	for i: int in Boons.COUNT:
+		if inventory.boons.cost(i) > 0 and (boon < 0 or inventory.boons.cost(i) < inventory.boons.cost(boon)):
+			boon = i
+	if boon >= 0:
+		var lacking := inventory.boons.cost(boon) - inventory.souls
+		steps.append("Mimir's well will give %s for your souls now." % Boons.ALL[boon][0] if lacking <= 0 else "%d more %s for %s at the well." % [lacking, "soul pays" if lacking == 1 else "souls pay", Boons.ALL[boon][0]])
+	return steps
+
+
+## The gifts of a hunt in one line, each named once. "" when there were none.
+static func gifts_text(label: String, gifts: Array[int]) -> String:
+	var names: PackedStringArray = []
+	for blessing: int in Blessings.ALL.size():
+		var held := gifts.count(blessing)
+		if held > 0:
+			names.append(Blessings.title(blessing) if held == 1 else "%s x%d" % [Blessings.title(blessing), held])
+	return "" if names.is_empty() else "%s: %s" % [label, ", ".join(names)]
 
 
 func update(delta: float) -> void:
+	# The count of the hunt is closed by the same fall that opened this, in no fixed order: looked at a moment later.
+	if _stages_row >= 0 and _age > 0.0:
+		if _inventory.went_deeper:
+			_rows[_stages_row][2] = "   further than ever"
+			_rows[_stages_row][3] = GOLD
+		_stages_row = -1
 	_age += delta
 	while _rows_heard < _rows.size() and _age >= _row_start(_rows_heard):
 		Sound.play(&"socket", 2.0, pow(2.0, _rows_heard * 3.0 / 12.0))
@@ -86,7 +139,13 @@ func update(delta: float) -> void:
 
 func draw(canvas: CanvasItem, size: Vector2) -> void:
 	canvas.draw_rect(Rect2(Vector2.ZERO, size), Color(DARKNESS, DARKNESS.a * minf(1.0, _age / DARK_TIME)))
-	var middle := Vector2(size.x / 2.0, size.y * 0.34)
+	var rows_at := 92.0 + (_story.size() * STORY_HEIGHT + 14.0 if not _story.is_empty() else 0.0)
+	var notes: Array[String] = _next.duplicate()
+	if _gifts != "":
+		notes.append(_gifts)
+	var closing_at := rows_at + 24.0 + maxi(3, _rows.size()) * ROW_HEIGHT + (notes.size() * NOTE_HEIGHT + 12.0 if not notes.is_empty() else 0.0)
+	# Higher up when there is much to say, so the last line stays on the screen.
+	var middle := Vector2(size.x / 2.0, minf(size.y * 0.34, size.y - 56.0 - closing_at))
 	var landed := minf(1.0, _age / LAND)
 	canvas.draw_set_transform(middle, 0.0, Vector2.ONE * lerpf(1.6, 1.0, landed * landed))
 	_centered(canvas, _title, 0, 46, Color(_color, landed))
@@ -95,11 +154,14 @@ func draw(canvas: CanvasItem, size: Vector2) -> void:
 	var words := Color(1, 1, 1, smoothstep(LAND, LAND + 0.4, _age))
 	for i: int in _story.size():
 		_centered(canvas, _story[i], 78.0 + i * STORY_HEIGHT, 18, Color(words, words.a * 0.9))
-	var rows_at := 92.0 + (_story.size() * STORY_HEIGHT + 14.0 if not _story.is_empty() else 0.0)
 	for i: int in _rows.size():
 		_draw_row(canvas, _rows[i], rows_at + i * ROW_HEIGHT, _age - _row_start(i))
 	# Early, so nobody has to wait for the numbers.
-	_centered(canvas, _closing, rows_at + 24.0 + maxi(3, _rows.size()) * ROW_HEIGHT, 18, words)
+	var notes_in := smoothstep(0.0, 0.4, _age - _row_start(_rows.size()))
+	for i: int in notes.size():
+		var gift_line := _gifts != "" and i == notes.size() - 1
+		_centered(canvas, notes[i], closing_at - 12.0 - (notes.size() - i) * NOTE_HEIGHT, 17, Color(Color(0.8, 0.86, 0.95) if gift_line else NEXT, notes_in))
+	_centered(canvas, _closing, closing_at, 18, words)
 	canvas.draw_set_transform(Vector2.ZERO)
 
 

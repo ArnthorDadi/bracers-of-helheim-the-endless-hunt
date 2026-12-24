@@ -826,7 +826,7 @@ func _check_endings() -> void:
 	_main.player.take_damage(1e9, true, "a test")
 	await process_frame
 	var kept_rows := _main.hud._fall._rows.map(func(row: Array) -> String: return "%s %d" % [row[0], row[1]])
-	_expect("a fall says what he keeps", _main.player.is_dead() and kept_rows.has("Souls kept 3") and kept_rows.has("Renown kept %d" % ended_bag.renown) and _main.hud._fall._closing == FallView.FALL_WORDS)
+	_expect("a fall says what he keeps", _main.player.is_dead() and kept_rows.has("Souls kept 3") and _main.hud._fall._next.size() == 2 and kept_rows.has("Renown kept %d" % ended_bag.renown) and _main.hud._fall._closing == FallView.FALL_WORDS)
 	await _close()
 
 
@@ -1221,16 +1221,16 @@ func _check_fall() -> void:
 		if player.is_dead():
 			break
 	_expect("the killer is named", fall._killer == "Slain by an Ancient Draugr" and fall._title == "You fell at stage 3 of %d" % Run.LENGTH)
-	_expect("the end is summed up: %s" % [fall._rows], fall._rows.map(func(row: Array) -> Array: return [row[1], row[2]]) == [[5, ""], [5, ""], [24, "%"], [0, ""], [0, ""]])
+	_expect("the end is summed up: %s" % [fall._rows], fall._rows.map(func(row: Array) -> Array: return [row[1], row[2]]) == [[5, ""], [5, ""], [24, "%"], [2, ""], [0, ""], [0, ""]])
 	level.kills += 10
 	for i: int in 150:
 		await process_frame
-	_expect("rows come one by one, and what happens later doesn't count", fall._rows_heard == 5 and fall._rows[0][1] == 5)
+	_expect("rows come one by one, and what happens later doesn't count", fall._rows_heard == 6 and fall._rows[0][1] == 5 and fall._rows[3][2].contains("further than ever"))
 	_main.restart()
 	await process_frame
 	player._grace_left = 0.0
 	_kill(player)
-	_expect("a new map starts a new count", fall._rows.size() == 3 and fall._rows[0][1] == 0 and fall._killer == "" and fall._age == 0.0)
+	_expect("a new map starts a new count", fall._rows.size() == 4 and fall._rows[0][1] == 0 and fall._killer == "" and fall._age == 0.0)
 	for i: int in 60:
 		await process_frame
 	var press := InputEventAction.new()
@@ -1245,7 +1245,7 @@ func _check_fall() -> void:
 	level.wake(level.boss)
 	player._grace_left = 0.0
 	_kill(player)
-	_expect("an unhurt boss has 100% left", fall._rows[-3][1] == 100)
+	_expect("an unhurt boss has 100% left", fall._rows.any(func(row: Array) -> bool: return String(row[0]).ends_with("health left") and row[1] == 100))
 	await _close()
 
 

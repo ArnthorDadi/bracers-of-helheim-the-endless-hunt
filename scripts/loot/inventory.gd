@@ -41,6 +41,8 @@ var records := {"kills": 0, "streak": 0, "time": 0, "runs": 0, "wins": 0, "deepe
 var souls := 0
 ## What the souls have bought. They outlast every hunt too.
 var boons := Boons.new()
+## Whether the hunt that just ended cleared more stages than any before it. Not saved.
+var went_deeper := false
 ## Gifts of the gods, held until the hunt ends.
 var blessings := Blessings.new()
 ## Earned by deeds, and spent at the rune stone. It outlasts every hunt.
@@ -123,7 +125,9 @@ func end_run(stage: int, won: bool) -> void:
 	if not Run.is_depths(stage):
 		records["runs"] += 1
 		records["wins"] += int(won)
-	records["deepest"] = maxi(records["deepest"], stage if won else stage - 1)
+	var cleared := stage if won else stage - 1
+	went_deeper = cleared > int(records["deepest"])
+	records["deepest"] = maxi(records["deepest"], cleared)
 	changed.emit()
 
 

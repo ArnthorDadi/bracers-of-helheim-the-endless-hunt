@@ -370,8 +370,9 @@ func _travel() -> void:
 					return
 				Sound.play(&"streak", 0.0, 0.5)
 				var below := Run.is_depths(level.depth)
+				var gifts := player.inventory.blessings.taken.duplicate()
 				_begin_anew("Hel has fallen" if below else "The hunt is won", HEL_COLOR if below else Color(1.0, 0.85, 0.45))
-				hud.show_ending(below, not below and not won_before)
+				hud.show_ending(below, not below and not won_before, gifts)
 				return
 			_choose_next(_next_depth())
 			return
