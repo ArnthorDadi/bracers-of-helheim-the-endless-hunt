@@ -145,6 +145,8 @@ var props: Array[Prop] = []
 ## Steps to the player from nearby cells. Enemies follow it around corners.
 var player_field: PackedInt32Array = []
 var rng := RandomNumberGenerator.new()
+## Sends the dead at him while the map's boss lives.
+var swarm: Swarm
 
 var _floor: Array[FloorTiles] = []
 var _player_cell := Vector2i(-1, -1)
@@ -172,6 +174,8 @@ func _process(delta: float) -> void:
 			swept.emit()
 	else:
 		_empty_for = 0.0
+	if swarm != null:
+		swarm.tick(delta)
 	_wake_left -= delta
 	if _wake_left <= 0.0:
 		_wake_left = WAKE_CHECK
@@ -251,6 +255,7 @@ func _clear(p_depth: int, map_seed: int) -> void:
 	player.camera.stop_look()
 	rng.seed = map_seed
 	map_seed_used = map_seed
+	swarm = Swarm.new(self, map_seed)
 	map = DungeonMap.new(map_seed)
 	for child: Node in actors.get_children():
 		if child != player:
@@ -429,7 +434,8 @@ func on_enemy_died(enemy: Draugr) -> void:
 		player.camera.look(enemy.position, 0.18, 0.7)
 		add_effect(LastLight.create(self, enemy.ground))
 		announced.emit("%s has fallen" % fallen, "%s cleared" % Run.title(depth), Color(1.0, 0.85, 0.45), enemy.position)
-		portal = Portal.create(self, map.boss_at())
+		# The swarm ends with him, and the way on opens where he fell.
+		portal = Portal.create(self, map.constrain(enemy.ground, Portal.REACH))
 		add_effect(portal)
 		Sound.play(&"portal")
 		Sound.play_music(&"dungeon")
@@ -496,6 +502,22 @@ func _kind(index: int) -> PackedScene:
 		return LEAPER
 	special -= leapers_in_pack()
 	return BLOATED if special < depth / BLOATED_FROM and special < 2 else DRAUGR
+
+
+## Who comes with the swarm, for a roll from 0 to 1: mostly claws, and the kinds a map's packs hold from
+## the same maps on. Below 0 it is the warlock who comes with some groups, or nothing before her maps.
+func swarm_kind(roll: float) -> PackedScene:
+	if roll < 0.0:
+		return WARLOCK if depth >= WARLOCKS_FROM else null
+	if roll < 0.14 and depth >= ARCHERS_FROM:
+		return ARCHER
+	if roll < 0.26 and depth >= LEAPERS_FROM:
+		return LEAPER
+	if roll < 0.34 and depth >= BLOATED_FROM:
+		return BLOATED
+	if roll < 0.46 and depth >= WOLVES_FROM:
+		return WOLF
+	return DRAUGR
 
 
 func leapers_in_pack() -> int:

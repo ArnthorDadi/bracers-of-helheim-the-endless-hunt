@@ -130,6 +130,7 @@ func _run() -> void:
 		await _check_ranged_threat()
 		await _check_exp_shards()
 		await _check_menace()
+		await _check_swarm_stage()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -453,7 +454,7 @@ func _steer() -> void:
 		_fight_from(enemy, false)
 		return
 	Input.action_release(&"skill_1")
-	var goal := level.map.boss_at()
+	var goal := level.map.boss_at() if level.portal == null else level.portal.ground
 	var best := INF
 	for node: Node in level.actors.get_children():
 		var at := Vector2.INF
@@ -5077,4 +5078,53 @@ func _check_menace() -> void:
 		is_equal_approx(tougher, 1.6) and is_equal_approx(harder, 1.8) and is_equal_approx(wild_boss_health / calm_boss_health, 1.5))
 	_expect("and fills the packs: %d enemies against %d, kinds %s against %s" % [wild_count, _main.level.enemies.size(), wild_packs, calm_packs],
 		wild_count > _main.level.enemies.size() * 1.15 and wild_packs == [2, true, false] and calm_packs == [1, false, true])
+	await _close()
+
+
+## While the boss lives the dead keep coming from past the edge of the screen. They stop when he falls.
+func _check_swarm_stage() -> void:
+	await _open()
+	_main.start_map(3, 11)
+	await process_frame
+	var level := _main.level
+	var player := _main.player
+	player._grace_left = 100000.0
+	for frame: int in 600:
+		await process_frame
+	_expect("with its knob at nothing no swarm comes", level.swarm.groups == 0 and level.swarm.time == 0.0 and not level.swarm.is_coming())
+	Menace.swarm = 1.0
+	for enemy: Draugr in level.enemies.duplicate():
+		if enemy != level.boss:
+			level.enemies.erase(enemy)
+			enemy.queue_free()
+	level.awake.clear()
+	await process_frame
+	await process_frame
+	var first_size := level.swarm.size()
+	var group := level.swarm.send()
+	_expect("a group rises past the edge of the screen, on ground he can be reached from, and comes for him: %d" % group.size(),
+		group.size() == first_size and first_size >= Swarm.SIZE
+		and group.all(func(enemy: Draugr) -> bool: return level.awake.has(enemy) and not level.map.is_blocked(enemy.ground) and Swarm.is_off_screen(enemy.ground, player.ground) or enemy.ground.distance_to(player.ground) > Swarm.EDGE.x - Swarm.SPREAD))
+	var first_gap := level.swarm.gap()
+	level.swarm.time = 150.0
+	_expect("the longer he takes, the larger and the closer together: %d then %d, %.1f s then %.1f s" % [first_size, level.swarm.size(), first_gap, level.swarm.gap()],
+		level.swarm.size() == first_size + 5 and level.swarm.gap() < first_gap - 3.0 and level.swarm.gap() >= Swarm.LEAST_GAP)
+	level.swarm.time = 0.0
+	var groups_before := level.swarm.groups
+	for frame: int in 520:
+		await process_frame
+	_expect("they come by themselves: %d groups in under nine seconds" % (level.swarm.groups - groups_before), level.swarm.groups > groups_before)
+	level.swarm.groups = Swarm.ELITE_EACH * Swarm.WARLOCK_EACH - 1
+	var special := level.swarm.send()
+	_expect("now and then an elite leads them and a warlock comes along", special[0].elite_name != "" and special.any(func(enemy: Draugr) -> bool: return enemy is Warlock))
+	level.boss.ground = level.map.boss_at() + Vector2(150, 60)
+	var fell_at := level.boss.ground
+	level.boss.take_hit({&"physical": 1e9}, Vector2.ZERO, Vector2.RIGHT)
+	await process_frame
+	var groups_at_fall := level.swarm.groups
+	for frame: int in 700:
+		await process_frame
+	_expect("when the boss falls the swarm ends and the way on opens where he fell", level.swarm.groups == groups_at_fall and not level.swarm.is_coming()
+		and level.portal != null and level.portal.ground.distance_to(fell_at) < 60.0 and level.portal.ground.distance_to(level.map.boss_at()) > 80.0)
+	Menace.swarm = 0.0
 	await _close()
