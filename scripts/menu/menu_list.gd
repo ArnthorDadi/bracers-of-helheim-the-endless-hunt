@@ -190,6 +190,9 @@ func add_slider(text: String, value: float, action: Callable) -> HSlider:
 		slider.focus_entered.connect(func() -> void: label.add_theme_color_override("font_color", LIT))
 		slider.focus_exited.connect(func() -> void: label.add_theme_color_override("font_color", IDLE))
 	slider.mouse_entered.connect(slider.grab_focus)
+	# The whole row is the target, its name included: pointing at "Sound" picks the Sound slider.
+	row.mouse_filter = Control.MOUSE_FILTER_PASS
+	row.mouse_entered.connect(slider.grab_focus)
 	slider.focus_entered.connect(_tick)
 	slider.value_changed.connect(action)
 	for part: Control in [inset, label, slider]:
