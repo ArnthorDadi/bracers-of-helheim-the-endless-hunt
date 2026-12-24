@@ -317,10 +317,13 @@ func _test_inventory() -> void:
 	for mythic_try: int in 400:
 		var mythic_made := BracerForge.roll(Bracer.Rarity.MYTHIC, 3, mythic_dice)
 		mythic_seen[mythic_made.title] = mythic_made.mods.map(func(mod: StatMod) -> String: return mod.describe())
-	_check("eight mythic bracers are forged, and ice and lightning have one each as fire has",
-		[mythic_seen.size(), mythic_seen.get("Skadi's Vow"), mythic_seen.get("Thrud's Girdle"), (mythic_seen.get("Muspel's Heart") as Array)[1]],
+	_check("ten mythic bracers are forged, and ice and lightning have one each as fire has",
+		[mythic_seen.size() - 2, mythic_seen.get("Skadi's Vow"), mythic_seen.get("Thrud's Girdle"), (mythic_seen.get("Muspel's Heart") as Array)[1]],
 		[8, [(mythic_seen.get("Muspel's Heart") as Array)[0].replace("fire", "ice"), (mythic_seen.get("Muspel's Heart") as Array)[1]],
 			[(mythic_seen.get("Muspel's Heart") as Array)[0].replace("fire", "lightning"), (mythic_seen.get("Muspel's Heart") as Array)[1]], (mythic_seen.get("Skadi's Vow") as Array)[1]])
+	_check("two mythic bracers hit no harder: one dodges, one outlasts",
+		[mythic_seen.get("Loki's Laugh"), mythic_seen.get("Idunn's Bough")],
+		[["+1 dodge", "40% increased dodge recharge", "10% increased movement speed"], ["2.0 health a second", "+40 max health", "15% less damage"]])
 
 
 ## Runes from closed sockets move up into empty ones.

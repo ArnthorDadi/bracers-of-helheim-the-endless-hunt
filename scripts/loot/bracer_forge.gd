@@ -45,6 +45,13 @@ const MYTHICS: Array[Array] = [
 		[&"added_ice", StatMod.Kind.FLAT, &"", 0.7], [&"move_speed", StatMod.Kind.INCREASED, &"", 0.1]]],
 	["Thrud's Girdle", [Vector2i(0, 1), Vector2i(1, 2), Vector2i(2, 3)], [
 		[&"added_lightning", StatMod.Kind.FLAT, &"", 0.7], [&"move_speed", StatMod.Kind.INCREASED, &"", 0.1]]],
+	# Two that hit no harder: one for him who is never where the blow lands, one for him who outlasts it.
+	["Loki's Laugh", [Vector2i(0, 1), Vector2i(1, 2), Vector2i(2, 3)], [
+		[&"dodges", StatMod.Kind.FLAT, &"", 1.0], [&"dodge_recharge", StatMod.Kind.INCREASED, &"", 0.4],
+		[&"move_speed", StatMod.Kind.INCREASED, &"", 0.1]]],
+	["Idunn's Bough", [Vector2i(0, 1), Vector2i(1, 2), Vector2i(2, 3)], [
+		[&"regen", StatMod.Kind.FLAT, &"", 2.0], [&"max_health", StatMod.Kind.FLAT, &"", 40.0],
+		[&"damage", StatMod.Kind.MORE, &"", -0.15]]],
 ]
 
 
