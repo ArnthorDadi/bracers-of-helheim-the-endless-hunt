@@ -64,6 +64,9 @@ const EFFECTS := {
 	&"equip": [-9.0, 0.04, 0.05],
 	&"salvage": [-10.0, 0.06, 0.05],
 	&"reroll": [-9.0, 0.04, 0.05],
+	&"norns": [-7.0, 0.0, 0.5],
+	&"rest": [-9.0, 0.0, 0.5],
+	&"anvil": [-7.0, 0.03, 0.3],
 }
 const MUSIC: Array[StringName] = [&"title", &"dungeon", &"boss"]
 
