@@ -47,6 +47,7 @@ static func create(player: Player, side: float, color: Color) -> Torch:
 	torch._flame.material = Iso.glow()
 	torch._flame.draw.connect(torch._draw_flame)
 	torch.add_child(torch._flame)
+	Paper.copies(torch, torch._paint)
 	return torch
 
 
@@ -64,8 +65,13 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	draw_line(Vector2(0, 14), Vector2(0, 0), Color(0.36, 0.25, 0.16), 5.0)
-	draw_rect(Rect2(-6, -3, 12, 5), Color(0.42, 0.45, 0.5))
+	_paint(self)
+
+
+## The handle and its cup, on itself or on one of the copies that are its paper edge. The flame is light.
+func _paint(on: CanvasItem) -> void:
+	on.draw_line(Vector2(0, 14), Vector2(0, 0), Color(0.36, 0.25, 0.16), 5.0)
+	on.draw_rect(Rect2(-6, -3, 12, 5), Color(0.42, 0.45, 0.5))
 
 
 ## Around 1. Small and slow, never a flash.
