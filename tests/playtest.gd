@@ -3111,6 +3111,28 @@ func _check_stats() -> void:
 	_expect("and only one line is lit", sheet._rows.filter(func(row: StatsView.Row) -> bool: return row.lit).size() == 1)
 	await _press(&"stats")
 	await _close()
+	# A fresh hunt, so nothing from above is on the page.
+	await _open()
+	var full_bag: Inventory = _main.player.inventory
+	var full_sheet: StatsView = _main.stats_view
+	for full_gift: int in [0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]:
+		full_bag.take_blessing(full_gift)
+	for full_row: Array in Artifacts.ALL:
+		full_bag.take_artifact(full_row[0])
+	full_bag.changed.emit()
+	full_sheet.open()
+	await process_frame
+	var full_lowest := 0.0
+	var full_overlap := 0
+	for full_at: int in full_sheet._rows.size():
+		var full_one: StatsView.Row = full_sheet._rows[full_at]
+		full_lowest = maxf(full_lowest, full_one.position.y + full_one.size.y)
+		for full_other: int in range(full_at + 1, full_sheet._rows.size()):
+			full_overlap += int(Rect2(full_one.position, full_one.size).grow(-1.0).intersects(Rect2(full_sheet._rows[full_other].position, full_sheet._rows[full_other].size).grow(-1.0)))
+	_expect("with ten kinds of gift and every artifact held the whole page still fits, and no line lies over another: lowest %d, %d over" % [full_lowest, full_overlap],
+		full_lowest <= 712.0 and full_overlap == 0 and full_sheet._rows.filter(func(row: StatsView.Row) -> bool: return row.color == Artifacts.COLOR).size() == Artifacts.ALL.size())
+	full_sheet.close()
+	await _close()
 
 
 ## The nearest station answers, and gold is saved soon after it is found.
