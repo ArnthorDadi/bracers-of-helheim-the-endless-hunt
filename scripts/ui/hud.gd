@@ -4,6 +4,7 @@ extends Control
 const MESSAGE_TIME := 3.5
 const MAX_MESSAGES := 6
 const BOSS_BAR_TIME := 0.9
+const LEVEL_FLASH_TIME := 0.7
 const TIP_TIME := 6.0
 ## With this many enemies or fewer on the map, their number is shown.
 const FEW_LEFT := 20
@@ -27,6 +28,8 @@ var _boss_health := TrailBar.new()
 var _boss_filled := 0.0
 ## Seconds the boss has been awake, and how long his way of fighting is shown under his bar.
 var _boss_met := 0.0
+## From 1 to 0 after a level is taken: the bar and its words light up.
+var _level_flash := 0.0
 const BOSS_WAY_TIME := 8.0
 var _card := TitleCard.new()
 var _streak := StreakView.new()
@@ -121,6 +124,7 @@ func _process(delta: float) -> void:
 		_boss_filled = minf(1.0, _boss_filled + delta / BOSS_BAR_TIME) if _boss_awake() else 0.0
 		_boss_met = _boss_met + delta if _boss_awake() else 0.0
 		_streak.update(level.streak, delta)
+		_level_flash = maxf(0.0, _level_flash - level.hit_stop.real_delta / LEVEL_FLASH_TIME)
 		_skills.update(player.skills, player.cooldowns, delta)
 		if player.is_dead() or _ending:
 			_fall.update(level.hit_stop.real_delta)
@@ -188,16 +192,27 @@ func _boss_awake() -> bool:
 	return level.boss != null and level.awake.has(level.boss)
 
 
+func flash_level() -> void:
+	_level_flash = 1.0
+
+
+func is_level_lit() -> bool:
+	return _level_flash > 0.0
+
+
 ## A thin bar under the health that kills fill, and the level it leads from.
 func _draw_level() -> void:
 	var growth := player.inventory.growth
 	var bar := Rect2(24, size.y - 21, 280, 5)
 	draw_rect(bar, Color(0.0, 0.0, 0.0, 0.55))
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * growth.share(), bar.size.y)), Color(1.0, 0.85, 0.4))
+	if _level_flash > 0.0:
+		# The whole bar, as it was the moment it filled, swelling and fading.
+		draw_rect(bar.grow(4.0 * _level_flash), Color(1.0, 0.95, 0.75, _level_flash))
 	# Between "HP" and the count, over the health: beside the bar it sat under the dodge marks.
 	var words := "Level %d" % growth.level()
 	var width := ThemeDB.fallback_font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-	_text(words, Vector2(bar.get_center().x - width / 2.0, size.y - 58.0), 15, Color(1.0, 0.85, 0.4))
+	_text(words, Vector2(bar.get_center().x - width / 2.0, size.y - 58.0), 15, Color(1.0, 0.85, 0.4).lerp(Color.WHITE, _level_flash))
 
 
 ## Slanted bars beside the health that fill as dodges come back.
