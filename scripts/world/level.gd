@@ -191,6 +191,9 @@ func build_home(p_depth: int) -> void:
 		stations.append(station)
 		map.props.append(station.ground)
 		add_effect(station)
+	# The end bosses he has slain, where he sees them before every hunt.
+	for ender: int in TrophyPost.CELLS.size():
+		add_effect(TrophyPost.create(self, ender))
 	var hearth := Hearth.create(DungeonMap.to_ground(HEARTH))
 	map.props.append(DungeonMap.to_ground(HEARTH))
 	add_effect(hearth)

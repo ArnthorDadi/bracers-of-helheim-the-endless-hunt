@@ -835,6 +835,13 @@ func _test_stash() -> void:
 	_check("every boss has a line on how he fights, the crowned ones a longer one", [ways_known.all(func(way: String) -> bool: return way.length() > 30 and way.length() < 140), ways_known.slice(3, 6).all(func(way: String) -> bool: return way.contains("rages")),
 		Level.way_of(Level.END_TITLES[1]).contains("she rages"), Level.way_of("A Wolf"), Level.way_of(Level.END_TITLES[2], true) == Level.BOSS_WAYS[2],
 		Level.BOSS_WAYS.all(func(way: String) -> bool: return way.length() <= 90), Level.HEL_WAY.length() <= 90], [true, true, true, "", true, true, true])
+	var post_bag := Inventory.new()
+	post_bag.take_trophy(0)
+	post_bag.take_trophy(2, true)
+	var post_hall := DungeonMap.new(DungeonMap.HALL)
+	_check("the hall's trophy posts show what has been slain, and stand on its floor clear of where he arrives", [TrophyPost.state(post_bag, 0), TrophyPost.state(post_bag, 1), TrophyPost.state(post_bag, 2), TrophyPost.state(null, 0),
+		TrophyPost.CELLS.size() == Level.END_TITLES.size(), TrophyPost.CELLS.all(func(cell: Vector2) -> bool: return post_hall.is_floor(Vector2i(cell.round())) and cell.distance_to(Vector2(48, 48)) > 2.0)],
+		[TrophyPost.State.SLAIN, TrophyPost.State.NONE, TrophyPost.State.CURSED, TrophyPost.State.NONE, true, true])
 	var way_marks := MapTableView.track(5, false)
 	var way_below := MapTableView.track(11, true)
 	_check("the way on shows the whole hunt: what is done, where he goes, who waits ahead", [way_marks.size(), way_marks[0], way_marks[4], way_marks[5], way_marks[9], way_below.size(), way_below[9], way_below[10]],
