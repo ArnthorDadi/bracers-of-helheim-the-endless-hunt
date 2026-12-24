@@ -8,6 +8,8 @@ const HEL_COLOR := Color(0.6, 0.88, 1.0)
 const ENDING_WAIT := 1.0
 ## How far the light of a level taken reaches from him.
 const RISE_LIGHT := 150.0
+## And how far the light of a hoard's prize reaches from its chest.
+const PRIZE_LIGHT := 130.0
 ## Gold for leaving nothing alive on a map.
 const SWEEP_GOLD := 20
 const SWEEP_GOLD_PER_DEPTH := 8
@@ -99,6 +101,9 @@ func _ready() -> void:
 	$Interface.add_child(hoard_view)
 	hoard_view.chosen.connect(func(prize: Loot) -> void:
 		get_tree().paused = false
+		# The chest gives it up in light: gold, and wider in the prize's own colour.
+		level.add_effect(Burst.create(_hoard_at, PRIZE_LIGHT * 0.6, StationView.GOLD))
+		level.add_effect(Burst.create(_hoard_at, PRIZE_LIGHT, prize.color()))
 		level.take_prize(prize, _hoard_at))
 	level.hoard_opened.connect(_open_hoard)
 	$Interface.add_child(level_view)
