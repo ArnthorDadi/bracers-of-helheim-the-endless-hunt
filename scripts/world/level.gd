@@ -491,6 +491,20 @@ func _wake_nearby() -> void:
 			wake(enemy)
 
 
+## Their names on the way and as the one who ends a hunt, in the order of BOSSES. The bosses name themselves the same.
+const BOSS_TITLES: Array[String] = ["Hrodvar, the Barrow Jarl", "Gullveig, the Bone Seer", "Garm, Hound of Hel"]
+const END_TITLES: Array[String] = ["Hrodvar, King Under the Barrow", "Gullveig, Thrice Burned", "Garm, Unchained"]
+
+
+## Who waits at the end of a map behind this door, or nothing where that is not known.
+static func waits(stage: int, door: MapOffer) -> String:
+	if Run.is_depths(stage):
+		return ""
+	if not Run.is_last(stage):
+		return BOSS_TITLES[boss_of(stage, 0)]
+	return END_TITLES[door.ender] if door.ender >= 0 else ""
+
+
 ## Which of BOSSES waits on this map. They take turns on the way, and the map decides who ends the hunt.
 static func boss_of(stage: int, map_seed: int) -> int:
 	return posmod(map_seed if Run.is_last(stage) else stage - 1, BOSSES.size())
@@ -500,7 +514,8 @@ func _populate() -> void:
 	if Run.is_depths(depth):
 		boss = spawn(HEL, map.boss_at()) as Boss
 	else:
-		boss = spawn(BOSSES[boss_of(depth, rng.seed)], map.boss_at()) as Boss
+		var last_one := Run.is_last(depth) and offer.ender >= 0
+		boss = spawn(BOSSES[offer.ender if last_one else boss_of(depth, rng.seed)], map.boss_at()) as Boss
 		if Run.is_last(depth):
 			boss.crown()
 	var packs := map.spread_spots(PACKS, PACK_GAP, SAFE_CELLS, rng)

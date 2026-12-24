@@ -87,6 +87,7 @@ func _run() -> void:
 		await _check_door_pay()
 		await _check_hardest_blow()
 		await _check_stone_teasers()
+		await _check_who_waits()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -789,6 +790,27 @@ func _check_bolt() -> void:
 	var unhurt: Array = wounds.call()
 	thunderer._strike_bolt(SkillUse.of(thunderer.skills[0]))
 	_expect("aimed at nothing, it strikes nobody", wounds.call() == unhurt)
+	await _close()
+
+
+## The door names who waits behind it, and that is who he meets.
+func _check_who_waits() -> void:
+	await _open()
+	for wanted_ender: int in Level.BOSSES.size():
+		var end_door := MapOffer.new()
+		end_door.ender = wanted_ender
+		_main.start_map(Run.LENGTH, 11, end_door)
+		_expect("behind the last door waits who it named: %s" % _main.level.boss.title, _main.level.boss.title == Level.waits(Run.LENGTH, end_door))
+	for early_stage: int in [1, 2, 3]:
+		_main.start_map(early_stage, 11)
+		_expect("and on the way too: %s" % _main.level.boss.title, _main.level.boss.title == Level.waits(early_stage, MapOffer.new()))
+	_main.go_home(Run.LENGTH)
+	_main.open_station(Station.Kind.MAPS)
+	await process_frame
+	var end_table: MapTableView = _main._views[Station.Kind.MAPS]
+	var named: Array = end_table._cards.map(func(card: Button) -> String: return (card.get_node("BossTag") as Label).text.strip_edges())
+	_expect("the cards of the last doors name three different bosses: %s" % [named], named.size() == 3 and named[0] != named[1] and named[1] != named[2] and named[0] != named[2])
+	end_table.close()
 	await _close()
 
 

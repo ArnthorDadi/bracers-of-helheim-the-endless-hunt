@@ -781,6 +781,13 @@ func _test_stash() -> void:
 	_check("the early stages are as they were, and the late ones harder each time", [Run.late_health(1), Run.late_health(3), Run.late_damage(3), snappedf(Run.late_health(4), 0.01), snappedf(Run.late_health(10), 0.01), snappedf(Run.late_damage(10), 0.01), Run.late_health(11) > Run.late_health(10)], [1.0, 1.0, 1.0, 1.18, 3.19, 1.95, true])
 	var bolt_rune := RuneLibrary.find(&"storm")
 	_check("the rune stone says what stands between him and a rune", [RuneStoneView.price_line(bolt_rune, 8), RuneStoneView.price_line(bolt_rune, 12)], ["4 more renown carves it", "Click to carve it for 12 renown"])
+	var last_doors := MapOffer.doors(Run.LENGTH, RandomNumberGenerator.new())
+	var enders := last_doors.map(func(door: MapOffer) -> int: return door.ender)
+	enders.sort()
+	_check("the three last doors lead to three end bosses", enders, [0, 1, 2])
+	_check("and say who", last_doors.map(func(door: MapOffer) -> String: return Level.waits(Run.LENGTH, door)), last_doors.map(func(door: MapOffer) -> String: return Level.END_TITLES[door.ender]))
+	var early_doors := MapOffer.doors(2, RandomNumberGenerator.new())
+	_check("on the way every door leads to the same boss, and none below the last map", [early_doors.map(func(door: MapOffer) -> int: return door.ender), Level.waits(2, early_doors[0]), Level.waits(Run.LENGTH + 1, early_doors[0])], [[-1, -1, -1], "Gullveig, the Bone Seer", ""])
 	var paying := MapOffer.new()
 	paying.prizes = [MapOffer.Prize.SOULS, MapOffer.Prize.RENOWN] as Array[MapOffer.Prize]
 	_check("a door can pay in souls and renown, which a fall does not take", [paying.souls(), paying.renown(), MapOffer.new().souls(), MapOffer.new().renown(), paying.boss_loot(RandomNumberGenerator.new()).size()], [2, 2, 0, 0, 0])

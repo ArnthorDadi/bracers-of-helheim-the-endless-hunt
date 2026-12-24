@@ -21,7 +21,7 @@ func set_offers(offers: Array[MapOffer], depth: int, on_the_way := false) -> voi
 		card.queue_free()
 	_cards.clear()
 	for i: int in offers.size():
-		_cards.append(_add_card(offers[i], Vector2(80 + i * (CARD.x + GAP), 156), on_the_way))
+		_cards.append(_add_card(offers[i], Vector2(80 + i * (CARD.x + GAP), 156), on_the_way, Level.waits(depth, offers[i])))
 
 
 func _draw() -> void:
@@ -42,7 +42,7 @@ func open() -> void:
 	_cards[0].grab_focus()
 
 
-func _add_card(offer: MapOffer, at: Vector2, on_the_way := false) -> Button:
+func _add_card(offer: MapOffer, at: Vector2, on_the_way := false, waits := "") -> Button:
 	var card := Button.new()
 	card.position = at
 	card.size = CARD
@@ -65,20 +65,32 @@ func _add_card(offer: MapOffer, at: Vector2, on_the_way := false) -> Button:
 	picture.position = Vector2(24, CARD.y - PICTURE - 20)
 	picture.size = Vector2(CARD.x - 48, PICTURE)
 	card.add_child(picture)
+	if waits != "":
+		# Who he will meet at the end of it, along the top of the picture.
+		var foe := _tag(" %s " % waits, Color(1.0, 0.62, 0.5))
+		foe.name = "BossTag"
+		foe.position = picture.position + Vector2(6, 6)
+		card.add_child(foe)
 	if inventory.deeds.wants(offer):
 		# On the picture, where no card's words can reach it.
-		var tag := Label.new()
+		var tag := _tag(" Counts for a deed ", GOLD)
 		tag.name = "DeedTag"
-		tag.text = " Counts for a deed "
-		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		tag.add_theme_font_size_override("font_size", 15)
-		tag.add_theme_color_override("font_color", GOLD)
-		var back := StyleBoxFlat.new()
-		back.bg_color = Color(0.02, 0.03, 0.05, 0.85)
-		tag.add_theme_stylebox_override("normal", back)
 		tag.position = picture.position + Vector2(6, PICTURE - 28)
 		card.add_child(tag)
 	return card
+
+
+## A few words on a dark strip, to lie on a card's picture.
+func _tag(words: String, color: Color) -> Label:
+	var tag := Label.new()
+	tag.text = words
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tag.add_theme_font_size_override("font_size", 15)
+	tag.add_theme_color_override("font_color", color)
+	var back := StyleBoxFlat.new()
+	back.bg_color = Color(0.02, 0.03, 0.05, 0.85)
+	tag.add_theme_stylebox_override("normal", back)
+	return tag
 
 
 static func _describe(offer: MapOffer, on_the_way := false) -> String:
