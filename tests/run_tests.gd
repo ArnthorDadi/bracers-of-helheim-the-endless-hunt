@@ -84,6 +84,13 @@ func _test_links() -> void:
 	_check("links pass through sockets", _bracer(ALL, []).group_of(0).size(), 4)
 	var worn := _bracer(PAIRS, [&"mjolnir", &"", &"splinter", &""]).resolve()
 	_check("unlinked support does nothing", worn[0].projectiles, 1)
+	var flash_plain: SkillSpec = _bracer(ALL, [&"jotunn"]).resolve()[0]
+	var flash_spec: SkillSpec = _bracer(ALL, [&"jotunn", &"flash"]).resolve()[0]
+	var flash_main: float = flash_plain.parts[RuneLibrary.find(&"jotunn").element]
+	_check("a lightning support adds 30% of a skill's damage as lightning, and costs none of its own",
+		[is_equal_approx(float(flash_spec.parts.get(&"lightning", 0.0)), flash_main * 0.3), is_equal_approx(flash_spec.parts[RuneLibrary.find(&"jotunn").element], flash_main),
+			flash_plain.parts.has(&"lightning"), RuneArt.PICTURES.has(&"flash"), RuneLibrary.all().back().id],
+		[true, true, false, true, &"flash"])
 	_check("two skills share one support", _bracer(ALL, [&"jotunn", &"ember", &"nifl"]).resolve()[1].supports.size(), 1)
 
 

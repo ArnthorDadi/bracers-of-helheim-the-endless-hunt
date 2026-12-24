@@ -66,6 +66,10 @@ static func all() -> Array[Rune]:
 		_support(&"pyre", "Surtr's Pyre", "Burns ground", "Leaves fire on the ground, which burns for 60% of the damage over 2 seconds. 15% less damage.", &"area", Color("ff9a3c"),
 			[0.5, 0.1, 0.25, 0.6, 0.25, 0.6, 0.5, 0.9, 0.5, 0.9, 0.75, 0.6, 0.75, 0.6, 0.5, 0.1, 0.5, 0.5, 0.5, 0.9],
 			[StatMod.make(&"burning", StatMod.Kind.FLAT, 0.6), StatMod.make(&"damage", StatMod.Kind.MORE, -0.15)]),
+		# Lightning for any skill, as Fehu's Ember is fire and Skadi's Rime is ice. Last, so the others keep their places.
+		_support(&"flash", "Thrud's Flash", "+30% lightning", "Adds 30% of damage as lightning. Lightning shocks.", &"", Color("7fb8ff"),
+			[0.62, 0.1, 0.35, 0.52, 0.35, 0.52, 0.65, 0.48, 0.65, 0.48, 0.38, 0.9],
+			[StatMod.make(&"added_lightning", StatMod.Kind.FLAT, 0.3)]),
 	]
 
 
