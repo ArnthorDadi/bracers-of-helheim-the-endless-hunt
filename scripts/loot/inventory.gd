@@ -250,6 +250,8 @@ func after_run() -> Inventory:
 	next.trophies = trophies
 	next.last_trophy = last_trophy
 	next.trophy_is_new = trophy_is_new
+	# Oaths stand from hunt to hunt until he takes them back at the map table.
+	next.oaths = oaths.duplicate()
 	next.most_oaths = most_oaths
 	next.oaths_kept = oaths_kept
 	next.oath_renown = oath_renown

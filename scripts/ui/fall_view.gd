@@ -18,7 +18,7 @@ const STORY_HEIGHT := 28.0
 const NOTE_HEIGHT := 26.0
 ## Of the lines that say what waits at home.
 const NEXT := Color(0.62, 0.95, 0.75)
-const FALL_WORDS := "The hunt is over, and all you carried is lost.    R: back to the hall"
+const FALL_WORDS := "All you carried is lost."
 const WIN_WORDS := "Press any key to begin a new hunt"
 const STIRS: Array[String] = ["Something stirs below the last map.", "Win again to find the way down."]
 const HEL_STORY: Array[String] = [
@@ -32,7 +32,7 @@ var _killer := ""
 var _color := RED
 ## Lines between the title and the numbers.
 var _story: Array[String] = []
-var _closing := FALL_WORDS
+var _closing := ""
 ## What is within reach at home, and the gifts of this hunt: lines under the numbers.
 var _next: Array[String] = []
 var _gifts := ""
@@ -51,7 +51,7 @@ func show(level: Level, killer: String) -> void:
 	_rows_heard = 0
 	_color = RED
 	_story = []
-	_closing = FALL_WORDS
+	_closing = fall_words()
 	_title = "You fell at %s" % Run.title(level.depth).to_lower()
 	_killer = slain_words(killer, level.player.harm)
 	_rows = [["Kills", level.kills, "", Color.WHITE]]
@@ -67,6 +67,20 @@ func show(level: Level, killer: String) -> void:
 	if not level.player.inventory.oaths.is_empty():
 		_rows.append(broken_row(level.player.inventory))
 	_gifts = gifts_text("Gifts lost", level.player.inventory.blessings.taken)
+
+
+## The two ways on from a fall: the hall, or at once through the quiet door with the same oaths.
+static func fall_words() -> String:
+	return "%s    %s: back to the hall    %s: hunt again at once" % [FALL_WORDS, key_of(&"restart"), key_of(&"use")]
+
+
+## The first key of an action, as it is written on the key.
+static func key_of(action: StringName) -> String:
+	for event: InputEvent in InputMap.action_get_events(action):
+		if event is InputEventKey:
+			var key := event as InputEventKey
+			return OS.get_keycode_string(key.physical_keycode if key.keycode == KEY_NONE else key.keycode)
+	return "?"
 
 
 ## Who struck last, and who hurt him most over the whole hunt, which is often someone else: so a fall teaches.

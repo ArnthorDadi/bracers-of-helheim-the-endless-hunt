@@ -854,10 +854,10 @@ func _test_stash() -> void:
 	var oath_sworn: Array[int] = oath_bag.oaths.duplicate()
 	oath_bag.keep_oaths()
 	var oath_next := oath_bag.after_run()
-	_check("oaths lie on every map on top of its own dangers, leave the door's mood alone, and pay when the hunt is won",
+	_check("oaths lie on every map on top of its own dangers, leave the door's mood alone, pay when the hunt is won, and stand for the next hunt",
 		[oath_sworn, is_equal_approx(oath_door.times(MapOffer.Danger.TOUGH, 1.4), 1.96), oath_door.times(MapOffer.Danger.WRATH, 1.6), oath_door.times(MapOffer.Danger.HASTE, 1.2), oath_door.dangers.size(), oath_door.gifts(),
 			oath_bag.renown, oath_bag.most_oaths, FallView.oath_row(oath_bag), oath_next.oaths, oath_next.most_oaths, Oaths.line(0, false), Oaths.line(2, true)],
-		[[0, 2], true, 1.6, 1.0, 1, 1, 5, 2, ["Oaths kept", 2, " of 3   +5 renown  the most yet", FallView.GOLD], [], 2, "Iron: Draugr have 40% more health  +2 renown", "Sworn: %s  +3 renown" % MapOffer.DANGERS[MapOffer.Danger.WRATH]])
+		[[0, 2], true, 1.6, 1.0, 1, 1, 5, 2, ["Oaths kept", 2, " of 3   +5 renown  the most yet", FallView.GOLD], [0, 2], 2, "Iron: Draugr have 40% more health  +2 renown", "Sworn: %s  +3 renown" % MapOffer.DANGERS[MapOffer.Danger.WRATH]])
 	oath_bag.swear(1)
 	_check("a fall names the oaths it broke, in their own order", [Oaths.names(oath_bag.oaths), FallView.broken_row(oath_bag)],
 		["Iron, Haste, Wrath", ["Oaths broken", 3, "  Iron, Haste, Wrath: 7 renown lost", FallView.RED]])

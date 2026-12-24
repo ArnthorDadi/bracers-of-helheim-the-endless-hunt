@@ -146,6 +146,8 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"restart") and player.is_dead():
 		restart()
+	elif event.is_action_pressed(&"use") and player.is_dead() and sparring == null:
+		hunt_again()
 	elif event.is_action_pressed(&"use") and level.is_home and not (level.portal != null and level.portal.is_taking()):
 		var station := level.station_near()
 		if station != null:
@@ -463,6 +465,16 @@ func _descend() -> void:
 	player.health = maxf(1.0, player.max_health() - wounds)
 	Sound.play(&"streak", 0.0, 0.5)
 	hud.announce(Run.title(Run.DEPTHS), "The hunt is won. Its queen is not.", HEL_COLOR, player.position + Vector2.DOWN)
+
+
+## From a fall straight into the next hunt: no walk through the hall. He takes the quiet door, under the oaths he had sworn.
+func hunt_again() -> void:
+	_begin_anew("A new hunt", Color(1.0, 0.8, 0.45))
+	var sworn := player.inventory.oaths
+	_chosen = _offers[0]
+	start_map(1, randi(), _chosen)
+	var under := "" if sworn.is_empty() else ", sworn: %s" % Oaths.names(sworn)
+	hud.announce("A new hunt", "%s%s" % [_chosen.title(), under], _chosen.color(), player.position + Vector2.DOWN)
 
 
 func _begin_anew(title: String, color: Color) -> void:
