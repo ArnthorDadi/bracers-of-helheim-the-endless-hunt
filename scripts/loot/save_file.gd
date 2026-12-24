@@ -29,7 +29,6 @@ static func write(path: String, inventory: Inventory, depth: int) -> bool:
 		"bracer": _pack_bracer(inventory.bracer),
 		"slots": inventory.slots.map(_pack_item),
 		"gold": inventory.gold,
-		"stash": inventory.stash.map(func(tab: Array) -> Array: return tab.map(_pack_item)),
 		"met": inventory.met,
 		"deeds": inventory.deeds.pack(),
 		"records": inventory.records,
@@ -121,11 +120,6 @@ static func read(path: String, inventory: Inventory) -> Dictionary:
 	for id: String in data["known"]:
 		inventory.known.append(StringName(id))
 	inventory.bless()
-	inventory.stash.clear()
-	for tab: Array in data["stash"]:
-		inventory.stash.append(Inventory.empty_tab())
-		for i: int in Inventory.SLOTS:
-			inventory.stash[-1][i] = _unpack_item(tab[i])
 	inventory.changed.emit()
 	return {"result": Result.LOADED, "depth": maxi(1, int(data["depth"]))}
 
@@ -176,7 +170,6 @@ static func _parse(path: String) -> Dictionary:
 		data["version"] = 3
 	if _in_range(data.get("version"), 3, 3):
 		data["gold"] = 0
-		data["stash"] = [Inventory.empty_tab()]
 		data["version"] = 4
 	if _in_range(data.get("version"), 4, 4):
 		data["met"] = []
@@ -309,8 +302,7 @@ static func _unpack_bracer(data: Variant) -> Bracer:
 static func _is_valid(data: Dictionary) -> bool:
 	return _in_range(data.get("version"), VERSION, VERSION) and _in_range(data.get("depth"), 1, Run.DEPTHS) and data.get("bracer") != null and _is_bracer(data["bracer"]) \
 		and _is_list(data.get("slots"), Inventory.SLOTS, _is_item) \
-		and _in_range(data.get("gold"), 0, MAX_GOLD) and _is_list(data.get("stash"), -1, _is_tab) \
-		and _in_range(data["stash"].size(), 1, Inventory.TAB_COSTS.size() + 1) \
+		and _in_range(data.get("gold"), 0, MAX_GOLD) \
 		and _is_list(data.get("met"), -1, func(kind: Variant) -> bool: return kind is String) \
 		and _is_list(data.get("deeds"), -1, _is_deed) and data["deeds"].size() <= Deeds.COUNT \
 		and _in_range(data.get("renown"), 0, 10000000) and _is_list(data.get("known"), -1, func(id: Variant) -> bool: return id is String and RuneLibrary.find(StringName(id)) != null) \
@@ -321,10 +313,6 @@ static func _is_valid(data: Dictionary) -> bool:
 static func _is_deed(data: Variant) -> bool:
 	return data is Array and data.size() == 5 and _in_range(data[0], 0, Deeds.Kind.size() - 1) and _in_range(data[1], 1, 100000) \
 		and _in_range(data[2], 0, 100000) and _in_range(data[3], 0, Biome.Kind.size() - 1) and _in_range(data[4], 0, MAX_GOLD)
-
-
-static func _is_tab(data: Variant) -> bool:
-	return _is_list(data, Inventory.SLOTS, _is_item)
 
 
 static func _is_item(data: Variant) -> bool:

@@ -8,10 +8,8 @@ signal gift_found(blessing: int)
 ## Apart from `changed`, since coins come in often and change nothing else.
 signal gold_changed
 
-## In the bag, and in each tab of the stash.
+## In the bag.
 const SLOTS := 24
-## Gold for the second tab of the stash and each after it.
-const TAB_COSTS: Array[int] = [300, 700, 1500, 3000, 6000]
 ## Gold for one orb at the forge, by Orb.Kind.
 const WIN_SOULS := 5
 const SKILL_PRICE := 12
@@ -29,8 +27,6 @@ var bracer := Bracer.new():
 var road: Dictionary[int, int] = {}
 ## Runes, bracers and orbs, in any order. Null is an empty slot.
 var slots: Array[RefCounted] = []
-## The chest at home. Each tab is a list like `slots`.
-var stash: Array[Array] = []
 var gold := 0
 ## Titles of the enemy tips he has been shown. Kept here so they are saved with his things.
 var met: Array[String] = []
@@ -87,7 +83,6 @@ var rng := RandomNumberGenerator.new()
 
 func _init() -> void:
 	slots.resize(SLOTS)
-	stash = [empty_tab()]
 	rng.randomize()
 	bracer.socket_count = 2
 	bracer.links = [Vector2i(0, 1)]
@@ -114,7 +109,7 @@ func stow(loot: Loot) -> String:
 			var owned := find_rune(loot.rune.id)
 			if owned != null:
 				owned.level += loot.rune.level
-				message = "%s is now level %d!%s" % [owned.title, owned.level, "" if runes().has(owned) else " (in your stash)"]
+				message = "%s is now level %d!" % [owned.title, owned.level]
 			elif _store(loot.rune):
 				message = "New rune: %s!" % loot.rune.title
 			else:
@@ -188,16 +183,7 @@ func add_gold(amount: int) -> void:
 	gold_changed.emit()
 
 
-static func empty_tab() -> Array[RefCounted]:
-	var tab: Array[RefCounted] = []
-	tab.resize(SLOTS)
-	return tab
 
-
-## Gold for the next tab, or 0 when he has them all.
-func tab_cost() -> int:
-	var bought := stash.size() - 1
-	return TAB_COSTS[bought] if bought < TAB_COSTS.size() else 0
 
 
 ## A hunt ended at `stage`, which he had cleared or not. Only what he has learned is counted here;
@@ -374,7 +360,6 @@ func new_run() -> void:
 	var next := after_run()
 	bracer = next.bracer
 	slots = next.slots
-	stash = next.stash
 	gold = next.gold
 	blessings = next.blessings
 	artifacts = next.artifacts
@@ -415,64 +400,6 @@ func buy_orb(kind: Orb.Kind) -> bool:
 	return true
 
 
-func buy_tab() -> bool:
-	var cost := tab_cost()
-	if cost == 0 or gold < cost:
-		return false
-	gold -= cost
-	stash.append(empty_tab())
-	changed.emit()
-	return true
-
-
-## Moves an item between or within the bag and tabs of the stash, to slot `b` or else the first empty one.
-## What was there comes back. Orbs join a stack of their kind. False when there is no room.
-func move_item(from: Array, a: int, to: Array, b: int = -1) -> bool:
-	var item: RefCounted = from[a]
-	if item == null or (is_same(from, to) and a == b):
-		return false
-	if takes_last_skill(from, a, to, b):
-		return false
-	var other: RefCounted = to[b] if b >= 0 else null
-	var stack := _stack_in(to, item)
-	if stack != null and stack != item and (not is_same(from, to) or stack == other):
-		stack.count += (item as Orb).count
-		from[a] = null
-	else:
-		if b < 0:
-			b = to.find(null)
-		if b < 0:
-			return false
-		to[b] = item
-		from[a] = null
-		var old_stack := _stack_in(from, other)
-		if old_stack != null:
-			old_stack.count += (other as Orb).count
-		else:
-			from[a] = other
-	fresh.erase(item)
-	changed.emit()
-	return true
-
-
-## Whether this move would leave his only skill in the stash. Swapping it for another skill is fine.
-func takes_last_skill(from: Array, a: int, to: Array, b: int = -1) -> bool:
-	if is_same(from, slots) == is_same(to, slots):
-		return false
-	var other: RefCounted = to[b] if b >= 0 else null
-	var leaving: RefCounted = from[a] if is_same(from, slots) else other
-	var coming: RefCounted = other if is_same(from, slots) else from[a]
-	return leaving is Rune and is_last_skill(leaving as Rune) and not (coming is Rune and (coming as Rune).is_skill())
-
-
-static func _stack_in(list: Array, item: RefCounted) -> Orb:
-	if item is Orb:
-		for one: RefCounted in list:
-			if one is Orb and (one as Orb).kind == (item as Orb).kind:
-				return one
-	return null
-
-
 func toggle_lock(gear: Gear) -> void:
 	gear.locked = not gear.locked
 	changed.emit()
@@ -484,22 +411,12 @@ func gain(other: Bracer) -> int:
 	return 0 if power <= 0.0 else roundi(100.0 * (preview(other).power() / power - 1.0))
 
 
-## Worn and in the bag, so without those in the stash.
+## Worn and in the bag.
 func runes() -> Array[Rune]:
 	var found: Array[Rune] = []
 	for item: RefCounted in bracer.sockets + slots:
 		if item is Rune:
 			found.append(item)
-	return found
-
-
-## Also those in the stash. A second one must never turn up.
-func all_runes() -> Array[Rune]:
-	var found := runes()
-	for tab: Array in stash:
-		for item: RefCounted in tab:
-			if item is Rune:
-				found.append(item)
 	return found
 
 
@@ -575,7 +492,7 @@ func rune_fate(rune: Rune) -> String:
 
 
 func find_rune(id: StringName) -> Rune:
-	for rune: Rune in all_runes():
+	for rune: Rune in runes():
 		if rune.id == id:
 			return rune
 	return null
@@ -583,7 +500,7 @@ func find_rune(id: StringName) -> Rune:
 
 func owned_runes() -> Array[StringName]:
 	var ids: Array[StringName] = []
-	for rune: Rune in all_runes():
+	for rune: Rune in runes():
 		ids.append(rune.id)
 	return ids
 
