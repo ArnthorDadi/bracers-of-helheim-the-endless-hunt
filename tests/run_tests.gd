@@ -920,6 +920,31 @@ func _test_stash() -> void:
 	_check("the breath after a blow caps a swarm at 2.5 blows a second and never slows a lone draugr", [Player.HIT_GRACE, Player.HIT_GRACE < Draugr.WINDUP + Draugr.RECOVER], [0.4, true])
 	var first_blow_bag := Inventory.new()
 	_check("the first rune's hammer fells a plain draugr of the first map in one blow", (first_blow_bag.bracer.resolve()[0] as SkillSpec).hit_damage() >= Draugr.FIRST_HEALTH, true)
+	var barrow_bag := Inventory.new()
+	barrow_bag.raise_cairn(4, "a Draugr")
+	var barrow_none := barrow_bag.grave_stage
+	barrow_bag.take_blessing(1)
+	barrow_bag.take_blessing(2)
+	barrow_bag.raise_cairn(1, "a Wolf")
+	var barrow_first := [barrow_bag.grave_stage, barrow_bag.grave_gift, barrow_bag.grave_by]
+	barrow_bag.raise_cairn(Run.LENGTH, "Hrodvar")
+	var barrow_next := barrow_bag.after_run()
+	_check("he who falls with no gift leaves no cairn; else it keeps his last plain gift, on a stage that has doors, and outlives the hunt",
+		[barrow_none, barrow_first, barrow_bag.grave_stage, barrow_next.grave_stage, barrow_next.grave_gift, barrow_next.grave_by, barrow_next.blessings.taken.size()],
+		[0, [2, 2, "a Wolf"], Run.LENGTH - 1, Run.LENGTH - 1, 2, "Hrodvar", 0])
+	var barrow_path := "user://test_barrow.json"
+	SaveFile.write(barrow_path, barrow_next, 1)
+	var barrow_read := Inventory.new()
+	SaveFile.read(barrow_path, barrow_read)
+	barrow_next.empty_cairn()
+	barrow_next.grave_stage = 40
+	barrow_next.grave_gift = 9999
+	SaveFile.write(barrow_path, barrow_next, 1)
+	var barrow_bad := Inventory.new()
+	SaveFile.read(barrow_path, barrow_bad)
+	DirAccess.remove_absolute(barrow_path)
+	_check("his cairn is saved, and one that makes no sense is read as none", [barrow_read.grave_stage, barrow_read.grave_gift, barrow_read.grave_by, barrow_bad.grave_stage, barrow_bad.grave_gift],
+		[Run.LENGTH - 1, 2, "Hrodvar", 0, -1])
 	var quiet_road := MapOffer.new()
 	var hard_road := MapOffer.new()
 	hard_road.dangers = [MapOffer.Danger.TOUGH] as Array[MapOffer.Danger]

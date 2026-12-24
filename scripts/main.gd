@@ -54,6 +54,8 @@ var smith_odds := MapOffer.SMITH_ODDS
 var shrine_odds := MapOffer.SHRINE_ODDS
 ## How often a fallen hunter's cairn stands on one of the roads on the way: 0 never, 1 always.
 var cairn_odds := MapOffer.CAIRN_ODDS
+## Whether his own cairn stands where he last fell. Tests that count doors and gifts turn it off.
+var own_cairns := true
 ## What the shrine drank when its door was picked, told once he stands on the map.
 var _drunk := 0.0
 ## What the quiet road gave back when its door was picked, told once he stands on the map.
@@ -104,6 +106,7 @@ func _ready() -> void:
 		if sparring == null:
 			# At once, so leaving the game on the way down does not save him.
 			_run_over = true
+			player.inventory.raise_cairn(level.depth, player.last_hit_by)
 			player.inventory.end_run(level.depth, false)
 			_save()
 		Sound.play(&"death")
@@ -300,10 +303,16 @@ func _choose_next(stage: int) -> void:
 		var bare: Array[MapOffer] = _offers.filter(func(door: MapOffer) -> bool: return not door.smith)
 		bare[_fate.randi() % bare.size()].shrine = true
 	# And more rarely still the cairn of one who fell here before, on a road that holds neither.
-	if not Run.is_last(stage) and _fate.randf() < cairn_odds:
+	# His own cairn is no chance: it stands on the stage where he last fell, until he takes its door.
+	var own := player.inventory.grave_stage == stage and player.inventory.grave_gift >= 0 and own_cairns
+	if not Run.is_last(stage) and (_fate.randf() < cairn_odds or own):
 		var empty: Array[MapOffer] = _offers.filter(func(door: MapOffer) -> bool: return not door.smith and not door.shrine)
 		if not empty.is_empty():
-			empty[_fate.randi() % empty.size()].cairn = true
+			var mound: MapOffer = empty[_fate.randi() % empty.size()]
+			mound.cairn = true
+			if own:
+				mound.cairn_gift = player.inventory.grave_gift
+				mound.cairn_by = player.inventory.grave_by
 	(_views[Station.Kind.MAPS] as MapTableView).set_offers(_offers, stage, true)
 	get_tree().paused = true
 	_views[Station.Kind.MAPS].open()
@@ -445,11 +454,18 @@ func _go_through() -> void:
 		if offer.cairn:
 			# One plain gift he may still hold, by the meetings' own dice. Before his health is set, as with the smith.
 			var left: Array[int] = player.inventory.blessings.offer(_fate).filter(func(gift: int) -> bool: return not Blessings.is_joined(gift) and not Blessings.is_runed(gift))
+			var is_own := offer.cairn_gift >= 0
+			# His own cairn gives back what it kept, if he can still hold more of it; else another, like any cairn.
+			if is_own and player.inventory.blessings.is_open(offer.cairn_gift):
+				left = [offer.cairn_gift] as Array[int]
+			if is_own:
+				player.inventory.empty_cairn()
 			if not left.is_empty():
 				player.inventory.take_blessing(left[0])
 				player.inventory.road[stage] = int(player.inventory.road.get(stage, 0)) | MapOffer.MET_CAIRN
 				Sound.play(&"cairn")
-				hud.show_message("From a fallen hunter's cairn: %s" % Blessings.title(left[0]), MapOffer.CAIRN_COLOR)
+				hud.show_message(("Your own cairn%s kept this for you: %s" % ["" if offer.cairn_by == "" else ", where %s felled you," % offer.cairn_by, Blessings.title(left[0])]) if is_own
+					else "From a fallen hunter's cairn: %s" % Blessings.title(left[0]), MapOffer.CAIRN_COLOR)
 		if offer.smith:
 			# Before his health is set, so better mail does not read as a wound.
 			var made := player.inventory.smith_work()

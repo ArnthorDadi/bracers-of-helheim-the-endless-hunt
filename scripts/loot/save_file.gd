@@ -36,6 +36,7 @@ static func write(path: String, inventory: Inventory, depth: int) -> bool:
 		"records": inventory.records,
 		"trophies": inventory.trophies,
 		"cursed_trophies": inventory.cursed_trophies,
+		"grave": [inventory.grave_stage, inventory.grave_gift, inventory.grave_by],
 		"oaths": inventory.oaths,
 		"most_oaths": inventory.most_oaths,
 		"souls": inventory.souls,
@@ -80,6 +81,16 @@ static func read(path: String, inventory: Inventory) -> Dictionary:
 	if kept_cursed is Array and (kept_cursed as Array).size() == inventory.cursed_trophies.size() and (kept_cursed as Array).all(_is_number):
 		for i: int in inventory.cursed_trophies.size():
 			inventory.cursed_trophies[i] = clampi(int((kept_cursed as Array)[i]), 0, 1)
+	# Saves from before his own cairn have none; one that makes no sense is no cairn.
+	var kept_grave: Variant = data.get("grave")
+	inventory.empty_cairn()
+	if kept_grave is Array and (kept_grave as Array).size() == 3 and _is_number((kept_grave as Array)[0]) and _is_number((kept_grave as Array)[1]) and (kept_grave as Array)[2] is String:
+		var grave_at := int((kept_grave as Array)[0])
+		var grave_holds := int((kept_grave as Array)[1])
+		if grave_at >= 2 and grave_at < Run.LENGTH and grave_holds >= 0 and grave_holds < Blessings.ALL.size() and not Blessings.is_joined(grave_holds) and not Blessings.is_runed(grave_holds):
+			inventory.grave_stage = grave_at
+			inventory.grave_gift = grave_holds
+			inventory.grave_by = ((kept_grave as Array)[2] as String).left(60)
 	# Saves from before the oaths have none.
 	var kept_oaths: Variant = data.get("oaths")
 	if kept_oaths is Array and (kept_oaths as Array).all(_is_number):
