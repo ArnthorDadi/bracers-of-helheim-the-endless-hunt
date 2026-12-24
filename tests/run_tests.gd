@@ -857,10 +857,15 @@ func _test_stash() -> void:
 	_check("oaths lie on every map on top of its own dangers, leave the door's mood alone, pay when the hunt is won, and stand for the next hunt",
 		[oath_sworn, is_equal_approx(oath_door.times(MapOffer.Danger.TOUGH, 1.4), 1.96), oath_door.times(MapOffer.Danger.WRATH, 1.6), oath_door.times(MapOffer.Danger.HASTE, 1.2), oath_door.dangers.size(), oath_door.gifts(),
 			oath_bag.renown, oath_bag.most_oaths, FallView.oath_row(oath_bag), oath_next.oaths, oath_next.most_oaths, Oaths.line(0, false), Oaths.line(2, true)],
-		[[0, 2], true, 1.6, 1.0, 1, 1, 5, 2, ["Oaths kept", 2, " of 3   +5 renown  the most yet", FallView.GOLD], [0, 2], 2, "Iron: Draugr have 40% more health  +2 renown", "Sworn: %s  +3 renown" % MapOffer.DANGERS[MapOffer.Danger.WRATH]])
+		[[0, 2], true, 1.6, 1.0, 1, 1, 5, 2, ["Oaths kept", 2, " of 5   +5 renown  the most yet", FallView.GOLD], [0, 2], 2, "Iron +2: Draugr +40% health", "Sworn: Wrath  +3 renown"])
+	_check("two oaths are no danger of a door, and each oath says what it does", [Oaths.dangers([0, Oaths.FURY, Oaths.BLOOD] as Array[int]), Oaths.renown([Oaths.FURY, Oaths.BLOOD] as Array[int]), Oaths.line(Oaths.FURY, false), Oaths.told(Oaths.BLOOD)],
+		[[MapOffer.Danger.TOUGH], 6, "Fury +3: Bosses rage at once", "Oath of Blood. All healing is halved: wounds stay with him. +3 renown if the hunt is won."])
 	oath_bag.swear(1)
 	_check("a fall names the oaths it broke, in their own order", [Oaths.names(oath_bag.oaths), FallView.broken_row(oath_bag)],
 		["Iron, Haste, Wrath", ["Oaths broken", 3, "  Iron, Haste, Wrath: 7 renown lost", FallView.RED]])
+	oath_bag.swear(Oaths.FURY)
+	_check("past three broken oaths the fall counts them without their names", FallView.broken_row(oath_bag), ["Oaths broken", 4, "  10 renown lost", FallView.RED])
+	oath_bag.swear(Oaths.FURY)
 	SaveFile.write("user://oath_test.json", oath_bag, 1)
 	var oath_again := Inventory.new()
 	SaveFile.read("user://oath_test.json", oath_again)
