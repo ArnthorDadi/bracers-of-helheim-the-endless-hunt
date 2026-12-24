@@ -37,6 +37,11 @@ func set_offers(blessings: Array[int], second := false, bargain := -1, lucky := 
 	lucked = false
 	_title = "A second gift, for the cursed road" if second else "A gift of the gods"
 	_line = "Choose one. It is yours until the hunt ends." if bargain < 0 else "Choose one. The last is Hel's bargain: more, at a price."
+	# Whose gifts these are and why, where there is something to say: his first of the hunt, and Hel's hand in it.
+	if bargain >= 0:
+		_line = "%s %s" % [Lore.WHY_HEL, _line]
+	elif not second and inventory != null and inventory.blessings.taken.is_empty():
+		_line = "%s %s" % [Lore.WHY_GODS, _line]
 	if lucky >= 0:
 		_title = "The Norns smile on you"
 		_line = "Choose one. A rare thing: one of them is given twice, freely."

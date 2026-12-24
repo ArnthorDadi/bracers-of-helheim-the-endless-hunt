@@ -1368,6 +1368,21 @@ func _test_stash() -> void:
 		[Lore.FOLK.size(), Lore.LINES.size(), Biome.Kind.size(), Lore.a("Eldthrall"), Lore.a("Hrimthrall Archer"), Lore.a(Lore.WOLF),
 			Lore.LINES.values().all(func(line: Array) -> bool: return line.size() == 2 and not (line[1] as String).contains("Hrodvar"))],
 		[3, 3, 3, "an Eldthrall", "a Hrimthrall Archer", "a Fenris Whelp", true])
+	var why_view := BlessingView.new()
+	why_view.inventory = Inventory.new()
+	var why_three: Array[int] = [0, 2, 5]
+	var why_lines: Array[String] = []
+	why_view.set_offers(why_three)
+	why_lines.append(why_view._line)
+	why_view.set_offers(why_three, false, 2)
+	why_lines.append(why_view._line)
+	why_view.inventory.blessings.taken.append(0)
+	why_view.set_offers(why_three)
+	why_lines.append(why_view._line)
+	why_view.free()
+	_check("the first gift of a hunt says why the gods give, Hel's bargain says why she does, and later gifts say neither",
+		[why_lines[0].begins_with(Lore.WHY_GODS), why_lines[1].begins_with(Lore.WHY_HEL), why_lines[2], Lore.WHY_GODS.contains("Hrodvar") or Lore.WHY_HEL.contains("Hrodvar")],
+		[true, true, "Choose one. It is yours until the hunt ends.", false])
 	var named := {}
 	var named_twice: Array[String] = []
 	var named_all: Array = Blessings.ALL.map(func(row: Array) -> String: return row[0]) + RuneLibrary.all().map(func(rune: Rune) -> String: return rune.title) \
