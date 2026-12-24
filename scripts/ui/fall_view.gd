@@ -36,6 +36,7 @@ var _closing := ""
 ## What is within reach at home, and the gifts of this hunt: lines under the numbers.
 var _next: Array[String] = []
 var _gifts := ""
+var _relics := ""
 ## Who he met on the way in this hunt, in one line. "" when nobody.
 var _met := ""
 ## What his fall leaves behind for the next hunt, "" on a win or with no gift to keep.
@@ -78,6 +79,7 @@ func show(level: Level, killer: String) -> void:
 	if not level.player.inventory.oaths.is_empty():
 		_rows.append(broken_row(level.player.inventory))
 	_gifts = gifts_text("Gifts lost", level.player.inventory.blessings.taken)
+	_relics = artifacts_text("Artifacts lost", level.player.inventory.artifacts.held)
 	_met = met_text(level.player.inventory.road)
 	_cairn = cairn_text(level.player.inventory, level.depth)
 
@@ -236,6 +238,13 @@ static func met_text(road: Dictionary[int, int]) -> String:
 
 
 ## The gifts of a hunt in one line, each named once. "" when there were none.
+static func artifacts_text(label: String, held: Array[StringName]) -> String:
+	var names: PackedStringArray = []
+	for id: StringName in held:
+		names.append(Artifacts.title(id))
+	return "" if names.is_empty() else "%s: %s" % [label, ", ".join(names)]
+
+
 static func gifts_text(label: String, gifts: Array[int]) -> String:
 	var names: PackedStringArray = []
 	for blessing: int in Blessings.ALL.size():
@@ -268,6 +277,8 @@ func draw(canvas: CanvasItem, size: Vector2) -> void:
 		notes.append(_met)
 	if _gifts != "":
 		notes.append(_gifts)
+	if _relics != "":
+		notes.append(_relics)
 	# And last what is not lost: the one line of a fall that looks ahead.
 	if _cairn != "":
 		notes.append(_cairn)
