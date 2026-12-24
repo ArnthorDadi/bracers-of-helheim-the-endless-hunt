@@ -27,6 +27,9 @@ var _field_goal := Vector2i(-1, -1)
 var _stall_foe: Draugr = null
 var _stall_health := 0.0
 var _stall_since := 0.0
+var _fell_at := -1.0
+var _fell_gap := 0.0
+var _taken_at := -1.0
 var _seen := {}
 ## Corpses on the map when its boss was dead.
 var _bodies := 0
@@ -337,12 +340,22 @@ func _play_map(still: bool) -> float:
 		await process_frame
 		time += STEP
 		_watch_stall(time)
+		# How long the way on takes once the boss is down: the walk to the portal, its wait and its pull.
+		if level.portal != null and _fell_at < 0.0:
+			_fell_at = time
+			_fell_gap = level.portal.ground.distance_to(_main.player.ground)
+		if level.portal != null and level.portal.is_taking() and _taken_at < 0.0:
+			_taken_at = time
 		if fmod(time, 1.0) < STEP and _part.begins_with("climb"):
 			_wear_best()
 		if _main.player.inventory.slots.count(null) < 2:
 			for i: int in Inventory.SLOTS:
 				_main.player.inventory.salvage(i)
 		await _capture_moments(time)
+	if _fell_at >= 0.0 and _part.begins_with("climb"):
+		print("way on %d: the portal took him %.1fs after the boss fell (it stood %.0f away), the doors came %.1fs after" % [depth, _taken_at - _fell_at, _fell_gap, time - _fell_at])
+	_fell_at = -1.0
+	_taken_at = -1.0
 	if time >= _map_limit():
 		var bag := _main.player.inventory
 		print("stuck at %s, goal %s, %d free slots, enemy in sight: %s" % [DungeonMap.to_grid(_main.player.ground), _field_goal,

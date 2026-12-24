@@ -3,8 +3,9 @@ extends Node2D
 ## Way home, or from there to a map.
 
 const REACH := 34.0
-## On a map it waits, so the boss's loot isn't left behind by accident.
-const DELAY := 2.5
+## On a map it waits, so the boss's loot isn't left behind by accident. His loot is out after LastLight.GATHER
+## (0.55 s); at 2.5 s a hunter who stood near waited on the portal for most of the way on.
+const DELAY := 1.5
 const TAKE_TIME := 0.55
 ## Its middle above the ground, on the screen.
 const HEIGHT := 52.0
