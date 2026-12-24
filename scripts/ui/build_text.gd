@@ -76,6 +76,11 @@ static func worn_armor(piece: Armor) -> String:
 	return "\n".join(lines)
 
 
+## On a stage: what it does, and that it waits for the hall.
+static func orb_waiting(p_orb: Orb) -> String:
+	return "\n".join([quiet("You have %d" % p_orb.count), Orb.TEXTS[p_orb.kind], "", colored(BracerScreen.NO_CRAFTING, WORSE)])
+
+
 static func orb(p_orb: Orb, hint := "Right click or Esc puts it back") -> String:
 	return "\n".join([quiet("You have %d" % p_orb.count), Orb.TEXTS[p_orb.kind], "",
 		"Right click, then left click a bracer%s." % (" or armor" if p_orb.kind == Orb.Kind.EMBER else ""), "Hold Shift to use several.", quiet("\n" + hint)])

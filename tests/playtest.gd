@@ -134,6 +134,7 @@ func _run() -> void:
 		await _check_clock()
 		await _check_chest_pick()
 		await _check_boss_pick()
+		await _check_crafting_stop()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -5292,4 +5293,36 @@ func _check_boss_pick() -> void:
 	await process_frame
 	_expect("a new map forgets a hoard that was still to come", _main.level._boss_pick_in <= 0.0)
 	_main.ceremonies = false
+	await _close()
+
+
+## Orbs change gear in the hall, between two stages, and nowhere else.
+func _check_crafting_stop() -> void:
+	await _open()
+	var bag := _main.player.inventory
+	var screen := _main.bracer_screen
+	bag.add_orbs(Orb.Kind.EMBER, 2)
+	bag.changed.emit()
+	_main.start_map(2, 11)
+	await process_frame
+	_main.toggle_bracer()
+	for frame: int in 20:
+		await process_frame
+	var ember: ItemTile = screen._bag_tiles[bag.slots.find(bag.find_orb(Orb.Kind.EMBER))]
+	await _click(ember, MOUSE_BUTTON_RIGHT)
+	_expect("on a stage an orb stays in the bag, and he is told where crafting is done: %s" % screen._note.text,
+		not _main.level.is_home and not screen.can_craft() and screen._held == null and screen._note.text == BracerScreen.NO_CRAFTING and _orbs(Orb.Kind.EMBER) == 2
+		and BuildText.orb_waiting(bag.find_orb(Orb.Kind.EMBER)).contains("between stages"))
+	_main.toggle_bracer()
+	_main.go_home(3)
+	await process_frame
+	_main.toggle_bracer()
+	for frame: int in 20:
+		await process_frame
+	ember = screen._bag_tiles[bag.slots.find(bag.find_orb(Orb.Kind.EMBER))]
+	await _click(ember, MOUSE_BUTTON_RIGHT)
+	_expect("in the hall, between two stages, he takes it up as before, and the forge stands there", _main.level.is_home and screen.can_craft() and screen._held != null
+		and _main.level.stations.any(func(station: Station) -> bool: return station.kind == Station.Kind.FORGE))
+	screen.put_back()
+	_main.toggle_bracer()
 	await _close()
