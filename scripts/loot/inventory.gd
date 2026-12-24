@@ -486,10 +486,18 @@ func open_socket_for(rune: Rune) -> int:
 	return bracer.first_empty()
 
 
-## A rune taken from a chest's or a boss's three: one he does not have, that would work at once, goes
-## straight into the bracer. Any other is picked up as from the ground. "" when the bag has no room.
+## A rune taken from a chest's or a boss's three. One he has grows. A skill rune takes the place of the
+## one he casts, which is destroyed, as gear is. A support that would work at once goes straight into the
+## bracer. Any other is picked up as from the ground. "" when the bag has no room.
 func take_rune(loot: Loot) -> String:
-	if find_rune(loot.rune.id) != null or open_socket_for(loot.rune) < 0:
+	if find_rune(loot.rune.id) != null:
+		return pick_up(loot)
+	var cast := bracer.main_rune()
+	if loot.rune.is_skill() and cast != null:
+		bracer.sockets[bracer.sockets.find(cast)] = loot.rune
+		changed.emit()
+		return "%s replaces %s" % [loot.rune.title, cast.title]
+	if open_socket_for(loot.rune) < 0:
 		return pick_up(loot)
 	bracer.sockets[open_socket_for(loot.rune)] = loot.rune
 	changed.emit()
@@ -504,7 +512,7 @@ func rune_fate(rune: Rune) -> String:
 	if open_socket_for(rune) >= 0:
 		return "Goes into an empty socket%s." % ("" if rune.is_skill() or bracer.main_rune() == null else " and feeds %s" % bracer.main_rune().title)
 	if rune.is_skill():
-		return "Goes to your bag: you cast %s. Swap it in to cast this." % bracer.main_rune().title
+		return "Taking it destroys %s, which you cast now." % bracer.main_rune().title
 	return "Goes to your bag: %s." % ("four supports already feed your skill" if bracer.supports().size() >= Bracer.MOST_SUPPORTS else "no socket is empty")
 
 
