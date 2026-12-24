@@ -84,7 +84,11 @@ func _test_links() -> void:
 	_check("unlinked socket is alone", _bracer(THREE, []).group_of(3), [3] as Array[int])
 	_check("links pass through sockets", _bracer(ALL, []).group_of(0).size(), 4)
 	var worn := _bracer(PAIRS, [&"mjolnir", &"", &"splinter", &""]).resolve()
-	_check("unlinked support does nothing", worn[0].projectiles, 1)
+	_check("a support feeds the one skill whether linked to it or not", worn[0].projectiles, 3)
+	var crowded := _bracer(ALL, [&"jotunn", &"mjolnir", &"splinter"])
+	_check("the first skill rune is the one cast; a second lies idle and a support that does not fit it helps nothing",
+		[crowded.resolve().size(), crowded.resolve()[0].rune.id, crowded.is_idle(0), crowded.is_idle(1), crowded.is_idle(2), crowded.resolve()[0].ignored.size(), BuildText.problem(2, crowded)],
+		[1, &"jotunn", false, true, false, 1, "Wrong skill"])
 	var flash_plain: SkillSpec = _bracer(ALL, [&"jotunn"]).resolve()[0]
 	var flash_spec: SkillSpec = _bracer(ALL, [&"jotunn", &"flash"]).resolve()[0]
 	var flash_main: float = flash_plain.parts[RuneLibrary.find(&"jotunn").element]
@@ -92,7 +96,7 @@ func _test_links() -> void:
 		[is_equal_approx(float(flash_spec.parts.get(&"lightning", 0.0)), flash_main * 0.3), is_equal_approx(flash_spec.parts[RuneLibrary.find(&"jotunn").element], flash_main),
 			flash_plain.parts.has(&"lightning"), RuneArt.PICTURES.has(&"flash"), RuneLibrary.all().back().id],
 		[true, true, false, true, &"flash"])
-	_check("two skills share one support", _bracer(ALL, [&"jotunn", &"ember", &"nifl"]).resolve()[1].supports.size(), 1)
+	_check("a second skill rune is not cast, and the support is the first one's", [_bracer(ALL, [&"jotunn", &"ember", &"nifl"]).resolve().size(), _bracer(ALL, [&"jotunn", &"ember", &"nifl"]).resolve()[0].supports.size()], [1, 1])
 
 
 func _test_supports() -> void:
@@ -500,8 +504,8 @@ func _test_reading() -> void:
 		[[Vector2i(0, 1), 2, 0], [Vector2i(1, 2), 2, 0], [Vector2i(1, 2), 3, 1], [Vector2i(2, 3), 3, 1]] as Array[Array])
 	_check("a helping support has no problem", BuildText.problem(2, build), "")
 	_check("a support on the wrong skill", BuildText.problem(1, _bracer(PAIRS, [&"jotunn", &"splinter"])), "Wrong skill")
-	_check("a linked support with no skill", BuildText.problem(2, _bracer(PAIRS, [&"jotunn", &"", &"reach"])), "No skill")
-	_check("a support without a link", BuildText.problem(3, _bracer(THREE, [&"jotunn", &"", &"", &"reach"])), "Not linked")
+	_check("a support with no skill in the bracer", BuildText.problem(2, _bracer(PAIRS, [&"", &"", &"reach"])), "No skill")
+	_check("a support helps the skill without a link to it", [BuildText.problem(2, _bracer(PAIRS, [&"jotunn", &"", &"reach"])), BuildText.problem(3, _bracer(THREE, [&"jotunn", &"", &"", &"reach"]))], ["", ""])
 	_check("keys follow socket order", _bracer(ALL, [&"mjolnir", &"splinter", &"jotunn"]).skill_number(2), 1)
 	_check("the card shows what a support changes", BuildText.rune(build.sockets[2], 2, build).contains("Thrown at once: 1 to"), true)
 	_check("the card warns about a useless support", BuildText.rune(RuneLibrary.find(&"splinter"), 1, _bracer(PAIRS, [&"jotunn", &"splinter"])).contains("Does nothing here"), true)
