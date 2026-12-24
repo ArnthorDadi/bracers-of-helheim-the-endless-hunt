@@ -13,6 +13,8 @@ static var boss_damage := 1.4
 ## Two leapers a pack from their first map, a warlock with every second pack instead of every third,
 ## and archers loose twice from the third map instead of the sixth.
 static var more_kinds := true
+## How fast the swarm's groups follow each other. 0 is no swarm at all.
+static var swarm := 1.0
 
 
 static func wild() -> void:
@@ -23,6 +25,7 @@ static func wild() -> void:
 	boss_health = 1.5
 	boss_damage = 1.4
 	more_kinds = true
+	swarm = 1.0
 
 
 ## The game as it was. The checks run on this: they are about what enemies do, not how hard they hit.
@@ -34,3 +37,4 @@ static func calm() -> void:
 	boss_health = 1.0
 	boss_damage = 1.0
 	more_kinds = false
+	swarm = 0.0
