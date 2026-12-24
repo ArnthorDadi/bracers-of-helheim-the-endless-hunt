@@ -81,6 +81,14 @@ func harm() -> float:
 	return CURSE_HARM if is_cursed() else 1.0
 
 
+## The share of his health a road without dangers gives back on the way. The quiet door's own worth.
+const QUIET_REST := 0.15
+
+
+func rest() -> float:
+	return QUIET_REST if dangers.is_empty() else 0.0
+
+
 ## How many gifts of the gods wait behind this door on the way. The worst road is watched most closely.
 func gifts() -> int:
 	return CURSED_GIFTS if is_cursed() and gives_twice else 1

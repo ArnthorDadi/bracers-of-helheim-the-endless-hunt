@@ -219,7 +219,10 @@ static func _describe(offer: MapOffer, on_the_way := false) -> String:
 	else:
 		lines.append("")
 	if offer.dangers.is_empty():
-		lines.append("Nothing out of the ordinary.")
+		if on_the_way:
+			lines.append("[color=#%s]A quiet road: wounds close by %d%%[/color]" % [Color(0.55, 0.9, 0.6).to_html(false), roundi(MapOffer.QUIET_REST * 100.0)])
+		else:
+			lines.append("Nothing out of the ordinary.")
 		lines.append("")
 		lines.append("No bonus.")
 	else:
