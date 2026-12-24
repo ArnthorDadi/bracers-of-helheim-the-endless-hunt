@@ -812,6 +812,16 @@ func _test_stash() -> void:
 	slayer.renown = 0
 	_check("the first fall of an end boss pays renown, the next does not", [slayer.take_trophy(1), slayer.renown, slayer.take_trophy(1), slayer.renown, slayer.trophies, slayer.take_trophy(-1), slayer.after_run().trophies], [true, 3, false, 3, [0, 2, 0], false, [0, 2, 0]])
 	_check("a door says what its end boss is worth", [MapTableView.trophy_words(0), MapTableView.trophy_words(1), MapTableView.trophy_words(4)], ["Never slain: +3 renown", "Slain once", "Slain 4 times"])
+	var slayer_row: Array = FallView.trophy_row(slayer)
+	slayer.take_trophy(0)
+	var slayer_first: Array = FallView.trophy_row(slayer.after_run())
+	var slayer_words := FallView.new()
+	slayer_words.show_win(slayer, false, false)
+	var slayer_below := FallView.new()
+	slayer_below.show_win(slayer, true, false)
+	_check("the win screen says which end boss fell and how many have", [slayer_row.slice(0, 3), slayer_first.slice(0, 3), slayer_words._rows.back()[0], slayer_below._rows.back()[0]],
+		[["End bosses slain", 1, " of 3   Gullveig, 2 times now"], ["End bosses slain", 2, " of 3   Hrodvar's first fall: +3 renown"], "End bosses slain", "Renown kept"])
+	slayer.trophies[0] = 0
 	SaveFile.write("user://trophy_test.json", slayer, 1)
 	var slayer_again := Inventory.new()
 	SaveFile.read("user://trophy_test.json", slayer_again)

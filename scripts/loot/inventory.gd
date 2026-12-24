@@ -40,6 +40,9 @@ var deeds := Deeds.new()
 const TROPHY_RENOWN := 3
 ## How often each end boss has fallen to him, in the order of Level.BOSSES. Kept through every fall.
 var trophies: Array[int] = [0, 0, 0]
+## The end boss of the hunt he won last, and whether that was its first fall. For the win screen; not saved.
+var last_trophy := -1
+var trophy_is_new := false
 var records := {"kills": 0, "streak": 0, "time": 0, "runs": 0, "wins": 0, "deepest": 0}
 ## Taken from the bosses he fells, and spent at the well. They outlast every hunt.
 var souls := 0
@@ -150,6 +153,8 @@ func take_trophy(ender: int) -> bool:
 	if ender < 0 or ender >= trophies.size():
 		return false
 	trophies[ender] += 1
+	last_trophy = ender
+	trophy_is_new = trophies[ender] == 1
 	if trophies[ender] == 1:
 		earn_renown(TROPHY_RENOWN)
 	changed.emit()
@@ -208,6 +213,8 @@ func after_run() -> Inventory:
 	next.deeds = deeds
 	next.records = records
 	next.trophies = trophies
+	next.last_trophy = last_trophy
+	next.trophy_is_new = trophy_is_new
 	next.souls = souls
 	next.renown = renown
 	next.known = known
