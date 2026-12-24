@@ -4579,6 +4579,16 @@ func _check_levels() -> void:
 	await press.call(&"skill_1")
 	_expect("no key but his choice closes it", view.visible and paused and growth.waiting == 1)
 	await press.call(&"ui_left")
+	# The rises stand as a column of cards, as a chest's prizes do: up and down walk it and stop at its ends.
+	await press.call(&"ui_up")
+	var rise_top := view._cursor
+	for i: int in 4:
+		await press.call(&"ui_down")
+	var rise_bottom := view._cursor
+	for i: int in 2:
+		await press.call(&"ui_up")
+	_expect("the rises are a column of wide cards that up and down walk", view._card(0).position.x == view._card(1).position.x and view._card(1).position.y > view._card(0).end.y
+		and view._card(2).position.y > view._card(1).end.y and view._card(0).size.x > 3.0 * view._card(0).size.y and rise_top == 0 and rise_bottom == 2 and view._cursor == 0)
 	var chosen: int = view.offers()[0]
 	await press.call(&"ui_accept")
 	_expect("choosing one closes it, the fight goes on, and the rise is his: %s" % Growth.RISES[chosen][0], not view.visible and not paused and growth.taken == [chosen] and growth.waiting == 0
