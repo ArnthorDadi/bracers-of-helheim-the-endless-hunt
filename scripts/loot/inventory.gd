@@ -486,10 +486,20 @@ func open_socket_for(rune: Rune) -> int:
 	return bracer.first_empty()
 
 
+## The supports one of which a new support must replace, for it has no socket of its own: four feed
+## his skill already, or no socket is empty. None when it needs no such place.
+func swap_choices(rune: Rune) -> Array[Rune]:
+	if rune.is_skill() or find_rune(rune.id) != null or open_socket_for(rune) >= 0:
+		return []
+	return bracer.supports()
+
+
 ## A rune taken from a chest's or a boss's three. One he has grows. A skill rune takes the place of the
 ## one he casts, which is destroyed, as gear is. A support that would work at once goes straight into the
-## bracer. Any other is picked up as from the ground. "" when the bag has no room.
-func take_rune(loot: Loot) -> String:
+## bracer; with no socket for it, it takes the place of `replaced`, one of his supports, which is destroyed
+## (the lowest of them when none is named). Any other is picked up as from the ground. "" when the bag has
+## no room.
+func take_rune(loot: Loot, replaced: Rune = null) -> String:
 	if find_rune(loot.rune.id) != null:
 		return pick_up(loot)
 	var cast := bracer.main_rune()
@@ -497,6 +507,16 @@ func take_rune(loot: Loot) -> String:
 		bracer.sockets[bracer.sockets.find(cast)] = loot.rune
 		changed.emit()
 		return "%s replaces %s" % [loot.rune.title, cast.title]
+	var choices := swap_choices(loot.rune)
+	if not choices.is_empty():
+		if not choices.has(replaced):
+			replaced = choices[0]
+			for rune: Rune in choices:
+				if rune.level < replaced.level:
+					replaced = rune
+		bracer.sockets[bracer.sockets.find(replaced)] = loot.rune
+		changed.emit()
+		return "%s replaces %s" % [loot.rune.title, replaced.title]
 	if open_socket_for(loot.rune) < 0:
 		return pick_up(loot)
 	bracer.sockets[open_socket_for(loot.rune)] = loot.rune
@@ -513,6 +533,8 @@ func rune_fate(rune: Rune) -> String:
 		return "Goes into an empty socket%s." % ("" if rune.is_skill() or bracer.main_rune() == null else " and feeds %s" % bracer.main_rune().title)
 	if rune.is_skill():
 		return "Taking it destroys %s, which you cast now." % bracer.main_rune().title
+	if not swap_choices(rune).is_empty():
+		return "Replaces one of your supports, which is destroyed: you choose which."
 	return "Goes to your bag: %s." % ("four supports already feed your skill" if bracer.supports().size() >= Bracer.MOST_SUPPORTS else "no socket is empty")
 
 

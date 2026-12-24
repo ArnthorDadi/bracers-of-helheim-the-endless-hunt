@@ -27,6 +27,9 @@ const RAYS: Array[int] = [8, 12, 18]
 const COINS: Array[int] = [26, 44, 80]
 const REEL := 124.0
 const REEL_GAP := 26.0
+## A support he may give up, and what lies between two of them.
+const SWAP_LINE := 38.0
+const SWAP_GAP := 10.0
 const PANEL := Color(0.05, 0.06, 0.1)
 ## Pixels of one block of the chest.
 const BLOCK := 7.0
@@ -45,6 +48,10 @@ var words := ""
 var _compare := RichTextLabel.new()
 var _compared: Loot
 var _prizes: Array[Loot] = []
+## A support rune he took that has no socket: he is choosing which of his supports it replaces.
+var _swap: Loot
+## The support he chose to destroy for the rune he took, or null.
+var replaced: Rune
 ## What runs past on each reel; its last picture is the prize.
 var _strips: Array[Array] = []
 var _age := 0.0
@@ -113,6 +120,8 @@ func open(prizes: Array[Loot], p_tier: int) -> void:
 	_lit = false
 	# On the best of them, which landed last.
 	_cursor = _prizes.size() - 1
+	_swap = null
+	replaced = null
 	_compared = null
 	_compare.hide()
 	_coins.clear()
@@ -158,6 +167,33 @@ static func best(prizes: Array[Loot]) -> Loot:
 	return found
 
 
+## The row of his supports, one of which the rune he took replaces, and the way back.
+func _draw_swap(font: Font) -> void:
+	var title := "Replace which?"
+	var width := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x
+	draw_string(font, Vector2((size.x - width) / 2.0, size.y * 0.13 + 15.0), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 44, GOLD)
+	var line := "%s takes its socket. The one you choose is destroyed." % _swap.rune.title
+	var line_width := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+	draw_string(font, Vector2((size.x - line_width) / 2.0, size.y * 0.13 + 52.0), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, QUIET)
+	var choices := swap_choices()
+	for choice: int in choices.size():
+		var rune := choices[choice]
+		var card := swap_rect(choice)
+		var on := choice == _cursor
+		Paper.sheet(self, card)
+		draw_rect(card, PANEL)
+		draw_rect(card, Color.WHITE if on else Color(rune.color, 0.8), false, 3.0 if on else 2.0)
+		var base := card.position.y + card.size.y / 2.0 + 6.0
+		draw_string(font, Vector2(card.position.x + 14.0, base), rune.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, rune.color)
+		draw_string(font, Vector2(card.position.x + 14.0, base), "Level %d   %s" % [rune.level, rune.short], HORIZONTAL_ALIGNMENT_RIGHT, card.size.x - 28.0, 15, Color.WHITE)
+	var back := leave_rect()
+	var on_back := _cursor >= choices.size()
+	Paper.sheet(self, back)
+	draw_rect(back, Color(PANEL, 0.9))
+	draw_rect(back, Color(1, 1, 1, 0.85) if on_back else Color(QUIET, 0.6), false, 3.0 if on_back else 2.0)
+	draw_string(font, Vector2(back.position.x, back.position.y + 24.0), "Keep them", HORIZONTAL_ALIGNMENT_CENTER, back.size.x, 17, Color.WHITE if on_back else QUIET)
+
+
 ## How many reels show their prize.
 func landed() -> int:
 	return _landed
@@ -177,6 +213,9 @@ func handle(event: InputEvent) -> void:
 		if event.is_pressed() and not event.is_echo() and not event is InputEventMouseMotion:
 			_age = shown_after()
 			_step(0.0)
+		return
+	if _swap != null:
+		_handle_swap(event)
 		return
 	if event.is_action_pressed(&"ui_cancel"):
 		leave()
@@ -219,6 +258,82 @@ func leave_rect() -> Rect2:
 	return Rect2(size.x / 2.0 - 110.0, size.y - 58.0, 220.0, 36.0)
 
 
+## The supports he may give up for the rune he took.
+func swap_choices() -> Array[Rune]:
+	if _swap == null or inventory == null:
+		return []
+	return inventory.swap_choices(_swap.rune)
+
+
+## Whether he is choosing which support the rune he took replaces.
+func is_swapping() -> bool:
+	return _swap != null
+
+
+## Where a support he may give up stands: one line each, a list where the reels were.
+func swap_rect(choice: int) -> Rect2:
+	var wide := _window(REELS - 1).end.x - _window(0).position.x
+	return Rect2(_window(0).position.x, _window(0).position.y + choice * (SWAP_LINE + SWAP_GAP), wide, SWAP_LINE)
+
+
+## He gives up this support for the rune he took.
+func replace(choice: int) -> void:
+	var choices := swap_choices()
+	if choice < 0 or choice >= choices.size():
+		return
+	replaced = choices[choice]
+	var prize := _swap
+	_swap = null
+	Sound.play(&"power_up")
+	hide()
+	chosen.emit(prize)
+
+
+## Back to the three: he keeps his supports and may take another prize.
+func keep() -> void:
+	if _swap == null:
+		return
+	_cursor = _prizes.find(_swap)
+	_swap = null
+	Sound.play(&"ui_press")
+	queue_redraw()
+
+
+func _handle_swap(event: InputEvent) -> void:
+	var count := swap_choices().size()
+	if event.is_action_pressed(&"ui_cancel"):
+		keep()
+		return
+	if event is InputEventMouse:
+		var pressed := event is InputEventMouseButton and event.is_pressed() and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT
+		if leave_rect().has_point((event as InputEventMouse).position):
+			if _cursor != count:
+				_cursor = count
+				Sound.play(&"ui_move")
+			if pressed:
+				keep()
+			return
+		for choice: int in count:
+			if swap_rect(choice).has_point((event as InputEventMouse).position):
+				if _cursor != choice:
+					_cursor = choice
+					Sound.play(&"ui_move")
+				if pressed:
+					replace(choice)
+		return
+	# A list, and under it the way back: up and down walk all of it, round and round.
+	for way: int in [-1, 1]:
+		if event.is_action_pressed(&"ui_up" if way < 0 else &"ui_down") or event.is_action_pressed(&"move_up" if way < 0 else &"move_down"):
+			_cursor = posmod(_cursor + way, count + 1)
+			Sound.play(&"ui_move")
+			return
+	if event.is_action_pressed(&"ui_accept") or event.is_action_pressed(&"dodge"):
+		if _cursor >= count:
+			keep()
+		else:
+			replace(_cursor)
+
+
 ## He takes none of them.
 func leave() -> void:
 	if not is_choosing():
@@ -244,6 +359,9 @@ func compare_words(prize: Loot) -> String:
 
 func _refresh_compare() -> void:
 	var prize: Loot = _prizes[_cursor] if is_choosing() and _cursor < _prizes.size() else null
+	if _swap != null:
+		# What he took stays beside the row while he chooses what it costs.
+		prize = _swap
 	if prize == _compared and _compare.visible == (compare_words(prize) != ""):
 		return
 	_compared = prize
@@ -260,9 +378,17 @@ func take(reel: int) -> void:
 	if reel >= _prizes.size():
 		leave()
 		return
+	var prize := _prizes[reel]
+	if prize.kind == Loot.Kind.RUNE and inventory != null and not inventory.swap_choices(prize.rune).is_empty():
+		# It has no socket of its own: he says which support it replaces, or thinks again.
+		_swap = prize
+		_cursor = 0
+		Sound.play(&"ui_press")
+		queue_redraw()
+		return
 	Sound.play(&"power_up")
 	hide()
-	chosen.emit(_prizes[reel])
+	chosen.emit(prize)
 
 
 func _process(delta: float) -> void:
@@ -294,6 +420,7 @@ func _step(delta: float) -> void:
 		Sound.play(&"pickup_rare" if _prizes[_landed].is_special() else &"pickup", 0.0, pow(2.0, Drop.SCALE[_landed * 2] / 12.0))
 		_landed += 1
 	for reel: int in REELS:
+		_windows[reel].visible = _swap == null
 		_windows[reel].position = _window(reel).position
 		_windows[reel].size = _window(reel).size
 		_windows[reel].queue_redraw()
@@ -330,6 +457,9 @@ func _draw() -> void:
 			draw_circle(at, coin[2], GOLD)
 			draw_circle(at - Vector2(1.5, 1.5), float(coin[2]) * 0.4, GOLD.lightened(0.6))
 	var font := get_theme_default_font()
+	if _swap != null:
+		_draw_swap(font)
+		return
 	if _opened:
 		_draw_reels(font)
 	# Its name comes last, once it is known how rich it was.

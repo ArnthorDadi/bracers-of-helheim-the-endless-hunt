@@ -5382,6 +5382,30 @@ func _check_rune_pick() -> void:
 	_expect("a skill rune taken takes the place of the one he cast, which is destroyed, and a rune he has would grow: %s" % bag.rune_fate(support),
 		bag.bracer.main_rune() == skill and not bag.slots.has(skill) and bag.find_rune(cast_before.id) == null and player.skills.size() == 1 and player.skills[0].rune == skill
 		and again_words.contains("it becomes level %d" % (level_before + second[2].rune.level)))
+	# No socket is empty: a support he does not have must take the place of one he has.
+	var reach := RuneLibrary.find(&"reach")
+	var haste := RuneLibrary.find(&"haste")
+	bag.bracer.sockets[bag.bracer.sockets.find(null)] = reach
+	bag.changed.emit()
+	var third: Array[Loot] = [Loot.of(Loot.Kind.EMBER), Loot.of(Loot.Kind.THREAD), Loot.of_rune(haste)]
+	_main._open_hoard(third, 0, player.ground, false)
+	view._age = view.shown_after()
+	await process_frame
+	var fate := bag.rune_fate(haste)
+	view.take(view._prizes.find(third[2]))
+	await process_frame
+	var asked := view.visible and view.is_swapping() and paused and bag.find_rune(&"haste") == null and view.swap_choices() == bag.bracer.supports() and view.swap_choices().size() == 2
+	view.keep()
+	await process_frame
+	var back := view.visible and not view.is_swapping() and view.is_choosing() and bag.bracer.sockets.has(reach)
+	view.take(view._prizes.find(third[2]))
+	await process_frame
+	var socket := bag.bracer.sockets.find(reach)
+	view.replace(view.swap_choices().find(reach))
+	await process_frame
+	_expect("a support with no socket asks which of his supports it replaces, he may think again, and the one he names is destroyed: %s" % fate,
+		fate.contains("you choose which") and asked and back and not view.visible and not paused and bag.bracer.sockets[socket] == haste and bag.find_rune(&"reach") == null
+		and bag.bracer.sockets.has(support) and not bag.slots.has(haste) and player.skills[0].supports.has(haste))
 	_main.ceremonies = false
 	await _close()
 
