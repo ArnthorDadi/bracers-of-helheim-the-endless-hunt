@@ -9,19 +9,26 @@ const SHOOT_RANGE := 370.0
 const COMFORT := 310.0
 const TOO_CLOSE := 150.0
 const BACK_OFF := 0.65
-const AIM_TIME := 0.8
+const AIM_TIME := 0.65
 ## For this long before the shot the aim no longer follows him.
 const LOCK_TIME := 0.25
-const RELOAD := 2.4
+const RELOAD := 1.7
 const FOLLOW_THROUGH := 0.3
 ## Archers that may take aim at once, on the whole map.
-const MOST_AIMING := 3
+const MOST_AIMING := 5
+## It shoots at where he will be if he keeps going, this share of the way: a straight run is no longer safe.
+const LEAD := 0.75
+## From this map on a second arrow follows the first after a short draw.
+const VOLLEY_FROM := 6
+const SECOND_DRAW := 0.4
 const HARDER := 1.6
 const FRAILER := 0.7
 const AIM_COLOR := Color(1.0, 0.35, 0.25)
 
 var _reload_left := 0.0
 var _aim := Vector2.RIGHT
+## True between the two arrows of a volley.
+var _second := false
 var _aim_line := Node2D.new()
 
 
@@ -69,7 +76,7 @@ func _think(delta: float) -> void:
 		State.WINDUP:
 			_timer -= delta
 			if _timer > LOCK_TIME:
-				_aim = ground.direction_to(target.ground)
+				_aim = ground.direction_to(aim_point())
 			if target.is_dead():
 				_state = State.CHASE
 			elif _timer <= 0.0:
@@ -80,8 +87,20 @@ func _think(delta: float) -> void:
 				level.add_effect(Arrow.create(level, ground + _aim * radius, _aim, damage, spoken_name()))
 		State.RECOVER:
 			_timer -= delta
-			if _timer <= 0.0:
+			if _timer <= 0.0 and level.depth >= VOLLEY_FROM and not _second and not target.is_dead():
+				_second = true
+				_state = State.WINDUP
+				_timer = SECOND_DRAW
+				level.sound(&"bow_draw", ground)
+			elif _timer <= 0.0:
+				_second = false
 				_state = State.CHASE
+
+
+## Where the arrow is sent: ahead of him, by the time it needs to get there.
+func aim_point() -> Vector2:
+	var target := level.player
+	return target.ground + target.heading() * LEAD * target.ground.distance_to(ground) / Arrow.SPEED
 
 
 func _pose() -> Pose:

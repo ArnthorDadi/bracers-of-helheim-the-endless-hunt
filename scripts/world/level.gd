@@ -28,6 +28,7 @@ const BLOATED: PackedScene = preload("res://scenes/bloated.tscn")
 const SHIELD_BEARER: PackedScene = preload("res://scenes/shield_bearer.tscn")
 const HEXER: PackedScene = preload("res://scenes/hexer.tscn")
 const CHANTER: PackedScene = preload("res://scenes/chanter.tscn")
+const WARLOCK: PackedScene = preload("res://scenes/warlock.tscn")
 const WOLF: PackedScene = preload("res://scenes/wolf.tscn")
 const LEAPER: PackedScene = preload("res://scenes/leaper.tscn")
 ## They take turns, map by map.
@@ -70,6 +71,8 @@ const SHIELDS_FROM := 6
 const SHIELDS_EACH := 3
 ## From here on, every third pack of draugr has hexers behind it.
 const HEXERS_FROM := 7
+## A warlock stands with every third pack from this map on.
+const WARLOCKS_FROM := 3
 const HEXERS_EACH := 2
 ## On the first map, the packs nearest the start are smaller and have no elite. He meets them
 ## with one rune and no loot, and often two or three packs at once.
@@ -511,6 +514,10 @@ func has_hexers(pack: int) -> bool:
 	return depth >= HEXERS_FROM and pack % 3 == 1
 
 
+func has_warlock(pack: int) -> bool:
+	return depth >= WARLOCKS_FROM and pack % 3 == 2
+
+
 func has_shields(pack: int) -> bool:
 	return depth >= SHIELDS_FROM and pack % 2 == 1
 
@@ -622,6 +629,9 @@ func _populate() -> void:
 			pack.back().make_elite(rng.randi() % Draugr.ELITES.size())
 		if has_chanter(packs.find(spot)) and not wolves:
 			pack.append(spawn(CHANTER, pack_at))
+		if has_warlock(packs.find(spot)) and not wolves and not first.has(spot):
+			# Placed without the map's dice, so nothing rolled after her changes.
+			pack.append(spawn(WARLOCK, pack_at + Vector2.from_angle(packs.find(spot) * 2.4) * PACK_SPREAD * 0.6))
 		if has_hexers(packs.find(spot)) and not wolves and not first.has(spot):
 			for i: int in HEXERS_EACH:
 				pack.append(spawn(HEXER, pack_at + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(10.0, PACK_SPREAD)))
