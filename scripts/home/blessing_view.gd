@@ -96,13 +96,13 @@ func _add_card(blessing: int, at: Vector2, bargain := false, lucky := false) -> 
 	text.position = Vector2(24, 26)
 	text.size = CARD - Vector2(48, 52)
 	text.add_theme_font_size_override("normal_font_size", 21)
-	text.text = describe(inventory.blessings, blessing, bargain, lucky)
+	text.text = describe(inventory.blessings, blessing, bargain, lucky, Blessings.is_joined(blessing) and not inventory.found.has(blessing))
 	card.add_child(text)
 	return card
 
 
 ## What a card says: the gift, how it stands with what he carries, and what it leads to.
-static func describe(gifts: Blessings, blessing: int, bargain := false, lucky := false) -> String:
+static func describe(gifts: Blessings, blessing: int, bargain := false, lucky := false, unfound := false) -> String:
 	var held := gifts.held(blessing)
 	var lines: PackedStringArray = ["[font_size=30][color=#%s]%s[/color][/font_size]" % [Blessings.color(blessing).to_html(false), Blessings.title(blessing)]]
 	if lucky:
@@ -125,7 +125,9 @@ static func describe(gifts: Blessings, blessing: int, bargain := false, lucky :=
 		lines.append(Blessings.text(blessing))
 	lines.append("")
 	if Blessings.is_joined(blessing) or Blessings.is_runed(blessing):
-		lines.append("[color=#%s]Given once.[/color]" % QUIET.to_html(false))
+		# A joined gift he has never held on any hunt says that instead, one more for the tally: the card has
+		# no room for both, and "given once" matters less than "new".
+		lines.append("[color=#%s]%s[/color]" % [(GOLD if unfound else QUIET).to_html(false), "Never held before." if unfound else "Given once."])
 	else:
 		var adds := "two more" if bargain or lucky else "another"
 		lines.append("[color=#%s]%s[/color]" % [QUIET.to_html(false), "New to this hunt." if held == 0 else "You carry %d. This adds %s." % [held, adds]])

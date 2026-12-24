@@ -973,6 +973,26 @@ func _test_stash() -> void:
 	var all_ranks := func(priced: int) -> int: return range(1, int(Boons.ALL[priced][5]) + 1).reduce(func(sum: int, rank: int) -> int: return sum + int(Boons.ALL[priced][6]) * rank, 0)
 	_check("Mending costs what Iron hide and Wrath cost, and Vigor, the weakest of the four, less",
 		[well_prices.cost(1), well_prices.cost(2), well_prices.cost(3), well_prices.cost(0), all_ranks.call(1), all_ranks.call(0)], [3, 3, 3, 2, 45, 30])
+	var finder := Inventory.new()
+	var finds: Array[int] = []
+	finder.gift_found.connect(func(gift: int) -> void: finds.append(gift))
+	finder.take_blessing(0)
+	finder.take_blessing(15)
+	finder.new_run()
+	finder.take_blessing(15)
+	finder.take_blessing(14)
+	_check("a joined gift is found once, on the first hunt that holds it, and a new hunt keeps the tally",
+		[finds, finder.found, Blessings.found_words(15, 1), Blessings.found_words(19, 6)],
+		[[15, 14] as Array[int], [15, 14] as Array[int], "Never held before: Fimbulwinter. 1 of 6 joined gifts found.", "Never held before: Einherjar's Feast. Every joined gift found."])
+	var finder_gifts := Blessings.new()
+	_check("its card says so until then",
+		[BlessingView.describe(finder_gifts, 15, false, false, true).contains("Never held before."), BlessingView.describe(finder_gifts, 15).contains("Never held before.")], [true, false])
+	var found_path := "user://found_test.json"
+	SaveFile.write(found_path, finder, 1)
+	var found_again := Inventory.new()
+	SaveFile.read(found_path, found_again)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(found_path))
+	_check("and the save keeps it", found_again.found, [15, 14] as Array[int])
 	var quiet_road := MapOffer.new()
 	var hard_road := MapOffer.new()
 	hard_road.dangers = [MapOffer.Danger.TOUGH] as Array[MapOffer.Danger]

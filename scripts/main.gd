@@ -111,6 +111,10 @@ func _ready() -> void:
 			_save()
 		Sound.play(&"death")
 		Sound.play_music(&"dungeon"))
+	# A joined gift held for the first time on any hunt is one more for the tally, and said so.
+	player.inventory.gift_found.connect(func(gift: int) -> void:
+		hud.show_message(Blessings.found_words(gift, player.inventory.found.size()), Color(1.0, 0.84, 0.42))
+		Sound.play(&"norns"))
 	var loaded := {"result": SaveFile.Result.MISSING, "depth": 1}
 	if save_path != "":
 		loaded = SaveFile.read(save_path, player.inventory)
