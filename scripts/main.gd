@@ -593,8 +593,9 @@ func _travel() -> void:
 				var below := Run.is_depths(level.depth)
 				var gifts := player.inventory.blessings.taken.duplicate()
 				var road := player.inventory.road.duplicate()
+				var reached := player.inventory.growth.level()
 				_begin_anew("Hel has fallen" if below else "The hunt is won", HEL_COLOR if below else Color(1.0, 0.85, 0.45))
-				hud.show_ending(below, not below and not won_before, gifts, road)
+				hud.show_ending(below, not below and not won_before, gifts, road, reached)
 				return
 			_choose_next(_next_depth())
 			return
