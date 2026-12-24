@@ -45,7 +45,7 @@ const ALL: Array[Array] = [
 	["Ymir's Marrow", "Breath of Niflheim hits 50% harder", &"damage", StatMod.Kind.MORE, 0.5, 1, Color("b48cff"), &"ice"],
 	["Magni's Arm", "Wrath of Thor hits 50% harder", &"damage", StatMod.Kind.MORE, 0.5, 1, Color("b48cff"), &"bolt"],
 	# Gifts for blasts (see BLAST): worth nothing to a thrower, so they are offered only to one who carries a skill that blasts.
-	["Jörmungandr's Coil", "Blasts strike again, for 25% of the hit", &"aftershock", StatMod.Kind.FLAT, 0.25, 2, Color("7ad0b0"), &"area"],
+	["Jörmungandr's Thrash", "Blasts strike again, for 25% of the hit", &"aftershock", StatMod.Kind.FLAT, 0.25, 2, Color("7ad0b0"), &"area"],
 	["Surtr's Wake", "Blasts leave fire on the ground, burning for 30% of the hit", &"burning", StatMod.Kind.FLAT, 0.3, 2, Color("ff9a3c"), &"area"],
 ]
 ## Gifts two gods give together: offered only to one who holds a gift of each, and held once. They are what a hunt is steered towards.

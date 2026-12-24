@@ -1341,6 +1341,16 @@ func _test_stash() -> void:
 			"Piercing  2 of 2:  Thrown things pass through 1 more, you have 2  -  full", "Second wind  1 of 1:  +1 dodge  -  full",
 			"Keen eye  0 of 5:  +3%% chance of a critical hit  -  %d souls" % well_bag.boons.cost(8)])
 	well_rows.free()
+	var named := {}
+	var named_twice: Array[String] = []
+	var named_all: Array = Blessings.ALL.map(func(row: Array) -> String: return row[0]) + RuneLibrary.all().map(func(rune: Rune) -> String: return rune.title) \
+		+ BracerForge.MYTHICS.map(func(row: Array) -> String: return row[0]) + Boons.ALL.map(func(row: Array) -> String: return row[0]) \
+		+ Growth.RISES.map(func(row: Array) -> String: return row[0]) + Array(ArmorForge.BEST)
+	for name_read: String in named_all:
+		if named.has(name_read):
+			named_twice.append(name_read)
+		named[name_read] = true
+	_check("no gift, rune, mythic bracer, boon, rise or best armor shares its name with another", [named_twice, named.size() > 80], [[] as Array[String], true])
 	_check("every joined gift is born of two plain ones, and every gift is plain, joined or for a rune", [joined_ok, Blessings.JOINED.size(), Blessings.RUNED.size(), Blessings.ALL.size()], [true, 8, 8, 34])
 	var hoard_dice := RandomNumberGenerator.new()
 	hoard_dice.seed = 9
