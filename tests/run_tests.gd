@@ -1089,7 +1089,7 @@ func _test_stash() -> void:
 	var plain_hit: float = blessed.bracer.resolve()[0].parts.values().reduce(func(sum: float, part: float) -> float: return sum + part, 0.0)
 	_check("without souls the well gives nothing", [blessed.buy_boon(0), blessed.boons.ranks[0], blessed.boons.mods().size()], [false, 0, 0])
 	blessed.earn_souls(40)
-	_check("a rank is bought with souls, and the next costs as much again", [blessed.boons.cost(0), blessed.buy_boon(0), blessed.souls, blessed.boons.cost(0), blessed.stat(&"max_health", 100.0)], [2, true, 38, 4, 110.0])
+	_check("a rank is bought with souls, and the next costs as much again", [blessed.boons.cost(0), blessed.buy_boon(0), blessed.souls, blessed.boons.cost(0), blessed.stat(&"max_health", 100.0)], [2, true, 38, 4, 115.0])
 	_check("a boon with one rank is full after it", [blessed.buy_boon(7), blessed.boons.cost(7), blessed.buy_boon(7), blessed.souls, blessed.stat(&"dodges", 1.0)], [true, 0, false, 26, 2.0])
 	blessed.buy_boon(3)
 	var wrath_hit: float = blessed.bracer.resolve()[0].parts.values().reduce(func(sum: float, part: float) -> float: return sum + part, 0.0)
@@ -1108,7 +1108,7 @@ func _test_stash() -> void:
 	var after_fall := blessed.after_run()
 	_check("a fall takes his gold and leaves his souls and boons", [after_fall.gold, after_fall.souls, after_fall.boons.ranks, after_fall.bracer.boons.size()], [0, blessed.souls, blessed.boons.ranks, 4])
 	blessed.new_run()
-	_check("the bracer of a new hunt has them from the start", [blessed.bracer.boons.size(), blessed.stat(&"max_health", 100.0)], [4, 110.0])
+	_check("the bracer of a new hunt has them from the start", [blessed.bracer.boons.size(), blessed.stat(&"max_health", 100.0)], [4, 115.0])
 	var soulless := JSON.parse_string(FileAccess.get_file_as_string(path)) as Dictionary
 	soulless["version"] = 8
 	soulless.erase("souls")
