@@ -1547,6 +1547,12 @@ func _check_home() -> void:
 	await _press(&"use")
 	var table: MapTableView = _main._views[Station.Kind.MAPS]
 	_expect("the table opens and pauses", table.visible and paused and table._cards.size() == 3)
+	var pictured := 0
+	for card: Button in table._cards:
+		for child: Node in card.get_children():
+			if child is BiomePicture and Rect2(Vector2.ZERO, card.size).encloses((child as BiomePicture).get_rect()):
+				pictured += 1
+	_expect("every card shows a picture of its place, inside the card", pictured == 3)
 	await _press(&"bracer")
 	_expect("the bracer stays shut meanwhile", not _main.bracer_screen.visible)
 	await _press(&"ui_cancel")
