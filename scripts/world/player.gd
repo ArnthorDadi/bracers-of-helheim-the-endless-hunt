@@ -308,6 +308,8 @@ func bump() -> void:
 
 func heal(amount: float) -> void:
 	if not is_dead():
+		if level.oaths.has(Oaths.BLOOD):
+			amount *= Oaths.BLOOD_HEALING
 		health = minf(max_health(), health + amount)
 
 

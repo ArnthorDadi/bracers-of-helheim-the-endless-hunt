@@ -97,6 +97,8 @@ var depth := 1
 var is_home := false
 ## The choice this map came from.
 var offer := MapOffer.new()
+## The oaths that lie on this map (Oaths.ALL). None in the hall or the practice yard.
+var oaths: Array[int] = []
 ## Kills count towards these. None while sparring.
 var deeds: Deeds
 ## What this map is made of. The hall is always the same.
@@ -187,6 +189,7 @@ func build(p_depth: int, map_seed: int, p_offer := MapOffer.new()) -> void:
 ## The hall. `p_depth` is the depth of the next map.
 func build_home(p_depth: int) -> void:
 	offer = MapOffer.new()
+	oaths = []
 	_clear(p_depth, DungeonMap.HALL)
 	for kind: Station.Kind in STATIONS:
 		var station := Station.create(self, kind, DungeonMap.to_ground(STATIONS[kind]))

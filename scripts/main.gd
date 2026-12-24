@@ -205,6 +205,10 @@ func _close_tab() -> void:
 func start_map(depth: int, map_seed: int = randi(), offer := MapOffer.new()) -> void:
 	# What he swore lies on every map of the hunt, not in the practice yard.
 	offer.sworn = Oaths.dangers(player.inventory.oaths) if sparring == null else ([] as Array[MapOffer.Danger])
+	var held: Array[int] = []
+	if sparring == null:
+		held = player.inventory.oaths.duplicate()
+	level.oaths = held
 	level.build(depth, map_seed, offer)
 	_apply_settings()
 	_arrive()

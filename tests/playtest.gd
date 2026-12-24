@@ -14,6 +14,8 @@ const BUILDS := {
 	"still": [&"mjolnir", &""],
 }
 const MAP_SECONDS := 260.0
+## A sworn hunt takes longer: its foes and bosses hold more health.
+const SWORN_SECONDS := 400.0
 const STEP := 1.0 / 60.0
 
 var _part := "screen"
@@ -94,6 +96,7 @@ func _run() -> void:
 		await _check_rune_gift()
 		await _check_trophy_won()
 		await _check_hunt_again()
+		await _check_oath_teeth()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -183,6 +186,10 @@ func _check_fight_sounds() -> void:
 	_expect("boss music plays for the boss only", Sound.music_playing == (&"title" if level.is_home else &"boss" if fighting else &"dungeon"))
 
 
+func _map_limit() -> float:
+	return MAP_SECONDS if _main.level.oaths.is_empty() else SWORN_SECONDS
+
+
 func _climb(map_seed: int) -> void:
 	seed(map_seed)
 	await _open()
@@ -240,7 +247,7 @@ func _play_map(still: bool) -> float:
 	var time := 0.0
 	# Out of the portal he stands before three doors, on the same map still.
 	var wins_at_start: int = _main.player.inventory.records["wins"]
-	while level.depth == depth and _main._next_stage == 0 and _main.player.inventory.records["wins"] == wins_at_start and not _main.player.is_dead() and time < MAP_SECONDS:
+	while level.depth == depth and _main._next_stage == 0 and _main.player.inventory.records["wins"] == wins_at_start and not _main.player.is_dead() and time < _map_limit():
 		if level.portal != null:
 			_bodies = level.actors.get_children().filter(func(node: Node) -> bool: return node is Corpse).size()
 		if still:
@@ -259,7 +266,7 @@ func _play_map(still: bool) -> float:
 			for i: int in Inventory.SLOTS:
 				_main.player.inventory.salvage(i)
 		await _capture_moments(time)
-	if time >= MAP_SECONDS:
+	if time >= _map_limit():
 		var bag := _main.player.inventory
 		print("stuck at %s, goal %s, %d free slots, enemy in sight: %s" % [DungeonMap.to_grid(_main.player.ground), _field_goal,
 			bag.slots.count(null), level.nearest_enemy(_main.player.ground, 420.0)])
@@ -844,6 +851,31 @@ func _check_trophy_won() -> void:
 		_main.player.inventory.trophies == ([0, 0, 1] as Array[int]) and _main.player.inventory.renown >= Inventory.TROPHY_RENOWN and trophy_last[0] == "End bosses slain" and trophy_last[1] == 1
 		and String(trophy_last[2]).contains("Garm's first fall"))
 	_main.hud.close_ending()
+	await _close()
+
+
+## Two oaths are no danger of a door: under Fury a boss rages from the start, under Blood healing is halved.
+func _check_oath_teeth() -> void:
+	await _open()
+	var teeth_bag: Inventory = _main.player.inventory
+	for teeth_sworn: int in teeth_bag.oaths.duplicate():
+		teeth_bag.swear(teeth_sworn)
+	_main.start_map(2, 7)
+	await process_frame
+	var teeth_calm: bool = _main.level.boss.is_raging
+	_main.player.health = 10.0
+	_main.player.heal(20.0)
+	var teeth_whole: float = _main.player.health
+	teeth_bag.swear(Oaths.FURY)
+	teeth_bag.swear(Oaths.BLOOD)
+	_main.start_map(2, 7)
+	await process_frame
+	_main.player.health = 10.0
+	_main.player.heal(20.0)
+	_expect("the Oath of Fury makes a boss rage from the start, and only then", not teeth_calm and _main.level.boss.is_raging and _main.level.offer.sworn.is_empty())
+	_expect("the Oath of Blood halves healing: %d against %d" % [_main.player.health, teeth_whole], is_equal_approx(teeth_whole, 30.0) and is_equal_approx(_main.player.health, 20.0))
+	teeth_bag.swear(Oaths.FURY)
+	teeth_bag.swear(Oaths.BLOOD)
 	await _close()
 
 

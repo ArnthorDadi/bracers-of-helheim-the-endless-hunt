@@ -102,7 +102,9 @@ static func slain_words(killer: String, harm: Dictionary[String, float]) -> Stri
 
 ## The oaths that fell with him, and the renown they would have paid.
 static func broken_row(inventory: Inventory) -> Array:
-	return ["Oaths broken", inventory.oaths.size(), "  %s: %d renown lost" % [Oaths.names(inventory.oaths), Oaths.renown(inventory.oaths)], RED]
+	# Past three names the row would run off the screen.
+	var which := "" if inventory.oaths.size() > 3 else "%s: " % Oaths.names(inventory.oaths)
+	return ["Oaths broken", inventory.oaths.size(), "  %s%d renown lost" % [which, Oaths.renown(inventory.oaths)], RED]
 
 
 ## The oaths he kept through the hunt, and what they paid.

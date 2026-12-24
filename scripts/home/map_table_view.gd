@@ -8,6 +8,9 @@ const CARD := Vector2(352, 460)
 ## The picture of the place, along the foot of a card.
 const PICTURE := 100.0
 const GAP := 32.0
+## Five oath buttons share the width of the three cards.
+const OATH_GAP := 8.0
+const OATH_WIDTH := (3.0 * 352.0 + 2.0 * GAP - 4.0 * OATH_GAP) / 5.0
 
 var _cards: Array[Button] = []
 ## One for each of Oaths.ALL, over the cards, where a hunt begins.
@@ -47,7 +50,7 @@ func set_offers(offers: Array[MapOffer], depth: int, on_the_way := false) -> voi
 	# Oaths are sworn or taken back before the first map, and stand from hunt to hunt until then.
 	if swears:
 		for oath: int in Oaths.ALL.size():
-			_oaths.append(_add_oath(oath, Vector2(80 + oath * (CARD.x + GAP), 131)))
+			_oaths.append(_add_oath(oath, Vector2(80 + oath * (OATH_WIDTH + OATH_GAP), 131)))
 
 
 func _draw() -> void:
@@ -109,19 +112,22 @@ func open() -> void:
 func _add_oath(oath: int, at: Vector2) -> Button:
 	var button := Button.new()
 	button.position = at
-	button.size = Vector2(CARD.x, 22)
+	button.size = Vector2(OATH_WIDTH, 22)
 	button.clip_text = true
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.add_theme_font_size_override("font_size", 14)
+	button.add_theme_font_size_override("font_size", 13)
 	var show_it := func() -> void:
 		var sworn := inventory.oaths.has(oath)
-		button.text = "  " + Oaths.line(oath, sworn)
+		button.text = " " + Oaths.line(oath, sworn)
 		color_card(button, OATH if sworn else QUIET)
 		for state: String in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color"]:
 			button.add_theme_color_override(state, OATH if sworn else QUIET)
 	show_it.call()
 	button.mouse_entered.connect(button.grab_focus)
-	button.focus_entered.connect(func() -> void: Sound.play(&"ui_move"))
+	button.focus_entered.connect(func() -> void:
+		Sound.play(&"ui_move")
+		_footer = Oaths.told(oath)
+		queue_redraw())
 	button.pressed.connect(func() -> void:
 		Sound.play(&"ui_press")
 		inventory.swear(oath)
