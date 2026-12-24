@@ -22,7 +22,7 @@ static func all() -> Array[Rune]:
 			Rune.Shape.NOVA, &"ice", [&"area", &"ice"], 20.0, 1.4, 165.0, Color("a8f0f0"),
 			[0.5, 0.1, 0.5, 0.9]),
 		_skill(&"storm", "Wrath of Thor", "Chain bolt", "Lightning strikes the enemy nearest your aim and jumps to 3 more. Each jump hits 20% softer. Shocks.",
-			Rune.Shape.BOLT, &"lightning", [&"chain", &"lightning"], 26.0, 0.9, 190.0, Color("ffe066"),
+			Rune.Shape.BOLT, &"lightning", [&"chain", &"lightning", &"bolt"], 26.0, 0.9, 190.0, Color("ffe066"),
 			[0.6, 0.1, 0.3, 0.5, 0.3, 0.5, 0.65, 0.5, 0.65, 0.5, 0.35, 0.9]),
 		_support(&"splinter", "Splinter", "+2 thrown", "+2 projectiles, 30% less damage.", &"projectile", Color("9d7bea"),
 			[0.5, 0.9, 0.5, 0.1, 0.5, 0.5, 0.2, 0.15, 0.5, 0.5, 0.8, 0.15],

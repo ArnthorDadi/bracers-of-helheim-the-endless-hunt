@@ -330,7 +330,10 @@ func _choose(offer: MapOffer) -> void:
 func _offer_gift() -> bool:
 	if _gifts_left <= 0:
 		return false
-	var gifts := player.inventory.blessings.offer(player.inventory.rng)
+	var carried: Array[StringName] = []
+	for spec: SkillSpec in player.inventory.bracer.resolve():
+		carried.append(spec.rune.id)
+	var gifts := player.inventory.blessings.offer(player.inventory.rng, carried)
 	if gifts.is_empty():
 		_gifts_left = 0
 		return false

@@ -88,10 +88,12 @@ static func describe(gifts: Blessings, blessing: int) -> String:
 	if Blessings.is_joined(blessing):
 		var both := Blessings.parents(blessing)
 		lines.append("[font_size=18][color=#%s]Joined gift of %s and %s[/color][/font_size]" % [GOLD.to_html(false), Blessings.title(both[0]), Blessings.title(both[1])])
+	if Blessings.is_runed(blessing):
+		lines.append("[font_size=18][color=#%s]For a rune on your bracer[/color][/font_size]" % Blessings.color(blessing).to_html(false))
 	lines.append("")
 	lines.append(Blessings.text(blessing))
 	lines.append("")
-	if Blessings.is_joined(blessing):
+	if Blessings.is_joined(blessing) or Blessings.is_runed(blessing):
 		lines.append("[color=#%s]Given once.[/color]" % QUIET.to_html(false))
 	else:
 		lines.append("[color=#%s]%s[/color]" % [QUIET.to_html(false), "New to this hunt." if held == 0 else "You carry %d. This adds another." % held])
