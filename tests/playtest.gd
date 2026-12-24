@@ -118,6 +118,7 @@ func _run() -> void:
 		await _check_realms()
 		await _check_auto_fire()
 		await _check_settings_rows()
+		await _check_pointer()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -4647,3 +4648,22 @@ func _check_settings_rows() -> void:
 	menu.queue_free()
 	Settings.path = kept
 	await process_frame
+
+
+## The pointer is the aiming ring while he fights and the arrowhead wherever he chooses.
+func _check_pointer() -> void:
+	await _open()
+	await process_frame
+	var hall: int = Pointer.kind
+	_main.start_map(2, 11)
+	for frame: int in 3:
+		await process_frame
+	var hunt: int = Pointer.kind
+	paused = true
+	for frame: int in 3:
+		await process_frame
+	var held: int = Pointer.kind
+	paused = false
+	_expect("the arrowhead in the hall, the aiming ring in a hunt, the arrowhead again while the hunt is paused: %s" % [[hall, hunt, held]],
+		[hall, hunt, held] == [Pointer.Kind.ARROW, Pointer.Kind.AIM, Pointer.Kind.ARROW])
+	await _close()

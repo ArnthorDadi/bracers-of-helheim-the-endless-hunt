@@ -27,6 +27,7 @@ func _ready() -> void:
 	Settings.load_once()
 	Settings.apply_to_window(get_window())
 	Sound.apply_settings()
+	Pointer.use(Pointer.Kind.ARROW)
 	Sound.play_music(&"title")
 	_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_art)

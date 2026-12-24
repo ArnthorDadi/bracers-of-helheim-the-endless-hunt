@@ -85,6 +85,10 @@ func _ready() -> void:
 	RuneLibrary.known = player.inventory.known
 	Sound.apply_settings()
 	_apply_settings()
+	# The arrowhead where he chooses, the aiming ring while he fights.
+	var pointer := Pointer.new()
+	pointer.aiming = func() -> bool: return level != null and not level.is_home and not player.is_dead()
+	add_child(pointer)
 	pause_menu.settings_changed.connect(_apply_settings)
 	pause_menu.resumed.connect(func() -> void: get_tree().paused = false)
 	pause_menu.left.connect(leave)
