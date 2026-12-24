@@ -97,6 +97,15 @@ func _init() -> void:
 
 ## Returns a message for the player, or "" when there was no room.
 func pick_up(loot: Loot) -> String:
+	# There is no bag: gear and a rune he does not have go on or into the bracer, or are not taken.
+	if loot.gear() != null or (loot.kind == Loot.Kind.RUNE and find_rune(loot.rune.id) == null):
+		return take_found(loot)
+	return stow(loot)
+
+
+## The old bag's way: gear and runes laid in the store. Nothing in the game calls it for them any more;
+## the checks of what is left of the bag's screen do, and it goes when they go.
+func stow(loot: Loot) -> String:
 	var message := "+ " + loot.title()
 	match loot.kind:
 		Loot.Kind.THREAD, Loot.Kind.EMBER, Loot.Kind.AWL:
