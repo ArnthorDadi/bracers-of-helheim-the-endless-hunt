@@ -17,6 +17,9 @@ const ELITES: Array[Array] = [
 	["Volatile", Color(1.0, 0.6, 0.2), 1.35, 5.5, 1.05, 2.0, &"bursts"],
 	["Twin-souled", Color(0.5, 1.0, 0.75), 1.35, 5.5, 1.0, 2.0, &"splits"],
 ]
+## A plain draugr's health on the first map: one blow of the first rune's hammer (22). At 26 it took two,
+## and the second blow spent a fifth of itself.
+const FIRST_HEALTH := 22.0
 const WINDUP := 0.35
 ## A Volatile elite's blast: how far it reaches and how long after his death it comes.
 const VOLATILE_RADIUS := 125.0
@@ -135,7 +138,7 @@ func setup(p_level: Level, at: Vector2) -> void:
 	level = p_level
 	ground = at
 	position = Iso.to_screen(at)
-	max_health = 26.0 * pow(1.27, level.depth - 1) * Run.late_health(level.depth) * level.offer.times(MapOffer.Danger.TOUGH, MapOffer.TOUGHER)
+	max_health = FIRST_HEALTH * pow(1.27, level.depth - 1) * Run.late_health(level.depth) * level.offer.times(MapOffer.Danger.TOUGH, MapOffer.TOUGHER)
 	health = max_health
 	damage = 5.0 * pow(1.12, level.depth - 1) * Run.late_damage(level.depth)
 	_speed = randf_range(150.0, 205.0) * level.offer.times(MapOffer.Danger.HASTE, MapOffer.FASTER) * Run.late_haste(level.depth)

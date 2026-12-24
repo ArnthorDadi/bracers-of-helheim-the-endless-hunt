@@ -918,6 +918,8 @@ func _test_stash() -> void:
 		[["Hrodvar, King Under the Barrow", "Not yet slain"] as Array[String], ["Gullveig, Thrice Burned", "Slain once"] as Array[String], ["Garm, Unchained", "Slain 3 times, 2 times behind a cursed door"] as Array[String]])
 	_check("only the post he stands nearest to speaks, and none from across the hall", [TrophyPost.nearest(DungeonMap.to_ground(TrophyPost.CELLS[1] + Vector2(-0.4, 0.2))), TrophyPost.nearest(DungeonMap.to_ground(TrophyPost.CELLS[2] + Vector2(-0.9, 0.5))), TrophyPost.nearest(DungeonMap.to_ground(Vector2(44, 48)))], [1, 2, -1])
 	_check("the breath after a blow caps a swarm at 2.5 blows a second and never slows a lone draugr", [Player.HIT_GRACE, Player.HIT_GRACE < Draugr.WINDUP + Draugr.RECOVER], [0.4, true])
+	var first_blow_bag := Inventory.new()
+	_check("the first rune's hammer fells a plain draugr of the first map in one blow", (first_blow_bag.bracer.resolve()[0] as SkillSpec).hit_damage() >= Draugr.FIRST_HEALTH, true)
 	var quiet_road := MapOffer.new()
 	var hard_road := MapOffer.new()
 	hard_road.dangers = [MapOffer.Danger.TOUGH] as Array[MapOffer.Danger]
