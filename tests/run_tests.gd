@@ -1321,6 +1321,19 @@ func _test_stash() -> void:
 	_check("a level card says what he has of a rise and what choosing it makes it",
 		[LevelView.held_text(1, 0), LevelView.held_text(1, 1), LevelView.held_text(3, 2), LevelView.held_text(5, 1), LevelView.held_text(5, 3), LevelView.held_text(0, 4)],
 		["New to this hunt.", "Now +6, with this +12.", "Now 6%, with this 9%.", "Now +0.25, with this +0.5.", "Now +0.75, with this +1.", "Now +16%, with this +20%."])
+	var well_bag := Inventory.new()
+	well_bag.boons.ranks[0] = 2
+	well_bag.boons.ranks[1] = 5
+	well_bag.boons.ranks[6] = 2
+	well_bag.boons.ranks[7] = 1
+	var well_rows := WellView.new()
+	well_rows.inventory = well_bag
+	_check("a row of the well says what he has of a boon once it is more than one rank",
+		[well_rows.text_of(0), well_rows.text_of(1), well_rows.text_of(6), well_rows.text_of(7), well_rows.text_of(8)],
+		["Vigor  2 of 5:  +15 max health, you have +30  -  %d souls" % well_bag.boons.cost(0), "Mending  5 of 5:  +0.4 health a second, you have +2  -  full",
+			"Piercing  2 of 2:  Thrown things pass through 1 more, you have 2  -  full", "Second wind  1 of 1:  +1 dodge  -  full",
+			"Keen eye  0 of 5:  +3%% chance of a critical hit  -  %d souls" % well_bag.boons.cost(8)])
+	well_rows.free()
 	_check("every joined gift is born of two plain ones, and every gift is plain, joined or for a rune", [joined_ok, Blessings.JOINED.size(), Blessings.RUNED.size(), Blessings.ALL.size()], [true, 8, 8, 34])
 	var hoard_dice := RandomNumberGenerator.new()
 	hoard_dice.seed = 9
