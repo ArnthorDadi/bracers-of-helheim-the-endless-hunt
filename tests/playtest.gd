@@ -1629,6 +1629,21 @@ func _check_home() -> void:
 	await _choose("Add a socket")
 	_expect("and adds a linked socket", bag.bracer.socket_count == 3 and bag.bracer.links.has(Vector2i(1, 2)) and _orbs(Orb.Kind.EMBER) == 1)
 	_expect("what he can't pay for is greyed out", _button("Add a socket").disabled)
+	var forge_purse := bag.gold
+	bag.gold = 0
+	(_main._views[Station.Kind.FORGE] as ForgeView)._refresh()
+	await process_frame
+	_expect("without gold there is nothing to buy", _button("Buy an ember").disabled and _button("Buy a thread").disabled)
+	bag.gold = Inventory.ORB_PRICES[Orb.Kind.EMBER]
+	(_main._views[Station.Kind.FORGE] as ForgeView)._refresh()
+	await process_frame
+	var had_embers := _orbs(Orb.Kind.EMBER)
+	await _choose("Buy an ember")
+	_expect("gold buys an ember at the forge", _orbs(Orb.Kind.EMBER) == had_embers + 1 and bag.gold == 0 and _button("Buy an ember").disabled)
+	bag.find_orb(Orb.Kind.EMBER).count = had_embers
+	bag.gold = forge_purse
+	(_main._views[Station.Kind.FORGE] as ForgeView)._refresh()
+	await process_frame
 	await _choose("Break down rare")
 	_expect("mythics are never broken down", _spare().size() == 1 and (_spare()[0] as Bracer).rarity == Bracer.Rarity.MYTHIC)
 	await _choose("Done")
