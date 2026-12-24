@@ -1,6 +1,6 @@
 class_name ItemTile
 extends Control
-## One place for an item: a socket, a slot for worn gear, or a slot in the bag or stash.
+## One place for an item: a socket, a slot for worn gear, or a slot in the bag.
 
 signal clicked(tile: ItemTile, button: MouseButton, shift: bool)
 signal item_dropped(from: ItemTile, to: ItemTile)

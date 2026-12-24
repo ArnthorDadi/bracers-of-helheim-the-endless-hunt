@@ -456,7 +456,7 @@ func _test_old_save() -> void:
 	SaveFile.write(path, bag, 6)
 	var again := Inventory.new()
 	SaveFile.read(path, again)
-	_check("an old save has a stash and no gold", [again.gold, again.stash.size(), again.stash[0].count(null)], [0, 1, Inventory.SLOTS])
+	_check("an old save has no gold", again.gold, 0)
 	_check("and saved again in the new form", again.slots.map(SaveFile._pack_item), bag.slots.map(SaveFile._pack_item))
 	bag.gold = 1240
 	SaveFile.write(path, bag, 6)
@@ -717,48 +717,10 @@ func _test_armor() -> void:
 
 func _test_stash() -> void:
 	var bag := Inventory.new()
-	var tab: Array = bag.stash[0]
-	bag.slots[0] = Bracer.new()
-	bag.slots[1] = RuneLibrary.find(&"splinter")
-	bag.add_orbs(Orb.Kind.EMBER, 5)
-	var bracer := bag.slots[0]
-	_check("into the first empty place", [bag.move_item(bag.slots, 0, tab), tab[0] == bracer, bag.slots[0]], [true, true, null])
-	bag.move_item(bag.slots, 1, tab, 0)
-	_check("dropping on an item swaps them", [(tab[0] as Rune).id, bag.slots[1] == bracer], [&"splinter", true])
-	bag.stow(Loot.of_rune(RuneLibrary.find(&"splinter")))
-	_check("a rune in the stash still levels up", [(tab[0] as Rune).level, bag.slots.any(func(item: RefCounted) -> bool: return item is Rune)], [2, false])
-	_check("and the boss knows of it", bag.owned_runes().has(&"splinter"), true)
-	bag.move_item(bag.slots, 2, tab, 5)
-	_check("orbs in the stash can't be spent", bag.find_orb(Orb.Kind.EMBER), null)
-	bag.add_orbs(Orb.Kind.EMBER, 2)
-	bag.move_item(bag.slots, bag.slots.find(bag.find_orb(Orb.Kind.EMBER)), tab, 9)
-	_check("orbs join their stack", [(tab[5] as Orb).count, tab[9], bag.find_orb(Orb.Kind.EMBER)], [7, null, null])
-	bag.add_orbs(Orb.Kind.EMBER, 1)
 	var armor := Bracer.new()
-	bag.slots[10] = armor
-	bag.move_item(bag.slots, 10, tab, 5)
-	_check("orbs that are swapped out join theirs too", [bag.find_orb(Orb.Kind.EMBER).count, tab[5] == armor, bag.slots.filter(func(item: RefCounted) -> bool: return item is Orb).size()], [8, true, 1])
-	tab.fill(armor)
-	_check("a full tab takes nothing", [bag.move_item(bag.slots, 1, tab), bag.slots[1] == bracer], [false, true])
-	_check("but a swap needs no room", [bag.move_item(bag.slots, 1, tab, 3), tab[3] == bracer, bag.slots[1] == armor], [true, true, true])
-	_check("moving nothing does nothing", [bag.move_item(bag.slots, 20, tab, 3), bag.move_item(tab, 3, tab, 3)], [false, false])
-
-	var hammer := Inventory.new()
-	var chest: Array = hammer.stash[0]
-	hammer.unsocket_rune(0, 0)
-	chest[1] = Bracer.new()
-	chest[2] = RuneLibrary.find(&"nifl")
-	_check("his only skill can't be stashed", [hammer.move_item(hammer.slots, 0, chest), hammer.move_item(chest, 1, hammer.slots, 0), hammer.find_rune(&"mjolnir") == hammer.slots[0]], [false, false, true])
-	_check("but it can be swapped for another", [hammer.move_item(chest, 2, hammer.slots, 0), (hammer.slots[0] as Rune).id, (chest[2] as Rune).id], [true, &"nifl", &"mjolnir"])
-
-	bag.gold = Inventory.TAB_COSTS[0] - 1
-	_check("a tab must be paid for", [bag.buy_tab(), bag.stash.size()], [false, 1])
-	bag.add_gold(11)
-	_check("gold buys one", [bag.buy_tab(), bag.gold, bag.stash.size(), bag.stash[1].size()], [true, 10, 2, Inventory.SLOTS])
-	bag.gold = 1000000
-	while bag.buy_tab():
-		pass
-	_check("until he has them all", [bag.stash.size(), bag.tab_cost()], [Inventory.TAB_COSTS.size() + 1, 0])
+	bag.slots[0] = armor
+	bag.slots[3] = Bracer.new()
+	bag.add_orbs(Orb.Kind.EMBER, 5)
 	var buyer := Inventory.new()
 	buyer.gold = Inventory.ORB_PRICES[Orb.Kind.THREAD] - 1
 	_check("an orb must be paid for", [buyer.buy_orb(Orb.Kind.THREAD), buyer.find_orb(Orb.Kind.THREAD) == null, buyer.gold], [false, true, Inventory.ORB_PRICES[Orb.Kind.THREAD] - 1])
@@ -776,39 +738,41 @@ func _test_stash() -> void:
 	_check("a kind of enemy is met once", [bag.meet("Wolves"), bag.meet("Wolves"), bag.met], [true, false, ["Wolves"] as Array[String]])
 	SaveFile.write(path, bag, 2)
 	var again := Inventory.new()
-	_check("the stash is saved", [SaveFile.read(path, again)["result"], again.gold, again.stash.map(func(one: Array) -> Array: return one.map(SaveFile._pack_item))],
-		[SaveFile.Result.LOADED, bag.gold, bag.stash.map(func(one: Array) -> Array: return one.map(SaveFile._pack_item))])
+	_check("what he carries is saved", [SaveFile.read(path, again)["result"], again.gold, again.slots.map(SaveFile._pack_item)],
+		[SaveFile.Result.LOADED, bag.gold, bag.slots.map(SaveFile._pack_item)])
 	_check("and which tips he has seen", again.met, ["Wolves"] as Array[String])
-	_check("with its locks", [(again.stash[0][0] as Gear).locked, (again.stash[0][3] as Gear).locked], [true, false])
+	_check("with its locks", [(again.slots[0] as Gear).locked, (again.slots[3] as Gear).locked], [true, false])
 	var good: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
 	var refused := 0
-	for harm: Array in [["gold", -5], ["gold", "much"], ["stash", []], ["stash", [[null]]], ["stash", null], ["gold", 1e300], ["met", null], ["met", [3]]]:
+	for harm: Array in [["gold", -5], ["gold", "much"], ["gold", 1e300], ["met", null], ["met", [3]]]:
 		var bad := good.duplicate(true)
 		bad[harm[0]] = harm[1]
 		refused += int(not SaveFile._is_valid(bad))
 	for odd: Variant in [1, "x", [], null]:
 		for index: int in [0, 3]:
 			var bad := good.duplicate(true)
-			bad["stash"][0][index]["locked"] = odd
+			bad["slots"][index]["locked"] = odd
 			refused += int(not SaveFile._is_valid(bad))
-	_check("a damaged stash is refused", refused, 16)
+	_check("a damaged save is refused", refused, 13)
+	var with_stash := good.duplicate(true)
+	with_stash["stash"] = [good["slots"].duplicate(true)]
+	_check("a save from when there was a stash is still sound, and the stash is left behind", SaveFile._is_valid(with_stash), true)
 	# As the game wrote them before there were locks and a stash.
 	for version: int in [2, 3]:
 		var old := good.duplicate(true)
 		old["version"] = version
-		old["slots"] = old["stash"][0]
 		for item: Variant in old["slots"] + [old["bracer"]]:
 			if item != null:
 				item.erase("locked")
-		for key: String in ["met", "gold", "stash"] + (["armor"] if version == 2 else []):
+		for key: String in ["met", "gold"]:
 			old.erase(key)
 		var file := FileAccess.open(path, FileAccess.WRITE)
 		file.store_string(JSON.stringify(old))
 		file.close()
 		var upgraded := Inventory.new()
 		upgraded.gold = 7
-		_check("a version %d save keeps its gear" % version, [SaveFile.read(path, upgraded)["result"], upgraded.slots.count(null), upgraded.slots[3] is Bracer, (upgraded.slots[3] as Gear).locked, upgraded.gold, upgraded.stash.size()],
-			[SaveFile.Result.LOADED, 0, true, false, 0, 1])
+		_check("a version %d save keeps its gear" % version, [SaveFile.read(path, upgraded)["result"], upgraded.slots[3] is Bracer, (upgraded.slots[3] as Gear).locked, upgraded.gold],
+			[SaveFile.Result.LOADED, true, false, 0])
 	# As the game wrote it before there were tips.
 	var before_tips := good.duplicate(true)
 	before_tips["version"] = 4
@@ -842,7 +806,7 @@ func _test_stash() -> void:
 	var risen := hunter.after_run()
 	_check("the next hunter has his start and his memory, nothing more", [risen.gold, risen.owned_runes().size(), risen.slots.count(null), risen.bracer.socket_count, risen.met, risen.records["runs"], risen.deeds.active.size()], [0, 1, Inventory.SLOTS, 2, ["Wolves"], 1, 3])
 	hunter.new_run()
-	_check("nothing survives a hunt", [hunter.gold, hunter.owned_runes().size(), hunter.slots.count(null), hunter.stash.size(), hunter.met, hunter.deeds.active.size()], [0, 1, Inventory.SLOTS, 1, ["Wolves"], 3])
+	_check("nothing survives a hunt", [hunter.gold, hunter.owned_runes().size(), hunter.slots.count(null), hunter.met, hunter.deeds.active.size()], [0, 1, Inventory.SLOTS, ["Wolves"], 3])
 	_check("bosses take turns on the way, and the map picks who ends the hunt", [range(1, 7).map(func(stage: int) -> int: return Level.boss_of(stage, 77)), range(4).map(func(end_seed: int) -> int: return Level.boss_of(Run.LENGTH, end_seed)), Level.boss_of(Run.LENGTH, -1)], [[0, 1, 2, 0, 1, 2], [0, 1, 2, 0], 2])
 	hunter.end_run(Run.LENGTH, true)
 	_check("a won hunt counts its last stage", [hunter.records["runs"], hunter.records["wins"], hunter.records["deepest"]], [2, 1, Run.LENGTH])

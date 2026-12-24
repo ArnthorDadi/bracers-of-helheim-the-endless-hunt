@@ -433,7 +433,6 @@ func _stop_effects() -> void:
 	put_back()
 	if not visible:
 		player.inventory.fresh.clear()
-	# Some may have been looked at in the stash.
 	for tile: ItemTile in _bag_tiles:
 		tile.is_new = player.inventory.fresh.has(tile.item)
 	_effects.clear()
