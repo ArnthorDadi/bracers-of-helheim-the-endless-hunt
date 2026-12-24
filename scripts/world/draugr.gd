@@ -138,7 +138,7 @@ func setup(p_level: Level, at: Vector2) -> void:
 	max_health = 26.0 * pow(1.27, level.depth - 1) * Run.late_health(level.depth) * level.offer.times(MapOffer.Danger.TOUGH, MapOffer.TOUGHER)
 	health = max_health
 	damage = 5.0 * pow(1.12, level.depth - 1) * Run.late_damage(level.depth)
-	_speed = randf_range(150.0, 205.0) * level.offer.times(MapOffer.Danger.HASTE, MapOffer.FASTER)
+	_speed = randf_range(150.0, 205.0) * level.offer.times(MapOffer.Danger.HASTE, MapOffer.FASTER) * Run.late_haste(level.depth)
 	_fan = randf_range(-1.0, 1.0)
 	_walk = randf() * TAU
 

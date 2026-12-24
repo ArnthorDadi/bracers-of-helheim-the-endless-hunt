@@ -10,7 +10,11 @@ const DEPTHS := LENGTH + 1
 ## on top of their own growth: by then the gifts of the gods have made him far stronger than his runes alone.
 const EARLY := 3
 const LATE_HEALTH := 1.18
-const LATE_DAMAGE := 1.1
+## Damage grows little: his health does not keep up with it, and blows that take a third of him at once are
+## no fight. The late stages bite through speed instead: more blows land, each one bearable.
+const LATE_DAMAGE := 1.03
+## How much faster draugr run, a stage.
+const LATE_HASTE := 1.025
 
 
 ## How much more health enemies have on this stage for the gifts he holds by now. 1 on the early stages.
@@ -20,6 +24,11 @@ static func late_health(stage: int) -> float:
 
 static func late_damage(stage: int) -> float:
 	return pow(LATE_DAMAGE, maxi(0, stage - EARLY))
+
+
+## How much faster draugr run on this stage.
+static func late_haste(stage: int) -> float:
+	return pow(LATE_HASTE, maxi(0, stage - EARLY))
 
 
 static func is_last(stage: int) -> bool:
