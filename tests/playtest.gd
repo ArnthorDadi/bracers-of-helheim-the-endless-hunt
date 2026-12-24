@@ -124,6 +124,7 @@ func _run() -> void:
 		await _check_menu_standards()
 		await _check_leaper()
 		await _check_ranged_threat()
+		await _check_exp_shards()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -449,6 +450,8 @@ func _steer() -> void:
 		var at := Vector2.INF
 		if node is Drop and (node as Drop)._wanted():
 			at = (node as Drop).ground
+		elif node is ExpShard:
+			at = (node as ExpShard).ground
 		elif node is Chest and not (node as Chest).opened and level.boss != null:
 			at = (node as Chest).ground
 		if at.is_finite() and at.distance_to(player.ground) < best:
@@ -4491,6 +4494,10 @@ func _check_levels() -> void:
 	var kill := func() -> void:
 		var foe := level.spawn(Level.DRAUGR, player.ground + Vector2(260, 0))
 		foe.take_hit({&"physical": 100000.0}, Vector2.ZERO, Vector2.RIGHT)
+		# What it leaves lies far off. This check is about the bar, so it is handed over.
+		for node: Node in level.actors.get_children():
+			if node is ExpShard and not node.is_queued_for_deletion():
+				(node as ExpShard).take()
 	for kills: int in Growth.FIRST - 1:
 		kill.call()
 	await process_frame
@@ -4937,4 +4944,62 @@ func _check_ranged_threat() -> void:
 		enemy.queue_free()
 		level.enemies.erase(enemy)
 		level.awake.erase(enemy)
+	await _close()
+
+
+## A kill hands nothing over: it leaves a shard to walk to, and no loot. Loot is a boss's and a chest's.
+func _check_exp_shards() -> void:
+	await _open()
+	_main.start_map(3, 11)
+	await process_frame
+	var level := _main.level
+	var player := _main.player
+	var growth := player.inventory.growth
+	level.levels = true
+	_main.ceremonies = false
+	for enemy: Draugr in level.enemies.duplicate():
+		if enemy != level.boss:
+			level.enemies.erase(enemy)
+			enemy.queue_free()
+	level.awake.clear()
+	player._grace_left = 1000.0
+	var of_kind := func(kind: Variant) -> Array: return level.actors.get_children().filter(func(node: Node) -> bool: return is_instance_of(node, kind) and not node.is_queued_for_deletion())
+	var xp_before := growth.xp
+	var level_before := growth.level()
+	var far := level.spawn(Level.DRAUGR, player.ground + Vector2(260, 0))
+	far.take_hit({&"physical": 1e9}, Vector2.ZERO, Vector2.RIGHT)
+	var elite := level.spawn(Level.DRAUGR, player.ground + Vector2(260, 40))
+	elite.make_elite(0)
+	elite.take_hit({&"physical": 1e9}, Vector2.ZERO, Vector2.RIGHT)
+	for frame: int in 30:
+		await process_frame
+	var shards: Array = of_kind.call(ExpShard)
+	_expect("a kill far off gives nothing yet and leaves a shard, an elite's worth more: %s" % [shards.map(func(shard: ExpShard) -> int: return shard.worth)],
+		growth.xp == xp_before and growth.level() == level_before and shards.map(func(shard: ExpShard) -> int: return shard.worth) == [Growth.KILL, Growth.ELITE])
+	_expect("and no loot, not even from an elite: %d drops" % of_kind.call(Drop).size(), of_kind.call(Drop).is_empty())
+	var lay: Vector2 = (shards[0] as ExpShard).ground
+	for frame: int in 60:
+		await process_frame
+	_expect("a shard lies where it fell until he comes", (shards[0] as ExpShard).ground == lay)
+	player.place(lay + Vector2(-ExpShard.PULL + 15.0, 0))
+	for frame: int in 60:
+		await process_frame
+	var gained := (growth.level() - level_before) * 1000 + growth.xp - xp_before
+	_expect("near him they fly to him and count: %d left" % of_kind.call(ExpShard).size(), of_kind.call(ExpShard).is_empty() and (gained > 0 or growth.level() > level_before))
+	var taken_before := growth.taken.size() * 1000 + growth.xp + growth.level() * 100000
+	player.place(level.map.start_at())
+	level.boss.ground = level.map.boss_at()
+	level.boss.take_hit({&"physical": 1e9}, Vector2.ZERO, Vector2.RIGHT)
+	await process_frame
+	var boss_shards: Array = of_kind.call(ExpShard)
+	_expect("a boss still drops loot, and his shard is worth the most", not of_kind.call(Drop).is_empty() and boss_shards.size() == 1 and (boss_shards[0] as ExpShard).worth == Growth.BOSS)
+	var gap_before: float = (boss_shards[0] as ExpShard).ground.distance_to(player.ground)
+	# Time runs slow for a moment when a boss falls.
+	for frame: int in 100:
+		await process_frame
+	_expect("it comes to him from across the map: %d then" % gap_before, gap_before > 300.0
+		and (of_kind.call(ExpShard).is_empty() or (boss_shards[0] as ExpShard).ground.distance_to(player.ground) < gap_before - 200.0))
+	for frame: int in 240:
+		await process_frame
+	_expect("and is his", of_kind.call(ExpShard).is_empty() and growth.taken.size() * 1000 + growth.xp + growth.level() * 100000 != taken_before)
 	await _close()
