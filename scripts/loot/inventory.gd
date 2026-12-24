@@ -251,13 +251,21 @@ func bless() -> void:
 ## He falls on this stage: his cairn will stand there, keeping the last plain gift he took. With no such
 ## gift there is nothing to keep, and an older cairn stays where it is.
 func raise_cairn(stage: int, by: String) -> void:
+	var would := cairn_for(stage)
+	if would.is_empty():
+		return
+	grave_stage = would[0]
+	grave_gift = would[1]
+	grave_by = by
+
+
+## The cairn a fall on this stage leaves: [the stage it stands on, the gift it keeps], or nothing.
+func cairn_for(stage: int) -> Array[int]:
 	var plain: Array[int] = blessings.taken.filter(func(gift: int) -> bool: return not Blessings.is_joined(gift) and not Blessings.is_runed(gift))
 	if plain.is_empty() or Run.is_depths(stage):
-		return
+		return []
 	# Doors are only chosen from the second stage to the one before the end boss.
-	grave_stage = clampi(stage, 2, Run.LENGTH - 1)
-	grave_gift = plain.back()
-	grave_by = by
+	return [clampi(stage, 2, Run.LENGTH - 1), plain.back()]
 
 
 ## He has taken what his cairn kept.
