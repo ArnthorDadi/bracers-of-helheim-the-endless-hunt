@@ -1092,6 +1092,28 @@ func _test_stash() -> void:
 			StatMod.total(10.0, &"damage", second_mods, frost_tags), StatMod.total(10.0, &"damage", second_mods, bolt_tags), StatMod.total(10.0, &"damage", second_mods, hammer_tags),
 			[28, 29, 30, 31].map(Blessings.rune_of), [28, 29, 30, 31].all(func(gift: int) -> bool: return int(Blessings.ALL[gift][5]) == 1)],
 		[2.0, 1.0, 1.4, 1.0, 15.0, 15.0, 10.0, [&"mjolnir", &"jotunn", &"nifl", &"storm"], true])
+	var blast_seen := {false: 0, true: 0}
+	for blast_carried: bool in [false, true]:
+		var blast_dice := RandomNumberGenerator.new()
+		blast_dice.seed = 5
+		var blast_gifts := Blessings.new()
+		var blast_bracer: Array[StringName] = [&"mjolnir", &"storm"]
+		if blast_carried:
+			blast_bracer = [&"mjolnir", &"nifl"]
+		for blast_try: int in 200:
+			for offered: int in blast_gifts.offer(blast_dice, blast_bracer):
+				blast_seen[blast_carried] += int(Blessings.BLAST.has(offered))
+	var blast_runes: Array[StringName] = []
+	for blast_id: StringName in [&"mjolnir", &"jotunn", &"nifl", &"storm"]:
+		if RuneLibrary.find(blast_id).tags.has(&"area"):
+			blast_runes.append(blast_id)
+	runed.taken = [32, 33, 33] as Array[int]
+	var blast_mods := runed.mods()
+	_check("gifts for blasts are offered only to one who carries a skill that blasts, and touch those skills only",
+		[blast_seen[false], blast_seen[true] > 0, blast_runes == Blessings.BLAST_RUNES,
+			StatMod.total(0.0, &"aftershock", blast_mods, frost_tags), StatMod.total(0.0, &"aftershock", blast_mods, hammer_tags),
+			is_equal_approx(StatMod.total(0.0, &"burning", blast_mods, slam_tags), 0.6), StatMod.total(0.0, &"burning", blast_mods, bolt_tags)],
+		[0, true, true, 0.25, 0.0, true, 0.0])
 	_check("a rune gift's card names what it is for", [BlessingView.describe(runed, 21).contains("For a rune on your bracer"), BlessingView.describe(runed, 21).contains("Given once"), StatsView.gift_card(runed, 20).contains("rune on your bracer")], [true, true, true])
 	var slayer := Inventory.new()
 	slayer.renown = 0
@@ -1293,7 +1315,7 @@ func _test_stash() -> void:
 	_check("a level card says what he has of a rise and what choosing it makes it",
 		[LevelView.held_text(1, 0), LevelView.held_text(1, 1), LevelView.held_text(3, 2), LevelView.held_text(5, 1), LevelView.held_text(5, 3), LevelView.held_text(0, 4)],
 		["New to this hunt.", "Now +6, with this +12.", "Now 6%, with this 9%.", "Now +0.25, with this +0.5.", "Now +0.75, with this +1.", "Now +16%, with this +20%."])
-	_check("every joined gift is born of two plain ones, and every gift is plain, joined or for a rune", [joined_ok, Blessings.JOINED.size(), Blessings.RUNED.size(), Blessings.ALL.size()], [true, 8, 8, 32])
+	_check("every joined gift is born of two plain ones, and every gift is plain, joined or for a rune", [joined_ok, Blessings.JOINED.size(), Blessings.RUNED.size(), Blessings.ALL.size()], [true, 8, 8, 34])
 	var hoard_dice := RandomNumberGenerator.new()
 	hoard_dice.seed = 9
 	var hoard_tiers := [0, 0, 0]
