@@ -22,6 +22,19 @@ func set_offers(offers: Array[MapOffer], depth: int) -> void:
 		_cards.append(_add_card(offers[i], Vector2(80 + i * (CARD.x + GAP), 156)))
 
 
+func _draw() -> void:
+	super()
+	# What he has set out to do, beside the title: a reason to pick one map over another.
+	TitleCard.draw_text(self, "Deeds", Vector2(700, 58), 18, GOLD, 4)
+	var row := 0
+	for deed: Deeds.Deed in inventory.deeds.active:
+		var at := Vector2(700, 84 + row * 23)
+		TitleCard.draw_text(self, deed.text(), at, 17, Color(0.9, 0.92, 0.95), 4)
+		TitleCard.draw_text(self, deed.progress(), at + Vector2(300, 0), 17, QUIET, 4)
+		TitleCard.draw_text(self, "%d gold" % deed.gold, at + Vector2(400, 0), 17, GOLD, 4)
+		row += 1
+
+
 func open() -> void:
 	super()
 	_cards[0].grab_focus()
@@ -50,6 +63,19 @@ func _add_card(offer: MapOffer, at: Vector2) -> Button:
 	picture.position = Vector2(24, CARD.y - PICTURE - 20)
 	picture.size = Vector2(CARD.x - 48, PICTURE)
 	card.add_child(picture)
+	if inventory.deeds.wants(offer):
+		# On the picture, where no card's words can reach it.
+		var tag := Label.new()
+		tag.name = "DeedTag"
+		tag.text = " Counts for a deed "
+		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tag.add_theme_font_size_override("font_size", 15)
+		tag.add_theme_color_override("font_color", GOLD)
+		var back := StyleBoxFlat.new()
+		back.bg_color = Color(0.02, 0.03, 0.05, 0.85)
+		tag.add_theme_stylebox_override("normal", back)
+		tag.position = picture.position + Vector2(6, PICTURE - 28)
+		card.add_child(tag)
 	return card
 
 

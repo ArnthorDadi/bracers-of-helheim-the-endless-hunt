@@ -53,6 +53,8 @@ func _ready() -> void:
 	menu_tabs.stepped.connect(_step_tab)
 	(_views[Station.Kind.MAPS] as MapTableView).chosen.connect(_choose)
 	level.message.connect(hud.show_message)
+	level.deeds = player.inventory.deeds
+	player.inventory.deeds.done.connect(_reward)
 	level.announced.connect(hud.announce)
 	level.tip.connect(hud.show_tip)
 	level.leaving.connect(_save)
@@ -179,6 +181,8 @@ func go_home(depth: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	_offers = MapOffer.three(rng)
+	if sparring == null:
+		player.inventory.deeds.refill(depth, rng)
 	_arrive()
 	Sound.play_music(&"title")
 	_save()
@@ -205,6 +209,13 @@ func _open_view() -> StationView:
 	return null
 
 
+## A deed is done: it pays at once, wherever he is.
+func _reward(deed: Deeds.Deed) -> void:
+	player.inventory.add_gold(deed.gold)
+	Sound.play(&"streak")
+	hud.show_message("Deed done: %s   +%d gold" % [deed.text(), deed.gold], Color(1.0, 0.8, 0.45))
+
+
 ## He can still change his mind until he walks in.
 func _choose(offer: MapOffer) -> void:
 	_chosen = offer
@@ -225,6 +236,8 @@ func _travel() -> void:
 		start_map(level.depth, randi(), _chosen)
 		hud.announce("Depth %d" % level.depth, _chosen.title(), _chosen.color(), player.position + Vector2.DOWN)
 	else:
+		if _next_depth() > level.depth:
+			player.inventory.deeds.cleared(level.offer)
 		go_home(_next_depth())
 		hud.announce("Home", "Depth %d awaits" % level.depth, Color(1.0, 0.8, 0.45), player.position + Vector2.DOWN)
 
@@ -275,6 +288,7 @@ func restart() -> void:
 ## From here on nothing is saved: the gear he came with is what the file keeps.
 func start_sparring(kind: String) -> void:
 	_save()
+	level.deeds = null
 	sparring = Sparring.new()
 	sparring.main = self
 	sparring.index = Sparring.find(kind)
