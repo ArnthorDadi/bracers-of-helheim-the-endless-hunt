@@ -757,6 +757,11 @@ func _test_stash() -> void:
 	_check("bosses take turns on the way, and the map picks who ends the hunt", [range(1, 7).map(func(stage: int) -> int: return Level.boss_of(stage, 77)), range(4).map(func(end_seed: int) -> int: return Level.boss_of(Run.LENGTH, end_seed)), Level.boss_of(Run.LENGTH, -1)], [[0, 1, 2, 0, 1, 2], [0, 1, 2, 0], 2])
 	hunter.end_run(Run.LENGTH, true)
 	_check("a won hunt counts its last stage", [hunter.records["runs"], hunter.records["wins"], hunter.records["deepest"]], [2, 1, Run.LENGTH])
+	hunter.end_run(Run.DEPTHS, false)
+	_check("a fall below the last map is no new hunt and no loss", [hunter.records["runs"], hunter.records["wins"], hunter.records["deepest"]], [2, 1, Run.LENGTH])
+	hunter.end_run(Run.DEPTHS, true)
+	_check("a win there is remembered as how deep he got", [hunter.records["runs"], hunter.records["wins"], hunter.records["deepest"]], [2, 1, Run.DEPTHS])
+	_check("the place below has a name, and is past the last stage", [Run.title(Run.DEPTHS), Run.title(Run.LENGTH), Run.is_depths(Run.LENGTH), Run.is_depths(Run.DEPTHS), Run.is_last(Run.DEPTHS)], ["Helheim", "Stage 10 of 10", false, true, true])
 	_check("the hunt has an end", [Run.is_last(Run.LENGTH - 1), Run.is_last(Run.LENGTH), Run.title(3)], [false, true, "Stage 3 of %d" % Run.LENGTH])
 	# As the game wrote it before it kept records.
 	var before_records := good.duplicate(true)

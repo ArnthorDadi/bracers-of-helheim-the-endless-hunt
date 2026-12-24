@@ -77,6 +77,7 @@ func _run() -> void:
 		await _check_dodge()
 		await _check_torches()
 		await _check_end_bosses()
+		await _check_hel()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -722,6 +723,41 @@ func _check_danger() -> void:
 	for i: int in 180:
 		bar.update(100.0 - i * 0.1, 135.0, 0.016)
 	_expect("the pale part drains during burn", bar._trail - bar._share < 0.06)
+	await _close()
+
+
+## Below the last map waits the true boss, for those who have won before.
+func _check_hel() -> void:
+	await _open()
+	var hunter_bag := _main.player.inventory
+	_main.start_map(Run.LENGTH, 1)
+	var crowned_health := _main.level.boss.max_health
+	_main.player.health = 40.0
+	hunter_bag.records["wins"] = 1
+	_main._descend()
+	var queen := _main.level.boss as Hel
+	_expect("the way down leads to Hel, and wounds go with him", queen != null and _main.level.depth == Run.DEPTHS and is_equal_approx(_main.player.health, 40.0) and _main.hud._card.is_shown())
+	_expect("she is far stronger than any who end a hunt, and calls the dead three times", queen.max_health > crowned_health * 1.5 and queen._summons_left == 3 and queen.is_end and queen.title == "Hel, Queen of the Dead")
+	_main.player._grace_left = 0.0
+	_main.player.place(_main.level.map.constrain(queen.ground + Vector2(-380, 0), 14.0))
+	_main.level.wake(queen)
+	queen._begin_attack(Seer.Attack.SPEARS)
+	await process_frame
+	var lanes := _main.level.actors.get_children().filter(func(node: Node) -> bool: return node is Lane).size()
+	_expect("her spears come in a full ring", lanes == Hel.RING and queen._spear_ends.size() == Hel.RING)
+	queen._state = Draugr.State.CHASE
+	queen._timer = 99.0
+	_main.player.place(_main.level.map.constrain(queen.ground + Vector2(-90, 0), 14.0))
+	_main.player.health = _main.player.max_health()
+	_main.player._grace_left = 0.0
+	queen._think(0.016)
+	_expect("coming close makes her gather a blast", queen._blast_left > 0.0 and _main.level.actors.get_children().any(func(node: Node) -> bool: return node is Telegraph))
+	queen._think(Hel.BLAST_TIME)
+	_expect("which hurts whoever stayed", _main.player.health < _main.player.max_health() and queen._blast_wait > 0.0 and queen._state == Draugr.State.RECOVER)
+	queen.health = queen.max_health * 0.3
+	for i: int in 4:
+		await process_frame
+	_expect("nearly down, she rages", queen.is_raging)
 	await _close()
 
 

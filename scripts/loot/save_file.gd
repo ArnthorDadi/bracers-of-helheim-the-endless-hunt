@@ -262,7 +262,7 @@ static func _unpack_bracer(data: Variant) -> Bracer:
 
 
 static func _is_valid(data: Dictionary) -> bool:
-	return _in_range(data.get("version"), VERSION, VERSION) and _in_range(data.get("depth"), 1, Run.LENGTH) and data.get("bracer") != null and _is_bracer(data["bracer"]) \
+	return _in_range(data.get("version"), VERSION, VERSION) and _in_range(data.get("depth"), 1, Run.DEPTHS) and data.get("bracer") != null and _is_bracer(data["bracer"]) \
 		and _is_list(data.get("armor"), Armor.Slot.size(), _is_armor) and range(Armor.Slot.size()).all(func(i: int) -> bool: return data["armor"][i] == null or int(data["armor"][i]["slot"]) == i) \
 		and _is_list(data.get("slots"), Inventory.SLOTS, _is_item) \
 		and _in_range(data.get("gold"), 0, MAX_GOLD) and _is_list(data.get("stash"), -1, _is_tab) \
