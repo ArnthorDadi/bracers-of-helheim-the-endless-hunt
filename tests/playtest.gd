@@ -170,18 +170,21 @@ func _climb(map_seed: int) -> void:
 	await _open()
 	_main.player.inventory.rng.seed = map_seed
 	_main.start_map(1, map_seed)
-	for depth: int in range(1, 4):
-		if depth > 1:
-			_main.start_map(depth)
+	var way_on: MapTableView = _main._views[Station.Kind.MAPS]
+	for stage: int in range(1, Run.LENGTH + 1):
+		var wins_before: int = _main.player.inventory.records["wins"]
 		var time := await _play_map(false)
 		var bag := _main.player.inventory
-		print("depth %d: %s after %.0fs, power %d, wearing %s, %d runes, %d stashed, %d gold, %d threads, %d embers" % [depth,
-			"cleared" if _main.level.depth > depth else ("died" if _main.player.is_dead() else "ran out of time"), time, _power(), bag.bracer.title,
-			bag.owned_runes().size(), _spare().size(), bag.gold, _orbs(Orb.Kind.THREAD), _orbs(Orb.Kind.EMBER)])
-		if _main.level.depth == depth:
+		var won: bool = bag.records["wins"] > wins_before
+		var cleared := won or _main._next_stage > stage
+		print("stage %d: %s after %.0fs, %d health, prize %s, power %d, %d runes, %d sockets, %d gold" % [stage,
+			"cleared" if cleared else ("died" if _main.player.is_dead() else "ran out of time"), time, roundi(_main.player.health),
+			MapOffer.REWARDS[_main.level.offer.reward], _power(), bag.owned_runes().size(), bag.bracer.socket_count, bag.gold])
+		if won or not cleared:
 			break
-	_main.toggle_bracer()
-	await _screenshot(_part + "_bracer")
+		# Through the first door, whatever it holds.
+		way_on._cards[0].pressed.emit()
+		await process_frame
 	await _close()
 
 
@@ -191,7 +194,8 @@ func _play_map(still: bool) -> float:
 	var depth := level.depth
 	var time := 0.0
 	# Out of the portal he stands before three doors, on the same map still.
-	while level.depth == depth and _main._next_stage == 0 and not _main.player.is_dead() and time < MAP_SECONDS:
+	var wins_at_start: int = _main.player.inventory.records["wins"]
+	while level.depth == depth and _main._next_stage == 0 and _main.player.inventory.records["wins"] == wins_at_start and not _main.player.is_dead() and time < MAP_SECONDS:
 		if level.portal != null:
 			_bodies = level.actors.get_children().filter(func(node: Node) -> bool: return node is Corpse).size()
 		if still:
@@ -1640,8 +1644,15 @@ func _check_home() -> void:
 	await process_frame
 	_expect("he cannot back out of choosing", doors.visible and paused)
 	var door_prize := _main._offers[0].reward
+	player.health = 40.0
 	doors._cards[0].pressed.emit()
 	await process_frame
+	_expect("his wounds go through the door with him: %d" % roundi(player.health), is_equal_approx(player.health, player.max_health() - 60.0) or absf(player.health - 40.0) < 2.0)
+	level.offer.reward = MapOffer.Reward.REST
+	player.health = 20.0
+	_main._give_reward()
+	_expect("a room of rest gives half his health back", absf(player.health - 20.0 - player.max_health() * MapOffer.REWARD_REST) < 2.0)
+	level.offer.reward = door_prize
 	_expect("the door he takes is the next stage, with the prize it showed", not level.is_home and level.depth == 2 and level.offer.reward == door_prize and door_prize != MapOffer.Reward.NONE and not doors.visible and not paused and _main._next_stage == 0)
 	_main.go_home(2)
 	_main.start_map(2)

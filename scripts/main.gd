@@ -265,7 +265,14 @@ func _keep_choosing() -> void:
 
 ## The room's own reward, when it is not something that lies on the ground.
 func _give_reward() -> void:
-	if sparring != null or level.offer.reward != MapOffer.Reward.FORGE:
+	if sparring != null:
+		return
+	if level.offer.reward == MapOffer.Reward.REST:
+		player.heal(player.max_health() * MapOffer.REWARD_REST)
+		Sound.play(&"equip")
+		hud.show_message("You rest, and your wounds close", MapOffer.REWARD_COLORS[MapOffer.Reward.REST])
+		return
+	if level.offer.reward != MapOffer.Reward.FORGE:
 		return
 	if player.inventory.grant_socket():
 		Sound.play(&"equip")
@@ -281,7 +288,10 @@ func _choose(offer: MapOffer) -> void:
 	if _next_stage > 0:
 		var stage := _next_stage
 		_next_stage = 0
+		# Wounds go with him through the door. Only the hall makes him whole.
+		var wounds := player.max_health() - player.health
 		start_map(stage, randi(), offer)
+		player.health = maxf(1.0, player.max_health() - wounds)
 		hud.announce(Run.title(stage), offer.title(), offer.color(), player.position + Vector2.DOWN)
 		return
 	_chosen = offer
