@@ -46,7 +46,7 @@ static func create(level: Level, p_loot: Loot, from: Vector2, landing: Vector2, 
 
 func _process(delta: float) -> void:
 	if loot.is_special() and _age < POP_TIME and _age + delta >= POP_TIME:
-		_level.sound(&"drop_rare", _landing)
+		_level.sound(&"drop_mythic" if is_mythic() else &"drop_rare", _landing)
 		if is_mythic():
 			_level.add_effect(Burst.create(_landing, MYTHIC_LIGHT * 0.5, Color.WHITE))
 			_level.add_effect(Burst.create(_landing, MYTHIC_LIGHT, loot.color()))
