@@ -1081,7 +1081,8 @@ func _test_stash() -> void:
 	runed.taken = [0, 20] as Array[int]
 	third_time.append_array([runed.runed_now(hammer_only), runed.runed_now(two_skills)])
 	_check("every third offering holds a gift for a skill rune he carries and has none for", third_time, [20, -1, 22, -1, 28, 23])
-	runed.taken = [0, 3] as Array[int]
+	# He holds all he can of the gifts for skills that jump, so the hammer opens no other gift than its own.
+	runed.taken = [0, 3, 34, 34, 35, 35, 0, 0] as Array[int]
 	var plain_rng := RandomNumberGenerator.new()
 	plain_rng.seed = 77
 	var runed_rng := RandomNumberGenerator.new()
@@ -1120,6 +1121,28 @@ func _test_stash() -> void:
 	for blast_id: StringName in [&"mjolnir", &"jotunn", &"nifl", &"storm"]:
 		if RuneLibrary.find(blast_id).tags.has(&"area"):
 			blast_runes.append(blast_id)
+	var chain_seen := {false: 0, true: 0}
+	for chain_carried: bool in [false, true]:
+		var chain_dice := RandomNumberGenerator.new()
+		chain_dice.seed = 5
+		var chain_gifts := Blessings.new()
+		var chain_bracer: Array[StringName] = [&"jotunn", &"nifl"]
+		if chain_carried:
+			chain_bracer = [&"jotunn", &"storm"]
+		for chain_try: int in 200:
+			for offered: int in chain_gifts.offer(chain_dice, chain_bracer):
+				chain_seen[chain_carried] += int(Blessings.CHAIN.has(offered))
+	var chain_runes: Array[StringName] = []
+	for chain_id: StringName in [&"mjolnir", &"jotunn", &"nifl", &"storm"]:
+		if RuneLibrary.find(chain_id).tags.has(&"chain"):
+			chain_runes.append(chain_id)
+	runed.taken = [34, 34, 35] as Array[int]
+	var chain_mods := runed.mods()
+	_check("gifts for skills that jump are offered only to one who carries such a skill, and touch those skills only",
+		[chain_seen[false], chain_seen[true] > 0, chain_runes == Blessings.CHAIN_RUNES,
+			StatMod.total(0.0, &"chains", chain_mods, bolt_tags), StatMod.total(0.0, &"chains", chain_mods, hammer_tags), StatMod.total(0.0, &"chains", chain_mods, slam_tags),
+			is_equal_approx(StatMod.total(1.0, &"speed", chain_mods, bolt_tags), 1.15), StatMod.total(1.0, &"speed", chain_mods, frost_tags)],
+		[0, true, true, 2.0, 2.0, 0.0, true, 1.0])
 	runed.taken = [32, 33, 33] as Array[int]
 	var blast_mods := runed.mods()
 	_check("gifts for blasts are offered only to one who carries a skill that blasts, and touch those skills only",
@@ -1351,7 +1374,7 @@ func _test_stash() -> void:
 			named_twice.append(name_read)
 		named[name_read] = true
 	_check("no gift, rune, mythic bracer, boon, rise or best armor shares its name with another", [named_twice, named.size() > 80], [[] as Array[String], true])
-	_check("every joined gift is born of two plain ones, and every gift is plain, joined or for a rune", [joined_ok, Blessings.JOINED.size(), Blessings.RUNED.size(), Blessings.ALL.size()], [true, 8, 8, 34])
+	_check("every joined gift is born of two plain ones, and every gift is plain, joined or for a rune", [joined_ok, Blessings.JOINED.size(), Blessings.RUNED.size(), Blessings.ALL.size()], [true, 8, 8, 36])
 	var hoard_dice := RandomNumberGenerator.new()
 	hoard_dice.seed = 9
 	var hoard_tiers := [0, 0, 0]
