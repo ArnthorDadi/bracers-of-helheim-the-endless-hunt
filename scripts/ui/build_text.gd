@@ -57,25 +57,6 @@ static func worn_bracer(worn: Bracer) -> String:
 	return "\n".join(lines)
 
 
-## `worn` is what he wears in the same place, or null.
-static func armor(piece: Armor, worn: Armor, hint: String) -> String:
-	var lines := _armor_bonuses(piece)
-	if worn == null:
-		lines.append(quiet("\nYou wear nothing there"))
-	else:
-		lines.append(quiet("\nYou wear: %s" % worn.title))
-		for mod: StatMod in worn.mods:
-			lines.append(quiet(mod.describe()))
-	lines.append(quiet("\n" + hint))
-	return "\n".join(lines)
-
-
-static func worn_armor(piece: Armor) -> String:
-	var lines := _armor_bonuses(piece)
-	lines.append(quiet("\nYou wear this. Click to take it off."))
-	return "\n".join(lines)
-
-
 ## On a stage: what it does, and that it waits for the hall.
 static func orb_waiting(p_orb: Orb) -> String:
 	return "\n".join([quiet("You have %d" % p_orb.count), Orb.TEXTS[p_orb.kind], "", colored(BracerScreen.NO_CRAFTING, WORSE)])
@@ -83,12 +64,12 @@ static func orb_waiting(p_orb: Orb) -> String:
 
 static func orb(p_orb: Orb, hint := "Right click or Esc puts it back") -> String:
 	return "\n".join([quiet("You have %d" % p_orb.count), Orb.TEXTS[p_orb.kind], "",
-		"Right click, then left click a bracer%s." % (" or armor" if p_orb.kind == Orb.Kind.EMBER else ""), "Hold Shift to use several.", quiet("\n" + hint)])
+		"Right click, then left click a bracer.", "Hold Shift to use several.", quiet("\n" + hint)])
 
 
-## What the orb on the mouse would do to a bracer or armor.
+## What the orb on the mouse would do to a bracer.
 static func orb_use(p_orb: Orb, target: Gear) -> String:
-	var lines := _armor_bonuses(target as Armor) if target is Armor else _bonuses(target as Bracer)
+	var lines := _bonuses(target as Bracer)
 	var trouble := p_orb.problem(target)
 	lines.append("")
 	if trouble == "":
@@ -143,21 +124,6 @@ static func _bonuses(p_bracer: Bracer) -> PackedStringArray:
 	if p_bracer.mods.is_empty():
 		lines.append("No bonuses")
 	return lines
-
-
-static func _armor_bonuses(piece: Armor) -> PackedStringArray:
-	var lines: PackedStringArray = [quiet("Grade %s %s" % [piece.letter(), Armor.NAMES[piece.slot].to_lower()])]
-	for mod: StatMod in piece.mods:
-		lines.append(mod.describe())
-	lines.append(quiet(grade_range(piece)))
-	return lines
-
-
-## What its grade can give, least to most: "Grade B gives 28 to 37". An ember rolls a piece again inside it.
-static func grade_range(piece: Armor) -> String:
-	var band := ArmorForge.band(piece.slot, piece.grade)
-	var whole := ArmorForge.STEP[piece.slot] >= 1.0
-	return "Grade %s gives %s to %s" % [piece.letter(), "%d" % roundi(band[0]) if whole else "%d%%" % roundi(band[0] * 100.0), "%d" % roundi(band[1]) if whole else "%d%%" % roundi(band[1] * 100.0)]
 
 
 static func lock_hint(gear: Gear) -> String:

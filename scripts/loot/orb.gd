@@ -10,7 +10,7 @@ const SHORTS: Array[String] = ["New links", "New bonuses", "New sockets"]
 const PLURALS: Array[String] = ["threads", "embers", "awls"]
 const TEXTS: Array[String] = [
 	"Rerolls which sockets of a bracer are linked.",
-	"Rerolls the bonuses of a magic or rare bracer, or what a piece of armor gives within its grade.",
+	"Rerolls the bonuses of a magic or rare bracer.",
 	"Rerolls how many sockets a bracer has: two to five, never as many as it had. Runes that lose their socket are destroyed, never the one you cast."]
 const COLORS: Array[Color] = [Color(0.75, 0.6, 1.0), Color(1.0, 0.6, 0.25), Color(0.55, 0.85, 1.0)]
 ## Pictures in RuneArt.
@@ -41,8 +41,6 @@ func texture() -> ImageTexture:
 
 ## Why it can't be used on this, or "" when it can.
 func problem(gear: Gear) -> String:
-	if gear is Armor:
-		return "" if kind == Kind.EMBER else "Armor has no sockets to link." if kind == Kind.THREAD else "Armor has no sockets."
 	if kind == Kind.AWL:
 		return "Mythic sockets never change." if gear.rarity == Gear.Rarity.MYTHIC else ""
 	if kind == Kind.THREAD and (gear as Bracer).socket_count <= 2:

@@ -81,7 +81,6 @@ func _refresh() -> void:
 		row.free()
 	_rows.clear()
 	_headings.clear()
-	_body.wear(inventory.armor)
 
 	var at := Vector2(LEFT, TOP)
 	at = _add_group("Survive", at, LEFT_WIDTH, [

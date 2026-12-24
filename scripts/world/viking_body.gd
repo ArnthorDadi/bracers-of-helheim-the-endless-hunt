@@ -11,7 +11,6 @@ const ATTACK: Texture2D = preload("res://assets/sprites/viking_attack.png")
 const ATTACK_ROWS := {Rune.Shape.PROJECTILE: 0, Rune.Shape.SLAM: 1, Rune.Shape.NOVA: 2, Rune.Shape.BOLT: 0}
 ## When each pose ends. The first is short, since the attack itself comes at once.
 const POSE_ENDS: Array[float] = [0.04, 0.14, 0.23]
-const ARMOR: Shader = preload("res://shaders/armor.gdshader")
 const LEG_FRAMES: Array[int] = [0, 2, 1, 2]
 const LEG_TIME := 0.11
 const STRIP_FRAMES := 8
@@ -56,20 +55,6 @@ var _attack_row := 0
 @onready var _legs: Sprite2D = $Legs
 @onready var _torso: Sprite2D = $Torso
 @onready var _head: Sprite2D = $Head
-
-
-## Paints worn armor onto him. By Armor.Slot, null for none.
-func wear(armor: Array[Armor]) -> void:
-	var parts: Array[Sprite2D] = [_head, _torso, _legs]
-	for slot: int in armor.size():
-		var paint := parts[slot].material as ShaderMaterial
-		if paint == null:
-			paint = ShaderMaterial.new()
-			paint.shader = ARMOR
-			paint.set_shader_parameter(&"slot", slot)
-			parts[slot].material = paint
-		paint.set_shader_parameter(&"back", _from_behind)
-		paint.set_shader_parameter(&"metal", Color.TRANSPARENT if armor[slot] == null else armor[slot].color())
 
 
 ## Throws the body into an attack. `toward` is a direction on the screen.
@@ -172,8 +157,6 @@ func _show_back(from_behind: bool) -> void:
 	_turn *= 0.3
 	for part: Sprite2D in [_legs, _torso, _head]:
 		part.texture = BACK if from_behind else FRONT
-		if part.material != null:
-			(part.material as ShaderMaterial).set_shader_parameter(&"back", from_behind)
 
 
 func _spring(delta: float, lean: float) -> void:

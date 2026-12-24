@@ -27,11 +27,7 @@ static func draw_bracer(canvas: CanvasItem, rect: Rect2, bracer: Bracer) -> void
 		canvas.draw_circle(from + Vector2(step * i, 0), rect.size.x * 0.065, bracer.color())
 
 
-static func draw_armor(canvas: CanvasItem, rect: Rect2, armor: Armor) -> void:
-	draw_picture(canvas, rect, RuneArt.picture(Armor.PICTURES[armor.slot], armor.color()), 0.9)
 
-
-## A cut stone in the artifacts' colour, with the first letter of its name: each has no picture of its own yet.
 static func draw_artifact(canvas: CanvasItem, rect: Rect2, id: StringName) -> void:
 	var middle := rect.get_center()
 	var half := rect.size.x * 0.4

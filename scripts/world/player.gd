@@ -649,5 +649,4 @@ func _refresh() -> void:
 		health = minf(health, max_health())
 	dodges = minf(dodges, max_dodges())
 	pickup_range = inventory.stat(&"pickup", PICKUP_RANGE)
-	_body.wear(inventory.armor)
 	skills_changed.emit()

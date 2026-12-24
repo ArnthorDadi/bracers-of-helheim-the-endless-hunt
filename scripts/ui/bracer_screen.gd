@@ -1,6 +1,6 @@
 class_name BracerScreen
 extends Control
-## Build screen: the worn bracer and its runes on the left, worn armor beside it, everything else in the bag.
+## Build screen: the worn bracer and its runes on the left, orbs and artifacts on the right.
 ## Orbs work like in other loot games: right click picks one up, left click uses it.
 
 const ARM: Texture2D = preload("res://assets/ui/bracer_arm.png")
@@ -17,16 +17,12 @@ const SOCKET_SIZE := Vector2(60, 60)
 const CAPTION_X := 244.0
 const BAG_AT := Vector2(640, 230)
 const BAG_COLUMNS := 6
-## The column of worn armor.
-const ARMOR_X := 528.0
 const BAG_STEP := Vector2(98, 112)
 
 @export var player: Player
 
 var _socket_tiles: Array[ItemTile] = []
 var _worn_tile: ItemTile
-var _armor_tiles: Array[ItemTile] = []
-var _armor_label := Label.new()
 var _bag_tiles: Array[ItemTile] = []
 var _title := Label.new()
 var _bonuses := Label.new()
@@ -115,8 +111,6 @@ func _build() -> void:
 	for i: int in Bracer.MAX_SOCKETS:
 		_socket_tiles.append(_add_tile(ItemTile.Place.SOCKET, i, ARM_AT + (SOCKET_AT + Vector2(0, SOCKET_STEP * i)) * ARM_PIXEL, SOCKET_SIZE))
 	_worn_tile = _add_tile(ItemTile.Place.WORN, 0, ARM_AT + WORN_AT * ARM_PIXEL, SOCKET_SIZE)
-	for i: int in Armor.Slot.size():
-		_armor_tiles.append(_add_tile(ItemTile.Place.ARMOR, i, Vector2(ARMOR_X, BAG_AT.y + BAG_STEP.y * i), ItemTile.BAG_SIZE))
 	for i: int in Inventory.SLOTS:
 		_bag_tiles.append(_add_tile(ItemTile.Place.BAG, i, BAG_AT + BAG_STEP * Vector2(i % BAG_COLUMNS, i / BAG_COLUMNS), ItemTile.BAG_SIZE))
 
@@ -138,8 +132,6 @@ func _build() -> void:
 	_add_label(_bonuses, Vector2(BAG_AT.x, 94), 16)
 	_bag_label.text = "Orbs"
 	_add_label(_bag_label, Vector2(BAG_AT.x, 198), 18)
-	_armor_label.text = "Armor"
-	_add_label(_armor_label, Vector2(ARMOR_X, 198), 18)
 	_add_label(_note, Vector2(BAG_AT.x + 60, 200), 16)
 	var hint := Label.new()
 	hint.text = "Esc: close"
@@ -201,7 +193,6 @@ func _add_tile(place: ItemTile.Place, index: int, at: Vector2, tile_size: Vector
 ## Said when he reaches for an orb on a stage.
 ## There is no bag to take things out into.
 const NO_BAG_RUNE := "Drag it to another socket. Shift + right click destroys a support."
-const NO_BAG_ARMOR := "Armor is only replaced, by what a chest or a boss gives."
 const NO_CRAFTING := "Crafting waits for the hall, between stages."
 
 
@@ -237,10 +228,6 @@ func _click(tile: ItemTile, button: MouseButton, shift: bool) -> void:
 		_report(free >= 0 and player.inventory.socket_rune(tile.index, free), &"socket", "No empty socket. Drag it onto a rune to swap.")
 	elif tile.place == ItemTile.Place.BAG and tile.item is Bracer:
 		_wear(tile.index)
-	elif tile.place == ItemTile.Place.BAG and tile.item is Armor:
-		_report(player.inventory.wear_armor(tile.index), &"equip", "")
-	elif tile.place == ItemTile.Place.ARMOR and tile.item != null:
-		_say(NO_BAG_ARMOR, ItemTile.QUIET)
 	elif tile.item is Orb:
 		_say("Right click it, then left click what to use it on.", ItemTile.QUIET)
 
@@ -264,13 +251,6 @@ func _move(from: ItemTile, to: ItemTile) -> void:
 			_wear(from.index)
 		[ItemTile.Place.WORN, ItemTile.Place.BAG]:
 			_wear(to.index)
-		[ItemTile.Place.BAG, ItemTile.Place.ARMOR]:
-			_report(inventory.wear_armor(from.index), &"equip", "")
-		[ItemTile.Place.ARMOR, ItemTile.Place.BAG]:
-			if to.item is Armor and inventory.wear_armor(to.index):
-				Sound.play(&"equip")
-			else:
-				_say(NO_BAG_ARMOR, ItemTile.QUIET)
 		[ItemTile.Place.BAG, ItemTile.Place.BAG]:
 			inventory.swap_slots(from.index, to.index)
 			Sound.play(&"socket")
@@ -308,7 +288,7 @@ func _hold(orb: Orb) -> void:
 	_held_by_shift = false
 	_cursor.position = get_local_mouse_position()
 	_cursor.queue_redraw()
-	for tile: ItemTile in _socket_tiles + _armor_tiles + _bag_tiles + [_worn_tile]:
+	for tile: ItemTile in _socket_tiles + _bag_tiles + [_worn_tile]:
 		tile.orb = orb
 	if orb != null:
 		Sound.play(&"socket")
@@ -320,7 +300,7 @@ func _use_held(tile: ItemTile, shift: bool) -> void:
 	var worn := tile.place == ItemTile.Place.SOCKET or tile.place == ItemTile.Place.WORN
 	var target := player.inventory.bracer as Gear if worn else tile.item as Gear
 	if target == null:
-		_say("%s only works on a bracer%s." % [_held.title(), " or armor" if _held.kind == Orb.Kind.EMBER else ""], ItemTile.WORSE)
+		_say("%s only works on a bracer." % _held.title(), ItemTile.WORSE)
 		return
 	var problem := _held.problem(target)
 	if problem != "":
@@ -378,12 +358,6 @@ func _refresh() -> void:
 		# Dimmed: a skill rune that is not the one cast, or a support that helps nothing.
 		tile.idle = tile.item != null and (bracer.is_idle(tile.index) if (tile.item as Rune).is_skill() else BuildText.problem(tile.index, bracer) != "")
 	_put(_worn_tile, bracer)
-	# Armor is no longer found: its column shows only for a piece worn since an older hunt.
-	var armored := inventory.armor.any(func(piece: Armor) -> bool: return piece != null)
-	_armor_label.visible = armored
-	for tile: ItemTile in _armor_tiles:
-		_put(tile, inventory.armor[tile.index])
-		tile.visible = armored
 	_show_gold()
 	var power := bracer.power()
 	# No bag to look into: his orbs stand as counters. Gear or a rune left in the store by an older
@@ -470,7 +444,7 @@ func _stop_effects() -> void:
 	if _shining != null:
 		_shining.kill()
 	_shine.set_shader_parameter(&"place", -1.0)
-	for tile: ItemTile in _socket_tiles + _armor_tiles + _bag_tiles + [_worn_tile]:
+	for tile: ItemTile in _socket_tiles + _bag_tiles + [_worn_tile]:
 		tile.rest()
 
 
@@ -551,11 +525,6 @@ func _update_card() -> void:
 	elif item is Orb:
 		var orb := item as Orb
 		_card.show_card(_clear_of(tile), orb.title(), orb.color(), BuildText.orb(orb) if can_craft() else BuildText.orb_waiting(orb), orb.texture())
-	elif item is Armor:
-		var piece := item as Armor
-		var worn := inventory.armor[piece.slot]
-		var words := BuildText.worn_armor(piece) if piece == worn else BuildText.armor(piece, worn, BuildText.wear_hint(piece))
-		_card.show_card(_clear_of(tile), piece.title, piece.color(), BuildText.orb_use(_held, piece) if _held != null else words, RuneArt.picture(Armor.PICTURES[piece.slot], piece.color()))
 	elif item is Bracer:
 		var bracer := item as Bracer
 		var text := ""

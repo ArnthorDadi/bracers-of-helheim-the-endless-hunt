@@ -27,9 +27,7 @@ var bracer := Bracer.new():
 		bless()
 ## Who he met on the way to each stage of this hunt: MapOffer.MET_SMITH and MET_SHRINE added up, by stage. Gone with the hunt.
 var road: Dictionary[int, int] = {}
-## Worn armor by Armor.Slot. Null when he wears none there.
-var armor: Array[Armor] = [null, null, null]
-## Runes, bracers, armor and orbs, in any order. Null is an empty slot.
+## Runes, bracers and orbs, in any order. Null is an empty slot.
 var slots: Array[RefCounted] = []
 ## The chest at home. Each tab is a list like `slots`.
 var stash: Array[Array] = []
@@ -124,9 +122,6 @@ func stow(loot: Loot) -> String:
 		Loot.Kind.BRACER:
 			if not _store(loot.bracer):
 				return ""
-		Loot.Kind.ARMOR:
-			if not _store(loot.armor):
-				return ""
 	for item: RefCounted in [loot.rune, loot.gear()]:
 		if item != null and slots.has(item):
 			fresh.append(item)
@@ -147,10 +142,6 @@ func why_left(loot: Loot) -> String:
 		Loot.Kind.ARTIFACT:
 			if artifacts.has(loot.artifact):
 				return "You hold %s already." % Artifacts.title(loot.artifact)
-		Loot.Kind.ARMOR:
-			var worn := armor[loot.armor.slot]
-			if worn != null and loot.armor.grade <= worn.grade:
-				return "Your %s is as good." % Armor.NAMES[loot.armor.slot].to_lower()
 	return ""
 
 
@@ -382,7 +373,6 @@ func after_run() -> Inventory:
 func new_run() -> void:
 	var next := after_run()
 	bracer = next.bracer
-	armor = next.armor
 	slots = next.slots
 	stash = next.stash
 	gold = next.gold
@@ -687,11 +677,6 @@ func equip(slot: int) -> bool:
 ## socket in a new bracer are destroyed with it, never the one he casts. Anything else is picked up.
 ## Returns words for it.
 func replace_with(loot: Loot) -> String:
-	if loot.kind == Loot.Kind.ARMOR:
-		var old := armor[loot.armor.slot]
-		armor[loot.armor.slot] = loot.armor
-		changed.emit()
-		return "Now wearing %s" % loot.armor.title if old == null else "%s replaces %s" % [loot.armor.title, old.title]
 	if loot.kind == Loot.Kind.BRACER:
 		var old_title := bracer.title
 		var fitted := _fit_runes(loot.bracer)
@@ -700,18 +685,6 @@ func replace_with(loot: Loot) -> String:
 		changed.emit()
 		return "%s replaces %s" % [bracer.title, old_title]
 	return pick_up(loot)
-
-
-## The slot of the lowest piece he wears, a bare slot before any piece. -1 when all three are the best there is.
-func worst_armor() -> int:
-	var worst := -1
-	var lowest := int(Armor.Grade.S)
-	for piece: int in armor.size():
-		var grade := -1 if armor[piece] == null else int(armor[piece].grade)
-		if grade < lowest:
-			lowest = grade
-			worst = piece
-	return worst
 
 
 ## The smith's work on the road: an orb of each kind, for the bracer is all he wears that can be worked on.
@@ -723,28 +696,6 @@ func smith_work() -> bool:
 	changed.emit()
 	return all
 
-
-## Puts on the armor in a slot of the bag. What he wore there takes its place.
-func wear_armor(slot: int) -> bool:
-	var next := slots[slot] as Armor
-	if next == null:
-		return false
-	slots[slot] = armor[next.slot]
-	armor[next.slot] = next
-	changed.emit()
-	return true
-
-
-## Takes armor off, into this slot of the bag or else the first empty one. False when there is no room.
-func take_off(piece: Armor.Slot, slot: int = -1) -> bool:
-	if slot < 0 or slots[slot] != null:
-		slot = slots.find(null)
-	if slot < 0 or armor[piece] == null:
-		return false
-	slots[slot] = armor[piece]
-	armor[piece] = null
-	changed.emit()
-	return true
 
 
 ## How many worn runes have no socket in another bracer.
@@ -877,8 +828,6 @@ func use_orb(kind: Orb.Kind, target: Gear, depth: int) -> bool:
 		var before := linked.links.duplicate()
 		while linked.links == before:
 			BracerForge.reroll_links(linked, rng)
-	elif target is Armor:
-		ArmorForge.reroll(target as Armor, rng)
 	else:
 		BracerForge.reroll_mods(target as Bracer, depth, rng)
 	changed.emit()
@@ -897,13 +846,9 @@ func _reroll_sockets(target: Bracer) -> bool:
 	return true
 
 
-## The bracer and every piece of armor he has on.
+## All he has on: the bracer.
 func worn() -> Array[Gear]:
-	var all: Array[Gear] = [bracer]
-	for piece: Armor in armor:
-		if piece != null:
-			all.append(piece)
-	return all
+	return [bracer]
 
 
 func stat(id: StringName, base: float) -> float:

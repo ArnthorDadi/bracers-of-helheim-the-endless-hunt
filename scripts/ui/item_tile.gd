@@ -5,7 +5,7 @@ extends Control
 signal clicked(tile: ItemTile, button: MouseButton, shift: bool)
 signal item_dropped(from: ItemTile, to: ItemTile)
 
-enum Place { SOCKET, WORN, ARMOR, BAG }
+enum Place { SOCKET, WORN, BAG }
 
 const BETTER := Color(0.55, 0.94, 0.55)
 const WORSE := Color(1.0, 0.54, 0.45)
@@ -14,7 +14,7 @@ const BAG_SIZE := Vector2(92, 104)
 const PICTURE := 72.0
 
 var place: Place
-## Number of the socket or bag slot, or the Armor.Slot.
+## Number of the socket or bag slot.
 var index := 0
 var item: RefCounted:
 	set(value):
@@ -90,10 +90,6 @@ func accepts(from: ItemTile) -> bool:
 			return not closed and from.item is Rune
 		Place.WORN:
 			return from.item is Bracer
-		Place.ARMOR:
-			return from.item is Armor and (from.item as Armor).slot == index
-	if from.place == Place.ARMOR:
-		return item == null or (item is Armor and (item as Armor).slot == from.index)
 	# The worn bracer only leaves its slot when another takes it.
 	return from.place != Place.WORN or item is Bracer
 
@@ -116,7 +112,7 @@ func _draw() -> void:
 	if closed:
 		_draw_cover(rect)
 		return
-	var boxed := place == Place.BAG or place == Place.ARMOR
+	var boxed := place == Place.BAG
 	if boxed:
 		draw_rect(rect, Color(0.09, 0.11, 0.15))
 		draw_rect(rect, (item as Gear).color().darkened(0.25) if item is Gear else Color(0.2, 0.25, 0.32), false, 2.0)
@@ -125,15 +121,9 @@ func _draw() -> void:
 		ItemArt.draw_rune(self, picture.grow(-6.0) if boxed else picture, item as Rune)
 	elif item is Bracer:
 		ItemArt.draw_bracer(self, picture, item as Bracer)
-	elif item is Armor:
-		ItemArt.draw_armor(self, picture.grow(-4.0), item as Armor)
-		if boxed:
-			TitleCard.draw_text(self, (item as Armor).letter(), Vector2(size.x - 17.0, 21.0), 16, (item as Armor).color(), 3)
-	elif place == Place.ARMOR:
-		ItemArt.draw_picture(self, picture.grow(-4.0), RuneArt.picture(Armor.PICTURES[index], Color(0.17, 0.21, 0.27)), 0.9)
 	elif item is Orb:
 		ItemArt.draw_orb(self, picture.grow(-6.0), item as Orb)
-	if boxed and (item != null or place == Place.ARMOR):
+	if boxed and item != null:
 		_draw_tag()
 	if idle:
 		draw_rect(rect, Color(0.03, 0.04, 0.07, 0.6))
@@ -170,12 +160,6 @@ func _draw_tag() -> void:
 	elif item is Orb:
 		text = Orb.SHORTS[(item as Orb).kind]
 		color = (item as Orb).color()
-	elif item is Armor:
-		var mods := (item as Armor).mods
-		text = mods[0].brief() if not mods.is_empty() else ""
-		color = (item as Armor).color()
-	elif item == null:
-		text = Armor.NAMES[index]
 	else:
 		text = "same" if change == 0 else "%+d%%" % change
 		color = QUIET if change == 0 else (BETTER if change > 0 else WORSE)
