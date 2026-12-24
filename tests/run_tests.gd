@@ -790,6 +790,9 @@ func _test_stash() -> void:
 	end_words.show_win(hunter, false, true)
 	_check("a first win says what stirs below, and what he keeps", [end_words._title, end_words._story, end_words._rows.map(func(row: Array) -> Array: return [row[0], row[1]]), end_words._closing],
 		["The hunt is won", FallView.STIRS, [["Hunts won", 1], ["Hunts begun", 2], ["Souls kept", 4], ["Renown kept", 9]], FallView.WIN_WORDS])
+	end_words.show_win(hunter, false, true, [] as Array[int], {} as Dictionary[int, int], 12)
+	_check("a win tells the level the hunt ended on, and says nothing of level 1", end_words._rows.map(func(row: Array) -> Array: return [row[0], row[1]]),
+		[["Hunts won", 1], ["Hunts begun", 2], ["Level reached", 12], ["Souls kept", 4], ["Renown kept", 9]])
 	_check("the bolt has thunder of its own, and a critical hit a sound", [Player.CAST_SOUNDS[Rune.Shape.BOLT], Sound.EFFECTS.has(&"thunder"), Sound.EFFECTS.has(&"crit"), ResourceLoader.exists("res://assets/audio/sfx/crit.ogg"), ResourceLoader.exists("res://assets/audio/sfx/thunder.ogg")], [&"thunder", true, true, true, true])
 	_check("the early stages are as they were, and the late ones harder each time", [Run.late_health(1), Run.late_health(3), Run.late_damage(3), snappedf(Run.late_health(4), 0.01), snappedf(Run.late_health(10), 0.01), snappedf(Run.late_damage(10), 0.01), Run.late_health(11) > Run.late_health(10)], [1.0, 1.0, 1.0, 1.18, 3.19, 1.23, true])
 	_check("late draugr run faster each stage", [Run.late_haste(3), snappedf(Run.late_haste(4), 0.001), snappedf(Run.late_haste(10), 0.01)], [1.0, 1.025, 1.19])

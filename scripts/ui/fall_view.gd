@@ -160,7 +160,8 @@ static func trophy_row(inventory: Inventory) -> Array:
 
 
 ## The hunt is won: at the last stage, or `below` it where Hel fell. `hint` says that there is a below.
-func show_win(inventory: Inventory, below: bool, hint: bool, gifts: Array[int] = [], road: Dictionary[int, int] = {}) -> void:
+## `reached` is the level the won hunt ended on: by now a new hunt has begun and his own is 1 again.
+func show_win(inventory: Inventory, below: bool, hint: bool, gifts: Array[int] = [], road: Dictionary[int, int] = {}, reached := 1) -> void:
 	_age = 0.0
 	_rows_heard = 0
 	_color = HEL if below else GOLD
@@ -170,6 +171,8 @@ func show_win(inventory: Inventory, below: bool, hint: bool, gifts: Array[int] =
 	_story = HEL_STORY if below else (STIRS if hint else no_story)
 	_closing = WIN_WORDS
 	_rows = [["Hunts won", inventory.records["wins"], "", GOLD], ["Hunts begun", inventory.records["runs"], "", Color.WHITE]]
+	if reached > 1:
+		_rows.append(["Level reached", reached, "", GOLD])
 	_add_kept(inventory)
 	if not below and inventory.last_trophy >= 0:
 		_rows.append(trophy_row(inventory))
