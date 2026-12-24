@@ -112,6 +112,7 @@ func _run() -> void:
 		await _check_cairn()
 		await _check_own_cairn()
 		await _check_thread()
+		await _check_rot_and_trail()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -232,6 +233,10 @@ func _climb(map_seed: int) -> void:
 	for asked_boon: String in OS.get_environment("CLIMB_WELL").split(",", false):
 		_main.player.inventory.boons.ranks[int(asked_boon.get_slice(":", 0))] = int(asked_boon.get_slice(":", 1))
 	print("well: %s" % [_main.player.inventory.boons.ranks])
+	# CLIMB_GIFTS=24,24 hands him those gifts before the first map, to weigh one gift against none.
+	for asked_gift: String in OS.get_environment("CLIMB_GIFTS").split(",", false):
+		_main.player.inventory.take_blessing(int(asked_gift))
+	print("given: %s" % [_main.player.inventory.blessings.taken])
 	# One of the hunts takes the cursed door every time, so every round weighs it against the quiet one.
 	var climb_door := 2 if map_seed == 22 and OS.get_environment("CLIMB_DOOR") == "" else clampi(int(OS.get_environment("CLIMB_DOOR")), 0, 2)
 	print("door: %d" % climb_door)
@@ -1060,6 +1065,46 @@ func _check_thread() -> void:
 			said = thread_message[0]
 	_expect("cleared after that, even healed, it pays one soul more and says so: %s" % said, thread_bag.souls - souls_then == plain_souls + 1 and said.contains("+ 1 soul"))
 	_expect("and the hunt remembers the stage for its end: %s" % FallView.met_text(thread_bag.road), FallView.met_text(thread_bag.road).contains("Won by a thread once"))
+
+
+## The two gifts that change how a fight goes: the slain burst, and the dodge leaves fire.
+func _check_rot_and_trail() -> void:
+	await _open()
+	_main.start_map(2, 7)
+	await process_frame
+	var rot_level := _main.level
+	var rot_player := _main.player
+	rot_player.inventory.take_blessing(24)
+	rot_player.inventory.take_blessing(25)
+	rot_level.raise_draugr(rot_player.ground + Vector2(60.0, 0.0))
+	var rot_slain: Draugr = rot_level.awake.back()
+	rot_level.raise_draugr(rot_player.ground + Vector2(110.0, 0.0))
+	var rot_near: Draugr = rot_level.awake.back()
+	rot_slain.set_process(false)
+	rot_near.set_process(false)
+	rot_near.max_health = 1000.0
+	rot_near.health = 1000.0
+	var rot_worth := rot_slain.max_health * 0.12
+	rot_slain.take_hit({&"physical": 1e6}, Vector2.ZERO)
+	for rot_frame: int in 20:
+		await process_frame
+	_expect("Nidhogg's Rot: one slain beside another bursts on him for 12%% of its health: %.1f of %.1f" % [1000.0 - rot_near.health, rot_worth], absf(1000.0 - rot_near.health - rot_worth) < 0.01)
+	_expect("Logi's Trail: his dodge would burn for half of his hardest hit: %.1f" % rot_player.fire_damage(), is_equal_approx(rot_player.fire_damage(), rot_player.skills[0].hit_damage() * 0.5) and rot_player.fire_damage() > 0.0)
+	rot_near.health = 1000.0
+	var rot_press := InputEventAction.new()
+	rot_press.action = &"dodge"
+	rot_press.pressed = true
+	Input.parse_input_event(rot_press)
+	await process_frame
+	await process_frame
+	_expect("and a dodge lights it", rot_level.actors.get_children().any(func(node: Node) -> bool: return node is FireTrail))
+	rot_press = InputEventAction.new()
+	rot_press.action = &"dodge"
+	rot_press.pressed = false
+	Input.parse_input_event(rot_press)
+	await process_frame
+	rot_player.inventory.blessings.taken.clear()
+	rot_player.inventory.bless()
 
 
 func _check_own_cairn() -> void:

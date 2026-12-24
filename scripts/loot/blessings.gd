@@ -31,6 +31,11 @@ const ALL: Array[Array] = [
 	["Jörd's Weight", "Jötunn Slam strikes 60% wider", &"radius", StatMod.Kind.INCREASED, 0.6, 1, Color("b48cff"), &"physical"],
 	["Hvergelmir's Flow", "Breath of Niflheim is ready twice as fast", &"speed", StatMod.Kind.INCREASED, 1.0, 1, Color("b48cff"), &"ice"],
 	["Thrud's Reach", "Wrath of Thor leaps to 3 more enemies", &"chains", StatMod.Kind.FLAT, 3.0, 1, Color("b48cff"), &"bolt"],
+	# Plain gifts again, from here on. A saved hunt keeps a gift by its row, so new ones go last.
+	# These two change how a fight is fought more than how hard he hits: one pays for killing in the thick of a pack,
+	# the other makes the dodge a weapon.
+	["Nidhogg's Rot", "The slain burst, for 12% of their health", &"explode", StatMod.Kind.FLAT, 0.12, 3, Color("8be07a")],
+	["Logi's Trail", "Your dodge leaves fire: 50% of your hardest hit", &"fire_trail", StatMod.Kind.FLAT, 0.5, 3, Color("ff9a3c")],
 ]
 ## Gifts two gods give together: offered only to one who holds a gift of each, and held once. They are what a hunt is steered towards.
 const JOINED := {14: [0, 8], 15: [6, 9], 16: [7, 0], 17: [1, 10], 18: [13, 5], 19: [2, 12]}
