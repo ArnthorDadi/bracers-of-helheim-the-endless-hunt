@@ -415,6 +415,8 @@ func _check_hit_stops() -> void:
 	level.hit_stop.cancel()
 	level.boss.take_hit({&"physical": 1e9}, Vector2.RIGHT)
 	_expect("the boss dies in slow motion", frozen.call() and level.hit_stop._slow_left > 0.5)
+	var tally := _main.hud._clear
+	_expect("and the map is counted up: %s" % [tally.rows()], tally.is_shown() and tally.rows()[0] == ["Kills", level.kills] and tally.rows()[-1][0] == "Gold found")
 	_main.start_map(10, 11)
 	_expect("a new map runs at full speed", not frozen.call())
 	player._grace_left = 0.0
@@ -1557,6 +1559,7 @@ func _check_home() -> void:
 			if child is BiomePicture and Rect2(Vector2.ZERO, card.size).encloses((child as BiomePicture).get_rect()):
 				pictured += 1
 	_expect("every card shows a picture of its place, inside the card", pictured == 3)
+	_expect("no map is counted up at home", not _main.hud._clear.is_shown())
 	var deeds := _main.player.inventory.deeds
 	var tagged := table._cards.filter(func(card: Button) -> bool: return card.has_node("DeedTag")).size()
 	_expect("three deeds wait at the table, and %d of the maps count for one" % tagged, deeds.active.size() == 3 and tagged >= 2)

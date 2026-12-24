@@ -5,6 +5,8 @@ extends Node2D
 ## A portal has taken the player. `finished` follows when he is through.
 signal leaving
 signal finished
+## The boss is down.
+signal cleared
 signal message(text: String, color: Color)
 ## Big words across the screen, about something at `at` on the screen plane.
 ## A few words about a kind of enemy the player meets for the first time.
@@ -338,6 +340,7 @@ func on_enemy_died(enemy: Draugr) -> void:
 		Sound.play(&"portal")
 		Sound.play_music(&"dungeon")
 		message.emit("The way home is open", Color(0.5, 0.9, 1.0))
+		cleared.emit()
 
 
 func _end_streak() -> void:

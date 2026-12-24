@@ -26,6 +26,10 @@ var _boss_filled := 0.0
 var _card := TitleCard.new()
 var _streak := StreakView.new()
 var _fall := FallView.new()
+var _clear := ClearView.new()
+## Seconds on this map so far, and the gold he came with.
+var _map_time := 0.0
+var _gold_before := 0
 var _skills := SkillBar.new()
 ## Share of the screen height.
 var _card_height := 0.0
@@ -53,7 +57,15 @@ func announce(title: String, line: String, color: Color, at: Vector2) -> void:
 	_card.show(title, line, color)
 
 
+## The boss is down: what the map came to.
+func show_clear() -> void:
+	_clear.show(level, _map_time, player.inventory.gold - _gold_before)
+
+
 func clear_for_new_map() -> void:
+	_clear.clear()
+	_map_time = 0.0
+	_gold_before = player.inventory.gold
 	_card.clear()
 	_streak.clear()
 	_skills.clear()
@@ -71,6 +83,10 @@ func _process(delta: float) -> void:
 	if not get_tree().paused:
 		# Real seconds, so the words land hard even in slow motion.
 		_card.update(level.hit_stop.real_delta)
+		_clear.found(player.inventory.gold - _gold_before)
+		_clear.update(level.hit_stop.real_delta)
+		if not _clear.is_shown() and not player.is_dead():
+			_map_time += level.hit_stop.real_delta
 		_boss_filled = minf(1.0, _boss_filled + delta / BOSS_BAR_TIME) if _boss_awake() else 0.0
 		_streak.update(level.streak, delta)
 		_skills.update(player.skills, player.cooldowns, delta)
@@ -106,6 +122,7 @@ func _draw() -> void:
 	if not player.is_dead():
 		# Under the minimap.
 		_streak.draw(self, Vector2(size.x - 24, 250))
+		_clear.draw(self, Vector2(size.x - 30, 330))
 		_card.draw(self, Vector2(size.x / 2.0, size.y * _card_height))
 	else:
 		_fall.draw(self, size)
