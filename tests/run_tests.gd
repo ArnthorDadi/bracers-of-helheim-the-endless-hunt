@@ -1368,6 +1368,18 @@ func _test_stash() -> void:
 		[Lore.FOLK.size(), Lore.LINES.size(), Biome.Kind.size(), Lore.a("Eldthrall"), Lore.a("Hrimthrall Archer"), Lore.a(Lore.WOLF),
 			Lore.LINES.values().all(func(line: Array) -> bool: return line.size() == 2 and not (line[1] as String).contains("Hrodvar"))],
 		[3, 3, 3, "an Eldthrall", "a Hrimthrall Archer", "a Fenris Whelp", true])
+	var arrow := Pointer.image(Pointer.Kind.ARROW)
+	var ring := Pointer.image(Pointer.Kind.AIM)
+	var arrow_gold := 0
+	var ring_gold := 0
+	for y: int in Pointer.SIZE:
+		for x: int in Pointer.SIZE:
+			arrow_gold += int(arrow.get_pixel(x, y).a > 0.9 and arrow.get_pixel(x, y).r > 0.9)
+			ring_gold += int(ring.get_pixel(x, y).a > 0.9 and ring.get_pixel(x, y).r > 0.9)
+	_check("the game's own pointer: an arrowhead whose tip is the hot spot, an aiming ring with a dot at its middle, both rimmed dark and clear at the far corner",
+		[arrow.get_size(), arrow.get_pixelv(Pointer.ARROW_SPOT + Vector2(1, 2)).a > 0.9, arrow.get_pixel(1, 1).r < 0.2 and arrow.get_pixel(1, 1).a > 0.5, arrow.get_pixel(38, 2).a, arrow_gold > 250,
+			ring.get_pixelv(Pointer.AIM_SPOT).a > 0.9, ring.get_pixelv(Pointer.AIM_SPOT + Vector2(6, 0)).a, ring.get_pixelv(Pointer.AIM_SPOT + Vector2(Pointer.AIM_RING, 0)).a > 0.9, ring_gold > 120],
+		[Vector2i(Pointer.SIZE, Pointer.SIZE), true, true, 0.0, true, true, 0.0, true, true])
 	var why_view := BlessingView.new()
 	why_view.inventory = Inventory.new()
 	var why_three: Array[int] = [0, 2, 5]
