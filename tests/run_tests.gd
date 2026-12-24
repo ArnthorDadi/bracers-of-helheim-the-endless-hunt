@@ -982,8 +982,8 @@ func _test_stash() -> void:
 	finder.take_blessing(15)
 	finder.take_blessing(14)
 	_check("a joined gift is found once, on the first hunt that holds it, and a new hunt keeps the tally",
-		[finds, finder.found, Blessings.found_words(15, 1), Blessings.found_words(19, 6)],
-		[[15, 14] as Array[int], [15, 14] as Array[int], "Never held before: Fimbulwinter. 1 of 6 joined gifts found.", "Never held before: Einherjar's Feast. Every joined gift found."])
+		[finds, finder.found, Blessings.found_words(15, 1), Blessings.found_words(19, 8)],
+		[[15, 14] as Array[int], [15, 14] as Array[int], "Never held before: Fimbulwinter. 1 of 8 joined gifts found.", "Never held before: Einherjar's Feast. Every joined gift found."])
 	var finder_gifts := Blessings.new()
 	_check("its card says so until then",
 		[BlessingView.describe(finder_gifts, 15, false, false, true).contains("Never held before."), BlessingView.describe(finder_gifts, 15).contains("Never held before.")], [true, false])
@@ -1234,11 +1234,18 @@ func _test_stash() -> void:
 	paired.taken.append(14)
 	_check("it is given once", [paired.is_open(14), paired.offer(gift_rng).has(14)], [false, false])
 	_check("its strength is in his stats", StatMod.total(0.0, &"chains", paired.mods(), [] as Array[StringName]), 2.0)
+	var rotten := Blessings.new()
+	rotten.taken = [24, 3, 25] as Array[int]
+	var rotten_first := rotten.offer(gift_rng)[0]
+	rotten.taken.append_array([26, 11])
+	_check("Rot with Idunn's Apple opens Corpse-Gnawer, Trail with Sleipnir's Stride opens Sleipnir's Embers, and each adds to what its gift does",
+		[rotten_first, rotten.offer(gift_rng)[0], rotten.leads_to(24), is_equal_approx(StatMod.total(0.0, &"explode", rotten.mods(), [] as Array[StringName]), 0.32), rotten.is_open(27)],
+		[26, 27, [] as Array[Array], true, true])
 	var joined_ok := true
 	for joined: int in Blessings.JOINED:
 		var both := Blessings.parents(joined)
 		joined_ok = joined_ok and both.size() == 2 and both[0] != both[1] and not Blessings.is_joined(both[0]) and not Blessings.is_joined(both[1]) and int(Blessings.ALL[joined][5]) == 1
-	_check("every joined gift is born of two plain ones, and every gift is plain, joined or for a rune", [joined_ok, Blessings.JOINED.size(), Blessings.RUNED.size(), Blessings.ALL.size()], [true, 6, 4, 26])
+	_check("every joined gift is born of two plain ones, and every gift is plain, joined or for a rune", [joined_ok, Blessings.JOINED.size(), Blessings.RUNED.size(), Blessings.ALL.size()], [true, 8, 4, 28])
 	var hoard_dice := RandomNumberGenerator.new()
 	hoard_dice.seed = 9
 	var hoard_tiers := [0, 0, 0]
@@ -1270,7 +1277,7 @@ func _test_stash() -> void:
 		[[0.0, 0.0], true, true, false, true, true, "The slain burst, for 24% of their health", "Your dodge leaves fire: 100% of your hardest hit", false, true])
 	var seeker := Blessings.new()
 	seeker.taken = [8] as Array[int]
-	_check("a card says what a gift leads to", [BlessingView.describe(seeker, 0).contains("Opens Mjolnir's Wrath"), BlessingView.describe(seeker, 0).contains("With Surtr's Brand: Ragnarok's Ember"), BlessingView.describe(seeker, 3).contains("pens") or BlessingView.describe(seeker, 3).contains("With "), BlessingView.describe(seeker, 14).contains("Joined gift of Thor's Fury and Thor's Spark")], [true, true, false, true])
+	_check("a card says what a gift leads to", [BlessingView.describe(seeker, 0).contains("Opens Mjolnir's Wrath"), BlessingView.describe(seeker, 0).contains("With Surtr's Brand: Ragnarok's Ember"), BlessingView.describe(seeker, 4).contains("pens") or BlessingView.describe(seeker, 4).contains("With "), BlessingView.describe(seeker, 14).contains("Joined gift of Thor's Fury and Thor's Spark")], [true, true, false, true])
 	seeker.taken = [8, 0, 0, 14] as Array[int]
 	_check("a gift he holds says what it gives and what it is on the way to", [StatsView.gift_card(seeker, 0).contains("+25% damage"), StatsView.gift_card(seeker, 0).contains("You carry 2"), StatsView.gift_card(seeker, 0).contains("With Surtr's Brand, opens Ragnarok's Ember"), StatsView.gift_card(seeker, 0).contains("Mjolnir"), StatsView.gift_card(seeker, 14).contains("Joined gift of Thor's Fury and Thor's Spark")], [true, true, true, false, true])
 	seeker.taken = [8, 0] as Array[int]
