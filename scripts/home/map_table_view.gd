@@ -44,7 +44,7 @@ func set_offers(offers: Array[MapOffer], depth: int, on_the_way := false) -> voi
 	for button: Button in _oaths:
 		button.queue_free()
 	_oaths.clear()
-	# Oaths are sworn before the first map, and stand until the hunt ends.
+	# Oaths are sworn or taken back before the first map, and stand from hunt to hunt until then.
 	if swears:
 		for oath: int in Oaths.ALL.size():
 			_oaths.append(_add_oath(oath, Vector2(80 + oath * (CARD.x + GAP), 131)))

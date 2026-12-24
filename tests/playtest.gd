@@ -93,6 +93,7 @@ func _run() -> void:
 		await _check_who_waits()
 		await _check_rune_gift()
 		await _check_trophy_won()
+		await _check_hunt_again()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -846,6 +847,32 @@ func _check_trophy_won() -> void:
 	await _close()
 
 
+## From a fall he can go straight into a new hunt, under the oaths he had sworn and with nothing else.
+func _check_hunt_again() -> void:
+	await _open()
+	var again_bag: Inventory = _main.player.inventory
+	again_bag.swear(1)
+	_main.start_map(3, 7)
+	await process_frame
+	again_bag.take_blessing(0)
+	_main.player.harm["a Draugr"] = 0.5
+	_kill(_main.player)
+	await process_frame
+	var again_words: String = _main.hud._fall._closing
+	var again_press := InputEventAction.new()
+	again_press.action = &"use"
+	again_press.pressed = true
+	Input.parse_input_event(again_press)
+	await process_frame
+	await process_frame
+	var again_now: Inventory = _main.player.inventory
+	_expect("a fall offers the hall or a new hunt at once: %s" % again_words, again_words.contains("back to the hall") and again_words.contains("hunt again at once") and not again_words.contains("?"))
+	_expect("hunt again starts stage 1 at once, with his oaths and nothing else", not _main.player.is_dead() and not _main.level.is_home and _main.level.depth == 1
+		and again_now.oaths == ([1] as Array[int]) and again_now.blessings.taken.is_empty() and _main.player.harm.is_empty()
+		and _main.level.offer.sworn == ([MapOffer.Danger.HASTE] as Array[MapOffer.Danger]) and _main.level.offer.dangers.is_empty())
+	await _close()
+
+
 ## Every third offering holds a gift for a skill rune on his bracer, and taking it changes that skill.
 func _check_rune_gift() -> void:
 	await _open()
@@ -1102,7 +1129,7 @@ func _check_endings() -> void:
 	_main.player.take_damage(1e9, true, "a test")
 	await process_frame
 	var kept_rows := _main.hud._fall._rows.map(func(row: Array) -> String: return "%s %d" % [row[0], row[1]])
-	_expect("a fall says what he keeps", _main.player.is_dead() and kept_rows.has("Souls kept 3") and _main.hud._fall._next.size() == 2 and kept_rows.has("Renown kept %d" % ended_bag.renown) and _main.hud._fall._closing == FallView.FALL_WORDS)
+	_expect("a fall says what he keeps", _main.player.is_dead() and kept_rows.has("Souls kept 3") and _main.hud._fall._next.size() == 2 and kept_rows.has("Renown kept %d" % ended_bag.renown) and _main.hud._fall._closing == FallView.fall_words())
 	await _close()
 
 
