@@ -3,7 +3,8 @@ extends RefCounted
 ## A map to choose at the table: what makes it harder, and what it pays for that.
 
 enum Danger { SWARM, GRAVES, TOUGH, HASTE, WRATH }
-enum Prize { FORTUNE, HOARD, RUNES, SMITH }
+## SOULS and RENOWN are kept through a fall: they are what the next hunt is built from.
+enum Prize { FORTUNE, SOULS, RUNES, RENOWN }
 ## What clearing the room gives for certain. It is why he picks one door over another.
 enum Reward { NONE, RUNES, FORGE, ARMOR, GOLD, ORBS, REST }
 
@@ -18,9 +19,9 @@ const DANGERS: Array[String] = [
 	"The boss has 60% more health"]
 const PRIZES: Array[String] = [
 	"Twice the odds of rare and mythic gear",
-	"3 more chests",
+	"The boss yields 2 more souls",
 	"The boss drops 3 more runes",
-	"The boss drops 5 embers and 5 threads"]
+	"2 renown for clearing it"]
 const REWARDS: Array[String] = [
 	"",
 	"2 new runes",
@@ -42,9 +43,9 @@ const LARGER := 1.4
 const TOUGHER := 1.4
 const FASTER := 1.2
 const WRATH := 1.6
-const EXTRA_CHESTS := 3
+const EXTRA_SOULS := 2
+const EXTRA_RENOWN := 2
 const EXTRA_RUNES := 3
-const EXTRA_ORBS := 5
 ## Gifts behind a door with two dangers.
 const CURSED_GIFTS := 2
 
@@ -52,6 +53,15 @@ var dangers: Array[Danger] = []
 var prizes: Array[Prize] = []
 var biome := Biome.Kind.BARROW
 var reward := Reward.NONE
+
+
+## Souls and renown this map pays on top, once its boss is down.
+func souls() -> int:
+	return EXTRA_SOULS if prizes.has(Prize.SOULS) else 0
+
+
+func renown() -> int:
+	return EXTRA_RENOWN if prizes.has(Prize.RENOWN) else 0
 
 
 ## How many gifts of the gods wait behind this door on the way. The worst road is watched most closely.
@@ -128,8 +138,4 @@ func boss_loot(rng: RandomNumberGenerator) -> Array[Loot]:
 		var runes := RuneLibrary.pool()
 		for i: int in EXTRA_RUNES:
 			drops.append(Loot.of_rune(runes[rng.randi() % runes.size()]))
-	if prizes.has(Prize.SMITH):
-		for i: int in EXTRA_ORBS:
-			drops.append(Loot.of(Loot.Kind.EMBER))
-			drops.append(Loot.of(Loot.Kind.THREAD))
 	return drops
