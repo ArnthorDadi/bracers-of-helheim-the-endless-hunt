@@ -66,7 +66,7 @@ func _draw() -> void:
 			var color := _biome.floor_low.lerp(_biome.floor_high, shade)
 			var damp := _noise.get_noise_2d(x * 0.6 + 200.0, y * 0.6) * 1.4
 			if _map.in_arena(cell):
-				color = color.lerp(Color(0.55, 0.22, 0.2), 0.45)
+				color = color.lerp(_biome.arena, _biome.arena_strength)
 				damp = 0.0
 			if _biome.ground == Biome.Ground.ICE:
 				_add_ice(shape, cell, color, damp)

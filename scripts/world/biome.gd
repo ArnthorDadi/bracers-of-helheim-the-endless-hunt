@@ -5,8 +5,8 @@ extends RefCounted
 enum Kind { BARROW, ICE }
 ## How the floor is laid.
 enum Ground { FLAGSTONES, ICE }
-## How a wall is built: even courses, or stones of all sizes as they were found.
-enum Masonry { COURSES, FIELDSTONE }
+## How a wall is built: even courses, stones of all sizes as they were found, or one sheer face.
+enum Masonry { COURSES, FIELDSTONE, SHEER }
 ## Small things that lie flat on the floor.
 enum Litter { BONES, RUBBLE, SNOW, SHARDS }
 
@@ -32,6 +32,9 @@ var wall_line: Color
 var litter: Array[Litter] = []
 var props: Array[Prop.Kind] = []
 var masonry := Masonry.COURSES
+## The floor where the boss waits is stained with this, this strongly.
+var arena := Color(0.55, 0.22, 0.2)
+var arena_strength := 0.45
 ## Hang from the upper edge of a wall. None when clear.
 var icicles := Color(0, 0, 0, 0)
 var roots := Color(0, 0, 0, 0)
@@ -115,6 +118,10 @@ static func _ice() -> Biome:
 	biome.wall_slab = Color(0.76, 0.84, 0.92)
 	biome.wall_line = Color(0.95, 0.98, 1.0)
 	biome.icicles = Color(0.78, 0.9, 0.98)
+	biome.masonry = Masonry.SHEER
+	# Blood frozen into the ice. Stone takes a dull red; ice needs a clear one or it goes grey.
+	biome.arena = Color(0.7, 0.1, 0.17)
+	biome.arena_strength = 0.54
 	biome.light = Color(0.92, 1.06, 1.16)
 	biome.mist = Color(0.8, 0.9, 1.0)
 	biome.mist_strength = 0.36
