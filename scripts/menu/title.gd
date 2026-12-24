@@ -8,9 +8,7 @@ const FADE := 0.6
 const DANGER := Color(1.0, 0.42, 0.36)
 ## Added to the name of a save that New game replaced. Only the last one is kept.
 const OLD := ".old"
-const KEYS := "↑ ↓   choose          Enter   select          Esc   back"
-## How far the picture comes closer when the game starts.
-const ZOOM := 1.18
+const KEYS := "← →   choose          Enter   select          Esc   back"
 
 ## Set before the scene enters the tree. Empty means no save, as scripted playtests need.
 var save_path := "user://save.json"
@@ -22,7 +20,7 @@ static var _sparred := false
 var _spar_chosen := ""
 var _page: MenuList
 var _leaving := false
-var _art := TitleArt.new()
+var _art := TitleGate.new()
 var _curtain := ColorRect.new()
 
 
@@ -31,11 +29,8 @@ func _ready() -> void:
 	Settings.apply_to_window(get_window())
 	Sound.apply_settings()
 	Sound.play_music(&"title")
-	_art.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_art)
-	var title := RuneTitle.new()
-	title.position = Vector2(84, 74)
-	add_child(title)
 	_curtain.color = Color.BLACK
 	_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -47,7 +42,9 @@ func _ready() -> void:
 	add_child(_foot(KEYS if version == "" else "%s          v%s" % [KEYS, version], Vector2(-28.0, -36.0)))
 	show_menu()
 	if _spar_request() != "":
-		play()
+		# Asked for on the command line: straight in, without the walk through the gate.
+		_leaving = true
+		_start()
 
 
 ## The kind asked for with `-- spar [kind]` on the command line. Empty when none was, or it is done.
@@ -83,11 +80,6 @@ func _foot(text: String, offset: Vector2) -> Label:
 	return label
 
 
-## The picture answers this row while it is the chosen one.
-func _answers(row: Button, mood: TitleArt.Mood) -> void:
-	row.focus_entered.connect(_art.set_mood.bind(mood))
-
-
 ## 1240 as "1,240".
 static func grouped(number: int) -> String:
 	var digits := str(number)
@@ -99,24 +91,28 @@ static func grouped(number: int) -> String:
 	return out
 
 
+## The first page is no list: its choices lie in a row under the gate, and the gate answers the chosen one.
 func show_menu() -> void:
-	var menu := MenuList.new()
-	menu.carved = true
+	if _page != null:
+		_page.queue_free()
+		_page = null
+	_art.clear_rows()
 	var saved := SaveFile.peek(save_path)
 	var depth: int = saved.get("depth", 0)
+	_art.depth = depth
 	if depth > 0:
-		_answers(menu.add_item("Continue", play), TitleArt.Mood.READY)
-		menu.add_note("Depth %d   ·   %s gold   ·   saved %s" % [depth, grouped(saved["gold"]), SaveFile.ago(saved["age"])])
+		var note := "Depth %d   ·   %s gold   ·   saved %s" % [depth, grouped(saved["gold"]), SaveFile.ago(saved["age"])]
+		var color := MenuList.NOTE
 		if saved["bracer"] != "":
 			var runes: int = saved["runes"]
-			menu.add_note("%s   ·   %d rune%s" % [saved["bracer"], runes, "" if runes == 1 else "s"], (saved["color"] as Color).lerp(MenuList.NOTE, 0.25))
-		# A little air before the next row.
-		menu.add_note("").custom_minimum_size.y = 6
-	_answers(menu.add_item("New game", play if depth == 0 else ask_new_game.bind(saved)), TitleArt.Mood.READY)
-	_answers(menu.add_item("Sparring", show_sparring), TitleArt.Mood.SPAR)
-	_answers(menu.add_item("Settings", show_settings), TitleArt.Mood.CALM)
-	_answers(menu.add_item("Quit", get_tree().quit), TitleArt.Mood.LEAVE)
-	_open(menu)
+			note += "   ·   %s   ·   %d rune%s" % [saved["bracer"], runes, "" if runes == 1 else "s"]
+			color = (saved["color"] as Color).lerp(MenuList.NOTE, 0.25)
+		_art.add_row("Continue", play, TitleGate.Mood.READY, note, color)
+	_art.add_row("New game", play if depth == 0 else ask_new_game.bind(saved), TitleGate.Mood.READY, "Start at depth 1" if depth == 0 else "Start again at depth 1")
+	_art.add_row("Sparring", show_sparring, TitleGate.Mood.SPAR, "Fight one kind of enemy")
+	_art.add_row("Settings", show_settings, TitleGate.Mood.MARKS, "Sound, screen and controls")
+	_art.add_row("Quit", get_tree().quit, TitleGate.Mood.LEAVE, "They will wait", MenuList.NOTE, true)
+	_art.show_rows(true)
 
 
 func show_settings() -> void:
@@ -166,29 +162,31 @@ func show_sparring() -> void:
 	_open(menu)
 
 
-## Loads the save if there is one, else starts at depth 1.
+## Loads the save if there is one, else starts at depth 1. First he walks through the gate.
 func play() -> void:
 	if _leaving:
 		return
 	_leaving = true
-	_art.strike()
-	# Inside the picture, or a tall window would show its edge.
-	_art.pivot_offset = _art.viking_at().clamp(Vector2.ZERO, _art.size)
-	var tween := create_tween()
-	tween.tween_property(_art, "scale", Vector2.ONE * ZOOM, FADE).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tween.parallel().tween_property(_curtain, "modulate:a", 1.0, FADE).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tween.tween_callback(func() -> void:
-		var main: Main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-		main.save_path = save_path
-		main.spar = _spar_chosen if _spar_chosen != "" else _spar_request()
-		_sparred = _sparred or main.spar != ""
-		get_tree().root.add_child(main)
-		get_tree().current_scene = main
-		queue_free())
+	if _page != null:
+		_page.queue_free()
+		_page = null
+	var depth: int = SaveFile.peek(save_path).get("depth", 0)
+	_art.entered.connect(_start, CONNECT_ONE_SHOT)
+	_art.enter("Sparring" if _spar_chosen != "" else "Depth %s" % TitleGate.roman(maxi(depth, 1)))
+
+
+func _start() -> void:
+	var main: Main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	main.save_path = save_path
+	main.spar = _spar_chosen if _spar_chosen != "" else _spar_request()
+	_sparred = _sparred or main.spar != ""
+	get_tree().root.add_child(main)
+	get_tree().current_scene = main
+	queue_free()
 
 
 func _open(page: MenuList) -> void:
-	_art.set_mood(TitleArt.Mood.CALM)
+	_art.show_rows(false)
 	if _page != null:
 		_page.queue_free()
 	_page = page
