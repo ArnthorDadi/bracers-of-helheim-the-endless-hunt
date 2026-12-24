@@ -87,6 +87,21 @@ func _card(card: int) -> Rect2:
 	return Rect2((size.x - wide) / 2.0 + card * (CARD.x + GAP), size.y * 0.36, CARD.x, CARD.y)
 
 
+## The foot of a card: what he has of this rise now and what choosing it makes it, in the rise's own number ("Now +6, with this +12.").
+static func held_text(rise: int, held: int) -> String:
+	if held == 0:
+		return "New to this hunt."
+	var words: String = Growth.RISES[rise][1]
+	var found := RegEx.create_from_string("(\\+?)(\\d+(?:\\.\\d+)?)(%?)").search(words)
+	if found == null:
+		return "Chosen %d time%s." % [held, "" if held == 1 else "s"]
+	var one := found.get_string(2).to_float()
+	var say := func(times: int) -> String:
+		var sum := one * times
+		return found.get_string(1) + (("%.2f" % sum).rstrip("0").rstrip(".") if found.get_string(2).contains(".") else str(roundi(sum))) + found.get_string(3)
+	return "Now %s, with this %s." % [say.call(held), say.call(held + 1)]
+
+
 func _draw() -> void:
 	var fade := minf(1.0, _age / 0.15)
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.01, 0.03, 0.78 * fade))
@@ -118,4 +133,4 @@ func _draw() -> void:
 		draw_string(font, rect.position + Vector2(22, 48), row[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(color, risen))
 		draw_multiline_string(font, rect.position + Vector2(22, 92), row[1], HORIZONTAL_ALIGNMENT_LEFT, CARD.x - 44.0, 20, 3, Color(1, 1, 1, risen))
 		var held := _growth.held(_offers[card])
-		draw_string(font, rect.position + Vector2(22, CARD.y - 20.0), "New to this hunt." if held == 0 else "Chosen %d time%s." % [held, "" if held == 1 else "s"], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(QUIET, risen))
+		draw_string(font, rect.position + Vector2(22, CARD.y - 20.0), held_text(_offers[card], held), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(QUIET, risen))

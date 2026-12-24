@@ -1290,6 +1290,9 @@ func _test_stash() -> void:
 	for joined: int in Blessings.JOINED:
 		var both := Blessings.parents(joined)
 		joined_ok = joined_ok and both.size() == 2 and both[0] != both[1] and not Blessings.is_joined(both[0]) and not Blessings.is_joined(both[1]) and int(Blessings.ALL[joined][5]) == 1
+	_check("a level card says what he has of a rise and what choosing it makes it",
+		[LevelView.held_text(1, 0), LevelView.held_text(1, 1), LevelView.held_text(3, 2), LevelView.held_text(5, 1), LevelView.held_text(5, 3), LevelView.held_text(0, 4)],
+		["New to this hunt.", "Now +6, with this +12.", "Now 6%, with this 9%.", "Now +0.25, with this +0.5.", "Now +0.75, with this +1.", "Now +16%, with this +20%."])
 	_check("every joined gift is born of two plain ones, and every gift is plain, joined or for a rune", [joined_ok, Blessings.JOINED.size(), Blessings.RUNED.size(), Blessings.ALL.size()], [true, 8, 8, 32])
 	var hoard_dice := RandomNumberGenerator.new()
 	hoard_dice.seed = 9
