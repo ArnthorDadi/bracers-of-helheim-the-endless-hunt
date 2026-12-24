@@ -38,6 +38,10 @@ var arena_strength := 0.45
 ## Hang from the upper edge of a wall. None when clear.
 var icicles := Color(0, 0, 0, 0)
 var roots := Color(0, 0, 0, 0)
+## Barred openings low in some walls with fire behind them, soot above. None when clear.
+var vents := Color(0, 0, 0, 0)
+## Chains that hang down some walls. None when clear.
+var chains := Color(0, 0, 0, 0)
 ## Round shields hung on some walls, each painted in two of these. None when empty.
 var shields: Array[Color] = []
 ## Fire that shows in the joints of the floor where it runs hot, and in coals. None when clear.
@@ -127,6 +131,8 @@ static func _forge() -> Biome:
 	biome.wall_top = Color(0.1, 0.08, 0.09)
 	biome.wall_slab = Color(0.16, 0.12, 0.12)
 	biome.wall_line = Color(0.8, 0.42, 0.2)
+	biome.vents = Color(1.0, 0.5, 0.14)
+	biome.chains = Color(0.5, 0.49, 0.55)
 	biome.arena = Color(0.75, 0.16, 0.1)
 	biome.arena_strength = 0.5
 	biome.light = Color(1.22, 0.98, 0.84)

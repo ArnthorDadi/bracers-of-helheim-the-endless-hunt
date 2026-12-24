@@ -10,12 +10,18 @@ const SLAB := 0.86
 ## Of tall timber faces that have a shield hung on them.
 const HUNG := 0.45
 const IRON := Color(0.36, 0.37, 0.42)
+## Of tall faces that have a vent in them, and that have a chain down them.
+const VENTED := 0.12
+const CHAINED := 0.3
 
 ## Nothing is hung on it: a torch has the place.
 var bare := false
 var _height: float
 var _tint: float
 var _biome: Biome
+## What shines at full strength in the dark, drawn over the wall.
+var _shine: Triangles
+var _shining: Node2D
 
 
 static func create(cell: Vector2i, height: float, biome: Biome) -> Wall:
@@ -24,6 +30,13 @@ static func create(cell: Vector2i, height: float, biome: Biome) -> Wall:
 	wall._height = height
 	wall._biome = biome
 	wall._tint = float(posmod(cell.x * 7 + cell.y * 13, 5)) * 0.012
+	if biome.vents.a > 0.0:
+		wall._shining = Node2D.new()
+		wall._shining.material = Iso.glow()
+		wall._shining.draw.connect(func() -> void:
+			if wall._shine != null:
+				wall._shine.draw_on(wall._shining))
+		wall.add_child(wall._shining)
 	return wall
 
 
@@ -51,7 +64,52 @@ func _draw() -> void:
 	if _biome.icicles.a > 0.0:
 		_add_icicles(shape, left + up, front + up, dice)
 		_add_icicles(shape, front + up, right + up, dice)
+	if _height > 50.0 and not bare:
+		_shine = Triangles.new()
+		for face: Array in [[left, front], [front, right]]:
+			if _biome.vents.a > 0.0 and dice.randf() < VENTED:
+				_add_vent(shape, face[0], face[1], dice)
+			elif _biome.chains.a > 0.0 and dice.randf() < CHAINED:
+				_add_chain(shape, (face[0] as Vector2).lerp(face[1], dice.randf_range(0.25, 0.75)) + up, dice)
+		if _shining != null:
+			_shining.queue_redraw()
 	shape.draw_on(self)
+
+
+## A barred opening low in the face between `from` and `to`, fire behind it, and the soot it has left up the wall.
+func _add_vent(shape: Triangles, from: Vector2, to: Vector2, dice: RandomNumberGenerator) -> void:
+	var a := from.lerp(to, 0.3)
+	var b := from.lerp(to, 0.7)
+	var low := Vector2(0, -_height * 0.14)
+	var high := Vector2(0, -_height * 0.42)
+	var top := Vector2(0, -_height)
+	# Soot, widest and blackest just above the opening.
+	shape.add_quad([a + high, b + high, from.lerp(to, 0.62) + top, from.lerp(to, 0.38) + top], Color(0, 0, 0, 0.32))
+	shape.add_quad([from.lerp(to, 0.24) + high, from.lerp(to, 0.76) + high, b + high * 1.5, a + high * 1.5], Color(0, 0, 0, 0.3))
+	# The frame, then the fire in the unlit layer, hotter low down, then the bars across it.
+	var rim := (b - a) * 0.12
+	shape.add_quad([a - rim + low * 0.8, b + rim + low * 0.8, b + rim + high * 1.08, a - rim + high * 1.08], _biome.wall_top)
+	var mid := low.lerp(high, 0.5)
+	var heat := dice.randf_range(0.7, 1.0)
+	_shine.add_quad([a + low, b + low, b + mid, a + mid], Color(_biome.vents.lerp(Color(1.0, 0.85, 0.45), 0.35), heat))
+	_shine.add_quad([a + mid, b + mid, b + high, a + high], Color(_biome.vents.darkened(0.25), heat))
+	for bar: int in 3:
+		var at := a.lerp(b, (bar + 1) / 4.0)
+		_shine.add_quad([at + Vector2(-1.2, 0) + low, at + Vector2(1.2, 0) + low, at + Vector2(1.2, 0) + high, at + Vector2(-1.2, 0) + high], Color(0.07, 0.05, 0.06))
+
+
+## A chain down the face from `at` on its upper edge, with a ring or a hook at its end.
+func _add_chain(shape: Triangles, at: Vector2, dice: RandomNumberGenerator) -> void:
+	var links := int(_height * dice.randf_range(0.35, 0.6) / 5.0)
+	for link: int in links:
+		var wide := 2.8 if link % 2 == 0 else 1.2
+		var top := at + Vector2(0, link * 5.0)
+		# Its shadow on the wall first.
+		shape.add_quad([top + Vector2(-wide + 2, 1), top + Vector2(wide + 2, 1), top + Vector2(wide + 2, 6), top + Vector2(-wide + 2, 6)], Color(0, 0, 0, 0.3))
+		shape.add_quad([top + Vector2(-wide, 0), top + Vector2(wide, 0), top + Vector2(wide, 5), top + Vector2(-wide, 5)], _biome.chains.lightened(0.15) if link % 2 == 0 else _biome.chains.darkened(0.2))
+	var end := at + Vector2(0, links * 5.0)
+	shape.add_quad([end + Vector2(-4, 0), end + Vector2(4, 0), end + Vector2(4, 8), end + Vector2(-4, 8)], _biome.chains)
+	shape.add_quad([end + Vector2(-2, 2), end + Vector2(2, 2), end + Vector2(2, 6), end + Vector2(-2, 6)], _biome.wall_left.darkened(0.3))
 
 
 ## Courses of stones from `from` to `to`, where every other course is moved half a stone.
