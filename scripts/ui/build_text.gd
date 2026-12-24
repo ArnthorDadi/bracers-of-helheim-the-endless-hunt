@@ -165,7 +165,7 @@ static func key(number: int) -> String:
 
 
 static func skill(p_rune: Rune, socket: int, p_bracer: Bracer) -> PackedStringArray:
-	var spec := p_bracer.spec_at(socket) if socket >= 0 else SkillSpec.build(p_rune, [], p_bracer.mods)
+	var spec := p_bracer.spec_at(socket) if socket >= 0 else SkillSpec.build(p_rune, [], p_bracer.skill_mods())
 	var lines: PackedStringArray = []
 	if socket >= 0:
 		lines.append("Key: %s" % key(p_bracer.skill_number(socket)))
@@ -202,9 +202,9 @@ static func _support(p_rune: Rune, socket: int, p_bracer: Bracer) -> PackedStrin
 			continue
 		var supports := spec.supports.duplicate()
 		supports.erase(p_rune)
-		var without := SkillSpec.build(spec.rune, supports, p_bracer.mods)
+		var without := SkillSpec.build(spec.rune, supports, p_bracer.skill_mods())
 		supports.append(p_rune)
-		var with := SkillSpec.build(spec.rune, supports, p_bracer.mods)
+		var with := SkillSpec.build(spec.rune, supports, p_bracer.skill_mods())
 		lines.append(("Helps %s:" if helps else "If linked to %s:") % _name(spec.rune))
 		lines.append_array(changes(without, with))
 	if not lines.is_empty():

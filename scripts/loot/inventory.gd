@@ -11,12 +11,16 @@ const SLOTS := 24
 ## Gold for the second tab of the stash and each after it.
 const TAB_COSTS: Array[int] = [300, 700, 1500, 3000, 6000]
 ## Gold for one orb at the forge, by Orb.Kind.
+const WIN_SOULS := 5
 const ORB_PRICES: Array[int] = [40, 60]
 ## Embers for a bracer's third, fourth and fifth socket.
 const SOCKET_COSTS := {3: 10, 4: 25, 5: 60}
 
 ## The worn one. There always is one, so it can only be swapped.
-var bracer := Bracer.new()
+var bracer := Bracer.new():
+	set(value):
+		bracer = value
+		bless()
 ## Worn armor by Armor.Slot. Null when he wears none there.
 var armor: Array[Armor] = [null, null, null]
 ## Runes, bracers, armor and orbs, in any order. Null is an empty slot.
@@ -31,6 +35,10 @@ var deeds := Deeds.new()
 ## The best he has done on one cleared map: most kills, longest streak, and fewest seconds. 0 for none yet.
 ## And over all hunts: how many ended, how many were won, and the deepest stage cleared.
 var records := {"kills": 0, "streak": 0, "time": 0, "runs": 0, "wins": 0, "deepest": 0}
+## Taken from the bosses he fells, and spent at the well. They outlast every hunt.
+var souls := 0
+## What the souls have bought. They outlast every hunt too.
+var boons := Boons.new()
 ## Items in the bag he has not looked at yet. Not saved.
 var fresh: Array[RefCounted] = []
 var rng := RandomNumberGenerator.new()
@@ -109,12 +117,42 @@ func end_run(stage: int, won: bool) -> void:
 	changed.emit()
 
 
+## Souls for the boss of a stage: more from the deeper ones, and a handful on top for the last.
+static func souls_for(stage: int) -> int:
+	return 1 + stage / 3 + (WIN_SOULS if Run.is_last(stage) else 0)
+
+
+func earn_souls(count: int) -> void:
+	souls += count
+	changed.emit()
+
+
+## One more rank of a boon, if he has the souls and there is a rank left.
+func buy_boon(boon: int) -> bool:
+	var price := boons.cost(boon)
+	if price == 0 or souls < price:
+		return false
+	souls -= price
+	boons.ranks[boon] += 1
+	bless()
+	changed.emit()
+	return true
+
+
+## Hands the worn bracer his boons, so his skills have them.
+func bless() -> void:
+	bracer.boons = boons.mods()
+
+
 ## What he owns as a new hunt begins: nothing he wore or carried, everything he has learned.
 func after_run() -> Inventory:
 	var next := Inventory.new()
 	next.met = met
 	next.deeds = deeds
 	next.records = records
+	next.souls = souls
+	next.boons = boons
+	next.bless()
 	return next
 
 
@@ -396,6 +434,7 @@ func preview(other: Bracer) -> Bracer:
 	next.socket_count = other.socket_count
 	next.links = other.links
 	next.mods = other.mods
+	next.boons = bracer.boons
 	next.sockets = _fit_runes(other)
 	return next
 
@@ -542,6 +581,7 @@ func stat(id: StringName, base: float) -> float:
 	var mods: Array[StatMod] = []
 	for gear: Gear in worn():
 		mods.append_array(gear.mods)
+	mods.append_array(boons.mods())
 	return StatMod.total(base, id, mods, [])
 
 

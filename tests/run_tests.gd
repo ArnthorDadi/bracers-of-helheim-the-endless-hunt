@@ -774,6 +774,45 @@ func _test_stash() -> void:
 	SaveFile.write(path, runner, 3)
 	var rerun := Inventory.new()
 	_check("records are saved", [SaveFile.read(path, rerun)["result"], rerun.records], [SaveFile.Result.LOADED, runner.records])
+	_check("deeper bosses leave more souls, the last one a handful more", [Inventory.souls_for(1), Inventory.souls_for(3), Inventory.souls_for(9), Inventory.souls_for(Run.LENGTH)], [1, 2, 4, 4 + Inventory.WIN_SOULS])
+	var blessed := Inventory.new()
+	var plain_hit: float = blessed.bracer.resolve()[0].parts.values().reduce(func(sum: float, part: float) -> float: return sum + part, 0.0)
+	_check("without souls the well gives nothing", [blessed.buy_boon(0), blessed.boons.ranks[0], blessed.boons.mods().size()], [false, 0, 0])
+	blessed.earn_souls(40)
+	_check("a rank is bought with souls, and the next costs as much again", [blessed.boons.cost(0), blessed.buy_boon(0), blessed.souls, blessed.boons.cost(0), blessed.stat(&"max_health", 100.0)], [2, true, 38, 4, 110.0])
+	_check("a boon with one rank is full after it", [blessed.buy_boon(7), blessed.boons.cost(7), blessed.buy_boon(7), blessed.souls, blessed.stat(&"dodges", 1.0)], [true, 0, false, 26, 2.0])
+	blessed.buy_boon(3)
+	var wrath_hit: float = blessed.bracer.resolve()[0].parts.values().reduce(func(sum: float, part: float) -> float: return sum + part, 0.0)
+	_check("wrath makes his skills hit harder", is_equal_approx(wrath_hit, plain_hit * 1.06), true)
+	blessed.buy_boon(5)
+	_check("storm adds lightning to them", blessed.bracer.resolve()[0].parts.get(&"lightning", 0.0) > 0.0, true)
+	var other_bracer := Bracer.new()
+	other_bracer.sockets[0] = RuneLibrary.find(&"jotunn")
+	blessed.bracer = other_bracer
+	_check("another bracer on his arm has his boons too", blessed.bracer.boons.size(), 4)
+	_check("and so has one he only looks at", blessed.preview(Bracer.new()).boons.size(), 4)
+	SaveFile.write(path, blessed, 2)
+	var reblessed := Inventory.new()
+	_check("souls and boons are saved", [SaveFile.read(path, reblessed)["result"], reblessed.souls, reblessed.boons.ranks, reblessed.bracer.boons.size()], [SaveFile.Result.LOADED, blessed.souls, blessed.boons.ranks, 4])
+	blessed.gold = 77
+	var after_fall := blessed.after_run()
+	_check("a fall takes his gold and leaves his souls and boons", [after_fall.gold, after_fall.souls, after_fall.boons.ranks, after_fall.bracer.boons.size()], [0, blessed.souls, blessed.boons.ranks, 4])
+	blessed.new_run()
+	_check("the bracer of a new hunt has them from the start", [blessed.bracer.boons.size(), blessed.stat(&"max_health", 100.0)], [4, 110.0])
+	var soulless := JSON.parse_string(FileAccess.get_file_as_string(path)) as Dictionary
+	soulless["version"] = 8
+	soulless.erase("souls")
+	soulless.erase("boons")
+	var soulless_file := FileAccess.open(path, FileAccess.WRITE)
+	soulless_file.store_string(JSON.stringify(soulless))
+	soulless_file.close()
+	var unblessed := Inventory.new()
+	_check("a version 8 save has no souls and no boons yet", [SaveFile.read(path, unblessed)["result"], unblessed.souls, unblessed.boons.mods().size()], [SaveFile.Result.LOADED, 0, 0])
+	var drowned := JSON.parse_string(FileAccess.get_file_as_string(path)) as Dictionary
+	drowned["version"] = SaveFile.VERSION
+	drowned["souls"] = -3
+	drowned["boons"] = [0, 0]
+	_check("damaged souls and boons are refused", SaveFile._is_valid(drowned), false)
 	var bent := JSON.parse_string(FileAccess.get_file_as_string(path)) as Dictionary
 	bent["records"].erase("time")
 	var bent_file := FileAccess.open(path, FileAccess.WRITE)
@@ -887,7 +926,7 @@ func _test_slices() -> void:
 	_check("a hollow stays open", picture.get_pixel(2, 2).a, 0.0)
 	_check("the side towards the light is brighter", picture.get_pixel(0, 2).v > picture.get_pixel(4, 2).v, true)
 	for kind: Station.Kind in Level.STATIONS:
-		_check("%s is built from slices, or is the rune stone" % Station.NAMES[kind], StationModels.of(kind) == null, kind == Station.Kind.RUNES)
+		_check("%s is built from slices, or is drawn by hand" % Station.NAMES[kind], StationModels.of(kind) == null, kind in [Station.Kind.RUNES, Station.Kind.WELL])
 
 
 func _test_draugr_poses() -> void:

@@ -37,7 +37,7 @@ static func build(p_rune: Rune, linked: Array[Rune], character_mods: Array[StatM
 	var tags := p_rune.tags
 	var main := StatMod.total(p_rune.damage, &"damage", mods, tags)
 	spec.parts[p_rune.element] = main
-	for element: StringName in [&"fire", &"ice"]:
+	for element: StringName in [&"fire", &"ice", &"lightning"]:
 		var added := StatMod.total(0.0, StringName("added_%s" % element), mods, tags)
 		if added > 0.0:
 			spec.parts[element] = float(spec.parts.get(element, 0.0)) + main * added

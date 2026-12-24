@@ -9,6 +9,8 @@ const MAX_SOCKETS := 5
 var socket_count := MAX_SOCKETS
 var links: Array[Vector2i] = [Vector2i(0, 1), Vector2i(2, 3)]
 var sockets: Array[Rune] = []
+## What the well has given its wearer. Not part of the bracer: it is set by whoever wears it, and never saved with it.
+var boons: Array[StatMod] = []
 
 
 func _init() -> void:
@@ -57,8 +59,13 @@ func resolve() -> Array[SkillSpec]:
 		for j: int in group_of(i):
 			if sockets[j] != null and not sockets[j].is_skill():
 				linked.append(sockets[j])
-		specs.append(SkillSpec.build(rune, linked, mods))
+		specs.append(SkillSpec.build(rune, linked, skill_mods()))
 	return specs
+
+
+## Everything that changes his skills besides the runes: the bracer's own bonuses and his boons.
+func skill_mods() -> Array[StatMod]:
+	return mods + boons
 
 
 ## The skill in this socket with its supports. Null when there is no skill.

@@ -2,15 +2,16 @@ class_name Station
 extends Node2D
 ## A place at home where the player can do something. Its name floats above it.
 
-enum Kind { MAPS, FORGE, RUNES, STASH }
+enum Kind { MAPS, FORGE, RUNES, STASH, WELL }
 
-const NAMES: Array[String] = ["Map table", "Forge", "Rune stone", "Stash"]
-const LABEL_HEIGHTS: Array[float] = [78.0, 104.0, 168.0, 92.0]
+const NAMES: Array[String] = ["Map table", "Forge", "Rune stone", "Stash", "Mimir's well"]
+const LABEL_HEIGHTS: Array[float] = [78.0, 104.0, 168.0, 92.0, 74.0]
 const REACH := 105.0
 const LIT := Color(1.0, 0.8, 0.45)
 const QUIET := Color(0.75, 0.8, 0.88, 0.75)
 const COAL := Color(1.0, 0.5, 0.15)
 const RUNE := Color(0.35, 0.85, 1.0)
+const SOUL := Color(0.55, 0.95, 0.85)
 
 var kind: Kind
 var ground: Vector2
@@ -52,6 +53,13 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Iso.SQUASH)
 	draw_circle(Vector2.ZERO, 58.0, Color(0, 0, 0, 0.3))
 	draw_set_transform(Vector2.ZERO)
+	if kind == Kind.WELL:
+		# A ring of stone, low enough to look into.
+		var ring := Triangles.new()
+		_add_box(ring, 44.0, 0.0, 26.0, Color(0.38, 0.42, 0.48))
+		_add_top(ring, 34.0, 26.0, Color(0.05, 0.09, 0.11))
+		ring.draw_on(self)
+		return
 	var model := StationModels.of(kind)
 	if model != null:
 		model.draw_on(self, Vector2.ZERO, StationModels.ANGLE)
@@ -81,6 +89,16 @@ func _draw_light() -> void:
 			_light.draw_circle(flame, 13.0 + sin(_age * 9.0), Color(COAL, 0.16))
 			_light.draw_circle(flame, 3.0, Color(COAL.lightened(0.2), 0.9))
 			_light.draw_circle(flame + Vector2(sin(_age * 7.0) * 0.6, -2.5), 2.0, LIT.lightened(0.4))
+		Kind.WELL:
+			# The water is lit from below, and now and then a soul rises out of it.
+			var deep := 0.6 + 0.4 * sin(_age * 1.3)
+			_light.draw_set_transform(Vector2(0, -24), 0.0, Iso.SQUASH)
+			_light.draw_circle(Vector2.ZERO, 30.0, Color(SOUL.darkened(0.5), 0.5 * deep))
+			_light.draw_circle(Vector2.ZERO, 18.0, Color(SOUL, 0.45 * deep))
+			_light.draw_set_transform(Vector2.ZERO)
+			for i: int in 3:
+				var rise := fposmod(_age * 0.35 + i / 3.0, 1.0)
+				_light.draw_circle(Vector2(sin(_age * 1.1 + i * 2.1) * 12.0, -26.0 - 70.0 * rise), 3.0 - 2.0 * rise, Color(SOUL, 1.0 - rise))
 		Kind.RUNES:
 			var glow := 0.65 + 0.35 * sin(_age * 1.8)
 			for line: Array in [[Vector2(-10, -104), Vector2(-9, -64)], [Vector2(-10, -104), Vector2(-1, -92)], [Vector2(-10, -90), Vector2(-1, -78)],
