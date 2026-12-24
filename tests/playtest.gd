@@ -1,7 +1,7 @@
 extends SceneTree
 ## Scripted checks. Parts are independent, so they can run at the same time.
 ## godot --headless --fixed-fps 60 --script tests/playtest.gd -- <part> [output folder]
-## <part> is a build name below, "climb" plus a seed (three maps in a row, wearing better loot as it drops), "screen", "home", "armor", "stats", "stash", "save", "title", or "quit". Without --headless it saves screenshots.
+## <part> is a build name below, "climb" plus a seed (three maps in a row, wearing better loot as it drops), "screen", "home", "armor", "stats", "gold", "save", "title", or "quit". Without --headless it saves screenshots.
 ## Trust pass or fail only with --headless: in a window, the real mouse interrupts scripted clicks.
 
 const BUILDS := {
@@ -84,8 +84,8 @@ func _run() -> void:
 		await _check_armor_effects()
 	if _part == "stats":
 		await _check_stats()
-	if _part == "stash":
-		await _check_stash()
+	if _part == "gold":
+		await _check_gold()
 		await _check_filter()
 	if _part == "save":
 		await _check_save()
@@ -1924,63 +1924,14 @@ func _check_stats() -> void:
 	await _close()
 
 
-func _check_stash() -> void:
+## The nearest station answers, and gold is saved soon after it is found.
+func _check_gold() -> void:
 	await _open()
 	var bag := _main.player.inventory
-	var view: StashView = _main._views[Station.Kind.STASH]
-	bag.pick_up(Loot.of_bracer(BracerForge.roll(Gear.Rarity.RARE, 1, RandomNumberGenerator.new())))
-	bag.pick_up(Loot.of_rune(RuneLibrary.find(&"splinter")))
-	var bracer := bag.slots[0]
-	await _go_to(Station.Kind.STASH)
-	await _press(&"use")
-	_expect("F opens the stash", view.visible and paused)
-	await _press(&"use")
-	_expect("a second F locks nothing", not (bracer as Gear).locked and view.visible and bag.fresh.size() == 2)
-	await _hover(view._bag_tiles[0])
-	_expect("pointing at a new item looks at it", view._card.visible and bag.fresh.size() == 1 and not view._bag_tiles[0].is_new and view._bag_tiles[1].is_new)
-	await _press(&"use")
-	_expect("F there locks it", (bracer as Gear).locked and view.visible)
-	await _click(view._bag_tiles[0])
-	_expect("a click puts it in the stash", bag.stash[0][0] == bracer and bag.slots[0] == null)
-	await _drag(view._stash_tiles[0], view._bag_tiles[7])
-	_expect("a drag takes it back", bag.slots[7] == bracer and bag.stash[0][0] == null)
-	_expect("no gold, no tab", view._buy.disabled)
-	bag.gold = Inventory.TAB_COSTS[0]
-	view._refresh()
-	await _click(view._buy)
-	_expect("gold buys a tab and opens it", bag.stash.size() == 2 and view._tab == 1 and bag.gold == 0 and view._tabs.size() == 2 and view._buy.disabled)
-	await _click(view._bag_tiles[7])
-	_expect("items go to the open tab", bag.stash[1][0] == bracer)
-	await _click(view._tabs[0])
-	_expect("tabs switch", view._tab == 0 and view._stash_tiles[0].item == null)
-	var from := view._bag_tiles[1].get_global_rect().get_center()
-	var tab := view._tabs[1].get_global_rect().get_center()
-	await _mouse(from, true)
-	await _move_mouse(from.lerp(tab, 0.5), (tab - from) * 0.5)
-	await _move_mouse(tab, (tab - from) * 0.5)
-	await _mouse(tab, false)
-	_expect("dropping on a tab puts it there", bag.stash[1][1] is Rune and bag.slots[1] == null)
-	view._bag_tiles[0].grab_focus()
-	await _press(&"ui_accept")
-	await _click(view._tabs[1])
-	view._stash_tiles[1].grab_focus()
-	await _press(&"ui_accept")
-	_expect("Enter moves items too", bag.slots[0] is Rune and bag.stash[1][1] == null)
-	bag.pick_up(Loot.of_bracer(BracerForge.roll(Gear.Rarity.RARE, 1, RandomNumberGenerator.new())))
-	var found := bag.slots.find(bag.fresh[-1])
-	_main.bracer_screen._refresh()
-	view._refresh()
-	await _hover(view._bag_tiles[found])
-	await _press(&"ui_cancel")
-	_expect("Esc closes the stash", not view.visible and not paused)
-	await _press(&"bracer")
-	_expect("what he looked at there is not new in the bag", not _main.bracer_screen._bag_tiles[found].is_new)
-	await _press(&"bracer")
-
 	var forge := DungeonMap.to_ground(Level.STATIONS[Station.Kind.FORGE])
-	var chest := DungeonMap.to_ground(Level.STATIONS[Station.Kind.STASH])
-	_main.player.ground = forge.lerp(chest, 0.53)
-	_expect("F opens the closest station", _main.level.station_near().kind == Station.Kind.STASH)
+	var well := DungeonMap.to_ground(Level.STATIONS[Station.Kind.WELL])
+	_main.player.ground = forge.lerp(well, 0.53)
+	_expect("F opens the closest station", _main.level.station_near() != null and _main.level.station_near().kind == Station.Kind.WELL)
 
 	var path := "user://playtest_gold_%d.json" % OS.get_process_id()
 	await _close()

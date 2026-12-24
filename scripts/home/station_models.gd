@@ -17,8 +17,6 @@ const INK := Color(0.45, 0.32, 0.2)
 const RED := Color(0.78, 0.16, 0.1)
 const WAX := Color(0.93, 0.9, 0.8)
 
-const STASH := Vector3i(26, 16, 17)
-const STASH_BODY := 11
 const FORGE := Vector3i(24, 22, 24)
 ## Slices up to the coals, and then the chimney at the back.
 const FORGE_TOP := 15
@@ -34,8 +32,6 @@ static var _built: Dictionary[Station.Kind, Slices] = {}
 static func of(kind: Station.Kind) -> Slices:
 	if not _built.has(kind):
 		match kind:
-			Station.Kind.STASH:
-				_built[kind] = Slices.build(STASH, BLOCK, ANGLE, _stash)
 			Station.Kind.FORGE:
 				_built[kind] = Slices.build(FORGE, BLOCK, ANGLE, _forge)
 			Station.Kind.MAPS:
@@ -47,28 +43,6 @@ static func of(kind: Station.Kind) -> Slices:
 static func screen_at(model: Slices, x: float, y: float, z: float) -> Vector2:
 	var from_middle := Vector2(x + 0.5, y + 0.5) - Vector2(model.size.x, model.size.y) / 2.0
 	return Iso.to_screen(from_middle.rotated(ANGLE) * model.block) - Vector2(0, z * model.lift)
-
-
-## A large chest of dark oak with steel bands.
-static func _stash(x: int, y: int, z: int) -> Color:
-	var inset: int = 0 if z < STASH_BODY else [0, 0, 1, 2, 4, 6][z - STASH_BODY]
-	if y < inset or y >= STASH.y - inset:
-		return NOTHING
-	var on_front := y == STASH.y - 1 - inset
-	if on_front and x >= 11 and x <= 14 and z >= STASH_BODY - 3 and z <= STASH_BODY + 1:
-		return Color(0.1, 0.07, 0.05) if (x == 12 or x == 13) and z == STASH_BODY - 2 else BRASS
-	if x in [4, 5, 20, 21]:
-		# Rivets along the bands.
-		return STEEL if (z if z < STASH_BODY else y) % 4 == 1 else DARK_STEEL
-	if x == 0 or x == STASH.x - 1:
-		if on_front or y == inset:
-			return DARK_STEEL
-		if y >= 5 and y <= 10 and (z == 7 or (z == 6 and (y == 5 or y == 10))):
-			# A handle.
-			return STEEL
-	if z == 0 or z == STASH_BODY - 1 or z == STASH_BODY:
-		return DARK_STEEL
-	return OAK.darkened(0.25) if (z if z < STASH_BODY else y) % 4 == 3 else OAK
 
 
 ## Bricks around a bed of coals, with a chimney at the back.
