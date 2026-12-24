@@ -23,6 +23,7 @@ var _blast: Blast
 func setup(p_level: Level, at: Vector2) -> void:
 	super(p_level, at)
 	tip_title = "Bloated draugr"
+	kind_name = "Bloated %s" % kind_name
 	tip = "They burst when they die. Stand back, or kill them chilled."
 	blast_damage = max_health * BLAST_SHARE
 	max_health *= TOUGHER
@@ -33,10 +34,6 @@ func setup(p_level: Level, at: Vector2) -> void:
 	bar_height = 90.0
 	knockback_taken = 0.35
 	shard_count = 14
-
-
-func spoken_name() -> String:
-	return "a Bloated Draugr"
 
 
 ## Called by his own blast. It is over, so his death must not start another.

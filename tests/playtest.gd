@@ -115,6 +115,7 @@ func _run() -> void:
 		await _check_rot_and_trail()
 		await _check_hoard()
 		await _check_levels()
+		await _check_realms()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -4218,7 +4219,7 @@ func _check_wolves() -> void:
 	var wolf_packs := packs.keys().filter(func(pack: Array) -> bool: return pack[0] is Wolf)
 	_expect("later some packs are wolves only: %d of %d" % [wolf_packs.size(), packs.size()], mixed.is_empty() and wolf_packs.size() >= 2 and wolf_packs.size() <= 4)
 	var elite := level.enemies.filter(func(enemy: Draugr) -> bool: return enemy is Wolf and enemy.elite_name != "")
-	_expect("their leader is a wolf too", elite.is_empty() or (elite[0] as Draugr).elite_name.ends_with("Wolf"))
+	_expect("their leader is a wolf too", elite.is_empty() or (elite[0] as Draugr).elite_name.ends_with(Lore.WOLF))
 	for enemy: Draugr in level.enemies.duplicate():
 		level.enemies.erase(enemy)
 		enemy.queue_free()
@@ -4544,4 +4545,35 @@ func _check_levels() -> void:
 	_main.hud._fall.show(level, "a draugr")
 	_expect("his fall tells the level he reached, and says nothing of level 1: %s" % [fall_levels],
 		fall_levels.size() == 1 and fall_levels[0][1] > 1 and not _main.hud._fall._rows.any(func(row: Array) -> bool: return row[0] == "Level reached"))
+	await _close()
+
+
+## Each place is a realm with dead of its own, and he is told so once a hunt.
+func _check_realms() -> void:
+	await _open()
+	var told := func(realm: Biome.Kind) -> int:
+		return _main.hud._messages.filter(func(message: Array) -> bool: return (message[0] as String).begins_with(Lore.LINES[realm][0])).size()
+	var names := {}
+	for realm: Biome.Kind in [Biome.Kind.FORGE, Biome.Kind.ICE, Biome.Kind.BARROW]:
+		var offer := MapOffer.new()
+		offer.biome = realm
+		_main.hud._messages.clear()
+		_main.start_map(7, 11, offer)
+		await process_frame
+		var here := {}
+		for enemy: Draugr in _main.level.enemies:
+			here[enemy.spoken_name()] = true
+		names[realm] = [here.has(Lore.a(Lore.FOLK[realm])), here.has(Lore.a("%s Archer" % Lore.FOLK[realm])), here.has(Lore.a("Bloated %s" % Lore.FOLK[realm])), here.has("a Fenris Whelp"), told.call(realm)]
+	_expect("the forge, the ice and the barrow each have dead of their own name, and say whose they are: %s" % [names.values()],
+		names.values().all(func(seen: Array) -> bool: return seen == [true, true, true, true, 1]))
+	var again := MapOffer.new()
+	again.biome = Biome.Kind.ICE
+	_main.hud._messages.clear()
+	_main.start_map(8, 12, again)
+	await process_frame
+	var told_twice: int = told.call(Biome.Kind.ICE)
+	_main.hud._messages.clear()
+	_main.start_map(1, 13, again)
+	await process_frame
+	_expect("a place is named once a hunt, and again on the next: %d then %d" % [told_twice, told.call(Biome.Kind.ICE)], told_twice == 0 and told.call(Biome.Kind.ICE) == 1)
 	await _close()

@@ -138,6 +138,7 @@ func setup(p_level: Level, at: Vector2) -> void:
 	level = p_level
 	ground = at
 	position = Iso.to_screen(at)
+	kind_name = Lore.folk(level.biome.kind)
 	max_health = FIRST_HEALTH * pow(1.27, level.depth - 1) * Run.late_health(level.depth) * level.offer.times(MapOffer.Danger.TOUGH, MapOffer.TOUGHER)
 	health = max_health
 	damage = 5.0 * pow(1.12, level.depth - 1) * Run.late_damage(level.depth)
@@ -186,9 +187,7 @@ func _ready() -> void:
 
 ## As in "slain by".
 func spoken_name() -> String:
-	if elite_name == "":
-		return "a " + kind_name
-	return ("an " if elite_name[0] in "AEIOU" else "a ") + elite_name
+	return Lore.a(kind_name if elite_name == "" else elite_name)
 
 
 func wake() -> void:

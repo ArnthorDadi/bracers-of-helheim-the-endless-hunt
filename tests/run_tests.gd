@@ -1364,6 +1364,10 @@ func _test_stash() -> void:
 			"Piercing  2 of 2:  Thrown things pass through 1 more, you have 2  -  full", "Second wind  1 of 1:  +1 dodge  -  full",
 			"Keen eye  0 of 5:  +3%% chance of a critical hit  -  %d souls" % well_bag.boons.cost(8)])
 	well_rows.free()
+	_check("every place has its dead and its line, and a name gets the right article",
+		[Lore.FOLK.size(), Lore.LINES.size(), Biome.Kind.size(), Lore.a("Eldthrall"), Lore.a("Hrimthrall Archer"), Lore.a(Lore.WOLF),
+			Lore.LINES.values().all(func(line: Array) -> bool: return line.size() == 2 and not (line[1] as String).contains("Hrodvar"))],
+		[3, 3, 3, "an Eldthrall", "a Hrimthrall Archer", "a Fenris Whelp", true])
 	var named := {}
 	var named_twice: Array[String] = []
 	var named_all: Array = Blessings.ALL.map(func(row: Array) -> String: return row[0]) + RuneLibrary.all().map(func(rune: Rune) -> String: return rune.title) \

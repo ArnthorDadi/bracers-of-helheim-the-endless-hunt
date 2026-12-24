@@ -28,6 +28,7 @@ var _aim_line := Node2D.new()
 func setup(p_level: Level, at: Vector2) -> void:
 	super(p_level, at)
 	tip_title = "Archers"
+	kind_name = "%s Archer" % kind_name
 	tip = "Step off the red line before they loose."
 	max_health *= FRAILER
 	health = max_health
@@ -37,10 +38,6 @@ func setup(p_level: Level, at: Vector2) -> void:
 	_aim_line.material = Iso.glow()
 	_aim_line.draw.connect(_draw_aim)
 	add_child(_aim_line)
-
-
-func spoken_name() -> String:
-	return "a Draugr Archer"
 
 
 func is_aiming() -> bool:
