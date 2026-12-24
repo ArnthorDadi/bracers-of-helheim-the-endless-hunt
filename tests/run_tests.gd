@@ -778,6 +778,9 @@ func _test_stash() -> void:
 	_check("a first win says what stirs below, and what he keeps", [end_words._title, end_words._story, end_words._rows.map(func(row: Array) -> Array: return [row[0], row[1]]), end_words._closing],
 		["The hunt is won", FallView.STIRS, [["Hunts won", 1], ["Hunts begun", 2], ["Souls kept", 4], ["Renown kept", 9]], FallView.WIN_WORDS])
 	_check("the bolt has thunder of its own, and a critical hit a sound", [Player.CAST_SOUNDS[Rune.Shape.BOLT], Sound.EFFECTS.has(&"thunder"), Sound.EFFECTS.has(&"crit"), ResourceLoader.exists("res://assets/audio/sfx/crit.ogg"), ResourceLoader.exists("res://assets/audio/sfx/thunder.ogg")], [&"thunder", true, true, true, true])
+	var roads := MapOffer.three(RandomNumberGenerator.new())
+	_check("only the road with two dangers is watched by the gods twice", roads.map(func(road: MapOffer) -> int: return road.gifts()), [1, 1, 2])
+	_check("and its card says so, on the way only", [MapTableView._describe(roads[2], true).contains("The gods give twice"), MapTableView._describe(roads[2]).contains("give twice"), MapTableView._describe(roads[1], true).contains("give twice")], [true, false, false])
 	var poor := Inventory.new()
 	_check("far from anything, the end says how far", FallView.next_steps(poor), ["6 more renown carves Leaping Bolt.", "2 more souls pay for Vigor at the well."] as Array[String])
 	poor.renown = 6

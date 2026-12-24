@@ -43,6 +43,8 @@ var _gold_age := -1.0
 var _run_over := false
 ## The door he picked on the way, and the stage behind it, while he chooses a blessing.
 var _door: MapOffer
+## Gifts still to be offered before the door he picked opens.
+var _gifts_left := 0
 var _door_stage := 0
 
 
@@ -312,17 +314,29 @@ func _choose(offer: MapOffer) -> void:
 		_door = offer
 		_door_stage = _next_stage
 		_next_stage = 0
-		var gifts := player.inventory.blessings.offer(player.inventory.rng)
-		if gifts.is_empty():
+		_gifts_left = offer.gifts()
+		if not _offer_gift():
 			_go_through()
-			return
-		blessing_view.set_offers(gifts)
-		get_tree().paused = true
-		blessing_view.open()
 		return
 	_chosen = offer
 	level.open_portal()
 	hud.show_message("The portal leads to a %s" % offer.title().to_lower(), offer.color())
+
+
+## Shows the next gift that waits behind the door. False when there is none left to give.
+func _offer_gift() -> bool:
+	if _gifts_left <= 0:
+		return false
+	var gifts := player.inventory.blessings.offer(player.inventory.rng)
+	if gifts.is_empty():
+		_gifts_left = 0
+		return false
+	var second := _gifts_left < _door.gifts()
+	_gifts_left -= 1
+	blessing_view.set_offers(gifts, second)
+	get_tree().paused = true
+	blessing_view.open()
+	return true
 
 
 func _bless(blessing: int) -> void:
@@ -330,6 +344,8 @@ func _bless(blessing: int) -> void:
 	player.inventory.take_blessing(blessing)
 	# More room for health comes filled.
 	player.health += maxf(0.0, player.max_health() - health_before)
+	if _offer_gift():
+		return
 	_go_through()
 	hud.show_message("%s: %s" % [Blessings.title(blessing), Blessings.text(blessing)], Blessings.color(blessing))
 
