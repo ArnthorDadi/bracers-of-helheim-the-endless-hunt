@@ -226,6 +226,8 @@ func _climb(map_seed: int) -> void:
 		var wins_before: int = _main.player.inventory.records["wins"]
 		# How the stage hurt him: [hits, shares of his health lost, the largest, his lowest health, who hit hardest].
 		var wounds: Array = [0, 0.0, 0.0, 1.0, ""]
+		# What the boss's own fight took, and how much of that came from others than the boss.
+		var boss_wounds: Array = [0.0, 0.0]
 		var hunted := _main.player
 		var count_wound := func(share: float) -> void:
 			wounds[0] += 1
@@ -234,6 +236,11 @@ func _climb(map_seed: int) -> void:
 				wounds[2] = share
 				wounds[4] = hunted.last_hit_by
 			wounds[3] = minf(wounds[3], hunted.health / hunted.max_health())
+			var boss_now := _main.level.boss
+			if boss_now != null and _main.level.awake.has(boss_now):
+				boss_wounds[0] += share
+				if hunted.last_hit_by != boss_now.spoken_name():
+					boss_wounds[1] += share
 		hunted.hurt.connect(count_wound)
 		var time := await _play_map(false)
 		hunted.hurt.disconnect(count_wound)
@@ -245,6 +252,13 @@ func _climb(map_seed: int) -> void:
 			MapOffer.REWARDS[_main.level.offer.reward], _power(), bag.owned_runes().size(), bag.bracer.socket_count, bag.gold])
 		print("wounds %d: %d hits took %.0f%% of his health, lowest %.0f%%, hardest %.0f%% from %s, last from %s, boss %s" % [stage, wounds[0], wounds[1] * 100.0,
 			wounds[3] * 100.0, wounds[2] * 100.0, wounds[4], hunted.last_hit_by, _main.level.boss.spoken_name() if _main.level.boss != null else "down"])
+		# Who took it from him, over the whole hunt so far: the wounds line only names the hardest blow.
+		var harm_names: Array = hunted.harm.keys()
+		harm_names.sort_custom(func(one: String, other: String) -> bool: return hunted.harm[one] > hunted.harm[other])
+		var harm_words: PackedStringArray = []
+		for harm_name: String in harm_names:
+			harm_words.append("%s %.0f%%" % [harm_name, float(hunted.harm[harm_name]) * 100.0])
+		print("harm %d: %s; the boss fight took %.0f%%, of it %.0f%% from his helpers" % [stage, ", ".join(harm_words), boss_wounds[0] * 100.0, boss_wounds[1] * 100.0])
 		if won or not cleared or stage >= maxi(1, int(OS.get_environment("CLIMB_STAGES")) if OS.get_environment("CLIMB_STAGES") != "" else Run.LENGTH):
 			# What the gods gave him, so a weak hunt can be told from a weak build.
 			print("gifts: %s" % ", ".join(gift_names))
