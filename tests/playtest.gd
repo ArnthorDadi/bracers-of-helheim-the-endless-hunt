@@ -1157,6 +1157,21 @@ func _check_hoard() -> void:
 	_expect("no key but his choice closes it", hoard_view.visible and paused)
 	await hoard_press.call(&"ui_right")
 	_expect("right of the last reel is the first", hoard_view._cursor == 0)
+	# The prizes stand as a column of cards, each saying what it is and does, with the way out below them.
+	var cards: Array = [hoard_view._card(0), hoard_view._card(1), hoard_view._card(2)]
+	await hoard_press.call(&"ui_up")
+	var top := hoard_view._cursor
+	await hoard_press.call(&"ui_down")
+	var second_card := hoard_view._cursor
+	for i: int in 4:
+		await hoard_press.call(&"ui_down")
+	var bottom := hoard_view._cursor
+	for i: int in 3:
+		await hoard_press.call(&"ui_up")
+	_expect("the prizes are a column of cards that up and down walk, ending at Leave them all, and every card names its kind and says what it does",
+		cards[0].position.x == cards[1].position.x and cards[1].position.y > cards[0].end.y and cards[2].position.y > cards[1].end.y and cards[2].end.y < hoard_view.leave_rect().position.y
+		and cards[0].size.x > 3.0 * cards[0].size.y and top == 0 and second_card == 1 and bottom == 3 and hoard_view._cursor == 0
+		and hoard_view._prizes.all(func(prize: Loot) -> bool: return HoardView.tag(prize) != "" and HoardView.card_words(prize) != ""))
 	var hoard_taken: Loot = hoard_view._prizes[0]
 	# The ring of the chest's opening stands still while the choice holds the fight, so count from there.
 	var hoard_rings := func() -> int: return _main.level.actors.get_children().filter(func(node: Node) -> bool: return node is Burst and (node as Burst).position.distance_to(Iso.to_screen(_main._hoard_at)) < 2.0).size()
