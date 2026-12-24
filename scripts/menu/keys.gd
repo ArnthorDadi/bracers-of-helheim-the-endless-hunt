@@ -145,6 +145,7 @@ static func name_of_code(coded: String, short := false) -> String:
 		return names.get(number, ("M%d" if short else "Mouse button %d") % number)
 	if coded.begins_with("k:"):
 		# The letter on his own keyboard for that place, where the system can tell.
-		var label := DisplayServer.keyboard_get_label_from_physical(number as Key)
+		# A run without a screen has no keyboard to ask, and says so loudly.
+		var label := KEY_NONE if DisplayServer.get_name() == "headless" else DisplayServer.keyboard_get_label_from_physical(number as Key)
 		return OS.get_keycode_string(label if label != KEY_NONE else number as Key)
 	return "No key"

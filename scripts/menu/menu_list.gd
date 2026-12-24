@@ -166,7 +166,7 @@ func add_switch(text: String, on: bool, action: Callable) -> Button:
 func add_slider(text: String, value: float, action: Callable) -> HSlider:
 	var row := HBoxContainer.new()
 	# Cut letters are wider, and every slider must start at the same place.
-	row.custom_minimum_size = Vector2(500 if carved else 430, row_height)
+	row.custom_minimum_size = Vector2(560 if carved else 490, row_height)
 	var label := Label.new()
 	label.text = text
 	label.custom_minimum_size = Vector2(260 if carved else 190, 0)
@@ -182,6 +182,25 @@ func add_slider(text: String, value: float, action: Callable) -> HSlider:
 	slider.value = value
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	# The number beside it, so a setting can be read and told to someone, not only seen.
+	var amount := Label.new()
+	amount.custom_minimum_size = Vector2(58, 0)
+	amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	amount.add_theme_font_size_override("font_size", 20)
+	amount.add_theme_constant_override("outline_size", 5)
+	amount.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.05, 0.9))
+	amount.add_theme_color_override("font_color", IDLE)
+	var tell := func(now: float) -> void: amount.text = "%d%%" % roundi(now * 100.0)
+	tell.call(value)
+	slider.value_changed.connect(tell)
+	# The chosen row is marked like a chosen button: a lit bar at its left and a faint glow, not only lit words.
+	row.draw.connect(func() -> void:
+		if slider.has_focus():
+			row.draw_rect(Rect2(Vector2.ZERO, row.size), Color(0.9, 0.55, 0.2, GLOW))
+			row.draw_rect(Rect2(Vector2.ZERO, Vector2(4, row.size.y)), LIT))
+	for change: Signal in [slider.focus_entered, slider.focus_exited]:
+		change.connect(row.queue_redraw)
+		change.connect(func() -> void: amount.add_theme_color_override("font_color", LIT if slider.has_focus() else IDLE))
 	if carved:
 		_carve_label(label, row_height * 0.5, func() -> Color: return LIT if slider.has_focus() else IDLE)
 		slider.focus_entered.connect(label.queue_redraw)
@@ -195,15 +214,33 @@ func add_slider(text: String, value: float, action: Callable) -> HSlider:
 	row.mouse_entered.connect(slider.grab_focus)
 	slider.focus_entered.connect(_tick)
 	slider.value_changed.connect(action)
-	for part: Control in [inset, label, slider]:
+	for part: Control in [inset, label, slider, amount]:
 		row.add_child(part)
 	add_child(row)
 	row.modulate.a = 0.0
 	return slider
 
 
+## Everything the keys can stop at, top to bottom.
+func stops() -> Array[Control]:
+	var found: Array[Control] = []
+	for control: Node in find_children("*", "Control", true, false):
+		if (control is Button and not (control as Button).disabled) or control is HSlider:
+			found.append(control as Control)
+	return found
+
+
+## Down from the last row is the first, and up from the first the last, as lists in games do.
+func wrap_ends() -> void:
+	var all := stops()
+	if all.size() > 1:
+		all[0].focus_neighbor_top = all[0].get_path_to(all[-1])
+		all[-1].focus_neighbor_bottom = all[-1].get_path_to(all[0])
+
+
 ## The item keys act on first.
 func focus_first() -> void:
+	wrap_ends()
 	for control: Node in find_children("*", "Control", true, false):
 		if (control is Button and not (control as Button).disabled) or control is HSlider:
 			_quiet = true
