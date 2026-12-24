@@ -3035,13 +3035,16 @@ func _check_armor_screen() -> void:
 	before = before.duplicate()
 	await _click(tiles[bag.slots.find(bag.find_orb(Orb.Kind.EMBER))], MOUSE_BUTTON_RIGHT)
 	await _click(worn[Armor.Slot.HELMET])
-	_expect("an ember does nothing to armor", helmet.mods == before and _orbs(Orb.Kind.EMBER) == 2 and screen._note.text.begins_with("Its grade decides"))
+	var helm_band := ArmorForge.band(helmet.slot, helmet.grade)
+	_expect("an ember rolls what armor gives again, inside its grade: %s to %s" % [before[0].value, helmet.mods[0].value],
+		not is_equal_approx(helmet.mods[0].value, before[0].value) and helmet.mods[0].value >= helm_band[0] - 0.0001 and helmet.mods[0].value <= helm_band[1] + 0.0001 and _orbs(Orb.Kind.EMBER) == 1)
 	await _click(tiles[bag.slots.find(bag.find_orb(Orb.Kind.THREAD))], MOUSE_BUTTON_RIGHT)
 	await _click(worn[Armor.Slot.HELMET])
-	_expect("a thread does not work on armor", _orbs(Orb.Kind.THREAD) == 1 and screen._note.text.begins_with("Its grade decides"))
+	_expect("a thread does not work on armor", _orbs(Orb.Kind.THREAD) == 1 and screen._note.text.begins_with("Armor has no sockets"))
 	screen.put_back()
 	await _click(tiles[9], MOUSE_BUTTON_RIGHT, true)
-	_expect("armor breaks down too", bag.slots[9] == null and _orbs(Orb.Kind.EMBER) == 3)
+	# One ember was spent on the helmet above.
+	_expect("armor breaks down too", bag.slots[9] == null and _orbs(Orb.Kind.EMBER) == 2)
 	await _close()
 
 

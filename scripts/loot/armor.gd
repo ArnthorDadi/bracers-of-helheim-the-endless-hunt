@@ -1,6 +1,7 @@
 class_name Armor
 extends Gear
-## A helmet, a chest piece or boots. Each gives one bonus that fits where it is worn, and its grade says how much.
+## A helmet, a chest piece or boots. Each gives one bonus that fits where it is worn. Its grade says in
+## what range that bonus lies, and the piece's own roll says where in it.
 
 enum Slot { HELMET, CHEST, BOOTS }
 enum Grade { F, D, C, B, A, S }
@@ -15,6 +16,8 @@ const RARITIES: Array[Gear.Rarity] = [Gear.Rarity.NORMAL, Gear.Rarity.NORMAL, Ge
 
 var slot := Slot.HELMET
 var grade := Grade.F
+## Where in its grade's range this piece lies: 0 the lowest, 1 the highest. An ember rolls it again.
+var quality := 0.0
 
 
 func color() -> Color:
