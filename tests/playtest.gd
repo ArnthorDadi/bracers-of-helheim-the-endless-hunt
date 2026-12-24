@@ -99,6 +99,7 @@ func _run() -> void:
 		await _check_oath_teeth()
 		await _check_bargain()
 		await _check_norns()
+		await _check_quiet_road()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -857,6 +858,31 @@ func _check_trophy_won() -> void:
 		_main.player.inventory.trophies == ([0, 0, 1] as Array[int]) and _main.player.inventory.renown >= Inventory.TROPHY_RENOWN and trophy_last[0] == "End bosses slain" and trophy_last[1] == 1
 		and String(trophy_last[2]).contains("Garm's first fall"))
 	_main.hud.close_ending()
+	await _close()
+
+
+## The quiet door gives back 15% of his health on the way; a door with a danger gives none.
+func _check_quiet_road() -> void:
+	await _open()
+	_main.luck_odds = 0.0
+	_main.start_map(2, 7)
+	await process_frame
+	var road_full: float = _main.player.max_health()
+	var road_got: Array[float] = []
+	for road_door: int in [0, 1]:
+		_main.player.health = road_full * 0.5
+		_main._choose_next(3 + road_door)
+		_main._views[Station.Kind.MAPS]._cards[road_door].pressed.emit()
+		await process_frame
+		while _main.blessing_view.visible:
+			_main.blessing_view._cards[0].pressed.emit()
+			await process_frame
+			await process_frame
+		# A gift may raise his health, so measure against what he can hold now.
+		road_got.append(_main.player.health / _main.player.max_health() - 0.5 * road_full / _main.player.max_health())
+	_main.luck_odds = Blessings.LUCK_ODDS
+	_expect("a quiet road closes his wounds by 15%% and a road with a danger by nothing: %.2f and %.2f" % [road_got[0], road_got[1]],
+		absf(road_got[0] - 0.15) < 0.03 and absf(road_got[1]) < 0.03)
 	await _close()
 
 
@@ -2239,7 +2265,9 @@ func _check_home() -> void:
 	_main.blessing_view._cards[0].pressed.emit()
 	await process_frame
 	_expect("the gift is his, and his skills hit harder for it", player.inventory.blessings.taken == ([0] as Array[int]) and not _main.blessing_view.visible and is_equal_approx(player.skills[0].hit_damage(), 22.0 * 1.25))
-	_expect("his wounds go through the door with him: %d" % roundi(player.health), is_equal_approx(player.health, player.max_health() - 60.0) or absf(player.health - 40.0) < 2.0)
+	# The quiet road closed them by 15% of his health on the way.
+	var door_rest := player.max_health() * MapOffer.QUIET_REST
+	_expect("his wounds go through the door with him, less what the quiet road closed: %d" % roundi(player.health), absf(player.health - (40.0 + door_rest)) < 2.0)
 	level.offer.reward = MapOffer.Reward.REST
 	player.health = 20.0
 	var souls_had := player.inventory.souls

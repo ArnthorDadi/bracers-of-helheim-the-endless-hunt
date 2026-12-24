@@ -329,6 +329,9 @@ func _choose(offer: MapOffer) -> void:
 		_door_stage = _next_stage
 		_next_stage = 0
 		_gifts_left = offer.gifts()
+		# A quiet road lets wounds close a little, before any bargain is struck on it.
+		# Through heal, so the Oath of Blood halves it.
+		player.heal(player.max_health() * offer.rest())
 		if not _offer_gift():
 			_go_through()
 		return
