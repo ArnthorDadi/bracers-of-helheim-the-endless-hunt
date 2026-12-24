@@ -18,8 +18,10 @@ func _init() -> void:
 	_footer = ""
 
 
-func set_offers(blessings: Array[int]) -> void:
+## `second` for the gift a cursed road adds.
+func set_offers(blessings: Array[int], second := false) -> void:
 	_picked = false
+	_title = "A second gift, for the cursed road" if second else "A gift of the gods"
 	for card: Button in _cards:
 		card.queue_free()
 	_cards.clear()

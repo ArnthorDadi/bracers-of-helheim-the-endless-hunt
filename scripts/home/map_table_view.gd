@@ -21,7 +21,7 @@ func set_offers(offers: Array[MapOffer], depth: int, on_the_way := false) -> voi
 		card.queue_free()
 	_cards.clear()
 	for i: int in offers.size():
-		_cards.append(_add_card(offers[i], Vector2(80 + i * (CARD.x + GAP), 156)))
+		_cards.append(_add_card(offers[i], Vector2(80 + i * (CARD.x + GAP), 156), on_the_way))
 
 
 func _draw() -> void:
@@ -42,7 +42,7 @@ func open() -> void:
 	_cards[0].grab_focus()
 
 
-func _add_card(offer: MapOffer, at: Vector2) -> Button:
+func _add_card(offer: MapOffer, at: Vector2, on_the_way := false) -> Button:
 	var card := Button.new()
 	card.position = at
 	card.size = CARD
@@ -59,7 +59,7 @@ func _add_card(offer: MapOffer, at: Vector2) -> Button:
 	text.position = Vector2(24, 22)
 	text.size = CARD - Vector2(48, 44)
 	text.add_theme_font_size_override("normal_font_size", 19)
-	text.text = _describe(offer)
+	text.text = _describe(offer, on_the_way)
 	card.add_child(text)
 	var picture := BiomePicture.create(Biome.of(offer.biome), offer.color())
 	picture.position = Vector2(24, CARD.y - PICTURE - 20)
@@ -81,11 +81,14 @@ func _add_card(offer: MapOffer, at: Vector2) -> Button:
 	return card
 
 
-static func _describe(offer: MapOffer) -> String:
+static func _describe(offer: MapOffer, on_the_way := false) -> String:
 	var lines: PackedStringArray = ["[font_size=28][color=#%s]%s[/color][/font_size]" % [offer.color().to_html(false), offer.title()]]
 	# Right under the name: it is what the door is picked for.
 	lines.append("" if offer.reward == MapOffer.Reward.NONE else "[font_size=20][color=#%s]Prize: %s[/color][/font_size]" % [MapOffer.REWARD_COLORS[offer.reward].to_html(false), MapOffer.REWARDS[offer.reward]])
-	lines.append("")
+	if on_the_way and offer.gifts() > 1:
+		lines.append("[font_size=20][color=#%s]The gods give twice[/color][/font_size]" % GOLD.to_html(false))
+	else:
+		lines.append("")
 	if offer.dangers.is_empty():
 		lines.append("Nothing out of the ordinary.")
 		lines.append("")

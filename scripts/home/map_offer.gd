@@ -45,11 +45,18 @@ const WRATH := 1.6
 const EXTRA_CHESTS := 3
 const EXTRA_RUNES := 3
 const EXTRA_ORBS := 5
+## Gifts behind a door with two dangers.
+const CURSED_GIFTS := 2
 
 var dangers: Array[Danger] = []
 var prizes: Array[Prize] = []
 var biome := Biome.Kind.BARROW
 var reward := Reward.NONE
+
+
+## How many gifts of the gods wait behind this door on the way. The worst road is watched most closely.
+func gifts() -> int:
+	return CURSED_GIFTS if dangers.size() >= 2 else 1
 
 
 ## One plain map, one with a danger, and one with two. Each danger brings a prize.

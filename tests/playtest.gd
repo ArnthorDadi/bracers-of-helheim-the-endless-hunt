@@ -82,6 +82,7 @@ func _run() -> void:
 		await _check_new_supports()
 		await _check_bolt()
 		await _check_crit_feel()
+		await _check_cursed_door()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -770,6 +771,36 @@ func _check_bolt() -> void:
 	var unhurt: Array = wounds.call()
 	thunderer._strike_bolt(SkillUse.of(thunderer.skills[0]))
 	_expect("aimed at nothing, it strikes nobody", wounds.call() == unhurt)
+	await _close()
+
+
+## Behind a door with two dangers the gods give twice, and only then does it open.
+func _check_cursed_door() -> void:
+	await _open()
+	_main.start_map(3, 11)
+	var pilgrim := _main.player
+	pilgrim.inventory.blessings.taken.clear()
+	var dire := MapOffer.new()
+	dire.dangers = [MapOffer.Danger.SWARM, MapOffer.Danger.TOUGH] as Array[MapOffer.Danger]
+	_main._next_stage = 4
+	_main._choose(dire)
+	await process_frame
+	var godsend := _main.blessing_view
+	_expect("a cursed door shows a first gift", godsend.visible and paused and godsend._title == "A gift of the gods")
+	godsend._cards[0].pressed.emit()
+	await process_frame
+	_expect("then a second, before it opens", godsend.visible and paused and godsend._title.begins_with("A second gift") and pilgrim.inventory.blessings.taken.size() == 1 and _main.level.depth == 3)
+	godsend._cards[0].pressed.emit()
+	await process_frame
+	_expect("with both in hand he is through", not godsend.visible and not paused and pilgrim.inventory.blessings.taken.size() == 2 and _main.level.depth == 4 and _main.level.offer == dire)
+	var mild := MapOffer.new()
+	mild.dangers = [MapOffer.Danger.HASTE] as Array[MapOffer.Danger]
+	_main._next_stage = 5
+	_main._choose(mild)
+	await process_frame
+	godsend._cards[0].pressed.emit()
+	await process_frame
+	_expect("a door with one danger gives one", not godsend.visible and pilgrim.inventory.blessings.taken.size() == 3 and _main.level.depth == 5)
 	await _close()
 
 
