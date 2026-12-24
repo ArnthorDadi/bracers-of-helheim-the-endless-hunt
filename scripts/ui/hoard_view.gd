@@ -230,7 +230,11 @@ func leave() -> void:
 
 ## What stands beside the reels for a prize: nothing for an orb or a rune, which replace nothing.
 func compare_words(prize: Loot) -> String:
-	if inventory == null or prize == null or prize.gear() == null:
+	if inventory == null or prize == null:
+		return ""
+	if prize.kind == Loot.Kind.RUNE:
+		return "%s\n%s\n%s\n\n%s" % [BuildText.colored(prize.rune.title, prize.color().to_html(false)), BuildText.quiet("Skill rune" if prize.rune.is_skill() else "Support rune"), prize.rune.short, BuildText.quiet(inventory.rune_fate(prize.rune))]
+	if prize.gear() == null:
 		return ""
 	var hint := "Taking it destroys what you wear."
 	if prize.kind == Loot.Kind.BRACER:
@@ -434,7 +438,7 @@ func _draw_reels(font: Font) -> void:
 				var beat := 0.5 + 0.5 * sin(_age * 6.0)
 				draw_rect(window.grow(7.0 + 3.0 * beat), Color(1, 1, 1, 0.85), false, 3.0)
 				# Gear says it beside the reels, with what he wears: a line here too would run under that.
-				if _prizes[reel].gear() == null or inventory == null:
+				if (_prizes[reel].gear() == null and _prizes[reel].kind != Loot.Kind.RUNE) or inventory == null:
 					draw_string(font, Vector2(size.x / 2.0 - 400.0, window.end.y + 78.0), _prizes[reel].says(), HORIZONTAL_ALIGNMENT_CENTER, 800.0, 17, Color(0.92, 0.94, 0.98))
 			else:
 				draw_rect(window, Color(0.0, 0.0, 0.0, 0.45))

@@ -135,6 +135,7 @@ func _run() -> void:
 		await _check_chest_pick()
 		await _check_boss_pick()
 		await _check_crafting_stop()
+		await _check_rune_pick()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -5325,4 +5326,50 @@ func _check_crafting_stop() -> void:
 		and _main.level.stations.any(func(station: Station) -> bool: return station.kind == Station.Kind.FORGE))
 	screen.put_back()
 	_main.toggle_bracer()
+	await _close()
+
+
+## A rune taken from a pick goes into the bracer when it would work there at once, and the pick says what it will do.
+func _check_rune_pick() -> void:
+	await _open()
+	_main.start_map(3, 11)
+	await process_frame
+	var player := _main.player
+	var bag := player.inventory
+	var view := _main.hoard_view
+	_main.ceremonies = true
+	player._grace_left = 100000.0
+	bag.bracer.socket_count = 3
+	for socket: int in Bracer.MAX_SOCKETS:
+		bag.bracer.sockets[socket] = null
+	bag.bracer.sockets[0] = RuneLibrary.find(&"mjolnir")
+	for slot: int in bag.slots.size():
+		if bag.slots[slot] is Rune:
+			bag.slots[slot] = null
+	bag.changed.emit()
+	var support := RuneLibrary.find(&"splinter")
+	var skill := RuneLibrary.find(&"nifl")
+	var three: Array[Loot] = [Loot.of(Loot.Kind.EMBER), Loot.of_rune(skill), Loot.of_rune(support)]
+	_main._open_hoard(three, 0, player.ground, false)
+	view._age = view.shown_after()
+	await process_frame
+	var support_words := view.compare_words(view._prizes[view._prizes.find(three[2])])
+	var skill_words := view.compare_words(view._prizes[view._prizes.find(three[1])])
+	_expect("the pick says what each rune would do: %s / %s" % [bag.rune_fate(support), bag.rune_fate(skill)],
+		support_words.contains("Support rune") and support_words.contains("Goes into an empty socket and feeds %s" % bag.bracer.main_rune().title)
+		and skill_words.contains("Skill rune") and skill_words.contains("Goes to your bag: you cast"))
+	view.take(view._prizes.find(three[2]))
+	await process_frame
+	_expect("a support he can use goes straight into the bracer and feeds his skill", bag.bracer.sockets.has(support) and not bag.slots.has(support) and player.skills.size() == 1 and player.skills[0].supports.has(support) and not paused)
+	var second: Array[Loot] = [Loot.of(Loot.Kind.EMBER), Loot.of_rune(skill), Loot.of_rune(support)]
+	_main._open_hoard(second, 0, player.ground, false)
+	view._age = view.shown_after()
+	await process_frame
+	var level_before := support.level
+	var again_words := view.compare_words(view._prizes[view._prizes.find(second[2])])
+	view.take(view._prizes.find(second[1]))
+	await process_frame
+	_expect("a second skill rune goes to the bag, for he casts one, and a rune he has would grow: %s" % bag.rune_fate(support),
+		bag.slots.has(skill) and not bag.bracer.sockets.has(skill) and again_words.contains("it becomes level %d" % (level_before + second[2].rune.level)))
+	_main.ceremonies = false
 	await _close()
