@@ -410,9 +410,14 @@ func on_enemy_died(enemy: Draugr) -> void:
 	_mark_big_kills(enemy)
 	sound(&"draugr_die", enemy.ground)
 	player.heal(player.inventory.stat(&"life_on_kill", 0.0))
-	if levels and not is_home and deeds != null and player.inventory.growth.earn(Growth.BOSS if enemy == boss else Growth.ELITE if enemy.elite_name != "" else Growth.KILL) > 0:
-		leveled.emit()
-	drop_loot(enemy.loot_source, enemy.ground, LastLight.GATHER if enemy == boss else 0.0)
+	if levels and not is_home and deeds != null:
+		# Nothing is handed over at the kill. It lies where the enemy fell, a little to one side so two do
+		# not hide each other, and a boss's comes to him.
+		var worth := Growth.BOSS if enemy == boss else Growth.ELITE if enemy.elite_name != "" else Growth.KILL
+		add_effect(ExpShard.create(self, map.constrain(enemy.ground + Vector2.from_angle(kills * 2.4) * 10.0, 10.0), worth, enemy == boss))
+	# Loot is a boss's and a chest's. A kill leaves none: no gear, no rune, no orb, no gold, no blood.
+	if enemy.loot_source == Loot.Source.BOSS:
+		drop_loot(enemy.loot_source, enemy.ground, LastLight.GATHER)
 	var explode := player.inventory.stat(&"explode", 0.0)
 	if explode > 0.0:
 		_explode(enemy.ground, enemy.max_health * explode)
