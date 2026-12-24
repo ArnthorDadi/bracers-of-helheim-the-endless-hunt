@@ -5366,7 +5366,7 @@ func _check_rune_pick() -> void:
 	var skill_words := view.compare_words(view._prizes[view._prizes.find(three[1])])
 	_expect("the pick says what each rune would do: %s / %s" % [bag.rune_fate(support), bag.rune_fate(skill)],
 		support_words.contains("Support rune") and support_words.contains("Goes into an empty socket and feeds %s" % bag.bracer.main_rune().title)
-		and skill_words.contains("Skill rune") and skill_words.contains("Goes to your bag: you cast"))
+		and skill_words.contains("Skill rune") and skill_words.contains("Taking it destroys"))
 	view.take(view._prizes.find(three[2]))
 	await process_frame
 	_expect("a support he can use goes straight into the bracer and feeds his skill", bag.bracer.sockets.has(support) and not bag.slots.has(support) and player.skills.size() == 1 and player.skills[0].supports.has(support) and not paused)
@@ -5375,11 +5375,13 @@ func _check_rune_pick() -> void:
 	view._age = view.shown_after()
 	await process_frame
 	var level_before := support.level
+	var cast_before := bag.bracer.main_rune()
 	var again_words := view.compare_words(view._prizes[view._prizes.find(second[2])])
 	view.take(view._prizes.find(second[1]))
 	await process_frame
-	_expect("a second skill rune goes to the bag, for he casts one, and a rune he has would grow: %s" % bag.rune_fate(support),
-		bag.slots.has(skill) and not bag.bracer.sockets.has(skill) and again_words.contains("it becomes level %d" % (level_before + second[2].rune.level)))
+	_expect("a skill rune taken takes the place of the one he cast, which is destroyed, and a rune he has would grow: %s" % bag.rune_fate(support),
+		bag.bracer.main_rune() == skill and not bag.slots.has(skill) and bag.find_rune(cast_before.id) == null and player.skills.size() == 1 and player.skills[0].rune == skill
+		and again_words.contains("it becomes level %d" % (level_before + second[2].rune.level)))
 	_main.ceremonies = false
 	await _close()
 
