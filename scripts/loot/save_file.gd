@@ -11,7 +11,8 @@ enum Result { LOADED, MISSING, BROKEN }
 ## 4 did not remember which enemy tips were shown.
 ## 5 had no deeds.
 ## 6 kept no records.
-const VERSION := 7
+## 7 had maps without end. Its depth becomes the stage of a hunt under way.
+const VERSION := 8
 ## More than anyone can earn, and still safe to add to.
 const MAX_GOLD := 1000000000
 
@@ -122,6 +123,10 @@ static func _parse(path: String) -> Dictionary:
 		data["version"] = 6
 	if _in_range(data.get("version"), 6, 6):
 		data["records"] = {"kills": 0, "streak": 0, "time": 0}
+		data["version"] = 7
+	if _in_range(data.get("version"), 7, 7) and data.get("records") is Dictionary and _is_number(data.get("depth")):
+		data["depth"] = clampi(int(data["depth"]), 1, Run.LENGTH)
+		data["records"].merge({"runs": 0, "wins": 0, "deepest": data["depth"] - 1})
 		data["version"] = VERSION
 	return data if _is_valid(data) else {}
 
@@ -223,14 +228,14 @@ static func _unpack_bracer(data: Variant) -> Bracer:
 
 
 static func _is_valid(data: Dictionary) -> bool:
-	return _in_range(data.get("version"), VERSION, VERSION) and _is_number(data.get("depth")) and data.get("bracer") != null and _is_bracer(data["bracer"]) \
+	return _in_range(data.get("version"), VERSION, VERSION) and _in_range(data.get("depth"), 1, Run.LENGTH) and data.get("bracer") != null and _is_bracer(data["bracer"]) \
 		and _is_list(data.get("armor"), Armor.Slot.size(), _is_armor) and range(Armor.Slot.size()).all(func(i: int) -> bool: return data["armor"][i] == null or int(data["armor"][i]["slot"]) == i) \
 		and _is_list(data.get("slots"), Inventory.SLOTS, _is_item) \
 		and _in_range(data.get("gold"), 0, MAX_GOLD) and _is_list(data.get("stash"), -1, _is_tab) \
 		and _in_range(data["stash"].size(), 1, Inventory.TAB_COSTS.size() + 1) \
 		and _is_list(data.get("met"), -1, func(kind: Variant) -> bool: return kind is String) \
 		and _is_list(data.get("deeds"), -1, _is_deed) and data["deeds"].size() <= Deeds.COUNT \
-		and data.get("records") is Dictionary and ["kills", "streak", "time"].all(func(key: String) -> bool: return _in_range(data["records"].get(key), 0, 10000000))
+		and data.get("records") is Dictionary and ["kills", "streak", "time", "runs", "wins", "deepest"].all(func(key: String) -> bool: return _in_range(data["records"].get(key), 0, 10000000))
 
 
 static func _is_deed(data: Variant) -> bool:

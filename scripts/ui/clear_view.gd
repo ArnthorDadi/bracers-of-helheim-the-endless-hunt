@@ -28,7 +28,7 @@ func show(level: Level, seconds: float, gold: int, beaten: Array[String] = []) -
 	_rows_heard = 0
 	_swept = false
 	_left = ""
-	_title = "Depth %d cleared" % level.depth
+	_title = "Stage %d cleared" % level.depth
 	_rows = [["Kills", level.kills, Color.WHITE, false, beaten.has("kills")]]
 	if level.best_streak >= StreakView.LEAST:
 		_rows.append(["Longest streak", level.best_streak, KillStreak.color_of(level.best_streak), false, beaten.has("streak")])

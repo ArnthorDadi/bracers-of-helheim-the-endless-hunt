@@ -29,7 +29,8 @@ var met: Array[String] = []
 ## What he has set out to do. Kept here so it is saved with his things.
 var deeds := Deeds.new()
 ## The best he has done on one cleared map: most kills, longest streak, and fewest seconds. 0 for none yet.
-var records := {"kills": 0, "streak": 0, "time": 0}
+## And over all hunts: how many ended, how many were won, and the deepest stage cleared.
+var records := {"kills": 0, "streak": 0, "time": 0, "runs": 0, "wins": 0, "deepest": 0}
 ## Items in the bag he has not looked at yet. Not saved.
 var fresh: Array[RefCounted] = []
 var rng := RandomNumberGenerator.new()
@@ -97,6 +98,37 @@ static func empty_tab() -> Array[RefCounted]:
 func tab_cost() -> int:
 	var bought := stash.size() - 1
 	return TAB_COSTS[bought] if bought < TAB_COSTS.size() else 0
+
+
+## A hunt ended at `stage`, which he had cleared or not. Only what he has learned is counted here;
+## what he carries goes with `new_run`.
+func end_run(stage: int, won: bool) -> void:
+	records["runs"] += 1
+	records["wins"] += int(won)
+	records["deepest"] = maxi(records["deepest"], stage if won else stage - 1)
+	changed.emit()
+
+
+## What he owns as a new hunt begins: nothing he wore or carried, everything he has learned.
+func after_run() -> Inventory:
+	var next := Inventory.new()
+	next.met = met
+	next.deeds = deeds
+	next.records = records
+	return next
+
+
+## Takes everything he wore and carried. Nothing survives a hunt.
+func new_run() -> void:
+	var next := after_run()
+	bracer = next.bracer
+	armor = next.armor
+	slots = next.slots
+	stash = next.stash
+	gold = next.gold
+	fresh.clear()
+	gold_changed.emit()
+	changed.emit()
 
 
 ## A map was cleared. Returns which records it beat, and keeps the new ones.

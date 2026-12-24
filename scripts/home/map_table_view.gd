@@ -14,7 +14,7 @@ var _cards: Array[Button] = []
 
 func set_offers(offers: Array[MapOffer], depth: int) -> void:
 	_title = "Map table"
-	_line = "Depth %d. Harder maps pay better." % depth
+	_line = "%s. %s" % [Run.title(depth), "The last of this hunt." if Run.is_last(depth) else "Harder maps pay better."]
 	for card: Button in _cards:
 		card.queue_free()
 	_cards.clear()

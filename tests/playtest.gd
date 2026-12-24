@@ -1044,7 +1044,7 @@ func _check_fall() -> void:
 		await process_frame
 		if player.is_dead():
 			break
-	_expect("the killer is named", fall._killer == "Slain by an Ancient Draugr" and fall._title == "You fell at depth 3")
+	_expect("the killer is named", fall._killer == "Slain by an Ancient Draugr" and fall._title == "You fell at stage 3 of %d" % Run.LENGTH)
 	_expect("the end is summed up: %s" % [fall._rows], fall._rows.map(func(row: Array) -> Array: return [row[1], row[2]]) == [[5, ""], [5, ""], [24, "%"]])
 	level.kills += 10
 	for i: int in 150:
@@ -1167,7 +1167,7 @@ func _check_travel() -> void:
 		await process_frame
 	_expect("whole again", not view.visible and is_equal_approx(player.self_modulate.a, 1.0) and player._body.modulate == Color.WHITE and absf(player._body.rotation) < 0.2)
 	_main.restart()
-	_expect("a new try has no title card", not _main.hud._card.is_shown())
+	_expect("a new hunt is announced in the hall", _main.hud._card.is_shown() and level.is_home)
 	await process_frame
 	_kill(player)
 	for i: int in 30:
@@ -1631,8 +1631,9 @@ func _check_home() -> void:
 	player._grace_left = 0.0
 	_kill(player)
 	await process_frame
+	_expect("a fall is saved at once, so leaving does not undo it", SaveFile.peek_depth(path) == 1)
 	await _press(&"restart")
-	_expect("death leads home, no deeper", level.is_home and level.depth == 2 and not player.is_dead())
+	_expect("death leads home, to the first stage of a new hunt", level.is_home and level.depth == 1 and not player.is_dead() and SaveFile.peek_depth(path) == 1)
 	_main.start_map(2)
 	level.portal = Portal.create(level, player.ground)
 	level.add_effect(level.portal)
@@ -1644,7 +1645,16 @@ func _check_home() -> void:
 	_main.start_map(2)
 	await _press(&"ui_cancel")
 	await _choose("Give up")
-	_expect("so does giving up", level.is_home and level.depth == 2 and not paused and not _main.pause_menu.visible)
+	_expect("giving up on the map ends the hunt", level.is_home and level.depth == 1 and not paused and not _main.pause_menu.visible and SaveFile.peek_depth(path) == 1)
+	var hunts_ended: int = player.inventory.records["runs"]
+	player.inventory.add_gold(77)
+	_main.start_map(Run.LENGTH)
+	level.portal = Portal.create(level, player.ground)
+	level.add_effect(level.portal)
+	level.portal._taking = 0.1
+	_main._travel()
+	await process_frame
+	_expect("clearing the last stage wins the hunt, and a new one begins with nothing", level.is_home and level.depth == 1 and player.inventory.gold == 0 and player.inventory.records["wins"] == 1 and player.inventory.records["runs"] == hunts_ended + 1 and player.inventory.records["deepest"] == Run.LENGTH)
 	await _press(&"ui_cancel")
 	_expect("there is nothing to give up at home", _main.pause_menu.visible and not _has_button("Give up"))
 	await _press(&"ui_cancel")
@@ -2338,7 +2348,7 @@ func _check_screen() -> void:
 	await process_frame
 	_expect("player dies", _main.player.is_dead())
 	_main.restart()
-	_expect("restart revives and keeps loot", not _main.player.is_dead() and bag.owned_runes().size() == 4)
+	_expect("a fall ends the hunt: he rises in the hall with nothing he found", not _main.player.is_dead() and _main.level.is_home and _main.level.depth == 1 and bag.owned_runes().size() == 1 and bag.records["runs"] == 1)
 	await _close()
 
 

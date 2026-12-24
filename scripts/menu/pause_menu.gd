@@ -43,10 +43,10 @@ func _show_list() -> void:
 	menu.add_item("Continue", back)
 	menu.add_item("Settings", _show_settings)
 	if _on_map:
-		menu.add_item("Give up and go home", gave_up.emit)
+		menu.add_item("Give up the hunt", gave_up.emit)
 	menu.add_item("Save and leave", left.emit)
 	if _on_map:
-		menu.add_heading("Both ways out end this map. Your loot and depth are kept.", 16)
+		menu.add_heading("Giving up ends the hunt: all you carry is lost. Leaving keeps it, and you come back to the hall.", 16)
 	_swap(menu)
 
 

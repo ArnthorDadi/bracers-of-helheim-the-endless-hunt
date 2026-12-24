@@ -25,7 +25,7 @@ var _rows_heard := 0
 func show(level: Level, killer: String) -> void:
 	_age = 0.0
 	_rows_heard = 0
-	_title = "You fell at depth %d" % level.depth
+	_title = "You fell at %s" % Run.title(level.depth).to_lower()
 	_killer = "" if killer == "" else "Slain by %s" % killer
 	_rows = [["Kills", level.kills, "", Color.WHITE]]
 	if level.best_streak >= StreakView.LEAST:
@@ -53,7 +53,7 @@ func draw(canvas: CanvasItem, size: Vector2) -> void:
 	for i: int in _rows.size():
 		_draw_row(canvas, _rows[i], 92.0 + i * ROW_HEIGHT, _age - _row_start(i))
 	# Early, so nobody has to wait for the numbers.
-	_centered(canvas, "R: back home, loot kept    I: change your build", 116.0 + 3 * ROW_HEIGHT, 18, Color(1, 1, 1, smoothstep(LAND, LAND + 0.4, _age)))
+	_centered(canvas, "The hunt is over, and all you carried is lost.    R: back to the hall", 116.0 + 3 * ROW_HEIGHT, 18, Color(1, 1, 1, smoothstep(LAND, LAND + 0.4, _age)))
 	canvas.draw_set_transform(Vector2.ZERO)
 
 

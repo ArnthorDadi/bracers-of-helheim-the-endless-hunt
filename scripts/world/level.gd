@@ -365,7 +365,7 @@ func on_enemy_died(enemy: Draugr) -> void:
 		hit_stop.strike(0.15, 1.1)
 		player.camera.look(enemy.position, 0.18, 0.7)
 		add_effect(LastLight.create(self, enemy.ground))
-		announced.emit("%s has fallen" % fallen, "Depth %d cleared" % depth, Color(1.0, 0.85, 0.45), enemy.position)
+		announced.emit("%s has fallen" % fallen, "%s cleared" % Run.title(depth), Color(1.0, 0.85, 0.45), enemy.position)
 		portal = Portal.create(self, map.boss_at())
 		add_effect(portal)
 		Sound.play(&"portal")
