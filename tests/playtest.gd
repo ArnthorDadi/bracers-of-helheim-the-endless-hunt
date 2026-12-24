@@ -1090,46 +1090,44 @@ func _check_hoard() -> void:
 		await process_frame
 		hoard_frames += 1
 	var hoard_view := _main.hoard_view
-	var hoard_drops := hoard_level.actors.get_children().filter(func(node: Node) -> bool: return node is Drop)
 	_expect("touched, it rattles, then the fight stands still and its ceremony opens: after %d frames" % hoard_frames, hoard_view.visible and paused and hoard_frames > 20)
-	_expect("a king's hoard holds four prizes more than a chest, the first of them rare gear or better: %d prizes" % hoard_view._prizes.size(),
-		hoard_view.tier == Chest.Tier.KINGLY and hoard_view._prizes.size() == hoard_drops.size() and hoard_view._prizes.size() >= 4 + 5
-			and hoard_view._prizes.any(func(prize: Loot) -> bool: return prize.gear() != null and prize.gear().rarity >= Gear.Rarity.RARE))
+	var hoard_drops := func() -> Array: return _main.level.actors.get_children().filter(func(node: Node) -> bool: return node is Drop)
+	_expect("a king's hoard offers three prizes, all rare gear or better, and gives nothing yet: %d prizes" % hoard_view._prizes.size(),
+		hoard_view.tier == Chest.Tier.KINGLY and hoard_drops.call().is_empty() and hoard_view._prizes.size() == 3
+			and hoard_view._prizes.all(func(prize: Loot) -> bool: return prize.gear() != null and prize.gear().rarity >= Gear.Rarity.RARE))
 	var hoard_worths: Array = hoard_view._prizes.map(func(prize: Loot) -> int: return HoardView.worth(prize))
 	var hoard_sorted := hoard_worths.duplicate()
 	hoard_sorted.sort()
-	_expect("they are shown the least first, the best last", hoard_worths == hoard_sorted)
-	for hoard_wait: int in 60:
+	_expect("the reels are set the least first, the best last", hoard_worths == hoard_sorted)
+	for hoard_wait: int in 90:
 		await process_frame
-	_expect("one at a time: %d of %d after a second" % [hoard_view._shown, hoard_view._prizes.size()], hoard_view._shown > 0 and hoard_view._shown < hoard_view._prizes.size()
-		# Behind it nothing moves: only the first prize, which a chest shows at once, is out.
-		and hoard_drops.filter(func(node: Node) -> bool: return (node as Drop).visible).size() <= 1)
-	var hoard_key := InputEventAction.new()
-	hoard_key.action = &"skill_1"
-	hoard_key.pressed = true
-	Input.parse_input_event(hoard_key)
+	_expect("the reels land one at a time, the third not before it has caught light: %d of %d after a second and a half" % [hoard_view.landed(), hoard_view._prizes.size()], hoard_view.landed() == 1 and not hoard_view._lit and not hoard_view.is_choosing())
+	var hoard_press := func(action: StringName) -> void:
+		for hoard_down: bool in [true, false]:
+			var hoard_key := InputEventAction.new()
+			hoard_key.action = action
+			hoard_key.pressed = hoard_down
+			Input.parse_input_event(hoard_key)
+			await process_frame
+			await process_frame
+	await hoard_press.call(&"skill_1")
+	_expect("a key lands them all at once, and he is to take one: the best is marked", hoard_view.is_choosing() and hoard_view.landed() == 3 and hoard_view._lit and hoard_view._cursor == 2)
+	await hoard_press.call(&"skill_1")
+	_expect("no key but his choice closes it", hoard_view.visible and paused)
+	await hoard_press.call(&"ui_right")
+	_expect("right of the last reel is the first", hoard_view._cursor == 0)
+	var hoard_taken: Loot = hoard_view._prizes[0]
+	await hoard_press.call(&"ui_accept")
+	var hoard_out: Array = hoard_drops.call()
+	_expect("taking one closes it, the fight goes on, and that prize alone jumps out of the chest: %s" % hoard_taken.title(),
+		not hoard_view.visible and not paused and hoard_out.size() <= 1 and (hoard_out.is_empty() or (hoard_out[0] as Drop).loot == hoard_taken))
+	_main.ceremonies = false
+	_main.start_map(3, 5)
 	await process_frame
+	var hoard_plain: Chest = _main.level.actors.get_children().filter(func(node: Node) -> bool: return node is Chest and (node as Chest).hoard)[0]
+	_main.level.open_hoard(hoard_plain.ground, Chest.Tier.RICH)
 	await process_frame
-	_expect("a key shows them all at once", hoard_view.visible and hoard_view._shown == hoard_view._prizes.size())
-	hoard_key = InputEventAction.new()
-	hoard_key.action = &"skill_1"
-	hoard_key.pressed = false
-	Input.parse_input_event(hoard_key)
-	await process_frame
-	hoard_key = InputEventAction.new()
-	hoard_key.action = &"skill_1"
-	hoard_key.pressed = true
-	Input.parse_input_event(hoard_key)
-	await process_frame
-	await process_frame
-	_expect("and the next one closes it and the fight goes on", not hoard_view.visible and not paused)
-	hoard_key = InputEventAction.new()
-	hoard_key.action = &"skill_1"
-	hoard_key.pressed = false
-	Input.parse_input_event(hoard_key)
-	for hoard_wait: int in 60:
-		await process_frame
-	_expect("then the prizes jump out of the chest as they always did", hoard_level.actors.get_children().any(func(node: Node) -> bool: return node is Drop and (node as Drop).visible) or _main.player.inventory.gold > 0)
+	_expect("without the ceremony he is handed one prize, and nothing stops", not _main.hoard_view.visible and not paused and hoard_drops.call().size() == 1)
 	_main.ceremonies = false
 
 

@@ -22,7 +22,9 @@ const FIRST_RUNE_CHANCE := 0.4
 const DRAUGR_CHANCE := 0.08
 ## Of all gear that drops.
 const ARMOR_SHARE := 0.45
-## How often the crown of a king's hoard is mythic and not rare.
+## A hoard's gold is this many times a chest's, for it is one of few prizes.
+const HOARD_GOLD := 2.0
+## How often a prize of a king's hoard is mythic and not rare.
 const TREASURE_MYTHIC := 0.25
 ## Weights for normal, magic, rare and mythic gear.
 const RARITY_WEIGHTS := {
@@ -103,12 +105,25 @@ static func roll(source: Source, depth: int, find: float, owned: Array[StringNam
 	return drops
 
 
-## One more thing for a rich hoard, from the boss's table.
-static func extra(depth: int, find: float, rng: RandomNumberGenerator) -> Loot:
-	return _roll_one(Source.BOSS, depth, find, rng)
+## One prize of a hoard: gold, an orb, a rune or gear. Never blood: a reel that lands on it would be a letdown.
+static func prize(depth: int, find: float, rng: RandomNumberGenerator) -> Loot:
+	var at := rng.randf()
+	if at < 0.15:
+		var gold: Array = GOLD[Source.CHEST]
+		return of_gold(maxi(1, roundi(rng.randf_range(gold[0], gold[1]) * HOARD_GOLD * (1.0 + GOLD_GROWTH * (depth - 1)))))
+	if at < 0.27:
+		return of(Kind.THREAD)
+	if at < 0.4:
+		return of(Kind.EMBER)
+	if at < 0.6:
+		var runes := RuneLibrary.pool()
+		return of_rune(runes[rng.randi() % runes.size()])
+	if rng.randf() < ARMOR_SHARE:
+		return of_armor(ArmorForge.roll(_roll_rarity(Source.CHEST, find, rng), depth, rng))
+	return of_bracer(_roll_bracer(Source.CHEST, depth, find, rng))
 
 
-## Rare gear or better: what crowns a king's hoard.
+## Rare gear or better: what a king's hoard holds.
 static func treasure(depth: int, rng: RandomNumberGenerator) -> Loot:
 	var rarity := Gear.Rarity.MYTHIC if rng.randf() < TREASURE_MYTHIC else Gear.Rarity.RARE
 	if rng.randf() < ARMOR_SHARE:
@@ -129,6 +144,25 @@ func title() -> String:
 		Kind.RUNE:
 			return rune.title
 	return gear().title
+
+
+## What it does, in a line, for one who must choose between prizes.
+func says() -> String:
+	match kind:
+		Kind.GOLD, Kind.BLOOD:
+			return ""
+		Kind.THREAD:
+			return Orb.SHORTS[Orb.Kind.THREAD] + " for a bracer"
+		Kind.EMBER:
+			return Orb.SHORTS[Orb.Kind.EMBER] + " for a bracer"
+		Kind.RUNE:
+			return "%s rune: %s" % ["Skill" if rune.is_skill() else "Support", rune.short]
+	var words: PackedStringArray = []
+	if kind == Kind.BRACER:
+		words.append("Bracer with %d sockets" % bracer.socket_count)
+	for mod: StatMod in gear().mods.slice(0, 2):
+		words.append(mod.describe())
+	return ",  ".join(words)
 
 
 func color() -> Color:

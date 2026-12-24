@@ -1,26 +1,33 @@
 class_name HoardView
 extends Control
-## The opening of a hoard, the one golden chest of a map: the fight stands still, the lid flies, and what it
-## held is shown piece by piece, the best last. It closes by itself; any key or button hurries it.
-## Nothing is given here: when it closes, the prizes jump out of the chest as they always did.
+## The opening of a hoard, the one golden chest of a map, as a gamble: the fight stands still, the lid flies,
+## and three reels stand over the chest. Two spin and land on a prize each. The third stays dark unless the
+## hoard is a rich one or a king's: then it catches light and spins too. Then he takes ONE of what they
+## landed on: the mouse or left and right pick a reel, a click or the accept key takes it. Any key lands
+## every reel at once before that. There is no way out but to choose.
 
-signal closed
+signal chosen(prize: Loot)
 
 const GOLD := Color(1.0, 0.85, 0.4)
 const TITLES: Array[String] = ["A hoard", "A rich hoard", "A king's hoard"]
 const TITLE_COLORS: Array[Color] = [Color(1.0, 0.85, 0.4), Color(1.0, 0.92, 0.6), Color(1.0, 0.97, 0.85)]
-## The chest shakes this long before its lid flies.
+const REELS := 3
+## The chest shakes this long before its lid flies and the reels start.
 const SHAKE := 0.45
-## Between two prizes. A richer hoard takes its time.
-const TILE_GAPS: Array[float] = [0.18, 0.2, 0.22]
-## Seconds it stays once everything is shown.
-const HOLD := 1.6
+## When each reel lands, in seconds from the start. The third waits for the second, then makes him wait.
+const LANDS: Array[float] = [1.25, 1.95, 3.45]
+## Until then the third reel flickers: will it light?
+const TEASE_ENDS := 2.5
+## Pictures that run past before a reel lands.
+const SPINS: Array[int] = [14, 20, 22]
+const QUIET := Color(0.62, 0.69, 0.77)
 ## No key closes it sooner than this, so the blow that opened the chest does not skip it.
 const DEAF := 0.3
 const RAYS: Array[int] = [8, 12, 18]
 const COINS: Array[int] = [26, 44, 80]
-const TILE := 84.0
-const TILE_GAP := 14.0
+const REEL := 124.0
+const REEL_GAP := 26.0
+const PANEL := Color(0.05, 0.06, 0.1)
 ## Pixels of one block of the chest.
 const BLOCK := 7.0
 ## Golden, as it stands on the map.
@@ -29,37 +36,83 @@ const METAL := Chest.HOARD_METAL
 
 var tier := 0
 var _prizes: Array[Loot] = []
+## What runs past on each reel; its last picture is the prize.
+var _strips: Array[Array] = []
 var _age := 0.0
-## How many prizes have been shown, for their sounds.
-var _shown := 0
+## How many reels have landed, and the picture each showed last, for their sounds.
+var _landed := 0
+var _ticked: Array[int] = [0, 0, 0]
 var _opened := false
+var _lit := false
+## The reel whose prize he is about to take.
+var _cursor := 0
 ## Each is [place, speed, size], thrown when the lid flies.
 var _coins: Array[Array] = []
 var _dice := RandomNumberGenerator.new()
+## One for each reel: it cuts off the pictures that run through it.
+var _windows: Array[Control] = []
 
 
 func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	for reel: int in REELS:
+		var window := Control.new()
+		window.clip_contents = true
+		window.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		window.draw.connect(_draw_strip.bind(reel))
+		add_child(window)
+		_windows.append(window)
 	hide()
 
 
-## Shows these prizes, the least of them first.
+## Where a reel's window stands.
+func _window(reel: int) -> Rect2:
+	var wide := REELS * REEL + (REELS - 1) * REEL_GAP
+	return Rect2((size.x - wide) / 2.0 + reel * (REEL + REEL_GAP), size.y * 0.25, REEL, REEL)
+
+
+## The pictures that run down through a window: the one in it slides out below while the next comes in from above.
+func _draw_strip(reel: int) -> void:
+	if not _opened or reel >= _prizes.size() or (reel == 2 and not _lit):
+		return
+	var place := _place(reel)
+	var strip: Array = _strips[reel]
+	var first := mini(int(place), strip.size() - 1)
+	var slid := place - first
+	for step: int in 2:
+		if first + step < strip.size():
+			_draw_prize(_windows[reel], strip[first + step], Rect2(Vector2.ZERO, Vector2(REEL, REEL)).grow(-REEL * 0.16), Vector2(0.0, (slid - step) * REEL))
+
+
+## Spins for these prizes, the least of them first, so the best lands last.
 func open(prizes: Array[Loot], p_tier: int) -> void:
 	tier = clampi(p_tier, 0, TITLES.size() - 1)
-	_prizes = prizes.duplicate()
+	_prizes = prizes.slice(0, REELS)
 	_prizes.sort_custom(func(a: Loot, b: Loot) -> bool: return worth(a) < worth(b))
 	_age = 0.0
-	_shown = 0
+	_landed = 0
+	_ticked = [0, 0, 0]
 	_opened = false
+	_lit = false
+	# On the best of them, which landed last.
+	_cursor = _prizes.size() - 1
 	_coins.clear()
 	_dice.seed = 7 + tier
+	_strips.clear()
+	for reel: int in _prizes.size():
+		var strip: Array[Loot] = []
+		for i: int in SPINS[reel]:
+			# What might have been: mostly plain things, now and then a treasure to wish for.
+			strip.append(Loot.treasure(1, _dice) if _dice.randf() < 0.2 else Loot.prize(1, 0.0, _dice))
+		strip.append(_prizes[reel])
+		_strips.append(strip)
 	show()
 	queue_redraw()
 
 
-## Where a prize stands in the row: gold and blood first, then orbs, runes and gear by rarity.
+## Where a prize stands among the reels: gold first, then orbs, runes and gear by rarity.
 static func worth(loot: Loot) -> int:
 	match loot.kind:
 		Loot.Kind.GOLD:
@@ -74,25 +127,65 @@ static func worth(loot: Loot) -> int:
 	return 3 + int(loot.gear().rarity) if loot.gear().rarity <= Gear.Rarity.MAGIC else 4 + int(loot.gear().rarity)
 
 
-## Seconds from the start until everything is shown.
+## Seconds from the start until every reel has landed, or the third has gone dark.
 func shown_after() -> float:
-	return SHAKE + 0.25 + TILE_GAPS[tier] * _prizes.size()
+	return LANDS[2] if _prizes.size() >= REELS else TEASE_ENDS
 
 
-## Seconds from the start until it closes by itself.
-func length() -> float:
-	return shown_after() + HOLD
+## The best of some prizes: what he is handed where there is no ceremony.
+static func best(prizes: Array[Loot]) -> Loot:
+	var found := prizes[0]
+	for prize: Loot in prizes:
+		if worth(prize) > worth(found):
+			found = prize
+	return found
 
 
-## A key or button: first everything is shown at once, then it closes.
-func hurry() -> void:
+## How many reels show their prize.
+func landed() -> int:
+	return _landed
+
+
+## Whether every reel has landed and he may take one.
+func is_choosing() -> bool:
+	return visible and _age >= shown_after()
+
+
+## Every key and the mouse come here while it is open.
+func handle(event: InputEvent) -> void:
 	if _age < DEAF:
 		return
-	if _age < shown_after():
-		_age = shown_after()
-		_step(0.0)
-	else:
-		_close()
+	if not is_choosing():
+		# Any key or button lands every reel at once.
+		if event.is_pressed() and not event.is_echo() and not event is InputEventMouseMotion:
+			_age = shown_after()
+			_step(0.0)
+		return
+	if event is InputEventMouse:
+		for reel: int in _prizes.size():
+			if _window(reel).grow(REEL_GAP / 2.0).has_point((event as InputEventMouse).position):
+				if _cursor != reel:
+					_cursor = reel
+					Sound.play(&"ui_move")
+				if event is InputEventMouseButton and event.is_pressed() and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+					take(reel)
+		return
+	for way: int in [-1, 1]:
+		if event.is_action_pressed(&"ui_left" if way < 0 else &"ui_right") or event.is_action_pressed(&"move_left" if way < 0 else &"move_right"):
+			_cursor = posmod(_cursor + way, _prizes.size())
+			Sound.play(&"ui_move")
+			return
+	if event.is_action_pressed(&"ui_accept") or event.is_action_pressed(&"dodge"):
+		take(_cursor)
+
+
+## He takes the prize of this reel, and the rest is gone.
+func take(reel: int) -> void:
+	if not is_choosing():
+		return
+	Sound.play(&"power_up")
+	hide()
+	chosen.emit(_prizes[reel])
 
 
 func _process(delta: float) -> void:
@@ -104,36 +197,50 @@ func _step(delta: float) -> void:
 	_age += delta
 	if not _opened and _age >= SHAKE:
 		_opened = true
-		Sound.play(&"norns" if tier == 2 else &"anvil" if tier == 1 else &"equip")
+		Sound.play(&"equip")
 		for i: int in COINS[tier]:
 			_coins.append([Vector2(_dice.randf_range(-60.0, 60.0), 0.0), Vector2(_dice.randf_range(-260.0, 260.0), _dice.randf_range(-760.0, -360.0)), _dice.randf_range(4.0, 7.0)])
 	for coin: Array in _coins:
 		coin[1] += Vector2(0.0, 1500.0) * delta
 		coin[0] += coin[1] * delta
-	var due := clampi(int((_age - SHAKE - 0.25) / TILE_GAPS[tier]) + 1, 0, _prizes.size()) if _age >= SHAKE + 0.25 else 0
-	while _shown < due:
-		var prize := _prizes[_shown]
-		if prize.is_special():
-			Sound.play(&"drop_rare")
-		else:
-			Sound.play(&"pickup", 0.0, pow(2.0, Drop.SCALE[mini(_shown, Drop.SCALE.size() - 1)] / 12.0))
-		_shown += 1
-	if _age >= length():
-		_close()
+	if not _lit and _prizes.size() >= REELS and _age >= TEASE_ENDS:
+		# The third reel catches light: the hoard is more than it seemed.
+		_lit = true
+		Sound.play(&"norns" if tier == 2 else &"anvil")
+	for reel: int in _prizes.size():
+		var at := int(_place(reel))
+		if at != _ticked[reel] and _age < LANDS[reel]:
+			_ticked[reel] = at
+			Sound.play(&"ui_move", -6.0, 0.9 + 0.5 * _turned(reel))
+	while _landed < _prizes.size() and _age >= LANDS[_landed]:
+		Sound.play(&"pickup_rare" if _prizes[_landed].is_special() else &"pickup", 0.0, pow(2.0, Drop.SCALE[_landed * 2] / 12.0))
+		_landed += 1
+	for reel: int in REELS:
+		_windows[reel].position = _window(reel).position
+		_windows[reel].size = _window(reel).size
+		_windows[reel].queue_redraw()
 	queue_redraw()
 
 
-func _close() -> void:
-	if not visible:
-		return
-	hide()
-	closed.emit()
+## When a reel starts to spin.
+func _starts(reel: int) -> float:
+	return TEASE_ENDS if reel == 2 else SHAKE
+
+
+## How far a reel has turned, from 0 to 1.
+func _turned(reel: int) -> float:
+	return clampf((_age - _starts(reel)) / (LANDS[reel] - _starts(reel)), 0.0, 1.0)
+
+
+## Which picture of its strip is in the window, with the fraction on its way out. Fast at first, then slower.
+func _place(reel: int) -> float:
+	return SPINS[reel] * (1.0 - pow(1.0 - _turned(reel), 3.0))
 
 
 func _draw() -> void:
 	var fade := minf(1.0, _age / 0.2)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.01, 0.03, 0.78 * fade))
-	var chest_at := Vector2(size.x / 2.0, size.y * 0.74)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.01, 0.03, 0.8 * fade))
+	var chest_at := Vector2(size.x / 2.0, size.y * 0.8)
 	var since := _age - SHAKE
 	if _opened:
 		_draw_rays(chest_at - Vector2(0, 40), since)
@@ -145,29 +252,31 @@ func _draw() -> void:
 			draw_circle(at, coin[2], GOLD)
 			draw_circle(at - Vector2(1.5, 1.5), float(coin[2]) * 0.4, GOLD.lightened(0.6))
 	var font := get_theme_default_font()
-	# The title drops in as the lid flies.
 	if _opened:
-		var pop := 1.0 + 0.35 * maxf(0.0, 1.0 - since / 0.18)
+		_draw_reels(font)
+	# Its name comes last, once it is known how rich it was.
+	var known := _age - shown_after()
+	if known >= 0.0:
+		var pop := 1.0 + 0.35 * maxf(0.0, 1.0 - known / 0.18)
 		var words := TITLES[tier]
 		var title_size := roundi(44 * pop)
 		var width := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x
-		draw_string(font, Vector2((size.x - width) / 2.0, size.y * 0.17 + title_size * 0.35), words, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, TITLE_COLORS[tier])
-	_draw_prizes(font)
-	# What is left of its time, as a line that runs out: it says "this closes by itself" without a word.
-	var held := _age - shown_after()
-	if held > 0.0:
-		var left := clampf(1.0 - held / HOLD, 0.0, 1.0)
-		draw_rect(Rect2(size.x / 2.0 - 120.0 * left, size.y * 0.56, 240.0 * left, 3.0), Color(GOLD, 0.55))
+		draw_string(font, Vector2((size.x - width) / 2.0, size.y * 0.13 + title_size * 0.35), words, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, TITLE_COLORS[tier])
+		var line := "Take one. The rest stays with the dead."
+		var line_width := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+		draw_string(font, Vector2((size.x - line_width) / 2.0, size.y * 0.13 + 52.0), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, QUIET)
 
 
 func _draw_rays(at: Vector2, since: float) -> void:
 	var grown := minf(1.0, since / 0.3)
-	var count := RAYS[tier]
+	# More light once the third reel has caught it.
+	var shown := tier if _lit or _age >= shown_after() else 0
+	var count := RAYS[shown]
 	for i: int in count:
 		var angle := i * TAU / count + since * 0.35
 		var half := TAU / count * 0.22
 		var reach := (620.0 + 80.0 * sin(since * 2.0 + i)) * grown
-		var bright := Color(TITLE_COLORS[tier], 0.16 + 0.05 * tier)
+		var bright := Color(TITLE_COLORS[shown], 0.14 + 0.05 * shown)
 		draw_polygon([at, at + Vector2.from_angle(angle - half) * reach, at + Vector2.from_angle(angle + half) * reach], [bright, Color(bright, 0.0), Color(bright, 0.0)])
 	draw_circle(at, 90.0 * grown, Color(GOLD, 0.16))
 	draw_circle(at, 55.0 * grown, Color(GOLD, 0.2))
@@ -211,49 +320,59 @@ func _draw_chest(at: Vector2, since: float) -> void:
 		draw_rect(Rect2(corner + Vector2(0, -2.0), Vector2(wide * BLOCK, 4.0)), Color(GOLD, _age / SHAKE))
 
 
-func _draw_prizes(font: Font) -> void:
-	var count := _prizes.size()
-	if count == 0:
-		return
-	var step := minf(TILE + TILE_GAP, (size.x - 80.0) / count)
-	var scale_down := step / (TILE + TILE_GAP)
-	var side := TILE * scale_down
-	var left := (size.x - step * count) / 2.0 + (step - side) / 2.0
-	var top := size.y * 0.29
-	for i: int in mini(_shown, count):
-		var prize := _prizes[i]
-		var since := _age - (SHAKE + 0.25 + TILE_GAPS[tier] * i)
-		var pop := 1.0 + (0.5 if prize.is_special() else 0.3) * maxf(0.0, 1.0 - since / 0.16)
-		var rect := Rect2(Vector2(left + step * i, top), Vector2(side, side)).grow(side * (pop - 1.0) / 2.0)
-		var color := prize.color()
-		if prize.is_special():
-			# A pillar of its colour, as rare loot has on the ground.
-			var pulse := 0.75 + sin(_age * 4.0 + i) * 0.25
-			draw_rect(Rect2(rect.position.x + rect.size.x * 0.25, top - 70.0, rect.size.x * 0.5, 70.0 + side), Color(color, 0.14 * pulse))
-		draw_rect(rect, Color(0.05, 0.06, 0.1, 0.95))
-		draw_rect(rect, color, false, 3.0 if prize.is_special() else 2.0)
-		_draw_prize(prize, rect.grow(-side * 0.14))
-		var words := prize.title()
-		draw_multiline_string(font, Vector2(rect.get_center().x - (step - 4.0) / 2.0, top + side + 20.0), words, HORIZONTAL_ALIGNMENT_CENTER, step - 4.0, 13, 3, color)
+## The three windows: their boards, frames, and what each landed on. The pictures themselves are drawn by the
+## windows (_draw_strip), which cut them off at their edges.
+func _draw_reels(font: Font) -> void:
+	for reel: int in REELS:
+		var window := _window(reel)
+		draw_rect(window, PANEL)
+		var has := reel < _prizes.size()
+		var done := has and _age >= LANDS[reel]
+		var color := GOLD.darkened(0.3)
+		if done:
+			var prize := _prizes[reel]
+			color = prize.color()
+			var flash := maxf(0.0, 1.0 - (_age - LANDS[reel]) / 0.25)
+			if prize.is_special():
+				# A pillar of its colour, as rare loot has on the ground.
+				var pulse := 0.75 + sin(_age * 4.0 + reel) * 0.25
+				draw_rect(Rect2(window.position.x + REEL * 0.25, window.position.y - 70.0, REEL * 0.5, 70.0), Color(color, 0.16 * pulse))
+			draw_rect(window.grow(6.0 * flash), Color(color, 0.5 * flash))
+			var words := prize.title()
+			draw_multiline_string(font, Vector2(window.position.x - REEL_GAP / 2.0, window.end.y + 26.0), words, HORIZONTAL_ALIGNMENT_CENTER, REEL + REEL_GAP, 16, 2, color)
+		elif reel == 2 and not _lit:
+			# Dark, and shut. While the others spin it flickers: it may yet light.
+			var teasing := _age >= LANDS[1] and _age < TEASE_ENDS
+			var flicker := 0.5 + 0.5 * sin(_age * 38.0) if teasing else 0.0
+			draw_rect(window, Color(0.0, 0.0, 0.0, 0.62 - 0.3 * flicker))
+			color = GOLD.darkened(0.3).lerp(GOLD, flicker) if teasing else Color(0.3, 0.3, 0.36)
+			for bar: int in 3:
+				draw_rect(Rect2(window.position + Vector2(REEL * (0.25 + 0.25 * bar) - 3.0, 10.0), Vector2(6.0, REEL - 20.0)), Color(color, 0.5))
+		draw_rect(window, color, false, 4.0 if done else 3.0)
+		if has and is_choosing():
+			if reel == _cursor:
+				# The one he is about to take stands out and says what it does; the others step back.
+				var beat := 0.5 + 0.5 * sin(_age * 6.0)
+				draw_rect(window.grow(7.0 + 3.0 * beat), Color(1, 1, 1, 0.85), false, 3.0)
+				draw_string(font, Vector2(size.x / 2.0 - 400.0, window.end.y + 78.0), _prizes[reel].says(), HORIZONTAL_ALIGNMENT_CENTER, 800.0, 17, Color(0.92, 0.94, 0.98))
+			else:
+				draw_rect(window, Color(0.0, 0.0, 0.0, 0.45))
 
 
-func _draw_prize(prize: Loot, rect: Rect2) -> void:
+func _draw_prize(canvas: CanvasItem, prize: Loot, rect: Rect2, moved := Vector2.ZERO) -> void:
+	rect.position += moved
 	match prize.kind:
 		Loot.Kind.GOLD:
 			for i: int in 5:
 				var at := rect.get_center() + Vector2((i % 3 - 1) * rect.size.x * 0.24, rect.size.y * 0.16 - (i / 3) * rect.size.y * 0.26)
-				draw_circle(at + Vector2(0, 3), rect.size.x * 0.17, Loot.GOLD_COLOR.darkened(0.55))
-				draw_circle(at, rect.size.x * 0.17, Loot.GOLD_COLOR)
-				draw_circle(at - Vector2(2, 2), rect.size.x * 0.07, Loot.GOLD_COLOR.lightened(0.6))
-		Loot.Kind.BLOOD:
-			draw_circle(rect.get_center() + Vector2(0, rect.size.y * 0.1), rect.size.x * 0.3, prize.color().darkened(0.4))
-			draw_circle(rect.get_center() + Vector2(0, rect.size.y * 0.08), rect.size.x * 0.24, prize.color())
-			draw_colored_polygon([rect.get_center() + Vector2(-rect.size.x * 0.2, 0), rect.get_center() + Vector2(rect.size.x * 0.2, 0), rect.get_center() + Vector2(0, -rect.size.y * 0.42)], prize.color())
+				canvas.draw_circle(at + Vector2(0, 3), rect.size.x * 0.17, Loot.GOLD_COLOR.darkened(0.55))
+				canvas.draw_circle(at, rect.size.x * 0.17, Loot.GOLD_COLOR)
+				canvas.draw_circle(at - Vector2(2, 2), rect.size.x * 0.07, Loot.GOLD_COLOR.lightened(0.6))
 		Loot.Kind.RUNE:
-			ItemArt.draw_rune(self, rect, prize.rune)
+			ItemArt.draw_rune(canvas, rect, prize.rune)
 		Loot.Kind.BRACER:
-			ItemArt.draw_bracer(self, rect, prize.bracer)
+			ItemArt.draw_bracer(canvas, rect, prize.bracer)
 		Loot.Kind.ARMOR:
-			ItemArt.draw_armor(self, rect, prize.armor)
+			ItemArt.draw_armor(canvas, rect, prize.armor)
 		Loot.Kind.THREAD, Loot.Kind.EMBER:
-			ItemArt.draw_orb(self, rect, Orb.create(Orb.Kind.THREAD if prize.kind == Loot.Kind.THREAD else Orb.Kind.EMBER))
+			ItemArt.draw_orb(canvas, rect, Orb.create(Orb.Kind.THREAD if prize.kind == Loot.Kind.THREAD else Orb.Kind.EMBER))

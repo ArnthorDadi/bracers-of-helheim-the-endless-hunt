@@ -31,8 +31,8 @@ const HOARD_SCALE := 1.3
 enum Tier { PLAIN, RICH, KINGLY }
 const RICH_ODDS := 0.27
 const KINGLY_ODDS := 0.08
-## Prizes on top of a chest's own, by tier. The first of a king's hoard is rare gear or better.
-const EXTRA: Array[int] = [0, 2, 4]
+## How many prizes a hoard holds, by tier: few, so each one counts. A king's are all rare gear or better.
+const PRIZES: Array[int] = [2, 3, 3]
 
 ## One for each angle, since the light falls differently. A hoard's are kept under its angle plus ten.
 static var _built: Dictionary[float, Slices] = {}
