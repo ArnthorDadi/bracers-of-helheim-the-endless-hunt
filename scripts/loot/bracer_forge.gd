@@ -40,6 +40,11 @@ const MYTHICS: Array[Array] = [
 		[&"speed", StatMod.Kind.INCREASED, &"", -0.2]]],
 	["Huginn's Errand", [Vector2i(0, 1), Vector2i(1, 2), Vector2i(2, 3)], [
 		[&"chains", StatMod.Kind.FLAT, &"", 3.0], [&"find", StatMod.Kind.INCREASED, &"", 0.6]]],
+	# Ice and lightning as Muspel's Heart is for fire, number for number: a hunt can be built on any of the three.
+	["Skadi's Vow", [Vector2i(0, 1), Vector2i(1, 2), Vector2i(2, 3)], [
+		[&"added_ice", StatMod.Kind.FLAT, &"", 0.7], [&"move_speed", StatMod.Kind.INCREASED, &"", 0.1]]],
+	["Thrud's Girdle", [Vector2i(0, 1), Vector2i(1, 2), Vector2i(2, 3)], [
+		[&"added_lightning", StatMod.Kind.FLAT, &"", 0.7], [&"move_speed", StatMod.Kind.INCREASED, &"", 0.1]]],
 ]
 
 

@@ -311,6 +311,16 @@ func _test_inventory() -> void:
 	_check("an ember rerolls bonuses", bag.use_orb(Orb.Kind.EMBER, target, 5) and target.mods != mods and bag.find_orb(Orb.Kind.EMBER).count == 2, true)
 	small.mods = [StatMod.make(&"max_health", StatMod.Kind.FLAT, -40.0)]
 	_check("mythic drawback lowers health", bag.stat(&"max_health", 100.0), 60.0)
+	var mythic_dice := RandomNumberGenerator.new()
+	mythic_dice.seed = 4
+	var mythic_seen := {}
+	for mythic_try: int in 400:
+		var mythic_made := BracerForge.roll(Bracer.Rarity.MYTHIC, 3, mythic_dice)
+		mythic_seen[mythic_made.title] = mythic_made.mods.map(func(mod: StatMod) -> String: return mod.describe())
+	_check("eight mythic bracers are forged, and ice and lightning have one each as fire has",
+		[mythic_seen.size(), mythic_seen.get("Skadi's Vow"), mythic_seen.get("Thrud's Girdle"), (mythic_seen.get("Muspel's Heart") as Array)[1]],
+		[8, [(mythic_seen.get("Muspel's Heart") as Array)[0].replace("fire", "ice"), (mythic_seen.get("Muspel's Heart") as Array)[1]],
+			[(mythic_seen.get("Muspel's Heart") as Array)[0].replace("fire", "lightning"), (mythic_seen.get("Muspel's Heart") as Array)[1]], (mythic_seen.get("Skadi's Vow") as Array)[1]])
 
 
 ## Runes from closed sockets move up into empty ones.

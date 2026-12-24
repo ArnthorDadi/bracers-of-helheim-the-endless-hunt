@@ -38,6 +38,10 @@ func describe() -> String:
 			return "%d health per kill" % int(value)
 		&"added_fire":
 			return "Adds %s of damage as fire" % percent
+		&"added_ice":
+			return "Adds %s of damage as ice" % percent
+		&"added_lightning":
+			return "Adds %s of damage as lightning" % percent
 		&"explode":
 			return "Slain enemies explode for %s of their max health" % percent
 		&"regen":
