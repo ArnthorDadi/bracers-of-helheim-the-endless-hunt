@@ -43,7 +43,7 @@ func _show_list() -> void:
 	menu.add_item("Continue", back)
 	menu.add_item("Settings", _show_settings)
 	if _on_map:
-		menu.add_item("Give up the hunt", gave_up.emit)
+		menu.add_item("Give up the hunt", _ask_give_up)
 	menu.add_item("Save and leave", left.emit)
 	if _on_map:
 		menu.add_heading("Giving up ends the hunt: all you carry is lost. Leaving keeps it, and you come back to the hall.", 16)
@@ -57,6 +57,18 @@ func _show_settings() -> void:
 	menu.closed.connect(back)
 	menu.controls_wanted.connect(_show_controls)
 	menu.changed.connect(settings_changed.emit)
+	_swap(menu)
+
+
+## Giving up cannot be undone, so it is asked once more, with the safe answer first.
+func _ask_give_up() -> void:
+	_in_settings = true
+	_in_controls = false
+	var menu := MenuList.new()
+	menu.add_heading("Give up the hunt?")
+	menu.add_heading("All you carry is lost. This cannot be undone.", 16)
+	menu.add_item("Keep hunting", back)
+	menu.tint(menu.add_item("Give up", gave_up.emit), Color(0.85, 0.42, 0.36), Color(1.0, 0.5, 0.4))
 	_swap(menu)
 
 

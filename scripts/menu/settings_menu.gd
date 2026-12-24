@@ -8,37 +8,42 @@ signal changed
 signal controls_wanted
 
 
+## Each setting's slider or switch, by the name of its value in Settings.
+var _shown: Dictionary[StringName, Control] = {}
+
+
 func _ready() -> void:
 	# Tighter than other pages, so everything fits below the title.
 	row_height = 38.0
 	add_theme_constant_override("separation", 3)
 	add_heading("Settings")
-	add_slider("Sound", Settings.sound_volume, func(value: float) -> void:
+	_shown[&"sound_volume"] = add_slider("Sound", Settings.sound_volume, func(value: float) -> void:
 		Settings.sound_volume = value
 		_commit()
 		Sound.play(&"hit"))
-	add_slider("Music", Settings.music_volume, func(value: float) -> void:
+	_shown[&"music_volume"] = add_slider("Music", Settings.music_volume, func(value: float) -> void:
 		Settings.music_volume = value
 		_commit())
-	add_switch("Fullscreen", Settings.fullscreen, func(on: bool) -> void:
+	_shown[&"fullscreen"] = add_switch("Fullscreen", Settings.fullscreen, func(on: bool) -> void:
 		Settings.fullscreen = on
 		_commit())
-	add_switch("V-Sync", Settings.vsync, func(on: bool) -> void:
+	_shown[&"vsync"] = add_switch("V-Sync", Settings.vsync, func(on: bool) -> void:
 		Settings.vsync = on
 		_commit())
-	add_switch("Damage numbers", Settings.damage_numbers, func(on: bool) -> void:
+	_shown[&"damage_numbers"] = add_switch("Damage numbers", Settings.damage_numbers, func(on: bool) -> void:
 		Settings.damage_numbers = on
 		_commit())
-	add_switch("Auto attack", Settings.auto_fire, func(on: bool) -> void:
+	_shown[&"auto_fire"] = add_switch("Auto attack", Settings.auto_fire, func(on: bool) -> void:
 		Settings.auto_fire = on
 		_commit())
-	add_slider("Screen effects", Settings.screen_effects, func(value: float) -> void:
+	_shown[&"screen_effects"] = add_slider("Screen effects", Settings.screen_effects, func(value: float) -> void:
 		Settings.screen_effects = value
 		_commit())
-	add_slider("Dungeon light", Settings.brightness, func(value: float) -> void:
+	_shown[&"brightness"] = add_slider("Dungeon light", Settings.brightness, func(value: float) -> void:
 		Settings.brightness = value
 		_commit())
 	add_item("Controls", controls_wanted.emit)
+	add_item("Reset to defaults", _reset)
 	add_item("Back", closed.emit)
 
 
@@ -47,3 +52,16 @@ func _commit() -> void:
 	Sound.apply_settings()
 	Settings.save()
 	changed.emit()
+
+
+## Everything on this page as the game came. Each control is set, so each applies and shows itself.
+func _reset() -> void:
+	Settings.reset()
+	var fresh := {&"sound_volume": Settings.sound_volume, &"music_volume": Settings.music_volume, &"fullscreen": Settings.fullscreen, &"vsync": Settings.vsync,
+		&"damage_numbers": Settings.damage_numbers, &"auto_fire": Settings.auto_fire, &"screen_effects": Settings.screen_effects, &"brightness": Settings.brightness}
+	for value: StringName in _shown:
+		if _shown[value] is HSlider:
+			(_shown[value] as HSlider).value = fresh[value]
+		else:
+			(_shown[value] as Button).button_pressed = fresh[value]
+	_commit()

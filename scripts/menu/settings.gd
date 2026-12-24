@@ -22,6 +22,18 @@ static var auto_fire := false
 static var _loaded := false
 
 
+## What the settings page shows, as the game came. His keys and what he picks up are not touched.
+static func reset() -> void:
+	fullscreen = false
+	vsync = true
+	damage_numbers = true
+	auto_fire = false
+	screen_effects = 1.0
+	brightness = 0.5
+	sound_volume = 0.8
+	music_volume = 0.7
+
+
 ## Reads the file the first time it is called.
 static func load_once() -> void:
 	if _loaded:

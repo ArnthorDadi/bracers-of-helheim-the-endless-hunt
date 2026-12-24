@@ -121,6 +121,7 @@ func _run() -> void:
 		await _check_pointer()
 		await _check_break_down_click()
 		await _check_rebind()
+		await _check_menu_standards()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -2878,6 +2879,8 @@ func _check_home() -> void:
 	level.portal._taking = 0.1
 	_main._save()
 	await _press(&"ui_cancel")
+	await _choose("Give up the hunt")
+	# It asks once more.
 	await _choose("Give up")
 	_expect("giving up inside the portal keeps the cleared map", not level.is_home and _main._next_stage == 3 and doors.visible and SaveFile.peek_depth(path) == 3)
 	_main._next_stage = 0
@@ -2886,6 +2889,8 @@ func _check_home() -> void:
 	await process_frame
 	_main.start_map(2)
 	await _press(&"ui_cancel")
+	await _choose("Give up the hunt")
+	# It asks once more.
 	await _choose("Give up")
 	_expect("giving up on the map ends the hunt", level.is_home and level.depth == 1 and not paused and not _main.pause_menu.visible and SaveFile.peek_depth(path) == 1)
 	var hunts_ended: int = player.inventory.records["runs"]
@@ -4745,3 +4750,48 @@ func _check_rebind() -> void:
 	DirAccess.remove_absolute(Settings.path)
 	Settings.path = kept
 	await process_frame
+
+
+## The menus keep to what players expect of menus: lists wrap, a slider tells its number,
+## settings can go back to how the game came, and giving up is asked twice with the safe answer first.
+func _check_menu_standards() -> void:
+	var kept := Settings.path
+	Settings.path = ""
+	var menu := SettingsMenu.new()
+	root.add_child(menu)
+	menu.focus_first()
+	for frame: int in 5:
+		await process_frame
+	var stops := menu.stops()
+	_expect("up from the first row is the last, down from the last the first", stops[0].get_node(stops[0].focus_neighbor_top) == stops[-1] and stops[-1].get_node(stops[-1].focus_neighbor_bottom) == stops[0])
+	var sound: HSlider = menu._shown[&"sound_volume"]
+	var amount: Label = sound.get_parent().get_child(3)
+	sound.value = 0.35
+	_expect("a slider tells its number: %s" % amount.text, amount.text == "35%" and is_equal_approx(Settings.sound_volume, 0.35))
+	(menu._shown[&"auto_fire"] as Button).button_pressed = true
+	(menu._shown[&"brightness"] as HSlider).value = 0.9
+	var changed: bool = Settings.auto_fire and is_equal_approx(Settings.brightness, 0.9)
+	stops.filter(func(stop: Control) -> bool: return stop is Button and (stop as Button).text == "Reset to defaults")[0].pressed.emit()
+	_expect("Reset to defaults puts the page back as the game came: %s %s" % [amount.text, (menu._shown[&"auto_fire"] as Button).text],
+		changed and not Settings.auto_fire and is_equal_approx(Settings.brightness, 0.5) and is_equal_approx(Settings.sound_volume, 0.8) and amount.text == "80%" and (menu._shown[&"auto_fire"] as Button).text.ends_with("off"))
+	menu.queue_free()
+	Settings.path = kept
+	await _open()
+	_main.start_map(2, 11)
+	await process_frame
+	paused = true
+	_main.pause_menu.open()
+	await process_frame
+	var gave := [0]
+	_main.pause_menu.gave_up.connect(func() -> void: gave[0] += 1)
+	_main.pause_menu._page.stops().filter(func(stop: Control) -> bool: return (stop as Button).text == "Give up the hunt")[0].pressed.emit()
+	await process_frame
+	var asked := _main.pause_menu._page.stops()
+	_expect("giving up is asked once more, and the safe answer has the keys: %s" % [asked.map(func(stop: Control) -> String: return (stop as Button).text)],
+		gave[0] == 0 and asked.size() == 2 and (asked[0] as Button).text == "Keep hunting" and asked[0].has_focus())
+	_main.pause_menu.back()
+	await process_frame
+	_expect("back from the question is the pause list, the hunt not given up", gave[0] == 0 and (_main.pause_menu._page.stops()[0] as Button).text == "Continue")
+	_main.pause_menu.back()
+	paused = false
+	await _close()
