@@ -782,6 +782,12 @@ func _test_stash() -> void:
 	_check("late draugr run faster each stage", [Run.late_haste(3), snappedf(Run.late_haste(4), 0.001), snappedf(Run.late_haste(10), 0.01)], [1.0, 1.025, 1.19])
 	var bolt_rune := RuneLibrary.find(&"storm")
 	_check("the rune stone says what stands between him and a rune", [RuneStoneView.price_line(bolt_rune, 8), RuneStoneView.price_line(bolt_rune, 12)], ["4 more renown carves it", "Click to carve it for 12 renown"])
+	var way_marks := MapTableView.track(5, false)
+	var way_below := MapTableView.track(11, true)
+	_check("the way on shows the whole hunt: what is done, where he goes, who waits ahead", [way_marks.size(), way_marks[0], way_marks[4], way_marks[5], way_marks[9], way_below.size(), way_below[9], way_below[10]],
+		[10, ["Hrodvar", MapTableView.TRACK_DONE], ["Gullveig", MapTableView.TRACK_NOW], ["Garm", MapTableView.TRACK_AHEAD], ["The last", MapTableView.TRACK_AHEAD], 11, ["The last", MapTableView.TRACK_DONE], ["Helheim", MapTableView.TRACK_NOW]])
+	var way_true: Array = range(1, Run.LENGTH).map(func(stage: int) -> bool: return Level.waits(stage, MapOffer.new()).begins_with(MapTableView.track(1, false)[stage - 1][0]))
+	_check("and names the boss each door's card names", way_true.all(func(same: bool) -> bool: return same), true)
 	var runed := Blessings.new()
 	var hammer_only: Array[StringName] = [&"mjolnir"]
 	var two_skills: Array[StringName] = [&"mjolnir", &"storm"]
