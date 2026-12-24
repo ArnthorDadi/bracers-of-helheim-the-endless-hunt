@@ -880,7 +880,8 @@ func _check_who_waits() -> void:
 	_main.open_station(Station.Kind.MAPS)
 	await process_frame
 	var worth: Array = end_table._cards.map(func(card: Button) -> String: return (card.get_node("TrophyTag") as Label).text.strip_edges())
-	_expect("each last door says what its boss is worth: %s" % [worth], worth == ["Slain 2 times", "Never slain: +3 renown", "Never slain: +3 renown"])
+	_expect("each last door says what its boss is worth: %s" % [worth], # The third door is the cursed one, which pays for both trophies at once.
+		worth == ["Slain 2 times", "Never slain: +3 renown", "Never slain: +8 renown"])
 	_main.player.inventory.trophies.fill(0)
 	end_table.close()
 	_main.start_map(Run.LENGTH, 11)

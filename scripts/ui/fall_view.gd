@@ -73,7 +73,13 @@ static func trophy_row(inventory: Inventory) -> Array:
 	# The name without the byname: the row is short.
 	var fallen: String = Level.END_TITLES[inventory.last_trophy].get_slice(",", 0)
 	var times := inventory.trophies[inventory.last_trophy]
-	var note := "%s's first fall: +%d renown" % [fallen, Inventory.TROPHY_RENOWN] if inventory.trophy_is_new else "%s, %d times now" % [fallen, times]
+	var note := "%s, %d times now" % [fallen, times]
+	if inventory.trophy_is_new and inventory.trophy_is_cursed:
+		note = "%s's first fall, cursed: +%d renown" % [fallen, Inventory.TROPHY_RENOWN + Inventory.CURSED_RENOWN]
+	elif inventory.trophy_is_new:
+		note = "%s's first fall: +%d renown" % [fallen, Inventory.TROPHY_RENOWN]
+	elif inventory.trophy_is_cursed:
+		note = "%s slain cursed: +%d renown" % [fallen, Inventory.CURSED_RENOWN]
 	return ["End bosses slain", slain, " of %d   %s" % [inventory.trophies.size(), note], GOLD]
 
 

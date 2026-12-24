@@ -73,6 +73,10 @@ func gifts() -> int:
 
 ## One plain map, one with a danger, and one with two. Each danger brings a prize.
 ## Three doors to `stage`. Before the last one each leads to another end boss, so who he faces is his to choose.
+## How many dangers make a door cursed.
+const CURSED := 2
+
+
 static func doors(stage: int, rng: RandomNumberGenerator) -> Array[MapOffer]:
 	var offers := three(rng)
 	if Run.is_last(stage):

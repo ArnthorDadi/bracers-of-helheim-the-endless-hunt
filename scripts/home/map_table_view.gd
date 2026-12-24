@@ -116,7 +116,10 @@ func _add_card(offer: MapOffer, at: Vector2, on_the_way := false, waits := "") -
 		if fallen >= 0:
 			# A trophy to take, or one he has.
 			var times := inventory.trophies[fallen]
-			var trophy := _tag(" %s " % trophy_words(times), GOLD if times == 0 else QUIET)
+			var cursed_door := offer.dangers.size() >= MapOffer.CURSED
+			var has_cursed := inventory.cursed_trophies[fallen] > 0
+			var pays := times == 0 or (cursed_door and not has_cursed)
+			var trophy := _tag(" %s " % trophy_words(times, cursed_door, has_cursed), GOLD if pays else QUIET)
 			trophy.name = "TrophyTag"
 			trophy.position = picture.position + Vector2(6, 30)
 			card.add_child(trophy)
@@ -130,10 +133,15 @@ func _add_card(offer: MapOffer, at: Vector2, on_the_way := false, waits := "") -
 
 
 ## What an end boss is worth to him now.
-static func trophy_words(times: int) -> String:
+## Behind a cursed door there is a second trophy to take, until he `has_cursed`.
+static func trophy_words(times: int, cursed_door := false, has_cursed := false) -> String:
+	var more := Inventory.CURSED_RENOWN if cursed_door and not has_cursed else 0
 	if times == 0:
-		return "Never slain: +%d renown" % Inventory.TROPHY_RENOWN
-	return "Slain once" if times == 1 else "Slain %d times" % times
+		return "Never slain: +%d renown" % (Inventory.TROPHY_RENOWN + more)
+	if more > 0:
+		return "Never slain cursed: +%d renown" % more
+	var count := "Slain once" if times == 1 else "Slain %d times" % times
+	return count + ", and cursed" if has_cursed else count
 
 
 ## A few words on a dark strip, to lie on a card's picture.

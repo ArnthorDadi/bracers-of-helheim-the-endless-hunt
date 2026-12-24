@@ -387,7 +387,7 @@ func _travel() -> void:
 			if Run.is_last(level.depth):
 				var won_before: bool = player.inventory.records["wins"] >= 1
 				if level.depth == Run.LENGTH:
-					player.inventory.take_trophy(level.boss_kind)
+					player.inventory.take_trophy(level.boss_kind, level.offer.dangers.size() >= MapOffer.CURSED)
 				player.inventory.end_run(level.depth, true)
 				if level.depth == Run.LENGTH and won_before:
 					_descend()

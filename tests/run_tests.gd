@@ -782,6 +782,23 @@ func _test_stash() -> void:
 	_check("late draugr run faster each stage", [Run.late_haste(3), snappedf(Run.late_haste(4), 0.001), snappedf(Run.late_haste(10), 0.01)], [1.0, 1.025, 1.19])
 	var bolt_rune := RuneLibrary.find(&"storm")
 	_check("the rune stone says what stands between him and a rune", [RuneStoneView.price_line(bolt_rune, 8), RuneStoneView.price_line(bolt_rune, 12)], ["4 more renown carves it", "Click to carve it for 12 renown"])
+	var curse_bag := Inventory.new()
+	curse_bag.renown = 0
+	curse_bag.take_trophy(2)
+	var curse_plain := [curse_bag.renown, curse_bag.trophy_is_cursed, FallView.trophy_row(curse_bag)[2]]
+	curse_bag.take_trophy(2, true)
+	var curse_first := [curse_bag.renown, curse_bag.trophy_is_cursed, FallView.trophy_row(curse_bag)[2]]
+	curse_bag.take_trophy(2, true)
+	curse_bag.take_trophy(0, true)
+	_check("an end boss slain behind a cursed door is a second trophy, paid once", [curse_plain, curse_first, curse_bag.renown, curse_bag.cursed_trophies, curse_bag.after_run().cursed_trophies, FallView.trophy_row(curse_bag)[2]],
+		[[3, false, " of 3   Garm's first fall: +3 renown"], [8, true, " of 3   Garm slain cursed: +5 renown"], 16, [1, 0, 1], [1, 0, 1], " of 3   Hrodvar's first fall, cursed: +8 renown"])
+	_check("a last door says what its trophy still pays", [MapTableView.trophy_words(0, true), MapTableView.trophy_words(2, true), MapTableView.trophy_words(2, true, true), MapTableView.trophy_words(2, false, true), MapTableView.trophy_words(1, false, false)],
+		["Never slain: +8 renown", "Never slain cursed: +5 renown", "Slain 2 times, and cursed", "Slain 2 times, and cursed", "Slain once"])
+	SaveFile.write("user://curse_test.json", curse_bag, 1)
+	var curse_again := Inventory.new()
+	SaveFile.read("user://curse_test.json", curse_again)
+	DirAccess.remove_absolute("user://curse_test.json")
+	_check("cursed trophies are kept in the save", curse_again.cursed_trophies, [1, 0, 1])
 	var way_marks := MapTableView.track(5, false)
 	var way_below := MapTableView.track(11, true)
 	_check("the way on shows the whole hunt: what is done, where he goes, who waits ahead", [way_marks.size(), way_marks[0], way_marks[4], way_marks[5], way_marks[9], way_below.size(), way_below[9], way_below[10]],
