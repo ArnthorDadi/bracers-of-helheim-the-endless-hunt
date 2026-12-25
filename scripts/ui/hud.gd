@@ -150,10 +150,13 @@ func _draw() -> void:
 			var ambushes := "" if level.hidden() == 0 else "%s%d ambush%s" % ["" if level.left() == 0 else "  +  ", level.hidden(), "" if level.hidden() == 1 else "es"]
 			_text("%s%s" % ["" if level.left() == 0 else "%d left" % level.left(), ambushes], Vector2(24, 88), 17, TIP_COLOR)
 		_text("%d gold" % player.inventory.gold, Vector2(24, 62), 17, Loot.GOLD_COLOR)
-		# The artifacts he holds, small, in the order he took them: what they do is told in the Stats screen.
+		# The artifacts he holds, small, in the order he took them. The one under the pointer says what it is.
 		var held := player.inventory.artifacts.held
 		for i: int in held.size():
 			ItemArt.draw_artifact(self, artifact_rect(i), held[i])
+		var pointed := artifact_index(get_local_mouse_position(), held.size())
+		if pointed >= 0:
+			_draw_artifact_words(held[pointed], pointed, held.size())
 	_health.draw(self, Rect2(24, size.y - 50, 280, 24))
 	if not level.is_home and not player.is_dead():
 		_draw_level()
@@ -318,3 +321,28 @@ func _text(text: String, at: Vector2, font_size: int, color: Color = Color.WHITE
 ## Where the picture of the artifact he took as number `index` stands, under the gold.
 static func artifact_rect(index: int) -> Rect2:
 	return Rect2(22.0 + (index % 14) * 34.0, 98.0 + (index / 14) * 34.0, 32.0, 32.0)
+
+
+## Which of the `count` artifact pictures this point is on, or -1 for none.
+static func artifact_index(point: Vector2, count: int) -> int:
+	for i: int in count:
+		if artifact_rect(i).has_point(point):
+			return i
+	return -1
+
+
+## Its name, and what it gives.
+static func artifact_words(id: StringName) -> Array[String]:
+	return [Artifacts.title(id), Artifacts.says(id)]
+
+
+## Under the rows of pictures, so no picture is covered, with a frame around the one it tells of.
+func _draw_artifact_words(id: StringName, index: int, count: int) -> void:
+	var words := artifact_words(id)
+	var font := ThemeDB.fallback_font
+	var top := artifact_rect(count - 1).end.y + 6.0
+	var wide := maxf(font.get_string_size(words[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x, font.get_string_size(words[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x)
+	draw_rect(Rect2(18.0, top, wide + 20.0, 50.0), Color(0.02, 0.03, 0.05, 0.85))
+	draw_rect(artifact_rect(index).grow(1.0), Artifacts.COLOR, false, 2.0)
+	_text(words[0], Vector2(28.0, top + 21.0), 17, Artifacts.COLOR)
+	_text(words[1], Vector2(28.0, top + 41.0), 14)
