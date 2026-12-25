@@ -185,6 +185,7 @@ func _open(save_path: String = "") -> void:
 	# Rest sites take a stage's fight away: only their own check lets them stand.
 	_main.site_odds = 0.0
 	_main.trove_odds = 0.0
+	_main.shop_odds = 0.0
 	# The stop to make ready waits for a click: only its own check lets it.
 	_main.ready_stop = false
 	# The roads of the hunt's map leave one to three doors, by its own dice: only their own checks walk them.
@@ -5957,6 +5958,47 @@ func _check_rest_site() -> void:
 	_expect("a treasure room opens a chest of %d with no fight, and when he has chosen the way on opens for the stage after it" % chest_prizes,
 		at >= 0 and trove.title() == "Treasure room" and chest_shown and chest_prizes == 3 and _main._next_stage == 4 and table.visible and not _main._trove_open
 		and player.inventory.hunt_path == ([0, from, at] as Array[int]))
+	table.close()
+	# A merchant: no fight. Gold buys a ware once; what he cannot pay for stays; then the way goes on.
+	_main.trove_odds = 0.0
+	_main.shop_odds = 1.0
+	_main._map = null
+	player.inventory.hunt_seed = 79
+	map = _main.hunt_map()
+	at = -1
+	for column: int in map.rows[2].size():
+		if (map.rows[2][column] as MapOffer).shop:
+			at = column
+	from = -1
+	for column: int in map.links[1].size():
+		if (map.links[1][column] as Array).has(at):
+			from = column
+	player.inventory.hunt_path.assign([0, from])
+	_main._site_after = 0
+	_main._choose_next(3)
+	await process_frame
+	var shop: MapOffer = map.rows[2][maxi(at, 0)]
+	player.inventory.gold = MapOffer.SHOP_MEAD_PRICE + 5
+	player.health = player.max_health() * 0.5
+	_main._choose(shop)
+	await process_frame
+	var stall: MerchantView = _main.merchant_view
+	var stall_shown: bool = stall.visible and paused and not _main.hoard_view.visible
+	var mead := stall.wares.size() - 2
+	var relics_before := player.inventory.artifacts.held.size()
+	var too_dear := stall.buy(0)
+	var drank := stall.buy(mead)
+	var health_after := player.health
+	var drank_twice := stall.buy(mead)
+	var gold_left := player.inventory.gold
+	stall.press(stall.wares.size())
+	await process_frame
+	await process_frame
+	_expect("a merchant lays out %d wares with no fight: gold buys one once, what he cannot pay for stays, and when he goes on the way opens for the stage after it" % stall.wares.size(),
+		at >= 0 and shop.title() == "Merchant" and stall_shown and stall.wares.size() == MapOffer.SHOP_ARTIFACTS + 2 and not too_dear
+		and player.inventory.artifacts.held.size() == relics_before and drank and not drank_twice and gold_left == 5
+		and is_equal_approx(health_after, player.max_health() * (0.5 + MapOffer.SHOP_MEAD_HEAL)) and not stall.visible
+		and _main._next_stage == 4 and table.visible and player.inventory.hunt_path == ([0, from, at] as Array[int]))
 	table.close()
 	paused = false
 	await _close()

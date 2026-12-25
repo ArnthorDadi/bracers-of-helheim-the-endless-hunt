@@ -449,6 +449,16 @@ func beat(kills: int, streak: int, seconds: int) -> Array[String]:
 	return beaten
 
 
+## False, and nothing taken, when he has less.
+func spend_gold(amount: int) -> bool:
+	if amount < 0 or gold < amount:
+		return false
+	gold -= amount
+	gold_changed.emit()
+	changed.emit()
+	return true
+
+
 ## One orb for gold. False when he cannot pay, or has no room for it.
 func buy_orb(kind: Orb.Kind) -> bool:
 	if kind == Orb.Kind.THREAD or gold < ORB_PRICES[kind] or not add_orbs(kind, 1):

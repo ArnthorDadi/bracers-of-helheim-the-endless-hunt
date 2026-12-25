@@ -37,6 +37,7 @@ var sparring: Sparring
 @onready var hoard_view := HoardView.new()
 @onready var level_view := LevelView.new()
 @onready var site_view := SiteView.new()
+@onready var merchant_view := MerchantView.new()
 @onready var minimap: Minimap = $Interface/Minimap
 @onready var menu_tabs := MenuTabs.new()
 @onready var _darkness: CanvasModulate = $Level/Darkness
@@ -66,6 +67,7 @@ var _realms_told: Array[Biome.Kind] = []
 var smith_odds := MapOffer.SMITH_ODDS
 var site_odds := MapOffer.SITE_ODDS
 var trove_odds := MapOffer.TROVE_ODDS
+var shop_odds := MapOffer.SHOP_ODDS
 ## A treasure room's chest stands open: when he has taken from it, the way goes on.
 var _trove_open := false
 ## Whether he stops to make ready before each stage of a hunt. The scripted hunts switch it off.
@@ -168,6 +170,8 @@ func _ready() -> void:
 	$Interface.add_child(level_view)
 	$Interface.add_child(site_view)
 	site_view.chosen.connect(_rest_at_site)
+	$Interface.add_child(merchant_view)
+	merchant_view.left.connect(_after_room)
 	level_view.chosen.connect(func(rise: int) -> void:
 		_rise(rise)
 		if player.inventory.growth.waiting > 0:
@@ -301,6 +305,10 @@ func _rise(rise: int) -> void:
 func _input(event: InputEvent) -> void:
 	if site_view.visible:
 		site_view.handle(event)
+		get_viewport().set_input_as_handled()
+		return
+	if merchant_view.visible:
+		merchant_view.handle(event)
 		get_viewport().set_input_as_handled()
 		return
 	if level_view.visible:
@@ -514,7 +522,7 @@ func hunt_map() -> HuntMap:
 		inventory.hunt_seed = maxi(1, dice.randi())
 		inventory.hunt_path.clear()
 	if _map == null or _map.seed_used != inventory.hunt_seed:
-		_map = HuntMap.build(inventory.hunt_seed, smith_odds, shrine_odds, cairn_odds, site_odds, trove_odds)
+		_map = HuntMap.build(inventory.hunt_seed, smith_odds, shrine_odds, cairn_odds, site_odds, trove_odds, shop_odds)
 		if own_cairns and inventory.grave_gift >= 0:
 			_map.raise_cairn(inventory.grave_stage, inventory.grave_gift, inventory.grave_by)
 	return _map
@@ -669,6 +677,46 @@ func _open_trove(stage: int) -> void:
 		_after_room()
 
 
+## A merchant: artifacts he lacks, mead and an ember, each once and for gold. By dice of the hunt's seed and the stage.
+func _open_shop(stage: int) -> void:
+	# Without the ceremony no one stops to trade.
+	if not ceremonies:
+		_after_room()
+		return
+	get_tree().paused = true
+	merchant_view.open(player.inventory, shop_wares(stage))
+
+
+func shop_wares(stage: int) -> Array[Dictionary]:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash([player.inventory.hunt_seed, stage, "shop"])
+	var relics: Array[Loot] = []
+	for i: int in MapOffer.SHOP_ARTIFACTS:
+		relics.append(Loot.of_artifact(Artifacts.roll(dice)))
+	player.inventory.fresh_artifacts(relics, dice)
+	var wares: Array[Dictionary] = []
+	for relic: Loot in relics:
+		# One that became an ember (he holds every artifact that fits) is not laid out: the ember row sells those.
+		if relic.kind != Loot.Kind.ARTIFACT:
+			continue
+		var id := relic.artifact
+		wares.append({title = Artifacts.title(id), says = Artifacts.says(id), price = MapOffer.SHOP_ARTIFACT_PRICE, color = relic.color(),
+			picture = StringName("relic_%s" % id), sold = false,
+			buy = func() -> void: hud.show_message(player.inventory.take_artifact(id), relic.color())})
+	wares.append({title = "Horn of mead", says = "%d%% of your health back." % roundi(MapOffer.SHOP_MEAD_HEAL * 100.0), price = MapOffer.SHOP_MEAD_PRICE,
+		color = MapOffer.SITE_COLOR, picture = &"rest", sold = false,
+		buy = func() -> void:
+			var wounded := player.health
+			player.heal(player.max_health() * MapOffer.SHOP_MEAD_HEAL)
+			hud.show_message("You drank: +%d health" % roundi(player.health - wounded), MapOffer.SITE_COLOR)})
+	wares.append({title = "Dwarven Ember", says = "New bonuses for a bracer.", price = MapOffer.SHOP_EMBER_PRICE,
+		color = MapOffer.REWARD_COLORS[MapOffer.Reward.ORBS], picture = &"ember", sold = false,
+		buy = func() -> void:
+			player.inventory.add_orbs(Orb.Kind.EMBER, 1)
+			hud.show_message("+ 1 Dwarven Ember", MapOffer.REWARD_COLORS[MapOffer.Reward.ORBS])})
+	return wares
+
+
 ## A room without a fight is behind him: the way on, from the stage after it.
 func _after_room() -> void:
 	get_tree().paused = false
@@ -691,6 +739,9 @@ func _choose(offer: MapOffer) -> void:
 		_next_stage = 0
 		if offer.trove:
 			_open_trove(stage)
+			return
+		if offer.shop:
+			_open_shop(stage)
 			return
 		if not ceremonies:
 			_rest_at_site(SiteView.REST)
