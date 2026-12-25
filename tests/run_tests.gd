@@ -972,6 +972,22 @@ func _test_home() -> void:
 		[is_equal_approx(blast_bag.stat(&"aftershock", 0.0), 0.2), is_equal_approx(blast_bag.stat(&"burning", 0.0), 0.25), Artifacts.ALL.size(),
 			BracerScreen.artifact_rows(Artifacts.ALL.size()) * 3 >= Artifacts.ALL.size(), BlessingView.picture_of(32), BlessingView.picture_of(33)],
 		[true, true, 30, true, &"relic_scale", &"relic_cinder"])
+	var dead_seen: Array[StringName] = []
+	var blast_seen: Array[StringName] = []
+	for dead_try: int in 40:
+		var dead_dice := RandomNumberGenerator.new()
+		dead_dice.seed = dead_try
+		for dead_rune: StringName in [&"mjolnir", &"jotunn"]:
+			var dead_bag := Inventory.new()
+			dead_bag.bracer = _bracer(ALL, [dead_rune])
+			var dead_three: Array[Loot] = [Loot.of_artifact(&"scale"), Loot.of_artifact(&"cinder"), Loot.of_artifact(Artifacts.roll(dead_dice))]
+			dead_bag.fresh_artifacts(dead_three, dead_dice)
+			for dead_one: Loot in dead_three:
+				(dead_seen if dead_rune == &"mjolnir" else blast_seen).append(dead_one.artifact)
+	_check("a pick never holds an artifact that does nothing for the skill he carries: the two for blasts go to one who blasts, and become others for one who throws",
+		[dead_seen.has(&"scale") or dead_seen.has(&"cinder"), dead_seen.size(), blast_seen.count(&"scale"), blast_seen.count(&"cinder"),
+			Artifacts.fits(&"scale", [&"surtr"] as Array[StringName]), Artifacts.fits(&"whetstone", [] as Array[StringName])],
+		[false, 120, 40, 40, true, true])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true

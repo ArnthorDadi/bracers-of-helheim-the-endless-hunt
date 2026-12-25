@@ -144,15 +144,19 @@ func take_artifact(id: StringName) -> String:
 	return "%s is yours" % Artifacts.title(id)
 
 
-## So no pick offers one he holds or the same one twice: such a one becomes another he lacks, or an
-## ember once he holds them all.
+## So no pick offers one he holds, the same one twice, or one that does nothing for the skill he carries:
+## such a one becomes another he lacks, or an ember once none is left.
 func fresh_artifacts(prizes: Array[Loot], rng: RandomNumberGenerator) -> void:
 	var seen: Array[StringName] = []
+	var carried: Array[StringName] = []
+	for spec: SkillSpec in bracer.resolve():
+		carried.append(spec.rune.id)
+	var fitting := func(id: StringName) -> bool: return Artifacts.fits(id, carried)
 	for i: int in prizes.size():
 		if prizes[i].kind != Loot.Kind.ARTIFACT:
 			continue
-		if artifacts.has(prizes[i].artifact) or seen.has(prizes[i].artifact):
-			var left := artifacts.open(seen)
+		if artifacts.has(prizes[i].artifact) or seen.has(prizes[i].artifact) or not fitting.call(prizes[i].artifact):
+			var left := artifacts.open(seen).filter(fitting)
 			prizes[i] = Loot.of(Loot.Kind.EMBER) if left.is_empty() else Loot.of_artifact(left[rng.randi() % left.size()])
 		if prizes[i].kind == Loot.Kind.ARTIFACT:
 			seen.append(prizes[i].artifact)
