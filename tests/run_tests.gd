@@ -834,6 +834,14 @@ func _test_home() -> void:
 		[fire_slam.parts.keys(), float(fire_slam.parts[&"fire"]) < float(plain_slam.parts[&"physical"]), fire_slam.radius > plain_slam.radius, fire_slam.ignored.size(),
 		is_equal_approx(fire_slam.cooldown, plain_slam.cooldown), Blessings.BLAST_RUNES.has(&"surtr"), RuneLibrary.find(&"surtr").is_skill()],
 		[[&"fire"], true, true, 1, true, true, true])
+	var fall_gifts := Blessings.new()
+	fall_gifts.taken = [36, 37] as Array[int]
+	var fall_tags: Array[StringName] = RuneLibrary.find(&"surtr").tags
+	var slam_only: Array[StringName] = RuneLibrary.find(&"jotunn").tags
+	_check("the fifth skill has two gifts of its own, which touch no other skill",
+		[Blessings.RUNED.get(36), Blessings.RUNED.get(37), is_equal_approx(StatMod.total(1.0, &"speed", fall_gifts.mods(), fall_tags), 1.4), is_equal_approx(StatMod.total(10.0, &"damage", fall_gifts.mods(), fall_tags), 15.0),
+		StatMod.total(1.0, &"speed", fall_gifts.mods(), slam_only), StatMod.total(10.0, &"damage", fall_gifts.mods(), slam_only)],
+		[&"surtr", &"surtr", true, true, 1.0, 10.0])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true
@@ -1618,7 +1626,7 @@ func _test_stash() -> void:
 			named_twice.append(name_read)
 		named[name_read] = true
 	_check("no gift, rune, mythic bracer, boon, rise or best armor shares its name with another", [named_twice, named.size() > 80], [[] as Array[String], true])
-	_check("every joined gift is born of two plain ones, and every gift is plain, joined or for a rune", [joined_ok, Blessings.JOINED.size(), Blessings.RUNED.size(), Blessings.ALL.size()], [true, 8, 8, 36])
+	_check("every joined gift is born of two plain ones, and every gift is plain, joined or for a rune", [joined_ok, Blessings.JOINED.size(), Blessings.RUNED.size(), Blessings.ALL.size()], [true, 8, 10, 38])
 	var hoard_dice := RandomNumberGenerator.new()
 	hoard_dice.seed = 9
 	var hoard_tiers := [0, 0, 0]
