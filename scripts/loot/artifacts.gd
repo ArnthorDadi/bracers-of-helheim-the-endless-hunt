@@ -45,6 +45,9 @@ const ALL: Array[Array] = [
 	[&"ring", "Andvaranaut", "Rarer loot turns up 30% more often", &"find", StatMod.Kind.INCREASED, 0.3],
 	# The only thing that gives it: without one the Stats page's line on ambushes could never change.
 	[&"horn", "Gjallarhorn", "The map shows where ambushes wait", &"warn", StatMod.Kind.FLAT, 1.0],
+	# Two that only a support rune gave: a throw that comes back, at a price as the rune has one, and a blast that pulls.
+	[&"grip", "Járngreipr", "Thrown things come back to you. Each hit is 15% softer.", &"returns", StatMod.Kind.FLAT, 1.0, &"damage", StatMod.Kind.MORE, -0.15],
+	[&"net", "Rán's Net", "Blasts pull enemies to their middle", &"pull", StatMod.Kind.FLAT, 1.0],
 ]
 
 ## The three that add an element show it in their picture: the frame stays an artifact's own.
@@ -54,7 +57,8 @@ const TINTS: Dictionary = {&"coal": Color("ff7a45"), &"tear": Color("9fd8ff"), &
 ## through are a throw's, a leap is a throw's or a bolt's, a second strike and fire on the ground are a blast's.
 const SHAPED: Dictionary = {
 	&"projectiles": [Rune.Shape.PROJECTILE], &"pierces": [Rune.Shape.PROJECTILE], &"chains": [Rune.Shape.PROJECTILE, Rune.Shape.BOLT],
-	&"aftershock": [Rune.Shape.SLAM, Rune.Shape.NOVA], &"burning": [Rune.Shape.SLAM, Rune.Shape.NOVA]}
+	&"aftershock": [Rune.Shape.SLAM, Rune.Shape.NOVA], &"burning": [Rune.Shape.SLAM, Rune.Shape.NOVA],
+	&"returns": [Rune.Shape.PROJECTILE], &"pull": [Rune.Shape.SLAM, Rune.Shape.NOVA]}
 
 ## The ids of those he holds, in the order he took them.
 var held: Array[StringName] = []
