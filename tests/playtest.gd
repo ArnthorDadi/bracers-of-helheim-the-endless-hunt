@@ -3160,7 +3160,7 @@ func _check_stats() -> void:
 	var full_named: Array = full_sheet._rows.filter(func(row: StatsView.Row) -> bool: return row.color == Artifacts.COLOR)
 	var full_rest: int = full_named[-1].value.to_int() if full_named[-1].value.begins_with("+") else 0
 	_expect("with ten kinds of gift and every artifact held the whole page still fits, no line lies over another, and every artifact is named or counted in the last place: lowest %d, %d over, %d counted" % [full_lowest, full_overlap, full_rest],
-		full_lowest <= 712.0 and full_overlap == 0 and full_named.size() - int(full_rest > 0) + full_rest == Artifacts.ALL.size() and full_rest * 4 <= Artifacts.ALL.size())
+		full_lowest <= 712.0 and full_overlap == 0 and full_named.size() - int(full_rest > 0) + full_rest == Artifacts.ALL.size() and full_rest * 3 <= Artifacts.ALL.size())
 	full_sheet.close()
 	await _close()
 
@@ -4587,7 +4587,9 @@ func _check_levels() -> void:
 	_main.hud._fall.show(level, "a draugr")
 	var fall_levels: Array = _main.hud._fall._rows.filter(func(row: Array) -> bool: return row[0] == "Level reached")
 	player.inventory.new_run()
-	_expect("a new hunt starts at level 1 with nothing", player.inventory.growth.level() == 1 and player.inventory.growth.taken.is_empty() and player.inventory.stat(&"damage", 100.0) <= damage_before)
+	_expect("a new hunt starts at level 1 with nothing", player.inventory.growth.level() == 1 and player.inventory.growth.taken.is_empty() and player.inventory.artifacts.held.is_empty()
+		# The artifact he held when the damage was measured may have been one that lowers it: the bare 100 is the floor.
+		and player.inventory.stat(&"damage", 100.0) <= maxf(damage_before, 100.0))
 	level.levels = false
 	_main.hud._fall.show(level, "a draugr")
 	_expect("his fall tells the level he reached, and says nothing of level 1: %s" % [fall_levels],

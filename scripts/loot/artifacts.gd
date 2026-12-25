@@ -48,6 +48,9 @@ const ALL: Array[Array] = [
 	# Two that only a support rune gave: a throw that comes back, at a price as the rune has one, and a blast that pulls.
 	[&"grip", "Járngreipr", "Thrown things come back to you. Each hit is 15% softer.", &"returns", StatMod.Kind.FLAT, 1.0, &"damage", StatMod.Kind.MORE, -0.15],
 	[&"net", "Rán's Net", "Blasts pull enemies to their middle", &"pull", StatMod.Kind.FLAT, 1.0],
+	# Two more with a price: a wide leap that hits softer, and faster growth that leaves him open.
+	[&"claw", "Hati's Claw", "Hammers and bolts leap to 2 more enemies. Each hit is 20% softer.", &"chains", StatMod.Kind.FLAT, 2.0, &"damage", StatMod.Kind.MORE, -0.2],
+	[&"bargain", "Odin's Bargain", "Experience shards are worth 50% more. You take 15% more damage.", &"shard_worth", StatMod.Kind.INCREASED, 0.5, &"damage_taken", StatMod.Kind.INCREASED, 0.15],
 ]
 
 ## The three that add an element show it in their picture: the frame stays an artifact's own.
