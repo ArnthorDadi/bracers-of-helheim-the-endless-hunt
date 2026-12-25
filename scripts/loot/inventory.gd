@@ -357,6 +357,15 @@ func name_bracer() -> void:
 	BracerForge.name_it(bracer, int(records["runs"]), rng)
 
 
+## Threads held from before there was one orb for sockets and links become that orb.
+func settle_threads() -> void:
+	for i: int in slots.size():
+		var orb := slots[i] as Orb
+		if orb != null and orb.kind == Orb.Kind.THREAD:
+			slots[i] = null
+			add_orbs(Orb.Kind.AWL, orb.count)
+
+
 ## Takes everything he wore and carried. Nothing survives a hunt.
 func new_run() -> void:
 	var next := after_run()
@@ -393,7 +402,7 @@ func beat(kills: int, streak: int, seconds: int) -> Array[String]:
 
 ## One orb for gold. False when he cannot pay, or has no room for it.
 func buy_orb(kind: Orb.Kind) -> bool:
-	if gold < ORB_PRICES[kind] or not add_orbs(kind, 1):
+	if kind == Orb.Kind.THREAD or gold < ORB_PRICES[kind] or not add_orbs(kind, 1):
 		return false
 	gold -= ORB_PRICES[kind]
 	gold_changed.emit()
@@ -511,6 +520,10 @@ func find_orb(kind: Orb.Kind) -> Orb:
 
 ## Returns false when there is no room for a new stack.
 func add_orbs(kind: Orb.Kind, count: int) -> bool:
+	# There is no orb for links any more: one orb gives sockets and links them. A thread from an older
+	# save, or from anywhere else, is that orb.
+	if kind == Orb.Kind.THREAD:
+		kind = Orb.Kind.AWL
 	var stack := find_orb(kind)
 	if stack != null:
 		stack.count += count
@@ -556,8 +569,8 @@ func replace_with(loot: Loot) -> String:
 ## False when the bag had no room for one of them.
 func smith_work() -> bool:
 	var all := true
-	for kind: int in Orb.Kind.size():
-		all = add_orbs(kind as Orb.Kind, 1) and all
+	for kind: Orb.Kind in Orb.USED:
+		all = add_orbs(kind, 1) and all
 	changed.emit()
 	return all
 
@@ -657,6 +670,7 @@ func _reroll_sockets(target: Bracer) -> bool:
 	if target.socket_count >= Bracer.MAX_SOCKETS:
 		return false
 	target.socket_count = rng.randi_range(target.socket_count + 1, Bracer.MAX_SOCKETS)
+	target.pack_links()
 	target.regrade()
 	return true
 

@@ -31,6 +31,12 @@ const HOARD_GOLD := 2.0
 ## The most his bonus to better loot can make of that share.
 const ARTIFACT_MOST := 0.9
 
+## How often what would be an artifact or an orb is the orb for more sockets, while his bracer has too few.
+const SOCKET_HUNGER := 0.75
+## Set by the level before it rolls: his bracer has fewer than Bracer.ENOUGH_SOCKETS, and until it has them
+## every chest and boss holds an orb for more, and the picks offer it far more often.
+static var wants_sockets := false
+
 var kind: Kind
 var rune: Rune
 var bracer: Bracer
@@ -84,7 +90,7 @@ static func roll(source: Source, depth: int, find: float, owned: Array[StringNam
 			for i: int in 3:
 				drops.append(_roll_one(source, depth, find, rng))
 		Source.CHEST:
-			drops.append(_for_the_bracer(rng))
+			drops.append(of(Kind.AWL) if wants_sockets else _keepsake(find, rng))
 			var skills := RuneLibrary.pool().filter(func(rune: Rune) -> bool: return rune.is_skill())
 			var missing := skills.filter(func(rune: Rune) -> bool: return not owned.has(rune.id))
 			# He starts with one skill. The first chest always has a second.
@@ -94,7 +100,7 @@ static func roll(source: Source, depth: int, find: float, owned: Array[StringNam
 				drops.append(_roll_one(source, depth, find, rng))
 		Source.BOSS:
 			drops.append(of_rune(_new_rune(owned, rng)))
-			drops.append(_for_the_bracer(rng))
+			drops.append(of(Kind.AWL) if wants_sockets else _keepsake(find, rng))
 			drops.append(of_artifact(Artifacts.roll(rng)))
 			for i: int in 5:
 				drops.append(_roll_one(source, depth, find, rng))
@@ -110,8 +116,6 @@ static func prize(depth: int, find: float, rng: RandomNumberGenerator) -> Loot:
 	if at < 0.15:
 		var gold: Array = GOLD[Source.CHEST]
 		return of_gold(maxi(1, roundi(rng.randf_range(gold[0], gold[1]) * HOARD_GOLD * (1.0 + GOLD_GROWTH * (depth - 1)))))
-	if at < 0.27:
-		return of(Kind.THREAD)
 	if at < 0.4:
 		return of(Kind.EMBER)
 	if at < 0.6:
@@ -123,8 +127,6 @@ static func prize(depth: int, find: float, rng: RandomNumberGenerator) -> Loot:
 ## One of the three a chest offers: an orb, a rune or gear. No gold: the chest spills that beside them.
 static func choice(depth: int, find: float, rng: RandomNumberGenerator) -> Loot:
 	var at := rng.randf()
-	if at < 0.12:
-		return of(Kind.THREAD)
 	if at < 0.26:
 		return of(Kind.EMBER)
 	if at < 0.34:
@@ -203,8 +205,6 @@ static func _roll_one(source: Source, depth: int, find: float, rng: RandomNumber
 	var at := rng.randf()
 	if at < 0.3:
 		return of(Kind.BLOOD)
-	if at < 0.38:
-		return of(Kind.THREAD)
 	if at < 0.47:
 		return of(Kind.EMBER)
 	if at < 0.64:
@@ -216,13 +216,15 @@ static func _roll_one(source: Source, depth: int, find: float, rng: RandomNumber
 ## An artifact, or an orb that betters the one bracer he wears all hunt: no bracer is ever found.
 ## His bonus to better loot makes it an artifact more often.
 static func _keepsake(find: float, rng: RandomNumberGenerator) -> Loot:
+	if wants_sockets and rng.randf() < SOCKET_HUNGER:
+		return of(Kind.AWL)
 	if rng.randf() < minf(ARTIFACT_MOST, ARTIFACT_SHARE * (1.0 + find)):
 		return of_artifact(Artifacts.roll(rng))
 	return _for_the_bracer(rng)
 
 
-static func _for_the_bracer(rng: RandomNumberGenerator) -> Loot:
-	return of(Kind.AWL if rng.randf() < 0.5 else Kind.THREAD)
+static func _for_the_bracer(_rng: RandomNumberGenerator) -> Loot:
+	return of(Kind.AWL)
 
 
 static func _fitting_support(skill: StringName, rng: RandomNumberGenerator) -> Rune:

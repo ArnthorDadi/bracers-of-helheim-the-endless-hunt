@@ -67,6 +67,7 @@ static func read(path: String, inventory: Inventory) -> Dictionary:
 	for i: int in Inventory.SLOTS:
 		# There is no bag: gear and runes that lay loose in an older save are left behind. Orbs stay.
 		inventory.slots[i] = _unpack_item(data["slots"][i]) as Orb
+	inventory.settle_threads()
 	inventory.gold = int(data["gold"])
 	inventory.met.assign(data["met"])
 	inventory.deeds.unpack(data["deeds"])

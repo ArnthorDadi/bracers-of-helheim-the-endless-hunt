@@ -28,7 +28,7 @@ const REWARDS: Array[String] = [
 	"A bracer socket",
 	"2 artifacts in the boss's three",
 	"A hoard of gold",
-	"4 embers, 4 threads",
+	"4 embers, 1 awl",
 	"Half your health back"]
 const REWARD_COLORS: Array[Color] = [Color.WHITE, Color(0.5, 0.75, 1.0), Color(1.0, 0.6, 0.25), Color(0.8, 0.85, 0.9), Color(1.0, 0.8, 0.4), Color(0.75, 0.6, 1.0), Color(0.5, 0.9, 0.55)]
 const REWARD_RUNES := 2
@@ -197,7 +197,7 @@ func reward_loot(rng: RandomNumberGenerator, owned: Array[StringName], depth: in
 		Reward.ORBS:
 			for i: int in REWARD_ORBS:
 				drops.append(Loot.of(Loot.Kind.EMBER))
-				drops.append(Loot.of(Loot.Kind.THREAD))
+			drops.append(Loot.of(Loot.Kind.AWL))
 	return drops
 
 

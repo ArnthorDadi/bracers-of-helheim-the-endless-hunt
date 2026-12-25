@@ -9,7 +9,9 @@ const GRADE_COLORS: Array[Color] = [Color("c8ccd4"), Color("7ddc8a"), Color("7d9
 ## The share of its fullest bonuses each grade gives, lowest to highest.
 const GRADE_SHARES: Array[Vector2] = [Vector2(0.3, 0.45), Vector2(0.45, 0.6), Vector2(0.6, 0.75), Vector2(0.75, 0.9), Vector2(0.9, 1.0)]
 ## The grade after so many steps up from two sockets and one link.
-const GRADE_OF_STEPS: Array[int] = [0, 1, 2, 2, 3, 3, 4]
+const GRADE_OF_STEPS: Array[int] = [0, 1, 1, 2, 3, 3, 4]
+## Until it has this many, loot leans towards the orb for more sockets (Loot.wants_sockets).
+const ENOUGH_SOCKETS := 3
 ## Bonuses that count things.
 const WHOLE: Array[StringName] = [&"max_health", &"life_on_kill", &"chains", &"projectiles", &"dodges", &"warn"]
 
@@ -72,12 +74,8 @@ func regrade() -> void:
 
 ## Puts the links in a row from the first socket: as many as there were, and never past the last socket.
 func pack_links() -> void:
-	var kept := {}
-	for link: Vector2i in links:
-		kept[link] = true
-	var count := mini(kept.size(), socket_count - 1)
 	links.clear()
-	for i: int in count:
+	for i: int in socket_count - 1:
 		links.append(Vector2i(i, i + 1))
 
 

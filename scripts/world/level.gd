@@ -393,6 +393,7 @@ func add_effect(effect: Node2D) -> void:
 
 ## `wait` is the time until the first drop comes out.
 func drop_loot(source: Loot.Source, at: Vector2, wait: float = 0.0) -> Array[Loot]:
+	_tell_loot()
 	var find := player.inventory.stat(&"find", 1.0) - 1.0
 	if offer.prizes.has(MapOffer.Prize.FORTUNE):
 		find = (1.0 + find) * 2.0 - 1.0
@@ -419,11 +420,27 @@ func open_hoard(at: Vector2, forced := -1, golden := true) -> void:
 	dice.seed = hash([map_seed_used, Vector2i(at)])
 	var tier := Chest.tier_of(dice.randf()) if forced < 0 else forced
 	var find := player.inventory.stat(&"find", 1.0) - 1.0
+	_tell_loot()
 	var prizes: Array[Loot] = []
 	for i: int in Chest.PRIZES[tier]:
 		prizes.append(Loot.treasure(depth, dice) if tier == Chest.Tier.KINGLY else Loot.choice(depth, find, dice))
+	if tier != Chest.Tier.KINGLY:
+		_offer_sockets(prizes, 0)
 	player.inventory.fresh_artifacts(prizes, dice)
 	hoard_opened.emit(prizes, tier, at, golden, "")
+
+
+## Says to the loot rolls whether his bracer still has too few sockets.
+func _tell_loot() -> void:
+	Loot.wants_sockets = player != null and player.inventory.bracer.socket_count < Bracer.ENOUGH_SOCKETS
+
+
+## While his bracer has too few sockets, a pick always holds the orb for more: it takes this place
+## unless one is among them already.
+func _offer_sockets(prizes: Array[Loot], place: int) -> void:
+	_tell_loot()
+	if Loot.wants_sockets and not prizes.any(func(prize: Loot) -> bool: return prize.kind == Loot.Kind.AWL):
+		prizes[place] = Loot.of(Loot.Kind.AWL)
 
 
 ## What a fallen boss leaves. His gold and blood, and what the map promised, burst out of him as before.
@@ -455,11 +472,15 @@ func boss_prizes(at: Vector2) -> Array[Loot]:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = hash([map_seed_used, Vector2i(at), depth])
 	var find := player.inventory.stat(&"find", 1.0) - 1.0
+	_tell_loot()
 	var prizes: Array[Loot] = [Loot.choice(depth, find, dice), Loot.choice(depth, find, dice), Loot.treasure(depth, dice)]
 	# A room of artifacts keeps its word here: its two are two of the three.
 	var promised := offer.promised_artifacts(dice, depth)
 	for i: int in mini(promised.size(), 2):
 		prizes[i] = promised[i]
+	# A room that promised two artifacts keeps its word before anything else.
+	if promised.size() < 2:
+		_offer_sockets(prizes, 1)
 	player.inventory.fresh_artifacts(prizes, dice)
 	return prizes
 
