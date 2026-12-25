@@ -210,6 +210,10 @@ const PICTURES := {
 	&"relic_ring": [
 		"............", ".....ww.....", "....wood....", ".....dd.....", "...oooooo...", "..oo....oo..",
 		"..o......o..", "..o......o..", "..oo....od..", "...oooodd...", "....dddd....", "............"],
+	# A curved horn: wide mouth up to the right, thin tip up to the left.
+	&"relic_horn": [
+		"............", "..........ww", ".........woo", "w.......wood", "wo.....woood", "wo....woood.",
+		".wo..woood..", ".wooooood...", "..wooood....", "...dddd.....", "............", "............"],
 	# A horseshoe.
 	&"relic_horseshoe": [
 		"............", "...wwwwww...", "..woooooood.", ".woo....ood.", ".wo......od.", ".wo......od.",
