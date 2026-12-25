@@ -78,6 +78,12 @@ const CULL_COLOR := Color("c8f0a0")
 var health := 1.0
 var max_health := 1.0
 var damage := 8.0
+## Touching him hurts: this share of his blow when their bodies overlap, and not again for TOUCH_WAIT seconds.
+## The wound-up blow stays the hard one. A body is touched a little inside its rim, so brushing past is free.
+const TOUCH_SHARE := 0.5
+const TOUCH_WAIT := 1.0
+const TOUCH_SLACK := 3.0
+var _touch_wait := 0.0
 var radius := RADIUS
 var knockback_taken := 1.0
 var bar_height := 80.0
@@ -284,6 +290,7 @@ func _process(delta: float) -> void:
 	_separate()
 	ground = level.map.constrain(ground, radius)
 	position = Iso.to_screen(ground)
+	_touch(delta)
 	_flash = maxf(0.0, _flash - delta * 7.0)
 	_recoil = maxf(0.0, _recoil - delta * 5.0)
 	_animate()
@@ -405,6 +412,21 @@ func _think(delta: float) -> void:
 			_timer -= delta
 			if _timer <= 0.0:
 				_state = State.CHASE
+
+
+## His body on the player's: it hurts, whoever walked into whom. Not while he rises from the ground or stands
+## frozen, and never through a dodge (the player's own grace and dodge decide that).
+func _touch(delta: float) -> void:
+	_touch_wait = maxf(0.0, _touch_wait - delta)
+	var prey := level.player
+	if _touch_wait > 0.0 or _rising > 0.0 or prey.is_dead() or ailments.speed_factor() <= 0.0:
+		return
+	if ground.distance_to(prey.ground) > radius + Player.RADIUS - TOUCH_SLACK:
+		return
+	var before := prey.health
+	prey.take_damage(damage * TOUCH_SHARE, false, spoken_name())
+	if prey.health < before:
+		_touch_wait = TOUCH_WAIT
 
 
 func _show_swipe(color: Color) -> void:

@@ -6045,6 +6045,7 @@ func _check_rest_site() -> void:
 	paused = false
 	await _close()
 	await _check_run_log()
+	await _check_touch()
 
 
 ## A rune taken from a pick goes into the bracer when it would work there at once, and the pick says what it will do.
@@ -6277,3 +6278,48 @@ func _check_run_log() -> void:
 		and not (second.get("runes", []) as Array).is_empty()
 		and last.get("kind") == "hunt" and last.get("outcome") == "died" and last.get("killer") == "The long dark")
 	await _close()
+
+
+## An enemy's body on his hurts, once a second for each enemy; one that sleeps or stands apart does not.
+func _check_touch() -> void:
+	await _open()
+	var player: Player = _main.player
+	var level: Level = _main.level
+	_main.start_map(1, 5)
+	for i: int in 10:
+		await process_frame
+	var foe := level.spawn(Level.DRAUGR, player.ground + Vector2(400, 0))
+	level.wake(foe)
+	foe._rising = 0.0
+	# He stands spent after a blow, so nothing but his body can hurt.
+	foe._state = Draugr.State.RECOVER
+	foe._timer = 99.0
+	foe.ground = player.ground + Vector2(10, 0)
+	player._grace_left = 0.0
+	var whole := player.health
+	await process_frame
+	await process_frame
+	var touched := whole - player.health
+	var due := foe.damage * Draugr.TOUCH_SHARE * player.damage_taken() * level.offer.harm()
+	player._grace_left = 0.0
+	foe.ground = player.ground + Vector2(10, 0)
+	for i: int in 10:
+		await process_frame
+	var again := whole - player.health
+	foe._touch_wait = 0.0
+	foe._asleep = true
+	player._grace_left = 0.0
+	for i: int in 5:
+		await process_frame
+	var asleep := whole - player.health
+	foe._asleep = false
+	foe.ground = player.ground + Vector2(foe.radius + Player.RADIUS + 4.0, 0)
+	foe._timer = 99.0
+	for i: int in 3:
+		await process_frame
+	var apart := whole - player.health
+	_expect("an enemy's body on his hurts for half its blow, not again within a second, and not while it sleeps or stands apart: %.1f of %.1f" % [touched, due],
+		is_equal_approx(touched, due) and due > 0.0 and is_equal_approx(again, touched) and is_equal_approx(asleep, touched) and is_equal_approx(apart, touched)
+		and player.harm.has(foe.spoken_name()))
+	await _close()
+
