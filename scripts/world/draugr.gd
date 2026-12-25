@@ -93,6 +93,8 @@ var loot_source := Loot.Source.DRAUGR
 var kind_name := "Draugr"
 ## Shown the first time the player meets this kind. Kinds without a trick have none.
 var tip_title := ""
+## For each name an enemy was spoken of by: what to do about its kind, so a fall can say it again.
+static var tips_heard: Dictionary[String, String] = {}
 var tip := ""
 var elite_name := ""
 ## How far his name stands above its own place, clear of another elite's name.
@@ -213,7 +215,10 @@ func _ready() -> void:
 
 ## As in "slain by".
 func spoken_name() -> String:
-	return Lore.a(kind_name if elite_name == "" else elite_name)
+	var spoken := Lore.a(kind_name if elite_name == "" else elite_name)
+	if tip != "":
+		tips_heard[spoken] = "%s: %s" % [tip_title, tip]
+	return spoken
 
 
 func wake() -> void:
