@@ -24,6 +24,7 @@ var _path: Array[int] = []
 var _on_the_way := false
 ## A stage of the map: every one of them, by row and then column.
 var _nodes: Array[Button] = []
+var _dragging := false
 ## The card of a stage he points at but cannot take.
 var _peek: Button
 ## The stage whose card is shown: row and column.
@@ -66,6 +67,16 @@ static func scroll_for(stage: int) -> float:
 	return clampf(node_at(stage, 0, 3).y - CHART.size.y * 0.62, 0.0, SHEET_HEIGHT - CHART.size.y)
 
 
+## Whether a press here takes hold of the map: on the chart and on no stage.
+func can_drag(at: Vector2) -> bool:
+	if not CHART.has_point(at):
+		return false
+	for node: Button in _nodes:
+		if is_instance_valid(node) and node.get_global_rect().has_point(get_global_transform() * at):
+			return false
+	return true
+
+
 func _scroll_to(y: float) -> void:
 	if _sheet != null:
 		# On whole pixels: the stages' pictures stay sharp.
@@ -75,6 +86,13 @@ func _scroll_to(y: float) -> void:
 
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or _map == null or _sheet == null:
+		return
+	# The map is dragged by its empty ground, as a sheet of paper is: a press on a stage is that stage's.
+	if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		_dragging = (event as InputEventMouseButton).pressed and can_drag(get_local_mouse_position())
+	elif event is InputEventMouseMotion and _dragging:
+		_scroll_to(-_sheet.position.y - (event as InputEventMouseMotion).relative.y)
+		get_viewport().set_input_as_handled()
 		return
 	var way := 0.0
 	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and CHART.has_point(get_local_mouse_position()):
@@ -433,7 +451,8 @@ func _draw_roads() -> void:
 	for row: int in _map.rows.size():
 		for column: int in _map.rows[row].size():
 			var met := meetings(_map.rows[row][column])
-			var behind := row < _path.size()
+			# Whom he did meet stays bright behind him; whom he passed by fades.
+			var behind := row < _path.size() and _path[row] != column
 			for m: int in met.size():
 				var at := node_at(row + 1, column, _map.rows[row].size()) + Vector2(NODE / 2.0 + 2.0 + m * 24.0, -NODE / 2.0 - 6.0)
 				_sheet.draw_circle(at + Vector2(10, 10), 13.0, Color(0.04, 0.05, 0.08, 0.5 if behind else 0.95))
