@@ -30,6 +30,8 @@ const REWARDS: Array[String] = [
 	"A hoard of gold",
 	"4 embers, 1 awl",
 	"Half your health back"]
+## A word for each on the map's legend.
+const REWARD_NAMES: Array[String] = ["", "Runes", "Socket", "Artifacts", "Gold", "Embers", "Rest"]
 const REWARD_COLORS: Array[Color] = [Color.WHITE, Color(0.5, 0.75, 1.0), Color(1.0, 0.6, 0.25), Color(0.8, 0.85, 0.9), Color(1.0, 0.8, 0.4), Color(0.75, 0.6, 1.0), Color(0.5, 0.9, 0.55)]
 const REWARD_RUNES := 2
 const REWARD_ARTIFACTS := 2
@@ -150,6 +152,8 @@ static func doors(stage: int, rng: RandomNumberGenerator) -> Array[MapOffer]:
 		var first := rng.randi() % Level.BOSSES.size()
 		for i: int in offers.size():
 			offers[i].ender = (first + i) % Level.BOSSES.size()
+			# The hunt ends with him: a prize for after it would be a promise of nothing.
+			offers[i].reward = Reward.NONE
 	return offers
 
 

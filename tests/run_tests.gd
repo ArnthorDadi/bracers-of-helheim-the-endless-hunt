@@ -1408,6 +1408,12 @@ func _test_home() -> void:
 				rest_between += 1 if door.reward == MapOffer.Reward.REST else 0
 	_check("no room of the first stage gives rest, for he sets out whole, and its three prizes still differ; every room of the last stage before the end boss gives rest; between them rest stands as it did: %d" % rest_between,
 		[rest_first, first_differ, rest_camp, rest_between > 200], [0, true, 200 * HuntMap.COLUMNS, true])
+	var end_door: MapOffer = HuntMap.build(3).rows[Run.LENGTH - 1][0]
+	var way_door: MapOffer = HuntMap.build(3).rows[3][0]
+	_check("the end boss's stage promises no prize, for the hunt ends with him, and its card says so; a stage on the way still names its prize; the legend has a word for every prize",
+		[end_door.reward, end_door.ender >= 0, MapTableView._describe(end_door, true).contains("The end of the hunt"), MapTableView._describe(end_door, true).contains("Prize:"),
+			MapTableView._describe(way_door, true).contains("Prize:"), MapOffer.REWARD_NAMES.size() == MapOffer.Reward.size(), MapOffer.REWARD_NAMES.slice(1).all(func(word: String) -> bool: return word != "")],
+		[MapOffer.Reward.NONE, true, true, false, true, true, true])
 	var chooser := Inventory.new()
 	var before_known := RuneLibrary.known
 	var before_main := RuneLibrary.main
