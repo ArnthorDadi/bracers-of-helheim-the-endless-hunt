@@ -1170,12 +1170,50 @@ func _test_home() -> void:
 		[hunt_map.reachable(no_path), hunt_map.reachable(one_step) == hunt_map.links[0][1], hunt_map.reachable(lost), hunt_map.reachable(whole_way),
 			hunt_map.offers(one_step).size() == hunt_map.links[0][1].size(), hunt_map.column_of(one_step, hunt_map.rows[1][2]), hunt_map.column_of(one_step, MapOffer.new())],
 		[[0, 1, 2], true, [0, 1, 2], [], true, 2, -1])
-	_check("on the table the map's rows climb from the bottom, columns stand apart, the end boss stands in the middle, and nothing leaves its room",
-		[MapTableView.node_at(1, 0, 3).y > MapTableView.node_at(2, 0, 3).y, MapTableView.node_at(4, 0, 3).x + MapTableView.NODE < MapTableView.node_at(4, 1, 3).x,
+	_check("on the map's sheet the rows climb from the bottom with room between them, columns stand apart, the end boss stands in the middle, and nothing leaves the sheet",
+		[MapTableView.node_at(1, 0, 3).y - MapTableView.node_at(2, 0, 3).y >= MapTableView.NODE * 1.8, MapTableView.node_at(4, 0, 3).x + MapTableView.NODE < MapTableView.node_at(4, 1, 3).x,
 			MapTableView.node_at(Run.LENGTH, 0, 1).x == MapTableView.MAP_LEFT + MapTableView.MAP_STEP.x,
-			MapTableView.node_at(Run.LENGTH, 0, 1).y - MapTableView.TOP_NODE / 2.0 > 160.0, MapTableView.node_at(1, 0, 3).y + MapTableView.NODE / 2.0 < 640.0,
-			range(1, Run.LENGTH).all(func(stage: int) -> bool: return MapTableView.node_at(stage, 2, 3).x + MapTableView.NODE / 2.0 < MapTableView.CARD_AT.x - 20.0 and MapTableView.node_at(stage, 0, 3).x - MapTableView.NODE / 2.0 > 170.0)],
+			MapTableView.node_at(Run.LENGTH, 0, 1).y - MapTableView.TOP_NODE / 2.0 > 20.0, MapTableView.node_at(1, 0, 3).y + MapTableView.NODE / 2.0 < MapTableView.SHEET_HEIGHT - 20.0,
+			range(1, Run.LENGTH).all(func(stage: int) -> bool: return MapTableView.node_at(stage, 2, 3).x + MapTableView.NODE / 2.0 + 50.0 < MapTableView.CHART.size.x and MapTableView.node_at(stage, 0, 3).x - MapTableView.NODE / 2.0 > 110.0)],
 		[true, true, true, true, true, true])
+	var in_window := func(stage: int) -> bool:
+		var y := MapTableView.node_at(stage, 0, 3).y - MapTableView.scroll_for(stage)
+		return y - MapTableView.NODE / 2.0 >= 0.0 and y + MapTableView.NODE / 2.0 <= MapTableView.CHART.size.y
+	_check("the sheet is taller than its window, and the window opens on the row he stands before, whichever it is",
+		[MapTableView.SHEET_HEIGHT > MapTableView.CHART.size.y * 1.5, range(1, Run.LENGTH + 1).all(in_window), MapTableView.scroll_for(1), MapTableView.scroll_for(Run.LENGTH)],
+		[true, true, MapTableView.SHEET_HEIGHT - MapTableView.CHART.size.y, 0.0])
+	var met_all := HuntMap.build(77, 1.0, 1.0, 1.0)
+	var met_none := HuntMap.build(77, 0.0, 0.0, 0.0)
+	var met_rows_right := true
+	var met_stages_same := true
+	for row: int in met_all.rows.size():
+		var smiths := 0
+		var shrines := 0
+		var cairns := 0
+		for column: int in met_all.rows[row].size():
+			var met_door: MapOffer = met_all.rows[row][column]
+			smiths += int(met_door.smith)
+			shrines += int(met_door.shrine)
+			cairns += int(met_door.cairn)
+			met_rows_right = met_rows_right and MapTableView.meetings(met_door).size() <= 1
+			var bare_door: MapOffer = met_none.rows[row][column]
+			met_rows_right = met_rows_right and MapTableView.meetings(bare_door).is_empty()
+			met_stages_same = met_stages_same and bare_door.biome == met_door.biome and bare_door.dangers == met_door.dangers and bare_door.reward == met_door.reward
+		var middle := row >= 1 and row < met_all.rows.size() - 1
+		met_rows_right = met_rows_right and [smiths, shrines, cairns] == ([1, 1, 1] if middle else [0, 0, 0])
+	_check("the smith, the shrine and the cairn are set on the map when it is drawn: one of each a row at most, each on its own stage, none before the first stage nor on the end boss's, and the stages stay as they were",
+		[met_rows_right, met_stages_same, str(met_all.links) == str(met_none.links)], [true, true, true])
+	met_none.raise_cairn(4, 3, "Leif")
+	var own_cairn: Array = met_none.rows[3].filter(func(door: MapOffer) -> bool: return door.cairn)
+	met_all.raise_cairn(4, 3, "Leif")
+	var own_among: Array = met_all.rows[3].filter(func(door: MapOffer) -> bool: return door.cairn)
+	met_none.raise_cairn(1, 3, "Leif")
+	met_none.raise_cairn(Run.LENGTH, 3, "Leif")
+	_check("his own cairn stands on a stage of the row where he fell, in place of another's and never with the smith or a shrine, and not on the first or last row",
+		[own_cairn.size(), (own_cairn[0] as MapOffer).cairn_gift, (own_cairn[0] as MapOffer).cairn_by, own_among.size(), (own_among[0] as MapOffer).cairn_gift,
+			(own_among[0] as MapOffer).smith or (own_among[0] as MapOffer).shrine,
+			met_none.rows[0].any(func(door: MapOffer) -> bool: return door.cairn) or met_none.rows[-1].any(func(door: MapOffer) -> bool: return door.cairn)],
+		[1, 3, "Leif", 1, 3, false, false])
 	_check("a stage that is not his to take says why", [MapTableView.peek_words(2, 4), MapTableView.peek_words(4, 4), MapTableView.peek_words(8, 4)],
 		["Behind you", "No road leads here", "Stage 8, ahead"])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],

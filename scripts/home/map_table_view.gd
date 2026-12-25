@@ -29,11 +29,17 @@ var _peek: Button
 ## The stage whose card is shown: row and column.
 var _pointed := Vector2i(-1, -1)
 const CARD_AT := Vector2(848, 156)
-const MAP_LEFT := 210.0
-const MAP_STEP := Vector2(220.0, 46.0)
-const MAP_BOTTOM := 612.0
-const NODE := 34.0
-const TOP_NODE := 46.0
+## The window the map is seen through, and the sheet it is drawn on: taller than the window, so it scrolls.
+const CHART := Rect2(80, 150, 750, 490)
+const MAP_LEFT := 170.0
+const MAP_STEP := Vector2(230.0, 88.0)
+const MAP_EDGE := 70.0
+const SHEET_HEIGHT := MAP_EDGE * 2.0 + (Run.LENGTH - 1) * 88.0
+const NODE := 46.0
+const TOP_NODE := 64.0
+const WHEEL := 66.0
+var _chart: Control
+var _sheet: Control
 ## What stands on a stage for its prize, by MapOffer.Reward.
 const PRIZE_PICTURES: Array[StringName] = [&"", &"renown", &"awl", &"relic_claw", &"coin", &"ember", &""]
 
@@ -44,11 +50,38 @@ func set_map(map: HuntMap, path: Array[int]) -> void:
 	_path = path.duplicate()
 
 
-## Where a stage stands on the table. Rows climb from the bottom; a row does not stand like a ruled grid.
+## Where a stage stands on the map's sheet. Rows climb from the bottom; a row does not stand like a ruled grid.
 static func node_at(stage: int, column: int, in_row: int) -> Vector2:
-	var sway: float = [-16.0, 12.0, -6.0, 18.0, -10.0][(stage * 3 + column * 2) % 5]
+	var sway: float = [-22.0, 16.0, -8.0, 24.0, -14.0][(stage * 3 + column * 2) % 5]
 	var x := MAP_LEFT + MAP_STEP.x * column + sway if in_row > 1 else MAP_LEFT + MAP_STEP.x
-	return Vector2(x, MAP_BOTTOM - (stage - 1) * MAP_STEP.y)
+	return Vector2(x, SHEET_HEIGHT - MAP_EDGE - (stage - 1) * MAP_STEP.y)
+
+
+## How far down the sheet the window stands to show `stage` a little below its middle. 0 shows the top.
+static func scroll_for(stage: int) -> float:
+	return clampf(node_at(stage, 0, 3).y - CHART.size.y * 0.62, 0.0, SHEET_HEIGHT - CHART.size.y)
+
+
+func _scroll_to(y: float) -> void:
+	if _sheet != null:
+		# On whole pixels: the stages' pictures stay sharp.
+		_sheet.position.y = -roundf(clampf(y, 0.0, SHEET_HEIGHT - CHART.size.y))
+		queue_redraw()
+
+
+func _input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or _map == null or _sheet == null:
+		return
+	var way := 0.0
+	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and CHART.has_point(get_local_mouse_position()):
+		way = -1.0 if (event as InputEventMouseButton).button_index == MOUSE_BUTTON_WHEEL_UP else (1.0 if (event as InputEventMouseButton).button_index == MOUSE_BUTTON_WHEEL_DOWN else 0.0)
+	elif event.is_action_pressed(&"ui_up", true):
+		way = -1.0
+	elif event.is_action_pressed(&"ui_down", true):
+		way = 1.0
+	if way != 0.0:
+		_scroll_to(-_sheet.position.y + way * WHEEL)
+		get_viewport().set_input_as_handled()
 
 
 ## `on_the_way` between two stages of a hunt, where a door must be picked.
@@ -103,7 +136,7 @@ func _draw() -> void:
 		RuneArt.draw_count(self, &"renown", "%d renown" % deed.renown, at + Vector2(400, 0), 17, Station.RUNE, 4)
 		row += 1
 	if _map != null:
-		_draw_roads()
+		_draw_legend()
 	else:
 		_draw_track()
 
@@ -233,8 +266,24 @@ func _build_nodes() -> void:
 		_peek.queue_free()
 		_peek = null
 	_pointed = Vector2i(-1, -1)
+	if _chart != null:
+		_chart.visible = _map != null
 	if _map == null:
 		return
+	if _chart == null:
+		_chart = Control.new()
+		_chart.position = CHART.position
+		_chart.size = CHART.size
+		_chart.clip_contents = true
+		_chart.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_chart)
+		_sheet = Control.new()
+		_sheet.size = Vector2(CHART.size.x, SHEET_HEIGHT)
+		_sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_sheet.draw.connect(_draw_roads)
+		_chart.add_child(_sheet)
+	_scroll_to(scroll_for(_path.size() + 1))
+	_sheet.queue_redraw()
 	var reach := _map.reachable(_path)
 	for row: int in _map.rows.size():
 		for column: int in _map.rows[row].size():
@@ -261,7 +310,7 @@ func _build_nodes() -> void:
 				picture.texture = RuneArt.picture(prize, Color(0.07, 0.08, 0.12))
 				picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 				picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-				picture.size = Vector2(18, 18)
+				picture.size = Vector2(26, 26)
 				picture.position = (node.size - picture.size) / 2.0
 				picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				picture.modulate.a = strength
@@ -274,7 +323,7 @@ func _build_nodes() -> void:
 				node.focus_entered.connect(point)
 				node.focus_entered.connect(func() -> void: Sound.play(&"ui_move"))
 				node.pressed.connect(func() -> void: _cards[card].pressed.emit())
-			add_child(node)
+			_sheet.add_child(node)
 			_nodes.append(node)
 	# Every step between them is named: the engine's own search would wander over the whole map.
 	var open := _open_nodes()
@@ -311,7 +360,7 @@ func _point_at(row: int, column: int) -> void:
 		why.position = Vector2(CARD.x - 24, 8)
 		why.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 		_peek.add_child(why)
-	queue_redraw()
+	_sheet.queue_redraw()
 
 
 ## Why a stage he points at is not his to take.
@@ -319,6 +368,37 @@ static func peek_words(stage: int, now: int) -> String:
 	if stage < now:
 		return "Behind you"
 	return "No road leads here" if stage == now else "Stage %d, ahead" % stage
+
+
+## Who stands on the map's stages, by MapOffer's flags: the picture, its colour and the name the legend gives it.
+const MEETINGS: Array[Array] = [[&"awl", MapOffer.SMITH_COLOR, "Brokk the smith"], [&"soul", MapOffer.SHRINE_COLOR, "Hel's shrine"], [&"renown", MapOffer.CAIRN_COLOR, "A cairn"]]
+
+
+## Which of them stand on a door: indices into MEETINGS.
+static func meetings(offer: MapOffer) -> Array[int]:
+	var met: Array[int] = []
+	if offer.smith:
+		met.append(0)
+	if offer.shrine:
+		met.append(1)
+	if offer.cairn:
+		met.append(2)
+	return met
+
+
+## Under the map: what the marks on its stages mean, and how far the window stands down the sheet.
+func _draw_legend() -> void:
+	var at := Vector2(CHART.position.x + 300.0, size.y - 32.0)
+	for meeting: Array in MEETINGS:
+		draw_texture_rect(RuneArt.picture(meeting[0], meeting[1]), Rect2(at.x, at.y - 15.0, 18, 18), false)
+		TitleCard.draw_text(self, meeting[2], at + Vector2(24, 0), 15, Color(meeting[1], 0.95), 4)
+		at.x += 34.0 + TitleCard.width_of(meeting[2], 15)
+	# A slim bar at the window's edge: where on the sheet he looks.
+	var track := Rect2(CHART.end.x + 4.0, CHART.position.y, 3.0, CHART.size.y)
+	draw_rect(track, Color(1, 1, 1, 0.08))
+	if _sheet != null:
+		var share := CHART.size.y / SHEET_HEIGHT
+		draw_rect(Rect2(track.position.x, track.position.y + (-_sheet.position.y / SHEET_HEIGHT) * track.size.y, 3.0, track.size.y * share), Color(1, 1, 1, 0.45))
 
 
 func _draw_roads() -> void:
@@ -329,28 +409,25 @@ func _draw_roads() -> void:
 			for to: int in _map.links[row][column]:
 				var walked := row + 1 < _path.size() and _path[row] == column and _path[row + 1] == to
 				var open := row == _path.size() - 1 and _path[row] == column
-				draw_line(from, node_at(row + 2, to, _map.rows[row + 1].size()), GOLD if walked else (Color(1, 1, 1, 0.85) if open else Color(grey, 0.4)), 3.0 if walked or open else 2.0, true)
+				_sheet.draw_line(from, node_at(row + 2, to, _map.rows[row + 1].size()), GOLD if walked else (Color(1, 1, 1, 0.85) if open else Color(grey, 0.4)), 3.0 if walked or open else 2.0, true)
 	for row: int in _map.rows.size():
 		# Who waits at the end of each stage, along the left edge.
 		var who := Level.waits(row + 1, _map.rows[row][0]).get_slice(",", 0)
 		var now := row == _path.size()
-		TitleCard.draw_text(self, "%d  %s" % [row + 1, who], Vector2(80, node_at(row + 1, 0, 3).y + 5.0), 13, GOLD if now else Color(grey, 0.9 if row > _path.size() else 0.5), 3)
+		TitleCard.draw_text(_sheet, "%d  %s" % [row + 1, who], Vector2(4, node_at(row + 1, 0, 3).y + 5.0), 14, GOLD if now else Color(grey, 0.9 if row > _path.size() else 0.5), 3)
 	if _pointed.x >= 0:
 		var side := (TOP_NODE if _map.rows[_pointed.x].size() == 1 else NODE) / 2.0 + 5.0
-		draw_arc(node_at(_pointed.x + 1, _pointed.y, _map.rows[_pointed.x].size()), side, 0.0, TAU, 32, Color(1, 1, 1, 0.9), 2.0, true)
-	# Whom the dice set on the roads open to him now: the smith, a shrine, a cairn.
-	var reach := _map.reachable(_path)
-	for i: int in mini(reach.size(), _cards.size()):
-		var offer: MapOffer = _map.rows[_path.size()][reach[i]]
-		var marks: Array[Color] = []
-		if offer.smith:
-			marks.append(MapOffer.SMITH_COLOR)
-		if offer.shrine:
-			marks.append(MapOffer.SHRINE_COLOR)
-		if offer.cairn:
-			marks.append(MapOffer.CAIRN_COLOR)
-		for m: int in marks.size():
-			draw_circle(node_at(_path.size() + 1, reach[i], _map.rows[_path.size()].size()) + Vector2(15.0 + m * 10.0, -17.0), 4.5, marks[m])
+		_sheet.draw_arc(node_at(_pointed.x + 1, _pointed.y, _map.rows[_pointed.x].size()), side, 0.0, TAU, 32, Color(1, 1, 1, 0.9), 2.0, true)
+	# Whom he may meet, on every stage of the map: a road can be chosen for them.
+	for row: int in _map.rows.size():
+		for column: int in _map.rows[row].size():
+			var met := meetings(_map.rows[row][column])
+			var behind := row < _path.size()
+			for m: int in met.size():
+				var at := node_at(row + 1, column, _map.rows[row].size()) + Vector2(NODE / 2.0 + 2.0 + m * 24.0, -NODE / 2.0 - 6.0)
+				_sheet.draw_circle(at + Vector2(10, 10), 13.0, Color(0.04, 0.05, 0.08, 0.5 if behind else 0.95))
+				_sheet.draw_arc(at + Vector2(10, 10), 13.0, 0.0, TAU, 24, Color(MEETINGS[met[m]][1], 0.35 if behind else 0.9), 1.5, true)
+				_sheet.draw_texture_rect(RuneArt.picture(MEETINGS[met[m]][0], MEETINGS[met[m]][1]), Rect2(at, Vector2(20, 20)), false, Color(1, 1, 1, 0.4 if behind else 1.0))
 
 
 func _add_oath(oath: int, at: Vector2) -> Button:

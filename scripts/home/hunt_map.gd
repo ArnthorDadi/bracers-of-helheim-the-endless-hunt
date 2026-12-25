@@ -17,7 +17,8 @@ var links: Array[Array] = []
 
 
 ## Its own dice, from the seed alone: nothing else in the hunt rolls differently for it.
-static func build(from_seed: int) -> HuntMap:
+## `smith`, `shrine` and `cairn` are the odds that a row holds one: Brokk, a shrine of Hel, a fallen hunter's cairn.
+static func build(from_seed: int, smith := MapOffer.SMITH_ODDS, shrine := MapOffer.SHRINE_ODDS, cairn := MapOffer.CAIRN_ODDS) -> HuntMap:
 	var map := HuntMap.new()
 	map.seed_used = from_seed
 	var rng := RandomNumberGenerator.new()
@@ -51,7 +52,43 @@ static func build(from_seed: int) -> HuntMap:
 				else:
 					out[column + 1].insert(0, column)
 		map.links.append(out)
+	# Whom he may meet on the way, set out from the start so a road can be chosen for them.
+	# Dice of their own, so the stages and roads stay as they were on a seed. Never before the first stage nor on the end boss's.
+	var meet := RandomNumberGenerator.new()
+	meet.seed = from_seed + 1
+	for row: int in range(1, map.rows.size() - 1):
+		var free: Array = map.rows[row].duplicate()
+		for kind: int in 3:
+			var odds: float = [smith, shrine, cairn][kind]
+			var roll := meet.randf()
+			var pick := meet.randi()
+			if roll >= odds or free.is_empty():
+				continue
+			# One of them a stage at most.
+			var door: MapOffer = free.pop_at(pick % free.size())
+			if kind == 0:
+				door.smith = true
+			elif kind == 1:
+				door.shrine = true
+			else:
+				door.cairn = true
 	return map
+
+
+## His own cairn, where he last fell: on a stage of that row that holds no one else, in place of any other cairn there.
+func raise_cairn(stage: int, gift: int, by: String) -> void:
+	if stage < 2 or stage >= rows.size():
+		return
+	var row: Array = rows[stage - 1]
+	var free: Array = row.filter(func(door: MapOffer) -> bool: return not door.smith and not door.shrine)
+	if free.is_empty():
+		return
+	for door: MapOffer in row:
+		door.cairn = false
+	var own: MapOffer = free[seed_used % free.size()]
+	own.cairn = true
+	own.cairn_gift = gift
+	own.cairn_by = by
 
 
 ## The columns he may step to next, having taken `path` (one column for every stage begun).
