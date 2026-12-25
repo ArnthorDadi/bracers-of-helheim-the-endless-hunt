@@ -843,6 +843,25 @@ func _check_supports() -> void:
 	_expect("a skill with Hel's Claim leaves an enemy over 15% health alone and slays one at 15%, and a skill without it slays no one",
 		spared and claimed.finish(target, Vector2.RIGHT) and target.health <= 0.0 and level.kills == kills_then + 1
 		and not SkillUse.of(SkillSpec.new()).finish(level.spawn(Level.DRAUGR, player.ground + Vector2(40, 0)), Vector2.RIGHT))
+	# Gungnir's Flight: one throw goes through a line of four.
+	for enemy: Draugr in level.enemies.duplicate():
+		enemy.ground = Vector2(-9999, -9999)
+	player.inventory.bracer.sockets[0] = RuneLibrary.find(&"lance")
+	player.inventory.changed.emit()
+	await process_frame
+	var row: Array[Draugr] = []
+	for place: int in 4:
+		var stood := level.spawn(Level.DRAUGR, player.ground + Vector2(70 + place * 45, 0))
+		stood.set_process(false)
+		stood.max_health = 1000.0
+		stood.health = 1000.0
+		row.append(stood)
+	player.aim = player.ground + Vector2(300, 0)
+	player._cast(0)
+	for i: int in 40:
+		await process_frame
+	_expect("Gungnir's Flight goes through a line of four with one throw, and stops there: %d hurt" % row.filter(func(enemy: Draugr) -> bool: return enemy.health < enemy.max_health).size(),
+		player.skills[0].rune.id == &"lance" and player.skills[0].pierces == 3 and row.all(func(enemy: Draugr) -> bool: return enemy.health < enemy.max_health))
 	await _close()
 
 

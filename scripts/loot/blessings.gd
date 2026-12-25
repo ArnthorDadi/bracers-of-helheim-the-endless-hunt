@@ -68,12 +68,15 @@ const ALL: Array[Array] = [
 	# Joined gifts for the quiet ones (see JOINED): a far longer dodge, a far longer reach.
 	["Bifröst's Stride", "Dodges carry 40% further", &"dodge_length", StatMod.Kind.INCREASED, 0.4, 1, Color("ffd76a")],
 	["All-Father's Gaze", "Gathers what lies 60% further off", &"pickup", StatMod.Kind.INCREASED, 0.6, 1, Color("ffd76a")],
+	# The two rune gifts of the seventh skill (see RUNED). Its own tag: "spear" is the ice spear's too.
+	["Odin's Arm", "Gungnir's Flight is ready 35% faster", &"speed", StatMod.Kind.INCREASED, 0.35, 1, Color("b48cff"), &"lance"],
+	["Dvalin's Craft", "Gungnir's Flight throws 1 more spear", &"projectiles", StatMod.Kind.FLAT, 1.0, 1, Color("b48cff"), &"lance"],
 ]
 ## Gifts two gods give together: offered only to one who holds a gift of each, and held once. They are what a hunt is steered towards.
 const JOINED := {14: [0, 8], 15: [6, 9], 16: [7, 0], 17: [1, 10], 18: [13, 5], 19: [2, 12], 26: [24, 3], 27: [25, 11], 47: [45, 5], 48: [44, 38]}
 ## Gifts for one skill rune, two for each: offered only while that rune sits on his bracer, and held once.
 const RUNED := {20: &"mjolnir", 21: &"jotunn", 22: &"nifl", 23: &"storm", 28: &"mjolnir", 29: &"jotunn", 30: &"nifl", 31: &"storm",
-	36: &"surtr", 37: &"surtr", 42: &"hrim", 43: &"hrim"}
+	36: &"surtr", 37: &"surtr", 42: &"hrim", 43: &"hrim", 49: &"lance", 50: &"lance"}
 ## Gifts that touch only skills that blast, and the skill runes that do: offered only while one of those sits on his bracer.
 const BLAST: Array[int] = [32, 33]
 const BLAST_RUNES: Array[StringName] = [&"jotunn", &"nifl", &"surtr"]

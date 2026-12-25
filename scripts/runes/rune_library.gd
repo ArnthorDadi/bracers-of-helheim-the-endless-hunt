@@ -148,7 +148,7 @@ static func all() -> Array[Rune]:
 		# A seventh skill: a heavy spear of no element that goes through a line of them. Slow, and it does not leap,
 		# so it is built on what feeds a throw, as the ice spear is, but it asks him to line his enemies up.
 		_piercing(_skill(&"lance", "Gungnir's Flight", "Piercing throw", "Throw a heavy spear that passes through 3 enemies. Slow.",
-			Rune.Shape.PROJECTILE, &"physical", [&"projectile", &"physical", &"spear"], 38.0, 0.9, 16.0, Color("e8d8b0"),
+			Rune.Shape.PROJECTILE, &"physical", [&"projectile", &"physical", &"spear", &"lance"], 38.0, 0.9, 16.0, Color("e8d8b0"),
 			[0.1, 0.5, 0.9, 0.5, 0.9, 0.5, 0.7, 0.3, 0.9, 0.5, 0.7, 0.7, 0.3, 0.35, 0.3, 0.65]), 3),
 		# Two more that give two things at once, for any skill: two elements, or fire with a keen edge as Hel's Kiss
 		# is ice with one. Last, so the others keep their places.
