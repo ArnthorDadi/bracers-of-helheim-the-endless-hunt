@@ -262,6 +262,22 @@ const PICTURES := {
 	&"relic_bargain": [
 		"............", "............", "...wwwwww...", "..woooooow..", ".woowwwwood.", ".wowddddwod.",
 		".wowddddwod.", ".woowwwwood.", "..woooooood.", "...dddddd...", "............", "............"],
+	# A hide, stretched.
+	&"relic_hide": [
+		"............", ".ww......ww.", ".woowwwwood.", "..wooooood..", "..woodoood..", "..wooooood..",
+		"..wodooood..", "..wooooood..", ".wooooooood.", ".ood....ood.", ".dd......dd.", "............"],
+	# A wing.
+	&"relic_wing": [
+		"............", "........ww..", "......wwood.", "....wwooood.", "..wwooooood.", ".wooooooood.",
+		".woodoodood.", "..odwodwod..", "..d.wd.wd...", "....d..d....", "............", "............"],
+	# A spiked collar.
+	&"relic_collar": [
+		"............", "....w..w....", "...wwwwww...", ".wwoooooodw.", ".woo....ood.", "wwo......odw",
+		".wo......od.", ".woo....ood.", "..oooooodd..", "...dddddd...", "....d..d....", "............"],
+	# A thick boot.
+	&"relic_boot": [
+		"............", "...wwww.....", "...wood.....", "...wood.....", "...wood.....", "...wood.....",
+		"...woodww...", "..wooooooow.", "..woooooood.", "..dddddddddd", "............", "............"],
 	# A horseshoe.
 	&"relic_horseshoe": [
 		"............", "...wwwwww...", "..woooooood.", ".woo....ood.", ".wo......od.", ".wo......od.",

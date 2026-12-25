@@ -939,7 +939,7 @@ func _test_home() -> void:
 	_check("an artifact with a price changes two things, one to his cost, and the page of stats knows it by either",
 		[priced_mods.size(), priced_mods[0].stat, priced_mods[1].stat, priced_mods[1].value > 0.0, Artifacts.has_price(&"whetstone"), Artifacts.touches(&"pelt", &"damage_taken"),
 			Artifacts.touches(&"pelt", &"damage"), Artifacts.touches(&"whetstone", &"damage_taken"), priced_count],
-		[2, &"damage", &"damage_taken", true, false, true, true, false, 7])
+		[2, &"damage", &"damage_taken", true, false, true, true, false, 11])
 	_check("a chest's card says in its corner when an artifact has a price",
 		[HoardView.tag(Loot.of_artifact(&"pelt")), HoardView.tag(Loot.of_artifact(&"whetstone"))], ["Artifact, at a price", "Artifact"])
 	var focus: SkillSpec = _bracer(ALL, [&"jotunn", &"focus"]).resolve()[0]
@@ -1037,7 +1037,7 @@ func _test_home() -> void:
 	_check("two artifacts give what only a gift gave: a blast strikes again and leaves fire, and those gifts now show the artifacts' pictures",
 		[is_equal_approx(blast_bag.stat(&"aftershock", 0.0), 0.2), is_equal_approx(blast_bag.stat(&"burning", 0.0), 0.25), Artifacts.ALL.size(),
 			BracerScreen.artifact_rows(Artifacts.ALL.size()) * 3 >= BracerScreen.artifacts_shown(Artifacts.ALL.size()), BlessingView.picture_of(32), BlessingView.picture_of(33)],
-		[true, true, 37, true, &"relic_scale", &"relic_cinder"])
+		[true, true, 41, true, &"relic_scale", &"relic_cinder"])
 	var dead_seen: Array[StringName] = []
 	var blast_seen: Array[StringName] = []
 	for dead_try: int in 40:
@@ -1158,6 +1158,16 @@ func _test_home() -> void:
 		["Lost: a, b, c, d, e, f, +3 more", "Lost: a, b, c, d, e, f", ""])
 	_check("the ember's words speak of the graded bracer he wears, not of magic or rare ones",
 		[Orb.TEXTS[Orb.Kind.EMBER].contains("grade"), Orb.TEXTS[Orb.Kind.EMBER].contains("magic"), Orb.TEXTS[Orb.Kind.EMBER].contains("rare")], [true, false, false])
+	var body_bag := Inventory.new()
+	var body_before := [body_bag.stat(&"max_health", 100.0), body_bag.stat(&"move_speed", 1.0), body_bag.stat(&"life_on_kill", 0.0), body_bag.stat(&"dodges", 2.0), body_bag.stat(&"dodge_recharge", 1.0), body_bag.stat(&"damage_taken", 1.0)]
+	for body_id: StringName in [&"hide", &"wing", &"collar", &"boot"]:
+		body_bag.artifacts.take(body_id)
+	_check("four more artifacts with a price, of the hunter himself: health for speed, speed for health, health from kills for harder blows, dodges that come back slower",
+		[is_equal_approx(body_bag.stat(&"max_health", 100.0), body_before[0] + 60.0), is_equal_approx(body_bag.stat(&"move_speed", 1.0), body_before[1] * 1.15),
+			is_equal_approx(body_bag.stat(&"life_on_kill", 0.0), body_before[2] + 6.0), is_equal_approx(body_bag.stat(&"dodges", 2.0), body_before[3] + 2.0),
+			is_equal_approx(body_bag.stat(&"dodge_recharge", 1.0), body_before[4] * 0.75), is_equal_approx(body_bag.stat(&"damage_taken", 1.0), body_before[5] * 1.15),
+			[&"hide", &"wing", &"collar", &"boot"].all(func(id: StringName) -> bool: return Artifacts.has_price(id) and RuneArt.PICTURES.has(StringName("relic_" + id)) and Artifacts.fits(id, [&"surtr"] as Array[StringName]))],
+		[true, true, true, true, true, true, true])
 	var claw_bag := Artifacts.new()
 	claw_bag.take(&"claw")
 	claw_bag.take(&"bargain")

@@ -51,6 +51,12 @@ const ALL: Array[Array] = [
 	# Two more with a price: a wide leap that hits softer, and faster growth that leaves him open.
 	[&"claw", "Hati's Claw", "Hammers and bolts leap to 2 more enemies. Each hit is 20% softer.", &"chains", StatMod.Kind.FLAT, 2.0, &"damage", StatMod.Kind.MORE, -0.2],
 	[&"bargain", "Odin's Bargain", "Experience shards are worth 50% more. You take 15% more damage.", &"shard_worth", StatMod.Kind.INCREASED, 0.5, &"damage_taken", StatMod.Kind.INCREASED, 0.15],
+	# Four more with a price, of the hunter himself and not of his skills: a thick hide that slows him, a wing that
+	# thins him, health from the many he fells at the cost of every blow he takes, and dodges in number that come back slowly.
+	[&"hide", "Nidhogg's Hide", "+80 max health. 10% slower on your feet.", &"max_health", StatMod.Kind.FLAT, 80.0, &"move_speed", StatMod.Kind.INCREASED, -0.1],
+	[&"wing", "Valkyrie's Wing", "25% faster on your feet. 20 less max health.", &"move_speed", StatMod.Kind.INCREASED, 0.25, &"max_health", StatMod.Kind.FLAT, -20.0],
+	[&"collar", "Garm's Collar", "+6 health for each kill. You take 15% more damage.", &"life_on_kill", StatMod.Kind.FLAT, 6.0, &"damage_taken", StatMod.Kind.INCREASED, 0.15],
+	[&"boot", "Vidar's Boot", "+2 dodges. Dodges come back 25% slower.", &"dodges", StatMod.Kind.FLAT, 2.0, &"dodge_recharge", StatMod.Kind.INCREASED, -0.25],
 ]
 
 ## The three that add an element show it in their picture: the frame stays an artifact's own.
