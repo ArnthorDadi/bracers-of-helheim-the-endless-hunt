@@ -5,7 +5,7 @@ extends RefCounted
 ## It has dice of its own, so the map is built the same with or without it.
 
 ## Seconds on the map before the first group.
-const FIRST := 6.0
+const FIRST := 2.0
 ## Seconds between groups at the start, the least it shrinks to, and the seconds on the map that take one off.
 const GAP := 7.0
 const LEAST_GAP := 3.0
@@ -14,7 +14,20 @@ const GAP_SHRINKS := 45.0
 const SIZE := 4
 const GROWS := 30.0
 ## No more groups while this many are awake.
-const MOST := 70
+## (Measured 2026-12-25: about 17 ms a frame with 125 awake around a hunter who stands still, 37 ms with 236.)
+const MOST := 120
+## The floor: while fewer than this are awake a group comes every FILL_GAP seconds, whatever the clock says.
+## It is why the screen stays full: the faster he kills, the faster they come. Each stage has more, up to FLOOR_MOST.
+const FLOOR := 22
+const FLOOR_GROWS := 6
+const FLOOR_MOST := 90
+const FILL_GAP := 0.7
+## Every so many seconds the dead rush in from every side at once: a ring of the weak ones, larger each stage.
+## With Menace.hunted, the least seconds between two of the map's packs being called to him.
+const CALL_EACH := 8.0
+const RUSH_EACH := 60.0
+const RUSH_SIZE := 14
+const RUSH_GROWS := 2
 ## How far from him, to the side and up or down, is past the edge of the screen.
 const EDGE := Vector2(690.0, 790.0)
 const SPREAD := 90.0
@@ -28,6 +41,9 @@ const BOSS_MELEE := 2
 
 var time := 0.0
 var groups := 0
+var rushes := 0
+var _fill := 0.0
+var _call := CALL_EACH
 var _level: Level
 var _left := FIRST
 var _dice := RandomNumberGenerator.new()
@@ -59,14 +75,73 @@ func standing_back() -> int:
 	return ceili(maxi(0, size() - BOSS_MELEE) / 2.0)
 
 
+## How many awake the swarm fills back up to. None in a boss fight: there the groups stand back.
+func floor_now() -> int:
+	if is_boss_fight():
+		return 0
+	return int(minf(FLOOR + FLOOR_GROWS * (_level.depth - 1), FLOOR_MOST) * Menace.crowd)
+
+
 func tick(delta: float) -> void:
 	if not is_coming():
 		return
 	time += delta
 	_left -= delta * Menace.swarm_at(_level.depth)
-	if _left <= 0.0:
+	_fill -= delta
+	_call -= delta
+	if _level.awake.size() < floor_now():
+		if _fill <= 0.0:
+			_fill = FILL_GAP
+			# With Menace.hunted one of the map's own packs comes instead now and then, the nearest first. Not all
+			# at once: a pack is as strong as ever, and the weak ones are what fills the screen.
+			if Menace.hunted and _call <= 0.0 and _level.call_sleeper() != null:
+				_call = CALL_EACH
+			else:
+				send()
+	elif _left <= 0.0:
 		_left = gap()
 		send()
+	if Menace.crowd > 0.0 and not is_boss_fight() and int(time / RUSH_EACH) > rushes:
+		rushes += 1
+		rush()
+
+
+func rush_size() -> int:
+	return RUSH_SIZE + RUSH_GROWS * _level.depth
+
+
+## A ring of the weak ones around him, past the edge of the screen. Returns who came.
+func rush() -> Array[Draugr]:
+	var ring: Array[Draugr] = []
+	var field := _level.player_field
+	if field.size() < DungeonMap.SIZE * DungeonMap.SIZE:
+		return ring
+	var count := rush_size()
+	var turn := _dice.randf() * TAU
+	for i: int in count:
+		if _level.awake.size() >= MOST:
+			break
+		var way := Vector2.from_angle(turn + TAU * i / count)
+		var far := minf(EDGE.x / maxf(absf(way.x), 0.001), EDGE.y / maxf(absf(way.y), 0.001))
+		# Where a wall stands in the ring they come from further out, and failing that from wherever a group could.
+		var at := Vector2.INF
+		for further: float in [40.0, 140.0, 240.0]:
+			var cell := DungeonMap.to_cell(_level.player.ground + way * (far + further))
+			if _level.map.is_floor(cell) and field[cell.y * DungeonMap.SIZE + cell.x] != DungeonMap.UNREACHED:
+				at = _level.player.ground + way * (far + further)
+				break
+		if not at.is_finite():
+			at = spot()
+		if not at.is_finite():
+			continue
+		var enemy := _level.spawn(_level.swarm_kind(1.0), at)
+		enemy.make_fodder()
+		_level.wake(enemy)
+		ring.append(enemy)
+	if not ring.is_empty():
+		_level.message.emit("The dead rush in from every side.", Color(1.0, 0.6, 0.45))
+		_level.sound(&"howl", _level.player.ground)
+	return ring
 
 
 ## A group now, if there is a place for it. Returns who came.
@@ -86,6 +161,9 @@ func send() -> Array[Draugr]:
 		# Before the maps of bows and spells nobody stands back: the group is only smaller.
 		if kind != null:
 			group.append(_level.spawn(kind, place))
+			# The plain dead are the many. Whoever leaps, shoots or casts is as strong as ever.
+			if kind == _level.swarm_kind(1.0):
+				group.back().make_fodder()
 	if groups % ELITE_EACH == 0:
 		group[0].make_elite(_dice.randi() % Draugr.ELITES.size())
 	if groups % WARLOCK_EACH == 0 and _level.swarm_kind(-1.0) != null:

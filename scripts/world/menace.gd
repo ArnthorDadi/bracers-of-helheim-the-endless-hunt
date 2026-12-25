@@ -29,6 +29,14 @@ static var boss_damage := 1.4
 static var more_kinds := true
 ## How fast the swarm's groups follow each other. 0 is no swarm at all.
 static var swarm := 1.0
+## How full the screen is kept: a share of the swarm's floor, the number awake it fills back up to. 0 is no floor.
+static var crowd := 1.0
+## The many that the swarm sends are weak, so that there can be many: their share of a draugr's health and blow.
+## The danger is in the elites and the kinds that leap, shoot and cast.
+static var fodder_health := 0.45
+static var fodder_damage := 0.6
+## Every pack on the map comes for him, one after another, and not only the ones he walks into. The boss waits.
+static var hunted := true
 
 
 ## How far a stage is on the way to FULL_FROM: 0 on the first, 1 from there.
@@ -64,6 +72,10 @@ static func wild() -> void:
 	boss_damage = 1.4
 	more_kinds = true
 	swarm = 1.0
+	crowd = 1.0
+	fodder_health = 0.45
+	fodder_damage = 0.6
+	hunted = true
 
 
 ## The game as it was. The checks run on this: they are about what enemies do, not how hard they hit.
@@ -76,3 +88,7 @@ static func calm() -> void:
 	boss_damage = 1.0
 	more_kinds = false
 	swarm = 0.0
+	crowd = 0.0
+	fodder_health = 1.0
+	fodder_damage = 1.0
+	hunted = false

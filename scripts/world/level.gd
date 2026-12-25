@@ -45,6 +45,10 @@ const HOUR := "the hour: your time ran out"
 const WAKE_CHECK := 0.2
 ## In cells. Further away, a pack loses his trail.
 const FIELD_LIMIT := 40
+## With Menace.hunted the far packs come too: the way to him is known further out.
+const HUNT_LIMIT := 72
+## A pack this near the boss is his, and waits with him.
+const BOSS_HOLD := 620.0
 const EXPLODE_RANGE := 120.0
 ## Seconds between two drops from the same pile.
 const LOOT_GAP := 0.07
@@ -175,7 +179,7 @@ func _process(delta: float) -> void:
 	var cell := DungeonMap.to_cell(player.ground)
 	if cell != _player_cell:
 		_player_cell = cell
-		player_field = map.distance_field(cell, FIELD_LIMIT)
+		player_field = map.distance_field(cell, HUNT_LIMIT if Menace.hunted else FIELD_LIMIT)
 	if streak.run_down(delta):
 		_end_streak()
 	if not is_home and not is_swept and boss == null and portal != null and left() == 0 and hidden() == 0:
@@ -711,6 +715,21 @@ func _spring_ambush() -> void:
 		if at.distance_to(player.ground) > 110.0 and map.has_line(player.ground, at):
 			add_effect(Grave.create(self, at, rng.randf() * 0.9))
 			graves += 1
+
+
+## The nearest pack that still sleeps comes for him. Not the boss, nor those who stand with him. Returns who woke.
+func call_sleeper() -> Draugr:
+	var best: Draugr = null
+	for enemy: Draugr in enemies:
+		if enemy == boss or awake.has(enemy) or enemy.pack.has(boss):
+			continue
+		if boss != null and enemy.ground.distance_to(boss.ground) < BOSS_HOLD:
+			continue
+		if best == null or enemy.ground.distance_squared_to(player.ground) < best.ground.distance_squared_to(player.ground):
+			best = enemy
+	if best != null:
+		wake(best)
+	return best
 
 
 func _wake_nearby() -> void:
