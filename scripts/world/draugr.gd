@@ -248,7 +248,8 @@ func _process(delta: float) -> void:
 	_flash = maxf(0.0, _flash - delta * 7.0)
 	_recoil = maxf(0.0, _recoil - delta * 5.0)
 	_animate()
-	_bar.visible = _rising <= 0.0
+	# Only the hurt, the elites and the bosses carry a bar: in a swarm the bars of the unhurt buried him.
+	_bar.visible = _rising <= 0.0 and (health < max_health or elite_name != "" or self is Boss)
 	_bar.update(health, max_health, delta)
 	# Drawing again every frame would be over a quarter of the work in a swarm.
 	ward_left = maxf(0.0, ward_left - delta)
