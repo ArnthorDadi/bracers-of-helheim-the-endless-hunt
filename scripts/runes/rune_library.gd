@@ -8,6 +8,9 @@ const STARTING: Array[StringName] = [&"mjolnir", &"jotunn", &"splinter", &"reach
 
 ## Ids of the runes the player knows. The game points this at his own list; empty means no one has, and nothing is held back.
 static var known: Array[StringName] = []
+## The skill rune he chose at the rune stone for his hunts. A hunt turns up that rune and the supports that
+## feed it, and no other skill. Empty means no one has chosen, and nothing is held back for it.
+static var main: StringName = &""
 
 
 static func all() -> Array[Rune]:
@@ -123,11 +126,18 @@ static func all() -> Array[Rune]:
 	]
 
 
-## The runes a hunt can turn up: the ones he knows. Everything, while nobody has said what he knows.
+## The runes a hunt can turn up: of the ones he knows, his main rune and the supports that feed it.
+## Everything, while nobody has said what he knows.
 static func pool() -> Array[Rune]:
 	if known.is_empty():
 		return all()
-	return all().filter(func(rune: Rune) -> bool: return known.has(rune.id))
+	var skill := find(main) if main != &"" else null
+	return all().filter(func(rune: Rune) -> bool: return known.has(rune.id) and (skill == null or rune.id == main or rune.supports(skill)))
+
+
+## The skill runes he knows, in the game's order: the ones he can choose his main rune from.
+static func known_skills(p_known: Array[StringName]) -> Array[Rune]:
+	return all().filter(func(rune: Rune) -> bool: return rune.is_skill() and p_known.has(rune.id))
 
 
 static func find(id: StringName) -> Rune:

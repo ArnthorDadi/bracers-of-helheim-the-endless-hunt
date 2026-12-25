@@ -3149,8 +3149,23 @@ func _check_home() -> void:
 		and stone_left[-1].get_node(stone_left[-1].focus_neighbor_bottom) == stone._done.stops()[0]
 		and stone_right[-1].get_node(stone_right[-1].focus_neighbor_bottom) == stone._done.stops()[0])
 	await _choose(RuneStoneView.text_of(RuneLibrary.find(&"nifl"), stone._menu2 != null))
-	_expect("renown carves a rune, and then it can be found", bag.known.has(&"nifl") and bag.renown == 0 and RuneLibrary.pool().any(func(rune: Rune) -> bool: return rune.id == &"nifl")
-		and not RuneLibrary.pool().any(func(rune: Rune) -> bool: return rune.id == &"oath"))
+	var pool_ids := func() -> Array: return RuneLibrary.pool().map(func(rune: Rune) -> StringName: return rune.id)
+	_expect("renown carves a skill rune: it joins the row he chooses his main rune from, and no hunt turns it up while another is his main rune",
+		bag.known.has(&"nifl") and bag.renown == 0 and stone._main_of.values().any(func(rune: Rune) -> bool: return rune.id == &"nifl")
+		and not pool_ids.call().has(&"nifl") and not pool_ids.call().has(&"oath"))
+	var frost_pick: Button = stone._main_of.keys().filter(func(pick: Button) -> bool: return stone._main_of[pick].id == &"nifl")[0]
+	stone._point_at(frost_pick)
+	var frost_says: String = stone._card._text.text
+	frost_pick.pressed.emit()
+	await process_frame
+	var frost_pool: Array = pool_ids.call()
+	_expect("a click on a known skill rune makes it his main rune: the bracer holds it, and a hunt turns up it and the supports that feed it, no other skill: %s" % [frost_pool],
+		frost_says.contains("Click to make it your main rune") and bag.main_rune == &"nifl" and bag.bracer.main_rune().id == &"nifl" and RuneLibrary.main == &"nifl"
+		and frost_pool.has(&"nifl") and frost_pool.has(&"reach") and not frost_pool.has(&"mjolnir") and not frost_pool.has(&"jotunn") and not frost_pool.has(&"splinter"))
+	await _screenshot("home_main_rune")
+	bag.choose_main(&"mjolnir")
+	stone._refresh()
+	await process_frame
 	await _press(&"ui_cancel")
 	_expect("Esc leaves the stone", _main._open_view() == null and not paused)
 	await _close()
