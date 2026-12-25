@@ -95,6 +95,8 @@ func _card(card: int) -> Rect2:
 
 ## The foot of a card: what he has of this rise now and what choosing it makes it, in the rise's own number ("Now +6, with this +12.").
 static func held_text(rise: int, held: int) -> String:
+	if Growth.is_side(rise):
+		return "New side weapon." if held == 0 else "Level %d, with this %d of %d." % [held, held + 1, Growth.SIDE_MOST]
 	if held == 0:
 		return "New to this hunt."
 	var words: String = Growth.RISES[rise][1]
@@ -123,8 +125,8 @@ func _draw() -> void:
 		var risen := clampf((_age - 0.08 * card) / 0.22, 0.0, 1.0)
 		var rect := _card(card)
 		rect.position.y += (1.0 - risen) * (1.0 - risen) * 60.0
-		var row: Array = Growth.RISES[_offers[card]]
-		var color: Color = row[5]
+		var side := Growth.side_rune(_offers[card])
+		var color := Growth.color(_offers[card])
 		var marked := card == _cursor and is_listening()
 		Paper.sheet(self, rect, risen)
 		draw_rect(rect, Color(PANEL, risen))
@@ -137,9 +139,13 @@ func _draw() -> void:
 		draw_rect(mark, Color(color, risen * 0.16))
 		draw_line(Vector2(mark.end.x, mark.position.y), mark.end, Color(color, risen * (1.0 if marked else 0.55)), 2.0)
 		var middle := mark.get_center()
-		draw_colored_polygon([middle + Vector2(0, -22), middle + Vector2(20, 2), middle + Vector2(8, 2), middle + Vector2(8, 22), middle + Vector2(-8, 22), middle + Vector2(-8, 2), middle + Vector2(-20, 2)], Color(color, risen))
+		if side != null:
+			# A side weapon shows its rune's picture where a rise shows its arrow.
+			draw_texture_rect(RuneArt.texture(side), Rect2(middle - Vector2(28, 28), Vector2(56, 56)), false, Color(1, 1, 1, risen))
+		else:
+			draw_colored_polygon([middle + Vector2(0, -22), middle + Vector2(20, 2), middle + Vector2(8, 2), middle + Vector2(8, 22), middle + Vector2(-8, 22), middle + Vector2(-8, 2), middle + Vector2(-20, 2)], Color(color, risen))
 		var left := mark.end.x + 20.0
 		var held := _growth.held(_offers[card])
-		draw_string(font, Vector2(left, rect.position.y + 33.0), row[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(color, risen))
+		draw_string(font, Vector2(left, rect.position.y + 33.0), Growth.title(_offers[card]), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(color, risen))
 		draw_string(font, Vector2(rect.end.x - 276.0, rect.position.y + 30.0), held_text(_offers[card], held), HORIZONTAL_ALIGNMENT_RIGHT, 260.0, 14, Color(QUIET, risen))
-		draw_multiline_string(font, Vector2(left, rect.position.y + 60.0), row[1], HORIZONTAL_ALIGNMENT_LEFT, rect.end.x - left - 16.0, 16, 1, Color(1, 1, 1, risen))
+		draw_multiline_string(font, Vector2(left, rect.position.y + 60.0), _growth.words(_offers[card]), HORIZONTAL_ALIGNMENT_LEFT, rect.end.x - left - 16.0, 16, 1, Color(1, 1, 1, risen))

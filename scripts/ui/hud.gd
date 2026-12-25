@@ -371,6 +371,22 @@ func _draw_skills() -> void:
 	_skills.draw(self, size, player.skills, player.cooldowns)
 	if player.skills.is_empty():
 		_centered("No skill rune! Press I.", size.y - 50, 18, Color(1, 0.5, 0.4))
+	# His side weapons stand small beside it: the rune, its level, and dark from below while it is not ready.
+	var sides := player.inventory.growth.sides()
+	for i: int in mini(player.side_skills.size(), sides.size()):
+		var spec := player.side_skills[i]
+		var rect := side_rect(i, size)
+		draw_rect(rect, Color(0.05, 0.07, 0.11, 0.85))
+		draw_texture_rect(RuneArt.texture(spec.rune), rect.grow(-3.0), false)
+		var wait := clampf(player.side_cooldowns[i] / maxf(spec.cooldown, 0.01), 0.0, 1.0)
+		draw_rect(Rect2(rect.position.x, rect.end.y - rect.size.y * wait, rect.size.x, rect.size.y * wait), Color(0, 0, 0, 0.55))
+		draw_rect(rect, Color(spec.rune.color, 0.8), false, 2.0)
+		_text("%d" % player.inventory.growth.held(sides[i]), rect.end - Vector2(9, 2), 13, Color(1.0, 0.85, 0.4))
+
+
+## Where the side weapon he took as number `index` stands: right of his skill, at the foot of the screen.
+static func side_rect(index: int, screen: Vector2) -> Rect2:
+	return Rect2(screen.x / 2.0 + 44.0 + index * 42.0, screen.y - 82.0, 36.0, 36.0)
 
 
 ## "Sworn: Haste, Fury" for the start of a boss's fight. "" when no oath stands.

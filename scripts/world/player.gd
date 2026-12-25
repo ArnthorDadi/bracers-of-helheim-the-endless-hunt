@@ -111,6 +111,9 @@ var _unpaused_at := -1
 var _trail: FireTrail
 ## Blows his own hand has aimed, with auto attack on.
 var _auto_casts := 0
+## His side weapons (see Growth.SIDE) and how long until each fires again. They fire by themselves.
+var side_skills: Array[SkillSpec] = []
+var side_cooldowns: Array[float] = []
 var _grace_left := 0.0
 var _stand_left := 0.0
 var _step_left := 0.0
@@ -186,6 +189,13 @@ func _process(delta: float) -> void:
 				aim = mark.ground
 				_auto_casts += 1
 				_cast(i)
+	for i: int in side_skills.size():
+		side_cooldowns[i] = maxf(0.0, side_cooldowns[i] - delta)
+		if side_cooldowns[i] > 0.0 or level.is_home:
+			continue
+		var near := level.nearest_enemy(ground, auto_reach(side_skills[i]))
+		if near != null:
+			_cast_side(i, near)
 	if move != Vector2.ZERO and _face_aim_left <= 0.0:
 		_facing = move
 	_step_left -= delta
@@ -560,6 +570,25 @@ func _cast(index: int) -> void:
 	_body.swing(spec.rune.shape, toward)
 	Sound.play(CAST_SOUNDS[spec.rune.shape])
 	level.add_effect(RuneMark.create(ground, spec.rune))
+	_release(use, direction)
+
+
+## A side weapon goes off by itself at the one nearest him. It neither turns him nor stops his run.
+func _cast_side(index: int, mark: Draugr) -> void:
+	var spec := side_skills[index]
+	side_cooldowns[index] = spec.cooldown
+	var held_aim := aim
+	aim = mark.ground
+	var direction := ground.direction_to(aim) if aim.distance_to(ground) > 1.0 else _facing.normalized()
+	Sound.play(CAST_SOUNDS[spec.rune.shape])
+	_release(SkillUse.of(spec), direction, false)
+	aim = held_aim
+
+
+## What a skill does once it is let go. `own` is false for a side weapon, which does not shake the view.
+func _release(use: SkillUse, direction: Vector2, own := true) -> void:
+	var spec := use.spec
+	var toward := Iso.to_screen(direction).normalized()
 	match spec.rune.shape:
 		Rune.Shape.PROJECTILE:
 			# Sorted behind him when he throws away from the viewer.
@@ -576,7 +605,8 @@ func _cast(index: int) -> void:
 			_hit_area(use, at, 150.0)
 			_aftershock(use, at)
 			_burn_ground(spec, at)
-			camera.shake(4.0)
+			if own:
+				camera.shake(4.0)
 		Rune.Shape.NOVA:
 			IceSpike.burst(level, ground, spec.radius)
 			_hit_area(use, ground, 60.0)
@@ -584,7 +614,8 @@ func _cast(index: int) -> void:
 			_burn_ground(spec, ground)
 		Rune.Shape.BOLT:
 			_strike_bolt(use)
-			camera.shake(2.5)
+			if own:
+				camera.shake(2.5)
 
 
 func _fall_in(delta: float) -> void:
@@ -690,6 +721,13 @@ func _refresh() -> void:
 	cooldowns.resize(skills.size())
 	for i: int in skills.size():
 		cooldowns[i] = minf(running.get(skills[i].rune.id, 0.0), skills[i].cooldown)
+	var side_running := {}
+	for i: int in side_skills.size():
+		side_running[side_skills[i].rune.id] = side_cooldowns[i]
+	side_skills = inventory.side_specs()
+	side_cooldowns.resize(side_skills.size())
+	for i: int in side_skills.size():
+		side_cooldowns[i] = minf(side_running.get(side_skills[i].rune.id, side_skills[i].cooldown * 0.5), side_skills[i].cooldown)
 	if not is_dead():
 		health = minf(health, max_health())
 	dodges = minf(dodges, max_dodges())
