@@ -846,6 +846,19 @@ func _test_home() -> void:
 		[Blessings.RUNED.get(36), Blessings.RUNED.get(37), is_equal_approx(StatMod.total(1.0, &"speed", fall_gifts.mods(), fall_tags), 1.4), is_equal_approx(StatMod.total(10.0, &"damage", fall_gifts.mods(), fall_tags), 15.0),
 		StatMod.total(1.0, &"speed", fall_gifts.mods(), slam_only), StatMod.total(10.0, &"damage", fall_gifts.mods(), slam_only)],
 		[&"surtr", &"surtr", true, true, 1.0, 10.0])
+	var pile: Array[Vector2] = []
+	for pile_at: int in 4:
+		pile.append(DamageNumber.spread(Vector2(100.0 + pile_at * 3.0, 50.0), pile))
+	var pile_clear := true
+	for first: int in pile.size():
+		for second: int in range(first + 1, pile.size()):
+			pile_clear = pile_clear and (absf(pile[first].x - pile[second].x) >= DamageNumber.CROWD.x or absf(pile[first].y - pile[second].y) >= DamageNumber.CROWD.y)
+	var deep: Array[Vector2] = []
+	for deep_at: int in 12:
+		deep.append(DamageNumber.spread(Vector2(100.0, 50.0), deep))
+	_check("damage numbers of one blast into a pack step up clear of each other, one alone stays where it is, and none climbs without end",
+		[pile_clear, DamageNumber.spread(Vector2(300.0, 50.0), pile), deep.back().y >= 50.0 - DamageNumber.CROWD_STEP * DamageNumber.CROWD_STEPS],
+		[true, Vector2(300.0, 50.0), true])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true
