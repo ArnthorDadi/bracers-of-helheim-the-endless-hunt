@@ -61,8 +61,12 @@ func show_card(beside: Rect2, title: String, color: Color, text: String, picture
 
 
 func _place() -> void:
-	var room := get_parent_area_size()
-	var at := Vector2(_beside.end.x + GAP, _beside.get_center().y - size.y / 2.0)
-	if at.x + size.x > room.x - GAP:
-		at.x = _beside.position.x - GAP - size.x
-	position = Vector2(at.x, clampf(at.y, GAP, maxf(GAP, room.y - size.y - GAP)))
+	position = place_beside(_beside, size, get_parent_area_size())
+
+
+## Where a card of `card` size goes: right of what it tells of, or left when the right has no room.
+static func place_beside(beside: Rect2, card: Vector2, room: Vector2) -> Vector2:
+	var at := Vector2(beside.end.x + GAP, beside.get_center().y - card.y / 2.0)
+	if at.x + card.x > room.x - GAP:
+		at.x = beside.position.x - GAP - card.x
+	return Vector2(at.x, clampf(at.y, GAP, maxf(GAP, room.y - card.y - GAP)))

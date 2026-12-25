@@ -804,6 +804,10 @@ func _test_home() -> void:
 		[Draugr.COVER_ALPHA, true, true, Draugr.COVER_FLOOR])
 	_check("a bigger enemy hides the hunter from further off",
 		[Draugr.covers(Vector2(60, 30), Vector2.ZERO), Draugr.covers(Vector2(60, 30), Vector2.ZERO, 1.6)], [false, true])
+	var orb_row := Rect2(BracerScreen.BAG_AT.x, 230, BracerScreen.orbs_width(), 104)
+	_check("an orb's card sits right of the short orb row, and a card with no room to the right goes left",
+		[HoverCard.place_beside(orb_row, Vector2(360, 250), Vector2(1280, 720)).x > orb_row.end.x,
+		HoverCard.place_beside(Rect2(900, 230, 300, 104), Vector2(360, 250), Vector2(1280, 720)).x < 900.0], [true, true])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true

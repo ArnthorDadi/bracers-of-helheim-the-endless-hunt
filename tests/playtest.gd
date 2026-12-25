@@ -3520,7 +3520,7 @@ func _check_screen() -> void:
 	bag.changed.emit()
 	await process_frame
 	await _hover(tiles[Orb.Kind.AWL])
-	_expect("hover on an orb opens its card, clear of the counters", screen._card.visible and screen._card.get_rect().end.x < tiles[0].position.x)
+	_expect("hover on an orb opens its card right of the counters, clear of them and of the arm's words", screen._card.visible and screen._card.position.x > tiles[Orb.Kind.AWL].get_rect().end.x and screen._card.get_rect().end.x <= screen.size.x)
 	await _drag(tiles[Orb.Kind.AWL], tiles[Orb.Kind.THREAD])
 	_expect("an orb's counter is not dragged anywhere", not root.gui_is_dragging() and tiles[Orb.Kind.AWL].item == bag.find_orb(Orb.Kind.AWL) and tiles[Orb.Kind.THREAD].item != bag.find_orb(Orb.Kind.AWL))
 	await _click(screen._socket_tiles[1])
