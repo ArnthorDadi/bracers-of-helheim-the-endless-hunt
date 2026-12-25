@@ -1,6 +1,7 @@
 class_name RuneStoneView
 extends StationView
-## Carves runes he does not know yet. Only known runes are found on a hunt.
+## Carves runes he does not know yet, and is where he chooses the skill rune his hunts begin with.
+## A hunt turns up only that rune and the known supports that feed it.
 
 ## The height the list has, from under the renown down to the words in the corner.
 const ROOM := 464.0
@@ -27,12 +28,19 @@ var _done: MenuList
 var _card := HoverCard.new()
 ## The rune each row carves, for the tests.
 var _shown: Dictionary[Button, Rune] = {}
+## The skill runes he knows, in a row at the top right: a click makes one his main rune.
+var _mains: HBoxContainer
+## The rune each of them is.
+var _main_of: Dictionary[Button, Rune] = {}
+## Where that row begins, and how large a rune stands in it.
+const MAINS_AT := Vector2(880, 150)
+const MAIN_SIZE := 38.0
 
 
 func _init() -> void:
 	super()
 	_title = "Rune stone"
-	_line = "Renown from deeds carves new runes. Only the runes you know are found on a hunt."
+	_line = "Renown carves new runes. Choose your main rune: a hunt turns up only the supports you know that feed it."
 	add_child(_card)
 
 
@@ -45,6 +53,15 @@ func _draw() -> void:
 		var words := more_words(_scroll.scroll_vertical, _menu.size.y - _scroll.size.y)
 		if words != "":
 			TitleCard.draw_text(self, words, Vector2(470, _done.position.y + 17.0), 15, QUIET, 4)
+	var chosen := RuneLibrary.find(inventory.main_rune)
+	TitleCard.draw_text(self, "Main rune: %s" % chosen.title, Vector2(600, 172), 18, chosen.color, 4)
+	if _mains != null:
+		for button: Button in _mains.get_children():
+			var frame := Rect2(_mains.position + button.position, button.size).grow(2.0)
+			if _main_of[button].id == inventory.main_rune:
+				draw_rect(frame, Station.RUNE, false, 2.0)
+			elif button.has_focus():
+				draw_rect(frame, Color(QUIET, 0.9), false, 1.0)
 
 
 func _refresh() -> void:
@@ -84,6 +101,31 @@ func _refresh() -> void:
 		list.font_size = fit.y
 	_shown.clear()
 	_card.visible = false
+	var main_focused := _mains.get_children().find(get_viewport().gui_get_focus_owner()) if _mains != null else -1
+	if _mains != null:
+		_mains.queue_free()
+	_main_of.clear()
+	_mains = HBoxContainer.new()
+	_mains.position = MAINS_AT
+	_mains.add_theme_constant_override("separation", 8)
+	add_child(_mains)
+	for skill: Rune in RuneLibrary.known_skills(inventory.known):
+		var pick := Button.new()
+		pick.flat = true
+		pick.icon = RuneArt.texture(skill)
+		pick.expand_icon = true
+		pick.custom_minimum_size = Vector2(MAIN_SIZE, MAIN_SIZE)
+		pick.modulate = Color.WHITE if skill.id == inventory.main_rune else Color(1, 1, 1, 0.55)
+		pick.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		pick.pressed.connect(_choose.bind(skill.id))
+		_main_of[pick] = skill
+		pick.mouse_entered.connect(_point_at.bind(pick))
+		pick.focus_entered.connect(_point_at.bind(pick))
+		pick.mouse_exited.connect(_point_away.bind(pick))
+		pick.focus_exited.connect(_point_away.bind(pick))
+		pick.focus_entered.connect(queue_redraw)
+		pick.focus_exited.connect(queue_redraw)
+		_mains.add_child(pick)
 	_scroll.size = Vector2(WIDE, list_room(fit.x, gap_fit(rows)))
 	_done = MenuList.new()
 	_done.add_theme_constant_override("separation", int(gap_fit(rows)))
@@ -117,7 +159,9 @@ func _refresh() -> void:
 	_menu.resized.connect(_place_done)
 	_place_done()
 	_link_done.call_deferred(done)
-	if not two and focused >= 0 and focused < _menu.get_child_count() and _menu.get_child(focused) is Button and not (_menu.get_child(focused) as Button).disabled:
+	if main_focused >= 0 and main_focused < _mains.get_child_count():
+		(_mains.get_child(main_focused) as Button).grab_focus()
+	elif not two and focused >= 0 and focused < _menu.get_child_count() and _menu.get_child(focused) is Button and not (_menu.get_child(focused) as Button).disabled:
 		(_menu.get_child(focused) as Button).grab_focus()
 	else:
 		done.grab_focus()
@@ -126,6 +170,12 @@ func _refresh() -> void:
 
 
 func _point_at(button: Button) -> void:
+	if _main_of.has(button):
+		var skill := _main_of[button]
+		# Under the row, so the card covers neither the row nor the name of the rune he has chosen.
+		_card.show_card(Rect2(_mains.position + Vector2(-HoverCard.GAP, MAIN_SIZE + 10.0), Vector2.ZERO), skill.title, skill.color,
+			BuildText.rune(skill, -1, inventory.bracer, main_line(skill.id == inventory.main_rune)), RuneArt.texture(skill), true)
+		return
 	var rune := _shown[button]
 	# Beside the whole list when it has two columns, so the card of a rune on the left never lies over the right.
 	var beside := Rect2(button.global_position - global_position, button.size)
@@ -145,6 +195,25 @@ func _place_done() -> void:
 func _link_done(done: Button) -> void:
 	if not is_instance_valid(done) or not is_instance_valid(_menu):
 		return
+	_link_rest(done)
+	_link_mains(done)
+
+
+## The row of main runes is reached with left from "Done"; down or right past its end leads back to it.
+func _link_mains(done: Button) -> void:
+	if _mains == null or _mains.get_child_count() == 0:
+		return
+	var picks := _mains.get_children()
+	for at: int in picks.size():
+		var pick: Button = picks[at]
+		pick.focus_neighbor_left = pick.get_path_to(picks[at - 1] if at > 0 else done)
+		pick.focus_neighbor_right = pick.get_path_to(picks[at + 1] if at < picks.size() - 1 else done)
+		pick.focus_neighbor_bottom = pick.get_path_to(done)
+		pick.focus_neighbor_top = pick.get_path_to(done)
+	done.focus_neighbor_left = done.get_path_to(picks[0])
+
+
+func _link_rest(done: Button) -> void:
 	var open := _menu.stops()
 	if _menu2 == null:
 		if open.is_empty():
@@ -238,6 +307,11 @@ static func gap_fit(rows: int) -> float:
 	return GAP if rows * (46.0 + GAP) <= ROOM else TIGHT_GAP
 
 
+## What a click on a known skill rune does.
+static func main_line(chosen: bool) -> String:
+	return "Your main rune: every hunt begins with it" if chosen else "Click to make it your main rune"
+
+
 ## What stands between him and this rune.
 static func price_line(rune: Rune, renown: int) -> String:
 	var price := Inventory.rune_price(rune)
@@ -252,6 +326,12 @@ static func text_of(rune: Rune, short := false) -> String:
 	if short:
 		return "%s  -  %s  -  %d" % [rune.title, rune.short.to_lower(), Inventory.rune_price(rune)]
 	return "%s  -  %s: %s  -  %d" % [rune.title, "skill" if rune.is_skill() else "support", rune.short.to_lower(), Inventory.rune_price(rune)]
+
+
+func _choose(id: StringName) -> void:
+	if id != inventory.main_rune and inventory.choose_main(id):
+		Sound.play(&"power_up")
+	_refresh()
 
 
 func _carve(id: StringName) -> void:

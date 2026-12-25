@@ -46,6 +46,7 @@ static func write(path: String, inventory: Inventory, depth: int) -> bool:
 		"growth": inventory.growth.pack(),
 		"renown": inventory.renown,
 		"known": inventory.known.map(func(id: StringName) -> String: return String(id)),
+		"main": String(inventory.main_rune),
 	}
 	# Written beside the old save and then swapped in, so a crash can't leave half a file.
 	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
@@ -131,6 +132,12 @@ static func read(path: String, inventory: Inventory) -> Dictionary:
 	inventory.known.clear()
 	for id: String in data["known"]:
 		inventory.known.append(StringName(id))
+	# Saves from before he chose have none: his main rune is the skill in the bracer he wears.
+	var worn := inventory.bracer.main_rune()
+	var main: StringName = StringName(data["main"]) if data.get("main") is String else (worn.id if worn != null else &"mjolnir")
+	var chosen := RuneLibrary.find(main)
+	inventory.main_rune = main if chosen != null and chosen.is_skill() and inventory.known.has(main) else &"mjolnir"
+	RuneLibrary.main = inventory.main_rune
 	inventory.bless()
 	inventory.changed.emit()
 	return {"result": Result.LOADED, "depth": maxi(1, int(data["depth"]))}

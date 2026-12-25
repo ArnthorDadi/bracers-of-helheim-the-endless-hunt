@@ -90,6 +90,7 @@ func _ready() -> void:
 	Settings.load_once()
 	# From here on, a hunt only turns up the runes this player knows.
 	RuneLibrary.known = player.inventory.known
+	RuneLibrary.main = player.inventory.main_rune
 	Sound.apply_settings()
 	_apply_settings()
 	# The arrowhead where he chooses, the aiming ring while he fights.

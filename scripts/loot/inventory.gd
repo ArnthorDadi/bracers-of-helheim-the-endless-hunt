@@ -83,6 +83,8 @@ var renown := 0
 ## does is measured without a named bracer's bonuses on top.
 static var plain_start := false
 var known: Array[StringName] = RuneLibrary.STARTING.duplicate()
+## The skill rune every hunt begins with, chosen at the rune stone. It outlasts every hunt too.
+var main_rune: StringName = &"mjolnir"
 var rng := RandomNumberGenerator.new()
 
 
@@ -257,6 +259,22 @@ static func rune_price(rune: Rune) -> int:
 	return SKILL_PRICE if rune.is_skill() else SUPPORT_PRICE
 
 
+## Makes a skill rune he knows the one his hunts begin with. Done in the hall, where the bracer of the
+## next hunt holds nothing but its main rune: that rune is changed for the new one.
+func choose_main(id: StringName) -> bool:
+	var rune := RuneLibrary.find(id)
+	if rune == null or not rune.is_skill() or not known.has(id):
+		return false
+	main_rune = id
+	RuneLibrary.main = id
+	var worn := bracer.main_rune()
+	if worn == null or worn.id != id:
+		var socket := maxi(bracer.sockets.find(worn), 0) if worn != null else 0
+		bracer.sockets[socket] = rune
+	changed.emit()
+	return true
+
+
 ## Carves a rune into the stone, if he has the renown and does not know it.
 func learn_rune(id: StringName) -> bool:
 	var rune := RuneLibrary.find(id)
@@ -352,6 +370,8 @@ func after_run() -> Inventory:
 	next.souls = souls
 	next.renown = renown
 	next.known = known
+	next.main_rune = main_rune
+	next.bracer.sockets[0] = RuneLibrary.find(main_rune)
 	next.boons = boons
 	next.name_bracer()
 	next.bless()

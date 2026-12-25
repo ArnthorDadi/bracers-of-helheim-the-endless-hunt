@@ -1189,6 +1189,30 @@ func _test_home() -> void:
 			is_equal_approx(body_bag.stat(&"dodge_recharge", 1.0), body_before[4] * 0.75), is_equal_approx(body_bag.stat(&"damage_taken", 1.0), body_before[5] * 1.15),
 			[&"hide", &"wing", &"collar", &"boot"].all(func(id: StringName) -> bool: return Artifacts.has_price(id) and RuneArt.PICTURES.has(StringName("relic_" + id)) and Artifacts.fits(id, [&"surtr"] as Array[StringName]))],
 		[true, true, true, true, true, true, true])
+	var chooser := Inventory.new()
+	var before_known := RuneLibrary.known
+	var before_main := RuneLibrary.main
+	chooser.known.append(&"storm")
+	chooser.known.append(&"leap")
+	var refused := [chooser.choose_main(&"nifl"), chooser.choose_main(&"haste"), chooser.main_rune]
+	var took := chooser.choose_main(&"jotunn")
+	RuneLibrary.known = chooser.known
+	var slam_pool := RuneLibrary.pool().map(func(rune: Rune) -> StringName: return rune.id)
+	var next_hunt := chooser.after_run()
+	chooser.choose_main(&"storm")
+	var bolt_pool := RuneLibrary.pool().map(func(rune: Rune) -> StringName: return rune.id)
+	var main_path := "user://main_rune_test.json"
+	SaveFile.write(main_path, chooser, 1)
+	var reader := Inventory.new()
+	SaveFile.read(main_path, reader)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(main_path))
+	RuneLibrary.known = before_known
+	RuneLibrary.main = before_main
+	_check("he chooses his main rune among the skill runes he knows; the bracer of the next hunt holds it, a hunt turns up only it and the known supports that feed it, and the choice is saved",
+		[refused, took, chooser.bracer.main_rune().id, next_hunt.main_rune, next_hunt.bracer.main_rune().id, slam_pool, bolt_pool, reader.main_rune,
+			RuneLibrary.known_skills(chooser.known).map(func(rune: Rune) -> StringName: return rune.id)],
+		[[false, false, &"mjolnir"], true, &"storm", &"jotunn", &"jotunn", [&"jotunn", &"reach", &"haste", &"ember", &"weight"], [&"storm", &"leap", &"haste", &"ember", &"weight"], &"storm",
+			[&"mjolnir", &"jotunn", &"storm"]])
 	var claw_bag := Artifacts.new()
 	claw_bag.take(&"claw")
 	claw_bag.take(&"bargain")
@@ -1927,6 +1951,7 @@ func _test_stash() -> void:
 	_check("a known rune and an unheard-of one are not carved", [carver.learn_rune(&"nifl"), carver.learn_rune(&"nonsense"), carver.renown], [false, false, 50])
 	_check("while nobody says what he knows, every rune can be found", RuneLibrary.pool().size(), RuneLibrary.all().size())
 	RuneLibrary.known = carver.known
+	RuneLibrary.main = &""
 	var found_ids := RuneLibrary.pool().map(func(rune: Rune) -> StringName: return rune.id)
 	_check("only known runes can be found", [found_ids.size(), found_ids.has(&"oath"), found_ids.has(&"leap")], [9, true, false])
 	var chest_dice := RandomNumberGenerator.new()
