@@ -24,6 +24,8 @@ enum Shape { NONE, PROJECTILE, SLAM, NOVA, BOLT }
 @export var damage: float
 @export var cooldown: float
 @export var radius: float
+## Enemies a thrown skill passes through with no support at all.
+@export var pierces: int
 
 @export_group("Support")
 ## Skills must have this tag. Empty supports any skill.

@@ -145,6 +145,11 @@ static func all() -> Array[Rune]:
 		_skill(&"hrim", "Hrímnir's Spear", "Ice throw", "Throw a spear of ice. Chills and slows.",
 			Rune.Shape.PROJECTILE, &"ice", [&"projectile", &"ice", &"spear"], 24.0, 0.5, 16.0, Color("9fd8ff"),
 			[0.15, 0.85, 0.85, 0.15, 0.85, 0.15, 0.6, 0.2, 0.85, 0.15, 0.8, 0.4]),
+		# A seventh skill: a heavy spear of no element that goes through a line of them. Slow, and it does not leap,
+		# so it is built on what feeds a throw, as the ice spear is, but it asks him to line his enemies up.
+		_piercing(_skill(&"lance", "Gungnir's Flight", "Piercing throw", "Throw a heavy spear that passes through 3 enemies. Slow.",
+			Rune.Shape.PROJECTILE, &"physical", [&"projectile", &"physical", &"spear"], 38.0, 0.9, 16.0, Color("e8d8b0"),
+			[0.1, 0.5, 0.9, 0.5, 0.9, 0.5, 0.7, 0.3, 0.9, 0.5, 0.7, 0.7, 0.3, 0.35, 0.3, 0.65]), 3),
 		# Two more that give two things at once, for any skill: two elements, or fire with a keen edge as Hel's Kiss
 		# is ice with one. Last, so the others keep their places.
 		_support(&"spite", "Loki's Spite", "Fire and lightning", "Adds 20% of damage as fire and 20% as lightning. 15% less damage.", &"", Color("ffb060"),
@@ -191,6 +196,12 @@ static func _skill(id: StringName, title: String, short: String, text: String, s
 	rune.damage = damage
 	rune.cooldown = cooldown
 	rune.radius = radius
+	return rune
+
+
+## A thrown skill that passes through this many with no support.
+static func _piercing(rune: Rune, through: int) -> Rune:
+	rune.pierces = through
 	return rune
 
 

@@ -1025,7 +1025,7 @@ func _test_home() -> void:
 	_check("the rune stone lists the skills first and loses no rune",
 		[stone_order.size() == RuneLibrary.all().size(), stone_order.slice(0, first_support).all(func(rune: Rune) -> bool: return rune.is_skill()),
 			stone_order.slice(first_support).any(func(rune: Rune) -> bool: return rune.is_skill()), stone_order[first_support - 1].id],
-		[true, true, false, &"hrim"])
+		[true, true, false, &"lance"])
 	var lesson_harm: Dictionary[String, float] = {"a draugr": 0.4, "a Draugr Archer": 1.9}
 	var lesson_tips: Dictionary[String, String] = {"a Draugr Archer": "Archers: Step off the red line before they loose."}
 	var plain_harm: Dictionary[String, float] = {"a draugr": 0.9}
@@ -1233,6 +1233,15 @@ func _test_home() -> void:
 			is_equal_approx(with_claim.cull, 0.15), is_zero_approx(no_claim.cull), is_equal_approx(with_claim.hit_damage(), no_claim.hit_damage() * 0.9),
 			"\n".join(BuildText.skill(claim_bracer.sockets[0], 0, claim_bracer)).contains("Slays enemies left under 15% health")],
 		[true, true, true, true, true, true])
+	var lance := RuneLibrary.find(&"lance")
+	var lance_plain: SkillSpec = _bracer(ALL, [&"lance"]).resolve()[0]
+	var lance_fang: SkillSpec = _bracer(ALL, [&"lance", &"fang"]).resolve()[0]
+	var lance_leap: SkillSpec = _bracer(ALL, [&"lance", &"leap"]).resolve()[0]
+	_check("Gungnir's Flight is a seventh skill: a physical spear that passes through 3 with no support and more with one, does not leap, costs what a skill costs, and has a picture",
+		[lance != null and lance.is_skill(), lance.shape, lance.element, Hammer.is_spear(lance), lance_plain.pierces, lance_fang.pierces, lance_leap.chains, lance_leap.ignored.size(),
+			Inventory.rune_price(lance) == Inventory.rune_price(RuneLibrary.find(&"hrim")), RuneArt.PICTURES.has(&"lance"), RuneLibrary.STARTING.has(&"lance"),
+			RuneLibrary.all().filter(func(rune: Rune) -> bool: return rune.is_skill()).size(), RuneLibrary.find(&"hrim").pierces],
+		[true, Rune.Shape.PROJECTILE, &"physical", true, 3, 5, 0, 1, true, true, false, 7, 0])
 	var chooser := Inventory.new()
 	var before_known := RuneLibrary.known
 	var before_main := RuneLibrary.main

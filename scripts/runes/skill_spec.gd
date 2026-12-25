@@ -61,7 +61,7 @@ static func build(p_rune: Rune, linked: Array[Rune], character_mods: Array[StatM
 	if p_rune.shape == Rune.Shape.PROJECTILE:
 		spec.projectiles = roundi(StatMod.total(1.0, &"projectiles", mods, tags))
 		spec.chains = roundi(StatMod.total(0.0, &"chains", mods, tags))
-		spec.pierces = roundi(StatMod.total(0.0, &"pierces", mods, tags))
+		spec.pierces = roundi(StatMod.total(float(p_rune.pierces), &"pierces", mods, tags))
 		spec.returns = StatMod.total(0.0, &"returns", mods, tags) > 0.0
 	elif p_rune.shape == Rune.Shape.BOLT:
 		spec.chains = roundi(StatMod.total(BOLT_JUMPS, &"chains", mods, tags))
