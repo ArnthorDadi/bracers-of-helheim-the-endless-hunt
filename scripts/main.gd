@@ -104,6 +104,7 @@ func _ready() -> void:
 		screen.visibility_changed.connect(func() -> void:
 			menu_tabs.show_tab(open_tab())
 			_show_game_screen())
+	hoard_view.visibility_changed.connect(_show_game_screen)
 	menu_tabs.chosen.connect(go_to_tab)
 	menu_tabs.stepped.connect(_step_tab)
 	(_views[Station.Kind.MAPS] as MapTableView).chosen.connect(_choose)
@@ -314,7 +315,10 @@ func _menu_input(event: InputEvent) -> void:
 ## The game's own words, bars and map do not show through the Gear and Stats screens. They are only
 ## made clear, not stopped, so what they count goes on and is there again when the screen closes.
 func _show_game_screen() -> void:
-	var shown := 1.0 if open_tab() == MenuTabs.Tab.NONE else 0.0
+	if not is_node_ready():
+		return
+	# Under a menu, and under a hoard's pick: its words and bars showed through the three prizes.
+	var shown := 1.0 if open_tab() == MenuTabs.Tab.NONE and not hoard_view.visible else 0.0
 	hud.modulate.a = shown
 	# The map fades itself as it grows, through `modulate`: this is its other handle.
 	minimap.self_modulate.a = shown

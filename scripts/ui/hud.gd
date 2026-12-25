@@ -24,6 +24,11 @@ var banner := ""
 ## Each is [title, text]. The first is on screen; the rest wait their turn.
 var _tips: Array[Array] = []
 var _tip_left := 0.0
+## How far above the bottom a tip stands.
+const TIP_UP := 196.0
+## The clock's line, and how far the boss's name and bar stand under where they would without it.
+const CLOCK_Y := 36.0
+const BOSS_DOWN := 30.0
 var _health := LifeBar.new()
 var _boss_health := TrailBar.new()
 ## From 0 to 1 while the boss bar appears.
@@ -112,7 +117,8 @@ func _process(delta: float) -> void:
 	for message: Array in _messages:
 		message[2] -= delta
 	_messages = _messages.filter(func(message: Array) -> bool: return message[2] > 0.0)
-	if not _tips.is_empty() and not get_tree().paused:
+	# A tip waits its turn while a title card is up: the two were written over each other.
+	if not _tips.is_empty() and not get_tree().paused and not _card.is_shown():
 		_tip_left -= delta
 		if _tip_left <= 0.0:
 			_tips.pop_front()
@@ -160,12 +166,14 @@ func _draw() -> void:
 	_health.draw(self, Rect2(24, size.y - 50, 280, 24))
 	if not level.is_home and not player.is_dead():
 		_draw_level()
-	if level.is_timed():
+	# A fall and an ending have the screen to themselves: the clock and the boss's bar lay over their words.
+	var over := player.is_dead() or _ending
+	if level.is_timed() and not over:
 		_draw_clock()
 	_draw_dodges()
 	_draw_last_stand()
 	_draw_skills()
-	if _boss_awake():
+	if _boss_awake() and not over:
 		_draw_boss_bar()
 	# The ending has the middle of the screen to itself.
 	if level.is_home and not _ending:
@@ -173,7 +181,7 @@ func _draw() -> void:
 	for i: int in _messages.size():
 		var message := _messages[_messages.size() - 1 - i]
 		_text(message[0], Vector2(24, size.y - 128 - i * 24), 17, Color(message[1], minf(1.0, message[2])))
-	if not _tips.is_empty() and not player.is_dead():
+	if not _tips.is_empty() and not player.is_dead() and not _card.is_shown():
 		_draw_tip()
 	if banner != "":
 		# Under the gold, clear of the boss bar.
@@ -197,7 +205,8 @@ func _draw_tip() -> void:
 	var width := title_width + font.get_string_size(_tips[0][1], HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
 	var alpha := minf(1.0, minf(_tip_left, TIP_TIME - _tip_left) * 3.0)
 	var left := (size.x - width) / 2.0
-	var y := size.y - 150.0
+	# Above the lines of messages on the left, which reach the middle when they are long.
+	var y := size.y - TIP_UP
 	draw_rect(Rect2(left - 18, y - 24, width + 36, 36), Color(0.04, 0.03, 0.05, 0.78 * alpha))
 	draw_rect(Rect2(left - 18, y - 24, 4, 36), Color(TIP_COLOR, alpha))
 	_text(title, Vector2(left, y), 19, Color(TIP_COLOR, alpha))
@@ -214,9 +223,10 @@ func is_clock_red() -> bool:
 	return level.time_left <= Level.LAST_SECONDS
 
 
-## Top middle, or under the boss's bar while he is fought. Red and beating in the last seconds.
+## Top middle, always in the same place: the boss's name and bar come in under it. Red and beating in
+## the last seconds.
 func _draw_clock() -> void:
-	var y := 126.0 if _boss_awake() else 40.0
+	var y := CLOCK_Y
 	if not is_clock_red():
 		_centered(clock_words(), y, 24, Color(0.95, 0.9, 0.8))
 		return
@@ -297,14 +307,14 @@ static func sworn_line(oaths: Array[int]) -> String:
 
 func _draw_boss_bar() -> void:
 	if not _card.is_shown():
-		_centered(level.boss.title, 42, 20, Color(1.0, 0.75, 0.6))
+		_centered(level.boss.title, 42 + BOSS_DOWN, 20, Color(1.0, 0.75, 0.6))
 		# How he fights, for the first seconds of the fight.
 		var fades := clampf(BOSS_WAY_TIME - _boss_met, 0.0, 1.0) * _boss_filled
 		if fades > 0.0:
-			_centered(Level.way_of(level.boss.title, true), 90, 15, Color(0.9, 0.86, 0.8, fades))
+			_centered(Level.way_of(level.boss.title, true), 90 + BOSS_DOWN, 15, Color(0.9, 0.86, 0.8, fades))
 			# And what he swore to fight under, while there is still time to remember it.
-			_centered(sworn_line(player.inventory.oaths), 112, 15, Color(MapTableView.OATH, fades))
-	_boss_health.draw(self, Rect2(size.x / 2.0 - 240, 52, 480, 16), Color(0.8, 0.18, 0.14), Color(0.75, 0.6, 0.45), _boss_filled)
+			_centered(sworn_line(player.inventory.oaths), 112 + BOSS_DOWN, 15, Color(MapTableView.OATH, fades))
+	_boss_health.draw(self, Rect2(size.x / 2.0 - 240, 52 + BOSS_DOWN, 480, 16), Color(0.8, 0.18, 0.14), Color(0.75, 0.6, 0.45), _boss_filled)
 
 
 func _centered(text: String, y: float, font_size: int, color: Color = Color.WHITE) -> void:
