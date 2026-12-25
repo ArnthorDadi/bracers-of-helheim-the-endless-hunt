@@ -45,6 +45,8 @@ const METAL := Chest.HOARD_METAL
 const BOSS_COLOR := Color(1.0, 0.45, 0.4)
 const BOSS_TITLE := Color(1.0, 0.8, 0.72)
 ## Left of the cards in both menus: the bracer he wears and what he is worth, so the choice is an informed one.
+const MORE := Color(0.55, 0.95, 0.6)
+const LESS := Color(1.0, 0.5, 0.45)
 const HIS_AT := Vector2(18.0, 176.0)
 const HIS_WIDE := 196.0
 const HIS_STEP := 24.0
@@ -137,6 +139,14 @@ static func stat_lines(p_player: Player) -> Array[Array]:
 	]
 
 
+## Whether a number in his panel went up (1), down (-1) or stayed (0): by the last figure written, so health
+## goes by the most he can have.
+static func way(was: String, now: String) -> int:
+	var before := was.get_slice(" ", was.get_slice_count(" ") - 1).to_float()
+	var after := now.get_slice(" ", now.get_slice_count(" ") - 1).to_float()
+	return signi(roundi(after - before))
+
+
 ## His numbers as they would stand with this prize taken: an artifact held, a support in its empty socket, a rune
 ## he has a level higher. Tried on and taken off again, with no word to anyone. What takes a choice first (a
 ## support that must replace one) or changes no number (an orb) leaves them as they are.
@@ -205,9 +215,11 @@ func _draw_his(font: Font) -> void:
 		var stat := stats[i]
 		at.y += HIS_STEP
 		draw_string(font, at, stat[0], HORIZONTAL_ALIGNMENT_LEFT, HIS_WIDE, 14, QUIET)
-		# What the prize under the cursor would make of a number stands in its place, in the prize's colour.
+		# What the prize under the cursor would make of a number stands in its place: green and up for more,
+		# red and down for less. Every number here is one he wants more of.
 		if would[i][1] != stat[1]:
-			draw_string(font, at, "→ %s" % would[i][1], HORIZONTAL_ALIGNMENT_RIGHT, HIS_WIDE - 6.0, 14, prize.color().lightened(0.25))
+			var more := way(stat[1], would[i][1]) > 0
+			draw_string(font, at, "%s %s" % ["↑" if more else "↓", would[i][1]], HORIZONTAL_ALIGNMENT_RIGHT, HIS_WIDE - 6.0, 14, MORE if more else LESS)
 		else:
 			draw_string(font, at, stat[1], HORIZONTAL_ALIGNMENT_RIGHT, HIS_WIDE - 6.0, 14, Color.WHITE)
 

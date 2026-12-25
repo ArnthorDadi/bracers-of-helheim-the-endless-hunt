@@ -1178,6 +1178,9 @@ func _check_hoard() -> void:
 		with_hide[0][1] == "%d / %d" % [ceili(_main.player.health), roundi(_main.player.max_health()) + 80] and with_hide[6][1] == "%d" % (_main.player.inventory.artifacts.held.size() + 1)
 		and with_orb == numbers_now and with_haste[1][1] != numbers_now[1][1] and HoardView.stat_lines(hoard_view.player) == numbers_now
 		and not _main.player.inventory.artifacts.has(&"hide") and _main.player.inventory.find_rune(&"haste") == null)
+	_expect("and each changed number is marked up or down: by the most health he can have, by the figure before a percent sign",
+		HoardView.way(numbers_now[0][1], with_hide[0][1]) == 1 and HoardView.way("100 / 180", "100 / 160") == -1 and HoardView.way("5%", "20%") == 1
+		and HoardView.way("212", "212") == 0 and HoardView.way("3", "2") == -1)
 	# Its gold spills at once, beside the choice. These are the prizes.
 	var hoard_drops := func() -> Array: return _main.level.actors.get_children().filter(func(node: Node) -> bool: return node is Drop and (node as Drop).loot.kind != Loot.Kind.GOLD)
 	_expect("a king's hoard offers three prizes, all artifacts, and gives nothing but its gold yet: %d prizes" % hoard_view._prizes.size(),
