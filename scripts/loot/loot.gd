@@ -140,6 +140,32 @@ static func choice(depth: int, find: float, rng: RandomNumberGenerator) -> Loot:
 	return _keepsake(find, rng)
 
 
+## A pick of three holds at most ONE orb: three orbs for the bracer are three prizes that are no choice.
+## The orb for more sockets stays while his bracer has too few, else the first rolled. In the place of
+## each other orb lies a rune if the pick has none, else an artifact.
+static func one_orb(prizes: Array[Loot], rng: RandomNumberGenerator) -> void:
+	var orbs: Array[int] = []
+	for i: int in prizes.size():
+		if ORBS.has(prizes[i].kind):
+			orbs.append(i)
+	if orbs.size() < 2:
+		return
+	var kept: int = orbs[0]
+	if wants_sockets:
+		for i: int in orbs:
+			if prizes[i].kind == Kind.AWL:
+				kept = i
+				break
+	for i: int in orbs:
+		if i == kept:
+			continue
+		if prizes.any(func(prize: Loot) -> bool: return prize.kind == Kind.RUNE):
+			prizes[i] = of_artifact(Artifacts.roll(rng))
+		else:
+			var runes := RuneLibrary.pool()
+			prizes[i] = of_rune(runes[rng.randi() % runes.size()])
+
+
 ## What a king's hoard and a fallen boss hold: always an artifact.
 static func treasure(_depth: int, rng: RandomNumberGenerator) -> Loot:
 	return of_artifact(Artifacts.roll(rng))

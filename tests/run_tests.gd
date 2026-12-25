@@ -749,6 +749,27 @@ func _test_reading() -> void:
 	Loot.sockets_full = false
 	_check("with every socket cut, no prize is the orb for more: an ember lies in its place (%d embers of 400)" % embers, [useless, embers > 110], [0, true])
 	_check("while his bracer has too few sockets, a chest's prize is the orb for more far more often: %d against %d of 400" % [hungry, fed], hungry > fed * 1.25 and hungry > 150, true)
+	var orb_dice := RandomNumberGenerator.new()
+	orb_dice.seed = 31
+	var is_orb := func(prize: Loot) -> bool: return Loot.ORBS.has(prize.kind)
+	var most_orbs := 0
+	var most_before := 0
+	for i: int in 300:
+		var three: Array[Loot] = [Loot.choice(3, 0.0, orb_dice), Loot.choice(3, 0.0, orb_dice), Loot.choice(3, 0.0, orb_dice)]
+		most_before = maxi(most_before, three.filter(is_orb).size())
+		Loot.one_orb(three, orb_dice)
+		most_orbs = maxi(most_orbs, three.filter(is_orb).size())
+	var all_orbs: Array[Loot] = [Loot.of(Loot.Kind.EMBER), Loot.of(Loot.Kind.AWL), Loot.of(Loot.Kind.THREAD)]
+	Loot.one_orb(all_orbs, orb_dice)
+	var few_orbs: Array[Loot] = [Loot.of(Loot.Kind.EMBER), Loot.of(Loot.Kind.THREAD), Loot.of(Loot.Kind.AWL)]
+	Loot.wants_sockets = true
+	Loot.one_orb(few_orbs, orb_dice)
+	Loot.wants_sockets = false
+	var lone: Array[Loot] = [Loot.of(Loot.Kind.EMBER), Loot.of_artifact(&"pelt"), Loot.of_artifact(&"whetstone")]
+	Loot.one_orb(lone, orb_dice)
+	_check("a pick of three holds at most one orb (the dice alone gave up to %d): the first stays, or the orb for more sockets while they are few; a rune and an artifact lie where the others were" % most_before,
+		[most_orbs, most_before, all_orbs.map(func(prize: Loot) -> Loot.Kind: return prize.kind), few_orbs.map(func(prize: Loot) -> Loot.Kind: return prize.kind), lone[0].kind],
+		[1, 3, [Loot.Kind.EMBER, Loot.Kind.RUNE, Loot.Kind.ARTIFACT], [Loot.Kind.RUNE, Loot.Kind.ARTIFACT, Loot.Kind.AWL], Loot.Kind.EMBER])
 
 	var one_held := Artifacts.new()
 	var grown: Array = []
