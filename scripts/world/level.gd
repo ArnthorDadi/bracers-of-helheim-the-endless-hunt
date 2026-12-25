@@ -433,6 +433,7 @@ func open_hoard(at: Vector2, forced := -1, golden := true) -> void:
 ## Says to the loot rolls whether his bracer still has too few sockets.
 func _tell_loot() -> void:
 	Loot.wants_sockets = player != null and player.inventory.bracer.socket_count < Bracer.ENOUGH_SOCKETS
+	Loot.sockets_full = player != null and player.inventory.bracer.socket_count >= Bracer.MAX_SOCKETS
 
 
 ## While his bracer has too few sockets, a pick always holds the orb for more: it takes this place
