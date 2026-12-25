@@ -117,6 +117,9 @@ func _draw() -> void:
 		ItemArt.draw_bracer(self, picture, item as Bracer)
 	elif item is Orb:
 		ItemArt.draw_orb(self, picture.grow(-6.0), item as Orb)
+		# A counter says how many also when it is one or none; draw_orb only counts a stack.
+		if boxed and (item as Orb).count <= 1:
+			ItemArt.draw_count(self, picture.grow(-6.0), (item as Orb).count)
 	if boxed and item != null:
 		_draw_tag()
 	if idle:
@@ -181,7 +184,8 @@ static func shift_down(button: InputEventMouseButton) -> bool:
 
 
 func _get_drag_data(_at: Vector2) -> Variant:
-	if item == null or orb != null:
+	# An orb's counter stays where it is.
+	if item == null or orb != null or place == Place.BAG:
 		return null
 	var preview := ItemTile.create(Place.SOCKET, 0, Vector2(PICTURE, PICTURE))
 	preview.item = item
