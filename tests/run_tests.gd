@@ -902,6 +902,12 @@ func _test_home() -> void:
 			quiet_gifts.stat(&"stage_time", 0.0) - quiet_before[2], is_equal_approx(quiet_gifts.stat(&"dodge_recharge", 1.0), quiet_before[3] * 1.2),
 			Blessings.title(38), Blessings.is_joined(40), Blessings.is_runed(41)],
 		[true, true, 20.0, true, "Gná's Reach", false, false])
+	var gifts_without_picture: Array[String] = []
+	for pictured: int in Blessings.ALL.size():
+		if not RuneArt.PICTURES.has(BlessingView.picture_of(pictured)):
+			gifts_without_picture.append(Blessings.title(pictured))
+	_check("every gift's card has a picture: its rune's, or that of the artifact or support that changes the same thing",
+		[gifts_without_picture, BlessingView.picture_of(20), BlessingView.picture_of(0), BlessingView.picture_of(12)], [[] as Array[String], &"mjolnir", &"relic_whetstone", &"oath"])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true
