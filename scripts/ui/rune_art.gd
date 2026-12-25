@@ -214,6 +214,14 @@ const PICTURES := {
 	&"relic_horn": [
 		"............", "..........ww", ".........woo", "w.......wood", "wo.....woood", "wo....woood.",
 		".wo..woood..", ".wooooood...", "..wooood....", "...dddd.....", "............", "............"],
+	# An iron glove, closed.
+	&"relic_grip": [
+		"............", "............", "..wwwwww....", ".woooooow...", ".wooooooow..", ".woooooood..",
+		".wooooood...", "..wooood....", "..ddddd.....", "..woood.....", "..woood.....", "..ddddd....."],
+	# A net.
+	&"relic_net": [
+		"............", ".w..w..w..w.", "..oo.oo.oo..", "..oo.oo.oo..", ".o..o..o..o.", "..oo.oo.oo..",
+		"..oo.oo.oo..", ".o..o..o..o.", "..dd.dd.dd..", "..dd.dd.dd..", ".d..d..d..d.", "............"],
 	# A horseshoe.
 	&"relic_horseshoe": [
 		"............", "...wwwwww...", "..woooooood.", ".woo....ood.", ".wo......od.", ".wo......od.",

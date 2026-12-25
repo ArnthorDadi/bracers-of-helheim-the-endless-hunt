@@ -881,7 +881,7 @@ func _test_home() -> void:
 	_check("an artifact with a price changes two things, one to his cost, and the page of stats knows it by either",
 		[priced_mods.size(), priced_mods[0].stat, priced_mods[1].stat, priced_mods[1].value > 0.0, Artifacts.has_price(&"whetstone"), Artifacts.touches(&"pelt", &"damage_taken"),
 			Artifacts.touches(&"pelt", &"damage"), Artifacts.touches(&"whetstone", &"damage_taken"), priced_count],
-		[2, &"damage", &"damage_taken", true, false, true, true, false, 4])
+		[2, &"damage", &"damage_taken", true, false, true, true, false, 5])
 	_check("a chest's card says in its corner when an artifact has a price",
 		[HoardView.tag(Loot.of_artifact(&"pelt")), HoardView.tag(Loot.of_artifact(&"whetstone"))], ["Artifact, at a price", "Artifact"])
 	var focus: SkillSpec = _bracer(ALL, [&"jotunn", &"focus"]).resolve()[0]
@@ -971,7 +971,7 @@ func _test_home() -> void:
 	_check("two artifacts give what only a gift gave: a blast strikes again and leaves fire, and those gifts now show the artifacts' pictures",
 		[is_equal_approx(blast_bag.stat(&"aftershock", 0.0), 0.2), is_equal_approx(blast_bag.stat(&"burning", 0.0), 0.25), Artifacts.ALL.size(),
 			BracerScreen.artifact_rows(Artifacts.ALL.size()) * 3 >= BracerScreen.artifacts_shown(Artifacts.ALL.size()), BlessingView.picture_of(32), BlessingView.picture_of(33)],
-		[true, true, 33, true, &"relic_scale", &"relic_cinder"])
+		[true, true, 35, true, &"relic_scale", &"relic_cinder"])
 	var dead_seen: Array[StringName] = []
 	var blast_seen: Array[StringName] = []
 	for dead_try: int in 40:
@@ -1002,7 +1002,7 @@ func _test_home() -> void:
 	_check("no pick holds what the shape of his skill cannot use: more thrown and passing through are for a throw, leaps for a throw or a bolt, a blast's for a blast; and the gifts follow",
 		[fit_of.call(thrower), fit_of.call(smasher), fit_of.call(bolter), fit_of.call([] as Array[StringName]),
 			smash_offered.has(13), smash_offered.has(9), Blessings.fits(13, thrower), Blessings.fits(13, [] as Array[StringName])],
-		[[&"scale", &"cinder"], [&"gungnir", &"gleipnir", &"feather", &"quiver"], [&"gungnir", &"feather", &"quiver", &"scale", &"cinder"], [],
+		[[&"scale", &"cinder", &"net"], [&"gungnir", &"gleipnir", &"feather", &"quiver", &"grip"], [&"gungnir", &"feather", &"quiver", &"scale", &"cinder", &"grip", &"net"], [],
 			false, true, true, true])
 	var misfit_bag := Inventory.new()
 	misfit_bag.bracer = _bracer(ALL, [&"mjolnir"])
@@ -1056,6 +1056,14 @@ func _test_home() -> void:
 	_check("a held gift's card on the Stats page says how many of how many, and when he has them all",
 		[four.contains("You carry 4 of 5, and each gives this."), one.contains("You carry 1 of 4."), StatsView.gift_card(stacker, 0).contains("You carry all 5, and each gives this.")],
 		[true, true, true])
+	var grip_bag := Inventory.new()
+	grip_bag.artifacts.held.assign([&"grip", &"net"])
+	_check("two artifacts give what only a support rune gave: a throw that comes back and a blast that pulls, each for the skills that use it and each with a picture",
+		[grip_bag.artifacts.mods().any(func(mod: StatMod) -> bool: return mod.stat == &"returns"), grip_bag.artifacts.mods().any(func(mod: StatMod) -> bool: return mod.stat == &"pull"),
+			Artifacts.fits(&"grip", [&"mjolnir"] as Array[StringName]), Artifacts.fits(&"grip", [&"jotunn"] as Array[StringName]),
+			Artifacts.fits(&"net", [&"jotunn"] as Array[StringName]), Artifacts.fits(&"net", [&"mjolnir"] as Array[StringName]),
+			RuneArt.PICTURES.has(&"relic_grip"), RuneArt.PICTURES.has(&"relic_net"), RuneArt.PICTURES[&"relic_grip"] != RuneArt.PICTURES[&"relic_tyr_hand"]],
+		[true, true, true, false, true, false, true, true, true])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true
