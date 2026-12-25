@@ -430,9 +430,15 @@ func _draw_artifacts() -> void:
 func _draw_captions() -> void:
 	_draw_artifacts()
 	var bracer := player.inventory.bracer
+	# The riveted plates say nothing of themselves: the first one tells what opens them.
+	var told_closed := false
 	for tile: ItemTile in _socket_tiles:
 		var y := tile.position.y
 		if tile.closed:
+			if not told_closed:
+				told_closed = true
+				_caption("Not cut yet", y + 22, 15, Color(ItemTile.QUIET, 0.6))
+				_caption("Sindri's Awl cuts more sockets, and the grade rises", y + 42, 13, Color(ItemTile.QUIET, 0.6))
 			continue
 		if tile.item == null:
 			_caption("Empty socket", y + 35, 15, Color(ItemTile.QUIET, 0.6))

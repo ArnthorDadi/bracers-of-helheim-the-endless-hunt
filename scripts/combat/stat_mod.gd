@@ -37,9 +37,9 @@ func describe() -> String:
 	var percent := "%d%%" % roundi(absf(value) * 100.0)
 	match stat:
 		&"projectiles":
-			return "+%d projectiles" % int(value)
+			return "+%d %s" % [int(value), "projectile" if int(value) == 1 else "projectiles"]
 		&"chains":
-			return "+%d projectile jumps" % int(value)
+			return "+%d projectile %s" % [int(value), "jump" if int(value) == 1 else "jumps"]
 		&"max_health":
 			return "%+d max health" % int(value)
 		&"crit_chance":
