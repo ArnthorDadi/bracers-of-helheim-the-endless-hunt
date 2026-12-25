@@ -378,7 +378,7 @@ func start_map(depth: int, map_seed: int = randi(), offer := MapOffer.new()) -> 
 	_apply_settings()
 	_arrive()
 	Sound.play_music(&"dungeon")
-	hud.show_message(Run.title(depth), Color(0.8, 0.9, 1.0))
+	# The stage stands in the corner already: the log tells only of the realm.
 	_tell_realm(depth)
 	_save()
 

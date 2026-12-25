@@ -36,7 +36,8 @@ func setup(p_level: Level, at: Vector2) -> void:
 	super(p_level, at)
 	title = "Garm, Hound of Hel"
 	short_name = "Garm"
-	subtitle = "The hunt ends here"
+	# He stands on stages 3, 6 and 9 too, so his words must not claim the end: the last stage has its own.
+	subtitle = "He guards the road to Hel"
 	end_title = "Garm, Unchained"
 	end_subtitle = "Nothing holds him now"
 	call_text = "Garm calls his pack!"
