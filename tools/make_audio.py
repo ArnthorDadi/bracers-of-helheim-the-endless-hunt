@@ -253,6 +253,19 @@ def boss():
 
 # Effects
 
+# How far a variant's own numbers stray from the recipe's. 0 while the first of a sound is made, so that file stays as it was.
+JITTER = 0.0
+# Sounds heard many times a second have more than one take: name -> how many. Take 1 is name.ogg, then name_2.ogg and so on.
+VARIANTS = {"throw": 3, "slam": 3, "hit": 3, "draugr_die": 3, "swipe": 3, "bow_shoot": 3, "arrow_hit": 3}
+
+
+def j(rng, value):
+    """A recipe's number, a little off for a variant: another take of the same sound, not the same take at another pitch."""
+    if JITTER == 0.0:
+        return value
+    return value * (1.0 + JITTER * rng.uniform(-1.0, 1.0))
+
+
 def mixed(*parts):
     """parts are (start in seconds, signal, gain)."""
     out = np.zeros(max(int(at * RATE) + len(signal) for at, signal, _ in parts))
@@ -287,18 +300,18 @@ def whoosh(rng, length, low, high):
 
 
 EFFECTS = {
-    "throw": lambda r: mixed((0, whoosh(r, 0.22, 500, 2400), 1.0), (0, sweep(420, 180, 0.2, 12) * np.exp(-seconds(0.2) * 14), 0.25)),
-    "slam": lambda r: mixed((0, drum(r, 44, 0.9, 0.5), 1.0), (0, sweep(420, 130, 0.35, 16) * np.exp(-seconds(0.35) * 11), 0.8), (0.01, hiss(r, 0.6, 180, 1400, 9), 3.0), (0.04, hiss(r, 0.5, 1500, 5000, 16), 0.8)),
+    "throw": lambda r: mixed((0, whoosh(r, 0.22, j(r, 500), j(r, 2400)), 1.0), (0, sweep(j(r, 420), j(r, 180), 0.2, 12) * np.exp(-seconds(0.2) * 14), 0.25)),
+    "slam": lambda r: mixed((0, drum(r, j(r, 44), 0.9, 0.5), 1.0), (0, sweep(j(r, 420), j(r, 130), 0.35, 16) * np.exp(-seconds(0.35) * 11), 0.8), (0.01, hiss(r, 0.6, j(r, 180), j(r, 1400), j(r, 9)), 3.0), (0.04, hiss(r, 0.5, j(r, 1500), j(r, 5000), j(r, 16)), 0.8)),
     "frost": lambda r: mixed((0, whoosh(r, 0.5, 350, 1500), 1.6), (0, whoosh(r, 0.5, 1800, 7000), 0.4), (0, hiss(r, 0.9, 3000, 9000, 6), 0.4),
                              *[(r.uniform(0, 0.25), ring([r.uniform(1800, 4800)], 0.6, 11), 0.22) for _ in range(9)]),
-    "hit": lambda r: mixed((0, sweep(240, 75, 0.18, 30) * np.exp(-seconds(0.18) * 22), 1.0), (0, hiss(r, 0.14, 700, 4200, 42), 1.0)),
-    "draugr_die": lambda r: mixed((0, growl(r, 92, 0.5, 0.9), 0.8), (0.06, hiss(r, 0.5, 200, 1500, 9), 0.5),
-                                  *[(r.uniform(0.05, 0.3), hiss(r, 0.05, 1200, 4000, 90), 1.2) for _ in range(6)]),
+    "hit": lambda r: mixed((0, sweep(j(r, 240), j(r, 75), 0.18, 30) * np.exp(-seconds(0.18) * 22), 1.0), (0, hiss(r, 0.14, j(r, 700), j(r, 4200), j(r, 42)), 1.0)),
+    "draugr_die": lambda r: mixed((0, growl(r, j(r, 92), 0.5, 0.9), 0.8), (0.06, hiss(r, 0.5, j(r, 200), j(r, 1500), j(r, 9)), 0.5),
+                                  *[(r.uniform(0.05, 0.3), hiss(r, 0.05, j(r, 1200), j(r, 4000), j(r, 90)), 1.2) for _ in range(6)]),
     "draugr_wake": lambda r: growl(r, 74, 0.85),
-    "swipe": lambda r: whoosh(r, 0.16, 350, 1700),
+    "swipe": lambda r: whoosh(r, 0.16, j(r, 350), j(r, 1700)),
     "bow_draw": lambda r: mixed(*[(i * 0.045 + r.uniform(0, 0.015), hiss(r, 0.05, 500 + 90 * i, 1800 + 200 * i, 70), 0.5 + 0.06 * i) for i in range(10)]),
-    "bow_shoot": lambda r: mixed((0, pluck(note(-7), 0.3, 0.8), 0.9), (0, hiss(r, 0.06, 900, 4500, 60), 0.9), (0.02, whoosh(r, 0.25, 900, 4200), 0.6)),
-    "arrow_hit": lambda r: mixed((0, drum(r, 160, 0.12, 0.5), 0.9), (0, hiss(r, 0.07, 700, 3500, 60), 0.8)),
+    "bow_shoot": lambda r: mixed((0, pluck(note(-7) * j(r, 1.0), 0.3, 0.8), 0.9), (0, hiss(r, 0.06, j(r, 900), j(r, 4500), j(r, 60)), 0.9), (0.02, whoosh(r, 0.25, j(r, 900), j(r, 4200)), 0.6)),
+    "arrow_hit": lambda r: mixed((0, drum(r, j(r, 160), 0.12, 0.5), 0.9), (0, hiss(r, 0.07, j(r, 700), j(r, 3500), j(r, 60)), 0.8)),
     "hurt": lambda r: mixed((0, drum(r, 80, 0.3, 0.6), 1.0), (0.02, growl(r, 150, 0.26, 0.3), 0.6)),
     "heartbeat": lambda r: mixed((0, drum(r, 58, 0.3, 0.15), 1.0), (0, sweep(210, 120, 0.12, 14) * np.exp(-seconds(0.12) * 26), 0.7), (0.17, drum(r, 50, 0.35, 0.1), 0.75), (0.17, sweep(180, 105, 0.12, 14) * np.exp(-seconds(0.12) * 26), 0.5)),
     "death": lambda r: mixed((0, drum(r, 38, 2.4, 0.3), 1.2), (0.1, choir(r, note(-12), 1.2, 0.1, 1.6), 0.12), (0.1, choir(r, note(-11), 1.2, 0.1, 1.6), 0.12)),
@@ -391,14 +404,21 @@ def make(name):
             signal = np.tanh(signal / peak * 1.4) / np.tanh(1.4) * 0.89
         encode(signal, OUT / "music" / f"{name}.ogg", 4)
     else:
+        global JITTER
+        # "hit_2" is the second take of "hit": its own dice and its numbers a little off.
+        base, _, take = name.rpartition("_")
+        varied = base in VARIANTS and take.isdigit()
+        JITTER = 0.12 if varied else 0.0
         rng = np.random.default_rng(zlib.crc32(name.encode()))
-        signal = fade(EFFECTS[name](rng), 0.001, 0.03)
+        signal = fade(EFFECTS[base if varied else name](rng), 0.001, 0.03)
+        JITTER = 0.0
         encode(signal / np.max(np.abs(signal)) * 0.8, OUT / "sfx" / f"{name}.ogg", 4)
     return name
 
 
 if __name__ == "__main__":
-    names = sys.argv[1:] or [*MUSIC, *EFFECTS]
+    takes = [f"{name}_{take}" for name, count in VARIANTS.items() for take in range(2, count + 1)]
+    names = sys.argv[1:] or [*MUSIC, *EFFECTS, *takes]
     with ProcessPoolExecutor(6) as pool:
         for done in pool.map(make, names):
             print("made", done)

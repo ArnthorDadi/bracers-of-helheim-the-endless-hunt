@@ -456,7 +456,30 @@ func _test_audio_files() -> void:
 	for id: StringName in Sound.MUSIC:
 		if not ResourceLoader.exists("res://assets/audio/music/%s.ogg" % id):
 			missing.append(id)
+	for id: StringName in Sound.VARIANTS:
+		for take: int in range(2, Sound.VARIANTS[id] + 1):
+			if not Sound.EFFECTS.has(id) or not ResourceLoader.exists("res://assets/audio/sfx/%s_%d.ogg" % [id, take]):
+				missing.append(StringName("%s_%d" % [id, take]))
 	_check("every sound has a file", missing.size(), 0)
+	var take_dice := RandomNumberGenerator.new()
+	take_dice.seed = 5
+	var repeats := 0
+	var heard := {}
+	var last_take := -1
+	for i: int in 300:
+		var take := Sound.next_take(3, last_take, take_dice.randi())
+		repeats += int(take == last_take)
+		heard[take] = true
+		last_take = take
+	_check("a sound with three takes never plays the same one twice running, and plays them all; one take is always that one",
+		[repeats, heard.size(), Sound.next_take(1, 0, 77), Sound.next_take(3, 2, 0), Sound.next_take(3, 2, 1)], [0, 3, 0, 0, 1])
+	_check("the sounds heard most have other takes, and never a boss's tell nor his own hurt",
+		[Sound.VARIANTS.has(&"hit") and Sound.VARIANTS.has(&"throw") and Sound.VARIANTS.has(&"draugr_die"),
+			Sound.VARIANTS.keys().any(func(id: StringName) -> bool: return String(id).begins_with("boss") or id == &"hurt" or id == &"death")], [true, false])
+	_check("one sound rings on a few voices at most: with room a new voice, when full the one that has rung longest",
+		[Sound.oldest([0.1, 0.3] as Array[float], Sound.VOICES), Sound.oldest([0.1, 0.4, 0.2, 0.3] as Array[float], Sound.VOICES), Sound.oldest([0.05, 0.01] as Array[float], 2),
+			Sound.FEW_VOICES[&"pickup"] < Sound.VOICES, Sound.VOICES * 3 <= Sound.PLAYERS],
+		[-1, 1, 0, true, true])
 
 
 ## Thrown at every wall of a room, a body must lie down clear of the walls.

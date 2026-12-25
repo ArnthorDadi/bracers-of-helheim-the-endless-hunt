@@ -72,6 +72,14 @@ const EFFECTS := {
 	&"cairn": [-8.0, 0.0, 0.5],
 }
 const MUSIC: Array[StringName] = [&"title", &"dungeon", &"boss"]
+## Sounds heard many times a second have more than one take: other takes of the same sound, not the same take at another pitch.
+## Take 1 is the sound's own file, then name_2.ogg and so on (tools/make_audio.py makes them). Never a boss's tell nor his own hurt:
+## those must be known at once.
+const VARIANTS: Dictionary[StringName, int] = {
+	&"throw": 3, &"slam": 3, &"hit": 3, &"draugr_die": 3, &"swipe": 3, &"bow_shoot": 3, &"arrow_hit": 3}
+## How many of one sound may ring at once. One more takes the place of the oldest: a crowd dying is a few voices, not all of them.
+const VOICES := 4
+const FEW_VOICES: Dictionary[StringName, int] = {&"pickup": 2, &"step": 2, &"ui_move": 2, &"slam": 3, &"draugr_die": 3, &"explode": 3}
 
 ## Which track is on, and how often each effect has played.
 static var music_playing := &""
@@ -80,6 +88,11 @@ static var play_counts := {}
 static var _node: Sound
 
 var _streams := {}
+## The other takes of a sound, by id, and which take played last (0 is the sound's own file).
+var _takes: Dictionary[StringName, Array] = {}
+var _last_take: Dictionary[StringName, int] = {}
+## Which sound each voice last played.
+var _held: Array[StringName] = []
 var _last_played := {}
 var _players: Array[AudioStreamPlayer] = []
 var _next := 0
@@ -127,11 +140,16 @@ static func _instance() -> Sound:
 		AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
 		for id: StringName in EFFECTS:
 			_node._streams[id] = load("res://assets/audio/sfx/%s.ogg" % id)
+			var takes: Array = [_node._streams[id]]
+			for take: int in range(2, int(VARIANTS.get(id, 1)) + 1):
+				takes.append(load("res://assets/audio/sfx/%s_%d.ogg" % [id, take]))
+			_node._takes[id] = takes
 		for i: int in PLAYERS:
 			var player := AudioStreamPlayer.new()
 			player.bus = &"Effects"
 			_node.add_child(player)
 			_node._players.append(player)
+			_node._held.append(&"")
 		# Deferred, because the tree refuses new nodes while a scene is being set up.
 		(Engine.get_main_loop() as SceneTree).root.add_child.call_deferred(_node)
 	return _node
@@ -157,12 +175,46 @@ func _play(id: StringName, quieter: float, pitch: float) -> void:
 		return
 	_last_played[id] = _clock
 	play_counts[id] = int(play_counts.get(id, 0)) + 1
-	var player := _players[_next]
-	_next = (_next + 1) % PLAYERS
-	player.stream = _streams[id]
+	# The voices this sound already rings on, and how long each has.
+	var ringing: Array[int] = []
+	var ages: Array[float] = []
+	for i: int in PLAYERS:
+		if _held[i] == id and _players[i].playing:
+			ringing.append(i)
+			ages.append(_players[i].get_playback_position())
+	var taken := oldest(ages, int(FEW_VOICES.get(id, VOICES)))
+	var voice := _next if taken < 0 else ringing[taken]
+	if taken < 0:
+		_next = (_next + 1) % PLAYERS
+	var player := _players[voice]
+	_held[voice] = id
+	var takes: Array = _takes[id]
+	var take := next_take(takes.size(), int(_last_take.get(id, -1)), _rng.randi())
+	_last_take[id] = take
+	player.stream = takes[take]
 	player.volume_db = effect[0] - quieter
 	player.pitch_scale = pitch * (1.0 + _rng.randf_range(-effect[1], effect[1]))
 	player.play()
+
+
+## Which take plays next of `count`: any but the one that played last. `roll` is any dice throw.
+static func next_take(count: int, last: int, roll: int) -> int:
+	if count <= 1:
+		return 0
+	if last < 0 or last >= count:
+		return absi(roll) % count
+	return (last + 1 + absi(roll) % (count - 1)) % count
+
+
+## Which of a sound's ringing voices a new one takes when `cap` already ring: the one that has rung longest. -1 while there is room.
+static func oldest(ages: Array[float], cap: int) -> int:
+	if ages.size() < cap:
+		return -1
+	var most := 0
+	for i: int in ages.size():
+		if ages[i] > ages[most]:
+			most = i
+	return most
 
 
 func _start_music(id: StringName) -> void:
