@@ -24,6 +24,10 @@ var _main: Main
 var _failed := false
 var _field: PackedInt32Array = []
 var _field_goal := Vector2i(-1, -1)
+# The way to the boss while he fights, so a fight drifts onward instead of circling in place.
+var _push_field: PackedInt32Array = []
+var _push_goal := Vector2i(-1, -1)
+var _push_map: Object = null
 var _stall_foe: Draugr = null
 var _stall_health := 0.0
 var _stall_since := 0.0
@@ -489,6 +493,20 @@ func _steer() -> void:
 	_walk(move)
 
 
+## Which way the hunt goes on from where he stands: to the boss's place, or the portal once it is there.
+## Nothing while the boss is up, since then the fight is the goal.
+func _onward() -> Vector2:
+	var level := _main.level
+	if level.boss != null and level.awake.has(level.boss):
+		return Vector2.ZERO
+	var cell := DungeonMap.to_cell(level.map.boss_at() if level.portal == null else level.portal.ground)
+	if cell != _push_goal or level.map != _push_map:
+		_push_goal = cell
+		_push_map = level.map
+		_push_field = level.map.distance_field(cell)
+	return level.map.follow(_push_field, _main.player.ground)
+
+
 ## Circles at a good distance and steps out of telegraphed attacks.
 func _fight_from(enemy: Draugr, still: bool) -> void:
 	var player := _main.player
@@ -503,6 +521,13 @@ func _fight_from(enemy: Draugr, still: bool) -> void:
 			var away := enemy.ground.direction_to(player.ground)
 			var wanted := (70.0 if melee else 230.0) + enemy.radius
 			move = away * clampf((wanted - enemy.ground.distance_to(player.ground)) / 40.0, -1.0, 1.0) + away.orthogonal() * 0.7
+			# With no one pressing him he walks on to the boss's place and shoots as he goes, as a player
+			# pushes on through a swarm that never ends: stepping up to every enemy he saw and circling
+			# there, three hunts in six ran out of time without ever waking the boss.
+			var onward := _onward()
+			# Not with a hammer or a nova: those must step up to what they kill.
+			if not melee and onward != Vector2.ZERO and enemy.ground.distance_to(player.ground) > wanted + 40.0:
+				move = onward
 			for node: Node in _main.level.actors.get_children():
 				if node is Telegraph:
 					var gap := player.ground - Iso.to_ground((node as Telegraph).position)
@@ -3707,6 +3732,12 @@ func _check_bloated() -> void:
 		for i: int in frames:
 			await process_frame
 
+	var big: Bloated = place.call(Vector2(600, 0))
+	var plain_burst := big.damage
+	var plain_health := big.max_health
+	big.make_elite(1)
+	_expect("an elite of his kind is far tougher but bursts no harder: %s, health x%.1f, burst x%.1f" % [big.elite_name, big.max_health / plain_health, big.damage / plain_burst],
+		big.elite_name.begins_with("Hulking") and big.max_health > plain_health * 5.0 and is_equal_approx(big.damage, plain_burst))
 	var bloated: Bloated = place.call(Vector2(260, 0))
 	var friend := level.spawn(Level.DRAUGR, bloated.ground + Vector2(60, 0))
 	var far := level.spawn(Level.DRAUGR, bloated.ground + Vector2(0, 200))
