@@ -799,6 +799,11 @@ func _test_home() -> void:
 	_check("an enemy drawn over the hunter hides him: just in front, not behind, beside or far in front",
 		[Draugr.covers(Vector2(10, 30), Vector2.ZERO), Draugr.covers(Vector2(10, -30), Vector2.ZERO), Draugr.covers(Vector2(80, 30), Vector2.ZERO), Draugr.covers(Vector2(0, 200), Vector2.ZERO)],
 		[true, false, false, false])
+	_check("a pile over the hunter is thinned together, each one thinner the more there are, down to a floor",
+		[Draugr.cover_alpha(1), Draugr.cover_alpha(2) < Draugr.cover_alpha(1), Draugr.cover_alpha(3) < Draugr.cover_alpha(2), Draugr.cover_alpha(40)],
+		[Draugr.COVER_ALPHA, true, true, Draugr.COVER_FLOOR])
+	_check("a bigger enemy hides the hunter from further off",
+		[Draugr.covers(Vector2(60, 30), Vector2.ZERO), Draugr.covers(Vector2(60, 30), Vector2.ZERO, 1.6)], [false, true])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true

@@ -25,6 +25,11 @@ const FIRST_HEALTH := 22.0
 const COVER_WIDE := 44.0
 const COVER_DEEP := 84.0
 const COVER_ALPHA := 0.4
+const WOLF_LENGTH := 1.6
+## A pile over him is thinned together, so this much of the hunter still shows through all of it,
+## and no one of them goes thinner than the floor.
+const COVER_SHOWS := 0.45
+const COVER_FLOOR := 0.18
 const WINDUP := 0.35
 ## A Volatile elite's blast: how far it reaches and how long after his death it comes.
 const VOLATILE_RADIUS := 125.0
@@ -279,7 +284,8 @@ func _draw() -> void:
 	if ailments.shock > 0.0:
 		draw_circle(Vector2(10, -bar_height - 6.0), 2.5, Color(0.5, 0.75, 1.0))
 	if elite_name != "":
-		draw_string(ThemeDB.fallback_font, Vector2(-80, -bar_height - 12.0), elite_name, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, elite_color)
+		# Over the hunter his name goes with him: names piled on the hunter's head tell nothing.
+		draw_string(ThemeDB.fallback_font, Vector2(-80, -bar_height - 12.0), elite_name, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, Color(elite_color, 1.0 - _cover))
 
 
 func _place_bar() -> void:
@@ -455,11 +461,23 @@ func _leave_body(fling: Vector2) -> void:
 
 
 var _cover := 0.0
+## How many stood over the hunter last frame, counted by all of them together.
+static var _cover_frame := -1
+static var _cover_count := 0
+static var _cover_seen := 0
+
+
+## How solid each of `count` enemies over the hunter is drawn.
+static func cover_alpha(count: int) -> float:
+	if count <= 1:
+		return COVER_ALPHA
+	return clampf(1.0 - pow(COVER_SHOWS, 1.0 / count), COVER_FLOOR, COVER_ALPHA)
 
 
 ## Whether one standing `at` on the screen is drawn over a hunter standing at `hunter`.
-static func covers(at: Vector2, hunter: Vector2) -> bool:
-	return at.y > hunter.y and at.y - hunter.y < COVER_DEEP and absf(at.x - hunter.x) < COVER_WIDE
+## A bigger one (`size` times a plain draugr) hides him from further off.
+static func covers(at: Vector2, hunter: Vector2, size := 1.0) -> bool:
+	return at.y > hunter.y and at.y - hunter.y < COVER_DEEP * size and absf(at.x - hunter.x) < COVER_WIDE * size
 
 
 func _animate() -> void:
@@ -482,8 +500,22 @@ func _animate() -> void:
 	_body.modulate = tint.lerp(Color(4, 4, 4), _flash)
 	# Standing in front of the hunter and over him, he goes thin as tracing paper: a man under a pile
 	# of draugr cannot be seen, and what cannot be seen cannot be played.
-	_cover = move_toward(_cover, 1.0 if not self is Boss and covers(position, level.player.position) else 0.0, 0.12)
-	_body.modulate.a = lerpf(1.0, COVER_ALPHA, _cover)
+	# A wolf is longer than a man is wide.
+	var size := maxf(1.0, radius / RADIUS) * (WOLF_LENGTH if self is Wolf else 1.0)
+	var over := not self is Boss and covers(position, level.player.position, size)
+	var frame := Engine.get_process_frames()
+	if frame != _cover_frame:
+		_cover_frame = frame
+		_cover_seen = _cover_count
+		_cover_count = 0
+	if over:
+		_cover_count += 1
+	var before := _cover
+	_cover = move_toward(_cover, 1.0 if over else 0.0, 0.12)
+	_body.modulate.a = lerpf(1.0, cover_alpha(_cover_seen), _cover)
+	# His name is drawn with the marks, which are not drawn again every frame.
+	if elite_name != "" and _cover != before:
+		queue_redraw()
 
 
 ## Turns his back when the player is further up the screen, by the same rule as the hero.
