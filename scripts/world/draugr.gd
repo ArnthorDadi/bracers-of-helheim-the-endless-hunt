@@ -22,6 +22,10 @@ const ELITES: Array[Array] = [
 ## and the second blow spent a fifth of itself.
 const FIRST_HEALTH := 22.0
 ## How near in front of the hunter (lower on the screen) an enemy hides him, and how thin it goes then.
+## Names nearer than this, across and up, lie on each other; a name steps up this far, this many times at most.
+const NAME_WIDE := 130.0
+const NAME_STEP := 15.0
+const NAME_STEPS := 4
 const COVER_WIDE := 44.0
 const COVER_DEEP := 84.0
 const COVER_ALPHA := 0.4
@@ -91,6 +95,9 @@ var kind_name := "Draugr"
 var tip_title := ""
 var tip := ""
 var elite_name := ""
+## How far his name stands above its own place, clear of another elite's name.
+var _name_lift := 0.0
+var _name_tag: Node2D
 var elite_color := Color.WHITE
 ## &"bursts", &"splits" or nothing.
 var elite_trait := &""
@@ -283,9 +290,13 @@ func _draw() -> void:
 		draw_circle(Vector2(-14 + i * 7, -bar_height - 6.0), 2.5, Color(1.0, 0.5, 0.15))
 	if ailments.shock > 0.0:
 		draw_circle(Vector2(10, -bar_height - 6.0), 2.5, Color(0.5, 0.75, 1.0))
-	if elite_name != "":
-		# Over the hunter his name goes with him: names piled on the hunter's head tell nothing.
-		draw_string(ThemeDB.fallback_font, Vector2(-80, -bar_height - 12.0), elite_name, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, Color(elite_color, 1.0 - _cover))
+
+
+## His name, on a leaf of its own above every body: in a pack the one behind would else be written under the one in front.
+func _draw_name() -> void:
+	# Over the hunter his name goes with him: names piled on the hunter's head tell nothing.
+	_name_tag.draw_string_outline(ThemeDB.fallback_font, Vector2(-80, -bar_height - 12.0 - _name_lift), elite_name, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, 4, Color(0, 0, 0, 0.7 * (1.0 - _cover)))
+	_name_tag.draw_string(ThemeDB.fallback_font, Vector2(-80, -bar_height - 12.0 - _name_lift), elite_name, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, Color(elite_color, 1.0 - _cover))
 
 
 func _place_bar() -> void:
@@ -463,11 +474,25 @@ func _leave_body(fling: Vector2) -> void:
 var _cover := 0.0
 ## How many stood over the hunter last frame, counted by all of them together.
 static var _cover_frame := -1
+## Where the names of elites stand this frame, so that a later one steps clear of them.
+static var _names_frame := -1
+static var _names: Array[Vector2] = []
 static var _cover_count := 0
 static var _cover_seen := 0
 
 
 ## How solid each of `count` enemies over the hunter is drawn.
+## How far an elite's name steps up from `at` to stand clear of the names at `taken`: two elites side by side
+## would write their names over each other, and then neither can be read.
+static func name_lift(at: Vector2, taken: Array[Vector2]) -> float:
+	var lift := 0.0
+	for step: int in NAME_STEPS:
+		if not taken.any(func(other: Vector2) -> bool: return absf(other.x - at.x) < NAME_WIDE and absf(other.y - (at.y - lift)) < NAME_STEP):
+			break
+		lift += NAME_STEP
+	return lift
+
+
 static func cover_alpha(count: int) -> float:
 	if count <= 1:
 		return COVER_ALPHA
@@ -514,8 +539,22 @@ func _animate() -> void:
 	_cover = move_toward(_cover, 1.0 if over else 0.0, 0.12)
 	_body.modulate.a = lerpf(1.0, cover_alpha(_cover_seen), _cover)
 	# His name is drawn with the marks, which are not drawn again every frame.
-	if elite_name != "" and _cover != before:
-		queue_redraw()
+	if elite_name != "":
+		if _name_tag == null:
+			_name_tag = Node2D.new()
+			_name_tag.z_index = 9
+			_name_tag.draw.connect(_draw_name)
+			add_child(_name_tag)
+		if frame != _names_frame:
+			_names_frame = frame
+			_names.clear()
+		var lift_before := _name_lift
+		var name_at := position + Vector2(0.0, -bar_height - 12.0)
+		_name_lift = name_lift(name_at, _names)
+		_names.append(name_at - Vector2(0.0, _name_lift))
+		_name_tag.visible = _bar.visible
+		if _cover != before or _name_lift != lift_before:
+			_name_tag.queue_redraw()
 
 
 ## Turns his back when the player is further up the screen, by the same rule as the hero.
