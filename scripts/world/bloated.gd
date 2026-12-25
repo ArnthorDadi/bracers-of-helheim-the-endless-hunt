@@ -57,6 +57,14 @@ func _think(delta: float) -> void:
 			_timer = maxf(0.0, _timer - delta)
 
 
+## An elite of his kind is bigger and far tougher, but bursts no harder. The burst is his whole threat
+## already: with an elite's blow on top, one burst took half a man's health on the third stage.
+func make_elite(index: int) -> void:
+	var burst := damage
+	super(index)
+	damage = burst
+
+
 func _pose() -> Pose:
 	return Pose.LIFT if _state == State.WINDUP else Pose.STAND
 
