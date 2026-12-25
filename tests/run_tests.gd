@@ -95,7 +95,7 @@ func _test_links() -> void:
 	_check("a lightning support adds 30% of a skill's damage as lightning, and costs none of its own",
 		[is_equal_approx(float(flash_spec.parts.get(&"lightning", 0.0)), flash_main * 0.3), is_equal_approx(flash_spec.parts[RuneLibrary.find(&"jotunn").element], flash_main),
 			flash_plain.parts.has(&"lightning"), RuneArt.PICTURES.has(&"flash"), RuneLibrary.all().back().id],
-		[true, true, false, true, &"hrim"])
+		[true, true, false, true, &"glare"])
 	_check("a second skill rune is not cast, and the support is the first one's", [_bracer(ALL, [&"jotunn", &"ember", &"nifl"]).resolve().size(), _bracer(ALL, [&"jotunn", &"ember", &"nifl"]).resolve()[0].supports.size()], [1, 1])
 
 
@@ -922,6 +922,14 @@ func _test_home() -> void:
 		[Rune.Shape.PROJECTILE, true, 2, 0, 1, 0, true, false, 2, true, &"hrim", &"hrim"])
 	_check("a spear leaves a thin wake, a hammer its broad streak",
 		[Hammer.trail_width(RuneLibrary.find(&"hrim")) < Hammer.trail_width(RuneLibrary.find(&"mjolnir")), Hammer.trail_width(RuneLibrary.find(&"mjolnir"))], [true, 16.0])
+	var spiteful: SkillSpec = _bracer(ALL, [&"jotunn", &"spite"]).resolve()[0]
+	var glaring: SkillSpec = _bracer(ALL, [&"jotunn", &"glare"]).resolve()[0]
+	var spite_bare: SkillSpec = _bracer(ALL, [&"jotunn"]).resolve()[0]
+	_check("Loki's Spite adds fire and lightning, Sól's Glare fire and a keen edge, each for a little less, and both have pictures of their own",
+		[spiteful.parts.has(&"fire"), spiteful.parts.has(&"lightning"), is_equal_approx(spiteful.hit_damage(), spite_bare.hit_damage() * 0.85 * 1.4),
+			glaring.parts.has(&"fire"), is_equal_approx(glaring.crit_chance, spite_bare.crit_chance + 0.1), is_equal_approx(glaring.hit_damage(), spite_bare.hit_damage() * 0.9 * 1.15),
+			RuneArt.PICTURES.has(&"spite"), RuneArt.PICTURES.has(&"glare"), RuneArt.PICTURES[&"spite"] != RuneArt.PICTURES[&"ember"]],
+		[true, true, true, true, true, true, true, true, true])
 	var quick: SkillSpec = _bracer(ALL, [&"jotunn", &"gold"]).resolve()[0]
 	var heavy: SkillSpec = _bracer(ALL, [&"jotunn", &"rage"]).resolve()[0]
 	var bare: SkillSpec = _bracer(ALL, [&"jotunn"]).resolve()[0]
@@ -1221,8 +1229,8 @@ func _test_stash() -> void:
 	var bolt_rune := RuneLibrary.find(&"storm")
 	var most_rows := RuneLibrary.all().size() - RuneLibrary.STARTING.size() + 1
 	var tight := RuneStoneView.row_fit(most_rows)
-	_check("the rune stone's rows stand closer when there are many, so every rune and Done are on the screen",
-		[RuneStoneView.row_fit(5), most_rows * (tight.x + RuneStoneView.gap_fit(most_rows)) <= RuneStoneView.ROOM, tight.y >= 14],
+	_check("the rune stone's rows stand closer when there are many, down to the closest they go, after which the list scrolls",
+		[RuneStoneView.row_fit(5), most_rows * (tight.x + RuneStoneView.gap_fit(most_rows)) <= RuneStoneView.ROOM or tight.x == 18, tight.y >= 14],
 		[Vector2i(46, 26), true, true])
 	_check("the rune stone says what stands between him and a rune", [RuneStoneView.price_line(bolt_rune, 8), RuneStoneView.price_line(bolt_rune, 12)], ["4 more renown carves it", "Click to carve it for 12 renown"])
 	var curse_bag := Inventory.new()

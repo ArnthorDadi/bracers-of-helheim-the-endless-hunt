@@ -108,6 +108,14 @@ static func all() -> Array[Rune]:
 		_skill(&"hrim", "Hrímnir's Spear", "Ice throw", "Throw a spear of ice. Chills and slows.",
 			Rune.Shape.PROJECTILE, &"ice", [&"projectile", &"ice", &"spear"], 24.0, 0.5, 16.0, Color("9fd8ff"),
 			[0.15, 0.85, 0.85, 0.15, 0.85, 0.15, 0.6, 0.2, 0.85, 0.15, 0.8, 0.4]),
+		# Two more that give two things at once, for any skill: two elements, or fire with a keen edge as Hel's Kiss
+		# is ice with one. Last, so the others keep their places.
+		_support(&"spite", "Loki's Spite", "Fire and lightning", "Adds 20% of damage as fire and 20% as lightning. 15% less damage.", &"", Color("ffb060"),
+			[0.3, 0.9, 0.3, 0.2, 0.3, 0.2, 0.5, 0.45, 0.7, 0.1, 0.55, 0.5, 0.55, 0.5, 0.75, 0.5, 0.75, 0.5, 0.6, 0.9],
+			[StatMod.make(&"added_fire", StatMod.Kind.FLAT, 0.2), StatMod.make(&"added_lightning", StatMod.Kind.FLAT, 0.2), StatMod.make(&"damage", StatMod.Kind.MORE, -0.15)]),
+		_support(&"glare", "Sól's Glare", "Fire and crit", "Adds 15% of damage as fire, with +10% chance of a critical hit. 10% less damage.", &"", Color("ffd27a"),
+			[0.5, 0.3, 0.7, 0.5, 0.7, 0.5, 0.5, 0.7, 0.5, 0.7, 0.3, 0.5, 0.3, 0.5, 0.5, 0.3, 0.5, 0.05, 0.5, 0.18, 0.5, 0.82, 0.5, 0.95, 0.05, 0.5, 0.18, 0.5, 0.82, 0.5, 0.95, 0.5],
+			[StatMod.make(&"added_fire", StatMod.Kind.FLAT, 0.15), StatMod.make(&"skill_crit", StatMod.Kind.FLAT, 0.1), StatMod.make(&"damage", StatMod.Kind.MORE, -0.1)]),
 	]
 
 
