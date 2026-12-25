@@ -342,6 +342,17 @@ static func draw_count(canvas: CanvasItem, id: StringName, text: String, at: Vec
 	TitleCard.draw_text(canvas, text, at + Vector2(count_room(font_size), 0), font_size, color, outline)
 
 
+## A picture set into a line of rich text, as high as words of `font_size`. Rich text finds pictures by path only,
+## so the painted picture takes a path of its own that no file has.
+static func inline(id: StringName, color: Color, font_size: int) -> String:
+	var painted := picture(id, color)
+	var path := "res://.painted/%s_%s.tres" % [id, color.to_html()]
+	if painted.resource_path != path:
+		painted.take_over_path(path)
+	var side := roundi(font_size * 1.15)
+	return "[img=%dx%d]%s[/img]" % [side, side, path]
+
+
 static func texture(rune: Rune) -> ImageTexture:
 	return picture(rune.id, rune.color)
 

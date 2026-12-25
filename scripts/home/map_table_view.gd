@@ -43,6 +43,8 @@ const WHEEL := 66.0
 var _chart: Control
 var _sheet: Control
 ## What stands on a stage for its prize, by MapOffer.Reward.
+## A bonus's picture, by MapOffer.Prize: an artifact, souls, a rune, renown.
+const BONUS_PICTURES: Array[StringName] = [&"relic_claw", &"soul", &"mjolnir", &"renown"]
 const PRIZE_PICTURES: Array[StringName] = [&"", &"renown", &"awl", &"relic_claw", &"coin", &"ember", &"rest"]
 
 
@@ -564,7 +566,11 @@ func _tag(words: String, color: Color) -> Label:
 static func _describe(offer: MapOffer, on_the_way := false, sockets_full := false) -> String:
 	var lines: PackedStringArray = ["[font_size=28][color=#%s]%s[/color][/font_size]" % [offer.color().to_html(false), offer.title()]]
 	# Right under the name: it is what the door is picked for.
-	lines.append("" if offer.reward == MapOffer.Reward.NONE else "[font_size=20][color=#%s]Prize: %s[/color][/font_size]" % [MapOffer.REWARD_COLORS[offer.reward].to_html(false), MapOffer.reward_words(offer.reward, sockets_full)])
+	var prize_color := MapOffer.REWARD_COLORS[offer.reward]
+	# With all sockets cut, a socket's prize is paid in embers: the picture follows the words.
+	var prize_picture := &"ember" if sockets_full and offer.reward == MapOffer.Reward.FORGE else PRIZE_PICTURES[offer.reward]
+	lines.append("" if offer.reward == MapOffer.Reward.NONE else "[font_size=20][color=#%s]%s Prize: %s[/color][/font_size]" % [
+		prize_color.to_html(false), RuneArt.inline(prize_picture, prize_color, 20), MapOffer.reward_words(offer.reward, sockets_full)])
 	if on_the_way and offer.gifts() > 1:
 		lines.append("[font_size=20][color=#%s]The gods give twice[/color][/font_size]" % GOLD.to_html(false))
 	else:
@@ -584,5 +590,6 @@ static func _describe(offer: MapOffer, on_the_way := false, sockets_full := fals
 		lines.append("")
 		lines.append("[color=#%s]Bonus[/color]" % Color(0.55, 0.94, 0.55).to_html(false))
 		for prize: MapOffer.Prize in offer.prizes:
-			lines.append(MapOffer.PRIZES[prize])
+			var bonus := BONUS_PICTURES[prize]
+			lines.append("%s %s" % [RuneArt.inline(bonus, RuneArt.RESOURCE_COLORS.get(bonus, Color(0.8, 0.85, 0.9)), 16), MapOffer.PRIZES[prize]])
 	return "\n".join(lines)
