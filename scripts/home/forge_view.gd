@@ -21,6 +21,7 @@ func _draw() -> void:
 	ItemArt.draw_bracer(self, ART, bracer)
 	_centered(bracer.title, ART.end.y + 58.0, 22, bracer.color())
 	_centered("%d of %d sockets" % [bracer.socket_count, Bracer.MAX_SOCKETS], ART.end.y + 86.0, 17, QUIET)
+	_draw_grades(bracer, ART.end.y + 122.0)
 	for i: int in Orb.USED.size():
 		var kind := Orb.USED[i]
 		var orb := inventory.find_orb(kind)
@@ -28,6 +29,21 @@ func _draw() -> void:
 		ItemArt.draw_picture(self, place, RuneArt.picture(Orb.PICTURES[kind], Orb.COLORS[kind]), 0.9)
 		TitleCard.draw_text(self, "%d %s" % [0 if orb == null else orb.count, Orb.PLURALS[kind]], place.position + Vector2(54, 30), 20, Orb.COLORS[kind], 4)
 	TitleCard.draw_text(self, "%d gold" % inventory.gold, Vector2(80 + Orb.USED.size() * 190 + 54, 180), 20, GOLD, 4)
+
+
+## Every grade in a row, the one it has lit: what more sockets are for.
+func _draw_grades(bracer: Bracer, y: float) -> void:
+	if bracer.grade() < 0:
+		return
+	var step := 40.0
+	var from := ART.get_center().x - step * (Bracer.GRADES.size() - 1) / 2.0
+	for i: int in Bracer.GRADES.size():
+		var lit := i == bracer.grade()
+		var color := Bracer.GRADE_COLORS[i] if lit else Color(QUIET, 0.45)
+		var at := Vector2(from + step * i, y)
+		if lit:
+			draw_rect(Rect2(at - Vector2(15, 21), Vector2(30, 30)), color, false, 2.0)
+		TitleCard.draw_text(self, Bracer.GRADES[i], at - Vector2(7, 0), 20 if lit else 17, color, 4)
 
 
 func _refresh() -> void:

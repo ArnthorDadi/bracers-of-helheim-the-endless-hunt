@@ -133,6 +133,7 @@ func _run() -> void:
 		await _check_menace()
 		await _check_swarm_stage()
 		await _check_clock()
+		await _check_pointers()
 		await _check_chest_pick()
 		await _check_boss_pick()
 		await _check_crafting_stop()
@@ -5127,6 +5128,65 @@ func _check_swarm_stage() -> void:
 
 
 ## A map has a clock. It is shown, it turns red and is heard at the end, and when it is out he falls.
+## Arrows at the screen's edge point at the awake boss and elites he cannot see.
+func _check_pointers() -> void:
+	await _open()
+	_main.start_map(3, 11)
+	await process_frame
+	var level := _main.level
+	var player := _main.player
+	var hud := _main.hud
+	for enemy: Draugr in level.enemies.duplicate():
+		if enemy != level.boss:
+			level.enemies.erase(enemy)
+			enemy.queue_free()
+	level.awake.clear()
+	player._grace_left = 1000.0
+	player.place(level.map.start_at())
+	for frame: int in 20:
+		await process_frame
+	_expect("no arrows while nothing hunts him", hud.pointers().is_empty())
+	# Held still where they are put, so the walls do not bring them back in.
+	var stand := func(offset: Vector2) -> Draugr:
+		var elite := level.spawn(Level.DRAUGR, player.ground)
+		elite.make_elite(0)
+		elite.process_mode = Node.PROCESS_MODE_DISABLED
+		elite.ground = player.ground + offset
+		elite.position = Iso.to_screen(elite.ground)
+		level.awake.append(elite)
+		return elite
+	var far: Draugr = stand.call(Vector2(3000, 0))
+	await process_frame
+	var seen := hud.pointers()
+	var frame := hud.pointer_frame()
+	var at_edge := seen.size() == 1 and frame.grow(1.0).has_point(seen[0]["at"]) and not frame.grow(-1.0).has_point(seen[0]["at"])
+	_expect("an elite out of sight has an arrow at the screen's edge, in his colour: %s" % [seen],
+		at_edge and seen[0]["color"] == far.elite_color and not seen[0]["boss"])
+	var plain := level.spawn(Level.DRAUGR, player.ground)
+	plain.process_mode = Node.PROCESS_MODE_DISABLED
+	plain.ground = player.ground + Vector2(0, 3000)
+	plain.position = Iso.to_screen(plain.ground)
+	level.awake.append(plain)
+	await process_frame
+	_expect("the common dead have none", hud.pointers().size() == 1)
+	far.ground = player.ground + Vector2(60, 0)
+	far.position = Iso.to_screen(far.ground)
+	await process_frame
+	_expect("nor one he can see", hud.pointers().is_empty())
+	for i: int in Hud.POINTER_MOST + 2:
+		stand.call(Vector2(2000 + 300 * i, 0).rotated(i))
+	level.boss.process_mode = Node.PROCESS_MODE_DISABLED
+	level.boss.ground = player.ground + Vector2(-9000, 0)
+	level.boss.position = Iso.to_screen(level.boss.ground)
+	level.awake.append(level.boss)
+	await process_frame
+	seen = hud.pointers()
+	_expect("never more than a few, and the boss first though he is farthest: %d" % seen.size(),
+		seen.size() == Hud.POINTER_MOST and seen[0]["boss"] and seen[0]["color"] == Draugr.BOSS_RIM and not seen[1]["boss"])
+	_expect("with the boss's bar up, the arrows keep under it: %s" % [seen.map(func(pointer: Dictionary) -> float: return pointer["at"].y)],
+		seen.all(func(pointer: Dictionary) -> bool: return pointer["at"].y >= Hud.POINTER_TOP_BOSS - 0.5 and pointer["at"].y <= hud.size.y - Hud.POINTER_BOTTOM + 0.5))
+
+
 func _check_clock() -> void:
 	await _open()
 	_expect("no clock in the hall", not _main.level.is_timed())
