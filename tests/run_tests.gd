@@ -920,6 +920,8 @@ func _test_home() -> void:
 		[spear.rune.shape, spear.parts.has(&"ice"), spear.pierces, spear.ignored.size(), spear_leap.ignored.size(), spear_leap.chains, Hammer.is_spear(spear.rune), Hammer.is_spear(RuneLibrary.find(&"mjolnir")),
 			spear_gifted.pierces - spear_plain.pierces, is_equal_approx(spear_gifted.hit_damage(), spear_plain.hit_damage() * 1.5), Blessings.rune_of(42), BlessingView.picture_of(43)],
 		[Rune.Shape.PROJECTILE, true, 2, 0, 1, 0, true, false, 2, true, &"hrim", &"hrim"])
+	_check("a spear leaves a thin wake, a hammer its broad streak",
+		[Hammer.trail_width(RuneLibrary.find(&"hrim")) < Hammer.trail_width(RuneLibrary.find(&"mjolnir")), Hammer.trail_width(RuneLibrary.find(&"mjolnir"))], [true, 16.0])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true
