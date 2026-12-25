@@ -186,6 +186,7 @@ func _open(save_path: String = "") -> void:
 	_main.site_odds = 0.0
 	_main.trove_odds = 0.0
 	_main.shop_odds = 0.0
+	_main.omen_odds = 0.0
 	_main.run_log_path = ""
 	# The stop to make ready waits for a click: only its own check lets it.
 	_main.ready_stop = false
@@ -6001,6 +6002,44 @@ func _check_rest_site() -> void:
 		at >= 0 and shop.title() == "Merchant" and stall_shown and stall.wares.size() == MapOffer.SHOP_ARTIFACTS + 2 and not too_dear
 		and player.inventory.artifacts.held.size() == relics_before and drank and not drank_twice and gold_left == 5
 		and is_equal_approx(health_after, player.max_health() * (0.5 + MapOffer.SHOP_MEAD_HEAL)) and not stall.visible
+		and _main._next_stage == 4 and table.visible and player.inventory.hunt_path == ([0, from, at] as Array[int]))
+	table.close()
+	# An omen: no fight. Each card is a trade; one he cannot pay for cannot be taken; then the way goes on.
+	_main.shop_odds = 0.0
+	_main.omen_odds = 1.0
+	_main._map = null
+	player.inventory.hunt_seed = 80
+	map = _main.hunt_map()
+	at = -1
+	for column: int in map.rows[2].size():
+		if (map.rows[2][column] as MapOffer).omen:
+			at = column
+	from = -1
+	for column: int in map.links[1].size():
+		if (map.links[1][column] as Array).has(at):
+			from = column
+	player.inventory.hunt_path.assign([0, from])
+	_main._site_after = 0
+	_main._choose_next(3)
+	await process_frame
+	var omen_door: MapOffer = map.rows[2][maxi(at, 0)]
+	_main._choose(omen_door)
+	await process_frame
+	var omens: OmenView = _main.omen_view
+	var omen_shown: bool = omens.visible and paused and omens.cards.size() == 3 and omens.cards[2].title == "Walk on"
+	# The altar, whatever the dice chose: blood for an artifact, and gold he lacks buys nothing.
+	_main._omen = _main.omen(0, RandomNumberGenerator.new())
+	omens.open(_main._omen)
+	player.inventory.gold = 0
+	player.health = player.max_health()
+	var relics_held := player.inventory.artifacts.held.size()
+	var no_gold := omens.take(1)
+	var bled := omens.take(0)
+	await process_frame
+	await process_frame
+	_expect("an omen offers three cards with no fight: one he cannot pay for cannot be taken, blood buys an artifact, and the way on opens for the stage after it",
+		at >= 0 and omen_door.title() == "Omen" and omen_shown and not no_gold and bled and not omens.visible
+		and is_equal_approx(player.health, player.max_health() * (1.0 - Main.ALTAR_BLOOD)) and player.inventory.artifacts.held.size() == relics_held + 1
 		and _main._next_stage == 4 and table.visible and player.inventory.hunt_path == ([0, from, at] as Array[int]))
 	table.close()
 	paused = false

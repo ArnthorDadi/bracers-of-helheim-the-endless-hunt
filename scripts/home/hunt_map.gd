@@ -18,7 +18,7 @@ var links: Array[Array] = []
 
 ## Its own dice, from the seed alone: nothing else in the hunt rolls differently for it.
 ## `smith`, `shrine` and `cairn` are the odds that a row holds one: Brokk, a shrine of Hel, a fallen hunter's cairn.
-static func build(from_seed: int, smith := MapOffer.SMITH_ODDS, shrine := MapOffer.SHRINE_ODDS, cairn := MapOffer.CAIRN_ODDS, site := MapOffer.SITE_ODDS, trove := MapOffer.TROVE_ODDS, shop := MapOffer.SHOP_ODDS) -> HuntMap:
+static func build(from_seed: int, smith := MapOffer.SMITH_ODDS, shrine := MapOffer.SHRINE_ODDS, cairn := MapOffer.CAIRN_ODDS, site := MapOffer.SITE_ODDS, trove := MapOffer.TROVE_ODDS, shop := MapOffer.SHOP_ODDS, omen := MapOffer.OMEN_ODDS) -> HuntMap:
 	var map := HuntMap.new()
 	map.seed_used = from_seed
 	var rng := RandomNumberGenerator.new()
@@ -99,6 +99,16 @@ static func build(from_seed: int, smith := MapOffer.SMITH_ODDS, shrine := MapOff
 		var bare: Array = map.rows[stage - 1].filter(func(door: MapOffer) -> bool: return not door.smith and not door.shrine and not door.cairn and not door.site)
 		if roll < shop and not bare.is_empty():
 			(bare[pick % bare.size()] as MapOffer).make_shop()
+	# Omens, on the same stages and by dice of their own: only where a fight still waits behind another door of the row.
+	var fate := RandomNumberGenerator.new()
+	fate.seed = from_seed + 5
+	for stage: int in range(MapOffer.SITE_FIRST, MapOffer.SITE_LAST + 1):
+		var roll := fate.randf()
+		var pick := fate.randi()
+		var bare: Array = map.rows[stage - 1].filter(func(door: MapOffer) -> bool: return not door.smith and not door.shrine and not door.cairn and not door.site)
+		var fights: Array = map.rows[stage - 1].filter(func(door: MapOffer) -> bool: return not door.site)
+		if roll < omen and not bare.is_empty() and fights.size() >= 2:
+			(bare[pick % bare.size()] as MapOffer).make_omen()
 	return map
 
 

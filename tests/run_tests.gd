@@ -1421,10 +1421,10 @@ func _test_home() -> void:
 	var site_seen: MapOffer = null
 	for map_seed: int in 200:
 		var laid := HuntMap.build(map_seed)
-		for door: MapOffer in HuntMap.build(map_seed, MapOffer.SMITH_ODDS, MapOffer.SHRINE_ODDS, MapOffer.CAIRN_ODDS, 0.0, 0.0, 0.0).rows.reduce(func(all: Array, row: Array) -> Array: return all + row, []):
+		for door: MapOffer in HuntMap.build(map_seed, MapOffer.SMITH_ODDS, MapOffer.SHRINE_ODDS, MapOffer.CAIRN_ODDS, 0.0, 0.0, 0.0, 0.0).rows.reduce(func(all: Array, row: Array) -> Array: return all + row, []):
 			sites_none += 1 if door.site else 0
 		for row: int in laid.rows.size():
-			var here: Array = laid.rows[row].filter(func(door: MapOffer) -> bool: return door.site and not door.trove and not door.shop)
+			var here: Array = laid.rows[row].filter(func(door: MapOffer) -> bool: return door.site and not door.trove and not door.shop and not door.omen)
 			sites_all += here.size()
 			sites_rows_two += 1 if here.size() > 1 else 0
 			for door: MapOffer in here:
@@ -1439,8 +1439,8 @@ func _test_home() -> void:
 	var trove_rest_same := true
 	var trove_seen: MapOffer = null
 	for map_seed: int in 200:
-		var laid := HuntMap.build(map_seed, MapOffer.SMITH_ODDS, MapOffer.SHRINE_ODDS, MapOffer.CAIRN_ODDS, MapOffer.SITE_ODDS, MapOffer.TROVE_ODDS, 0.0)
-		var no_troves := HuntMap.build(map_seed, MapOffer.SMITH_ODDS, MapOffer.SHRINE_ODDS, MapOffer.CAIRN_ODDS, MapOffer.SITE_ODDS, 0.0, 0.0)
+		var laid := HuntMap.build(map_seed, MapOffer.SMITH_ODDS, MapOffer.SHRINE_ODDS, MapOffer.CAIRN_ODDS, MapOffer.SITE_ODDS, MapOffer.TROVE_ODDS, 0.0, 0.0)
+		var no_troves := HuntMap.build(map_seed, MapOffer.SMITH_ODDS, MapOffer.SHRINE_ODDS, MapOffer.CAIRN_ODDS, MapOffer.SITE_ODDS, 0.0, 0.0, 0.0)
 		for row: int in laid.rows.size():
 			for column: int in laid.rows[row].size():
 				var door: MapOffer = laid.rows[row][column]
@@ -1459,8 +1459,8 @@ func _test_home() -> void:
 	var shop_rest_same := true
 	var shop_seen: MapOffer = null
 	for map_seed: int in 200:
-		var laid := HuntMap.build(map_seed)
-		var no_shops := HuntMap.build(map_seed, MapOffer.SMITH_ODDS, MapOffer.SHRINE_ODDS, MapOffer.CAIRN_ODDS, MapOffer.SITE_ODDS, MapOffer.TROVE_ODDS, 0.0)
+		var laid := HuntMap.build(map_seed, MapOffer.SMITH_ODDS, MapOffer.SHRINE_ODDS, MapOffer.CAIRN_ODDS, MapOffer.SITE_ODDS, MapOffer.TROVE_ODDS, MapOffer.SHOP_ODDS, 0.0)
+		var no_shops := HuntMap.build(map_seed, MapOffer.SMITH_ODDS, MapOffer.SHRINE_ODDS, MapOffer.CAIRN_ODDS, MapOffer.SITE_ODDS, MapOffer.TROVE_ODDS, 0.0, 0.0)
 		for row: int in laid.rows.size():
 			for column: int in laid.rows[row].size():
 				var door: MapOffer = laid.rows[row][column]
@@ -1498,6 +1498,27 @@ func _test_home() -> void:
 			told[0]["verdict"], told[0]["cleared"], roundi(told[0]["boss_seconds"] * 10.0), told[1]["verdict"], told[1]["died"], told[1]["killer"], told[2]["verdict"], told[2]["quit"],
 			kept.size() < 30, int(kept[-1]["stage"]), RunLog.table(read_back).contains("hard"), RunLog.median([3.0, 1.0, 2.0] as Array[float])],
 		[14, "", "user://save_runs.jsonl", false, 3, "easy", 6, 525, "hard", 4, "Garm", "too few", 1, true, 39, true, 2.0])
+	var omens := 0
+	var omens_wrong := 0
+	var omen_rest_same := true
+	var omen_seen: MapOffer = null
+	for map_seed: int in 200:
+		var laid := HuntMap.build(map_seed)
+		var no_omens := HuntMap.build(map_seed, MapOffer.SMITH_ODDS, MapOffer.SHRINE_ODDS, MapOffer.CAIRN_ODDS, MapOffer.SITE_ODDS, MapOffer.TROVE_ODDS, MapOffer.SHOP_ODDS, 0.0)
+		for row: int in laid.rows.size():
+			var fights: Array = laid.rows[row].filter(func(door: MapOffer) -> bool: return not door.site)
+			for column: int in laid.rows[row].size():
+				var door: MapOffer = laid.rows[row][column]
+				var plain: MapOffer = no_omens.rows[row][column]
+				omen_rest_same = omen_rest_same and not plain.omen and (door.omen or (door.site == plain.site and door.trove == plain.trove and door.shop == plain.shop and door.reward == plain.reward and door.dangers == plain.dangers))
+				if door.omen:
+					omens += 1
+					omen_seen = door
+					if row + 1 < MapOffer.SITE_FIRST or row + 1 > MapOffer.SITE_LAST or door.smith or door.shrine or door.cairn or plain.site or door.shop or door.trove or door.gifts() != 0 or fights.is_empty():
+						omens_wrong += 1
+	_check("omens stand on the hunt's map as the other rooms without a fight do, never in the place of one nor where someone waits, only in a row where a fight still waits behind another door, and every other room stays what it was: %d on 200 maps" % omens,
+		[omens > 100, omens_wrong, omen_rest_same, omen_seen.title(), omen_seen.color() == MapOffer.OMEN_COLOR, MapTableView._describe(omen_seen, true).contains("each choice a trade")],
+		[true, 0, true, "Omen", true, true])
 	var chooser := Inventory.new()
 	var before_known := RuneLibrary.known
 	var before_main := RuneLibrary.main
@@ -1602,8 +1623,8 @@ func _test_home() -> void:
 	_check("the sheet is taller than its window, and the window opens on the row he stands before, whichever it is",
 		[MapTableView.SHEET_HEIGHT > MapTableView.CHART.size.y * 1.5, range(1, Run.LENGTH + 1).all(in_window), MapTableView.scroll_for(1), MapTableView.scroll_for(Run.LENGTH)],
 		[true, true, MapTableView.SHEET_HEIGHT - MapTableView.CHART.size.y, 0.0])
-	var met_all := HuntMap.build(77, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0)
-	var met_none := HuntMap.build(77, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+	var met_all := HuntMap.build(77, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0)
+	var met_none := HuntMap.build(77, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 	var met_rows_right := true
 	var met_stages_same := true
 	for row: int in met_all.rows.size():

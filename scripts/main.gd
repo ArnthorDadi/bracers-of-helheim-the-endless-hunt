@@ -44,6 +44,7 @@ var sparring: Sparring
 @onready var level_view := LevelView.new()
 @onready var site_view := SiteView.new()
 @onready var merchant_view := MerchantView.new()
+@onready var omen_view := OmenView.new()
 @onready var minimap: Minimap = $Interface/Minimap
 @onready var menu_tabs := MenuTabs.new()
 @onready var _darkness: CanvasModulate = $Level/Darkness
@@ -74,6 +75,9 @@ var smith_odds := MapOffer.SMITH_ODDS
 var site_odds := MapOffer.SITE_ODDS
 var trove_odds := MapOffer.TROVE_ODDS
 var shop_odds := MapOffer.SHOP_ODDS
+var omen_odds := MapOffer.OMEN_ODDS
+## What the omen he stands before offers: what each card does when taken.
+var _omen := {}
 ## A treasure room's chest stands open: when he has taken from it, the way goes on.
 var _trove_open := false
 ## Whether he stops to make ready before each stage of a hunt. The scripted hunts switch it off.
@@ -182,6 +186,8 @@ func _ready() -> void:
 		var bought := merchant_view.wares.filter(func(ware: Dictionary) -> bool: return ware.sold).map(func(ware: Dictionary) -> String: return ware.title)
 		_log_room("Merchant", ", ".join(PackedStringArray(bought)) if not bought.is_empty() else "nothing"))
 	merchant_view.left.connect(_after_room)
+	$Interface.add_child(omen_view)
+	omen_view.chosen.connect(_heed)
 	level_view.chosen.connect(func(rise: int) -> void:
 		_rise(rise)
 		if player.inventory.growth.waiting > 0:
@@ -333,6 +339,10 @@ func _input(event: InputEvent) -> void:
 		return
 	if merchant_view.visible:
 		merchant_view.handle(event)
+		get_viewport().set_input_as_handled()
+		return
+	if omen_view.visible:
+		omen_view.handle(event)
 		get_viewport().set_input_as_handled()
 		return
 	if level_view.visible:
@@ -550,7 +560,7 @@ func hunt_map() -> HuntMap:
 		inventory.hunt_seed = maxi(1, dice.randi())
 		inventory.hunt_path.clear()
 	if _map == null or _map.seed_used != inventory.hunt_seed:
-		_map = HuntMap.build(inventory.hunt_seed, smith_odds, shrine_odds, cairn_odds, site_odds, trove_odds, shop_odds)
+		_map = HuntMap.build(inventory.hunt_seed, smith_odds, shrine_odds, cairn_odds, site_odds, trove_odds, shop_odds, omen_odds)
 		if own_cairns and inventory.grave_gift >= 0:
 			_map.raise_cairn(inventory.grave_stage, inventory.grave_gift, inventory.grave_by)
 	return _map
@@ -706,6 +716,112 @@ func _open_trove(stage: int) -> void:
 		_after_room()
 
 
+const ALTAR_BLOOD := 0.25
+const ALTAR_GOLD := 30
+const ALTAR_HEAL := 0.2
+const HUNTER_GOLD := 70
+const HUNTER_EMBERS := 2
+const BONES_STAKE := 50
+const BONES_WIN := 150
+const BONES_BLOOD := 0.2
+
+
+## An omen: which one, and how its bones fall, by dice of the hunt's seed and the stage.
+func _open_omen(stage: int) -> void:
+	# Without the ceremony he walks on.
+	if not ceremonies:
+		_after_room()
+		return
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash([player.inventory.hunt_seed, stage, "omen"])
+	_omen = omen(dice.randi() % MapOffer.OMENS, dice)
+	get_tree().paused = true
+	omen_view.open(_omen)
+
+
+func _heed(card: int) -> void:
+	var taken: Dictionary = _omen.cards[card]
+	var said: String = (taken.take as Callable).call()
+	_log_room(_omen.title, "%s: %s" % [taken.title, said])
+	_omen = {}
+	_after_room()
+
+
+## One artifact he lacks, or an ember when he holds every one that fits. What was given, in words.
+func _omen_artifact(dice: RandomNumberGenerator) -> String:
+	var relics: Array[Loot] = [Loot.of_artifact(Artifacts.roll(dice))]
+	player.inventory.fresh_artifacts(relics, dice)
+	if relics[0].kind != Loot.Kind.ARTIFACT:
+		player.inventory.add_orbs(Orb.Kind.EMBER, 1)
+		return "+ 1 Dwarven Ember"
+	return player.inventory.take_artifact(relics[0].artifact)
+
+
+## What he bleeds for a card that asks blood: a share of his full health, never his last.
+func _bleed(share: float) -> void:
+	player.health = maxf(1.0, player.health - player.max_health() * share)
+	player.lowest = minf(player.lowest, player.health / player.max_health())
+
+
+## The omen of that kind: its title, its line, and its cards. A card's `take` does it and says what came of it;
+## `can` is false where he cannot pay. The last card always walks on.
+func omen(kind: int, dice: RandomNumberGenerator) -> Dictionary:
+	var relic_color := MapOffer.REWARD_COLORS[MapOffer.Reward.ARTIFACTS]
+	var gold_color := Loot.GOLD_COLOR
+	var ember_color := MapOffer.REWARD_COLORS[MapOffer.Reward.ORBS]
+	var walk := {title = "Walk on", says = "Leave it be.", color = MapOffer.OMEN_COLOR, picture = &"eye", can = true,
+		take = func() -> String: return "nothing"}
+	var blood := func(share: float) -> bool: return player.health > player.max_health() * share + 1.0
+	var tell := func(words: String, color: Color) -> String:
+		hud.show_message(words, color)
+		return words
+	if kind == 0:
+		return {title = "Hel's altar", line = "Old blood has dried on the stone. It wants more.", cards = [
+			{title = "Bleed on it", says = "Lose %d%% of your health. Take an artifact." % roundi(ALTAR_BLOOD * 100.0), color = relic_color, picture = &"relic_claw",
+				can = blood.call(ALTAR_BLOOD), take = func() -> String:
+					_bleed(ALTAR_BLOOD)
+					Sound.play(&"equip")
+					return tell.call(_omen_artifact(dice), relic_color)},
+			{title = "Leave an offering", says = "Pay %d gold. %d%% of your health back." % [ALTAR_GOLD, roundi(ALTAR_HEAL * 100.0)], color = MapOffer.SITE_COLOR, picture = &"rest",
+				can = player.inventory.gold >= ALTAR_GOLD, take = func() -> String:
+					player.inventory.spend_gold(ALTAR_GOLD)
+					var wounded := player.health
+					player.heal(player.max_health() * ALTAR_HEAL)
+					Sound.play(&"rest")
+					return tell.call("The stone is pleased: +%d health" % roundi(player.health - wounded), MapOffer.SITE_COLOR)},
+			walk]}
+	if kind == 1:
+		return {title = "A fallen hunter", line = "He lies where the road bends, his pack unopened. You can carry one thing more.", cards = [
+			{title = "Take his purse", says = "+%d gold." % HUNTER_GOLD, color = gold_color, picture = &"coin", can = true, take = func() -> String:
+				player.inventory.add_gold(HUNTER_GOLD)
+				Sound.play(&"equip")
+				return tell.call("+%d gold" % HUNTER_GOLD, gold_color)},
+			{title = "Take his embers", says = "+%d Dwarven Embers." % HUNTER_EMBERS, color = ember_color, picture = &"ember", can = true, take = func() -> String:
+				player.inventory.add_orbs(Orb.Kind.EMBER, HUNTER_EMBERS)
+				Sound.play(&"equip")
+				return tell.call("+ %d Dwarven Embers" % HUNTER_EMBERS, ember_color)},
+			walk]}
+	# How the bones fall is settled before he stakes anything.
+	var lucky := dice.randf() < 0.5
+	return {title = "The bone thrower", line = "A hooded man rattles knucklebones in a cup. Even odds, he says.", cards = [
+		{title = "Stake your gold", says = "Pay %d gold. Half the time, %d back." % [BONES_STAKE, BONES_WIN], color = gold_color, picture = &"relic_knuckle",
+			can = player.inventory.gold >= BONES_STAKE, take = func() -> String:
+				player.inventory.spend_gold(BONES_STAKE)
+				if not lucky:
+					return tell.call("The bones fall badly: %d gold lost" % BONES_STAKE, Color(1.0, 0.45, 0.4))
+				player.inventory.add_gold(BONES_WIN)
+				Sound.play(&"equip")
+				return tell.call("The bones fall well: +%d gold" % BONES_WIN, gold_color)},
+		{title = "Stake your blood", says = "Lose %d%% of your health. Half the time, an artifact." % roundi(BONES_BLOOD * 100.0), color = relic_color, picture = &"relic_claw",
+			can = blood.call(BONES_BLOOD), take = func() -> String:
+				_bleed(BONES_BLOOD)
+				if not lucky:
+					return tell.call("The bones fall badly: your blood for nothing", Color(1.0, 0.45, 0.4))
+				Sound.play(&"equip")
+				return tell.call(_omen_artifact(dice), relic_color)},
+		walk]}
+
+
 ## A merchant: artifacts he lacks, mead and an ember, each once and for gold. By dice of the hunt's seed and the stage.
 func _open_shop(stage: int) -> void:
 	# Without the ceremony no one stops to trade.
@@ -829,6 +945,9 @@ func _choose(offer: MapOffer) -> void:
 			return
 		if offer.shop:
 			_open_shop(stage)
+			return
+		if offer.omen:
+			_open_omen(stage)
 			return
 		if not ceremonies:
 			_rest_at_site(SiteView.REST)
