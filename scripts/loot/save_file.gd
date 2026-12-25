@@ -39,6 +39,7 @@ static func write(path: String, inventory: Inventory, depth: int) -> bool:
 		"oaths": inventory.oaths,
 		"most_oaths": inventory.most_oaths,
 		"souls": inventory.souls,
+		"hunt": [inventory.hunt_seed, inventory.hunt_path],
 		"boons": inventory.boons.ranks,
 		"blessings": inventory.blessings.taken,
 		"artifacts": inventory.artifacts.pack(),
@@ -109,6 +110,15 @@ static func read(path: String, inventory: Inventory) -> Dictionary:
 	if _is_number(data.get("most_oaths")):
 		inventory.most_oaths = clampi(int(data["most_oaths"]), 0, Oaths.ALL.size())
 	inventory.souls = int(data["souls"])
+	# Saves from before the hunt's map have none: a new one is drawn, and every door of the row stands open.
+	inventory.hunt_seed = 0
+	inventory.hunt_path.clear()
+	var kept_hunt: Variant = data.get("hunt")
+	if kept_hunt is Array and (kept_hunt as Array).size() == 2 and _is_number((kept_hunt as Array)[0]) and (kept_hunt as Array)[1] is Array \
+			and ((kept_hunt as Array)[1] as Array).size() <= Run.LENGTH and ((kept_hunt as Array)[1] as Array).all(_is_number):
+		inventory.hunt_seed = int((kept_hunt as Array)[0])
+		for column: Variant in (kept_hunt as Array)[1]:
+			inventory.hunt_path.append(clampi(int(column), -1, HuntMap.COLUMNS - 1))
 	inventory.boons.unpack(data["boons"])
 	inventory.blessings.unpack(data["blessings"])
 	# Saves from before there were artifacts have none.

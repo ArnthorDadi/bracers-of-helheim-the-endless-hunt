@@ -44,6 +44,9 @@ var sparring: Sparring
 var _offers: Array[MapOffer] = []
 ## The stage he is choosing a room for, between two maps of a hunt. 0 when he is not.
 var _next_stage := 0
+var _map: HuntMap
+## Whether the roads of the hunt's map bind him. The scripted hunts switch it off: three fresh doors before every stage, as before the map.
+var roads := true
 var _chosen: MapOffer
 ## Seconds since he took gold that is not saved yet, or -1. Coins come too fast to save each.
 var _gold_age := -1.0
@@ -399,7 +402,7 @@ func go_home(depth: int) -> void:
 	_chosen = null
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	_offers = MapOffer.doors(depth, rng)
+	_offers = _way_offers(depth, rng)
 	if sparring == null:
 		player.inventory.deeds.refill(depth, rng)
 	_arrive()
@@ -409,6 +412,7 @@ func go_home(depth: int) -> void:
 
 func open_station(kind: Station.Kind) -> void:
 	if kind == Station.Kind.MAPS:
+		(_views[kind] as MapTableView).set_map(hunt_map() if roads and level.depth <= Run.LENGTH else null, _path_to(level.depth))
 		(_views[kind] as MapTableView).set_offers(_offers, level.depth)
 	Sound.play(&"open")
 	get_tree().paused = true
@@ -446,19 +450,67 @@ func _reward(deed: Deeds.Deed) -> void:
 
 
 ## Between two stages there is no hall: three doors, and he must take one.
+## The hunt's map, drawn the first time it is asked for and again when the hunt is another.
+func hunt_map() -> HuntMap:
+	var inventory := player.inventory
+	if inventory.hunt_seed == 0:
+		# Its own dice: the game's shared ones would roll differently for everything after.
+		var dice := RandomNumberGenerator.new()
+		dice.randomize()
+		inventory.hunt_seed = maxi(1, dice.randi())
+		inventory.hunt_path.clear()
+	if _map == null or _map.seed_used != inventory.hunt_seed:
+		_map = HuntMap.build(inventory.hunt_seed)
+	return _map
+
+
+## His path, cut or filled to say he stands before `stage`. A stage he came to by no road of the map leaves its row open.
+func _path_to(stage: int) -> Array[int]:
+	var path := player.inventory.hunt_path
+	while path.size() > stage - 1:
+		path.pop_back()
+	while path.size() < stage - 1:
+		path.append(-1)
+	return path
+
+
+## The doors he may take into `stage`: those the roads of the hunt's map lead to from where he stands.
+## Past the map's top, as in the depths below, three doors are rolled as before.
+func _way_offers(stage: int, rng: RandomNumberGenerator) -> Array[MapOffer]:
+	var doors := hunt_map().offers(_path_to(stage)) if roads and stage >= 1 and stage <= Run.LENGTH else ([] as Array[MapOffer])
+	return doors if not doors.is_empty() else MapOffer.doors(stage, rng)
+
+
+## Marks the door he takes into `stage` on his path.
+func _walk(stage: int, offer: MapOffer) -> void:
+	if not roads or stage < 1 or stage > Run.LENGTH:
+		return
+	var path := _path_to(stage)
+	path.append(hunt_map().column_of(path, offer))
+
+
 func _choose_next(stage: int) -> void:
 	_save()
 	_next_stage = stage
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	_offers = MapOffer.doors(stage, rng)
+	_offers = _way_offers(stage, rng)
+	# The dice below are thrown anew each time the way on is shown.
+	for door: MapOffer in _offers:
+		door.smith = false
+		door.shrine = false
+		door.cairn = false
+		door.cairn_gift = -1
+		door.cairn_by = ""
 	# Rarely Brokk waits on one of the three roads. Not before an end boss: that door has enough to say.
 	if not Run.is_last(stage) and _fate.randf() < smith_odds:
 		_offers[_fate.randi() % _offers.size()].smith = true
 	# And rarely a shrine of Hel stands on a road, never the smith's: a card's picture has room for one of them.
 	if not Run.is_last(stage) and _fate.randf() < shrine_odds:
 		var bare: Array[MapOffer] = _offers.filter(func(door: MapOffer) -> bool: return not door.smith)
-		bare[_fate.randi() % bare.size()].shrine = true
+		# With one road on, the smith may have taken it.
+		if not bare.is_empty():
+			bare[_fate.randi() % bare.size()].shrine = true
 	# And more rarely still the cairn of one who fell here before, on a road that holds neither.
 	# His own cairn is no chance: it stands on the stage where he last fell, until he takes its door.
 	var own := player.inventory.grave_stage == stage and player.inventory.grave_gift >= 0 and own_cairns
@@ -470,6 +522,7 @@ func _choose_next(stage: int) -> void:
 			if own:
 				mound.cairn_gift = player.inventory.grave_gift
 				mound.cairn_by = player.inventory.grave_by
+	(_views[Station.Kind.MAPS] as MapTableView).set_map(hunt_map() if roads and stage <= Run.LENGTH else null, _path_to(stage))
 	(_views[Station.Kind.MAPS] as MapTableView).set_offers(_offers, stage, true)
 	get_tree().paused = true
 	_views[Station.Kind.MAPS].open()
@@ -525,6 +578,7 @@ func _choose(offer: MapOffer) -> void:
 		# Before the door opens, the gods give him something for the road.
 		_door = offer
 		_door_stage = _next_stage
+		_walk(_next_stage, offer)
 		_next_stage = 0
 		_gifts_left = offer.gifts()
 		# A quiet road lets wounds close a little, before any bargain is struck on it.
@@ -544,6 +598,7 @@ func _choose(offer: MapOffer) -> void:
 			_make_ready()
 		return
 	_chosen = offer
+	_walk(level.depth, offer)
 	level.open_portal()
 	hud.show_message("The portal leads to a %s" % offer.title().to_lower(), offer.color())
 

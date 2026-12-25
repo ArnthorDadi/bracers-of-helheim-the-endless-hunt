@@ -18,11 +18,43 @@ var _oaths: Array[Button] = []
 const OATH := Color(1.0, 0.45, 0.35)
 ## The stage these doors lead to.
 var _depth := 1
+## The hunt's map and the road he has walked on it. Null where no road binds him: three doors side by side, as before the map.
+var _map: HuntMap
+var _path: Array[int] = []
+var _on_the_way := false
+## A stage of the map: every one of them, by row and then column.
+var _nodes: Array[Button] = []
+## The card of a stage he points at but cannot take.
+var _peek: Button
+## The stage whose card is shown: row and column.
+var _pointed := Vector2i(-1, -1)
+const CARD_AT := Vector2(848, 156)
+const MAP_LEFT := 210.0
+const MAP_STEP := Vector2(220.0, 46.0)
+const MAP_BOTTOM := 612.0
+const NODE := 34.0
+const TOP_NODE := 46.0
+## What stands on a stage for its prize, by MapOffer.Reward.
+const PRIZE_PICTURES: Array[StringName] = [&"", &"renown", &"awl", &"relic_claw", &"coin", &"ember", &""]
+
+
+## Lays the hunt's map under the doors. Before set_offers. Null takes it away.
+func set_map(map: HuntMap, path: Array[int]) -> void:
+	_map = map
+	_path = path.duplicate()
+
+
+## Where a stage stands on the table. Rows climb from the bottom; a row does not stand like a ruled grid.
+static func node_at(stage: int, column: int, in_row: int) -> Vector2:
+	var sway: float = [-16.0, 12.0, -6.0, 18.0, -10.0][(stage * 3 + column * 2) % 5]
+	var x := MAP_LEFT + MAP_STEP.x * column + sway if in_row > 1 else MAP_LEFT + MAP_STEP.x
+	return Vector2(x, MAP_BOTTOM - (stage - 1) * MAP_STEP.y)
 
 
 ## `on_the_way` between two stages of a hunt, where a door must be picked.
 func set_offers(offers: Array[MapOffer], depth: int, on_the_way := false) -> void:
 	_depth = depth
+	_on_the_way = on_the_way
 	_title = "The way on" if on_the_way else "Map table"
 	_footer = "Choose where the hunt goes next" if on_the_way else "Esc: back"
 	var swears := not on_the_way and depth == 1
@@ -35,7 +67,9 @@ func set_offers(offers: Array[MapOffer], depth: int, on_the_way := false) -> voi
 	_cards.clear()
 	for i: int in offers.size():
 		var who := Level.waits(depth, offers[i])
-		var card := _add_card(offers[i], Vector2(80 + i * (CARD.x + GAP), 156), on_the_way, who)
+		var card := _add_card(offers[i], CARD_AT if _map != null else Vector2(80 + i * (CARD.x + GAP), 156), on_the_way, who)
+		# Over the map one card shows at a time: that of the stage he points at.
+		card.visible = _map == null or i == 0
 		# How the one behind this door fights, under the cards while it is pointed at. In the hall the footer says how to leave.
 		if on_the_way and Level.way_of(who) != "":
 			var says := func() -> void:
@@ -44,6 +78,9 @@ func set_offers(offers: Array[MapOffer], depth: int, on_the_way := false) -> voi
 			card.focus_entered.connect(says)
 			card.mouse_entered.connect(says)
 		_cards.append(card)
+	_build_nodes()
+	if _map != null and on_the_way:
+		_footer = "Choose a stage your road leads to"
 	for button: Button in _oaths:
 		button.queue_free()
 	_oaths.clear()
@@ -65,7 +102,10 @@ func _draw() -> void:
 		TitleCard.draw_text(self, deed.progress(), at + Vector2(300, 0), 17, QUIET, 4)
 		RuneArt.draw_count(self, &"renown", "%d renown" % deed.renown, at + Vector2(400, 0), 17, Station.RUNE, 4)
 		row += 1
-	_draw_track()
+	if _map != null:
+		_draw_roads()
+	else:
+		_draw_track()
 
 
 ## The whole hunt as a row of marks under the doors: what is behind him, where he goes now, and who waits further on.
@@ -169,7 +209,148 @@ static func track(stage: int, knows_below: bool) -> Array[Array]:
 
 func open() -> void:
 	super()
-	_cards[0].grab_focus()
+	var first := _open_nodes()
+	if first.is_empty():
+		_cards[0].grab_focus()
+	else:
+		first[0].grab_focus()
+
+
+## The stages he may take now, left to right.
+func _open_nodes() -> Array[Button]:
+	var open: Array[Button] = []
+	for node: Button in _nodes:
+		if node.focus_mode == Control.FOCUS_ALL:
+			open.append(node)
+	return open
+
+
+func _build_nodes() -> void:
+	for node: Button in _nodes:
+		node.queue_free()
+	_nodes.clear()
+	if _peek != null:
+		_peek.queue_free()
+		_peek = null
+	_pointed = Vector2i(-1, -1)
+	if _map == null:
+		return
+	var reach := _map.reachable(_path)
+	for row: int in _map.rows.size():
+		for column: int in _map.rows[row].size():
+			var offer: MapOffer = _map.rows[row][column]
+			var card := reach.find(column) if row == _path.size() else -1
+			var side := TOP_NODE if _map.rows[row].size() == 1 else NODE
+			var node := Button.new()
+			node.size = Vector2(side, side)
+			node.position = node_at(row + 1, column, _map.rows[row].size()) - node.size / 2.0
+			var walked := row < _path.size() and _path[row] == column
+			# Bright where he may go, gold-rimmed where he has been, faint where no road of his leads.
+			var strength := 1.0 if card >= 0 or walked else (0.3 if row <= _path.size() else 0.62)
+			for state: String in ["normal", "hover", "focus", "pressed", "disabled"]:
+				var box := StyleBoxFlat.new()
+				var lit := state in ["hover", "focus", "pressed"]
+				box.bg_color = Color(offer.color().darkened(0.0 if lit else 0.18), strength)
+				box.set_corner_radius_all(int(side / 2.0))
+				box.set_border_width_all(3 if card >= 0 or walked else 0)
+				box.border_color = GOLD if walked else (Color.WHITE if lit else Color(1, 1, 1, 0.55))
+				node.add_theme_stylebox_override(state, box)
+			var prize := PRIZE_PICTURES[offer.reward]
+			if prize != &"":
+				var picture := TextureRect.new()
+				picture.texture = RuneArt.picture(prize, Color(0.07, 0.08, 0.12))
+				picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+				picture.size = Vector2(18, 18)
+				picture.position = (node.size - picture.size) / 2.0
+				picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				picture.modulate.a = strength
+				node.add_child(picture)
+			var point := _point_at.bind(row, column)
+			node.mouse_entered.connect(point)
+			node.focus_mode = Control.FOCUS_ALL if card >= 0 else Control.FOCUS_NONE
+			if card >= 0:
+				node.mouse_entered.connect(node.grab_focus)
+				node.focus_entered.connect(point)
+				node.focus_entered.connect(func() -> void: Sound.play(&"ui_move"))
+				node.pressed.connect(func() -> void: _cards[card].pressed.emit())
+			add_child(node)
+			_nodes.append(node)
+	# Every step between them is named: the engine's own search would wander over the whole map.
+	var open := _open_nodes()
+	for i: int in open.size():
+		var node := open[i]
+		node.focus_neighbor_left = node.get_path_to(open[maxi(0, i - 1)])
+		node.focus_neighbor_right = node.get_path_to(open[mini(open.size() - 1, i + 1)])
+		node.focus_neighbor_top = node.get_path_to(node)
+		node.focus_neighbor_bottom = node.get_path_to(node)
+	if not open.is_empty():
+		_point_at(_path.size(), reach[0])
+
+
+## Shows the card of the stage in `row` and `column`: his to take if a road leads there, else only to read.
+func _point_at(row: int, column: int) -> void:
+	if _map == null or _pointed == Vector2i(row, column):
+		return
+	_pointed = Vector2i(row, column)
+	if _peek != null:
+		_peek.queue_free()
+		_peek = null
+	var card := _map.reachable(_path).find(column) if row == _path.size() else -1
+	for i: int in _cards.size():
+		_cards[i].visible = i == card
+	if card < 0:
+		var offer: MapOffer = _map.rows[row][column]
+		_peek = _add_card(offer, CARD_AT, _on_the_way, Level.waits(row + 1, offer))
+		_peek.disabled = true
+		_peek.focus_mode = Control.FOCUS_NONE
+		_peek.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_peek.modulate = Color(1, 1, 1, 0.8)
+		var why := _tag(" %s " % peek_words(row + 1, _path.size() + 1), QUIET)
+		why.name = "PeekTag"
+		why.position = Vector2(CARD.x - 24, 8)
+		why.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		_peek.add_child(why)
+	queue_redraw()
+
+
+## Why a stage he points at is not his to take.
+static func peek_words(stage: int, now: int) -> String:
+	if stage < now:
+		return "Behind you"
+	return "No road leads here" if stage == now else "Stage %d, ahead" % stage
+
+
+func _draw_roads() -> void:
+	var grey := Color(0.5, 0.54, 0.62)
+	for row: int in _map.links.size():
+		for column: int in _map.links[row].size():
+			var from := node_at(row + 1, column, _map.rows[row].size())
+			for to: int in _map.links[row][column]:
+				var walked := row + 1 < _path.size() and _path[row] == column and _path[row + 1] == to
+				var open := row == _path.size() - 1 and _path[row] == column
+				draw_line(from, node_at(row + 2, to, _map.rows[row + 1].size()), GOLD if walked else (Color(1, 1, 1, 0.85) if open else Color(grey, 0.4)), 3.0 if walked or open else 2.0, true)
+	for row: int in _map.rows.size():
+		# Who waits at the end of each stage, along the left edge.
+		var who := Level.waits(row + 1, _map.rows[row][0]).get_slice(",", 0)
+		var now := row == _path.size()
+		TitleCard.draw_text(self, "%d  %s" % [row + 1, who], Vector2(80, node_at(row + 1, 0, 3).y + 5.0), 13, GOLD if now else Color(grey, 0.9 if row > _path.size() else 0.5), 3)
+	if _pointed.x >= 0:
+		var side := (TOP_NODE if _map.rows[_pointed.x].size() == 1 else NODE) / 2.0 + 5.0
+		draw_arc(node_at(_pointed.x + 1, _pointed.y, _map.rows[_pointed.x].size()), side, 0.0, TAU, 32, Color(1, 1, 1, 0.9), 2.0, true)
+	# Whom the dice set on the roads open to him now: the smith, a shrine, a cairn.
+	var reach := _map.reachable(_path)
+	for i: int in mini(reach.size(), _cards.size()):
+		var offer: MapOffer = _map.rows[_path.size()][reach[i]]
+		var marks: Array[Color] = []
+		if offer.smith:
+			marks.append(MapOffer.SMITH_COLOR)
+		if offer.shrine:
+			marks.append(MapOffer.SHRINE_COLOR)
+		if offer.cairn:
+			marks.append(MapOffer.CAIRN_COLOR)
+		for m: int in marks.size():
+			draw_circle(node_at(_path.size() + 1, reach[i], _map.rows[_path.size()].size()) + Vector2(15.0 + m * 10.0, -17.0), 4.5, marks[m])
 
 
 func _add_oath(oath: int, at: Vector2) -> Button:

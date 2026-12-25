@@ -54,6 +54,10 @@ var cursed_trophies: Array[int] = [0, 0, 0]
 ## His own cairn: the stage whose door it stands on in hunts to come (0: none), the gift it keeps for him,
 ## and who felled him there. It stands until he takes its door or falls again with a gift to leave.
 var grave_stage := 0
+## The hunt's map is laid out from this. 0 until a hunt has one.
+var hunt_seed := 0
+## The column of the door he took at every stage begun, the first first. -1 where it is not known.
+var hunt_path: Array[int] = []
 var grave_gift := -1
 var grave_by := ""
 ## Renown for the first time an end boss falls behind a cursed door.
@@ -379,6 +383,9 @@ func new_run() -> void:
 	blessings = next.blessings
 	artifacts = next.artifacts
 	growth = next.growth
+	# A new hunt, a new map: drawn when it is first looked at.
+	hunt_seed = 0
+	hunt_path.clear()
 	bless()
 	gold_changed.emit()
 	changed.emit()
