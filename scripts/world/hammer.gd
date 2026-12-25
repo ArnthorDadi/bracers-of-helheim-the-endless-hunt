@@ -103,6 +103,11 @@ func _draw() -> void:
 		draw_rect(Rect2(-10, -11, 20, 10), Color(0.6, 1.0, 1.0), false, 3.0)
 
 
+## How wide the streak behind a thrown thing starts: a spear's is thin, a hammer's broad.
+static func trail_width(rune: Rune) -> float:
+	return 6.0 if is_spear(rune) else 16.0
+
+
 ## Whether this skill's thrown thing is a spear and not a hammer.
 static func is_spear(rune: Rune) -> bool:
 	return rune.tags.has(&"spear")
@@ -114,10 +119,17 @@ func _draw_trail() -> void:
 	draw_set_transform(Vector2.ZERO, -rotation)
 	var last := Vector2.ZERO
 	var spark := Vector2.ZERO
+	var wide := trail_width(_spec.rune)
 	for i: int in range(_trail.size() - 1, -1, -1):
 		var share := float(i + 1) / TRAIL
 		var at := _trail[i] - position
-		draw_line(last, at, Color(_spec.rune.color.lightened(0.3), 0.6 * share), 16.0 * share)
+		draw_line(last, at, Color(_spec.rune.color.lightened(0.3), 0.6 * share), wide * share)
+		if is_spear(_spec.rune):
+			# A thin wake with flecks of frost falling off it: no lightning runs along a spear.
+			var fleck := at + Vector2(0, (4.0 if i % 2 == 0 else -5.0) + (1.0 - share) * 6.0)
+			draw_rect(Rect2(fleck - Vector2(1.5, 1.5), Vector2(3, 3)), Color(0.9, 0.97, 1.0, share * 0.8))
+			last = at
+			continue
 		var jump := at + Vector2(_rng.randf_range(-9, 9), _rng.randf_range(-9, 9))
 		draw_line(spark, jump, Color(0.9, 0.97, 1.0, share), 2.5)
 		last = at
