@@ -1996,9 +1996,9 @@ func _test_stash() -> void:
 	well_rows.inventory = well_bag
 	_check("a row of the well says what he has of a boon once it is more than one rank",
 		[well_rows.text_of(0), well_rows.text_of(1), well_rows.text_of(6), well_rows.text_of(7), well_rows.text_of(8)],
-		["Vigor  2 of 5:  +15 max health, you have +30  -  %d souls" % well_bag.boons.cost(0), "Mending  5 of 5:  +0.4 health a second, you have +2  -  full",
+		["Vigor  2 of 5:  +15 max health, you have +30  -  %d" % well_bag.boons.cost(0), "Mending  5 of 5:  +0.4 health a second, you have +2  -  full",
 			"Piercing  2 of 2:  Thrown things pass through 1 more, you have 2  -  full", "Second wind  1 of 1:  +1 dodge  -  full",
-			"Keen eye  0 of 5:  +3%% chance of a critical hit  -  %d souls" % well_bag.boons.cost(8)])
+			"Keen eye  0 of 5:  +3%% chance of a critical hit  -  %d" % well_bag.boons.cost(8)])
 	well_rows.free()
 	_check("every place has its dead and its line, and a name gets the right article",
 		[Lore.FOLK.size(), Lore.LINES.size(), Biome.Kind.size(), Lore.a("Eldthrall"), Lore.a("Hrimthrall Archer"), Lore.a(Lore.WOLF),
