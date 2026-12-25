@@ -2697,7 +2697,7 @@ func _check_title() -> void:
 	await _choose("Save and leave")
 	await process_frame
 	_expect("title music returns", Sound.music_playing == &"title")
-	_expect("leaving shows the title, unpaused", not paused and _has_button("Continue") and _note_shown("Depth 3"))
+	_expect("leaving shows the title, unpaused", not paused and _has_button("Continue") and _note_shown("Stage 3"))
 
 	await _choose("New game")
 	for i: int in 30:
@@ -2741,7 +2741,7 @@ func _check_title() -> void:
 	_expect("another row ends the practice, and lights the marks round the doorway", scene._strokes == strokes and scene._marks == 1.0)
 	await _choose("New game")
 	_expect("another page calms the picture", scene.mood() == TitleGate.Mood.CALM)
-	_expect("the warning says what would be lost, and starts on the safe row", _note_shown("Depth 3") and (root.gui_get_focus_owner() as Button).text == "Keep my save")
+	_expect("the warning says what would be lost, and starts on the safe row", _note_shown("Stage 3") and (root.gui_get_focus_owner() as Button).text == "Keep my save")
 	await _choose("Delete it")
 	_main = await _wait_for_main()
 	_expect("starting over is a clean game", _main != null and _main.level.depth == 1 and _orbs(Orb.Kind.EMBER) == 0)

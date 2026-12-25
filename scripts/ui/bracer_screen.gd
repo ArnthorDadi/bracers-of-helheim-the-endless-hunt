@@ -137,7 +137,8 @@ func _build() -> void:
 	hint.text = "Esc: close"
 	hint.modulate.a = 0.6
 	_add_label(hint, Vector2(BAG_AT.x, 688), 15)
-	_add_label(_gold, Vector2(BAG_AT.x + 380, 198), 18)
+	# Beside the heading, over the counters: an orb's card opens to their right and would hide it there.
+	_add_label(_gold, Vector2(BAG_AT.x + 96, 198), 18)
 	_gold.modulate = Loot.GOLD_COLOR
 
 	_power.position = Vector2(1020, 58)

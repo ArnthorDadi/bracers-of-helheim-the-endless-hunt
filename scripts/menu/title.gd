@@ -103,14 +103,14 @@ func show_menu() -> void:
 	var depth: int = saved.get("depth", 0)
 	_art.depth = depth
 	if depth > 0:
-		var note := "Depth %d   ·   %s gold   ·   saved %s" % [depth, grouped(saved["gold"]), SaveFile.ago(saved["age"])]
+		var note := "Stage %d   ·   %s gold   ·   saved %s" % [depth, grouped(saved["gold"]), SaveFile.ago(saved["age"])]
 		var color := MenuList.NOTE
 		if saved["bracer"] != "":
 			var runes: int = saved["runes"]
 			note += "   ·   %s   ·   %d rune%s" % [saved["bracer"], runes, "" if runes == 1 else "s"]
 			color = (saved["color"] as Color).lerp(MenuList.NOTE, 0.25)
 		_art.add_row("Continue", play, TitleGate.Mood.READY, note, color)
-	_art.add_row("New game", play if depth == 0 else ask_new_game.bind(saved), TitleGate.Mood.READY, "Start at depth 1" if depth == 0 else "Start again at depth 1")
+	_art.add_row("New game", play if depth == 0 else ask_new_game.bind(saved), TitleGate.Mood.READY, "Start at stage 1" if depth == 0 else "Start again at stage 1")
 	_art.add_row("Sparring", show_sparring, TitleGate.Mood.SPAR, "Fight one kind of enemy")
 	_art.add_row("Settings", show_settings, TitleGate.Mood.MARKS, "Sound, screen and controls")
 	_art.add_row("Quit", get_tree().quit, TitleGate.Mood.LEAVE, "They will wait", MenuList.NOTE, DANGER)
@@ -137,7 +137,7 @@ func ask_new_game(saved: Dictionary) -> void:
 	var menu := MenuList.new()
 	menu.carved = true
 	menu.add_heading("Start over? This deletes your saved game:", 24)
-	menu.add_note("Depth %d   ·   %s gold   ·   all your loot and runes" % [saved["depth"], grouped(saved["gold"])], Color(0.9, 0.92, 0.95))
+	menu.add_note("Stage %d   ·   %s gold   ·   all your loot and runes" % [saved["depth"], grouped(saved["gold"])], Color(0.9, 0.92, 0.95))
 	if saved["bracer"] != "":
 		menu.add_note(saved["bracer"], saved["color"])
 	menu.add_note("").custom_minimum_size.y = 6
@@ -174,7 +174,7 @@ func play() -> void:
 		_page = null
 	var depth: int = SaveFile.peek(save_path).get("depth", 0)
 	_art.entered.connect(_start, CONNECT_ONE_SHOT)
-	_art.enter("Sparring" if _spar_chosen != "" else "Depth %s" % TitleGate.roman(maxi(depth, 1)))
+	_art.enter("Sparring" if _spar_chosen != "" else "Stage %s" % TitleGate.roman(maxi(depth, 1)))
 
 
 func _start() -> void:
