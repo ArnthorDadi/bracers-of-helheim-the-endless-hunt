@@ -683,6 +683,15 @@ func _test_reading() -> void:
 		Loot.wants_sockets = true
 		hungry += int(Loot.choice(2, 0.0, hungry_dice).kind == Loot.Kind.AWL)
 	Loot.wants_sockets = false
+	var useless := 0
+	var embers := 0
+	Loot.sockets_full = true
+	for i: int in 400:
+		var full_prize := Loot.choice(2, 0.0, hungry_dice)
+		useless += int(full_prize.kind == Loot.Kind.AWL)
+		embers += int(full_prize.kind == Loot.Kind.EMBER)
+	Loot.sockets_full = false
+	_check("with every socket cut, no prize is the orb for more: an ember lies in its place (%d embers of 400)" % embers, [useless, embers > 110], [0, true])
 	_check("while his bracer has too few sockets, a chest's prize is the orb for more far more often: %d against %d of 400" % [hungry, fed], hungry > fed * 1.25 and hungry > 150, true)
 
 	var one_held := Artifacts.new()

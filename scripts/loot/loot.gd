@@ -36,6 +36,9 @@ const SOCKET_HUNGER := 0.75
 ## Set by the level before it rolls: his bracer has fewer than Bracer.ENOUGH_SOCKETS, and until it has them
 ## every chest and boss holds an orb for more, and the picks offer it far more often.
 static var wants_sockets := false
+## Set by the level before it rolls: his bracer has every socket, so the orb for more would be a prize he
+## cannot use. An ember lies in its place.
+static var sockets_full := false
 
 var kind: Kind
 var rune: Rune
@@ -130,7 +133,7 @@ static func choice(depth: int, find: float, rng: RandomNumberGenerator) -> Loot:
 	if at < 0.26:
 		return of(Kind.EMBER)
 	if at < 0.34:
-		return of(Kind.AWL)
+		return of(Kind.EMBER if sockets_full else Kind.AWL)
 	if at < 0.55:
 		var runes := RuneLibrary.pool()
 		return of_rune(runes[rng.randi() % runes.size()])
@@ -224,7 +227,7 @@ static func _keepsake(find: float, rng: RandomNumberGenerator) -> Loot:
 
 
 static func _for_the_bracer(_rng: RandomNumberGenerator) -> Loot:
-	return of(Kind.AWL)
+	return of(Kind.EMBER if sockets_full else Kind.AWL)
 
 
 static func _fitting_support(skill: StringName, rng: RandomNumberGenerator) -> Rune:
