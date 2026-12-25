@@ -1349,6 +1349,35 @@ func _test_home() -> void:
 			redeal.mods().size(), skip_gift == roundi(Growth.need(level_before_skip) * 0.25), redeal.xp == Growth.need(redeal.level()) - 1, redeal.sides().size(),
 			redeal_twin.rerolled, redeal_twin.taken == redeal.taken, redeal_twin.level(), redeal_twin.xp == redeal.xp],
 		[Growth.REROLLS, 0, false, true, true, 4, 4, 0, 1, true, true, 0, Growth.REROLLS, true, 4, true])
+	var evo_bag := Inventory.new()
+	var evo := evo_bag.growth
+	evo.main = &"mjolnir"
+	evo.waiting = 20
+	for again: int in Growth.SIDE_MOST - 1:
+		evo.take(Growth.SIDE_BASE + 1)
+	evo.take(0)
+	var evo_young := evo.ripe()
+	evo.take(Growth.SIDE_BASE + 1)
+	var evo_words := evo.words(Growth.SIDE_BASE + 2)
+	var evo_before: SkillSpec = evo_bag.side_specs()[0]
+	var evo_level := evo.level()
+	var evo_ripe := evo.ripe()
+	var evo_was := evo.evolve()
+	var evo_after: SkillSpec = evo_bag.side_specs()[0]
+	var evo_twin := Growth.new()
+	evo_twin.unpack(evo.pack())
+	var evo_lone := Growth.new()
+	evo_lone.waiting = 10
+	for again: int in Growth.SIDE_MOST:
+		evo_lone.take(Growth.SIDE_BASE + 1)
+	var evo_fake := Growth.new()
+	evo_fake.unpack([0, 0, 1, Growth.SIDE_BASE + 1, -11])
+	_check("a side weapon at its highest level evolves at a chest when he holds its rise, and not before or without it: %s becomes %s, hits %d%% as hard and waits less; once only, his level stays, and a saved hunt keeps it" % [Growth.side_rune(Growth.SIDE_BASE + 1).title, evo.side_title(Growth.SIDE_BASE + 1), roundi(Growth.EVOLVED_POWER * 100.0)],
+		[evo_young, evo_ripe, evo_was, evo.is_evolved(Growth.SIDE_BASE + 1), evo.side_title(Growth.SIDE_BASE + 1), evo.ripe(), evo.evolve(), evo.level() == evo_level,
+			is_equal_approx(evo_after.hit_damage(), evo_before.hit_damage() * Growth.EVOLVED_POWER), is_equal_approx(evo_after.cooldown, evo_before.cooldown * Growth.EVOLVED_WAIT),
+			evo_twin.evolved, evo_twin.taken == evo.taken, evo_lone.ripe(), evo_fake.evolved.size(), Growth.evolves_with(Growth.SIDE_BASE + 1), evo_words.contains("Evolves with %s." % Growth.RISES[7][0]),
+			Growth.EVOLVED.size() == Growth.SIDE.size()],
+		[-1, Growth.SIDE_BASE + 1, Growth.SIDE_BASE + 1, true, "Ymir's Fist", -1, -1, true, true, true, [1] as Array[int], true, -1, 0, 0, true, true])
 	var chooser := Inventory.new()
 	var before_known := RuneLibrary.known
 	var before_main := RuneLibrary.main

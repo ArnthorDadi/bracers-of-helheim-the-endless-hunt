@@ -5853,6 +5853,20 @@ func _check_side_weapons() -> void:
 		deals == Growth.REROLLS and view.offers() != first_deal and growth.rerolls_left() == 0 and view.visible == false and not paused and growth.waiting == 0
 		and growth.taken.size() == rises_held + 1 and growth.taken[-1] == Growth.SKIP and growth.level() == level_was and growth.xp > xp_was
 		and view.button_rect(LevelView.REROLL).position.y > view._card(2).end.y and view.button_rect(LevelView.SKIP).position.x > view.button_rect(LevelView.REROLL).end.x)
+	# A side weapon at its highest level, whose rise he holds, evolves when a chest opens.
+	growth.taken.clear()
+	growth.evolved.clear()
+	for i: int in Growth.SIDE_MOST:
+		growth.taken.append(Growth.SIDE_BASE + 3)
+	growth.taken.append(Growth.evolves_with(Growth.SIDE_BASE + 3))
+	player.inventory.changed.emit()
+	await process_frame
+	var wait_before := player.side_skills[0].cooldown
+	_main.ceremonies = false
+	_main._open_hoard([Loot.of_gold(5)] as Array[Loot], 0, player.ground)
+	await process_frame
+	_expect("a chest opened evolves his ripe side weapon: %s, ready sooner" % growth.side_title(Growth.SIDE_BASE + 3),
+		growth.is_evolved(Growth.SIDE_BASE + 3) and player.side_skills.size() == 1 and player.side_skills[0].cooldown < wait_before and _main.hud._messages.any(func(line: Variant) -> bool: return str(line).contains("evolves")))
 	await _close()
 
 

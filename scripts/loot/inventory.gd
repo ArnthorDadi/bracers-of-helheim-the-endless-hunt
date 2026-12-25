@@ -326,7 +326,9 @@ func side_specs() -> Array[SkillSpec]:
 			continue
 		var spec := SkillSpec.build(rune, [] as Array[Rune], bracer.skill_mods())
 		for element: StringName in spec.parts:
-			spec.parts[element] = float(spec.parts[element]) * Growth.side_power(growth.held(rise))
+			spec.parts[element] = float(spec.parts[element]) * (Growth.EVOLVED_POWER if growth.is_evolved(rise) else Growth.side_power(growth.held(rise)))
+		if growth.is_evolved(rise):
+			spec.cooldown *= Growth.EVOLVED_WAIT
 		specs.append(spec)
 	return specs
 
