@@ -443,6 +443,16 @@ func _offer_sockets(prizes: Array[Loot], place: int) -> void:
 		prizes[place] = Loot.of(Loot.Kind.AWL)
 
 
+## While his bracer has an empty socket, a boss's pick always holds a rune to put in it: it takes this
+## place unless one is among them already. How strong he is by the middle of a hunt must not hang on
+## whether the dice ever showed him a rune.
+func _offer_rune(prizes: Array[Loot], place: int, dice: RandomNumberGenerator) -> void:
+	if player.inventory.bracer.first_empty() < 0 or prizes.any(func(prize: Loot) -> bool: return prize.kind == Loot.Kind.RUNE):
+		return
+	var runes := RuneLibrary.pool()
+	prizes[place] = Loot.of_rune(runes[dice.randi() % runes.size()])
+
+
 ## What a fallen boss leaves. His gold and blood, and what the map promised, burst out of him as before.
 ## The rest is a choice of three, shown once his death has had its moment: one is always rare gear or better.
 const BOSS_PICK_WAIT := 0.9
@@ -481,6 +491,8 @@ func boss_prizes(at: Vector2) -> Array[Loot]:
 	# A room that promised two artifacts keeps its word before anything else.
 	if promised.size() < 2:
 		_offer_sockets(prizes, 1)
+		if promised.is_empty():
+			_offer_rune(prizes, 0, dice)
 	player.inventory.fresh_artifacts(prizes, dice)
 	return prizes
 
