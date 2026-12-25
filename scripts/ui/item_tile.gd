@@ -45,12 +45,6 @@ var orb: Orb:
 		orb = value
 		queue_redraw()
 
-## Found since he last looked.
-var is_new := false:
-	set(value):
-		is_new = value
-		queue_redraw()
-
 var _settling: Tween
 
 
@@ -135,9 +129,6 @@ func _draw() -> void:
 			draw_rect(rect, Color(0.02, 0.03, 0.05, 0.65))
 	if is_visible_in_tree() and rect.has_point(get_local_mouse_position()):
 		draw_rect(rect, Color(1, 1, 1, 0.12))
-	if is_new:
-		draw_circle(Vector2(11, 11), 6.0, Color(0.02, 0.03, 0.05))
-		draw_circle(Vector2(11, 11), 4.5, StationView.GOLD)
 	if has_focus():
 		draw_rect(rect.grow(2.0), Color.WHITE, false, 2.0)
 

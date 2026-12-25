@@ -76,8 +76,6 @@ var growth := Growth.new()
 var renown := 0
 ## Ids of the runes he knows. Only these are found on a hunt. They outlast every hunt too.
 var known: Array[StringName] = RuneLibrary.STARTING.duplicate()
-## Items in the bag he has not looked at yet. Not saved.
-var fresh: Array[RefCounted] = []
 var rng := RandomNumberGenerator.new()
 
 
@@ -97,8 +95,8 @@ func pick_up(loot: Loot) -> String:
 	return stow(loot)
 
 
-## The old bag's way: gear and runes laid in the store. Nothing in the game calls it for them any more;
-## the checks of what is left of the bag's screen do, and it goes when they go.
+## What needs no place on the arm: an orb joins its counter, and a rune he already has grows by its
+## levels. Gear and a rune he does not have are never stored: "" for them, as for an orb with no room.
 func stow(loot: Loot) -> String:
 	var message := "+ " + loot.title()
 	match loot.kind:
@@ -107,19 +105,12 @@ func stow(loot: Loot) -> String:
 				return ""
 		Loot.Kind.RUNE:
 			var owned := find_rune(loot.rune.id)
-			if owned != null:
-				owned.level += loot.rune.level
-				message = "%s is now level %d!" % [owned.title, owned.level]
-			elif _store(loot.rune):
-				message = "New rune: %s!" % loot.rune.title
-			else:
+			if owned == null:
 				return ""
+			owned.level += loot.rune.level
+			message = "%s is now level %d!" % [owned.title, owned.level]
 		Loot.Kind.BRACER:
-			if not _store(loot.bracer):
-				return ""
-	for item: RefCounted in [loot.rune, loot.gear()]:
-		if item != null and slots.has(item):
-			fresh.append(item)
+			return ""
 	changed.emit()
 	return message
 
@@ -365,7 +356,6 @@ func new_run() -> void:
 	artifacts = next.artifacts
 	growth = next.growth
 	bless()
-	fresh.clear()
 	gold_changed.emit()
 	changed.emit()
 

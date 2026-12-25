@@ -273,8 +273,6 @@ func _use_held(tile: ItemTile, shift: bool) -> void:
 	var kind := _held.kind
 	var color := _held.color()
 	if not player.inventory.use_orb(kind, target, player.level.depth):
-		# Only an awl can fail here: the runes it would push out have nowhere to go.
-		_say("No room in your bag for the runes that would lose their socket.", ItemTile.WORSE)
 		return
 	Sound.play(&"reroll")
 	var shown := _worn_tile if worn else tile
@@ -316,14 +314,10 @@ func _refresh() -> void:
 	_put(_worn_tile, bracer)
 	_show_gold()
 	var power := bracer.power()
-	# No bag to look into: his orbs stand as counters. Gear or a rune left in the store by an older
-	# hunt still shows; empty slots only while he drags.
-	var loose := inventory.slots.any(func(item: RefCounted) -> bool: return item is Gear or item is Rune)
-	_bag_label.text = "Bag" if loose else "Orbs"
+	# No bag to look into: his orbs stand as counters, and empty slots show only while he drags.
 	for tile: ItemTile in _bag_tiles:
 		_put(tile, inventory.slots[tile.index])
 		tile.visible = tile.item != null or _dragging
-		tile.is_new = inventory.fresh.has(tile.item)
 		if tile.item is Bracer:
 			tile.change = inventory.gain(tile.item as Bracer)
 	for view: LinkView in _link_views:
@@ -387,10 +381,6 @@ func _glow(label: Label) -> void:
 ## When the screen opens or closes, nothing old plays on.
 func _stop_effects() -> void:
 	put_back()
-	if not visible:
-		player.inventory.fresh.clear()
-	for tile: ItemTile in _bag_tiles:
-		tile.is_new = player.inventory.fresh.has(tile.item)
 	_effects.clear()
 	_hovered = null
 	_card.visible = false
@@ -505,9 +495,6 @@ func _clear_of(control: Control) -> Rect2:
 func _watch(control: Control) -> void:
 	control.mouse_entered.connect(func() -> void:
 		_hovered = control
-		if control is ItemTile and (control as ItemTile).is_new:
-			player.inventory.fresh.erase((control as ItemTile).item)
-			(control as ItemTile).is_new = false
 		_update_card())
 	control.mouse_exited.connect(func() -> void:
 		if _hovered == control:

@@ -286,26 +286,17 @@ func _count_top_rolls(find: float) -> int:
 func _test_inventory() -> void:
 	var bag := Inventory.new()
 	_check("he starts with the hammer only", bag.owned_runes(), [&"mjolnir"] as Array[StringName])
-	bag.stow(Loot.of_rune(RuneLibrary.find(&"splinter")))
-	_check("new rune goes in the bag", (bag.slots[0] as Rune).id, &"splinter")
+	_check("a rune he does not have is never stored", [bag.stow(Loot.of_rune(RuneLibrary.find(&"splinter"))), bag.slots.count(null), bag.find_rune(&"splinter")], ["", Inventory.SLOTS, null])
 	bag.stow(Loot.of_rune(RuneLibrary.find(&"mjolnir")))
 	_check("repeat rune levels up", bag.bracer.sockets[0].level, 2)
 	_check("levels add damage", bag.bracer.resolve()[0].hit_damage(), 22.0 * 1.15)
-	bag.bracer.sockets[1] = bag.slots[0]
-	bag.slots[0] = null
+	bag.bracer.sockets[1] = RuneLibrary.find(&"splinter")
 
 	var small := Bracer.new()
 	small.socket_count = 1
-	bag.stow(Loot.of_bracer(small))
-	for i: int in Inventory.SLOTS - 1:
-		bag.stow(Loot.of_bracer(Bracer.new()))
-	_check("full bag refuses", bag.stow(Loot.of_bracer(Bracer.new())), "")
-	(bag.slots[5] as Bracer).rarity = Bracer.Rarity.MYTHIC
-	for slot: int in [5, 6, 7]:
-		bag.slots[slot] = null
+	_check("nor is a bracer", [bag.stow(Loot.of_bracer(Bracer.new())), bag.slots.count(null)], ["", Inventory.SLOTS])
 	bag.add_orbs(Orb.Kind.THREAD, 2)
 	bag.add_orbs(Orb.Kind.EMBER, 3)
-	bag.slots[0] = null
 	_check("a smaller bracer from a chest keeps the skill he casts and destroys the rune that finds no socket", [bag.replace_with(Loot.of_bracer(small)) != "", bag.bracer == small, small.sockets[0].id, bag.owned_runes()],
 		[true, true, &"mjolnir", [&"mjolnir"] as Array[StringName]])
 
@@ -788,8 +779,8 @@ func _test_stash() -> void:
 	_check("a version 7 save becomes a hunt under way, at its last stage at most", [SaveFile.read(path, deep), deep.records, deep.gold], [{"result": SaveFile.Result.LOADED, "depth": Run.LENGTH}, {"kills": 5, "streak": 4, "time": 90, "runs": 0, "wins": 0, "deepest": Run.LENGTH - 1}, bag.gold])
 	var hunter := Inventory.new()
 	hunter.add_gold(90)
-	hunter.stow(Loot.of_rune(RuneLibrary.find(&"nifl")))
-	hunter.stow(Loot.of_bracer(BracerForge.roll(Gear.Rarity.RARE, 3, RandomNumberGenerator.new())))
+	hunter.bracer.sockets[1] = RuneLibrary.find(&"nifl")
+	hunter.add_orbs(Orb.Kind.EMBER, 2)
 	hunter.met.append("Wolves")
 	hunter.beat(20, 6, 100)
 	hunter.deeds.refill(2, RandomNumberGenerator.new())
@@ -1553,14 +1544,7 @@ func _test_loot_pack() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9
 	var bag := Inventory.new()
-	for rarity: Gear.Rarity in [Gear.Rarity.MAGIC, Gear.Rarity.MYTHIC, Gear.Rarity.NORMAL, Gear.Rarity.RARE]:
-		bag.stow(Loot.of_bracer(BracerForge.roll(rarity, 1, rng)))
-		bag.stow(Loot.of_bracer(BracerForge.roll(rarity, 1, rng)))
-	bag.stow(Loot.of_rune(RuneLibrary.find(&"splinter")))
-	bag.stow(Loot.of_rune(RuneLibrary.find(&"nifl")))
 	bag.stow(Loot.of(Loot.Kind.EMBER))
-	_check("finds are new, orbs are not", bag.fresh.size(), 10)
-	bag.slots[5] = null
 	var gold := {}
 	for depth: int in [1, 10]:
 		for i: int in 300:
