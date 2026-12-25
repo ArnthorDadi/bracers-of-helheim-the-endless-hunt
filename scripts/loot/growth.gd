@@ -30,6 +30,8 @@ var xp := 0
 var taken: Array[int] = []
 ## Levels reached whose rise he has not chosen yet.
 var waiting := 0
+## The part of a point that shards worth more have left over. Not saved: it is less than one.
+var _part := 0.0
 ## What this hunt's offers are rolled from, so no two hunts offer the same rises in the same order.
 ## From the clock and not from any dice of the game: no hunt rolls differently for it.
 var hunt := 0
@@ -49,6 +51,15 @@ static func need(p_level: int) -> int:
 
 
 ## Returns how many levels that brought.
+## What a shard worth `amount` pays when shards are worth `times` as much: whole points, and the part
+## left over is kept for the next shard, so nothing is lost and nothing is rolled.
+func scaled(amount: int, times: float) -> int:
+	_part += amount * times
+	var whole := floori(_part + 0.0001)
+	_part -= whole
+	return whole
+
+
 func earn(amount: int) -> int:
 	xp += amount
 	var gained := 0

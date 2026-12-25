@@ -49,7 +49,8 @@ func _process(delta: float) -> void:
 
 func take() -> void:
 	Sound.play(&"pickup", -12.0, 1.5)
-	if _level.player.inventory.growth.earn(worth) > 0:
+	var bag := _level.player.inventory
+	if bag.growth.earn(bag.growth.scaled(worth, bag.stat(&"shard_worth", 1.0))) > 0:
 		_level.leveled.emit()
 	queue_free()
 
