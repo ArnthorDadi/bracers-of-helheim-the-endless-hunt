@@ -122,6 +122,22 @@ const PICTURES := {
 	&"relic_knuckle": [
 		"............", ".ww......ww.", "wooo....oood", "wooooooooooo", ".ooooooooood", ".ooooooooood",
 		"wooooooooooo", "wooo....oood", ".dd......dd.", "............", "............", "............"],
+	# A boar's golden bristle, bent.
+	&"relic_bristle": [
+		"............", ".........ww.", "........wod.", ".......wod..", "......wod...", ".....wod....",
+		"....wod.....", "...wod......", "..wood......", "..ood.......", "..dd........", "............"],
+	# A rider's spur with its wheel.
+	&"relic_spur": [
+		"............", ".oo.........", ".woo........", "..woo.......", "...wooooo...", "...wooooow..",
+		"..woo...wow.", ".woo...wooow", ".oo.....wow.", ".........w..", "............", "............"],
+	# A nail from the ship of the dead.
+	&"relic_nail": [
+		"............", "..wwwwwwww..", "..oooooood..", "....wood....", "....wood....", "....wood....",
+		"....wood....", "....wood....", ".....od.....", ".....od.....", "......d.....", "............"],
+	# A heap of ash with embers in it.
+	&"relic_ash": [
+		"............", "............", ".....w......", "........w...", "...w........", ".....dd.....",
+		"....dddd....", "...ddwddd...", "..ddddddwd..", ".dddwdddddd.", "dddddddddddd", "............"],
 	# A horseshoe.
 	&"relic_horseshoe": [
 		"............", "...wwwwww...", "..woooooood.", ".woo....ood.", ".wo......od.", ".wo......od.",

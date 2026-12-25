@@ -808,6 +808,13 @@ func _test_home() -> void:
 	_check("an orb's card sits right of the short orb row, and a card with no room to the right goes left",
 		[HoverCard.place_beside(orb_row, Vector2(360, 250), Vector2(1280, 720)).x > orb_row.end.x,
 		HoverCard.place_beside(Rect2(900, 230, 300, 104), Vector2(360, 250), Vector2(1280, 720)).x < 900.0], [true, true])
+	var newer := Inventory.new()
+	var dodges_before := newer.stat(&"dodges", 1.0)
+	for id: StringName in [&"bristle", &"spur", &"nail", &"ash"]:
+		newer.artifacts.take(id)
+	_check("the four newer artifacts give a dodge, speed, bursting dead and fire behind a dodge",
+		[newer.stat(&"dodges", 1.0) - dodges_before, is_equal_approx(newer.stat(&"move_speed", 100.0), 112.0), newer.stat(&"explode", 0.0), newer.stat(&"fire_trail", 0.0)],
+		[1.0, true, 0.15, 0.5])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true
