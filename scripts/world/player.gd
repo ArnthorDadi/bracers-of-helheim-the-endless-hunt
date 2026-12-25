@@ -105,6 +105,8 @@ var _shoved: Array[Draugr] = []
 var _unpaused_at := -1
 ## Only when something he holds leaves one.
 var _trail: FireTrail
+## Blows his own hand has aimed, with auto attack on.
+var _auto_casts := 0
 var _grace_left := 0.0
 var _stand_left := 0.0
 var _step_left := 0.0
@@ -166,10 +168,13 @@ func _process(delta: float) -> void:
 			continue
 		if i < SKILL_ACTIONS.size() and Input.is_action_pressed(SKILL_ACTIONS[i]):
 			_cast(i)
-		elif prey != null and is_instance_valid(prey) and ground.distance_to(prey.ground) - prey.radius <= auto_reach(skills[i]):
+		else:
 			# His own hand, not the pointer, picks the mark.
-			aim = prey.ground
-			_cast(i)
+			var mark := auto_mark(prey, auto_reach(skills[i]))
+			if mark != null:
+				aim = mark.ground
+				_auto_casts += 1
+				_cast(i)
 	if move != Vector2.ZERO and _face_aim_left <= 0.0:
 		_facing = move
 	_step_left -= delta
@@ -496,6 +501,18 @@ func _draw_wind() -> void:
 
 
 ## How near an enemy must be before a skill goes off by itself: a throw or a bolt from afar, a blast only when it would land.
+## Whom his own hand strikes at now: the nearest, and every second time the boss when he is in the fight,
+## in reach and in sight, so a crowd between them does not keep every blow from him. Null for nobody.
+func auto_mark(prey: Draugr, reach: float) -> Draugr:
+	var boss := level.boss
+	if _auto_casts % 2 == 1 and boss != null and is_instance_valid(boss) and level.awake.has(boss) \
+			and ground.distance_to(boss.ground) - boss.radius <= reach and level.map.has_line(ground, boss.ground):
+		return boss
+	if prey != null and is_instance_valid(prey) and ground.distance_to(prey.ground) - prey.radius <= reach:
+		return prey
+	return null
+
+
 static func auto_reach(spec: SkillSpec) -> float:
 	match spec.rune.shape:
 		Rune.Shape.SLAM:

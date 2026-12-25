@@ -605,6 +605,22 @@ func swarm_kind(roll: float) -> PackedScene:
 	return DRAUGR
 
 
+## Who stands back in a boss fight's group, for a roll from 0 to 1: mostly bows, and the spell kinds from
+## their own maps on. Nobody before the first of them.
+static func boss_fight_kind(at_depth: int, roll: float) -> PackedScene:
+	var kinds: Array = [[ARCHER, ARCHERS_FROM, 0.6], [WARLOCK, WARLOCKS_FROM, 0.15], [CHANTER, CHANTERS_FROM, 0.15], [HEXER, HEXERS_FROM, 0.1]]
+	var open: Array = kinds.filter(func(kind: Array) -> bool: return at_depth >= kind[1])
+	var whole := 0.0
+	for kind: Array in open:
+		whole += kind[2]
+	var left := roll * whole
+	for kind: Array in open:
+		left -= kind[2]
+		if left < 0.0:
+			return kind[0]
+	return null if open.is_empty() else open[-1][0]
+
+
 func leapers_in_pack() -> int:
 	return 0 if depth < LEAPERS_FROM else 1 if depth < TWO_LEAPERS_FROM and not Menace.more_kinds else 2
 

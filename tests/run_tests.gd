@@ -591,6 +591,11 @@ func _test_reading() -> void:
 		one_held.held = [new_one[0]]
 		grown.append(roundi(StatMod.total(100.0, new_one[1], one_held.mods(), [])))
 	_check("the ring widens his reach for pickups, the eye his sight on the map, the cloak his dodge, and the tail brings dodges back sooner", grown, [160, 150, 130, 130])
+	var back_rolls: Array = [0.0, 0.3, 0.59, 0.7, 0.8, 0.95, 0.999]
+	_check("who stands back in a boss fight: nobody before the maps of bows, then bows only, and deep down mostly bows with every spell kind among them",
+		[Level.boss_fight_kind(1, 0.5), back_rolls.all(func(roll: float) -> bool: return Level.boss_fight_kind(2, roll) == Level.ARCHER),
+		back_rolls.map(func(roll: float) -> PackedScene: return Level.boss_fight_kind(7, roll))],
+		[null, true, [Level.ARCHER, Level.ARCHER, Level.ARCHER, Level.WARLOCK, Level.CHANTER, Level.HEXER, Level.HEXER]])
 	var plain_growth := Growth.new()
 	var mead_growth := Growth.new()
 	var plain_paid := 0
