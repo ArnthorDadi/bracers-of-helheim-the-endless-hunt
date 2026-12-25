@@ -261,8 +261,11 @@ static func oath_card(oath: int) -> String:
 static func gift_card(gifts: Blessings, blessing: int) -> String:
 	var held := gifts.held(blessing)
 	var lines: PackedStringArray = [Blessings.text(blessing)]
+	var most := int(Blessings.ALL[blessing][5])
 	if held > 1:
-		lines.append(BuildText.quiet("You carry %d, and each gives this." % held))
+		lines.append(BuildText.quiet("You carry %s, and each gives this." % ("all %d" % most if held >= most else "%d of %d" % [held, most])))
+	elif most > 1:
+		lines.append(BuildText.quiet("You carry 1 of %d." % most))
 	if Blessings.is_runed(blessing):
 		lines.append(BuildText.quiet("Given for a rune on your bracer."))
 	if Blessings.is_joined(blessing):
