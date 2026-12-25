@@ -133,6 +133,19 @@ static func doors(stage: int, rng: RandomNumberGenerator) -> Array[MapOffer]:
 	# A second gift before every stage made the cursed door the only one worth taking.
 	for offer: MapOffer in offers:
 		offer.gives_twice = stage % 2 == 0
+	# No rest on the first stage: he sets out whole, and health he has is no prize. The other two rooms
+	# keep theirs, and the room of rest gives the first kind of prize neither of them has. No dice rolled for it.
+	if stage == 1:
+		for offer: MapOffer in offers:
+			if offer.reward == Reward.REST:
+				for kind: int in range(1, Reward.REST):
+					if offers.all(func(other: MapOffer) -> bool: return other.reward != kind):
+						offer.reward = kind as Reward
+						break
+	# The last stage before the end boss is a camp whatever road led there: every room of it gives rest.
+	if stage == Run.LENGTH - 1:
+		for offer: MapOffer in offers:
+			offer.reward = Reward.REST
 	if Run.is_last(stage):
 		var first := rng.randi() % Level.BOSSES.size()
 		for i: int in offers.size():
