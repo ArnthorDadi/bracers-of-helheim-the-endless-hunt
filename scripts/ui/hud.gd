@@ -147,10 +147,16 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+## The line at the top left: the stage, his kills, and of the chests that stand on this map how many he has opened.
+static func top_line(stage: String, kills: int, opened: int, chests: int) -> String:
+	var line := "%s    Kills %d" % [stage, kills]
+	return line if chests <= 0 else "%s    Chests %d / %d" % [line, opened, chests]
+
+
 func _draw() -> void:
 	# The summary after a fall has its own count, which no longer changes.
 	if not player.is_dead():
-		_text("Home" if level.is_home else "%s    Kills %d" % [Run.title(level.depth), level.kills], Vector2(24, 36), 20)
+		_text("Home" if level.is_home else top_line(Run.title(level.depth), level.kills, level.chests_opened, level.chests_here), Vector2(24, 36), 20)
 		if not level.is_home and level.left() <= FEW_LEFT and (level.left() > 0 or level.hidden() > 0) and banner == "":
 			# Only near the end, when it is a reason to stay and not a chore.
 			var ambushes := "" if level.hidden() == 0 else "%s%d ambush%s" % ["" if level.left() == 0 else "  +  ", level.hidden(), "" if level.hidden() == 1 else "es"]

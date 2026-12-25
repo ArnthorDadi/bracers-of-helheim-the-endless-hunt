@@ -153,6 +153,9 @@ var seals: Array[Seal] = []
 var boss_kind := -1
 var portal: Portal
 var kills := 0
+## The chests that stand on this map, the hoard among them, and how many of them he has opened.
+var chests_here := 0
+var chests_opened := 0
 var streak := KillStreak.new()
 ## Longest on this map.
 var best_streak := 0
@@ -330,6 +333,8 @@ func _clear(p_depth: int, map_seed: int) -> void:
 	seals.clear()
 	portal = null
 	kills = 0
+	chests_here = 0
+	chests_opened = 0
 	best_streak = 0
 	_player_cell = Vector2i(-1, -1)
 	player.place(map.start_at())

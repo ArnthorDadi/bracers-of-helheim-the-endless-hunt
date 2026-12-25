@@ -70,6 +70,7 @@ static func create(level: Level, at: Vector2, p_hoard := false) -> Chest:
 	if p_hoard:
 		chest.scale = Vector2.ONE * HOARD_SCALE
 	chest._level = level
+	level.chests_here += 1
 	chest.ground = at
 	chest.position = Iso.to_screen(at)
 	chest._light.material = Iso.glow()
@@ -105,6 +106,7 @@ func _process(delta: float) -> void:
 		if _level.player.is_dead() or ground.distance_to(_level.player.ground) > REACH:
 			return
 		opened = true
+		_level.chests_opened += 1
 		Sound.play(&"rattle")
 	_age += delta
 	if not _burst and _age >= RATTLE:
