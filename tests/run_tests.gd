@@ -922,6 +922,17 @@ func _test_home() -> void:
 		[Rune.Shape.PROJECTILE, true, 2, 0, 1, 0, true, false, 2, true, &"hrim", &"hrim"])
 	_check("a spear leaves a thin wake, a hammer its broad streak",
 		[Hammer.trail_width(RuneLibrary.find(&"hrim")) < Hammer.trail_width(RuneLibrary.find(&"mjolnir")), Hammer.trail_width(RuneLibrary.find(&"mjolnir"))], [true, 16.0])
+	var quick: SkillSpec = _bracer(ALL, [&"jotunn", &"gold"]).resolve()[0]
+	var heavy: SkillSpec = _bracer(ALL, [&"jotunn", &"rage"]).resolve()[0]
+	var bare: SkillSpec = _bracer(ALL, [&"jotunn"]).resolve()[0]
+	_check("Sif's Gold is quick and keen for less, Modi's Rage slow and heavy, and both have pictures",
+		[quick.cooldown < bare.cooldown, quick.crit_chance > bare.crit_chance, quick.hit_damage() < bare.hit_damage(),
+			is_equal_approx(heavy.hit_damage(), bare.hit_damage() * 1.5), heavy.cooldown > bare.cooldown, RuneArt.PICTURES.has(&"gold"), RuneArt.PICTURES.has(&"rage")],
+		[true, true, true, true, true, true, true])
+	_check("the rune stone's list says when it runs on, and its window leaves a row for Done",
+		[RuneStoneView.more_words(0.0, 0.0), RuneStoneView.more_words(0.0, 44.0), RuneStoneView.more_words(44.0, 44.0), RuneStoneView.more_words(20.0, 44.0),
+			RuneStoneView.list_room(18.0, 2.0) < RuneStoneView.ROOM - 18.0, RuneStoneView.list_room(46.0, 6.0)],
+		["", "More runes below", "More runes above", "More runes above and below", true, RuneStoneView.ROOM - 52.0])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true

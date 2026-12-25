@@ -8,8 +8,16 @@ const ROOM := 464.0
 const GAP := 6.0
 ## And when the rows no longer fit at full height.
 const TIGHT_GAP := 2.0
+## How wide the list's window is, its scroll bar included.
+const WIDE := 780.0
+## No row stands lower than its words, however low it is asked to be.
+const LEAST_ROW := 24.0
 
 var _menu: MenuList
+## The list scrolls when he has more runes left to carve than the stone has room for.
+var _scroll: ScrollContainer
+## "Done" stands under the list and never scrolls away.
+var _done: MenuList
 ## What the rune under the pointer does, so a locked one is something to want.
 var _card := HoverCard.new()
 ## The rune each row carves, for the tests.
@@ -28,15 +36,25 @@ func _draw() -> void:
 	TitleCard.draw_text(self, "%d renown" % inventory.renown, Vector2(80, 172), 26, Station.RUNE, 5)
 	var known := "You know %d of %d runes" % [inventory.known.size(), RuneLibrary.all().size()]
 	TitleCard.draw_text(self, known, Vector2(320, 172), 18, QUIET, 4)
+	if _scroll != null and _done != null:
+		var words := more_words(_scroll.scroll_vertical, _menu.size.y - _scroll.size.y)
+		if words != "":
+			TitleCard.draw_text(self, words, Vector2(470, _done.position.y + 17.0), 15, QUIET, 4)
 
 
 func _refresh() -> void:
 	var focused := _menu.get_children().find(get_viewport().gui_get_focus_owner()) if _menu != null else -1
-	if _menu != null:
-		_menu.queue_free()
+	if _scroll != null:
+		_scroll.queue_free()
+		_done.queue_free()
+	_scroll = ScrollContainer.new()
+	_scroll.position = Vector2(80, 196)
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	_scroll.get_v_scroll_bar().value_changed.connect(func(_to: float) -> void: queue_redraw())
+	add_child(_scroll)
 	_menu = MenuList.new()
-	_menu.position = Vector2(80, 196)
-	add_child(_menu)
+	_scroll.add_child(_menu)
 	_shown.clear()
 	_card.visible = false
 	var unknown := RuneLibrary.all().filter(func(rune: Rune) -> bool: return not inventory.known.has(rune.id))
@@ -44,6 +62,12 @@ func _refresh() -> void:
 	_menu.add_theme_constant_override("separation", int(gap_fit(unknown.size() + 1)))
 	_menu.row_height = fit.x
 	_menu.font_size = fit.y
+	_scroll.size = Vector2(WIDE, list_room(fit.x, gap_fit(unknown.size() + 1)))
+	_done = MenuList.new()
+	_done.add_theme_constant_override("separation", int(gap_fit(unknown.size() + 1)))
+	_done.row_height = fit.x
+	_done.font_size = fit.y
+	add_child(_done)
 	if unknown.is_empty():
 		_menu.add_heading("Every rune is carved.", 20)
 	for rune: Rune in unknown:
@@ -64,7 +88,10 @@ func _refresh() -> void:
 			button.mouse_entered.disconnect(button.grab_focus)
 			button.mouse_default_cursor_shape = Control.CURSOR_ARROW
 			button.add_theme_color_override("font_disabled_color", Color(QUIET, 0.5))
-	var done := _menu.add_item("Done", close)
+	var done := _done.add_item("Done", close)
+	_menu.resized.connect(_place_done)
+	_place_done()
+	_link_done.call_deferred(done)
 	if focused >= 0 and focused < _menu.get_child_count() and _menu.get_child(focused) is Button and not (_menu.get_child(focused) as Button).disabled:
 		(_menu.get_child(focused) as Button).grab_focus()
 	else:
@@ -75,8 +102,27 @@ func _refresh() -> void:
 
 func _point_at(button: Button) -> void:
 	var rune := _shown[button]
-	_card.show_card(Rect2(_menu.position + button.position, button.size), rune.title, rune.color,
+	_card.show_card(Rect2(button.global_position - global_position, button.size), rune.title, rune.color,
 		BuildText.rune(rune, -1, inventory.bracer, price_line(rune, inventory.renown)), RuneArt.texture(rune))
+
+
+## "Done" right under the last row, or under the list's window when the rows run past it.
+func _place_done() -> void:
+	_done.position = Vector2(_scroll.position.x, _scroll.position.y + minf(_menu.size.y, _scroll.size.y) + gap_fit(_shown.size() + 1))
+	queue_redraw()
+
+
+## Up from "Done" is the last rune he can carve and down from that is "Done", and the ends meet, as in one list.
+func _link_done(done: Button) -> void:
+	if not is_instance_valid(done) or not is_instance_valid(_menu):
+		return
+	var open := _menu.stops()
+	if open.is_empty():
+		return
+	done.focus_neighbor_top = done.get_path_to(open[-1])
+	open[-1].focus_neighbor_bottom = open[-1].get_path_to(done)
+	done.focus_neighbor_bottom = done.get_path_to(open[0])
+	open[0].focus_neighbor_top = open[0].get_path_to(done)
 
 
 func _point_away(button: Button) -> void:
@@ -89,6 +135,20 @@ func _point_away(button: Button) -> void:
 static func row_fit(rows: int) -> Vector2i:
 	var height := clampi(int(ROOM / maxi(rows, 1) - gap_fit(rows)), 18, 46)
 	return Vector2i(height, clampi(int(height * 0.72), 14, 26))
+
+
+## What tells him the list runs on past its window, where it has been scrolled to and how far it can go.
+static func more_words(scrolled: float, hidden: float) -> String:
+	if hidden <= 1.0:
+		return ""
+	if scrolled <= 1.0:
+		return "More runes below"
+	return "More runes above" if scrolled >= hidden - 1.0 else "More runes above and below"
+
+
+## The height of the list's window: the stone's room less the row "Done" stands on.
+static func list_room(row: float, gap: float) -> float:
+	return ROOM - maxf(row, LEAST_ROW) - gap
 
 
 static func gap_fit(rows: int) -> float:

@@ -3015,7 +3015,8 @@ func _check_home() -> void:
 	await _press(&"use")
 	var stone: RuneStoneView = _main._views[Station.Kind.RUNES]
 	_expect("the stone lists the runes he does not know, ", stone.visible and paused and bag.known.size() == RuneLibrary.STARTING.size()
-		and stone._menu.get_children().filter(func(row: Node) -> bool: return row is Button).size() == RuneLibrary.all().size() - RuneLibrary.STARTING.size() + 1)
+		and stone._menu.get_children().filter(func(row: Node) -> bool: return row is Button).size() == RuneLibrary.all().size() - RuneLibrary.STARTING.size()
+		and stone._done.stops().size() == 1 and stone._done.position.y + stone._done.size.y < stone.size.y - 40.0)
 	bag.renown = Inventory.SKILL_PRICE
 	stone._refresh()
 	await process_frame

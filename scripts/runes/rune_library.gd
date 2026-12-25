@@ -90,6 +90,13 @@ static func all() -> Array[Rune]:
 		_support(&"kiss", "Hel's Kiss", "Ice and crit", "Adds 15% of damage as ice, with +10% chance of a critical hit. 10% less damage.", &"", Color("b0c8ff"),
 			[0.5, 0.1, 0.5, 0.9, 0.15, 0.3, 0.85, 0.7, 0.15, 0.7, 0.85, 0.3],
 			[StatMod.make(&"added_ice", StatMod.Kind.FLAT, 0.15), StatMod.make(&"skill_crit", StatMod.Kind.FLAT, 0.1), StatMod.make(&"damage", StatMod.Kind.MORE, -0.1)]),
+		# Two that trade one thing for another, for any skill: quick and keen, or slow and heavy.
+		_support(&"gold", "Sif's Gold", "Crit and haste", "+12% chance of a critical hit and 15% increased speed. 15% less damage.", &"", Color("f0d060"),
+			[0.2, 0.15, 0.35, 0.9, 0.5, 0.1, 0.5, 0.9, 0.8, 0.15, 0.65, 0.9],
+			[StatMod.make(&"skill_crit", StatMod.Kind.FLAT, 0.12), StatMod.make(&"speed", StatMod.Kind.INCREASED, 0.15), StatMod.make(&"damage", StatMod.Kind.MORE, -0.15)]),
+		_support(&"rage", "Modi's Rage", "Slow and heavy", "50% more damage. 25% reduced speed.", &"", Color("e06050"),
+			[0.2, 0.2, 0.8, 0.2, 0.8, 0.2, 0.5, 0.5, 0.5, 0.5, 0.8, 0.8, 0.8, 0.8, 0.2, 0.8],
+			[StatMod.make(&"damage", StatMod.Kind.MORE, 0.5), StatMod.make(&"speed", StatMod.Kind.INCREASED, -0.25)]),
 		# A fifth skill: Jötunn Slam's shape in fire. Last, so the others keep their places.
 		# A hit of fire burns for as much again over two seconds (Ailments.BURN_FRACTION), so the hit itself is well under
 		# the Jötunn's 34: 20 and 20 more in burning is a little over it, paid late.
