@@ -1378,6 +1378,19 @@ func _test_home() -> void:
 			evo_twin.evolved, evo_twin.taken == evo.taken, evo_lone.ripe(), evo_fake.evolved.size(), Growth.evolves_with(Growth.SIDE_BASE + 1), evo_words.contains("Evolves with %s." % Growth.RISES[7][0]),
 			Growth.EVOLVED.size() == Growth.SIDE.size()],
 		[-1, Growth.SIDE_BASE + 1, Growth.SIDE_BASE + 1, true, "Ymir's Fist", -1, -1, true, true, true, [1] as Array[int], true, -1, 0, 0, true, true])
+	var ways: Array = []
+	for place: int in Growth.SIDE.size():
+		var way_bag := Inventory.new()
+		way_bag.bracer.sockets[0] = RuneLibrary.find(&"mjolnir" if place != 0 else &"jotunn")
+		for again: int in Growth.SIDE_MOST:
+			way_bag.growth.taken.append(Growth.SIDE_BASE + place)
+		var plain: SkillSpec = way_bag.side_specs()[0]
+		way_bag.growth.evolved.append(place)
+		var grown: SkillSpec = way_bag.side_specs()[0]
+		ways.append([grown.returns and not plain.returns, grown.aftershock > plain.aftershock, grown.pulls and not plain.pulls, grown.chains == plain.chains + 3,
+			grown.burning > plain.burning, grown.projectiles == plain.projectiles + 2, grown.cull > plain.cull].find(true) == place and Growth.evolved_words(Growth.SIDE_BASE + place) != "")
+	_check("each evolved side weapon does one thing of its own that it did not before: comes back, hits again, pulls, jumps further, burns the ground, throws more, slays the weak",
+		[ways], [[true, true, true, true, true, true, true]])
 	var chooser := Inventory.new()
 	var before_known := RuneLibrary.known
 	var before_main := RuneLibrary.main

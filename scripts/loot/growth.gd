@@ -35,9 +35,18 @@ const TIERS: Array[Array] = [["Common", 1.0, Color("c9d2e0")], ["Rare", 1.5, Col
 const TIER_CHANCE: Array[float] = [0.0, 0.25, 0.11, 0.04]
 ## A rise he took is kept as its place in RISES plus this for each step of rarity: a plain one is the number it always was.
 const TIER_STEP := 1000
-## What each side weapon evolves into, in the order of SIDE: its new name and the rise he must hold for it. A side
-## weapon at its highest level, whose rise he holds, evolves when he next opens a chest or a boss's spoils.
-const EVOLVED: Array[Array] = [["Thunder's Return", 3], ["Ymir's Fist", 0], ["Fimbulwinter", 7], ["Sky-Father's Wrath", 2], ["Ragnarok's Flame", 6], ["Rime-Father's Spear", 4], ["Odin's Oath", 1]]
+## What each side weapon evolves into, in the order of SIDE: its new name, the rise he must hold for it, what it
+## does that the weapon did not, and the stat that makes it so. A side weapon at its highest level, whose rise he
+## holds, evolves when he next opens a chest or a boss's spoils.
+const EVOLVED: Array[Array] = [
+	["Thunder's Return", 3, "It flies back to you and hits again on the way.", &"returns", 1.0],
+	["Ymir's Fist", 0, "The same ground is hit again a moment later, half as hard.", &"aftershock", 0.5],
+	["Fimbulwinter", 7, "Enemies that are hit are pulled to you.", &"pull", 1.0],
+	["Sky-Father's Wrath", 2, "It jumps to 3 more enemies.", &"chains", 3.0],
+	["Ragnarok's Flame", 6, "It leaves fire burning on the ground.", &"burning", 0.6],
+	["Rime-Father's Spear", 4, "2 more spears are thrown.", &"projectiles", 2.0],
+	["Odin's Oath", 1, "An enemy it leaves under 15% health is slain. Not bosses.", &"cull", 0.15],
+]
 ## An evolved side weapon fires with this share of its rune's power, and waits this share of its time between.
 const EVOLVED_POWER := 1.6
 const EVOLVED_WAIT := 0.7
@@ -256,6 +265,18 @@ func evolve() -> int:
 	if rise >= 0:
 		evolved.append(rise - SIDE_BASE)
 	return rise
+
+
+## What an evolved side weapon does that it did not, in words, and as what its skill is built with.
+static func evolved_words(rise: int) -> String:
+	return EVOLVED[rise - SIDE_BASE][2] if is_side(rise) else ""
+
+
+func evolved_mods(rise: int) -> Array[StatMod]:
+	var mods: Array[StatMod] = []
+	if is_evolved(rise):
+		mods.append(StatMod.make(EVOLVED[rise - SIDE_BASE][3], StatMod.Kind.FLAT, EVOLVED[rise - SIDE_BASE][4]))
+	return mods
 
 
 ## What a side weapon is called now.
