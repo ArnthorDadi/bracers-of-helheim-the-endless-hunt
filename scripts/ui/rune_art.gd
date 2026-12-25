@@ -121,6 +121,14 @@ const PICTURES := {
 	&"kiss": [
 		"..w.........", ".www........", "..w.........", "............", "..ww...ww...", ".woow.woow..",
 		"wooooooooow.", ".dddddddddd.", "..oooooooo..", "...dooood...", "....dddd....", "............"],
+	# Three long locks of hair, falling.
+	&"gold": [
+		"..ww..ww..ww", "..wo..wo..wo", "..oo..oo..oo", ".woo.woo.woo", ".oo..oo..oo.", ".oo..oo..oo.",
+		".ood.ood.ood", "..oo..oo..oo", "..od..od..od", ".od..od..od.", ".d...d...d..", "............"],
+	# A clenched fist.
+	&"rage": [
+		"............", "..wwwwwww...", ".woooooooww.", ".wodododoow.", ".wodododooow", ".woooooooodw",
+		".wooooooodd.", ".woooooodd..", "..woooodd...", "..woooodd...", "..dddddd....", "............"],
 	# A spear of ice, point up and to the right.
 	&"hrim": [
 		"........www.", ".......wooo.", "......wooo..", ".....wooo...", "....wod.....", "...wod......",
