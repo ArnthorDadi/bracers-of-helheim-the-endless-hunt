@@ -40,6 +40,9 @@ const ALL: Array[Array] = [
 	# Two for blasts, last as every new one is: what only a gift gave before.
 	[&"scale", "Jörmungandr's Scale", "Blasts strike again, for 20% of the hit", &"aftershock", StatMod.Kind.FLAT, 0.2],
 	[&"cinder", "Logi's Cinder", "Blasts leave fire on the ground, burning for 25% of the hit", &"burning", StatMod.Kind.FLAT, 0.25],
+	# Two that no gift and no other artifact stands in for: health from every hit, and better finds.
+	[&"tooth", "Sköll's Tooth", "+1 health for each enemy a skill hits", &"life_on_hit", StatMod.Kind.FLAT, 1.0],
+	[&"ring", "Andvaranaut", "Rarer loot turns up 30% more often", &"find", StatMod.Kind.INCREASED, 0.3],
 ]
 
 ## The three that add an element show it in their picture: the frame stays an artifact's own.
