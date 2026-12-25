@@ -441,6 +441,7 @@ func open_hoard(at: Vector2, forced := -1, golden := true) -> void:
 		prizes.append(Loot.treasure(depth, dice) if tier == Chest.Tier.KINGLY else Loot.choice(depth, find, dice))
 	if tier != Chest.Tier.KINGLY:
 		_offer_sockets(prizes, 0)
+		Loot.one_orb(prizes, dice)
 	player.inventory.fresh_artifacts(prizes, dice)
 	hoard_opened.emit(prizes, tier, at, golden, "")
 
@@ -509,6 +510,7 @@ func boss_prizes(at: Vector2) -> Array[Loot]:
 		_offer_sockets(prizes, 1)
 		if promised.is_empty():
 			_offer_rune(prizes, 0, dice)
+	Loot.one_orb(prizes, dice)
 	player.inventory.fresh_artifacts(prizes, dice)
 	return prizes
 

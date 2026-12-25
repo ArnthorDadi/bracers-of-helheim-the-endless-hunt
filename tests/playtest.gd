@@ -5581,6 +5581,10 @@ func _check_boss_pick() -> void:
 		by_chance += int(holds_rune.call(_main.level.boss_prizes(Vector2(40 + spot * 10, 40))))
 	_expect("with every socket filled it is the dice's business again: %d of 12" % by_chance, hungry.first_empty() < 0 and by_chance < 12)
 	hungry.sockets = kept
+	var most_orbs := 0
+	for spot: int in 40:
+		most_orbs = maxi(most_orbs, _main.level.boss_prizes(Vector2(40 + spot * 10, 90)).filter(func(prize: Loot) -> bool: return Loot.ORBS.has(prize.kind)).size())
+	_expect("a boss's three never hold more than one orb: %d at most over 40 bosses" % most_orbs, most_orbs <= 1)
 	var armory := MapOffer.new()
 	armory.reward = MapOffer.Reward.ARTIFACTS
 	_main.start_map(3, 11, armory)
