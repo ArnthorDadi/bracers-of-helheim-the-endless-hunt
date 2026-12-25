@@ -30,7 +30,9 @@ var _peek: Button
 var _pointed := Vector2i(-1, -1)
 const CARD_AT := Vector2(848, 156)
 ## The window the map is seen through, and the sheet it is drawn on: taller than the window, so it scrolls.
-const CHART := Rect2(80, 150, 750, 490)
+const CHART := Rect2(80, 162, 750, 478)
+## The end boss's stage, whatever door it stands behind.
+const BOSS_NODE := Color(0.86, 0.3, 0.26)
 const MAP_LEFT := 170.0
 const MAP_STEP := Vector2(230.0, 88.0)
 const MAP_EDGE := 70.0
@@ -41,7 +43,7 @@ const WHEEL := 66.0
 var _chart: Control
 var _sheet: Control
 ## What stands on a stage for its prize, by MapOffer.Reward.
-const PRIZE_PICTURES: Array[StringName] = [&"", &"renown", &"awl", &"relic_claw", &"coin", &"ember", &""]
+const PRIZE_PICTURES: Array[StringName] = [&"", &"renown", &"awl", &"relic_claw", &"coin", &"ember", &"rest"]
 
 
 ## Lays the hunt's map under the doors. Before set_offers. Null takes it away.
@@ -136,6 +138,8 @@ func _draw() -> void:
 		RuneArt.draw_count(self, &"renown", "%d renown" % deed.renown, at + Vector2(400, 0), 17, Station.RUNE, 4)
 		row += 1
 	if _map != null:
+		# A darker ground under the map: the game's own words behind it would read as part of it.
+		draw_rect(Rect2(0.0, CHART.position.y - 6.0, size.x, CHART.size.y + 24.0), Color(0.015, 0.02, 0.035, 0.6))
 		_draw_legend()
 	else:
 		_draw_track()
@@ -299,18 +303,23 @@ func _build_nodes() -> void:
 			for state: String in ["normal", "hover", "focus", "pressed", "disabled"]:
 				var box := StyleBoxFlat.new()
 				var lit := state in ["hover", "focus", "pressed"]
-				box.bg_color = Color(offer.color().darkened(0.0 if lit else 0.18), strength)
+				var is_boss := _map.rows[row].size() == 1
+				box.bg_color = Color((BOSS_NODE if is_boss else offer.color()).darkened(0.0 if lit else 0.18), strength)
 				box.set_corner_radius_all(int(side / 2.0))
 				box.set_border_width_all(3 if card >= 0 or walked else 0)
 				box.border_color = GOLD if walked else (Color.WHITE if lit else Color(1, 1, 1, 0.55))
+				if is_boss and card < 0 and not walked:
+					# Seen from the first stage on: where the hunt ends.
+					box.set_border_width_all(3)
+					box.border_color = Color(GOLD, 0.9)
 				node.add_theme_stylebox_override(state, box)
-			var prize := PRIZE_PICTURES[offer.reward]
+			var prize := &"crown" if _map.rows[row].size() == 1 else PRIZE_PICTURES[offer.reward]
 			if prize != &"":
 				var picture := TextureRect.new()
 				picture.texture = RuneArt.picture(prize, Color(0.07, 0.08, 0.12))
 				picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 				picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-				picture.size = Vector2(26, 26)
+				picture.size = Vector2(36, 36) if _map.rows[row].size() == 1 else Vector2(26, 26)
 				picture.position = (node.size - picture.size) / 2.0
 				picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				picture.modulate.a = strength
