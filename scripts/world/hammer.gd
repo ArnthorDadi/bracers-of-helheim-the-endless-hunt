@@ -95,8 +95,10 @@ func _draw() -> void:
 		draw_line(Vector2(-23, 0), Vector2(8, 0), SPEAR_EDGE, 7.0)
 		draw_colored_polygon(PackedVector2Array([Vector2(3, -10), Vector2(31, 0), Vector2(3, 10)]), SPEAR_EDGE)
 		draw_line(Vector2(-22, 0), Vector2(8, 0), Color(0.55, 0.36, 0.2), 4.0)
-		draw_colored_polygon(PackedVector2Array([Vector2(5, -7), Vector2(27, 0), Vector2(5, 7)]), Color(0.8, 0.95, 1.0))
-		draw_line(Vector2(7, 0), Vector2(24, 0), Color(0.45, 0.75, 1.0), 2.0)
+		# A head of ice for the ice spear, of iron for any other.
+		var icy := _spec.rune.element == &"ice"
+		draw_colored_polygon(PackedVector2Array([Vector2(5, -7), Vector2(27, 0), Vector2(5, 7)]), Color(0.8, 0.95, 1.0) if icy else Color(0.86, 0.86, 0.9))
+		draw_line(Vector2(7, 0), Vector2(24, 0), Color(0.45, 0.75, 1.0) if icy else Color(0.55, 0.56, 0.64), 2.0)
 		if _spec.parts.has(&"fire"):
 			draw_circle(Vector2(10, 0), 4.0, Color(1.0, 0.5, 0.15))
 		return
@@ -132,7 +134,8 @@ func _draw_trail() -> void:
 		if is_spear(_spec.rune):
 			# A thin wake with flecks of frost falling off it: no lightning runs along a spear.
 			var fleck := at + Vector2(0, (4.0 if i % 2 == 0 else -5.0) + (1.0 - share) * 6.0)
-			draw_rect(Rect2(fleck - Vector2(1.5, 1.5), Vector2(3, 3)), Color(0.9, 0.97, 1.0, share * 0.8))
+			if _spec.rune.element == &"ice":
+				draw_rect(Rect2(fleck - Vector2(1.5, 1.5), Vector2(3, 3)), Color(0.9, 0.97, 1.0, share * 0.8))
 			last = at
 			continue
 		var jump := at + Vector2(_rng.randf_range(-9, 9), _rng.randf_range(-9, 9))

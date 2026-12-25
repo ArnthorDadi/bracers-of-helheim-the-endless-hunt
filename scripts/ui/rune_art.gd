@@ -202,6 +202,10 @@ const PICTURES := {
 		"............", "..wwwwwww...", ".woooooooww.", ".wodododoow.", ".wodododooow", ".woooooooodw",
 		".wooooooodd.", ".woooooodd..", "..woooodd...", "..woooodd...", "..dddddd....", "............"],
 	# A spear of ice, point up and to the right.
+	# A heavy spear, level, with what it has gone through behind it.
+	&"lance": [
+		"............", "............", "..d...d.....", "..d...d..w..", "..d...d..ww.", "ooooooooowww",
+		"ooooooooowww", "..d...d..ww.", "..d...d..w..", "..d...d.....", "............", "............"],
 	&"hrim": [
 		"........www.", ".......wooo.", "......wooo..", ".....wooo...", "....wod.....", "...wod......",
 		"..wod.......", ".wod........", "wod.........", "od..........", "d...........", "............"],
