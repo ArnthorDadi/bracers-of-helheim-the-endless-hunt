@@ -15,6 +15,11 @@ static func of(p_spec: SkillSpec) -> SkillUse:
 	return use
 
 
+## Call for each enemy hit, after the hit: slays one the hit left weak enough, if the skill does that.
+func finish(target: Draugr, fling: Vector2) -> bool:
+	return spec.cull > 0.0 and target.cull(spec.cull, fling)
+
+
 ## Call for each enemy hit. Returns the health it gives the player.
 func healing() -> float:
 	var amount := minf(spec.life_on_hit, _healing_left)

@@ -146,6 +146,7 @@ func _strike(target: Draugr) -> void:
 	_hit.append(target)
 	var crit := _level.player.rolls_crit(_spec.crit_chance)
 	target.take_hit(Player.crit_parts(_spec.parts) if crit else _spec.parts, _direction * 90.0, _direction * 90.0, crit)
+	_use.finish(target, _direction)
 	_level.player.heal(_use.healing())
 	if _returning:
 		return

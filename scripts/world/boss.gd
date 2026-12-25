@@ -165,3 +165,7 @@ func _leave_body(fling: Vector2) -> void:
 		if is_instance_valid(warning):
 			warning.queue_free()
 	super(fling)
+
+
+func can_be_culled() -> bool:
+	return false

@@ -29,6 +29,8 @@ var crit_chance: float
 var pulls: bool
 ## Share of the damage that fire left on the ground deals to whoever stays in it.
 var burning: float
+## An enemy a hit leaves with this share of its health or less is slain. Never a boss.
+var cull: float
 
 
 static func build(p_rune: Rune, linked: Array[Rune], character_mods: Array[StatMod]) -> SkillSpec:
@@ -53,6 +55,7 @@ static func build(p_rune: Rune, linked: Array[Rune], character_mods: Array[StatM
 			spec.parts[element] = float(spec.parts.get(element, 0.0)) + main * added
 	spec.life_on_hit = StatMod.total(0.0, &"life_on_hit", mods, tags)
 	spec.crit_chance = StatMod.total(0.0, &"skill_crit", mods, tags)
+	spec.cull = StatMod.total(0.0, &"cull", mods, tags)
 	spec.cooldown = p_rune.cooldown / maxf(0.1, StatMod.total(1.0, &"speed", mods, tags))
 	spec.radius = StatMod.total(p_rune.radius, &"radius", mods, tags)
 	if p_rune.shape == Rune.Shape.PROJECTILE:

@@ -671,6 +671,7 @@ func _check_hit_stops() -> void:
 	_expect("many kills at once freeze time", frozen.call())
 	level.hit_stop.cancel()
 	var boss_purse := _main.player.inventory.gold
+	_expect("a boss is never slain outright, however weak", not level.boss.cull(1.0, Vector2.RIGHT) and level.boss.health > 0.0)
 	level.boss.take_hit({&"physical": 1e9}, Vector2.RIGHT)
 	_expect("the boss dies in slow motion", frozen.call() and level.hit_stop._slow_left > 0.5)
 	_expect("the boss's fall pays the gold a swept map paid, at once: +%d" % (_main.player.inventory.gold - boss_purse),
@@ -832,6 +833,16 @@ func _check_supports() -> void:
 	for i: int in 40:
 		await process_frame
 	_expect("an aftershock does not follow to the next map", target.health == target.max_health)
+	# Hel's Claim: a skill that slays what its hit leaves weak enough.
+	var claimed := SkillUse.of(SkillSpec.new())
+	claimed.spec.cull = 0.15
+	target.health = target.max_health * 0.2
+	var spared := not claimed.finish(target, Vector2.RIGHT) and is_equal_approx(target.health, target.max_health * 0.2)
+	target.health = target.max_health * 0.15
+	var kills_then := level.kills
+	_expect("a skill with Hel's Claim leaves an enemy over 15% health alone and slays one at 15%, and a skill without it slays no one",
+		spared and claimed.finish(target, Vector2.RIGHT) and target.health <= 0.0 and level.kills == kills_then + 1
+		and not SkillUse.of(SkillSpec.new()).finish(level.spawn(Level.DRAUGR, player.ground + Vector2(40, 0)), Vector2.RIGHT))
 	await _close()
 
 

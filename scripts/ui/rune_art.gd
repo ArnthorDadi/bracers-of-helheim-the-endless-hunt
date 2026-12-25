@@ -126,6 +126,10 @@ const PICTURES := {
 		"............", "............", "..ww....ww..", ".wooo..wooo.", "oo..oooo..oo", "............",
 		"..ww....ww..", ".wooo..wooo.", "oo..oooo..oo", "dd..dddd..dd", "............", "............"],
 	# A forked sprig with a berry.
+	# A skull: what is nearly dead is hers.
+	&"claim": [
+		"............", "...oooooo...", "..oooooooo..", ".oooooooooo.", ".oo..oo..oo.", ".oo..oo..oo.",
+		".oooooooooo.", "..oooo.ooo..", "...oooooo...", "...o.oo.o...", "...d.dd.d...", "............"],
 	# Ground split by a crack, and a second ring about it.
 	&"quake": [
 		"............", "..dddddddd..", ".d........d.", "d....oo....d", "d...oo.....d", "d....oo....d",
