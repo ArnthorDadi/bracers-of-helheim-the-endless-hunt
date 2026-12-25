@@ -82,6 +82,8 @@ func _draw() -> void:
 	var cell := _cell_size()
 	var tilt := Transform2D(Vector2(cell, cell / 2.0), Vector2(-cell, cell / 2.0), Vector2.ZERO)
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.02, 0.04, 0.55 * (1.0 - _grown)))
+	# A cut paper edge, so the small map reads as a thing on the screen and not as a hole in the hall.
+	draw_rect(Rect2(Vector2.ZERO, size).grow(-1.0), Color(Paper.EDGE, 0.5 * (1.0 - _grown)), false, 2.0)
 	tilt.origin = center - tilt.basis_xform(at + Vector2(0.5, 0.5))
 	draw_set_transform_matrix(tilt)
 	draw_texture(_texture, Vector2.ZERO, Color(1, 1, 1, lerpf(1.0, LARGE_FLOOR, _grown)))
