@@ -96,6 +96,11 @@ static func all() -> Array[Rune]:
 		_skill(&"surtr", "Surtr's Fall", "Fire smash", "Bring fire down on the ground in front of you. Burns, up to 3 stacks.",
 			Rune.Shape.SLAM, &"fire", [&"area", &"fire"], 20.0, 0.75, 95.0, Color("ff7a45"),
 			[0.5, 0.1, 0.5, 0.9, 0.25, 0.3, 0.75, 0.3, 0.3, 0.9, 0.5, 0.65, 0.5, 0.65, 0.7, 0.9]),
+		# A sixth skill: a thrown thing of ice. It does not leap as the hammer does (no chain tag), so it is built
+		# with what makes thrown things pass through. Last, so the others keep their places.
+		_skill(&"hrim", "Hrímnir's Spear", "Ice throw", "Throw a spear of ice. Chills and slows.",
+			Rune.Shape.PROJECTILE, &"ice", [&"projectile", &"ice", &"spear"], 24.0, 0.5, 16.0, Color("9fd8ff"),
+			[0.15, 0.85, 0.85, 0.15, 0.85, 0.15, 0.6, 0.2, 0.85, 0.15, 0.8, 0.4]),
 	]
 
 

@@ -58,12 +58,15 @@ const ALL: Array[Array] = [
 	["Bragi's Verse", "Experience shards are worth 12% more", &"shard_worth", StatMod.Kind.INCREASED, 0.12, 3, Color("c8a0f0")],
 	["Verdandi's Thread", "Each stage's clock runs 20 seconds longer", &"stage_time", StatMod.Kind.FLAT, 20.0, 2, Color("d0d8a0")],
 	["Hlin's Footing", "Dodges come back 20% faster", &"dodge_recharge", StatMod.Kind.INCREASED, 0.2, 3, Color("80c8e0")],
+	# The two rune gifts of the sixth skill (see RUNED). Its own tag: the hammer's gifts say "projectile".
+	["Hrimfaxi's Mane", "Hrímnir's Spear passes through 2 more enemies", &"pierces", StatMod.Kind.FLAT, 2.0, 1, Color("b48cff"), &"spear"],
+	["Bergelmir's Cast", "Hrímnir's Spear hits 50% harder", &"damage", StatMod.Kind.MORE, 0.5, 1, Color("b48cff"), &"spear"],
 ]
 ## Gifts two gods give together: offered only to one who holds a gift of each, and held once. They are what a hunt is steered towards.
 const JOINED := {14: [0, 8], 15: [6, 9], 16: [7, 0], 17: [1, 10], 18: [13, 5], 19: [2, 12], 26: [24, 3], 27: [25, 11]}
 ## Gifts for one skill rune, two for each: offered only while that rune sits on his bracer, and held once.
 const RUNED := {20: &"mjolnir", 21: &"jotunn", 22: &"nifl", 23: &"storm", 28: &"mjolnir", 29: &"jotunn", 30: &"nifl", 31: &"storm",
-	36: &"surtr", 37: &"surtr"}
+	36: &"surtr", 37: &"surtr", 42: &"hrim", 43: &"hrim"}
 ## Gifts that touch only skills that blast, and the skill runes that do: offered only while one of those sits on his bracer.
 const BLAST: Array[int] = [32, 33]
 const BLAST_RUNES: Array[StringName] = [&"jotunn", &"nifl", &"surtr"]

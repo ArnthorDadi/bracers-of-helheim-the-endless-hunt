@@ -121,6 +121,10 @@ const PICTURES := {
 	&"kiss": [
 		"..w.........", ".www........", "..w.........", "............", "..ww...ww...", ".woow.woow..",
 		"wooooooooow.", ".dddddddddd.", "..oooooooo..", "...dooood...", "....dddd....", "............"],
+	# A spear of ice, point up and to the right.
+	&"hrim": [
+		"........www.", ".......wooo.", "......wooo..", ".....wooo...", "....wod.....", "...wod......",
+		"..wod.......", ".wod........", "wod.........", "od..........", "d...........", "............"],
 	# A burning sword, point down.
 	&"surtr": [
 		".....ww.....", "....wooo....", "....wood....", "..ooooooood.", "....wood....", "....wood....",

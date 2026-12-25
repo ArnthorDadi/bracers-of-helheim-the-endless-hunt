@@ -3123,7 +3123,8 @@ func _check_stats() -> void:
 	bag.bracer.sockets.fill(null)
 	show.call()
 	_expect("no skills, no trouble", sheet.visible)
-	var all := RuneLibrary.all().filter(func(rune: Rune) -> bool: return rune.is_skill())
+	# As many skills as the bracer has sockets: there are more skills than that.
+	var all := RuneLibrary.all().filter(func(rune: Rune) -> bool: return rune.is_skill()).slice(0, Bracer.MAX_SOCKETS)
 	for i: int in all.size():
 		bag.bracer.sockets[i] = all[i]
 	show.call()
