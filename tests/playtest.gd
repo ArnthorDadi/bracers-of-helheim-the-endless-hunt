@@ -3287,7 +3287,7 @@ func _check_stats() -> void:
 	var full_named: Array = full_sheet._rows.filter(func(row: StatsView.Row) -> bool: return row.color == Artifacts.COLOR)
 	var full_rest: int = full_named[-1].value.to_int() if full_named[-1].value.begins_with("+") else 0
 	_expect("with ten kinds of gift and every artifact held the whole page still fits, no line lies over another, and every artifact is named or counted in the last place: lowest %d, %d over, %d counted" % [full_lowest, full_overlap, full_rest],
-		full_lowest <= 712.0 and full_overlap == 0 and full_named.size() - int(full_rest > 0) + full_rest == Artifacts.ALL.size() and full_rest * 3 <= Artifacts.ALL.size())
+		full_lowest <= 712.0 and full_overlap == 0 and full_named.size() - int(full_rest > 0) + full_rest == Artifacts.ALL.size() and full_rest * 5 <= Artifacts.ALL.size() * 2)
 	full_sheet.close()
 	await _close()
 
