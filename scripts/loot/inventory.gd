@@ -400,11 +400,6 @@ func buy_orb(kind: Orb.Kind) -> bool:
 	return true
 
 
-func toggle_lock(gear: Gear) -> void:
-	gear.locked = not gear.locked
-	changed.emit()
-
-
 ## How much more attack power another bracer would give with his runes in it. In percent.
 func gain(other: Bracer) -> int:
 	var power := bracer.power()
@@ -634,18 +629,6 @@ func preview(other: Bracer) -> Bracer:
 
 
 ## Breaks the gear in a slot down into orbs. False when they would not fit.
-func salvage(slot: int) -> bool:
-	if not _break_down(slot):
-		return false
-	changed.emit()
-	return true
-
-
-## Orbs of each kind that gear breaks into.
-static func scrap_value(scrap: Gear) -> Dictionary:
-	return {Orb.Kind.THREAD: [1, 0, 0, 1][scrap.rarity], Orb.Kind.EMBER: [0, 1, 1, 3][scrap.rarity]}
-
-
 ## Embers for one more socket on the worn bracer, or 0 when it has them all.
 func socket_cost() -> int:
 	return SOCKET_COSTS.get(bracer.socket_count + 1, 0)
@@ -683,30 +666,6 @@ func _spend(orb: Orb, count: int) -> void:
 	orb.count -= count
 	if orb.count <= 0:
 		slots[slots.find(orb)] = null
-
-
-func _break_down(slot: int) -> bool:
-	var scrap := slots[slot] as Gear
-	# Its own slot becomes free.
-	if scrap == null or scrap.locked or not _fits_orbs(scrap_value(scrap), slots.count(null) + 1):
-		return false
-	slots[slot] = null
-	fresh.erase(scrap)
-	_gain_orbs(scrap_value(scrap))
-	return true
-
-
-func _fits_orbs(gains: Dictionary, free: int) -> bool:
-	var stacks := 0
-	for kind: Orb.Kind in gains:
-		stacks += int(gains[kind] > 0 and find_orb(kind) == null)
-	return stacks <= free
-
-
-func _gain_orbs(gains: Dictionary) -> void:
-	for kind: Orb.Kind in gains:
-		if gains[kind] > 0:
-			add_orbs(kind, gains[kind])
 
 
 ## Spends one orb on gear, worn or not. False when it can't be used there.

@@ -65,10 +65,6 @@ func _draw() -> void:
 
 func _input(event: InputEvent) -> void:
 	if is_visible_in_tree() and event.is_action_pressed(&"use"):
-		var tile := _hovered as ItemTile
-		if tile != null and tile.item is Gear:
-			player.inventory.toggle_lock(tile.item as Gear)
-			Sound.play(&"socket")
 		get_viewport().set_input_as_handled()
 		return
 	if _held == null:
@@ -203,16 +199,14 @@ func can_craft() -> bool:
 
 func _click(tile: ItemTile, button: MouseButton, shift: bool) -> void:
 	if button == MOUSE_BUTTON_RIGHT:
-		# Shift + right click on gear always means "break it down", whatever is on the mouse:
+		# Shift + right click on what he wears always gets its answer, whatever is on the mouse:
 		# an orb still held from the last use must not swallow the click.
-		var breaking := shift and tile.item is Gear
+		var breaking := shift and tile.place == ItemTile.Place.WORN
 		var destroying := shift and tile.place == ItemTile.Place.SOCKET and tile.item is Rune
 		if put_back() and not breaking and not destroying:
 			return
 		if destroying:
 			_destroy(tile)
-		elif breaking and tile.place == ItemTile.Place.BAG:
-			_salvage(tile)
 		elif breaking:
 			_say("What you wear is only replaced, by what a chest or a boss gives.", ItemTile.WORSE)
 		elif tile.item is Orb and not can_craft():
@@ -270,17 +264,6 @@ func _destroy(tile: ItemTile) -> void:
 
 func _wear(slot: int) -> void:
 	_report(player.inventory.equip(slot), &"equip", "Runes that don't fit need more room in your bag.")
-
-
-func _salvage(tile: ItemTile) -> void:
-	if (tile.item as Gear).locked:
-		_say("It is locked. Press %s on it to unlock." % Keys.name_of(&"use"), ItemTile.WORSE)
-		return
-	var color := (tile.item as Gear).color()
-	var done := player.inventory.salvage(tile.index)
-	if done:
-		_effects.flash(tile.position + tile.size / 2.0, tile.size.x, color)
-	_report(done, &"salvage", "No room for what it breaks into.")
 
 
 func _hold(orb: Orb) -> void:

@@ -391,9 +391,6 @@ func _play_map(still: bool) -> float:
 			_taken_at = time
 		if fmod(time, 1.0) < STEP and _part.begins_with("climb"):
 			_wear_best()
-		if _main.player.inventory.slots.count(null) < 2:
-			for i: int in Inventory.SLOTS:
-				_main.player.inventory.salvage(i)
 		await _capture_moments(time)
 	if _fell_at >= 0.0 and _part.begins_with("climb"):
 		print("way on %d: the portal took him %.1fs after the boss fell (it stood %.0f away), the doors came %.1fs after" % [depth, _taken_at - _fell_at, _fell_gap, time - _fell_at])
@@ -2775,11 +2772,12 @@ func _check_save() -> void:
 	bag.stow(Loot.of(Loot.Kind.EMBER))
 	bag.equip(1)
 	bag.socket_rune(bag.slots.find(bag.find_rune(&"nifl")), bag.bracer.first_empty())
-	var before := _fingerprint()
+	# What lies loose is not carried over: there is no bag. The bracer, its runes and the orbs are.
+	var before := str(([bag.bracer] + bag.slots.map(func(item: RefCounted) -> RefCounted: return item as Orb)).map(SaveFile._pack_item))
 	await _close()
 
 	await _open(path)
-	_expect("relaunch restores depth and all gear", _fingerprint() == before and _main.level.depth == 4)
+	_expect("relaunch restores depth, the bracer with its runes and the orbs, and leaves loose gear behind", _fingerprint() == before and _main.level.depth == 4)
 	# Two skill runes were saved in the bracer. Both are still there, and the first is the one he casts.
 	_expect("saved runes are in the bracer and the first skill is his", _main.player.skills.size() == 1 and _main.player.skills[0].rune == _main.player.inventory.bracer.main_rune()
 		and _main.player.inventory.bracer.sockets.filter(func(rune: Rune) -> bool: return rune != null and rune.is_skill()).size() == 2 and _main.player.health == _main.player.max_health())
@@ -3216,11 +3214,8 @@ func _check_filter() -> void:
 	_main.toggle_bracer()
 	var gear := bag.slots.rfind_custom(func(item: RefCounted) -> bool: return item is Gear)
 	_expect("new items are marked", screen._bag_tiles[gear].is_new)
-	await _hover(screen._bag_tiles[gear])
-	await _press(&"use")
-	_expect("F locks gear", (bag.slots[gear] as Gear).locked and not screen._bag_tiles[gear].is_new)
 	await _click(screen._bag_tiles[gear], MOUSE_BUTTON_RIGHT, true)
-	_expect("so it can't be broken down", bag.slots[gear] is Gear and screen._note.text.contains("locked"))
+	_expect("nothing breaks gear down any more", bag.slots[gear] is Gear)
 	_expect("the Gear screen has no Sort and no pickup filter", screen.find_children("*", "Button", true, false).all(func(one: Button) -> bool:
 		return one.text != "Sort" and not one.text.begins_with("Pick up gear") and not one.text.begins_with("The rest")))
 	_main.toggle_bracer()
@@ -3527,7 +3522,7 @@ func _check_screen() -> void:
 	await _click(tiles[4])
 	_expect("click wears a bracer", bag.bracer.rarity == Bracer.Rarity.RARE)
 	await _check_orbs(screen)
-	_expect("menu sounds play", [&"open", &"socket", &"equip", &"salvage", &"reroll"].all(func(id: StringName) -> bool: return Sound.play_counts.has(id)))
+	_expect("menu sounds play", [&"open", &"socket", &"equip", &"reroll"].all(func(id: StringName) -> bool: return Sound.play_counts.has(id)))
 	await _screenshot("screen_rare")
 	await _drag(tiles[3], screen._worn_tile)
 	await process_frame
@@ -3550,7 +3545,9 @@ func _check_orbs(screen: BracerScreen) -> void:
 	await _click(tiles[5], MOUSE_BUTTON_RIGHT)
 	_expect("right click alone breaks nothing", bag.slots[5] is Bracer)
 	await _click(tiles[5], MOUSE_BUTTON_RIGHT, true)
-	_expect("Shift and right click break a bracer down", _orbs(Orb.Kind.EMBER) == 1 and not bag.slots.any(func(item: RefCounted) -> bool: return item is Bracer and (item as Bracer).rarity == Bracer.Rarity.MAGIC))
+	_expect("nor do Shift and right click", bag.slots[5] is Bracer and bag.find_orb(Orb.Kind.EMBER) == null)
+	bag.slots[5] = null
+	bag.add_orbs(Orb.Kind.EMBER, 1)
 	bag.add_orbs(Orb.Kind.EMBER, 3)
 	bag.add_orbs(Orb.Kind.THREAD, 1)
 	bag.changed.emit()
@@ -4691,8 +4688,8 @@ func _check_pointer() -> void:
 	await _close()
 
 
-## Shift + right click breaks bag gear down every time: also with an orb still on the mouse,
-## and worn gear answers instead of staying silent.
+## Shift + right click on what he wears answers instead of staying silent, also with an orb still
+## on the mouse.
 func _check_break_down_click() -> void:
 	await _open()
 	var bag := _main.player.inventory
@@ -4701,8 +4698,6 @@ func _check_break_down_click() -> void:
 	rng.seed = 5
 	for slot: int in bag.slots.size():
 		bag.slots[slot] = null
-	bag.slots[0] = BracerForge.roll(Gear.Rarity.MAGIC, 1, rng)
-	bag.slots[1] = BracerForge.roll(Gear.Rarity.MAGIC, 1, rng)
 	bag.add_orbs(Orb.Kind.EMBER, 2)
 	bag.changed.emit()
 	_main.toggle_bracer()
@@ -4710,13 +4705,9 @@ func _check_break_down_click() -> void:
 	var ember := bag.slots.find(bag.find_orb(Orb.Kind.EMBER))
 	await _click(screen._bag_tiles[ember], MOUSE_BUTTON_RIGHT)
 	var holding: bool = screen._held != null
-	await _click(screen._bag_tiles[0], MOUSE_BUTTON_RIGHT, true)
-	_expect("Shift and right click break gear down with an orb still on the mouse, and the orb is let go: %s %s %s" % [holding, bag.slots[0], screen._held],
-		holding and not bag.slots[0] is Gear and screen._held == null)
-	await _click(screen._bag_tiles[1], MOUSE_BUTTON_RIGHT, true)
-	_expect("and the next one at the first click", not bag.slots[1] is Gear)
 	await _click(screen._worn_tile, MOUSE_BUTTON_RIGHT, true)
-	_expect("worn gear says why it stays: %s" % screen._note.text, bag.bracer != null and screen._note.text.contains("only replaced"))
+	_expect("Shift and right click on worn gear says why it stays, with an orb still on the mouse, and the orb is let go: %s %s %s" % [holding, screen._note.text, screen._held],
+		holding and bag.bracer != null and screen._note.text.contains("only replaced") and screen._held == null)
 	var bare := InputEventMouseButton.new()
 	_expect("Shift is read from the click", not ItemTile.shift_down(bare))
 	bare.shift_pressed = true
