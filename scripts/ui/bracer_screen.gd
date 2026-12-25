@@ -506,9 +506,16 @@ func _update_card() -> void:
 
 ## The whole width of the bag or the arm with its captions, at the height of one thing in
 ## it. The card stays beside that, so it never covers what the player wants to compare.
+## How wide the row of orb counters is.
+static func orbs_width() -> float:
+	return BAG_STEP.x * (Orb.USED.size() - 1) + ItemTile.BAG_SIZE.x
+
+
 func _clear_of(control: Control) -> Rect2:
 	if control.position.x >= BAG_AT.x:
-		return Rect2(BAG_AT.x, control.position.y, size.x - BAG_AT.x, control.size.y)
+		# The orbs are one short row now: the card sits in the empty room to its right, not over the
+		# bracer's own words on the left.
+		return Rect2(BAG_AT.x, control.position.y, orbs_width(), control.size.y)
 	return Rect2(0, control.position.y, BAG_AT.x - HoverCard.GAP, control.size.y)
 
 
