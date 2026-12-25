@@ -59,7 +59,10 @@ func _refresh() -> void:
 		_menu.add_heading("Your bracer has every socket.", 20)
 	else:
 		_add_choice("Add a socket to your bracer:  %d embers" % cost, embers != null and embers.count >= cost, _add_socket)
-		_menu.add_heading("The new socket is linked to the one above it.", 16)
+		# Under its own choice, in its quiet colour: what it does, or what it still takes.
+		var held := 0 if embers == null else embers.count
+		var hint := _menu.add_heading("   " + socket_hint(held, cost), 16)
+		hint.self_modulate = QUIET
 	for kind: int in Orb.USED:
 		_add_choice("Buy %s:  %d gold" % [["a thread", "an ember", "an awl"][kind], Inventory.ORB_PRICES[kind]], inventory.gold >= Inventory.ORB_PRICES[kind], _buy.bind(kind))
 	var done := _menu.add_item("Done", close)
@@ -69,6 +72,12 @@ func _refresh() -> void:
 		# Never on another choice, or a second press would buy more than he asked for.
 		done.grab_focus()
 	queue_redraw()
+
+
+static func socket_hint(held: int, cost: int) -> String:
+	if held >= cost:
+		return "The new socket is linked to the one above it."
+	return "You hold %d of the %d embers it takes." % [held, cost]
 
 
 func _add_choice(text: String, possible: bool, action: Callable) -> void:
