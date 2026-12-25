@@ -10,6 +10,11 @@ const CARD := Vector2(1120, 88)
 const GAP := 10.0
 ## Where the name's column ends and the words begin, from a card's left edge.
 const NAME_WIDE := 400.0
+## The picture at the left of a card, and the room it takes from the name.
+const PICTURE := 48.0
+const PICTURE_ROOM := 62.0
+## The pictures of stats no artifact changes: those of the support runes that do the same.
+const OTHER_PICTURES: Dictionary = {&"life_on_hit": &"oath", &"aftershock": &"echo", &"burning": &"pyre"}
 const BARGAIN := Color(1.0, 0.45, 0.35)
 ## Size of the line that says which joined gift a card leads to.
 const WAY_SIZE := 15
@@ -100,14 +105,24 @@ func _add_card(blessing: int, at: Vector2, bargain := false, lucky := false) -> 
 	add_child(card)
 	if lucky:
 		Flourish.glint(card, Color(GOLD, 0.7), 110.0)
+	var art := picture_of(blessing)
+	if art != &"":
+		var picture := TextureRect.new()
+		picture.texture = RuneArt.picture(art, GOLD if lucky else Blessings.color(blessing))
+		picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		picture.stretch_mode = TextureRect.STRETCH_SCALE
+		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		picture.position = Vector2(20.0, (CARD.y - PICTURE) / 2.0)
+		picture.size = Vector2(PICTURE, PICTURE)
+		card.add_child(picture)
 	var words := row_words(describe(inventory.blessings, blessing, bargain, lucky, Blessings.is_joined(blessing) and not inventory.found.has(blessing)))
 	for side: int in 2:
 		var text := RichTextLabel.new()
 		text.bbcode_enabled = true
 		text.scroll_active = false
 		text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		text.position = Vector2(22.0 if side == 0 else NAME_WIDE + 22.0, 13.0)
-		text.size = Vector2((NAME_WIDE if side == 0 else CARD.x - NAME_WIDE - 22.0) - 22.0, CARD.y - 18.0)
+		text.position = Vector2(22.0 + PICTURE_ROOM if side == 0 else NAME_WIDE + 22.0, 13.0)
+		text.size = Vector2((NAME_WIDE - PICTURE_ROOM if side == 0 else CARD.x - NAME_WIDE - 22.0) - 22.0, CARD.y - 18.0)
 		text.add_theme_font_size_override("normal_font_size", 18)
 		text.text = words[side]
 		card.add_child(text)
@@ -116,6 +131,18 @@ func _add_card(blessing: int, at: Vector2, bargain := false, lucky := false) -> 
 
 ## A card's words for a wide row, from `describe`: the name and what kind of gift it is, then what it gives,
 ## how it stands with what he carries and what it leads to. Smaller type, for a row is lower than a box was.
+## The picture a gift's card shows: its rune's for a rune gift, else that of the artifact or support rune
+## that changes the same thing, so one thing has one picture wherever he meets it. Empty when there is none.
+static func picture_of(blessing: int) -> StringName:
+	if Blessings.is_runed(blessing):
+		return Blessings.rune_of(blessing)
+	var stat: StringName = Blessings.ALL[blessing][2]
+	for one: Array in Artifacts.ALL:
+		if one[3] == stat and RuneArt.PICTURES.has(StringName("relic_%s" % one[0])):
+			return StringName("relic_%s" % one[0])
+	return OTHER_PICTURES.get(stat, &"")
+
+
 static func row_words(described: String) -> Array[String]:
 	var parts: Array[PackedStringArray] = [[], [], []]
 	var part := 0
