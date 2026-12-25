@@ -179,6 +179,12 @@ func _open(save_path: String = "") -> void:
 	_main.smith_odds = 0.0
 	# The stop to make ready waits for a click: only its own check lets it.
 	_main.ready_stop = false
+	# The roads of the hunt's map leave one to three doors, by its own dice: only their own checks walk them.
+	_main.roads = false
+	# The hall he woke in drew its doors from the map before this was said.
+	var fresh_doors := RandomNumberGenerator.new()
+	fresh_doors.randomize()
+	_main._offers = MapOffer.doors(_main.level.depth, fresh_doors)
 	_main.shrine_odds = 0.0
 	_main.cairn_odds = 0.0
 	_main.own_cairns = false
@@ -1860,6 +1866,41 @@ func _check_cursed_door() -> void:
 	await process_frame
 	_expect("Continue opens the door, and crafting closes again", not gear.visible and not paused and _main.level.depth == 6 and not gear.can_craft() and not gear._continue.visible)
 	_main.ready_stop = false
+	# As shipped the hunt's map binds him: only the stages a road leads to are his to take.
+	_main.roads = true
+	pilgrim.inventory.hunt_seed = 77
+	_main.start_map(3, 11)
+	pilgrim = _main.player
+	pilgrim.inventory.hunt_seed = 77
+	pilgrim.inventory.hunt_path.assign([1, 1, 0])
+	_main._choose_next(4)
+	await process_frame
+	var chart: MapTableView = _main._views[Station.Kind.MAPS]
+	var ways := _main.hunt_map().reachable(pilgrim.inventory.hunt_path)
+	var open_nodes := chart._open_nodes()
+	_expect("the way on shows the whole hunt's map, and only the stages his road leads to are open: %d" % ways.size(),
+		chart.visible and paused and chart._nodes.size() == (Run.LENGTH - 1) * HuntMap.COLUMNS + 1 and not ways.is_empty()
+		and open_nodes.size() == ways.size() and chart._cards.size() == ways.size() and _main._offers.size() == ways.size()
+		and get_root().gui_get_focus_owner() == open_nodes[0] and chart._cards[0].visible)
+	chart._point_at(7, 2)
+	await process_frame
+	_expect("a stage ahead can be read but not taken", chart._peek != null and chart._peek.disabled and (chart._peek.get_node("PeekTag") as Label).text.strip_edges() == "Stage 8, ahead"
+		and chart._cards.all(func(card: Button) -> bool: return not card.visible))
+	chart._point_at(3, ways[0])
+	await process_frame
+	_expect("pointing back at an open stage shows its own card again", chart._peek == null and chart._cards[0].visible)
+	open_nodes[-1].pressed.emit()
+	await process_frame
+	_expect("taking a stage marks it on his path", not chart.visible and pilgrim.inventory.hunt_path == ([1, 1, 0, ways[-1]] as Array[int]) and _main._door_stage == 4)
+	var gifts_shown := 0
+	while godsend.visible and gifts_shown < 3:
+		gifts_shown += 1
+		godsend._cards[0].pressed.emit()
+		await process_frame
+	_expect("and the door behind it is the one the map showed", _main.level.depth == 4 and _main.level.offer == _main.hunt_map().rows[3][ways[-1]])
+	_main.roads = false
+	pilgrim.inventory.hunt_seed = 0
+	pilgrim.inventory.hunt_path.clear()
 	await _close()
 
 

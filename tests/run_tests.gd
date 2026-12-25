@@ -1125,6 +1125,59 @@ func _test_home() -> void:
 			RuneArt.RESOURCE_COLORS[&"coin"] == Loot.GOLD_COLOR and RuneArt.RESOURCE_COLORS[&"soul"] == Station.SOUL and RuneArt.RESOURCE_COLORS[&"renown"] == Station.RUNE,
 			RuneArt.count_place(Vector2(24, 62), 17), RuneArt.count_room(17)],
 		[true, true, Rect2(24, 45, 20, 20), 25.0])
+	var hunt_map := HuntMap.build(77)
+	var hunt_twin := HuntMap.build(77)
+	var hunt_other := HuntMap.build(78)
+	var map_sizes: Array = hunt_map.rows.map(func(row: Array) -> int: return row.size())
+	var map_sound := true
+	var map_crosses := false
+	var map_branches := 0
+	for row: int in hunt_map.links.size():
+		var ways_in := {}
+		var before := -1
+		for column: int in hunt_map.links[row].size():
+			var out: Array = hunt_map.links[row][column]
+			map_sound = map_sound and not out.is_empty()
+			map_branches += out.size() - 1
+			for to: int in out:
+				ways_in[to] = true
+				map_sound = map_sound and to >= 0 and to < hunt_map.rows[row + 1].size() and absi(to - column) <= 1 or hunt_map.rows[row + 1].size() == 1
+				map_crosses = map_crosses or to < before
+				before = maxi(before, to)
+		map_sound = map_sound and ways_in.size() == hunt_map.rows[row + 1].size()
+	var same_map := true
+	var differs := false
+	for row: int in hunt_map.rows.size():
+		for column: int in hunt_map.rows[row].size():
+			var map_one: MapOffer = hunt_map.rows[row][column]
+			var map_two: MapOffer = hunt_twin.rows[row][column]
+			same_map = same_map and map_one.biome == map_two.biome and map_one.dangers == map_two.dangers and map_one.reward == map_two.reward
+			differs = differs or map_one.dangers.size() != (hunt_other.rows[row][column] as MapOffer).dangers.size() or map_one.biome != (hunt_other.rows[row][column] as MapOffer).biome
+	same_map = same_map and str(hunt_map.links) == str(hunt_twin.links)
+	_check("the hunt's map has a row for every stage, three doors a row and the end boss alone at the top",
+		[map_sizes.size(), map_sizes.slice(0, Run.LENGTH - 1).all(func(count: int) -> bool: return count == HuntMap.COLUMNS), map_sizes[-1], (hunt_map.rows[-1][0] as MapOffer).ender >= 0],
+		[Run.LENGTH, true, 1, true])
+	_check("every stage has a road on and a road in, roads lead to neighbours and never cross, and some branch",
+		[map_sound, map_crosses, map_branches > 0], [true, false, true])
+	_check("the same seed lays out the same hunt, another seed another", [same_map, differs], [true, true])
+	var no_path: Array[int] = []
+	var one_step: Array[int] = [1]
+	var whole_way: Array[int] = []
+	whole_way.resize(Run.LENGTH)
+	whole_way.fill(0)
+	var lost: Array[int] = [9]
+	_check("he starts at any door of the first row, then only where a road leads; a path the map does not know leaves the row open; past the top there is nothing",
+		[hunt_map.reachable(no_path), hunt_map.reachable(one_step) == hunt_map.links[0][1], hunt_map.reachable(lost), hunt_map.reachable(whole_way),
+			hunt_map.offers(one_step).size() == hunt_map.links[0][1].size(), hunt_map.column_of(one_step, hunt_map.rows[1][2]), hunt_map.column_of(one_step, MapOffer.new())],
+		[[0, 1, 2], true, [0, 1, 2], [], true, 2, -1])
+	_check("on the table the map's rows climb from the bottom, columns stand apart, the end boss stands in the middle, and nothing leaves its room",
+		[MapTableView.node_at(1, 0, 3).y > MapTableView.node_at(2, 0, 3).y, MapTableView.node_at(4, 0, 3).x + MapTableView.NODE < MapTableView.node_at(4, 1, 3).x,
+			MapTableView.node_at(Run.LENGTH, 0, 1).x == MapTableView.MAP_LEFT + MapTableView.MAP_STEP.x,
+			MapTableView.node_at(Run.LENGTH, 0, 1).y - MapTableView.TOP_NODE / 2.0 > 160.0, MapTableView.node_at(1, 0, 3).y + MapTableView.NODE / 2.0 < 640.0,
+			range(1, Run.LENGTH).all(func(stage: int) -> bool: return MapTableView.node_at(stage, 2, 3).x + MapTableView.NODE / 2.0 < MapTableView.CARD_AT.x - 20.0 and MapTableView.node_at(stage, 0, 3).x - MapTableView.NODE / 2.0 > 170.0)],
+		[true, true, true, true, true, true])
+	_check("a stage that is not his to take says why", [MapTableView.peek_words(2, 4), MapTableView.peek_words(4, 4), MapTableView.peek_words(8, 4)],
+		["Behind you", "No road leads here", "Stage 8, ahead"])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true
