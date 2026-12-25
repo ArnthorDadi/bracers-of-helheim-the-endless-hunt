@@ -1115,6 +1115,11 @@ func _test_home() -> void:
 		[RuneStoneView.columns(4), RuneStoneView.columns(16), RuneStoneView.columns(24), RuneStoneView.columns(RuneLibrary.all().size()),
 			(int(ceil(RuneLibrary.all().size() / 2.0)) + 1) * (RuneStoneView.LEAST_ROW + RuneStoneView.TIGHT_GAP) <= RuneStoneView.ROOM],
 		[1, 1, 2, 2, true])
+	_check("the stop before a stage says which stage it is and the numbers he weighs his orbs by, and why to use them now",
+		[BracerScreen.ready_words(4), BracerScreen.READY_HINT.contains("orbs"),
+			BracerScreen.ready_rows(86.6, 112.0, 0.85, 0.2, 263.0, 2, 1.5).map(func(row: PackedStringArray) -> String: return " = ".join(row))],
+		["Make ready for stage 4", true,
+			["Health = 87 / 112", "Damage you take = 85%", "Critical hits = 20%", "Run speed = 263", "Dodges = 2", "Health a second = 1.5"]])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true

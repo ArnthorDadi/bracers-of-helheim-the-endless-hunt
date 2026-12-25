@@ -24,6 +24,15 @@ var _socket_tiles: Array[ItemTile] = []
 var _worn_tile: ItemTile
 var _bag_tiles: Array[ItemTile] = []
 var _title := Label.new()
+## He has chosen his door and makes ready for this stage: orbs work here, and Continue opens the door. 0 when not.
+signal ready_done
+var ready_stage := 0
+var _hint := Label.new()
+var _ready_line := Label.new()
+var _ready_sub := Label.new()
+var _ready_names := Label.new()
+var _ready_values := Label.new()
+var _continue := Button.new()
 var _bonuses := Label.new()
 var _note := Label.new()
 var _noting: Tween
@@ -133,10 +142,30 @@ func _build() -> void:
 	_bag_label.text = "Orbs"
 	_add_label(_bag_label, Vector2(BAG_AT.x, 198), 18)
 	_add_label(_note, Vector2(BAG_AT.x + 60, 200), 16)
-	var hint := Label.new()
-	hint.text = "Esc: close"
-	hint.modulate.a = 0.6
-	_add_label(hint, Vector2(BAG_AT.x, 688), 15)
+	_hint.text = "Esc: close"
+	_hint.modulate.a = 0.6
+	_add_label(_hint, Vector2(BAG_AT.x, 688), 15)
+	_ready_line.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
+	# Over the bracer, where the page is bare: what this stop is, and why the orbs are for now.
+	_add_label(_ready_line, Vector2(60, 56), 26)
+	_ready_sub.text = READY_HINT
+	_ready_sub.modulate.a = 0.75
+	_add_label(_ready_sub, Vector2(60, 94), 15)
+	# Under his attack power, the numbers an orb is weighed by. The Stats page holds the rest.
+	_ready_names.modulate.a = 0.75
+	_add_label(_ready_names, Vector2(1010, 140), 15)
+	_ready_values.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_ready_values.custom_minimum_size.x = 90
+	_add_label(_ready_values, Vector2(1130, 140), 15)
+	for label: Label in [_ready_line, _ready_sub, _ready_names, _ready_values]:
+		label.visible = false
+	_continue.text = "Continue"
+	_continue.position = Vector2(1000, 668)
+	_continue.custom_minimum_size = Vector2(200, 40)
+	_continue.add_theme_font_size_override("font_size", 20)
+	_continue.visible = false
+	_continue.pressed.connect(func() -> void: ready_done.emit())
+	add_child(_continue)
 	# Beside the heading, over the counters: an orb's card opens to their right and would hide it there.
 	_add_label(_gold, Vector2(BAG_AT.x + 96, 198), 18)
 	_gold.modulate = Loot.GOLD_COLOR
@@ -199,7 +228,40 @@ const NO_CRAFTING := "Crafting waits for the hall, between stages."
 
 ## Orbs change gear only in the hall, where he stands between two stages. On a stage he fights with what he has.
 func can_craft() -> bool:
-	return player.level == null or player.level.is_home
+	return ready_stage > 0 or player.level == null or player.level.is_home
+
+
+## Opens or ends making ready for `stage`. 0 ends it.
+func set_ready(stage: int) -> void:
+	ready_stage = stage
+	_continue.visible = stage > 0
+	for label: Label in [_ready_line, _ready_sub, _ready_names, _ready_values]:
+		label.visible = stage > 0
+	_hint.visible = stage <= 0
+	if stage > 0:
+		_continue.grab_focus.call_deferred()
+	_refresh()
+
+
+const READY_HINT := "Use your orbs now. Crafting is closed while a stage is fought."
+
+
+## What this stop is.
+static func ready_words(stage: int) -> String:
+	return "Make ready for stage %d" % stage
+
+
+## The numbers he weighs his orbs by, each a name and its value.
+static func ready_rows(health: float, most: float, taken: float, crit: float, speed: float, dodges: int, regen: float) -> Array[PackedStringArray]:
+	return [
+		PackedStringArray(["Health", "%d / %d" % [roundi(health), roundi(most)]]),
+		PackedStringArray(["Damage you take", "%d%%" % roundi(taken * 100.0)]),
+		PackedStringArray(["Critical hits", "%d%%" % roundi(crit * 100.0)]),
+		PackedStringArray(["Run speed", "%d" % roundi(speed)]),
+		PackedStringArray(["Dodges", "%d" % dodges]),
+		PackedStringArray(["Health a second", "%.1f" % regen]),
+	]
+
 
 
 func _click(tile: ItemTile, button: MouseButton, shift: bool) -> void:
@@ -304,6 +366,16 @@ func _say(text: String, color: Color) -> void:
 func _refresh() -> void:
 	var inventory := player.inventory
 	var bracer := inventory.bracer
+	if ready_stage > 0:
+		# Anew with every orb used: the numbers are what he weighs them by.
+		_ready_line.text = ready_words(ready_stage)
+		var names: PackedStringArray = []
+		var values: PackedStringArray = []
+		for row: PackedStringArray in ready_rows(player.health, player.max_health(), player.damage_taken(), player.crit_chance(), player.run_speed(), int(player.max_dodges()), inventory.stat(&"regen", 0.0)):
+			names.append(row[0])
+			values.append(row[1])
+		_ready_names.text = "\n".join(names)
+		_ready_values.text = "\n".join(values)
 	_title.text = bracer.graded_title()
 	_title.modulate = bracer.color()
 	var bonuses: PackedStringArray = []
