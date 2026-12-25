@@ -29,6 +29,8 @@ func _refresh() -> void:
 		var price := inventory.boons.cost(boon)
 		var button := _menu.add_item(text_of(boon), _buy.bind(boon))
 		button.custom_minimum_size.x = 760
+		if price > 0:
+			RuneArt.price_tag(button, &"soul", inventory.souls < price)
 		if price == 0 or inventory.souls < price:
 			button.disabled = true
 			button.focus_mode = Control.FOCUS_NONE
@@ -53,7 +55,7 @@ func text_of(boon: int) -> String:
 	if rank >= 2 and StatMod.times(gives, rank) != "":
 		gives += ", you have %s" % StatMod.times(gives, rank)
 	return "%s  %d of %d:  %s  -  %s" % [Boons.ALL[boon][0], rank, Boons.most(boon), gives,
-		"full" if price == 0 else "%d souls" % price]
+		"full" if price == 0 else "%d" % price]
 
 
 func _buy(boon: int) -> void:

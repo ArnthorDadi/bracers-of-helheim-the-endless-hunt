@@ -357,6 +357,33 @@ static func inline(id: StringName, color: Color, font_size: int) -> String:
 	return "[img=%dx%d]%s[/img]" % [side, side, path]
 
 
+## A resource's picture right after a row's words, where its price ends: "6" and then what the 6 is of.
+## The row must stand in the tree, for its font is the theme's.
+static func price_tag(row: Button, id: StringName, dimmed := false) -> TextureRect:
+	var size := row.get_theme_font_size(&"font_size")
+	var words := row.get_theme_font(&"font").get_string_size(row.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var after := words + 5.0
+	if row.icon != null:
+		after += row.get_theme_constant(&"icon_max_width") + row.get_theme_constant(&"h_separation")
+	var side := roundf(size * 1.1)
+	var tag := TextureRect.new()
+	tag.name = "PriceTag"
+	tag.texture = picture(id, RESOURCE_COLORS[id])
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tag.stretch_mode = TextureRect.STRETCH_SCALE
+	tag.size = Vector2(side, side)
+	tag.modulate.a = 0.45 if dimmed else 1.0
+	row.add_child(tag)
+	# A menu's rows glide in by their left margin: the picture goes with the words. A clipped row keeps it inside.
+	var place := func() -> void:
+		var most := maxf(row.custom_minimum_size.x, row.size.x) - side - 4.0
+		tag.position = Vector2(minf(row.get_theme_stylebox(&"normal").get_margin(SIDE_LEFT) + after, most),
+			roundf((maxf(row.custom_minimum_size.y, row.size.y) - side) / 2.0))
+	place.call()
+	row.draw.connect(place)
+	return tag
+
+
 static func texture(rune: Rune) -> ImageTexture:
 	return picture(rune.id, rune.color)
 

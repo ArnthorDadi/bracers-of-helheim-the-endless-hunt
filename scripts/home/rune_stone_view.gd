@@ -101,6 +101,7 @@ func _refresh() -> void:
 		button.expand_icon = true
 		button.add_theme_constant_override("icon_max_width", 22)
 		button.add_theme_constant_override("h_separation", 10)
+		RuneArt.price_tag(button, &"renown", inventory.renown < Inventory.rune_price(rune))
 		_shown[button] = rune
 		button.mouse_entered.connect(_point_at.bind(button))
 		button.focus_entered.connect(_point_at.bind(button))
@@ -245,12 +246,12 @@ static func price_line(rune: Rune, renown: int) -> String:
 	return "%d more renown carves it" % (price - renown)
 
 
-## One line a rune: its name, what kind it is, what it does in a word or two, and its price.
+## One line a rune: its name, what kind it is, what it does in a word or two, and its price. Renown's picture follows it.
 ## `short` leaves the kind out, for a narrow column: the skills stand first, and the card names the kind.
 static func text_of(rune: Rune, short := false) -> String:
 	if short:
-		return "%s  -  %s  -  %d renown" % [rune.title, rune.short.to_lower(), Inventory.rune_price(rune)]
-	return "%s  -  %s: %s  -  %d renown" % [rune.title, "skill" if rune.is_skill() else "support", rune.short.to_lower(), Inventory.rune_price(rune)]
+		return "%s  -  %s  -  %d" % [rune.title, rune.short.to_lower(), Inventory.rune_price(rune)]
+	return "%s  -  %s: %s  -  %d" % [rune.title, "skill" if rune.is_skill() else "support", rune.short.to_lower(), Inventory.rune_price(rune)]
 
 
 func _carve(id: StringName) -> void:
