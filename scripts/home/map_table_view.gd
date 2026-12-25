@@ -422,6 +422,17 @@ func _draw_legend() -> void:
 		draw_texture_rect(RuneArt.picture(meeting[0], meeting[1]), Rect2(at.x, at.y - 15.0, 18, 18), false)
 		TitleCard.draw_text(self, meeting[2], at + Vector2(24, 0), 15, Color(meeting[1], 0.95), 4)
 		at.x += 34.0 + TitleCard.width_of(meeting[2], 15)
+	# Above them, what the map's own marks mean: a stage's picture is its prize, its colour its danger.
+	at = Vector2(CHART.position.x, size.y - 58.0)
+	for prize: int in range(1, MapOffer.Reward.size()):
+		draw_texture_rect(RuneArt.picture(PRIZE_PICTURES[prize], MapOffer.REWARD_COLORS[prize]), Rect2(at.x, at.y - 15.0, 18, 18), false)
+		TitleCard.draw_text(self, MapOffer.REWARD_NAMES[prize], at + Vector2(23, 0), 14, Color(MapOffer.REWARD_COLORS[prize], 0.95), 4)
+		at.x += 37.0 + TitleCard.width_of(MapOffer.REWARD_NAMES[prize], 14)
+	at.x += 14.0
+	for mood: int in MapOffer.MOODS.size():
+		draw_circle(at + Vector2(7, -6), 7.0, MapOffer.COLORS[mood])
+		TitleCard.draw_text(self, MapOffer.MOODS[mood], at + Vector2(20, 0), 14, Color(MapOffer.COLORS[mood], 0.95), 4)
+		at.x += 34.0 + TitleCard.width_of(MapOffer.MOODS[mood], 14)
 	# A slim bar at the window's edge: where on the sheet he looks.
 	var track := Rect2(CHART.end.x + 4.0, CHART.position.y, 3.0, CHART.size.y)
 	draw_rect(track, Color(1, 1, 1, 0.08))
@@ -588,7 +599,10 @@ static func _describe(offer: MapOffer, on_the_way := false, sockets_full := fals
 	var prize_color := MapOffer.REWARD_COLORS[offer.reward]
 	# With all sockets cut, a socket's prize is paid in embers: the picture follows the words.
 	var prize_picture := &"ember" if sockets_full and offer.reward == MapOffer.Reward.FORGE else PRIZE_PICTURES[offer.reward]
-	lines.append("" if offer.reward == MapOffer.Reward.NONE else "[font_size=20][color=#%s]%s Prize: %s[/color][/font_size]" % [
+	if offer.ender >= 0:
+		lines.append("[font_size=20][color=#%s]The end of the hunt[/color][/font_size]" % BOSS_NODE.lightened(0.25).to_html(false))
+	else:
+		lines.append("" if offer.reward == MapOffer.Reward.NONE else "[font_size=20][color=#%s]%s Prize: %s[/color][/font_size]" % [
 		prize_color.to_html(false), RuneArt.inline(prize_picture, prize_color, 20), MapOffer.reward_words(offer.reward, sockets_full)])
 	if on_the_way and offer.gifts() > 1:
 		lines.append("[font_size=20][color=#%s]The gods give twice[/color][/font_size]" % GOLD.to_html(false))
