@@ -93,18 +93,6 @@ const PICTURES := {
 	&"cuff": [
 		"............", "wwwwwwwwwwww", "wooooooooood", ".wddddddddd.", ".wooooooood.", ".wooowwoood.",
 		".wooowwoood.", ".wooooooood.", "..wddddddd..", "..wooooood..", "..wwwwwwww..", "............"],
-	# A horned helmet.
-	&"helm": [
-		"............", ".w........w.", "w..oooooo..w", "ww.wooooo.ww", ".wwwooooowd.", "..owoooood..",
-		"..oooooood..", "..ddddddd...", "..o.dd.od...", "..o.dd.od...", "....dd......", "............"],
-	# A mail shirt.
-	&"mail": [
-		"............", "..oo....oo..", ".wooo..oood.", "woooooooooo.", "wo.owowoo.od", "...wowowo...",
-		"...owowoo...", "...wowowo...", "...owowoo...", "...wowowd...", "...oddddd...", "............"],
-	# A pair of boots.
-	&"boots": [
-		"............", ".www..www...", ".ood..ood...", ".ood..ood...", ".ood..ood...", ".ood..ood...",
-		".oood.oood..", ".oooodooood.", ".oooodooood.", ".dddddddddd.", "............", "............"],
 	# A bolt.
 	&"flash": [
 		"......oowo..", ".....oowo...", "....oowo....", "...oowo.....", "..ooowwooo..", "..ddowwood..",

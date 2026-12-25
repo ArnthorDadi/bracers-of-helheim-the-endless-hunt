@@ -693,7 +693,7 @@ func _test_home() -> void:
 	_check("all paid, all linked", [bag.find_orb(Orb.Kind.EMBER), bag.bracer.linked_sockets()], [null, 5])
 	for i: int in Inventory.SLOTS:
 		bag.slots[i] = BracerForge.roll(Bracer.Rarity.MAGIC, 1, rng)
-	_check("a full bag can be broken down", [bag.salvage_all(Bracer.Rarity.MAGIC), bag.find_orb(Orb.Kind.EMBER).count], [Inventory.SLOTS, Inventory.SLOTS])
+	_check("a full bag can be broken down, piece by piece", [range(Inventory.SLOTS).filter(func(slot: int) -> bool: return bag.salvage(slot)).size(), bag.find_orb(Orb.Kind.EMBER).count], [Inventory.SLOTS, Inventory.SLOTS])
 
 
 func _test_armor() -> void:
@@ -1569,9 +1569,7 @@ func _test_loot_pack() -> void:
 	_check("finds are new, orbs are not", bag.fresh.size(), 10)
 	var kept := bag.slots[5] as Gear
 	bag.toggle_lock(kept)
-	_check("locked gear can't be broken down", [bag.salvage(5), bag.scrap_slots(Gear.Rarity.MYTHIC).has(5)], [false, false])
-	bag.salvage_all(Gear.Rarity.RARE)
-	_check("not even in bulk", [bag.slots[5] == kept, bag.slots.filter(func(item: RefCounted) -> bool: return item is Gear).size()], [true, 3])
+	_check("locked gear can't be broken down", [bag.salvage(5), bag.slots[5] == kept], [false, true])
 	bag.toggle_lock(kept)
 	_check("unlocked it can", bag.salvage(5), true)
 	var gold := {}
