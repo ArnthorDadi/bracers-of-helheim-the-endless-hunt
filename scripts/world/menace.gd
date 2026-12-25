@@ -14,7 +14,7 @@ const FIRST := 0.3
 ## The stage from which `more_kinds` counts.
 const KINDS_FROM := 3
 ## How fast the swarm's groups follow each other on the first stage, as a share of `swarm`.
-const SWARM_FIRST := 0.6
+const SWARM_FIRST := 0.4
 
 ## Every enemy but a boss.
 static var health := 1.6
