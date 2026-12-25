@@ -63,6 +63,10 @@ const SITE_HEAL := 0.3
 const SITE_FIRST := 3
 const SITE_LAST := Run.LENGTH - 2
 var site := false
+## A treasure room: a room with no fight too (so `site` is true as well), where a chest stands and he takes one of its three.
+const TROVE_ODDS := 0.25
+const TROVE_COLOR := Color(1.0, 0.95, 0.7)
+var trove := false
 var dangers: Array[Danger] = []
 ## Dangers he swore to bear on every map of this hunt. They change nothing about the door: not its mood, gifts or trophies.
 var sworn: Array[Danger] = []
@@ -114,6 +118,11 @@ func make_site() -> void:
 	dangers.clear()
 	prizes.clear()
 	reward = Reward.NONE
+
+
+func make_trove() -> void:
+	make_site()
+	trove = true
 
 
 ## One plain map, one with a danger, and one with two. Each danger brings a prize.
@@ -212,11 +221,11 @@ static func reward_words(prize: Reward, sockets_full := false) -> String:
 
 
 func title() -> String:
-	return "Rest site" if site else "%s %s" % [MOODS[dangers.size()], Biome.of(biome).noun]
+	return "Treasure room" if trove else "Rest site" if site else "%s %s" % [MOODS[dangers.size()], Biome.of(biome).noun]
 
 
 func color() -> Color:
-	return SITE_COLOR if site else COLORS[dangers.size()]
+	return TROVE_COLOR if trove else SITE_COLOR if site else COLORS[dangers.size()]
 
 
 ## `amount` when the map has this danger, else 1. An oath of the same kind counts once more.
