@@ -97,6 +97,18 @@ const PICTURES := {
 	&"flash": [
 		"......oowo..", ".....oowo...", "....oowo....", "...oowo.....", "..ooowwooo..", "..ddowwood..",
 		".....owoo...", "....owoo....", "...owoo.....", "..owod......", "..ood.......", "..d........."],
+	# Two arrows side by side.
+	&"volley": [
+		"............", "..w.....w...", ".woo...woo..", "wooo..wooo..", "..o.....o...", "..o.....o...",
+		"..o.....o...", "..o.....o...", "..o.....o...", ".dod...dod..", ".d.d...d.d..", "............"],
+	# Two waves.
+	&"tide": [
+		"............", "............", "..ww....ww..", ".wooo..wooo.", "oo..oooo..oo", "............",
+		"..ww....ww..", ".wooo..wooo.", "oo..oooo..oo", "dd..dddd..dd", "............", "............"],
+	# A forked sprig with a berry.
+	&"fork": [
+		"............", ".o.......o..", ".oo.....oo..", "..oo...oo...", "...oo.oo....", "....ooo.....",
+		".....o...ww.", ".....o..wwww", ".....o...ww.", ".....d......", ".....d......", "............"],
 	# The artifacts, each by its id after "relic_".
 	# A broken spear point.
 	&"relic_gungnir": [

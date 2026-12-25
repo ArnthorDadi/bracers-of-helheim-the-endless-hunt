@@ -95,7 +95,7 @@ func _test_links() -> void:
 	_check("a lightning support adds 30% of a skill's damage as lightning, and costs none of its own",
 		[is_equal_approx(float(flash_spec.parts.get(&"lightning", 0.0)), flash_main * 0.3), is_equal_approx(flash_spec.parts[RuneLibrary.find(&"jotunn").element], flash_main),
 			flash_plain.parts.has(&"lightning"), RuneArt.PICTURES.has(&"flash"), RuneLibrary.all().back().id],
-		[true, true, false, true, &"flash"])
+		[true, true, false, true, &"fork"])
 	_check("a second skill rune is not cast, and the support is the first one's", [_bracer(ALL, [&"jotunn", &"ember", &"nifl"]).resolve().size(), _bracer(ALL, [&"jotunn", &"ember", &"nifl"]).resolve()[0].supports.size()], [1, 1])
 
 
@@ -815,6 +815,17 @@ func _test_home() -> void:
 	_check("the four newer artifacts give a dodge, speed, bursting dead and fire behind a dodge",
 		[newer.stat(&"dodges", 1.0) - dodges_before, is_equal_approx(newer.stat(&"move_speed", 100.0), 112.0), newer.stat(&"explode", 0.0), newer.stat(&"fire_trail", 0.0)],
 		[1.0, true, 0.15, 0.5])
+	var volley: SkillSpec = _bracer(ALL, [&"mjolnir", &"volley"]).resolve()[0]
+	var volley_plain: SkillSpec = _bracer(ALL, [&"mjolnir"]).resolve()[0]
+	var tide: SkillSpec = _bracer(ALL, [&"jotunn", &"tide"]).resolve()[0]
+	var tide_plain: SkillSpec = _bracer(ALL, [&"jotunn"]).resolve()[0]
+	var fork: SkillSpec = _bracer(ALL, [&"storm", &"fork"]).resolve()[0]
+	var fork_plain: SkillSpec = _bracer(ALL, [&"storm"]).resolve()[0]
+	_check("the three two-fold supports each give both of their things, for less damage",
+		[volley.projectiles - volley_plain.projectiles, volley.pierces - volley_plain.pierces, float(volley.parts[&"lightning"]) < float(volley_plain.parts[&"lightning"]),
+		is_equal_approx(tide.radius, tide_plain.radius * 1.25), tide.cooldown < tide_plain.cooldown, fork.chains - fork_plain.chains, is_equal_approx(fork.crit_chance - fork_plain.crit_chance, 0.15),
+		[volley.ignored.size(), tide.ignored.size(), fork.ignored.size()]],
+		[1, 1, true, true, true, 1, true, [0, 0, 0]])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true

@@ -70,6 +70,16 @@ static func all() -> Array[Rune]:
 		_support(&"flash", "Thrud's Flash", "+30% lightning", "Adds 30% of damage as lightning. Lightning shocks.", &"", Color("7fb8ff"),
 			[0.62, 0.1, 0.35, 0.52, 0.35, 0.52, 0.65, 0.48, 0.65, 0.48, 0.38, 0.9],
 			[StatMod.make(&"added_lightning", StatMod.Kind.FLAT, 0.3)]),
+		# Three that give two things at once, one for each kind of skill. After the others, which keep their places.
+		_support(&"volley", "Skirnir's Volley", "+1 and pierce", "+1 projectile, and each passes through 1 more enemy. 20% less damage.", &"projectile", Color("d0a26a"),
+			[0.3, 0.9, 0.3, 0.1, 0.7, 0.9, 0.7, 0.1, 0.15, 0.3, 0.3, 0.1, 0.3, 0.1, 0.45, 0.3, 0.55, 0.3, 0.7, 0.1, 0.7, 0.1, 0.85, 0.3],
+			[StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0), StatMod.make(&"pierces", StatMod.Kind.FLAT, 1.0), StatMod.make(&"damage", StatMod.Kind.MORE, -0.2)]),
+		_support(&"tide", "Aegir's Tide", "Wide and fast", "25% increased radius and 25% increased speed. 20% less damage.", &"area", Color("5fb8c8"),
+			[0.1, 0.35, 0.3, 0.2, 0.3, 0.2, 0.5, 0.35, 0.5, 0.35, 0.7, 0.2, 0.7, 0.2, 0.9, 0.35, 0.1, 0.7, 0.3, 0.55, 0.3, 0.55, 0.5, 0.7, 0.5, 0.7, 0.7, 0.55, 0.7, 0.55, 0.9, 0.7],
+			[StatMod.make(&"radius", StatMod.Kind.INCREASED, 0.25), StatMod.make(&"speed", StatMod.Kind.INCREASED, 0.25), StatMod.make(&"damage", StatMod.Kind.MORE, -0.2)]),
+		_support(&"fork", "Mistilteinn", "Jump and crit", "The skill jumps to 1 more enemy, with +15% chance of a critical hit. 10% less damage.", &"chain", Color("a8e06a"),
+			[0.5, 0.9, 0.5, 0.5, 0.5, 0.5, 0.2, 0.15, 0.5, 0.5, 0.8, 0.15, 0.5, 0.7, 0.3, 0.55, 0.5, 0.7, 0.7, 0.55],
+			[StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0), StatMod.make(&"skill_crit", StatMod.Kind.FLAT, 0.15), StatMod.make(&"damage", StatMod.Kind.MORE, -0.1)]),
 	]
 
 
