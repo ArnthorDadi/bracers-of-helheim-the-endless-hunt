@@ -493,6 +493,9 @@ func _steer() -> void:
 func _fight_from(enemy: Draugr, still: bool) -> void:
 	var player := _main.player
 	var move := Vector2.ZERO
+	# Standing in a warned blow: a player rolls out of it, so the bot does too. Walking alone was too
+	# slow for a burst's short fuse, and what the bursts took from him said more of him than of them.
+	var warned := false
 	if enemy != null:
 		player.aim = enemy.ground
 		if not still:
@@ -505,6 +508,7 @@ func _fight_from(enemy: Draugr, still: bool) -> void:
 					var gap := player.ground - Iso.to_ground((node as Telegraph).position)
 					if gap.length() < (node as Telegraph)._radius + 25.0:
 						move = gap.normalized() + away.orthogonal() * 0.2
+						warned = true
 				elif node is Curse:
 					# They follow him, so he keeps running the same way, until one lies ahead.
 					var to_curse := Iso.to_ground((node as Curse).position) - player.ground
@@ -517,10 +521,11 @@ func _fight_from(enemy: Draugr, still: bool) -> void:
 					var side := player.ground - Geometry2D.get_closest_point_to_segment(player.ground, from, from + lane._to)
 					if side.length() < lane._radius + 22.0:
 						move = side.normalized() if side.length() > 1.0 else lane._to.orthogonal().normalized()
+						warned = true
 	_walk(move)
 	Input.action_press(&"skill_1")
 	var close := _main.level.awake.filter(func(other: Draugr) -> bool: return other.ground.distance_to(player.ground) < 85.0).size()
-	if not still and close >= 4 and player.dodges >= 1.0 and not Input.is_action_pressed(&"dodge"):
+	if not still and (close >= 4 or warned) and player.dodges >= 1.0 and not Input.is_action_pressed(&"dodge"):
 		Input.action_press(&"dodge")
 	else:
 		Input.action_release(&"dodge")
