@@ -61,6 +61,10 @@ const ALL: Array[Array] = [
 	# The two rune gifts of the sixth skill (see RUNED). Its own tag: the hammer's gifts say "projectile".
 	["Hrimfaxi's Mane", "Hrímnir's Spear passes through 2 more enemies", &"pierces", StatMod.Kind.FLAT, 2.0, 1, Color("b48cff"), &"spear"],
 	["Bergelmir's Cast", "Hrímnir's Spear hits 50% harder", &"damage", StatMod.Kind.MORE, 0.5, 1, Color("b48cff"), &"spear"],
+	# Three more that kill nothing: how far he sees, how far a dodge carries, what a kill gives back.
+	["Hlidskjalf's View", "The map shows 25% further", &"sight", StatMod.Kind.INCREASED, 0.25, 2, Color("a0c0f0")],
+	["Hermod's Leap", "Dodges carry 15% further", &"dodge_length", StatMod.Kind.INCREASED, 0.15, 3, Color("f090c0")],
+	["Saehrimnir's Share", "+2 health for each kill", &"life_on_kill", StatMod.Kind.FLAT, 2.0, 3, Color("e0a080")],
 ]
 ## Gifts two gods give together: offered only to one who holds a gift of each, and held once. They are what a hunt is steered towards.
 const JOINED := {14: [0, 8], 15: [6, 9], 16: [7, 0], 17: [1, 10], 18: [13, 5], 19: [2, 12], 26: [24, 3], 27: [25, 11]}
