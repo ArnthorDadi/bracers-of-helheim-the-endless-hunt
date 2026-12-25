@@ -60,6 +60,10 @@ var _luck := RandomNumberGenerator.new()
 var _realms_told: Array[Biome.Kind] = []
 ## How often a smith waits on one of the roads on the way: 0 never, 1 always.
 var smith_odds := MapOffer.SMITH_ODDS
+## Whether he stops to make ready before each stage of a hunt. The scripted hunts switch it off.
+var ready_stop := true
+## True while the Gear page is open for making ready: the door is chosen, the stage not yet begun.
+var _readying := false
 ## How often a shrine of Hel stands on one of the roads on the way: 0 never, 1 always.
 var shrine_odds := MapOffer.SHRINE_ODDS
 ## How often a fallen hunter's cairn stands on one of the roads on the way: 0 never, 1 always.
@@ -108,6 +112,9 @@ func _ready() -> void:
 	menu_tabs.chosen.connect(go_to_tab)
 	menu_tabs.stepped.connect(_step_tab)
 	(_views[Station.Kind.MAPS] as MapTableView).chosen.connect(_choose)
+	bracer_screen.ready_done.connect(_ready_done)
+	# However the Stats page is left while he makes ready, the way back is the Gear page: only Continue goes on.
+	stats_view.closed.connect(_back_to_ready.call_deferred)
 	blessing_view.chosen.connect(_bless)
 	$Interface.add_child(hoard_view)
 	hoard_view.chosen.connect(func(prize: Loot) -> void:
@@ -347,6 +354,8 @@ func _step_tab(way: int) -> void:
 
 func _close_tab() -> void:
 	if bracer_screen.visible:
+		if _readying:
+			return
 		toggle_bracer()
 	elif stats_view.visible:
 		toggle_stats()
@@ -532,7 +541,7 @@ func _choose(offer: MapOffer) -> void:
 			_drunk = before_shrine - player.health
 			Sound.play(&"shrine")
 		if not _offer_gift():
-			_go_through()
+			_make_ready()
 		return
 	_chosen = offer
 	level.open_portal()
@@ -582,7 +591,7 @@ func _bless(blessing: int) -> void:
 		player.health = maxf(1.0, player.health - player.max_health() * Blessings.BARGAIN_PRICE)
 	if _offer_gift():
 		return
-	_go_through()
+	_make_ready()
 	if lucked:
 		hud.show_message("The Norns smile: %s, twice" % Blessings.title(blessing), StationView.GOLD)
 	elif bargained:
@@ -592,6 +601,35 @@ func _bless(blessing: int) -> void:
 
 
 ## On to the stage behind the door he picked.
+## The door is chosen and the gods have given: before it opens he may use his orbs, and goes on when he says so.
+func _make_ready() -> void:
+	if _door == null or not ready_stop:
+		_go_through()
+		return
+	_readying = true
+	bracer_screen.set_ready(_door_stage)
+	if stats_view.visible:
+		stats_view.close()
+	bracer_screen.visible = true
+	get_tree().paused = true
+
+
+func _back_to_ready() -> void:
+	if _readying and not is_queued_for_deletion():
+		bracer_screen.visible = true
+		get_tree().paused = true
+
+
+func _ready_done() -> void:
+	if not _readying:
+		return
+	_readying = false
+	bracer_screen.set_ready(0)
+	bracer_screen.visible = false
+	get_tree().paused = false
+	_go_through()
+
+
 func _go_through() -> void:
 	if _door != null:
 		var stage := _door_stage
@@ -685,6 +723,12 @@ func _give_up() -> void:
 
 
 func toggle_bracer() -> void:
+	if _readying:
+		# Making ready ends with Continue alone. From the Stats page this is the way back to it.
+		if stats_view.visible:
+			stats_view.close()
+		_back_to_ready()
+		return
 	bracer_screen.visible = not bracer_screen.visible
 	Sound.play(&"open")
 	get_tree().paused = bracer_screen.visible
@@ -695,6 +739,8 @@ func toggle_stats() -> void:
 	if stats_view.visible:
 		stats_view.close()
 		return
+	if _readying:
+		bracer_screen.visible = false
 	get_tree().paused = true
 	stats_view.open()
 

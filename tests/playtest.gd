@@ -177,6 +177,8 @@ func _open(save_path: String = "") -> void:
 	_main.player.inventory.rng.seed = 7
 	# The smith comes by chance and changes what he wears: only his own check lets him.
 	_main.smith_odds = 0.0
+	# The stop to make ready waits for a click: only its own check lets it.
+	_main.ready_stop = false
 	_main.shrine_odds = 0.0
 	_main.cairn_odds = 0.0
 	_main.own_cairns = false
@@ -1831,6 +1833,33 @@ func _check_cursed_door() -> void:
 	godsend._cards[0].pressed.emit()
 	await process_frame
 	_expect("a door with one danger gives one", not godsend.visible and pilgrim.inventory.blessings.taken.size() == 3 and _main.level.depth == 5)
+	# As shipped he stops to make ready once the gods have given: the Gear page, orbs open, and Continue alone goes on.
+	_main.ready_stop = true
+	var gear := _main.bracer_screen
+	_expect("on a stage crafting is closed", not gear.can_craft())
+	_main._next_stage = 6
+	_main._choose(mild)
+	await process_frame
+	godsend._cards[0].pressed.emit()
+	await process_frame
+	await process_frame
+	_expect("after the gift he stops to make ready: the Gear page, paused, the door not yet open, orbs to be used, his numbers shown",
+		gear.visible and paused and _main.level.depth == 5 and gear.can_craft() and gear._continue.visible
+		and gear._ready_line.text == "Make ready for stage 6" and gear._ready_values.text.begins_with("%d / %d" % [roundi(pilgrim.health), roundi(pilgrim.max_health())]))
+	_main._step_back()
+	await process_frame
+	_expect("Esc does not leave it", gear.visible and paused and _main.level.depth == 5)
+	_main.toggle_stats()
+	await process_frame
+	var on_stats := _main.stats_view.visible and not gear.visible
+	_main._step_back()
+	await process_frame
+	await process_frame
+	_expect("the Stats page is a tab away, and leaving it leads back", on_stats and gear.visible and not _main.stats_view.visible and paused)
+	gear._continue.pressed.emit()
+	await process_frame
+	_expect("Continue opens the door, and crafting closes again", not gear.visible and not paused and _main.level.depth == 6 and not gear.can_craft() and not gear._continue.visible)
+	_main.ready_stop = false
 	await _close()
 
 
