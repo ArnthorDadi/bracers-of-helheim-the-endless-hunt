@@ -14,6 +14,8 @@ const SKILL_STEP := 46.0
 const GROUP_GAP := 38.0
 const GIFT_GAP := 28.0
 const GIFT_STEP := 25.0
+## The lowest a line of the page may end.
+const PAGE_END := 712.0
 ## Over the figure's head, left of the columns.
 const OATHS_LEFT := 80.0
 const OATHS_WIDTH := 232.0
@@ -173,9 +175,10 @@ func _add_artifacts(top: float) -> void:
 	_headings.append(["Artifacts", Vector2(LEFT, top), full])
 	# Names that would need a third line stand closer, and then the lines do, so the page keeps its height.
 	var places: Array[Rect2] = []
-	for fit: Array in [[16.0, 8.0, GIFT_STEP], [16.0, 2.0, GIFT_STEP], [16.0, 2.0, 19.0]]:
+	# The roomiest of these that still ends on the page: with every one of them held, the closest.
+	for fit: Array in [[16.0, 8.0, GIFT_STEP], [16.0, 2.0, GIFT_STEP], [16.0, 2.0, 19.0], [16.0, 2.0, 16.5]]:
 		places = _artifact_places(held, Vector2(LEFT, top + 14.0), full, fit[0], fit[1], fit[2])
-		if places[-1].position.y < top + 14.0 + 2.0 * GIFT_STEP:
+		if places[-1].end.y <= PAGE_END:
 			break
 	for i: int in held.size():
 		var row := Row.new()

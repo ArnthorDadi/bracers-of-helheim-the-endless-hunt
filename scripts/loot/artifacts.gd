@@ -27,6 +27,10 @@ const ALL: Array[Array] = [
 	[&"tail", "Ratatoskr's Tail", "Dodges come back 30% faster", &"dodge_recharge", StatMod.Kind.INCREASED, 0.3],
 	[&"hourglass", "Skuld's Hourglass", "Each stage's clock runs 45 seconds longer", &"stage_time", StatMod.Kind.FLAT, 45.0],
 	[&"mead", "Kvasir's Mead", "Experience shards are worth 25% more", &"shard_worth", StatMod.Kind.INCREASED, 0.25],
+	[&"bristle", "Gullinbursti's Bristle", "+1 dodge", &"dodges", StatMod.Kind.FLAT, 1.0],
+	[&"spur", "Hofvarpnir's Spur", "12% faster on your feet", &"move_speed", StatMod.Kind.INCREASED, 0.12],
+	[&"nail", "Naglfar's Nail", "The slain burst, for 15% of their health", &"explode", StatMod.Kind.FLAT, 0.15],
+	[&"ash", "Muspel's Ash", "Your dodge leaves fire: 50% of your hardest hit", &"fire_trail", StatMod.Kind.FLAT, 0.5],
 ]
 
 ## The three that add an element show it in their picture: the frame stays an artifact's own.
