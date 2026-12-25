@@ -664,10 +664,10 @@ func _test_home() -> void:
 	prize_room.reward = MapOffer.Reward.RUNES
 	var prize_runes := prize_room.reward_loot(rng, [&"mjolnir"], 3)
 	_check("a room of runes gives two he does not have, and not the same twice", [prize_runes.size(), prize_runes.all(func(loot: Loot) -> bool: return loot.rune != null and loot.rune.id != &"mjolnir"), prize_runes[0].rune.id != prize_runes[1].rune.id], [2, true, true])
-	prize_room.reward = MapOffer.Reward.ARMOR
-	_check("a room of artifacts gives two", prize_room.reward_armor(rng, 3).map(func(loot: Loot) -> int: return loot.kind), [Loot.Kind.ARTIFACT, Loot.Kind.ARTIFACT])
+	prize_room.reward = MapOffer.Reward.ARTIFACTS
+	_check("a room of artifacts gives two", prize_room.promised_artifacts(rng, 3).map(func(loot: Loot) -> int: return loot.kind), [Loot.Kind.ARTIFACT, Loot.Kind.ARTIFACT])
 	_check("which do not lie on the ground: they are in the boss's three", prize_room.reward_loot(rng, [], 3).size(), 0)
-	_check("and no other room has them", MapOffer.new().reward_armor(rng, 3).size(), 0)
+	_check("and no other room has them", MapOffer.new().promised_artifacts(rng, 3).size(), 0)
 	prize_room.reward = MapOffer.Reward.GOLD
 	_check("a room of gold pays more deeper down", [prize_room.reward_loot(rng, [], 1)[0].amount, prize_room.reward_loot(rng, [], 4)[0].amount], [MapOffer.REWARD_GOLD, MapOffer.REWARD_GOLD + 3 * MapOffer.REWARD_GOLD_GROWTH])
 	prize_room.reward = MapOffer.Reward.ORBS

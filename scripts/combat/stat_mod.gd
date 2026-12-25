@@ -72,28 +72,6 @@ func describe() -> String:
 	return "%s %s %s%s" % [percent, word, "" if tag == &"" else String(tag) + " ", label]
 
 
-## A word or two for a small tile. Only for bonuses that armor has.
-func brief() -> String:
-	var percent := "%+d%%" % roundi(value * 100.0)
-	match stat:
-		&"max_health":
-			return "%+d health" % int(value)
-		&"crit_chance":
-			return "%s crit" % percent
-		&"life_on_kill":
-			return "+%d per kill" % int(value)
-		&"regen":
-			return "+%.1f a second" % value
-		&"warn":
-			return "Sees graves"
-		&"dodges":
-			return "+%d %s" % [int(value), "dodge" if value == 1.0 else "dodges"]
-		&"fire_trail":
-			return "Fire trail"
-	return "%s %s" % [percent, {&"find": "rarity", &"drop_chance": "loot", &"pickup": "reach", &"sight": "sight", &"damage_taken": "hurt",
-		&"blood": "blood", &"move_speed": "speed", &"dodge_recharge": "refill", &"dodge_length": "dodge"}.get(stat, "")]
-
-
 static func total(base: float, p_stat: StringName, mods: Array[StatMod], tags: Array[StringName]) -> float:
 	var flat := 0.0
 	var increased := 0.0
