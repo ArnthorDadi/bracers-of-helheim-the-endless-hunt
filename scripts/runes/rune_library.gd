@@ -83,6 +83,16 @@ static func all() -> Array[Rune]:
 		_support(&"fork", "Mistilteinn", "Jump and crit", "The skill jumps to 1 more enemy, with +15% chance of a critical hit. 10% less damage.", &"chain", Color("a8e06a"),
 			[0.5, 0.9, 0.5, 0.5, 0.5, 0.5, 0.2, 0.15, 0.5, 0.5, 0.8, 0.15, 0.5, 0.7, 0.3, 0.55, 0.5, 0.7, 0.7, 0.55],
 			[StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0), StatMod.make(&"skill_crit", StatMod.Kind.FLAT, 0.15), StatMod.make(&"damage", StatMod.Kind.MORE, -0.1)]),
+		# Three more for skills that jump: they had two supports of their own, the fewest of any kind of skill.
+		_support(&"skein", "Norn's Skein", "Jump and haste", "The skill jumps to 1 more enemy, with 25% increased speed. 15% less damage.", &"chain", Color("d0b0f0"),
+			[0.2, 0.2, 0.8, 0.5, 0.8, 0.5, 0.2, 0.8, 0.2, 0.2, 0.2, 0.8],
+			[StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0), StatMod.make(&"speed", StatMod.Kind.INCREASED, 0.25), StatMod.make(&"damage", StatMod.Kind.MORE, -0.15)]),
+		_support(&"ire", "Storm's Ire", "Jump and lightning", "The skill jumps to 1 more enemy and adds 20% of damage as lightning. 15% less damage.", &"chain", Color("8fd0ff"),
+			[0.6, 0.1, 0.35, 0.45, 0.35, 0.45, 0.65, 0.55, 0.65, 0.55, 0.4, 0.9],
+			[StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0), StatMod.make(&"added_lightning", StatMod.Kind.FLAT, 0.2), StatMod.make(&"damage", StatMod.Kind.MORE, -0.15)]),
+		_support(&"errand", "Ratatosk's Errand", "+3 jumps, slow", "The skill jumps to 3 more enemies. 20% reduced speed, 10% less damage.", &"chain", Color("d9955a"),
+			[0.15, 0.7, 0.4, 0.3, 0.4, 0.3, 0.6, 0.7, 0.6, 0.7, 0.85, 0.3],
+			[StatMod.make(&"chains", StatMod.Kind.FLAT, 3.0), StatMod.make(&"speed", StatMod.Kind.INCREASED, -0.2), StatMod.make(&"damage", StatMod.Kind.MORE, -0.1)]),
 		# Three that trade one thing for another in ways the others do not.
 		_support(&"focus", "Vidar's Heel", "Small and hard", "30% reduced radius, 45% more damage.", &"area", Color("d8a070"),
 			[0.5, 0.1, 0.5, 0.6, 0.3, 0.4, 0.5, 0.6, 0.7, 0.4, 0.5, 0.6, 0.2, 0.85, 0.8, 0.85],
