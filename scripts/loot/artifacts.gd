@@ -37,6 +37,9 @@ const ALL: Array[Array] = [
 	[&"mask", "Hel's Half-Mask", "+30% chance of a critical hit. 25 less max health.", &"crit_chance", StatMod.Kind.FLAT, 0.3, &"max_health", StatMod.Kind.FLAT, -25.0],
 	[&"anvil", "Eitri's Anvil", "50% wider blasts. Skills are 15% slower.", &"radius", StatMod.Kind.INCREASED, 0.5, &"speed", StatMod.Kind.INCREASED, -0.15],
 	[&"quiver", "Ullr's Quiver", "Throws 2 more. Each hit is 25% softer.", &"projectiles", StatMod.Kind.FLAT, 2.0, &"damage", StatMod.Kind.MORE, -0.25],
+	# Two for blasts, last as every new one is: what only a gift gave before.
+	[&"scale", "Jörmungandr's Scale", "Blasts strike again, for 20% of the hit", &"aftershock", StatMod.Kind.FLAT, 0.2],
+	[&"cinder", "Logi's Cinder", "Blasts leave fire on the ground, burning for 25% of the hit", &"burning", StatMod.Kind.FLAT, 0.25],
 ]
 
 ## The three that add an element show it in their picture: the frame stays an artifact's own.

@@ -966,6 +966,12 @@ func _test_home() -> void:
 		[is_equal_approx(stride_bag.stat(&"dodge_length", 100.0), stride_dodge * 1.4), is_equal_approx(stride_bag.stat(&"pickup", 100.0), stride_reach * 1.6),
 			Blessings.parents(47), Blessings.parents(48), [47, 48].map(BlessingView.picture_of).has(&"")],
 		[true, true, [45, 5] as Array[int], [44, 38] as Array[int], false])
+	var blast_bag := Inventory.new()
+	blast_bag.artifacts.held.assign([&"scale", &"cinder"])
+	_check("two artifacts give what only a gift gave: a blast strikes again and leaves fire, and those gifts now show the artifacts' pictures",
+		[is_equal_approx(blast_bag.stat(&"aftershock", 0.0), 0.2), is_equal_approx(blast_bag.stat(&"burning", 0.0), 0.25), Artifacts.ALL.size(),
+			BracerScreen.artifact_rows(Artifacts.ALL.size()) * 3 >= Artifacts.ALL.size(), BlessingView.picture_of(32), BlessingView.picture_of(33)],
+		[true, true, 30, true, &"relic_scale", &"relic_cinder"])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true

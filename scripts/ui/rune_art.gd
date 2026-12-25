@@ -194,6 +194,14 @@ const PICTURES := {
 	&"relic_quiver": [
 		"..w..w..w...", "..w..w..w...", "..o..o..o...", ".wwwwwwwww..", ".woooooood..", ".woooooood..",
 		"..wooooood..", "..woooood...", "..woooood...", "...woood....", "...dddd.....", "............"],
+	# One scale of the world serpent.
+	&"relic_scale": [
+		"............", ".....ww.....", "....wood....", "...woood....", "..woooood...", "..wooooood..",
+		"..wooooood..", "..woooood...", "...woood....", "....wood....", ".....dd.....", "............"],
+	# A live cinder, sparks over it.
+	&"relic_cinder": [
+		"............", "..w.....w...", ".....w......", "............", "....wwww....", "...woooow...",
+		"..woowwood..", "..wowoowod..", "..woowwood..", "...oooood...", "....dddd....", "............"],
 	# A horseshoe.
 	&"relic_horseshoe": [
 		"............", "...wwwwww...", "..woooooood.", ".woo....ood.", ".wo......od.", ".wo......od.",
