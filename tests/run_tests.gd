@@ -1098,6 +1098,8 @@ func _test_home() -> void:
 	_check("a long list on the ending screen names six and counts the rest, a short one names all, none says nothing",
 		[FallView.listed("Lost", many_names), FallView.listed("Lost", many_names.slice(0, 6)), FallView.listed("Lost", PackedStringArray())],
 		["Lost: a, b, c, d, e, f, +3 more", "Lost: a, b, c, d, e, f", ""])
+	_check("the ember's words speak of the graded bracer he wears, not of magic or rare ones",
+		[Orb.TEXTS[Orb.Kind.EMBER].contains("grade"), Orb.TEXTS[Orb.Kind.EMBER].contains("magic"), Orb.TEXTS[Orb.Kind.EMBER].contains("rare")], [true, false, false])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true
