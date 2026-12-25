@@ -83,6 +83,16 @@ static func all() -> Array[Rune]:
 		_support(&"fork", "Mistilteinn", "Jump and crit", "The skill jumps to 1 more enemy, with +15% chance of a critical hit. 10% less damage.", &"chain", Color("a8e06a"),
 			[0.5, 0.9, 0.5, 0.5, 0.5, 0.5, 0.2, 0.15, 0.5, 0.5, 0.8, 0.15, 0.5, 0.7, 0.3, 0.55, 0.5, 0.7, 0.7, 0.55],
 			[StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0), StatMod.make(&"skill_crit", StatMod.Kind.FLAT, 0.15), StatMod.make(&"damage", StatMod.Kind.MORE, -0.1)]),
+		# Three more for what is thrown: four supports of their own, and the spear, which does not jump, had the fewest in all.
+		_support(&"ullr", "Ullr's Arrow", "+1 thrown, ice", "+1 projectile, and adds 20% of damage as ice. 20% less damage.", &"projectile", Color("a0e0f0"),
+			[0.5, 0.9, 0.5, 0.1, 0.5, 0.1, 0.3, 0.3, 0.5, 0.1, 0.7, 0.3, 0.35, 0.75, 0.65, 0.75],
+			[StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0), StatMod.make(&"added_ice", StatMod.Kind.FLAT, 0.2), StatMod.make(&"damage", StatMod.Kind.MORE, -0.2)]),
+		_support(&"barb", "Gleipnir's Barb", "Pierce and crit", "Projectiles pass through 1 more enemy, with +15% chance of a critical hit. 10% less damage.", &"projectile", Color("e0c0a0"),
+			[0.2, 0.8, 0.8, 0.2, 0.8, 0.2, 0.55, 0.2, 0.8, 0.2, 0.8, 0.45, 0.45, 0.55, 0.3, 0.4],
+			[StatMod.make(&"pierces", StatMod.Kind.FLAT, 1.0), StatMod.make(&"skill_crit", StatMod.Kind.FLAT, 0.15), StatMod.make(&"damage", StatMod.Kind.MORE, -0.1)]),
+		_support(&"hail", "Hrungnir's Hail", "+3 thrown, fast", "+3 projectiles and 25% increased speed. 45% less damage.", &"projectile", Color("b8b8d0"),
+			[0.2, 0.15, 0.2, 0.5, 0.5, 0.3, 0.5, 0.65, 0.8, 0.45, 0.8, 0.8, 0.35, 0.6, 0.35, 0.9],
+			[StatMod.make(&"projectiles", StatMod.Kind.FLAT, 3.0), StatMod.make(&"speed", StatMod.Kind.INCREASED, 0.25), StatMod.make(&"damage", StatMod.Kind.MORE, -0.45)]),
 		# Three more for skills that jump: they had two supports of their own, the fewest of any kind of skill.
 		_support(&"skein", "Norn's Skein", "Jump and haste", "The skill jumps to 1 more enemy, with 25% increased speed. 15% less damage.", &"chain", Color("d0b0f0"),
 			[0.2, 0.2, 0.8, 0.5, 0.8, 0.5, 0.2, 0.8, 0.2, 0.2, 0.2, 0.8],
