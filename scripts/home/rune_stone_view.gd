@@ -3,9 +3,11 @@ extends StationView
 ## Carves runes he does not know yet. Only known runes are found on a hunt.
 
 ## The height the list has, from under the renown down to the words in the corner.
-const ROOM := 476.0
+const ROOM := 464.0
 ## What the list leaves between two rows.
 const GAP := 6.0
+## And when the rows no longer fit at full height.
+const TIGHT_GAP := 2.0
 
 var _menu: MenuList
 ## What the rune under the pointer does, so a locked one is something to want.
@@ -39,6 +41,7 @@ func _refresh() -> void:
 	_card.visible = false
 	var unknown := RuneLibrary.all().filter(func(rune: Rune) -> bool: return not inventory.known.has(rune.id))
 	var fit := row_fit(unknown.size() + 1)
+	_menu.add_theme_constant_override("separation", int(gap_fit(unknown.size() + 1)))
 	_menu.row_height = fit.x
 	_menu.font_size = fit.y
 	if unknown.is_empty():
@@ -84,8 +87,12 @@ func _point_away(button: Button) -> void:
 ## How high a row is and how large its words, so that many rows, "Done" among them, all stand on the screen:
 ## full height while they fit, closer as he has more runes left to carve.
 static func row_fit(rows: int) -> Vector2i:
-	var height := clampi(int(ROOM / maxi(rows, 1) - GAP), 18, 46)
+	var height := clampi(int(ROOM / maxi(rows, 1) - gap_fit(rows)), 18, 46)
 	return Vector2i(height, clampi(int(height * 0.75), 15, 26))
+
+
+static func gap_fit(rows: int) -> float:
+	return GAP if rows * (46.0 + GAP) <= ROOM else TIGHT_GAP
 
 
 ## What stands between him and this rune.

@@ -109,6 +109,10 @@ const PICTURES := {
 	&"fork": [
 		"............", ".o.......o..", ".oo.....oo..", "..oo...oo...", "...oo.oo....", "....ooo.....",
 		".....o...ww.", ".....o..wwww", ".....o...ww.", ".....d......", ".....d......", "............"],
+	# A burning sword, point down.
+	&"surtr": [
+		".....ww.....", "....wooo....", "....wood....", "..ooooooood.", "....wood....", "....wood....",
+		".w..wood..w.", ".ow.wood.wo.", "..o.wood.o..", "....wood....", ".....od.....", "......d....."],
 	# The artifacts, each by its id after "relic_".
 	# A broken spear point.
 	&"relic_gungnir": [

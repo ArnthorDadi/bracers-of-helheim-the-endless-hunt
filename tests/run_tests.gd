@@ -95,7 +95,7 @@ func _test_links() -> void:
 	_check("a lightning support adds 30% of a skill's damage as lightning, and costs none of its own",
 		[is_equal_approx(float(flash_spec.parts.get(&"lightning", 0.0)), flash_main * 0.3), is_equal_approx(flash_spec.parts[RuneLibrary.find(&"jotunn").element], flash_main),
 			flash_plain.parts.has(&"lightning"), RuneArt.PICTURES.has(&"flash"), RuneLibrary.all().back().id],
-		[true, true, false, true, &"fork"])
+		[true, true, false, true, &"surtr"])
 	_check("a second skill rune is not cast, and the support is the first one's", [_bracer(ALL, [&"jotunn", &"ember", &"nifl"]).resolve().size(), _bracer(ALL, [&"jotunn", &"ember", &"nifl"]).resolve()[0].supports.size()], [1, 1])
 
 
@@ -826,6 +826,14 @@ func _test_home() -> void:
 		is_equal_approx(tide.radius, tide_plain.radius * 1.25), tide.cooldown < tide_plain.cooldown, fork.chains - fork_plain.chains, is_equal_approx(fork.crit_chance - fork_plain.crit_chance, 0.15),
 		[volley.ignored.size(), tide.ignored.size(), fork.ignored.size()]],
 		[1, 1, true, true, true, 1, true, [0, 0, 0]])
+	var fire_slam: SkillSpec = _bracer(ALL, [&"surtr", &"reach", &"splinter"]).resolve()[0]
+	var plain_slam: SkillSpec = _bracer(ALL, [&"jotunn"]).resolve()[0]
+	var fire_bag := Inventory.new()
+	fire_bag.bracer.sockets[0] = RuneLibrary.find(&"surtr")
+	_check("the fifth skill is a slam of fire: softer than the Jötunn's, fed by area supports and not by thrown ones, and the gifts for blasts know it",
+		[fire_slam.parts.keys(), float(fire_slam.parts[&"fire"]) < float(plain_slam.parts[&"physical"]), fire_slam.radius > plain_slam.radius, fire_slam.ignored.size(),
+		is_equal_approx(fire_slam.cooldown, plain_slam.cooldown), Blessings.BLAST_RUNES.has(&"surtr"), RuneLibrary.find(&"surtr").is_skill()],
+		[[&"fire"], true, true, 1, true, true, true])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true
@@ -984,7 +992,7 @@ func _test_stash() -> void:
 	var most_rows := RuneLibrary.all().size() - RuneLibrary.STARTING.size() + 1
 	var tight := RuneStoneView.row_fit(most_rows)
 	_check("the rune stone's rows stand closer when there are many, so every rune and Done are on the screen",
-		[RuneStoneView.row_fit(5), most_rows * (tight.x + RuneStoneView.GAP) <= RuneStoneView.ROOM, tight.y >= 15],
+		[RuneStoneView.row_fit(5), most_rows * (tight.x + RuneStoneView.gap_fit(most_rows)) <= RuneStoneView.ROOM, tight.y >= 15],
 		[Vector2i(46, 26), true, true])
 	_check("the rune stone says what stands between him and a rune", [RuneStoneView.price_line(bolt_rune, 8), RuneStoneView.price_line(bolt_rune, 12)], ["4 more renown carves it", "Click to carve it for 12 renown"])
 	var curse_bag := Inventory.new()
@@ -1295,7 +1303,7 @@ func _test_stash() -> void:
 			for offered: int in blast_gifts.offer(blast_dice, blast_bracer):
 				blast_seen[blast_carried] += int(Blessings.BLAST.has(offered))
 	var blast_runes: Array[StringName] = []
-	for blast_id: StringName in [&"mjolnir", &"jotunn", &"nifl", &"storm"]:
+	for blast_id: StringName in [&"mjolnir", &"jotunn", &"nifl", &"storm", &"surtr"]:
 		if RuneLibrary.find(blast_id).tags.has(&"area"):
 			blast_runes.append(blast_id)
 	var chain_seen := {false: 0, true: 0}
@@ -1310,7 +1318,7 @@ func _test_stash() -> void:
 			for offered: int in chain_gifts.offer(chain_dice, chain_bracer):
 				chain_seen[chain_carried] += int(Blessings.CHAIN.has(offered))
 	var chain_runes: Array[StringName] = []
-	for chain_id: StringName in [&"mjolnir", &"jotunn", &"nifl", &"storm"]:
+	for chain_id: StringName in [&"mjolnir", &"jotunn", &"nifl", &"storm", &"surtr"]:
 		if RuneLibrary.find(chain_id).tags.has(&"chain"):
 			chain_runes.append(chain_id)
 	runed.taken = [34, 34, 35] as Array[int]
