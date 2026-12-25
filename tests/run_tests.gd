@@ -595,8 +595,16 @@ func _test_reading() -> void:
 	var hunt_bag := Inventory.new()
 	hunt_bag.rng.seed = 11
 	_check("a bag fresh from nothing wears a plain bracer with no grade", [hunt_bag.bracer.grade(), hunt_bag.bracer.grade_letter()], [-1, ""])
+	_check("a plain bracer's title stands alone", hunt_bag.bracer.graded_title(), hunt_bag.bracer.title)
 	hunt_bag.name_bracer()
 	var named_arm := hunt_bag.bracer
+	_check("a named one says its grade beside its name", named_arm.graded_title(), "%s  ·  grade D" % named_arm.title)
+	var grade_plate := ItemArt.grade_rect(Rect2(100, 50, 100, 100))
+	_check("its grade stands in the top right corner of its picture", [grade_plate.end.x, grade_plate.position.y, grade_plate.size], [200.0, 50.0, Vector2(30, 30)])
+	_check("an arrow to something right of the screen stands at its right edge, level with the middle", Hud.edge_point(Vector2(5000, 360), Vector2(640, 360), Rect2(40, 40, 1200, 640)), Vector2(1240, 360))
+	_check("one to something below and left stands on the bottom edge", Hud.edge_point(Vector2(640 - 320, 360 + 3200), Vector2(640, 360), Rect2(40, 40, 1200, 640)), Vector2(640 - 32, 680))
+	_check("a frame that ends higher holds the arrow higher", Hud.edge_point(Vector2(640, 5000), Vector2(640, 360), Rect2(40, 64, 1200, 552)), Vector2(640, 616))
+	_check("something on the screen is pointed at where it is", Hud.edge_point(Vector2(700, 300), Vector2(640, 360), Rect2(40, 40, 1200, 640)), Vector2(700, 300))
 	_check("the hunt's bracer takes a name and starts at grade D, with what it held", [named_arm.title, named_arm.grade_letter(), named_arm.socket_count, named_arm.links.size(), named_arm.main_rune().id, named_arm.mods.size()],
 		[BracerForge.MYTHICS[0][0], "D", 2, 1, &"mjolnir", (BracerForge.MYTHICS[0][2] as Array).size()])
 	_check("at grade D a bonus is 30 to 45% of its fullest, and one that counts things never falls under one",

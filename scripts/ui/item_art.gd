@@ -25,6 +25,29 @@ static func draw_bracer(canvas: CanvasItem, rect: Rect2, bracer: Bracer) -> void
 		canvas.draw_line(from + Vector2(step * link.x, 0), from + Vector2(step * link.y, 0), Color(1.0, 0.78, 0.3), maxf(1.0, rect.size.x * 0.04))
 	for i: int in bracer.socket_count:
 		canvas.draw_circle(from + Vector2(step * i, 0), rect.size.x * 0.065, bracer.color())
+	if bracer.grade() >= 0 and rect.size.x >= GRADE_FROM:
+		draw_grade(canvas, grade_rect(rect), bracer)
+
+
+## Smaller than this, a letter would be a smudge.
+const GRADE_FROM := 40.0
+
+
+## Where a bracer's grade stands on its picture: the corner at the top right.
+static func grade_rect(rect: Rect2) -> Rect2:
+	var side := clampf(rect.size.x * 0.3, 16.0, 44.0)
+	return Rect2(rect.position + Vector2(rect.size.x - side, 0), Vector2(side, side))
+
+
+## The letter of its grade on a dark plate: its colour alone says nothing to one who does not see colours apart.
+static func draw_grade(canvas: CanvasItem, plate: Rect2, bracer: Bracer) -> void:
+	canvas.draw_rect(plate, Color(0.04, 0.05, 0.08, 0.92))
+	canvas.draw_rect(plate, bracer.color(), false, maxf(1.0, plate.size.x * 0.08))
+	var font := ThemeDB.fallback_font
+	var font_size := roundi(plate.size.x * 0.72)
+	var letter := bracer.grade_letter()
+	var width := font.get_string_size(letter, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	canvas.draw_string(font, plate.position + Vector2((plate.size.x - width) / 2.0, plate.size.y * 0.5 + font_size * 0.36), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, bracer.color())
 
 
 

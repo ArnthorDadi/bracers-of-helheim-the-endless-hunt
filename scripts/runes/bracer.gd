@@ -56,6 +56,11 @@ func grade_letter() -> String:
 	return "" if grade() < 0 else GRADES[grade()]
 
 
+## Its name with its grade, where there is room for both.
+func graded_title() -> String:
+	return title if grade() < 0 else "%s  ·  grade %s" % [title, grade_letter()]
+
+
 ## Sets its bonuses to what its grade gives of their fullest. Call it whenever sockets or links change.
 func regrade() -> void:
 	if full.is_empty():

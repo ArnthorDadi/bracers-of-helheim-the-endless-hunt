@@ -170,6 +170,8 @@ func _draw() -> void:
 	var over := player.is_dead() or _ending
 	if level.is_timed() and not over:
 		_draw_clock()
+	if not over:
+		_draw_pointers()
 	_draw_dodges()
 	_draw_last_stand()
 	_draw_skills()
@@ -232,6 +234,71 @@ func _draw_clock() -> void:
 		return
 	var beat := 1.0 - fposmod(level.time_left, 1.0)
 	_centered(clock_words(), y + 4.0, roundi(30.0 + 8.0 * (1.0 - beat)), Color(1.0, 0.25 + 0.3 * beat, 0.2 + 0.25 * beat))
+
+
+## How many arrows at most, and how far in from the screen's edge they stand: clear of the clock above
+## and of the bars below.
+const POINTER_MOST := 4
+const POINTER_IN := 40.0
+const POINTER_TOP := 64.0
+const POINTER_TOP_BOSS := 150.0
+const POINTER_BOTTOM := 104.0
+
+
+## The frame the arrows stand on. Lower at the top while the boss's bar is there.
+func pointer_frame() -> Rect2:
+	var top := POINTER_TOP_BOSS if _boss_awake() else POINTER_TOP
+	return Rect2(POINTER_IN, top, size.x - POINTER_IN * 2.0, size.y - top - POINTER_BOTTOM)
+
+
+## The awake boss and elites he cannot see, nearest first: where on the screen's edge each is pointed at,
+## which way, in what colour, and whether it is the boss. No more than a few, or the edge is a fence.
+func pointers() -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	if level.is_home or player.is_dead():
+		return found
+	var view := Rect2(Vector2.ZERO, size)
+	for enemy: Draugr in level.awake:
+		if not is_instance_valid(enemy) or not (enemy is Boss or enemy.elite_name != ""):
+			continue
+		var at := enemy.get_global_transform_with_canvas().origin
+		if view.has_point(at):
+			continue
+		found.append({
+			"at": edge_point(at, size / 2.0, pointer_frame()),
+			"way": (at - size / 2.0).normalized(),
+			"color": Draugr.BOSS_RIM if enemy is Boss else enemy.elite_color,
+			"boss": enemy is Boss,
+			"far": enemy.ground.distance_to(player.ground),
+		})
+	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return a["far"] < b["far"] if a["boss"] == b["boss"] else a["boss"])
+	return found.slice(0, POINTER_MOST)
+
+
+## Where the line from `from`, inside `frame`, to `at` crosses the frame: `at` itself when it is inside.
+static func edge_point(at: Vector2, from: Vector2, frame: Rect2) -> Vector2:
+	var way := at - from
+	var reach := Vector2(
+		(frame.end.x - from.x) if way.x > 0.0 else (from.x - frame.position.x),
+		(frame.end.y - from.y) if way.y > 0.0 else (from.y - frame.position.y))
+	var share := minf(reach.x / maxf(absf(way.x), 0.001), reach.y / maxf(absf(way.y), 0.001))
+	return from + way * minf(1.0, share)
+
+
+func _draw_pointers() -> void:
+	for pointer: Dictionary in pointers():
+		var at: Vector2 = pointer["at"]
+		var way: Vector2 = pointer["way"]
+		var side := way.orthogonal()
+		var long := 22.0 if pointer["boss"] else 16.0
+		# Notched at the back, so which way it points is plain at a glance.
+		var head: PackedVector2Array = [at + way * long, at - way * long * 0.8 + side * long * 0.62, at - way * long * 0.3, at - way * long * 0.8 - side * long * 0.62]
+		var edge: PackedVector2Array = []
+		for point: Vector2 in head:
+			edge.append(at + (point - at) * 1.35)
+		draw_colored_polygon(edge, Color(0.03, 0.03, 0.05, 0.85))
+		draw_colored_polygon(head, pointer["color"])
 
 
 func _boss_awake() -> bool:
