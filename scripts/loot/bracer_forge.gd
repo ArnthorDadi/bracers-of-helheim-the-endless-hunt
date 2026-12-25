@@ -16,7 +16,7 @@ const AFFIXES: Array[Array] = [
 	[&"chains", StatMod.Kind.FLAT, &"", 1.0, 1.0, 2],
 	[&"projectiles", StatMod.Kind.FLAT, &"", 1.0, 1.0, 1],
 ]
-const WHOLE_NUMBERS: Array[StringName] = [&"max_health", &"life_on_kill", &"chains", &"projectiles", &"dodges", &"warn"]
+const WHOLE_NUMBERS: Array[StringName] = Bracer.WHOLE
 ## Bonuses that count things, or grow with his skills already, so deeper maps don't scale them.
 const FIXED: Array[StringName] = [&"chains", &"projectiles", &"dodges", &"warn", &"fire_trail"]
 const FIRST: Array[String] = ["Grim", "Raven", "Blood", "Frost", "Doom", "Wolf", "Storm", "Grave"]
@@ -87,7 +87,41 @@ static func reroll_links(bracer: Bracer, rng: RandomNumberGenerator) -> void:
 	bracer.pack_links()
 
 
+## Turns the bracer of a hunt into a named one: its name and its bonuses, at the grade its sockets and
+## links give. Sockets, links and runes stay. `turn` counts hunts, so each hunt begins with the next name.
+static func name_it(bracer: Bracer, turn: int, rng: RandomNumberGenerator) -> void:
+	var recipe: Array = MYTHICS[posmod(turn, MYTHICS.size())]
+	bracer.title = recipe[0]
+	bracer.rarity = Bracer.Rarity.RARE
+	bracer.full.clear()
+	bracer.rolls.clear()
+	for mod: Array in recipe[2]:
+		bracer.full.append(StatMod.make(mod[0], mod[1], mod[3], mod[2]))
+		bracer.rolls.append(rng.randf())
+	bracer.regrade()
+
+
+## An ember on a graded bracer: three new bonuses at their fullest, each landing somewhere new in its
+## grade's range. Its name and grade stay.
+static func reforge(bracer: Bracer, depth: int, rng: RandomNumberGenerator) -> void:
+	bracer.full.clear()
+	bracer.rolls.clear()
+	var pool := AFFIXES.duplicate()
+	for i: int in 3:
+		var affix := _pick(pool, rng)
+		pool.erase(affix)
+		var value: float = affix[4]
+		if not FIXED.has(affix[0]):
+			value *= 1.0 + 0.06 * (mini(depth, 20) - 1)
+		bracer.full.append(StatMod.make(affix[0], affix[1], value, affix[2]))
+		bracer.rolls.append(rng.randf())
+	bracer.regrade()
+
+
 static func reroll_mods(bracer: Bracer, depth: int, rng: RandomNumberGenerator) -> void:
+	if not bracer.full.is_empty():
+		reforge(bracer, depth, rng)
+		return
 	roll_mods(bracer, AFFIXES, depth, rng)
 
 

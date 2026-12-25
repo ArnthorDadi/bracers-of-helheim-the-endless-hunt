@@ -4,12 +4,24 @@ extends Gear
 ## links connects them, directly or through other sockets.
 
 const MAX_SOCKETS := 5
+const GRADES: Array[String] = ["D", "C", "B", "A", "S"]
+const GRADE_COLORS: Array[Color] = [Color("c8ccd4"), Color("7ddc8a"), Color("7d9bff"), Color("ffe066"), Color("ff8a3c")]
+## The share of its fullest bonuses each grade gives, lowest to highest.
+const GRADE_SHARES: Array[Vector2] = [Vector2(0.3, 0.45), Vector2(0.45, 0.6), Vector2(0.6, 0.75), Vector2(0.75, 0.9), Vector2(0.9, 1.0)]
+## The grade after so many steps up from two sockets and one link.
+const GRADE_OF_STEPS: Array[int] = [0, 1, 2, 2, 3, 3, 4]
+## Bonuses that count things.
+const WHOLE: Array[StringName] = [&"max_health", &"life_on_kill", &"chains", &"projectiles", &"dodges", &"warn"]
 
 ## Set by its creator. Runes fit in the first `socket_count` sockets.
 var socket_count := MAX_SOCKETS
 ## Always in a row from the first socket: one link joins sockets 1 and 2, two join 1, 2 and 3 (pack_links).
 var links: Array[Vector2i] = [Vector2i(0, 1), Vector2i(1, 2)]
 var sockets: Array[Rune] = []
+## Its bonuses at their fullest, as grade S gives them, and where in its grade's range each one fell (0 to 1).
+## Empty on a bracer that has no grade.
+var full: Array[StatMod] = []
+var rolls: Array[float] = []
 ## What the well has given its wearer. Not part of the bracer: it is set by whoever wears it, and never saved with it.
 var boons: Array[StatMod] = []
 
@@ -19,11 +31,43 @@ func _init() -> void:
 	sockets.resize(MAX_SOCKETS)
 
 
+func color() -> Color:
+	return super() if grade() < 0 else GRADE_COLORS[grade()]
+
+
 func first_empty() -> int:
 	for i: int in socket_count:
 		if sockets[i] == null:
 			return i
 	return -1
+
+
+## How far it has grown: 0 for D up to 4 for S, or -1 for a bracer without a grade. Every socket past
+## the second and every link past the first is a step; all five sockets linked is S.
+func grade() -> int:
+	if full.is_empty():
+		return -1
+	return GRADE_OF_STEPS[clampi(socket_count - 2 + links.size() - 1, 0, GRADE_OF_STEPS.size() - 1)]
+
+
+func grade_letter() -> String:
+	return "" if grade() < 0 else GRADES[grade()]
+
+
+## Sets its bonuses to what its grade gives of their fullest. Call it whenever sockets or links change.
+func regrade() -> void:
+	if full.is_empty():
+		return
+	var span: Vector2 = GRADE_SHARES[grade()]
+	mods.clear()
+	for i: int in full.size():
+		var value := full[i].value * lerpf(span.x, span.y, rolls[i])
+		if WHOLE.has(full[i].stat):
+			# Something counted never falls to nothing: one more arrow stays one more arrow.
+			value = signf(full[i].value) * maxf(1.0, roundf(absf(value)))
+		else:
+			value = snappedf(value, 0.01)
+		mods.append(StatMod.make(full[i].stat, full[i].kind, value, full[i].tag))
 
 
 ## Puts the links in a row from the first socket: as many as there were, and never past the last socket.

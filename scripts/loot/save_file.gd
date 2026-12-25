@@ -278,6 +278,8 @@ static func _pack_bracer(bracer: Bracer) -> Variant:
 		"socket_count": bracer.socket_count,
 		"links": bracer.links.map(func(link: Vector2i) -> Array: return [link.x, link.y]),
 		"mods": bracer.mods.map(_pack_mod),
+		"full": bracer.full.map(_pack_mod),
+		"rolls": bracer.rolls,
 		"sockets": bracer.sockets.map(_pack_rune),
 	}
 
@@ -295,6 +297,12 @@ static func _unpack_bracer(data: Variant) -> Bracer:
 	# A bracer saved before links stood in a row keeps how many it had.
 	bracer.pack_links()
 	bracer.mods.assign(data["mods"].map(_unpack_mod))
+	# A bracer saved before grades has none, and keeps its bonuses as they were.
+	var full: Variant = data.get("full")
+	var rolls: Variant = data.get("rolls")
+	if full is Array and rolls is Array and full.size() == rolls.size() and full.all(_is_mod):
+		bracer.full.assign(full.map(_unpack_mod))
+		bracer.rolls.assign(rolls.map(func(roll: Variant) -> float: return clampf(float(roll), 0.0, 1.0)))
 	for i: int in Bracer.MAX_SOCKETS:
 		bracer.sockets[i] = _unpack_rune(data["sockets"][i])
 	return bracer

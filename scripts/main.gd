@@ -181,6 +181,8 @@ func _ready() -> void:
 		loaded = SaveFile.read(save_path, player.inventory)
 		player.inventory.changed.connect(_save)
 		player.inventory.gold_changed.connect(func() -> void: _gold_age = maxf(_gold_age, 0.0))
+	if loaded["result"] != SaveFile.Result.LOADED:
+		player.inventory.name_bracer()
 	go_home(loaded["depth"])
 	if loaded["result"] == SaveFile.Result.BROKEN:
 		hud.show_message("Save could not be read. It was set aside and a new game started.", Color(1.0, 0.5, 0.4))

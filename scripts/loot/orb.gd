@@ -5,7 +5,7 @@ extends RefCounted
 enum Kind { THREAD, EMBER, AWL }
 
 const TITLES: Array[String] = ["Norn's Thread", "Dwarven Ember", "Sindri's Awl"]
-const SHORTS: Array[String] = ["New links", "New bonuses", "New sockets"]
+const SHORTS: Array[String] = ["More links", "New bonuses", "More sockets"]
 ## As counted: "3 threads".
 const PLURALS: Array[String] = ["threads", "embers", "awls"]
 const TEXTS: Array[String] = [

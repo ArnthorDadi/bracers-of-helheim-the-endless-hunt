@@ -267,10 +267,10 @@ func _test_loot() -> void:
 	for i: int in 400:
 		for loot: Loot in Loot.roll(Loot.Source.ELITE, 1, 0.0, [], rng):
 			kinds[loot.kind] = kinds.get(loot.kind, 0) + 1
-	_check("artifacts and bracers are both rolled often, and armor never", [kinds.get(Loot.Kind.ARTIFACT, 0) > 60 and kinds.get(Loot.Kind.BRACER, 0) > 60, kinds.get(Loot.Kind.ARMOR, 0)], [true, 0])
+	_check("artifacts and orbs for the bracer are both rolled often, bracers and armor never", [kinds.get(Loot.Kind.ARTIFACT, 0) > 60 and kinds.get(Loot.Kind.AWL, 0) > 30 and kinds.get(Loot.Kind.THREAD, 0) > 60, kinds.get(Loot.Kind.BRACER, 0), kinds.get(Loot.Kind.ARMOR, 0)], [true, 0, 0])
 	_check("the boss's roll holds an artifact", Loot.roll(Loot.Source.BOSS, 1, 0.0, [], rng).any(func(loot: Loot) -> bool: return loot.kind == Loot.Kind.ARTIFACT), true)
 	var plain := _count_top_rolls(0.0)
-	_check("better loot bonus helps", _count_top_rolls(2.0) > plain, true)
+	_check("his bonus to better loot makes more of what he finds an artifact", _count_top_rolls(0.5) > plain * 1.2, true)
 
 
 func _count_top_rolls(find: float) -> int:
@@ -279,7 +279,7 @@ func _count_top_rolls(find: float) -> int:
 	var count := 0
 	for i: int in 600:
 		for loot: Loot in Loot.roll(Loot.Source.ELITE, 1, find, [], rng):
-			count += int(loot.kind == Loot.Kind.BRACER and loot.is_special())
+			count += int(loot.kind == Loot.Kind.ARTIFACT)
 	return count
 
 
@@ -388,13 +388,13 @@ func _test_inventory() -> void:
 	awl_mythic.rarity = Gear.Rarity.MYTHIC
 	_check("an awl is refused by mythic bracers, and is loot a chest can offer", [Orb.create(Orb.Kind.AWL).problem(awl_mythic) != "",
 		Loot.of(Loot.Kind.AWL).title(), Loot.of(Loot.Kind.AWL).says(), Orb.Kind.size() == Orb.TITLES.size() and Orb.Kind.size() == Orb.PICTURES.size() and Orb.Kind.size() == Inventory.ORB_PRICES.size() and RuneArt.PICTURES.has(&"awl")],
-		[true, "Sindri's Awl", "New sockets for a bracer", true])
+		[true, "Sindri's Awl", "More sockets for a bracer", true])
 	var awl_dice := RandomNumberGenerator.new()
 	awl_dice.seed = 11
 	var awl_seen := 0
 	for turn: int in 400:
 		awl_seen += int(Loot.choice(3, 0.0, awl_dice).kind == Loot.Kind.AWL)
-	_check("about one chest prize in twelve is an awl: %d of 400" % awl_seen, awl_seen > 15 and awl_seen < 55, true)
+	_check("about one chest prize in five is an awl, now that it also lies where a bracer lay: %d of 400" % awl_seen, awl_seen > 55 and awl_seen < 110, true)
 	small.mods = [StatMod.make(&"max_health", StatMod.Kind.FLAT, -40.0)]
 	_check("mythic drawback lowers health", bag.stat(&"max_health", 100.0), 60.0)
 	var mythic_dice := RandomNumberGenerator.new()
@@ -611,6 +611,57 @@ func _test_reading() -> void:
 	short_arm.pack_links()
 	_check("links stand in a row from the first socket: on every rolled bracer, whatever their number, on an old one whose link lay further down, and never past the last socket",
 		[in_a_row, link_counts.size() > 1, Array(old_arm.links), Array(short_arm.links)], [true, true, [Vector2i(0, 1)], [Vector2i(0, 1), Vector2i(1, 2)]])
+	var hunt_bag := Inventory.new()
+	hunt_bag.rng.seed = 11
+	_check("a bag fresh from nothing wears a plain bracer with no grade", [hunt_bag.bracer.grade(), hunt_bag.bracer.grade_letter()], [-1, ""])
+	hunt_bag.name_bracer()
+	var named_arm := hunt_bag.bracer
+	_check("the hunt's bracer takes a name and starts at grade D, with what it held", [named_arm.title, named_arm.grade_letter(), named_arm.socket_count, named_arm.links.size(), named_arm.main_rune().id, named_arm.mods.size()],
+		[BracerForge.MYTHICS[0][0], "D", 2, 1, &"mjolnir", (BracerForge.MYTHICS[0][2] as Array).size()])
+	_check("at grade D a bonus is 30 to 45% of its fullest, and one that counts things never falls under one",
+		[named_arm.mods[0].value, named_arm.mods[1].value >= 0.09 and named_arm.mods[1].value <= 0.14], [1.0, true])
+	var grades_seen: Array[String] = []
+	var never_weaker := true
+	hunt_bag.add_orbs(Orb.Kind.AWL, 9)
+	hunt_bag.add_orbs(Orb.Kind.THREAD, 9)
+	while named_arm.socket_count < Bracer.MAX_SOCKETS or named_arm.links.size() < Bracer.MAX_SOCKETS - 1:
+		var was := named_arm.mods[1].value
+		var was_grade := named_arm.grade()
+		hunt_bag.use_orb(Orb.Kind.AWL if named_arm.socket_count < Bracer.MAX_SOCKETS else Orb.Kind.THREAD, named_arm, 1)
+		never_weaker = never_weaker and named_arm.mods[1].value >= was and named_arm.grade() >= was_grade
+		grades_seen.append(named_arm.grade_letter())
+	_check("each socket or link added never lowers the grade or a bonus, and with all five linked it is grade S at 90% or more",
+		[never_weaker, grades_seen[-1], named_arm.mods[0].value, named_arm.mods[1].value >= 0.27 and named_arm.mods[1].value <= 0.3], [true, "S", 2.0, true])
+	var steps_arm := Bracer.new()
+	steps_arm.full.append(StatMod.make(&"damage", StatMod.Kind.INCREASED, 1.0))
+	steps_arm.rolls.append(0.5)
+	var by_steps: Array[String] = []
+	for shape: Array in [[2, 1], [3, 1], [3, 2], [4, 2], [4, 3], [5, 3], [5, 4]]:
+		steps_arm.socket_count = shape[0]
+		steps_arm.links.clear()
+		for i: int in shape[1]:
+			steps_arm.links.append(Vector2i(i, i + 1))
+		by_steps.append(steps_arm.grade_letter())
+	_check("the grade by sockets and links", by_steps, ["D", "C", "B", "B", "A", "A", "S"] as Array[String])
+	hunt_bag.add_orbs(Orb.Kind.EMBER, 1)
+	var before_ember := named_arm.title
+	_check("an ember gives a graded bracer three new bonuses in its grade's range, and its name and grade stay",
+		[hunt_bag.use_orb(Orb.Kind.EMBER, named_arm, 1), named_arm.title == before_ember, named_arm.grade_letter(), named_arm.mods.size(),
+		range(3).all(func(at: int) -> bool: return absf(named_arm.mods[at].value) >= absf(named_arm.full[at].value) * 0.89)], [true, true, "S", 3, true])
+	hunt_bag.records["runs"] = 3
+	var next_hunt := hunt_bag.after_run()
+	_check("the next hunt begins with the next name in turn, back at two sockets, one link and grade D",
+		[next_hunt.bracer.title, next_hunt.bracer.grade_letter(), next_hunt.bracer.socket_count, hunt_bag.after_run().bracer.title == next_hunt.bracer.title],
+		[BracerForge.MYTHICS[3][0], "D", 2, true])
+	var prize_dice := RandomNumberGenerator.new()
+	prize_dice.seed = 4
+	var bracer_prizes := 0
+	for i: int in 400:
+		bracer_prizes += int(Loot.choice(5, 0.5, prize_dice).kind == Loot.Kind.BRACER) + int(Loot.prize(5, 0.5, prize_dice).kind == Loot.Kind.BRACER) + int(Loot.treasure(5, prize_dice).kind == Loot.Kind.BRACER)
+		for source: Loot.Source in [Loot.Source.CHEST, Loot.Source.BOSS, Loot.Source.ELITE]:
+			bracer_prizes += Loot.roll(source, 5, 0.5, [&"mjolnir"] as Array[StringName], prize_dice).filter(func(loot: Loot) -> bool: return loot.kind == Loot.Kind.BRACER).size()
+	_check("no chest, boss, hoard or elite ever gives a bracer", bracer_prizes, 0)
+
 	var one_held := Artifacts.new()
 	var grown: Array = []
 	for new_one: Array in [[&"draupnir", &"pickup"], [&"eye", &"sight"], [&"cloak", &"dodge_length"], [&"tail", &"dodge_recharge"]]:
@@ -1496,7 +1547,7 @@ func _test_stash() -> void:
 	hoard_row.sort_custom(func(a: Loot, b: Loot) -> bool: return HoardView.worth(a) < HoardView.worth(b))
 	_check("most hoards are plain, about one in four is rich and one in twelve a king's; a chest holds three prizes, a hoard's never blood, and the best lands last",
 		[Chest.tier_of(0.0), Chest.tier_of(0.079), Chest.tier_of(0.2), Chest.tier_of(0.36), [Chest.PRIZES, hoard_kinds.has(Loot.Kind.BLOOD), hoard_kinds.size()], hoard_tiers[0] > 1200, hoard_tiers[1] > 440 and hoard_tiers[1] < 640, hoard_tiers[2] > 110 and hoard_tiers[2] < 210,
-			hoard_crown.gear().rarity >= Gear.Rarity.RARE, hoard_row.map(func(prize: Loot) -> Loot.Kind: return prize.kind).slice(0, 4), hoard_row[4] == hoard_crown],
+			hoard_crown.kind == Loot.Kind.ARTIFACT, hoard_row.map(func(prize: Loot) -> Loot.Kind: return prize.kind).slice(0, 4), hoard_row[4] == hoard_crown],
 		[Chest.Tier.KINGLY, Chest.Tier.KINGLY, Chest.Tier.RICH, Chest.Tier.PLAIN, [[3, 3, 3], false, 6], true, true, true, true, [Loot.Kind.GOLD, Loot.Kind.BLOOD, Loot.Kind.EMBER, Loot.Kind.RUNE], true])
 	var rot_bag := Inventory.new()
 	var rot_plain := [rot_bag.stat(&"explode", 0.0), rot_bag.stat(&"fire_trail", 0.0)]
