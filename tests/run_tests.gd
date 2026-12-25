@@ -1421,10 +1421,10 @@ func _test_home() -> void:
 	var site_seen: MapOffer = null
 	for map_seed: int in 200:
 		var laid := HuntMap.build(map_seed)
-		for door: MapOffer in HuntMap.build(map_seed, MapOffer.SMITH_ODDS, MapOffer.SHRINE_ODDS, MapOffer.CAIRN_ODDS, 0.0, 0.0).rows.reduce(func(all: Array, row: Array) -> Array: return all + row, []):
+		for door: MapOffer in HuntMap.build(map_seed, MapOffer.SMITH_ODDS, MapOffer.SHRINE_ODDS, MapOffer.CAIRN_ODDS, 0.0, 0.0, 0.0).rows.reduce(func(all: Array, row: Array) -> Array: return all + row, []):
 			sites_none += 1 if door.site else 0
 		for row: int in laid.rows.size():
-			var here: Array = laid.rows[row].filter(func(door: MapOffer) -> bool: return door.site and not door.trove)
+			var here: Array = laid.rows[row].filter(func(door: MapOffer) -> bool: return door.site and not door.trove and not door.shop)
 			sites_all += here.size()
 			sites_rows_two += 1 if here.size() > 1 else 0
 			for door: MapOffer in here:
@@ -1439,8 +1439,8 @@ func _test_home() -> void:
 	var trove_rest_same := true
 	var trove_seen: MapOffer = null
 	for map_seed: int in 200:
-		var laid := HuntMap.build(map_seed)
-		var no_troves := HuntMap.build(map_seed, MapOffer.SMITH_ODDS, MapOffer.SHRINE_ODDS, MapOffer.CAIRN_ODDS, MapOffer.SITE_ODDS, 0.0)
+		var laid := HuntMap.build(map_seed, MapOffer.SMITH_ODDS, MapOffer.SHRINE_ODDS, MapOffer.CAIRN_ODDS, MapOffer.SITE_ODDS, MapOffer.TROVE_ODDS, 0.0)
+		var no_troves := HuntMap.build(map_seed, MapOffer.SMITH_ODDS, MapOffer.SHRINE_ODDS, MapOffer.CAIRN_ODDS, MapOffer.SITE_ODDS, 0.0, 0.0)
 		for row: int in laid.rows.size():
 			for column: int in laid.rows[row].size():
 				var door: MapOffer = laid.rows[row][column]
@@ -1454,6 +1454,29 @@ func _test_home() -> void:
 	_check("treasure rooms stand on the hunt's map as rest sites do, never in a rest site's place nor where someone waits, and every other room stays what it was: %d on 200 maps" % troves,
 		[troves > 100, troves_wrong, trove_rest_same, trove_seen.title(), trove_seen.color() == MapOffer.TROVE_COLOR, MapTableView._describe(trove_seen, true).contains("one of its three")],
 		[true, 0, true, "Treasure room", true, true])
+	var shops := 0
+	var shops_wrong := 0
+	var shop_rest_same := true
+	var shop_seen: MapOffer = null
+	for map_seed: int in 200:
+		var laid := HuntMap.build(map_seed)
+		var no_shops := HuntMap.build(map_seed, MapOffer.SMITH_ODDS, MapOffer.SHRINE_ODDS, MapOffer.CAIRN_ODDS, MapOffer.SITE_ODDS, MapOffer.TROVE_ODDS, 0.0)
+		for row: int in laid.rows.size():
+			for column: int in laid.rows[row].size():
+				var door: MapOffer = laid.rows[row][column]
+				var plain: MapOffer = no_shops.rows[row][column]
+				shop_rest_same = shop_rest_same and not plain.shop and (door.shop or (door.site == plain.site and door.trove == plain.trove and door.reward == plain.reward and door.dangers == plain.dangers))
+				if door.shop:
+					shops += 1
+					shop_seen = door
+					if row + 1 < MapOffer.SITE_FIRST or row + 1 > MapOffer.SITE_LAST or door.smith or door.shrine or door.cairn or plain.site or door.trove or door.gifts() != 0 or not door.dangers.is_empty():
+						shops_wrong += 1
+	var purse := Inventory.new()
+	purse.gold = 50
+	_check("merchants stand on the hunt's map as the other rooms without a fight do, never in the place of one nor where someone waits, and every other room stays what it was; gold is spent only when he has it: %d on 200 maps" % shops,
+		[shops > 100, shops_wrong, shop_rest_same, shop_seen.title(), shop_seen.color() == MapOffer.SHOP_COLOR, MapTableView._describe(shop_seen, true).contains("laid out his wares"),
+			purse.spend_gold(60), purse.gold, purse.spend_gold(50), purse.gold],
+		[true, 0, true, "Merchant", true, true, false, 50, true, 0])
 	var chooser := Inventory.new()
 	var before_known := RuneLibrary.known
 	var before_main := RuneLibrary.main
@@ -1558,8 +1581,8 @@ func _test_home() -> void:
 	_check("the sheet is taller than its window, and the window opens on the row he stands before, whichever it is",
 		[MapTableView.SHEET_HEIGHT > MapTableView.CHART.size.y * 1.5, range(1, Run.LENGTH + 1).all(in_window), MapTableView.scroll_for(1), MapTableView.scroll_for(Run.LENGTH)],
 		[true, true, MapTableView.SHEET_HEIGHT - MapTableView.CHART.size.y, 0.0])
-	var met_all := HuntMap.build(77, 1.0, 1.0, 1.0, 0.0, 0.0)
-	var met_none := HuntMap.build(77, 0.0, 0.0, 0.0, 0.0, 0.0)
+	var met_all := HuntMap.build(77, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0)
+	var met_none := HuntMap.build(77, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 	var met_rows_right := true
 	var met_stages_same := true
 	for row: int in met_all.rows.size():

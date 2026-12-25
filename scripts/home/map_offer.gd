@@ -67,6 +67,15 @@ var site := false
 const TROVE_ODDS := 0.25
 const TROVE_COLOR := Color(1.0, 0.95, 0.7)
 var trove := false
+## A merchant: a room with no fight too (so `site` is true as well), where gold buys artifacts, mead and an ember.
+const SHOP_ODDS := 0.25
+const SHOP_COLOR := Color(0.74, 0.64, 1.0)
+const SHOP_ARTIFACTS := 2
+const SHOP_ARTIFACT_PRICE := 100
+const SHOP_MEAD_PRICE := 40
+const SHOP_MEAD_HEAL := 0.3
+const SHOP_EMBER_PRICE := 60
+var shop := false
 var dangers: Array[Danger] = []
 ## Dangers he swore to bear on every map of this hunt. They change nothing about the door: not its mood, gifts or trophies.
 var sworn: Array[Danger] = []
@@ -118,6 +127,11 @@ func make_site() -> void:
 	dangers.clear()
 	prizes.clear()
 	reward = Reward.NONE
+
+
+func make_shop() -> void:
+	make_site()
+	shop = true
 
 
 func make_trove() -> void:
@@ -221,11 +235,11 @@ static func reward_words(prize: Reward, sockets_full := false) -> String:
 
 
 func title() -> String:
-	return "Treasure room" if trove else "Rest site" if site else "%s %s" % [MOODS[dangers.size()], Biome.of(biome).noun]
+	return "Merchant" if shop else "Treasure room" if trove else "Rest site" if site else "%s %s" % [MOODS[dangers.size()], Biome.of(biome).noun]
 
 
 func color() -> Color:
-	return TROVE_COLOR if trove else SITE_COLOR if site else COLORS[dangers.size()]
+	return SHOP_COLOR if shop else TROVE_COLOR if trove else SITE_COLOR if site else COLORS[dangers.size()]
 
 
 ## `amount` when the map has this danger, else 1. An oath of the same kind counts once more.
