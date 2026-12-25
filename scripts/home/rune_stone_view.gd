@@ -57,7 +57,7 @@ func _refresh() -> void:
 	_scroll.add_child(_menu)
 	_shown.clear()
 	_card.visible = false
-	var unknown := RuneLibrary.all().filter(func(rune: Rune) -> bool: return not inventory.known.has(rune.id))
+	var unknown := in_order(RuneLibrary.all().filter(func(rune: Rune) -> bool: return not inventory.known.has(rune.id)))
 	var fit := row_fit(unknown.size() + 1)
 	_menu.add_theme_constant_override("separation", int(gap_fit(unknown.size() + 1)))
 	_menu.row_height = fit.x
@@ -135,6 +135,13 @@ func _point_away(button: Button) -> void:
 static func row_fit(rows: int) -> Vector2i:
 	var height := clampi(int(ROOM / maxi(rows, 1) - gap_fit(rows)), 18, 46)
 	return Vector2i(height, clampi(int(height * 0.72), 14, 26))
+
+
+## The order the stone lists runes in: the skills first, as they change a hunt the most, then the supports,
+## each kind in the order the game has them.
+static func in_order(runes: Array[Rune]) -> Array[Rune]:
+	var skills := runes.filter(func(rune: Rune) -> bool: return rune.is_skill())
+	return skills + runes.filter(func(rune: Rune) -> bool: return not rune.is_skill())
 
 
 ## What tells him the list runs on past its window, where it has been scrolled to and how far it can go.

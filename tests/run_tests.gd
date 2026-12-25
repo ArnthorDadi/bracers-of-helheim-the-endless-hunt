@@ -933,6 +933,12 @@ func _test_home() -> void:
 		[RuneStoneView.more_words(0.0, 0.0), RuneStoneView.more_words(0.0, 44.0), RuneStoneView.more_words(44.0, 44.0), RuneStoneView.more_words(20.0, 44.0),
 			RuneStoneView.list_room(18.0, 2.0) < RuneStoneView.ROOM - 18.0, RuneStoneView.list_room(46.0, 6.0)],
 		["", "More runes below", "More runes above", "More runes above and below", true, RuneStoneView.ROOM - 52.0])
+	var stone_order := RuneStoneView.in_order(RuneLibrary.all())
+	var first_support := stone_order.find(stone_order.filter(func(rune: Rune) -> bool: return not rune.is_skill())[0])
+	_check("the rune stone lists the skills first and loses no rune",
+		[stone_order.size() == RuneLibrary.all().size(), stone_order.slice(0, first_support).all(func(rune: Rune) -> bool: return rune.is_skill()),
+			stone_order.slice(first_support).any(func(rune: Rune) -> bool: return rune.is_skill()), stone_order[first_support - 1].id],
+		[true, true, false, &"hrim"])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true
