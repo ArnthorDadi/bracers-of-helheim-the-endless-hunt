@@ -95,7 +95,7 @@ func _test_links() -> void:
 	_check("a lightning support adds 30% of a skill's damage as lightning, and costs none of its own",
 		[is_equal_approx(float(flash_spec.parts.get(&"lightning", 0.0)), flash_main * 0.3), is_equal_approx(flash_spec.parts[RuneLibrary.find(&"jotunn").element], flash_main),
 			flash_plain.parts.has(&"lightning"), RuneArt.PICTURES.has(&"flash"), RuneLibrary.all().back().id],
-		[true, true, false, true, &"glare"])
+		[true, true, false, true, &"spark"])
 	_check("a second skill rune is not cast, and the support is the first one's", [_bracer(ALL, [&"jotunn", &"ember", &"nifl"]).resolve().size(), _bracer(ALL, [&"jotunn", &"ember", &"nifl"]).resolve()[0].supports.size()], [1, 1])
 
 
@@ -1278,6 +1278,13 @@ func _test_home() -> void:
 		[coin_tag.begins_with("[img=23x23]"), load(coin_path) == RuneArt.picture(&"coin", Color(1.0, 0.8, 0.4)),
 			MapTableView._describe(gold_door).contains(coin_tag + " Prize: "), MapTableView._describe(bare_door).contains("[img")],
 		[true, true, true, false])
+	var sparked: SkillSpec = _bracer(ALL, [&"jotunn", &"spark"]).resolve()[0]
+	var unsparked: SkillSpec = _bracer(ALL, [&"jotunn"]).resolve()[0]
+	_check("Magni's Spark adds lightning and a keen edge for a tenth less damage, and has a picture of its own",
+		[sparked.parts.has(&"lightning"), is_equal_approx(sparked.crit_chance, unsparked.crit_chance + 0.1),
+			is_equal_approx(sparked.hit_damage(), unsparked.hit_damage() * 0.9 * 1.15), RuneArt.PICTURES.has(&"spark"),
+			RuneArt.PICTURES[&"spark"] != RuneArt.PICTURES[&"flash"], RuneLibrary.all().filter(func(rune: Rune) -> bool: return not rune.is_skill()).size()],
+		[true, true, true, true, true, 26])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true

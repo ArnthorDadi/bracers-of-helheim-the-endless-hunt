@@ -606,7 +606,9 @@ static func _describe(offer: MapOffer, on_the_way := false, sockets_full := fals
 		lines.append("[color=#%s]%s[/color]" % [Color(1.0, 0.45, 0.35).to_html(false), danger_head])
 		for danger: MapOffer.Danger in offer.dangers:
 			lines.append(MapOffer.DANGERS[danger])
-		lines.append("")
+		# A door where the gods give twice has one line more: its bonus follows its dangers at once, or a long prize pushes it off the card.
+		if not (on_the_way and offer.gifts() > 1):
+			lines.append("")
 		lines.append("[color=#%s]Bonus[/color]" % Color(0.55, 0.94, 0.55).to_html(false))
 		for prize: MapOffer.Prize in offer.prizes:
 			var bonus := BONUS_PICTURES[prize]

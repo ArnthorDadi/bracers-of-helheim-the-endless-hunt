@@ -116,6 +116,10 @@ static func all() -> Array[Rune]:
 		_support(&"glare", "Sól's Glare", "Fire and crit", "Adds 15% of damage as fire, with +10% chance of a critical hit. 10% less damage.", &"", Color("ffd27a"),
 			[0.5, 0.3, 0.7, 0.5, 0.7, 0.5, 0.5, 0.7, 0.5, 0.7, 0.3, 0.5, 0.3, 0.5, 0.5, 0.3, 0.5, 0.05, 0.5, 0.18, 0.5, 0.82, 0.5, 0.95, 0.05, 0.5, 0.18, 0.5, 0.82, 0.5, 0.95, 0.5],
 			[StatMod.make(&"added_fire", StatMod.Kind.FLAT, 0.15), StatMod.make(&"skill_crit", StatMod.Kind.FLAT, 0.1), StatMod.make(&"damage", StatMod.Kind.MORE, -0.1)]),
+		# The third of its kind: lightning with a keen edge, as Hel's Kiss is ice and Sól's Glare fire. Last, so the others keep their places.
+		_support(&"spark", "Magni's Spark", "Lightning and crit", "Adds 15% of damage as lightning, with +10% chance of a critical hit. 10% less damage.", &"", Color("c8b8ff"),
+			[0.6, 0.05, 0.3, 0.5, 0.3, 0.5, 0.6, 0.5, 0.6, 0.5, 0.35, 0.95, 0.75, 0.2, 0.9, 0.2, 0.82, 0.12, 0.82, 0.28],
+			[StatMod.make(&"added_lightning", StatMod.Kind.FLAT, 0.15), StatMod.make(&"skill_crit", StatMod.Kind.FLAT, 0.1), StatMod.make(&"damage", StatMod.Kind.MORE, -0.1)]),
 	]
 
 
