@@ -10,6 +10,10 @@ uniform float margin = 4.0;
 uniform float width = 0.7;
 uniform vec2 drop = vec2(2.2, 2.7);
 uniform float shade = 0.5;
+// The light comes from where the shadow does not fall: the edge that faces it takes this colour, the edge
+// that faces away is the paper's own colour made this much darker.
+uniform vec4 rim : source_color = vec4(0.93, 0.89, 0.78, 1.0);
+uniform float dim = 0.6;
 
 // Where on the sheet the frame begins: the same at all four corners.
 varying flat vec2 begins;
@@ -35,6 +39,10 @@ void fragment() {
 	float lit = step(0.0, back.x) * step(0.0, back.y) * step(back.x, frame.x) * step(back.y, frame.y);
 	float thrown = lit * textureLod(TEXTURE, (begins + back) * TEXTURE_PIXEL_SIZE, 0.0).a;
 	vec4 made = vec4(0.0, 0.0, 0.0, thrown * shade);
-	made = mix(made, vec4(edge.rgb, 1.0), step(0.5, around));
+	// An edge with the body on its shadow side faces the light.
+	vec2 toward = here + normalize(drop) * width * 2.0;
+	float held = step(0.0, toward.x) * step(0.0, toward.y) * step(toward.x, frame.x) * step(toward.y, frame.y);
+	float facing = step(0.5, held * textureLod(TEXTURE, (begins + toward) * TEXTURE_PIXEL_SIZE, 0.0).a);
+	made = mix(made, vec4(mix(edge.rgb * dim, rim.rgb, facing), 1.0), step(0.5, around));
 	COLOR = vec4(made.rgb, made.a * seen);
 }
