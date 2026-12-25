@@ -2,8 +2,10 @@ class_name RuneStoneView
 extends StationView
 ## Carves runes he does not know yet. Only known runes are found on a hunt.
 
-## The most runes that fit in rows of full height.
-const ROOMY := 7
+## The height the list has, from under the renown down to the words in the corner.
+const ROOM := 476.0
+## What the list leaves between two rows.
+const GAP := 6.0
 
 var _menu: MenuList
 ## What the rune under the pointer does, so a locked one is something to want.
@@ -36,9 +38,9 @@ func _refresh() -> void:
 	_shown.clear()
 	_card.visible = false
 	var unknown := RuneLibrary.all().filter(func(rune: Rune) -> bool: return not inventory.known.has(rune.id))
-	if unknown.size() > ROOMY:
-		_menu.row_height = 32.0
-		_menu.font_size = 20
+	var fit := row_fit(unknown.size() + 1)
+	_menu.row_height = fit.x
+	_menu.font_size = fit.y
 	if unknown.is_empty():
 		_menu.add_heading("Every rune is carved.", 20)
 	for rune: Rune in unknown:
@@ -77,6 +79,13 @@ func _point_at(button: Button) -> void:
 func _point_away(button: Button) -> void:
 	if not button.has_focus() and not button.is_hovered():
 		_card.visible = false
+
+
+## How high a row is and how large its words, so that many rows, "Done" among them, all stand on the screen:
+## full height while they fit, closer as he has more runes left to carve.
+static func row_fit(rows: int) -> Vector2i:
+	var height := clampi(int(ROOM / maxi(rows, 1) - GAP), 18, 46)
+	return Vector2i(height, clampi(int(height * 0.75), 15, 26))
 
 
 ## What stands between him and this rune.
