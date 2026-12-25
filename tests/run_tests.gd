@@ -1120,6 +1120,11 @@ func _test_home() -> void:
 			BracerScreen.ready_rows(86.6, 112.0, 0.85, 0.2, 263.0, 2, 1.5).map(func(row: PackedStringArray) -> String: return " = ".join(row))],
 		["Make ready for stage 4", true,
 			["Health = 87 / 112", "Damage you take = 85%", "Critical hits = 20%", "Run speed = 263", "Dodges = 2", "Health a second = 1.5"]])
+	_check("gold, souls and renown each have a picture in their own colour, and it stands before the count on the line of the words",
+		[RuneArt.PICTURES.has(&"coin") and RuneArt.PICTURES.has(&"soul") and RuneArt.PICTURES.has(&"renown"),
+			RuneArt.RESOURCE_COLORS[&"coin"] == Loot.GOLD_COLOR and RuneArt.RESOURCE_COLORS[&"soul"] == Station.SOUL and RuneArt.RESOURCE_COLORS[&"renown"] == Station.RUNE,
+			RuneArt.count_place(Vector2(24, 62), 17), RuneArt.count_room(17)],
+		[true, true, Rect2(24, 45, 20, 20), 25.0])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true

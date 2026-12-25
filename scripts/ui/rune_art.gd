@@ -5,6 +5,18 @@ extends RefCounted
 const SIDE := 12
 ## o is the rune's color, w is light, d is dark, s is wood.
 const PICTURES := {
+	# What he gathers. A coin.
+	&"coin": [
+		"............", "...oooooo...", "..owwwwood..", ".owwooooood.", ".owoowwoood.", ".owoowooood.",
+		".owoowooood.", ".owoowwoood.", ".oooooooodd.", "..oooooodd..", "...dddddd...", "............"],
+	# A soul: a wisp with two eyes, rising.
+	&"soul": [
+		"......w.....", ".....ww.....", "....wwo.....", "...wwooo....", "..wwooooo...", "..wodoodo...",
+		"..wodoodo...", "..wooooooo..", "..woooooood.", "...oooooodd.", "....ooodd...", "............"],
+	# Renown: a rune stone with his mark cut in it.
+	&"renown": [
+		"............", "....oooo....", "...owwwwo...", "..owoooood..", "..owowwood..", "..owowoowd..",
+		"..owowwood..", "..owowoowd..", "..owowoowd..", "..oooooood..", ".dddddddddd.", "............"],
 	# A hammer.
 	&"mjolnir": [
 		"............", "..wwwwwwww..", ".wooooooood.", ".wooooooood.", ".wooooooood.", "..dddddddd..",
@@ -297,6 +309,29 @@ const PICTURES := {
 }
 
 static var _textures: Dictionary[StringName, ImageTexture] = {}
+
+
+## What each resource is drawn in, wherever it is counted.
+const RESOURCE_COLORS: Dictionary[StringName, Color] = {
+	&"coin": Color(1.0, 0.82, 0.3), &"soul": Color(0.55, 0.95, 0.85), &"renown": Color(0.35, 0.85, 1.0)}
+
+
+## How wide a resource's picture stands beside words of this size, with the gap after it.
+static func count_room(font_size: int) -> float:
+	return roundf(font_size * 1.15) + roundf(font_size * 0.3)
+
+
+## Where the picture of a resource stands when its count is written from `at`, the line the words stand on.
+static func count_place(at: Vector2, font_size: int) -> Rect2:
+	var side := roundf(font_size * 1.15)
+	return Rect2(at.x, at.y - roundf(side * 0.86), side, side)
+
+
+## A resource's picture and then its count, written from `at`. `at` is the line the words stand on, as with draw_string.
+static func draw_count(canvas: CanvasItem, id: StringName, text: String, at: Vector2, font_size: int, color: Color, outline: int) -> void:
+	var place := count_place(at, font_size)
+	canvas.draw_texture_rect(picture(id, RESOURCE_COLORS[id]), place, false, Color(1, 1, 1, color.a))
+	TitleCard.draw_text(canvas, text, at + Vector2(count_room(font_size), 0), font_size, color, outline)
 
 
 static func texture(rune: Rune) -> ImageTexture:

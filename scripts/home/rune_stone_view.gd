@@ -38,7 +38,7 @@ func _init() -> void:
 
 func _draw() -> void:
 	super()
-	TitleCard.draw_text(self, "%d renown" % inventory.renown, Vector2(80, 172), 26, Station.RUNE, 5)
+	RuneArt.draw_count(self, &"renown", "%d renown" % inventory.renown, Vector2(80, 172), 26, Station.RUNE, 5)
 	var known := "You know %d of %d runes" % [inventory.known.size(), RuneLibrary.all().size()]
 	TitleCard.draw_text(self, known, Vector2(320, 172), 18, QUIET, 4)
 	if _scroll != null and _done != null:

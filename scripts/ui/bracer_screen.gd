@@ -167,7 +167,15 @@ func _build() -> void:
 	_continue.pressed.connect(func() -> void: ready_done.emit())
 	add_child(_continue)
 	# Beside the heading, over the counters: an orb's card opens to their right and would hide it there.
-	_add_label(_gold, Vector2(BAG_AT.x + 96, 198), 18)
+	var coin := TextureRect.new()
+	coin.texture = RuneArt.picture(&"coin", RuneArt.RESOURCE_COLORS[&"coin"])
+	coin.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	coin.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	coin.position = Vector2(BAG_AT.x + 96, 201)
+	coin.size = Vector2(21, 21)
+	coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(coin)
+	_add_label(_gold, Vector2(BAG_AT.x + 96 + RuneArt.count_room(18), 198), 18)
 	_gold.modulate = Loot.GOLD_COLOR
 
 	_power.position = Vector2(1020, 58)

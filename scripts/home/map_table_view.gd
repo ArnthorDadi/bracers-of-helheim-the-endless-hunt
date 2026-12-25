@@ -63,7 +63,7 @@ func _draw() -> void:
 		var at := Vector2(700, DEEDS_AT + row * DEED_HEIGHT)
 		TitleCard.draw_text(self, deed.text(), at, 17, Color(0.9, 0.92, 0.95), 4)
 		TitleCard.draw_text(self, deed.progress(), at + Vector2(300, 0), 17, QUIET, 4)
-		TitleCard.draw_text(self, "%d renown" % deed.renown, at + Vector2(400, 0), 17, Station.RUNE, 4)
+		RuneArt.draw_count(self, &"renown", "%d renown" % deed.renown, at + Vector2(400, 0), 17, Station.RUNE, 4)
 		row += 1
 	_draw_track()
 

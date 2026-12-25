@@ -28,7 +28,7 @@ func _draw() -> void:
 		var place := Rect2(80 + i * 190, 150, 44, 44)
 		ItemArt.draw_picture(self, place, RuneArt.picture(Orb.PICTURES[kind], Orb.COLORS[kind]), 0.9)
 		TitleCard.draw_text(self, "%d %s" % [0 if orb == null else orb.count, Orb.PLURALS[kind]], place.position + Vector2(54, 30), 20, Orb.COLORS[kind], 4)
-	TitleCard.draw_text(self, "%d gold" % inventory.gold, Vector2(80 + Orb.USED.size() * 190 + 54, 180), 20, GOLD, 4)
+	RuneArt.draw_count(self, &"coin", "%d gold" % inventory.gold, Vector2(80 + Orb.USED.size() * 190 + 54, 180), 20, GOLD, 4)
 
 
 ## Every grade in a row, the one it has lit: what more sockets are for.
