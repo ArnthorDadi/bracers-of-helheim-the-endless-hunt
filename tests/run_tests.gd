@@ -1202,6 +1202,17 @@ func _test_home() -> void:
 			RuneLibrary.all().filter(func(rune: Rune) -> bool: return rune.supports(bolt)).size(),
 			with_errand.chains - bare_bolt.chains, is_equal_approx(with_errand.hit_damage(), bare_bolt.hit_damage() * 0.9)],
 		[true, 19, 3, true])
+	var ice_spear := RuneLibrary.find(&"hrim")
+	var thrown: Array[Rune] = []
+	for thrown_id: StringName in [&"ullr", &"barb", &"hail"]:
+		thrown.append(RuneLibrary.find(thrown_id))
+	var with_hail: SkillSpec = _bracer(ALL, [&"mjolnir", &"hail"]).resolve()[0]
+	var bare_hammer: SkillSpec = _bracer(ALL, [&"mjolnir"]).resolve()[0]
+	_check("three more supports for what is thrown: they feed the spear and the hammer and not the slam or the bolt, each has a picture, and the hail's three more come at nearly half the damage",
+		[thrown.all(func(rune: Rune) -> bool: return rune != null and rune.supports(ice_spear) and rune.supports(hammer) and not rune.supports(slam) and not rune.supports(bolt) and RuneArt.PICTURES.has(rune.id)),
+			RuneLibrary.all().filter(func(rune: Rune) -> bool: return rune.supports(ice_spear)).size(), RuneLibrary.all().size(),
+			with_hail.projectiles - bare_hammer.projectiles, is_equal_approx(with_hail.hit_damage(), bare_hammer.hit_damage() * 0.55)],
+		[true, 21, 38, 3, true])
 	var chooser := Inventory.new()
 	var before_known := RuneLibrary.known
 	var before_main := RuneLibrary.main
@@ -1355,7 +1366,7 @@ func _test_home() -> void:
 		[sparked.parts.has(&"lightning"), is_equal_approx(sparked.crit_chance, unsparked.crit_chance + 0.1),
 			is_equal_approx(sparked.hit_damage(), unsparked.hit_damage() * 0.9 * 1.15), RuneArt.PICTURES.has(&"spark"),
 			RuneArt.PICTURES[&"spark"] != RuneArt.PICTURES[&"flash"], RuneLibrary.all().filter(func(rune: Rune) -> bool: return not rune.is_skill()).size()],
-		[true, true, true, true, true, 29])
+		[true, true, true, true, true, 32])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true

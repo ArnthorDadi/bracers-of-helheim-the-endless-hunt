@@ -126,6 +126,18 @@ const PICTURES := {
 		"............", "............", "..ww....ww..", ".wooo..wooo.", "oo..oooo..oo", "............",
 		"..ww....ww..", ".wooo..wooo.", "oo..oooo..oo", "dd..dddd..dd", "............", "............"],
 	# A forked sprig with a berry.
+	# An arrow with frost at its head.
+	&"ullr": [
+		".....ww.....", "....wwww....", "...wwoowww..", ".....oo.....", ".....oo.....", ".....oo.....",
+		".....oo.....", ".....oo.....", "....dood....", "...dd..dd...", "..dd....dd..", "............"],
+	# A barbed head.
+	&"barb": [
+		"............", ".......wwww.", "........oww.", ".......ooow.", "..o...oo..w.", "..oo.oo.....",
+		"...ooo......", "..dooo......", ".dd..oo.....", ".d....o.....", "............", "............"],
+	# Many stones falling.
+	&"hail": [
+		"............", ".ww...ww....", ".wo...wo..ww", "......d...wo", "...ww.....d.", "...wo..ww...",
+		"...d...wo...", ".ww....d..ww", ".wo.......wo", ".d........d.", "............", "............"],
 	# A thread wound from spool to spool.
 	&"skein": [
 		"............", ".oo......oo.", ".oow....woo.", "..oww..wwo..", "...owwwwo...", "....owwo....",
