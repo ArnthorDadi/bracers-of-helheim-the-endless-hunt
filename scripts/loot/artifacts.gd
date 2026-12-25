@@ -23,6 +23,9 @@ const ALL: Array[Array] = [
 	[&"spark", "Thrud's Spark", "Adds 25% of damage as lightning. Lightning shocks.", &"added_lightning", StatMod.Kind.FLAT, 0.25],
 ]
 
+## The three that add an element show it in their picture: the frame stays an artifact's own.
+const TINTS: Dictionary = {&"coal": Color("ff7a45"), &"tear": Color("9fd8ff"), &"spark": Color("ffe066")}
+
 ## The ids of those he holds, in the order he took them.
 var held: Array[StringName] = []
 
@@ -40,6 +43,11 @@ static func title(id: StringName) -> String:
 
 static func says(id: StringName) -> String:
 	return row(id)[2]
+
+
+## The color its picture is painted in.
+static func tint(id: StringName) -> Color:
+	return TINTS.get(id, COLOR)
 
 
 ## Any one of them.

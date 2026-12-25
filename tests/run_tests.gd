@@ -585,6 +585,8 @@ func _test_reading() -> void:
 	for relic_row: Array in Artifacts.ALL:
 		relic_pictures["".join(RuneArt.PICTURES.get(StringName("relic_%s" % relic_row[0]), []))] = true
 	_check("every artifact has a picture of its own, and no two are alike", [relic_pictures.size(), relic_pictures.has("")], [Artifacts.ALL.size(), false])
+	var tinted: Array = Artifacts.ALL.filter(func(one: Array) -> bool: return Artifacts.tint(one[0]) != Artifacts.COLOR).map(func(one: Array) -> StringName: return one[3])
+	_check("the artifacts that add an element are painted in a color of their own, each a different one, and no other is", [tinted, Artifacts.TINTS.values().filter(func(color: Color) -> bool: return Artifacts.TINTS.values().count(color) == 1).size()], [[&"added_fire", &"added_ice", &"added_lightning"], 3])
 	_check("every rune has a picture and a tag", RuneLibrary.all().all(func(rune: Rune) -> bool: return RuneArt.PICTURES.has(rune.id) and rune.short != ""), true)
 
 
