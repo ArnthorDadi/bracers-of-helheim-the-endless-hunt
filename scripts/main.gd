@@ -18,6 +18,12 @@ const SWEEP_GOLD_PER_DEPTH := 8
 
 ## Set before the scene enters the tree. Empty turns saving off, as scripted playtests need.
 var save_path := "user://save.json"
+## Where the log of his hunts is kept (RunLog): beside the save unless set. "" keeps none.
+var run_log_path := "auto"
+## The stage he fights on, for that log: what he came with. Empty between stages.
+var _stage := {}
+var _stage_seconds := 0.0
+var _hunt_seconds := 0.0
 ## Set before the scene enters the tree to spar against that kind of enemy instead of playing.
 var spar := ""
 ## Not null while sparring. Then nothing is saved.
@@ -131,9 +137,10 @@ func _ready() -> void:
 	blessing_view.chosen.connect(_bless)
 	$Interface.add_child(hoard_view)
 	# After the prize is his (the handler below this one runs first): a treasure room's chest was the whole room.
-	hoard_view.chosen.connect.call_deferred(func(_prize: Loot) -> void:
+	hoard_view.chosen.connect.call_deferred(func(prize: Loot) -> void:
 		if _trove_open:
 			_trove_open = false
+			_log_room("Treasure room", "nothing" if prize == null else prize.title())
 			_after_room())
 	hoard_view.chosen.connect(func(prize: Loot) -> void:
 		get_tree().paused = false
@@ -171,6 +178,9 @@ func _ready() -> void:
 	$Interface.add_child(site_view)
 	site_view.chosen.connect(_rest_at_site)
 	$Interface.add_child(merchant_view)
+	merchant_view.left.connect(func() -> void:
+		var bought := merchant_view.wares.filter(func(ware: Dictionary) -> bool: return ware.sold).map(func(ware: Dictionary) -> String: return ware.title)
+		_log_room("Merchant", ", ".join(PackedStringArray(bought)) if not bought.is_empty() else "nothing"))
 	merchant_view.left.connect(_after_room)
 	level_view.chosen.connect(func(rise: int) -> void:
 		_rise(rise)
@@ -191,13 +201,22 @@ func _ready() -> void:
 	player.inventory.deeds.done.connect(_reward)
 	level.announced.connect(hud.announce)
 	level.tip.connect(hud.show_tip)
+	level.leaving.connect(_log_stage.bind("cleared"))
 	level.leaving.connect(_save)
+	level.cleared.connect(func() -> void:
+		if not _stage.is_empty():
+			_stage["boss_at"] = _stage_seconds)
+	player.hurt.connect(func(_share: float) -> void:
+		if not _stage.is_empty():
+			_stage["hits"] = int(_stage["hits"]) + 1)
 	# Deferred, because the portal that asks for the next map is part of the old one.
 	level.finished.connect(_travel, CONNECT_DEFERRED)
 	player.died.connect(func() -> void:
 		if sparring == null:
 			# At once, so leaving the game on the way down does not save him.
 			_run_over = true
+			_log_stage("died")
+			_log_hunt("died")
 			player.inventory.raise_cairn(level.depth, player.last_hit_by)
 			player.inventory.end_run(level.depth, false)
 			_save()
@@ -207,6 +226,8 @@ func _ready() -> void:
 	player.inventory.gift_found.connect(func(gift: int) -> void:
 		hud.show_message(Blessings.found_words(gift, player.inventory.found.size()), Color(1.0, 0.84, 0.42))
 		Sound.play(&"norns"))
+	if run_log_path == "auto":
+		run_log_path = RunLog.beside(save_path)
 	var loaded := {"result": SaveFile.Result.MISSING, "depth": 1}
 	if save_path != "":
 		loaded = SaveFile.read(save_path, player.inventory)
@@ -222,6 +243,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if not _stage.is_empty() and not get_tree().paused:
+		_stage_seconds += delta
 	if _gold_age >= 0.0:
 		_gold_age += delta
 		if _gold_age > GOLD_SAVE_TIME:
@@ -230,6 +253,7 @@ func _process(delta: float) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_node_ready():
+		_log_stage("quit")
 		_save()
 
 
@@ -443,6 +467,10 @@ func start_map(depth: int, map_seed: int = randi(), offer := MapOffer.new()) -> 
 	level.oaths = held
 	level.build(depth, map_seed, offer)
 	player.lowest = 1.0
+	_stage = {}
+	if sparring == null:
+		_stage = {"health_start": roundi(player.health), "harm": player.harm.duplicate(), "hits": 0, "boss_at": -1.0}
+		_stage_seconds = 0.0
 	_apply_settings()
 	_arrive()
 	Sound.play_music(&"dungeon")
@@ -645,6 +673,7 @@ func _give_reward() -> void:
 
 ## What he chose at a rest site: to rest, or to work on his bracer. Then the way on, from the stage after it.
 func _rest_at_site(choice: int) -> void:
+	_log_room("Rest site", "work" if choice == SiteView.WORK else "rest")
 	if choice == SiteView.WORK:
 		if player.inventory.grant_socket():
 			hud.show_message("You worked by the fire: your bracer has a new socket", MapOffer.REWARD_COLORS[MapOffer.Reward.FORGE])
@@ -715,6 +744,64 @@ func shop_wares(stage: int) -> Array[Dictionary]:
 			player.inventory.add_orbs(Orb.Kind.EMBER, 1)
 			hud.show_message("+ 1 Dwarven Ember", MapOffer.REWARD_COLORS[MapOffer.Reward.ORBS])})
 	return wares
+
+
+## The stage he fought on is over: one line of how it went. Once a stage, whatever ends it first.
+## `outcome`: cleared (a portal took him), died, abandoned (he gave the hunt up), quit (he left the game).
+func _log_stage(outcome: String) -> void:
+	if _stage.is_empty():
+		return
+	var began := _stage
+	_stage = {}
+	_hunt_seconds += _stage_seconds
+	if run_log_path == "" or level.is_home:
+		return
+	var harm := {}
+	for attacker: String in player.harm:
+		var share: float = player.harm[attacker] - float((began["harm"] as Dictionary).get(attacker, 0.0))
+		if share > 0.0:
+			harm[attacker] = snappedf(share, 0.01)
+	var row := _log_row("stage", level.depth)
+	row.merge({"room": level.offer.title(), "mood": level.offer.dangers.size(), "boss": Level.END_TITLES[level.boss_kind] if level.boss_kind >= 0 else "",
+		"outcome": outcome, "boss_fell": level.boss_fell, "seconds": snappedf(_stage_seconds, 0.1), "boss_seconds": snappedf(float(began["boss_at"]), 0.1),
+		"clock_left": snappedf(level.time_left, 0.1), "health_start": began["health_start"], "lowest": snappedf(player.lowest, 0.01),
+		"hits": began["hits"], "harm": harm, "killer": player.last_hit_by if outcome == "died" else "",
+		"kills": level.kills, "streak": level.best_streak, "chests": [level.chests_opened, level.chests_here]})
+	RunLog.append(run_log_path, row)
+
+
+## A room without a fight, and what he chose there.
+func _log_room(room: String, choice: String) -> void:
+	if run_log_path == "":
+		return
+	var row := _log_row("room", _site_after - 1)
+	row.merge({"room": room, "choice": choice})
+	RunLog.append(run_log_path, row)
+
+
+## The hunt is over: won, died or abandoned. `seconds` counts the fighting of this sitting only.
+func _log_hunt(outcome: String) -> void:
+	if run_log_path == "":
+		return
+	var row := _log_row("hunt", level.depth)
+	row.merge({"outcome": outcome, "seconds": snappedf(_hunt_seconds, 0.1), "killer": player.last_hit_by if outcome == "died" else "",
+		"path": player.inventory.hunt_path.duplicate(), "rises": player.inventory.growth.taken.duplicate()})
+	RunLog.append(run_log_path, row)
+
+
+## What every line says: when, which hunt and stage, and what he is and carries.
+func _log_row(kind: String, stage: int) -> Dictionary:
+	var runes: Array[String] = []
+	for spec: SkillSpec in player.inventory.bracer.resolve():
+		runes.append(String(spec.rune.id))
+		for support: Rune in spec.supports:
+			runes.append("+" + String(support.id))
+	var sides: Array[String] = []
+	for spec: SkillSpec in player.inventory.side_specs():
+		sides.append(String(spec.rune.id))
+	return {"kind": kind, "at": int(Time.get_unix_time_from_system()), "hunt": player.inventory.hunt_seed, "stage": stage,
+		"health": roundi(player.health), "max_health": roundi(player.max_health()), "level": player.inventory.growth.level(), "gold": player.inventory.gold,
+		"runes": runes, "sides": sides, "artifacts": player.inventory.artifacts.held.map(func(id: StringName) -> String: return String(id))}
 
 
 ## A room without a fight is behind him: the way on, from the stage after it.
@@ -920,6 +1007,7 @@ func _travel() -> void:
 					player.inventory.take_trophy(level.boss_kind, level.offer.dangers.size() >= MapOffer.CURSED)
 					player.inventory.keep_oaths()
 				player.inventory.end_run(level.depth, true)
+				_log_hunt("won")
 				if level.depth == Run.LENGTH and won_before:
 					_descend()
 					return
@@ -948,6 +1036,8 @@ func _give_up() -> void:
 		# The portal already had him: the map counts.
 		_travel()
 		return
+	_log_stage("abandoned")
+	_log_hunt("abandoned")
 	player.inventory.end_run(level.depth, false)
 	_begin_anew("The hunt is abandoned", Color(0.8, 0.9, 1.0))
 
@@ -977,6 +1067,7 @@ func toggle_stats() -> void:
 
 ## Back to the title screen. Gear and depth are already saved by then.
 func leave() -> void:
+	_log_stage("quit")
 	_save()
 	get_tree().paused = false
 	var title: Title = (load("res://scenes/title.tscn") as PackedScene).instantiate()
@@ -1016,6 +1107,8 @@ func hunt_again() -> void:
 
 func _begin_anew(title: String, color: Color) -> void:
 	_run_over = false
+	_stage = {}
+	_hunt_seconds = 0.0
 	player.inventory.new_run()
 	player.harm.clear()
 	go_home(1)

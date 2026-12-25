@@ -1477,6 +1477,27 @@ func _test_home() -> void:
 		[shops > 100, shops_wrong, shop_rest_same, shop_seen.title(), shop_seen.color() == MapOffer.SHOP_COLOR, MapTableView._describe(shop_seen, true).contains("laid out his wares"),
 			purse.spend_gold(60), purse.gold, purse.spend_gold(50), purse.gold],
 		[true, 0, true, "Merchant", true, true, false, 50, true, 0])
+	var log_path := "user://test_runs_%d.jsonl" % OS.get_process_id()
+	DirAccess.remove_absolute(log_path)
+	var tries: Array[Dictionary] = []
+	for i: int in 6:
+		tries.append({"kind": "stage", "stage": 1, "outcome": "cleared", "boss_fell": true, "boss_seconds": 50.0 + i, "lowest": 0.8, "hits": 2})
+		tries.append({"kind": "stage", "stage": 2, "outcome": "died" if i < 4 else "cleared", "boss_fell": i >= 4, "boss_seconds": 80.0, "lowest": 0.0 if i < 4 else 0.2, "hits": 9, "killer": "Garm" if i < 3 else "Draugr"})
+	tries.append({"kind": "stage", "stage": 3, "outcome": "quit", "boss_fell": false, "lowest": 0.5, "hits": 4})
+	tries.append({"kind": "hunt", "stage": 2, "outcome": "died"})
+	for row: Dictionary in tries:
+		RunLog.append(log_path, row)
+	var read_back := RunLog.read(log_path)
+	var told := RunLog.stages(read_back)
+	for i: int in 40:
+		RunLog.append(log_path, {"kind": "room", "stage": i}, 600)
+	var kept := RunLog.read(log_path)
+	DirAccess.remove_absolute(log_path)
+	_check("the log of his hunts is read back as it was written, drops its older half when it grows too long, and says of each stage how it went",
+		[read_back.size(), RunLog.beside(""), RunLog.beside("user://save.json"), RunLog.append("", {}), told.size(),
+			told[0]["verdict"], told[0]["cleared"], roundi(told[0]["boss_seconds"] * 10.0), told[1]["verdict"], told[1]["died"], told[1]["killer"], told[2]["verdict"], told[2]["quit"],
+			kept.size() < 30, int(kept[-1]["stage"]), RunLog.table(read_back).contains("hard"), RunLog.median([3.0, 1.0, 2.0] as Array[float])],
+		[14, "", "user://save_runs.jsonl", false, 3, "easy", 6, 525, "hard", 4, "Garm", "too few", 1, true, 39, true, 2.0])
 	var chooser := Inventory.new()
 	var before_known := RuneLibrary.known
 	var before_main := RuneLibrary.main

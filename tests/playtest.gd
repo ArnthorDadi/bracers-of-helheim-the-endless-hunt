@@ -186,6 +186,7 @@ func _open(save_path: String = "") -> void:
 	_main.site_odds = 0.0
 	_main.trove_odds = 0.0
 	_main.shop_odds = 0.0
+	_main.run_log_path = ""
 	# The stop to make ready waits for a click: only its own check lets it.
 	_main.ready_stop = false
 	# The roads of the hunt's map leave one to three doors, by its own dice: only their own checks walk them.
@@ -2927,6 +2928,8 @@ func _check_title() -> void:
 	await _close()
 	DirAccess.remove_absolute(path)
 	DirAccess.remove_absolute(path + Title.OLD)
+	# The game the title starts keeps a log of its hunts beside its save.
+	DirAccess.remove_absolute(RunLog.beside(path))
 	DirAccess.remove_absolute(Settings.path)
 
 
@@ -6002,6 +6005,7 @@ func _check_rest_site() -> void:
 	table.close()
 	paused = false
 	await _close()
+	await _check_run_log()
 
 
 ## A rune taken from a pick goes into the bracer when it would work there at once, and the pick says what it will do.
@@ -6196,4 +6200,41 @@ func _check_orb_counters() -> void:
 	_expect("orbs stand as two counters, none for links, each kind in its own place, and one he has none of is dimmed and says so: %s %s" % [counts, dimmed],
 		seen == 2 and not counters[Orb.Kind.THREAD].visible and plain and counts == [0, 2, 0] and dimmed == [true, false, true] and none_said)
 	_main.toggle_bracer()
+	await _close()
+
+
+
+## The log of his hunts: a line when a stage ends, however it ends, and one for the hunt.
+func _check_run_log() -> void:
+	await _open()
+	var path := "user://playtest_runs_%d.jsonl" % OS.get_process_id()
+	DirAccess.remove_absolute(path)
+	_main.run_log_path = path
+	var player: Player = _main.player
+	var level: Level = _main.level
+	_main.start_map(1, 5)
+	for i: int in 30:
+		await process_frame
+	player.take_damage(5.0, false, "Draugr")
+	player._grace_left = 0.0
+	level.leaving.emit()
+	level.leaving.emit()
+	_main.start_map(2, 6)
+	for i: int in 30:
+		await process_frame
+	player.take_damage(3.0, false, "Draugr")
+	player._grace_left = 0.0
+	player.fall_now("The long dark")
+	await process_frame
+	var rows := RunLog.read(path)
+	DirAccess.remove_absolute(path)
+	var first: Dictionary = rows[0] if rows.size() == 3 else {}
+	var second: Dictionary = rows[1] if rows.size() == 3 else {}
+	var last: Dictionary = rows[2] if rows.size() == 3 else {}
+	_expect("each stage is written to the log of his hunts once, however it ends, and the hunt's end after it: %d lines" % rows.size(),
+		rows.size() == 3 and first.get("kind") == "stage" and first.get("outcome") == "cleared" and int(first.get("stage", 0)) == 1 and int(first.get("hits", 0)) == 1
+		and float(first.get("seconds", 0.0)) > 0.3 and float(first.get("lowest", 1.0)) < 1.0 and (first.get("harm", {}) as Dictionary).has("Draugr")
+		and second.get("outcome") == "died" and int(second.get("stage", 0)) == 2 and second.get("killer") == "The long dark" and float(second.get("lowest", 1.0)) == 0.0
+		and not (second.get("runes", []) as Array).is_empty()
+		and last.get("kind") == "hunt" and last.get("outcome") == "died" and last.get("killer") == "The long dark")
 	await _close()
