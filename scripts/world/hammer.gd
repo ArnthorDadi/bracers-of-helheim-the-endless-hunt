@@ -17,6 +17,8 @@ const TRAIL := 10
 const TRAIL_STEP := 10.0
 ## Of the glow around it.
 const HALO := 40.0
+## The dark rim around the spear.
+const SPEAR_EDGE := Color(0.05, 0.1, 0.2, 0.9)
 ## Its own dice, so looks never change how a fight plays out.
 static var _rng := RandomNumberGenerator.new()
 
@@ -89,9 +91,12 @@ func _draw() -> void:
 	# Drawn around the origin so it spins in place.
 	draw_circle(Vector2.ZERO, 15.0, Color(_spec.rune.color, 0.25))
 	if is_spear(_spec.rune):
-		draw_line(Vector2(-20, 0), Vector2(8, 0), Color(0.55, 0.36, 0.2), 3.0)
-		draw_colored_polygon(PackedVector2Array([Vector2(6, -6), Vector2(24, 0), Vector2(6, 6)]), Color(0.8, 0.95, 1.0))
-		draw_polyline(PackedVector2Array([Vector2(6, -6), Vector2(24, 0), Vector2(6, 6), Vector2(6, -6)]), Color(0.45, 0.75, 1.0), 1.5)
+		# Dark under it all, so pale ice reads on a pale floor.
+		draw_line(Vector2(-23, 0), Vector2(8, 0), SPEAR_EDGE, 7.0)
+		draw_colored_polygon(PackedVector2Array([Vector2(3, -10), Vector2(31, 0), Vector2(3, 10)]), SPEAR_EDGE)
+		draw_line(Vector2(-22, 0), Vector2(8, 0), Color(0.55, 0.36, 0.2), 4.0)
+		draw_colored_polygon(PackedVector2Array([Vector2(5, -7), Vector2(27, 0), Vector2(5, 7)]), Color(0.8, 0.95, 1.0))
+		draw_line(Vector2(7, 0), Vector2(24, 0), Color(0.45, 0.75, 1.0), 2.0)
 		if _spec.parts.has(&"fire"):
 			draw_circle(Vector2(10, 0), 4.0, Color(1.0, 0.5, 0.15))
 		return
