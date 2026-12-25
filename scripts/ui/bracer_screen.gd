@@ -399,14 +399,14 @@ func _stop_effects() -> void:
 ## What is in each socket, readable without hovering.
 ## Where the artifact he took as number `index` stands in the list under the orbs, when he holds `count`:
 ## two columns of seven, of nine with closer lines when he holds more than fourteen, and three columns of
-## nine, names only, past eighteen.
+## nine, names only, past eighteen; of ten, closer still, past twenty-seven.
 static func artifact_at(index: int, count := 1) -> Vector2:
 	var rows := artifact_rows(count)
-	return Vector2(BAG_AT.x + (index / rows) * (312.0 if count <= 18 else 208.0), 392.0 + (index % rows) * (40.0 if rows == 7 else 32.0))
+	return Vector2(BAG_AT.x + (index / rows) * (312.0 if count <= 18 else 208.0), 392.0 + (index % rows) * (40.0 if rows == 7 else 32.0 if rows == 9 else 29.0))
 
 
 static func artifact_rows(count: int) -> int:
-	return 7 if count <= 14 else 9
+	return 7 if count <= 14 else 9 if count <= 27 else 10
 
 
 ## The artifacts he holds, under the orbs: its picture, its name, and what it gives.

@@ -154,6 +154,22 @@ const PICTURES := {
 	&"relic_ash": [
 		"............", "............", ".....w......", "........w...", "...w........", ".....dd.....",
 		"....dddd....", "...ddwddd...", "..ddddddwd..", ".dddwdddddd.", "dddddddddddd", "............"],
+	# A bear's pelt, spread out.
+	&"relic_pelt": [
+		"............", ".ww......ww.", ".woo....ood.", "..woooooood.", "..woooooood.", "...oooooo...",
+		"...oooooo...", "..woooooood.", "..woooooood.", ".woo....ood.", ".dd......dd.", "............"],
+	# Half a mask: one side whole, one side gone.
+	&"relic_mask": [
+		"............", "...wwwww....", "..wooooow...", ".woooooow...", ".wo.dooow...", ".wo.dooow...",
+		".woooooow...", ".wooooood...", "..wo.dood...", "..wooood....", "...dddd.....", "............"],
+	# An anvil.
+	&"relic_anvil": [
+		"............", "............", "wwwwwwwwww..", ".ooooooooodd", "..ooooooodd.", "....oooo....",
+		"....oooo....", "....oooo....", "...oooooo...", "..wooooood..", "..dddddddd..", "............"],
+	# A quiver, three arrows in it.
+	&"relic_quiver": [
+		"..w..w..w...", "..w..w..w...", "..o..o..o...", ".wwwwwwwww..", ".woooooood..", ".woooooood..",
+		"..wooooood..", "..woooood...", "..woooood...", "...woood....", "...dddd.....", "............"],
 	# A horseshoe.
 	&"relic_horseshoe": [
 		"............", "...wwwwww...", "..woooooood.", ".woo....ood.", ".wo......od.", ".wo......od.",
