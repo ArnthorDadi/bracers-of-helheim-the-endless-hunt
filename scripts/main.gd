@@ -223,6 +223,7 @@ func _open_hoard(prizes: Array[Loot], tier: int, at: Vector2, golden := true, ti
 		return
 	get_tree().paused = true
 	hoard_view.inventory = player.inventory
+	hoard_view.player = player
 	hoard_view.plain = not golden
 	hoard_view.words = title
 	hoard_view.open(prizes, tier)
