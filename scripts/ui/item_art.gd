@@ -35,7 +35,7 @@ static func draw_artifact(canvas: CanvasItem, rect: Rect2, id: StringName) -> vo
 	var stone: PackedVector2Array = [middle + Vector2(0, -half), middle + Vector2(half, 0), middle + Vector2(0, half), middle + Vector2(-half, 0)]
 	canvas.draw_colored_polygon(stone, Artifacts.COLOR.darkened(0.78))
 	canvas.draw_polyline(stone + PackedVector2Array([stone[0]]), Artifacts.COLOR.darkened(0.35), maxf(1.0, rect.size.x * 0.04))
-	draw_picture(canvas, rect, RuneArt.picture(StringName("relic_%s" % id), Artifacts.COLOR), 0.72)
+	draw_picture(canvas, rect, RuneArt.picture(StringName("relic_%s" % id), Artifacts.tint(id)), 0.72)
 
 
 static func draw_orb(canvas: CanvasItem, rect: Rect2, orb: Orb) -> void:
