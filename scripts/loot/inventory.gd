@@ -324,7 +324,7 @@ func side_specs() -> Array[SkillSpec]:
 		var rune := Growth.side_rune(rise)
 		if rune == null or (worn != null and worn.id == rune.id):
 			continue
-		var spec := SkillSpec.build(rune, [] as Array[Rune], bracer.skill_mods())
+		var spec := SkillSpec.build(rune, [] as Array[Rune], bracer.skill_mods() + growth.evolved_mods(rise))
 		for element: StringName in spec.parts:
 			spec.parts[element] = float(spec.parts[element]) * (Growth.EVOLVED_POWER if growth.is_evolved(rise) else Growth.side_power(growth.held(rise)))
 		if growth.is_evolved(rise):

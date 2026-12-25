@@ -243,6 +243,7 @@ func _evolve() -> void:
 	player.inventory.changed.emit()
 	Sound.play(&"power_up")
 	hud.show_message("%s evolves: %s" % [Growth.side_rune(rise).title, growth.side_title(rise)], StationView.GOLD)
+	hud.show_message(Growth.evolved_words(rise), StationView.GOLD)
 	level.add_effect(Burst.create(player.ground, RISE_LIGHT, Growth.color(rise)))
 
 
