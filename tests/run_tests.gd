@@ -988,6 +988,22 @@ func _test_home() -> void:
 		[dead_seen.has(&"scale") or dead_seen.has(&"cinder"), dead_seen.size(), blast_seen.count(&"scale"), blast_seen.count(&"cinder"),
 			Artifacts.fits(&"scale", [&"surtr"] as Array[StringName]), Artifacts.fits(&"whetstone", [] as Array[StringName])],
 		[false, 120, 40, 40, true, true])
+	var thrower: Array[StringName] = [&"hrim"]
+	var smasher: Array[StringName] = [&"surtr"]
+	var bolter: Array[StringName] = [&"storm"]
+	var fit_of := func(carried: Array[StringName]) -> Array:
+		return Artifacts.ALL.filter(func(one: Array) -> bool: return not Artifacts.fits(one[0], carried)).map(func(one: Array) -> StringName: return one[0])
+	var smash_gifts := Blessings.new()
+	var smash_offered: Array[int] = []
+	for smash_try: int in 60:
+		var smash_dice := RandomNumberGenerator.new()
+		smash_dice.seed = smash_try
+		smash_offered.append_array(smash_gifts.offer(smash_dice, smasher))
+	_check("no pick holds what the shape of his skill cannot use: more thrown and passing through are for a throw, leaps for a throw or a bolt, a blast's for a blast; and the gifts follow",
+		[fit_of.call(thrower), fit_of.call(smasher), fit_of.call(bolter), fit_of.call([] as Array[StringName]),
+			smash_offered.has(13), smash_offered.has(9), Blessings.fits(13, thrower), Blessings.fits(13, [] as Array[StringName])],
+		[[&"scale", &"cinder"], [&"gungnir", &"gleipnir", &"feather", &"quiver"], [&"gungnir", &"feather", &"quiver", &"scale", &"cinder"], [],
+			false, true, true, true])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true

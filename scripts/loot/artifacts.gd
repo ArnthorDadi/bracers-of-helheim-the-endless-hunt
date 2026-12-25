@@ -45,8 +45,11 @@ const ALL: Array[Array] = [
 ## The three that add an element show it in their picture: the frame stays an artifact's own.
 const TINTS: Dictionary = {&"coal": Color("ff7a45"), &"tear": Color("9fd8ff"), &"spark": Color("ffe066")}
 
-## Those that change only a blast: nothing to one whose skill is none.
-const BLAST: Array[StringName] = [&"scale", &"cinder"]
+## The things that only some shapes of skill use, and the shapes that use each: more thrown and passing
+## through are a throw's, a leap is a throw's or a bolt's, a second strike and fire on the ground are a blast's.
+const SHAPED: Dictionary = {
+	&"projectiles": [Rune.Shape.PROJECTILE], &"pierces": [Rune.Shape.PROJECTILE], &"chains": [Rune.Shape.PROJECTILE, Rune.Shape.BOLT],
+	&"aftershock": [Rune.Shape.SLAM, Rune.Shape.NOVA], &"burning": [Rune.Shape.SLAM, Rune.Shape.NOVA]}
 
 ## The ids of those he holds, in the order he took them.
 var held: Array[StringName] = []
@@ -83,9 +86,24 @@ static func tint(id: StringName) -> Color:
 	return TINTS.get(id, COLOR)
 
 
-## False for one that touches only a kind of skill he does not carry, as with the gifts.
+## False for one whose boon does nothing for any skill he carries. True when he carries none: nothing is known then.
 static func fits(id: StringName, carried: Array[StringName]) -> bool:
-	return not BLAST.has(id) or Blessings.BLAST_RUNES.any(carried.has)
+	return stat_fits(row(id)[3], carried)
+
+
+## Whether a change to this stat does anything for a skill he carries. The gifts ask the same.
+static func stat_fits(stat: StringName, carried: Array[StringName]) -> bool:
+	if not SHAPED.has(stat):
+		return true
+	var skills := 0
+	for id: StringName in carried:
+		var rune := RuneLibrary.find(id)
+		if rune == null:
+			continue
+		skills += 1
+		if SHAPED[stat].has(rune.shape):
+			return true
+	return skills == 0
 
 
 ## Any one of them.

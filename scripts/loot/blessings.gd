@@ -210,7 +210,7 @@ static func fits(blessing: int, carried: Array[StringName]) -> bool:
 		return BLAST_RUNES.any(carried.has)
 	if CHAIN.has(blessing):
 		return CHAIN_RUNES.any(carried.has)
-	return true
+	return Artifacts.stat_fits(ALL[blessing][2], carried)
 
 
 ## Everything he holds, as one change a stat.
