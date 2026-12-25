@@ -641,28 +641,9 @@ func salvage(slot: int) -> bool:
 	return true
 
 
-## Slots with gear up to this rarity that is not locked.
-func scrap_slots(highest: Gear.Rarity) -> Array[int]:
-	var found: Array[int] = []
-	for i: int in SLOTS:
-		if slots[i] is Gear and (slots[i] as Gear).rarity <= highest and not (slots[i] as Gear).locked:
-			found.append(i)
-	return found
-
-
 ## Orbs of each kind that gear breaks into.
 static func scrap_value(scrap: Gear) -> Dictionary:
 	return {Orb.Kind.THREAD: [1, 0, 0, 1][scrap.rarity], Orb.Kind.EMBER: [0, 1, 1, 3][scrap.rarity]}
-
-
-## Breaks down all gear in the bag up to this rarity. Returns how many.
-func salvage_all(highest: Gear.Rarity) -> int:
-	var broken := 0
-	for slot: int in scrap_slots(highest):
-		broken += int(_break_down(slot))
-	if broken > 0:
-		changed.emit()
-	return broken
 
 
 ## Embers for one more socket on the worn bracer, or 0 when it has them all.
