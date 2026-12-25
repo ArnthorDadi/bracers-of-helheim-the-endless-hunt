@@ -796,6 +796,9 @@ func _test_home() -> void:
 	_check("a room of orbs gives four embers and an awl", prize_room.reward_loot(rng, [], 1).map(func(loot: Loot) -> Loot.Kind: return loot.kind), [Loot.Kind.EMBER, Loot.Kind.EMBER, Loot.Kind.EMBER, Loot.Kind.EMBER, Loot.Kind.AWL])
 	_check("the forge says what a socket still takes, or what it does", [ForgeView.socket_hint(4, 10), ForgeView.socket_hint(10, 10)],
 		["You hold 4 of the 10 embers it takes.", "The new socket is linked to the one above it."])
+	_check("an enemy drawn over the hunter hides him: just in front, not behind, beside or far in front",
+		[Draugr.covers(Vector2(10, 30), Vector2.ZERO), Draugr.covers(Vector2(10, -30), Vector2.ZERO), Draugr.covers(Vector2(80, 30), Vector2.ZERO), Draugr.covers(Vector2(0, 200), Vector2.ZERO)],
+		[true, false, false, false])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true

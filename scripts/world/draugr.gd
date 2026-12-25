@@ -21,6 +21,10 @@ const ELITES: Array[Array] = [
 ## A plain draugr's health on the first map: one blow of the first rune's hammer (22). At 26 it took two,
 ## and the second blow spent a fifth of itself.
 const FIRST_HEALTH := 22.0
+## How near in front of the hunter (lower on the screen) an enemy hides him, and how thin it goes then.
+const COVER_WIDE := 44.0
+const COVER_DEEP := 84.0
+const COVER_ALPHA := 0.4
 const WINDUP := 0.35
 ## A Volatile elite's blast: how far it reaches and how long after his death it comes.
 const VOLATILE_RADIUS := 125.0
@@ -450,6 +454,14 @@ func _leave_body(fling: Vector2) -> void:
 	level.add_effect(Corpse.create(level.map, ground, _body, fling, elite_color, body_middle, lies_at))
 
 
+var _cover := 0.0
+
+
+## Whether one standing `at` on the screen is drawn over a hunter standing at `hunter`.
+static func covers(at: Vector2, hunter: Vector2) -> bool:
+	return at.y > hunter.y and at.y - hunter.y < COVER_DEEP and absf(at.x - hunter.x) < COVER_WIDE
+
+
 func _animate() -> void:
 	_show_pose()
 	if _state == State.WINDUP:
@@ -468,6 +480,10 @@ func _animate() -> void:
 	var tint := Color(0.55, 0.85, 1.25) if ailments.is_chilled() else elite_color
 	tint = tint.lerp(tint * ANGER, maxf(0.0, -thrust))
 	_body.modulate = tint.lerp(Color(4, 4, 4), _flash)
+	# Standing in front of the hunter and over him, he goes thin as tracing paper: a man under a pile
+	# of draugr cannot be seen, and what cannot be seen cannot be played.
+	_cover = move_toward(_cover, 1.0 if not self is Boss and covers(position, level.player.position) else 0.0, 0.12)
+	_body.modulate.a = lerpf(1.0, COVER_ALPHA, _cover)
 
 
 ## Turns his back when the player is further up the screen, by the same rule as the hero.
