@@ -291,8 +291,8 @@ func _test_inventory() -> void:
 	bag.stow(Loot.of_rune(RuneLibrary.find(&"mjolnir")))
 	_check("repeat rune levels up", bag.bracer.sockets[0].level, 2)
 	_check("levels add damage", bag.bracer.resolve()[0].hit_damage(), 22.0 * 1.15)
-	_check("closed sockets take no runes", bag.socket_rune(0, 3), false)
-	_check("rune moves to a socket", bag.socket_rune(0, 1) and bag.bracer.sockets[1].id == &"splinter" and bag.slots[0] == null, true)
+	bag.bracer.sockets[1] = bag.slots[0]
+	bag.slots[0] = null
 
 	var small := Bracer.new()
 	small.socket_count = 1
@@ -300,16 +300,14 @@ func _test_inventory() -> void:
 	for i: int in Inventory.SLOTS - 1:
 		bag.stow(Loot.of_bracer(Bracer.new()))
 	_check("full bag refuses", bag.stow(Loot.of_bracer(Bracer.new())), "")
-	_check("no room for runes, no swap", bag.equip(0) or bag.bracer == small, false)
-	_check("no room to take a rune out", bag.unsocket_rune(0), false)
 	(bag.slots[5] as Bracer).rarity = Bracer.Rarity.MYTHIC
 	for slot: int in [5, 6, 7]:
 		bag.slots[slot] = null
 	bag.add_orbs(Orb.Kind.THREAD, 2)
 	bag.add_orbs(Orb.Kind.EMBER, 3)
-	_check("swapping bracers keeps every rune", bag.equip(0) and bag.bracer == small and bag.owned_runes().size() == 2, true)
-	_check("runes that fit stay in", small.sockets[0].id, &"mjolnir")
-	_check("old bracer is emptied", (bag.slots[0] as Bracer).sockets.count(null), Bracer.MAX_SOCKETS)
+	bag.slots[0] = null
+	_check("a smaller bracer from a chest keeps the skill he casts and destroys the rune that finds no socket", [bag.replace_with(Loot.of_bracer(small)) != "", bag.bracer == small, small.sockets[0].id, bag.owned_runes()],
+		[true, true, &"mjolnir", [&"mjolnir"] as Array[StringName]])
 
 	var target := BracerForge.roll(Bracer.Rarity.RARE, 5, bag.rng)
 	for i: int in 3:
@@ -422,7 +420,7 @@ func _test_fitting() -> void:
 	small.socket_count = 2
 	bag.slots.fill(Bracer.new())
 	bag.slots[0] = small
-	_check("a rune finds an empty socket", [bag.lost_runes(small), bag.preview(small).power() > 0.0, bag.equip(0)], [0, true, true])
+	_check("a rune finds an empty socket", [bag.lost_runes(small), bag.preview(small).power() > 0.0, bag.replace_with(Loot.of_bracer(small)) != ""], [0, true, true])
 	_check("in the right order", small.sockets.map(func(rune: Rune) -> StringName: return &"" if rune == null else rune.id), [&"mjolnir", &"haste", &"", &"", &""])
 	var links := _bracer(ALL.duplicate(), [])
 	bag.slots[1] = Orb.create(Orb.Kind.THREAD, 20)

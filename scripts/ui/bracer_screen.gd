@@ -217,11 +217,6 @@ func _click(tile: ItemTile, button: MouseButton, shift: bool) -> void:
 		_use_held(tile, shift)
 	elif tile.place == ItemTile.Place.SOCKET and tile.item != null:
 		_say(NO_BAG_RUNE, ItemTile.QUIET)
-	elif tile.place == ItemTile.Place.BAG and tile.item is Rune:
-		var free := player.inventory.bracer.first_empty()
-		_report(free >= 0 and player.inventory.socket_rune(tile.index, free), &"socket", "No empty socket. Drag it onto a rune to swap.")
-	elif tile.place == ItemTile.Place.BAG and tile.item is Bracer:
-		_wear(tile.index)
 	elif tile.item is Orb:
 		_say("Right click it, then left click what to use it on.", ItemTile.QUIET)
 
@@ -233,18 +228,8 @@ func _move(from: ItemTile, to: ItemTile) -> void:
 			inventory.swap_sockets(from.index, to.index)
 			Sound.play(&"socket")
 		[ItemTile.Place.SOCKET, ItemTile.Place.BAG]:
-			# A loose rune there takes the socket; nothing is taken out into a bag.
-			if to.item is Rune and inventory.socket_rune(to.index, from.index):
-				Sound.play(&"socket")
-			else:
-				_say(NO_BAG_RUNE, ItemTile.QUIET)
-		[ItemTile.Place.BAG, ItemTile.Place.SOCKET]:
-			inventory.socket_rune(from.index, to.index)
-			Sound.play(&"socket")
-		[ItemTile.Place.BAG, ItemTile.Place.WORN]:
-			_wear(from.index)
-		[ItemTile.Place.WORN, ItemTile.Place.BAG]:
-			_wear(to.index)
+			# Nothing is taken out into a bag.
+			_say(NO_BAG_RUNE, ItemTile.QUIET)
 		[ItemTile.Place.BAG, ItemTile.Place.BAG]:
 			inventory.swap_slots(from.index, to.index)
 			Sound.play(&"socket")
@@ -260,10 +245,6 @@ func _destroy(tile: ItemTile) -> void:
 		_effects.flash(tile.position + tile.size / 2.0, tile.size.x, rune.color)
 		Sound.play(&"salvage")
 		_say("%s is destroyed." % rune.title, ItemTile.WORSE)
-
-
-func _wear(slot: int) -> void:
-	_report(player.inventory.equip(slot), &"equip", "Runes that don't fit need more room in your bag.")
 
 
 func _hold(orb: Orb) -> void:
@@ -306,14 +287,6 @@ func _use_held(tile: ItemTile, shift: bool) -> void:
 		put_back()
 	else:
 		_held_by_shift = true
-
-
-## Plays the sound of something that worked, or says why it did not.
-func _report(worked: bool, sound: StringName, reason: String) -> void:
-	if worked:
-		Sound.play(sound)
-	else:
-		_say(reason, ItemTile.WORSE)
 
 
 ## A line beside the bag that fades.
@@ -512,10 +485,8 @@ func _update_card() -> void:
 		var text := ""
 		if _held != null:
 			text = BuildText.orb_use(_held, bracer)
-		elif bracer == inventory.bracer:
-			text = BuildText.worn_bracer(bracer)
 		else:
-			text = BuildText.bracer(inventory.preview(bracer), inventory.bracer, inventory.lost_runes(bracer), BuildText.wear_hint(bracer))
+			text = BuildText.worn_bracer(bracer)
 		_card.show_card(_clear_of(tile), bracer.title, bracer.color(), text, RuneArt.picture(&"cuff", bracer.color()))
 	elif _hovered is LinkView and _hovered.visible:
 		_card.show_card(_clear_of(_hovered), "Link", Color(0.75, 0.8, 0.88), BuildText.link((_hovered as LinkView).link, inventory.bracer))
