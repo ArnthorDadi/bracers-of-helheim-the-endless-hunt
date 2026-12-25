@@ -460,7 +460,17 @@ func _test_audio_files() -> void:
 		for take: int in range(2, Sound.VARIANTS[id] + 1):
 			if not Sound.EFFECTS.has(id) or not ResourceLoader.exists("res://assets/audio/sfx/%s_%d.ogg" % [id, take]):
 				missing.append(StringName("%s_%d" % [id, take]))
+	for id: StringName in Sound.LAYERS:
+		if not Sound.MUSIC.has(id) or not ResourceLoader.exists("res://assets/audio/music/%s.ogg" % Sound.LAYERS[id]):
+			missing.append(Sound.LAYERS[id])
 	_check("every sound has a file", missing.size(), 0)
+	Sound.fight_on = false
+	Sound.set_fight(true)
+	var fight_heard := Sound.fight_on
+	Sound.set_fight(false)
+	_check("the dungeon's music has a fight layer that comes in faster than it leaves, and a boss's fall a victory call",
+		[Sound.LAYERS.get(&"dungeon"), fight_heard, Sound.fight_on, Sound.FIGHT_IN < Sound.FIGHT_OUT, Sound.EFFECTS.has(&"victory"), Sound.bus_of(&"victory")],
+		[&"dungeon_fight", true, false, true, true, &"Priority"])
 	Sound.apply_settings()
 	var music_bus := AudioServer.get_bus_index(&"Music")
 	var ducks: Array[StringName] = []
