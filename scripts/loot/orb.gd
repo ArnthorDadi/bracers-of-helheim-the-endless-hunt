@@ -13,7 +13,7 @@ const SHORTS: Array[String] = ["More links", "New bonuses", "More sockets"]
 const PLURALS: Array[String] = ["threads", "embers", "awls"]
 const TEXTS: Array[String] = [
 	"Links more sockets of a bracer: at least one more, counted from the first.",
-	"Rerolls the bonuses of a magic or rare bracer.",
+	"Gives your bracer three new bonuses, rolled within its grade. Its name and grade stay.",
 	"Gives a bracer more sockets, linked to the rest: at least one more, up to five in all."]
 const COLORS: Array[Color] = [Color(0.75, 0.6, 1.0), Color(1.0, 0.6, 0.25), Color(0.55, 0.85, 1.0)]
 ## Pictures in RuneArt.
