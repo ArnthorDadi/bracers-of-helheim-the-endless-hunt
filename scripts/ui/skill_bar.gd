@@ -56,4 +56,3 @@ func draw(canvas: CanvasItem, size: Vector2, skills: Array[SkillSpec], cooldowns
 		if flash > 0.0:
 			canvas.draw_rect(rect, Color(1, 1, 1, 0.45 * flash))
 			canvas.draw_rect(place.grow(3.0 + 14.0 * (1.0 - flash)), Color(skills[i].rune.color, flash), false, 3.0)
-		TitleCard.draw_text(canvas, Keys.name_of(Player.SKILL_ACTIONS[i], true) if i < Player.SKILL_ACTIONS.size() else "", place.position + Vector2(0, ICON + 20), 15, Color.WHITE, 5)

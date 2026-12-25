@@ -481,7 +481,7 @@ func _draw() -> void:
 		var title_size := roundi(44 * pop)
 		var width := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x
 		draw_string(font, Vector2((size.x - width) / 2.0, size.y * 0.13 + title_size * 0.35), words, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, TITLE_COLORS[tier])
-		var line := "Take one. Gear you take replaces what you wear."
+		var line := "Take one."
 		var leave := leave_rect()
 		var on_leave := _cursor == _prizes.size()
 		Paper.sheet(self, leave)
