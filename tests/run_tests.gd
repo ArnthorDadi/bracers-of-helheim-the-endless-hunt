@@ -1045,6 +1045,9 @@ func _test_home() -> void:
 		[warned_before, horn_bag.stat(&"warn", 0.0) > 0.0, RuneArt.PICTURES.has(&"relic_horn"), Artifacts.fits(&"horn", [&"storm"] as Array[StringName]),
 			Artifacts.ALL.filter(func(one: Array) -> bool: return one[3] == &"warn").size()],
 		[0.0, true, true, true, 1])
+	_check("a gift's card says how many of how many he carries, and when this pick is the last of them",
+		[BlessingView.carry_words(0, 5, 1), BlessingView.carry_words(1, 5, 1), BlessingView.carry_words(4, 5, 1), BlessingView.carry_words(2, 5, 2), BlessingView.carry_words(3, 5, 2)],
+		["New to this hunt.", "You carry 1 of 5. This adds another.", "You carry 4 of 5. This adds the last.", "You carry 2 of 5. This adds two more.", "You carry 3 of 5. This adds the last two."])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true
