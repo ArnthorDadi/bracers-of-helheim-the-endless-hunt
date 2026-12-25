@@ -958,6 +958,14 @@ func _test_home() -> void:
 	_check("the Stats page counts the artifact names that end on the page, and the last place says how many more there are",
 		[StatsView.on_page(page_places, 40.0), StatsView.on_page(page_places, 39.0), StatsView.on_page(page_places, 10.0), StatsView.rest_words(7)],
 		[4, 2, 0, "+7 more"])
+	var stride_bag := Inventory.new()
+	var stride_dodge := stride_bag.stat(&"dodge_length", 100.0)
+	var stride_reach := stride_bag.stat(&"pickup", 100.0)
+	stride_bag.blessings.taken.assign([47, 48])
+	_check("two joined gifts for the quiet ones: a far longer dodge from Hermod's Leap and Loki's Step, a far longer reach from Hlidskjalf's View and Gná's Reach, each with a picture",
+		[is_equal_approx(stride_bag.stat(&"dodge_length", 100.0), stride_dodge * 1.4), is_equal_approx(stride_bag.stat(&"pickup", 100.0), stride_reach * 1.6),
+			Blessings.parents(47), Blessings.parents(48), [47, 48].map(BlessingView.picture_of).has(&"")],
+		[true, true, [45, 5] as Array[int], [44, 38] as Array[int], false])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true
@@ -1340,8 +1348,8 @@ func _test_stash() -> void:
 	_check("a rise is small, it is in his stats, and a new hunt has none", [is_equal_approx(grown_damage, 104.0), is_equal_approx(grown_bag.stat(&"damage", 100.0), 100.0), grown_bag.growth.level(),
 		Growth.need(1), Growth.need(2)], [true, true, 1, Growth.FIRST, Growth.FIRST + Growth.STEP])
 	_check("a joined gift is found once, on the first hunt that holds it, and a new hunt keeps the tally",
-		[finds, finder.found, Blessings.found_words(15, 1), Blessings.found_words(19, 8)],
-		[[15, 14] as Array[int], [15, 14] as Array[int], "Never held before: Fimbulwinter. 1 of 8 joined gifts found.", "Never held before: Einherjar's Feast. Every joined gift found."])
+		[finds, finder.found, Blessings.found_words(15, 1), Blessings.found_words(19, Blessings.JOINED.size())],
+		[[15, 14] as Array[int], [15, 14] as Array[int], "Never held before: Fimbulwinter. 1 of 10 joined gifts found.", "Never held before: Einherjar's Feast. Every joined gift found."])
 	var finder_gifts := Blessings.new()
 	_check("its card says so until then",
 		[BlessingView.describe(finder_gifts, 15, false, false, true).contains("Never held before."), BlessingView.describe(finder_gifts, 15).contains("Never held before.")], [true, false])
@@ -1742,7 +1750,7 @@ func _test_stash() -> void:
 			named_twice.append(name_read)
 		named[name_read] = true
 	_check("no gift, rune, mythic bracer, boon, rise or best armor shares its name with another", [named_twice, named.size() > 80], [[] as Array[String], true])
-	_check("every joined gift is born of two plain ones, and every gift is plain, joined or for a rune", [joined_ok, Blessings.JOINED.size(), Blessings.RUNED.size(), Blessings.ALL.size()], [true, 8, 12, 47])
+	_check("every joined gift is born of two plain ones, and every gift is plain, joined or for a rune", [joined_ok, Blessings.JOINED.size(), Blessings.RUNED.size(), Blessings.ALL.size()], [true, 10, 12, 49])
 	var hoard_dice := RandomNumberGenerator.new()
 	hoard_dice.seed = 9
 	var hoard_tiers := [0, 0, 0]

@@ -65,9 +65,12 @@ const ALL: Array[Array] = [
 	["Hlidskjalf's View", "The map shows 25% further", &"sight", StatMod.Kind.INCREASED, 0.25, 2, Color("a0c0f0")],
 	["Hermod's Leap", "Dodges carry 15% further", &"dodge_length", StatMod.Kind.INCREASED, 0.15, 3, Color("f090c0")],
 	["Saehrimnir's Share", "+2 health for each kill", &"life_on_kill", StatMod.Kind.FLAT, 2.0, 3, Color("e0a080")],
+	# Joined gifts for the quiet ones (see JOINED): a far longer dodge, a far longer reach.
+	["Bifröst's Stride", "Dodges carry 40% further", &"dodge_length", StatMod.Kind.INCREASED, 0.4, 1, Color("ffd76a")],
+	["All-Father's Gaze", "Gathers what lies 60% further off", &"pickup", StatMod.Kind.INCREASED, 0.6, 1, Color("ffd76a")],
 ]
 ## Gifts two gods give together: offered only to one who holds a gift of each, and held once. They are what a hunt is steered towards.
-const JOINED := {14: [0, 8], 15: [6, 9], 16: [7, 0], 17: [1, 10], 18: [13, 5], 19: [2, 12], 26: [24, 3], 27: [25, 11]}
+const JOINED := {14: [0, 8], 15: [6, 9], 16: [7, 0], 17: [1, 10], 18: [13, 5], 19: [2, 12], 26: [24, 3], 27: [25, 11], 47: [45, 5], 48: [44, 38]}
 ## Gifts for one skill rune, two for each: offered only while that rune sits on his bracer, and held once.
 const RUNED := {20: &"mjolnir", 21: &"jotunn", 22: &"nifl", 23: &"storm", 28: &"mjolnir", 29: &"jotunn", 30: &"nifl", 31: &"storm",
 	36: &"surtr", 37: &"surtr", 42: &"hrim", 43: &"hrim"}
