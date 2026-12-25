@@ -70,8 +70,14 @@ const EFFECTS := {
 	&"anvil": [-7.0, 0.03, 0.3],
 	&"shrine": [-8.0, 0.0, 0.5],
 	&"cairn": [-8.0, 0.0, 0.5],
+	&"victory": [-5.0, 0.0, 1.0],
 }
 const MUSIC: Array[StringName] = [&"title", &"dungeon", &"boss"]
+## A track's fight layer: as long as the track and in its key, started with it and silent until a fight is on.
+const LAYERS: Dictionary[StringName, StringName] = {&"dungeon": &"dungeon_fight"}
+## Seconds for the fight layer to come in, and to leave once the last draugr is down.
+const FIGHT_IN := 0.8
+const FIGHT_OUT := 3.0
 ## Sounds heard many times a second have more than one take: other takes of the same sound, not the same take at another pitch.
 ## Take 1 is the sound's own file, then name_2.ogg and so on (tools/make_audio.py makes them). Never a boss's tell nor his own hurt:
 ## those must be known at once.
@@ -79,7 +85,7 @@ const VARIANTS: Dictionary[StringName, int] = {
 	&"throw": 3, &"slam": 3, &"hit": 3, &"draugr_die": 3, &"swipe": 3, &"bow_shoot": 3, &"arrow_hit": 3}
 ## The sounds he must not miss: his own hurt and death, and a boss's roar, slam and fall. They play on a bus of their own,
 ## and the music steps back under them for a moment.
-const PRIORITY: Array[StringName] = [&"hurt", &"death", &"last_stand", &"boss_roar", &"boss_slam", &"boss_fall"]
+const PRIORITY: Array[StringName] = [&"hurt", &"death", &"last_stand", &"boss_roar", &"boss_slam", &"boss_fall", &"victory"]
 ## How the music steps back: above DUCK_FROM decibels of such a sound, every DUCK_RATIO decibels more let one through.
 ## A hurt at full strength takes the music down by about 5 decibels (measured on a steady tone), and it is back within DUCK_BACK milliseconds.
 const DUCK_FROM := -24.0
@@ -91,6 +97,8 @@ const FEW_VOICES: Dictionary[StringName, int] = {&"pickup": 2, &"step": 2, &"ui_
 
 ## Which track is on, and how often each effect has played.
 static var music_playing := &""
+## Whether draugr are awake and after him: the fight layer is heard.
+static var fight_on := false
 static var play_counts := {}
 
 static var _node: Sound
@@ -106,6 +114,8 @@ var _players: Array[AudioStreamPlayer] = []
 var _next := 0
 var _clock := 0.0
 var _music: AudioStreamPlayer
+var _layer: AudioStreamPlayer
+var _layer_fade: Tween
 ## Its own dice, so sound never changes how a fight or a scripted test plays out.
 var _rng := RandomNumberGenerator.new()
 
@@ -125,7 +135,18 @@ static func play_at(id: StringName, at: Vector2, listener: Vector2) -> void:
 static func play_music(id: StringName) -> void:
 	if id != music_playing:
 		music_playing = id
+		if not LAYERS.has(id):
+			# No level tells the title of a fight that ended with it.
+			fight_on = false
 		_instance()._start_music(id)
+
+
+## Called every frame by the level: are draugr awake? The fight layer comes in fast and leaves slowly.
+static func set_fight(on: bool) -> void:
+	if on != fight_on:
+		fight_on = on
+		if _node != null:
+			_node._fade_layer()
 
 
 static func apply_settings() -> void:
@@ -263,3 +284,33 @@ func _start_music(id: StringName) -> void:
 		var tween := create_tween().set_ignore_time_scale()
 		tween.tween_property(old, "volume_db", SILENT, CROSSFADE).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 		tween.tween_callback(old.queue_free)
+	if _layer != null:
+		# The old track's layer leaves with it.
+		if _layer_fade != null:
+			_layer_fade.kill()
+		var leaving := _layer
+		_layer = null
+		var tween := create_tween().set_ignore_time_scale()
+		tween.tween_property(leaving, "volume_db", SILENT, CROSSFADE)
+		tween.tween_callback(leaving.queue_free)
+	if LAYERS.has(id):
+		var layer: AudioStreamOggVorbis = load("res://assets/audio/music/%s.ogg" % LAYERS[id])
+		layer.loop = true
+		_layer = AudioStreamPlayer.new()
+		_layer.stream = layer
+		_layer.bus = &"Music"
+		_layer.volume_db = SILENT
+		add_child(_layer)
+		# In the same frame as its track, so beat lies on beat.
+		_layer.play()
+		_fade_layer()
+
+
+func _fade_layer() -> void:
+	if _layer == null:
+		return
+	if _layer_fade != null:
+		_layer_fade.kill()
+	_layer_fade = create_tween().set_ignore_time_scale()
+	_layer_fade.tween_property(_layer, "volume_db", 0.0 if fight_on else SILENT, FIGHT_IN if fight_on else FIGHT_OUT) \
+		.set_trans(Tween.TRANS_EXPO if fight_on else Tween.TRANS_SINE).set_ease(Tween.EASE_OUT if fight_on else Tween.EASE_IN)

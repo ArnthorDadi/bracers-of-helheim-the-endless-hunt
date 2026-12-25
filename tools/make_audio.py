@@ -220,6 +220,26 @@ def dungeon():
     return song.finish(5.0, 2800)
 
 
+def dungeon_fight():
+    """The dungeon's fight layer: as long as dungeon() and in its key, only war drums and a low bowed pulse. It plays over dungeon()."""
+    song = Track(64, 60, 22)
+    rng = song.rng
+    roots = [0, 0, 0, 0, 3, 3, 0, 0, 0, 0, -5, -5, 3, 3, 0, 0]
+    big, small, pulse = [], [], []
+    for bar, root in enumerate(roots):
+        for at, gain in ((0, 1.0), (1.5, 0.7), (2, 0.9), (3.25, 0.6), (3.5, 0.75)):
+            big.append((bar * 4 + at, drum(rng, 50, 0.9, 0.3), gain))
+        for step in range(16):
+            if step % 4 != 0 and (bar % 4 == 3 or step % 2 == 0):
+                small.append((bar * 4 + step / 4, drum(rng, 118, 0.3, 0.7), rng.uniform(0.3, 0.6), rng.uniform(-0.6, 0.6)))
+        for step, n in enumerate((0, 0, 12, 0, 3, 0, 7, 0)):
+            pulse.append((bar * 4 + step / 2, bowed(rng, note(root + n - 24), 0.2, 0.02), 1.0 if step % 4 == 0 else 0.7))
+    song.stem(big, -20, wet=0.3)
+    song.stem(small, -26, wet=0.3)
+    song.stem(pulse, -23, wet=0.2)
+    return song.finish(3.0, 2800)
+
+
 def boss():
     """Fast war drums and a grinding low riff that leans on the flat second."""
     song = Track(96, 138, 3)
@@ -323,6 +343,9 @@ EFFECTS = {
     # The rare drop's two strikes an octave deeper, a third above them, a heavier thud under it, and it rings longer.
     "drop_mythic": lambda r: mixed((0, ring([587, 1174, 1760, 2637, 3520], 2.6, 1.8), 0.5), (0.09, ring([784, 1568, 2349, 3136], 2.5, 2.0), 0.5),
                                    (0.24, ring([2349, 3520, 4698], 2.2, 2.3), 0.35), (0, drum(r, 42, 0.9, 0.3), 0.9)),
+    # A boss is down: a horn's rising call over a held chord, a moment after his fall has rung.
+    "victory": lambda r: mixed((0.35, horn(r, note(-12), 0.45), 0.8), (0.8, horn(r, note(-5), 0.45), 0.9), (1.25, horn(r, note(0), 1.8), 1.0),
+                               *[(1.25, choir(r, note(n), 2.2, 0.08, 1.2), 0.35) for n in (-12, -5, 0, 4)]),
     "pickup": lambda r: arpeggio((24, 31), 0.05, 0.35),
     "pickup_rare": lambda r: arpeggio((12, 19, 24, 27, 31), 0.075, 1.6, 2.2),
     "heal": lambda r: mixed((0, sweep(300, 620, 0.35, 9) * np.sin(np.pi * seconds(0.35) / 0.35), 0.6), (0.05, ring([880, 1318], 0.5, 8), 0.3)),
@@ -373,7 +396,7 @@ EFFECTS = {
                                for at, low, gain in ((0, 150, 0.7), (0.13, 120, 0.8), (0.3, 95, 0.9))],
                              (0.5, arpeggio((0, 7, 12, 16), 0.09, 1.3, 1.2), 0.55), (0.5, ring([392, 587, 784], 1.4, 3.0), 0.22)),
 }
-MUSIC = {"title": (title, -19), "dungeon": (dungeon, -23), "boss": (boss, -17)}
+MUSIC = {"title": (title, -19), "dungeon": (dungeon, -23), "dungeon_fight": (dungeon_fight, -21), "boss": (boss, -17)}
 
 
 def loudness(path):

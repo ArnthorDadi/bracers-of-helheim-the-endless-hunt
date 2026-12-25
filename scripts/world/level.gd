@@ -170,6 +170,8 @@ var _kills_this_frame := 0
 func _process(delta: float) -> void:
 	if map == null:
 		return
+	# Draugr awake: the music's fight layer is heard.
+	Sound.set_fight(not awake.is_empty())
 	var cell := DungeonMap.to_cell(player.ground)
 	if cell != _player_cell:
 		_player_cell = cell
@@ -557,6 +559,7 @@ func on_enemy_died(enemy: Draugr) -> void:
 		portal = Portal.create(self, map.constrain(enemy.ground, Portal.REACH))
 		add_effect(portal)
 		Sound.play(&"portal")
+		Sound.play(&"victory")
 		Sound.play_music(&"dungeon")
 		message.emit("The way home is open", Color(0.5, 0.9, 1.0))
 		cleared.emit()
