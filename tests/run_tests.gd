@@ -1519,6 +1519,31 @@ func _test_home() -> void:
 	_check("omens stand on the hunt's map as the other rooms without a fight do, never in the place of one nor where someone waits, only in a row where a fight still waits behind another door, and every other room stays what it was: %d on 200 maps" % omens,
 		[omens > 100, omens_wrong, omen_rest_same, omen_seen.title(), omen_seen.color() == MapOffer.OMEN_COLOR, MapTableView._describe(omen_seen, true).contains("each choice a trade")],
 		[true, 0, true, "Omen", true, true])
+	var elites := 0
+	var elites_wrong := 0
+	var elite_rest_same := true
+	var elite_seen: MapOffer = null
+	for map_seed: int in 200:
+		var laid := HuntMap.build(map_seed)
+		var no_elites := HuntMap.build(map_seed, MapOffer.SMITH_ODDS, MapOffer.SHRINE_ODDS, MapOffer.CAIRN_ODDS, MapOffer.SITE_ODDS, MapOffer.TROVE_ODDS, MapOffer.SHOP_ODDS, MapOffer.OMEN_ODDS, 0.0)
+		for row: int in laid.rows.size():
+			var here := 0
+			for column: int in laid.rows[row].size():
+				var door: MapOffer = laid.rows[row][column]
+				var plain: MapOffer = no_elites.rows[row][column]
+				elite_rest_same = elite_rest_same and not plain.elite and door.site == plain.site and door.reward == plain.reward and door.dangers == plain.dangers and door.smith == plain.smith
+				if door.elite:
+					elites += 1
+					here += 1
+					elite_seen = door
+					if row + 1 < MapOffer.SITE_FIRST or row + 1 > MapOffer.SITE_LAST or door.smith or door.shrine or door.cairn or door.site or MapTableView.meetings(door) != ([3] as Array[int]):
+						elites_wrong += 1
+			elites_wrong += int(here > 1)
+	var plain_room := MapOffer.new()
+	var count_dice := RandomNumberGenerator.new()
+	_check("elite hunts stand on the hunt's map on doors with a fight and no one waiting, one a row at most, never on the first two stages nor the last two, and change no other room; their boss's three are all artifacts: %d on 200 maps" % elites,
+		[elites > 100, elites_wrong, elite_rest_same, elite_seen.promised_artifacts(count_dice, 3).size(), plain_room.promised_artifacts(count_dice, 3).size(), MapTableView.MEETINGS[3][2]],
+		[true, 0, true, MapOffer.ELITE_ARTIFACTS, 0, "Elite hunt"])
 	var chooser := Inventory.new()
 	var before_known := RuneLibrary.known
 	var before_main := RuneLibrary.main
@@ -1623,8 +1648,8 @@ func _test_home() -> void:
 	_check("the sheet is taller than its window, and the window opens on the row he stands before, whichever it is",
 		[MapTableView.SHEET_HEIGHT > MapTableView.CHART.size.y * 1.5, range(1, Run.LENGTH + 1).all(in_window), MapTableView.scroll_for(1), MapTableView.scroll_for(Run.LENGTH)],
 		[true, true, MapTableView.SHEET_HEIGHT - MapTableView.CHART.size.y, 0.0])
-	var met_all := HuntMap.build(77, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0)
-	var met_none := HuntMap.build(77, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+	var met_all := HuntMap.build(77, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+	var met_none := HuntMap.build(77, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 	var met_rows_right := true
 	var met_stages_same := true
 	for row: int in met_all.rows.size():

@@ -400,7 +400,7 @@ static func peek_words(stage: int, now: int) -> String:
 
 
 ## Who stands on the map's stages, by MapOffer's flags: the picture, its colour and the name the legend gives it.
-const MEETINGS: Array[Array] = [[&"awl", MapOffer.SMITH_COLOR, "Brokk the smith"], [&"soul", MapOffer.SHRINE_COLOR, "Hel's shrine"], [&"renown", MapOffer.CAIRN_COLOR, "A cairn"]]
+const MEETINGS: Array[Array] = [[&"awl", MapOffer.SMITH_COLOR, "Brokk the smith"], [&"soul", MapOffer.SHRINE_COLOR, "Hel's shrine"], [&"renown", MapOffer.CAIRN_COLOR, "A cairn"], [&"relic_mask", MapOffer.ELITE_COLOR, "Elite hunt"]]
 
 
 ## Which of them stand on a door: indices into MEETINGS.
@@ -412,6 +412,8 @@ static func meetings(offer: MapOffer) -> Array[int]:
 		met.append(1)
 	if offer.cairn:
 		met.append(2)
+	if offer.elite:
+		met.append(3)
 	return met
 
 
@@ -571,6 +573,18 @@ func _add_card(offer: MapOffer, at: Vector2, on_the_way := false, waits := "") -
 		shrine.position = picture.position + Vector2(6, 30)
 		Flourish.glint(shrine, MapOffer.SHRINE_COLOR.lightened(0.5))
 		card.add_child(shrine)
+	if offer.elite:
+		# Never where someone waits, so the same row is free.
+		var elite := _tag(" Elite hunt: %d named dead a pack " % MapOffer.ELITE_EACH, MapOffer.ELITE_COLOR)
+		elite.name = "EliteTag"
+		elite.position = picture.position + Vector2(6, 30)
+		Flourish.glint(elite, MapOffer.ELITE_COLOR.lightened(0.5))
+		card.add_child(elite)
+		# What it pays, on the row under it: the card's own words have no line to spare.
+		var pays := _tag(" The boss's three are all artifacts ", MapOffer.ELITE_COLOR)
+		pays.name = "ElitePrizeTag"
+		pays.position = picture.position + Vector2(6, 51)
+		card.add_child(pays)
 	if inventory.deeds.wants(offer) and not offer.site:
 		# On the picture, where no card's words can reach it.
 		var tag := _tag(" Counts for a deed ", GOLD)
