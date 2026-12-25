@@ -16,7 +16,7 @@ signal leveled
 ## Whether kills count towards levels. Off where a check needs his stats to stay what they are.
 var levels := true
 ## Whoever hears it answers with take_prize for the one prize he takes.
-## `title` names whose it is when it is not a chest's: "Hrodvar's hoard".
+## `title` names whose it is when it is not a chest's: "Hrodvar's spoils".
 signal hoard_opened(prizes: Array[Loot], tier: int, at: Vector2, golden: bool, title: String)
 ## Big words across the screen, about something at `at` on the screen plane.
 ## A few words about a kind of enemy the player meets for the first time.
@@ -506,7 +506,7 @@ func _boss_loot(fallen: Draugr) -> void:
 	_scatter(spilled, at, LastLight.GATHER, rng)
 	_boss_pick_in = BOSS_PICK_WAIT
 	_boss_pick_at = at
-	_boss_pick_title = "%s's hoard" % (fallen as Boss).short_name if fallen is Boss else "A hoard"
+	_boss_pick_title = "%s's spoils" % (fallen as Boss).short_name if fallen is Boss else "Spoils"
 
 
 func boss_prizes(at: Vector2) -> Array[Loot]:

@@ -1165,6 +1165,8 @@ func _check_hoard() -> void:
 		hoard_frames += 1
 	var hoard_view := _main.hoard_view
 	_expect("touched, it rattles, then the fight stands still and its ceremony opens: after %d frames" % hoard_frames, hoard_view.visible and paused and hoard_frames > 20)
+	_expect("a chest's pick keeps the chest and shows his bracer and his numbers too", not hoard_view.is_boss() and hoard_view.player == _main.player
+		and not HoardView.bracer_lines(hoard_view.inventory.bracer).is_empty() and HoardView.stat_lines(hoard_view.player).size() == 7)
 	# Its gold spills at once, beside the choice. These are the prizes.
 	var hoard_drops := func() -> Array: return _main.level.actors.get_children().filter(func(node: Node) -> bool: return node is Drop and (node as Drop).loot.kind != Loot.Kind.GOLD)
 	_expect("a king's hoard offers three prizes, all artifacts, and gives nothing but its gold yet: %d prizes" % hoard_view._prizes.size(),
@@ -5604,9 +5606,16 @@ func _check_boss_pick() -> void:
 	while not view.visible and frames < 900:
 		await process_frame
 		frames += 1
-	_expect("then his hoard opens under his name, with three to take one of: %s after %d frames" % [view.words, frames],
-		view.visible and paused and view.words == "%s's hoard" % fallen and view._prizes.size() == 3 and gear_drops.call() == 0)
+	_expect("then his spoils open under his name, with three to take one of: %s after %d frames" % [view.words, frames],
+		view.visible and paused and view.words == "%s's spoils" % fallen and view._prizes.size() == 3 and gear_drops.call() == 0)
 	_expect("one of the three is an artifact, and none is a bracer", view._prizes.any(func(prize: Loot) -> bool: return prize.kind == Loot.Kind.ARTIFACT) and not view._prizes.any(func(prize: Loot) -> bool: return prize.kind == Loot.Kind.BRACER))
+	var his_bracer := HoardView.bracer_lines(view.inventory.bracer)
+	var his_stats := HoardView.stat_lines(view.player)
+	_expect("a boss's prize has its own look, with no chest, and beside the three stand his bracer, main rune first, and his numbers: %s; %s" % [his_bracer.map(func(line: Array) -> String: return line[1]), his_stats.map(func(line: Array) -> String: return "%s %s" % line)],
+		view.is_boss() and view.player == _main.player and his_bracer.size() == view.inventory.bracer.socket_count and his_bracer[0][0] == view.inventory.bracer.main_rune()
+		and String(his_bracer[0][1]).begins_with("Main rune") and his_bracer.any(func(line: Array) -> bool: return line[0] == null and line[1] == "Empty socket")
+		and his_stats.size() == 7 and his_stats[0] == ["Health", "%d / %d" % [ceili(_main.player.health), roundi(_main.player.max_health())]]
+		and his_stats[1] == ["Attack power", "%d" % roundi(view.inventory.bracer.power())])
 	view._age = view.shown_after()
 	view.leave()
 	await process_frame

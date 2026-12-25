@@ -41,7 +41,17 @@ const BLOCK := 7.0
 const WOOD := Chest.HOARD_WOOD
 const METAL := Chest.HOARD_METAL
 
+## A fallen boss's prize has a look of its own: no chest and no coins, his crown in a red light.
+const BOSS_COLOR := Color(1.0, 0.45, 0.4)
+const BOSS_TITLE := Color(1.0, 0.8, 0.72)
+## Left of the cards in both menus: the bracer he wears and what he is worth, so the choice is an informed one.
+const HIS_AT := Vector2(18.0, 176.0)
+const HIS_WIDE := 196.0
+const HIS_STEP := 24.0
+
 var tier := 0
+## Whose numbers stand beside the prizes. Without one only the bracer is shown.
+var player: Player
 ## Whose gear the prizes are compared with.
 var inventory: Inventory
 ## A common chest, not the map's hoard.
@@ -91,6 +101,86 @@ func _init() -> void:
 	_compare.add_theme_font_size_override(&"normal_font_size", 15)
 	add_child(_compare)
 	hide()
+
+
+## A fallen boss's prize, not a chest's.
+func is_boss() -> bool:
+	return words != ""
+
+
+## What he wears in his bracer, top to bottom: [rune or null for an empty socket, what it is]. The main rune first.
+static func bracer_lines(bracer: Bracer) -> Array[Array]:
+	var lines: Array[Array] = []
+	var main := bracer.main_rune()
+	if main != null:
+		lines.append([main, "Main rune, level %d" % main.level])
+	for socket: int in bracer.socket_count:
+		var rune := bracer.sockets[socket]
+		if rune == null:
+			lines.append([null, "Empty socket"])
+		elif rune != main:
+			lines.append([rune, "Support, level %d" % rune.level if not rune.is_skill() else "Skill, level %d" % rune.level])
+	return lines
+
+
+## What he is worth right now, as [name, number]: the few numbers a prize is weighed against.
+static func stat_lines(p_player: Player) -> Array[Array]:
+	var bag := p_player.inventory
+	return [
+		["Health", "%d / %d" % [ceili(p_player.health), roundi(p_player.max_health())]],
+		["Attack power", "%d" % roundi(bag.bracer.power())],
+		["Critical hits", "%d%%" % roundi(p_player.crit_chance() * 100.0)],
+		["Run speed", "%d" % roundi(p_player.run_speed())],
+		["Dodges", "%d" % p_player.max_dodges()],
+		["Level", "%d" % bag.growth.level()],
+		["Artifacts", "%d" % bag.artifacts.held.size()],
+	]
+
+
+## His bracer and his numbers, left of the cards.
+func _draw_his(font: Font) -> void:
+	if inventory == null:
+		return
+	var at := HIS_AT
+	var panel := Rect2(at - Vector2(8, 26), Vector2(HIS_WIDE + 10.0, 0.0))
+	var lines := bracer_lines(inventory.bracer)
+	var stats: Array[Array] = stat_lines(player) if player != null else ([] as Array[Array])
+	panel.size.y = 30.0 + lines.size() * 40.0 + (34.0 + stats.size() * HIS_STEP if not stats.is_empty() else 0.0) + 8.0
+	draw_rect(panel, Color(PANEL, 0.82))
+	draw_rect(panel, Color(QUIET, 0.35), false, 2.0)
+	draw_string(font, at, "Your bracer", HORIZONTAL_ALIGNMENT_LEFT, HIS_WIDE, 16, GOLD)
+	at.y += 12.0
+	for line: Array in lines:
+		var rune: Rune = line[0]
+		var tile := Rect2(at, Vector2(30, 30))
+		draw_rect(tile, Color(0, 0, 0, 0.45))
+		draw_rect(tile, Color(rune.color if rune != null else QUIET, 0.7), false, 2.0)
+		if rune != null:
+			draw_texture_rect(RuneArt.texture(rune), tile.grow(-3.0), false)
+			draw_string(font, at + Vector2(38, 13), rune.title, HORIZONTAL_ALIGNMENT_LEFT, HIS_WIDE - 40.0, 14, rune.color)
+		draw_string(font, at + Vector2(38, 13 if rune == null else 28), line[1], HORIZONTAL_ALIGNMENT_LEFT, HIS_WIDE - 40.0, 12, QUIET)
+		at.y += 40.0
+	if stats.is_empty():
+		return
+	at.y += 22.0
+	draw_string(font, at, "You", HORIZONTAL_ALIGNMENT_LEFT, HIS_WIDE, 16, GOLD)
+	for stat: Array in stats:
+		at.y += HIS_STEP
+		draw_string(font, at, stat[0], HORIZONTAL_ALIGNMENT_LEFT, HIS_WIDE, 14, QUIET)
+		draw_string(font, at, stat[1], HORIZONTAL_ALIGNMENT_RIGHT, HIS_WIDE - 6.0, 14, Color.WHITE)
+
+
+## Where the chest stood, a fallen boss leaves his crown in a red light.
+func _draw_crown(at: Vector2, since: float) -> void:
+	var risen := clampf(since / 0.4, 0.0, 1.0) if _opened else 0.0
+	var side := 132.0
+	var bob := sin(_age * 2.2) * 4.0 * risen
+	var place := Rect2(at + Vector2(-side / 2.0, -side - 10.0 - 26.0 * risen + bob), Vector2(side, side))
+	draw_set_transform(at, 0.0, Vector2(1.0, 0.4))
+	draw_circle(Vector2.ZERO, 92.0, Color(0, 0, 0, 0.5))
+	draw_arc(Vector2.ZERO, 98.0, 0.0, TAU, 48, Color(BOSS_COLOR, 0.35 + 0.35 * risen), 4.0)
+	draw_set_transform(Vector2.ZERO)
+	draw_texture_rect(RuneArt.picture(&"crown", BOSS_COLOR.lerp(GOLD, 0.5 * risen)), place, false, Color(1, 1, 1, 0.55 + 0.45 * risen))
 
 
 ## Where a prize's card stands: one under the other.
@@ -456,19 +546,23 @@ func _place(reel: int) -> float:
 
 func _draw() -> void:
 	var fade := minf(1.0, _age / 0.2)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.01, 0.03, 0.8 * fade))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.0, 0.02, 0.84 * fade) if is_boss() else Color(0.01, 0.01, 0.03, 0.8 * fade))
 	var chest_at := Vector2(size.x / 2.0 - CARD_SHIFT, size.y * 0.88)
 	var since := _age - SHAKE
 	if _opened:
 		_draw_rays(chest_at - Vector2(0, 40), since)
-	_draw_chest(chest_at, since)
-	for coin: Array in _coins:
+	if is_boss():
+		_draw_crown(chest_at, since)
+	else:
+		_draw_chest(chest_at, since)
+	for coin: Array in ([] as Array[Array]) if is_boss() else _coins:
 		var at: Vector2 = chest_at - Vector2(0, 60) + coin[0]
 		if at.y < size.y:
 			draw_circle(at + Vector2(0, 2), coin[2], GOLD.darkened(0.5))
 			draw_circle(at, coin[2], GOLD)
 			draw_circle(at - Vector2(1.5, 1.5), float(coin[2]) * 0.4, GOLD.lightened(0.6))
 	var font := get_theme_default_font()
+	_draw_his(font)
 	if _swap != null:
 		_draw_swap(font)
 		return
@@ -481,7 +575,7 @@ func _draw() -> void:
 		var words := self.words if self.words != "" else "A chest" if plain else TITLES[tier]
 		var title_size := roundi(44 * pop)
 		var width := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x
-		draw_string(font, Vector2((size.x - width) / 2.0, size.y * 0.13 + title_size * 0.35), words, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, TITLE_COLORS[tier])
+		draw_string(font, Vector2((size.x - width) / 2.0, size.y * 0.13 + title_size * 0.35), words, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, BOSS_TITLE if is_boss() else TITLE_COLORS[tier])
 		var line := "Take one."
 		var leave := leave_rect()
 		var on_leave := _cursor == _prizes.size()
@@ -502,10 +596,10 @@ func _draw_rays(at: Vector2, since: float) -> void:
 		var angle := i * TAU / count + since * 0.35
 		var half := TAU / count * 0.22
 		var reach := (620.0 + 80.0 * sin(since * 2.0 + i)) * grown
-		var bright := Color(TITLE_COLORS[shown], 0.14 + 0.05 * shown)
+		var bright := Color(BOSS_COLOR if is_boss() else TITLE_COLORS[shown], 0.14 + 0.05 * shown)
 		draw_polygon([at, at + Vector2.from_angle(angle - half) * reach, at + Vector2.from_angle(angle + half) * reach], [bright, Color(bright, 0.0), Color(bright, 0.0)])
-	draw_circle(at, 90.0 * grown, Color(GOLD, 0.16))
-	draw_circle(at, 55.0 * grown, Color(GOLD, 0.2))
+	draw_circle(at, 90.0 * grown, Color(BOSS_COLOR if is_boss() else GOLD, 0.16))
+	draw_circle(at, 55.0 * grown, Color(BOSS_COLOR if is_boss() else GOLD, 0.2))
 
 
 ## Seen from the front, in blocks, like everything else here.
