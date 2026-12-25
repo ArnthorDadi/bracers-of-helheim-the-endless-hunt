@@ -569,8 +569,10 @@ func _draw_reels(font: Font) -> void:
 			# Everything he needs to choose stands on the card: its name, what kind of thing it is, what it does.
 			var left := window.end.x + 20.0
 			var wide := card.end.x - left - 16.0
-			draw_string(font, Vector2(left, card.position.y + 31.0), prize.title(), HORIZONTAL_ALIGNMENT_LEFT, wide - 130.0, 21, color)
-			draw_string(font, Vector2(card.end.x - 146.0, card.position.y + 28.0), tag(prize), HORIZONTAL_ALIGNMENT_RIGHT, 130.0, 14, QUIET)
+			# A support that would not feed his skill says so on the card itself, in the Gear screen's own words and colour.
+			var unfit := prize.kind == Loot.Kind.RUNE and inventory != null and inventory.misfit(prize.rune)
+			draw_string(font, Vector2(left, card.position.y + 31.0), prize.title(), HORIZONTAL_ALIGNMENT_LEFT, wide - TAG_ROOM, 21, color)
+			draw_string(font, Vector2(card.end.x - 16.0 - TAG_ROOM, card.position.y + 28.0), card_tag(prize, unfit), HORIZONTAL_ALIGNMENT_RIGHT, TAG_ROOM, 14, ItemTile.WORSE if unfit else QUIET)
 			draw_multiline_string(font, Vector2(left, card.position.y + 56.0), card_words(prize), HORIZONTAL_ALIGNMENT_LEFT, wide, 15, 2, Color(0.92, 0.94, 0.98))
 		elif reel == 2 and not _lit:
 			# Dark, and shut. While the others spin it flickers: it may yet light.
@@ -589,6 +591,16 @@ func _draw_reels(font: Font) -> void:
 				draw_rect(card.grow(6.0 + 3.0 * beat), Color(1, 1, 1, 0.85), false, 3.0)
 			else:
 				draw_rect(card, Color(0.0, 0.0, 0.0, 0.28))
+
+
+## Room in a card's corner for its tag: the longest is the one below.
+const TAG_ROOM := 170.0
+const MISFIT := "Doesn't fit your skill"
+
+
+## The corner of a card: what kind of thing it is, or that it would do nothing for the skill he casts.
+static func card_tag(prize: Loot, unfit: bool) -> String:
+	return MISFIT if unfit else tag(prize)
 
 
 ## What kind of thing a prize is, in a word or two, for the corner of its card.
