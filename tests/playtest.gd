@@ -4603,6 +4603,24 @@ func _check_auto_fire() -> void:
 	for frame: int in 60:
 		await process_frame
 	Settings.auto_fire = false
+	# The map's own boss went with the rest above: one stands in for him.
+	var lord := level.spawn(Level.BOSSES[0], player.ground + Vector2(0, 150)) as Boss
+	lord._speed = 0.0
+	level.boss = lord
+	level.awake.append(lord)
+	player._auto_casts = 0
+	var first_mark := player.auto_mark(mark, 2000.0)
+	player._auto_casts = 1
+	var second_mark := player.auto_mark(mark, 2000.0)
+	var out_of_reach := player.auto_mark(mark, 60.0)
+	level.awake.erase(lord)
+	var asleep_mark := player.auto_mark(mark, 2000.0)
+	level.boss = null
+	level.enemies.erase(lord)
+	lord.queue_free()
+	player._auto_casts = 0
+	_expect("with the boss in the fight, in reach and in sight, every second blow of his own hand is at the boss; asleep or out of reach, none is",
+		[first_mark, second_mark, out_of_reach, asleep_mark] == [mark, lord, null, mark])
 	var slam := SkillSpec.new()
 	slam.rune = RuneLibrary.find(&"jotunn")
 	slam.radius = 100.0
@@ -5074,6 +5092,14 @@ func _check_swarm_stage() -> void:
 	level.swarm.groups = Swarm.ELITE_EACH * Swarm.WARLOCK_EACH - 1
 	var special := level.swarm.send()
 	_expect("now and then an elite leads them and a warlock comes along", special[0].elite_name != "" and special.any(func(enemy: Draugr) -> bool: return enemy is Warlock))
+	level.swarm.groups = 0
+	level.awake.append(level.boss)
+	var fight_size := level.swarm.size()
+	var fight := level.swarm.send()
+	level.awake.erase(level.boss)
+	_expect("with the boss in the fight a group is two that come to blows and half of the rest, who stand back with bow or spell: %d where %d would come" % [fight.size(), fight_size],
+		level.swarm.groups == 1 and fight.size() == Swarm.BOSS_MELEE + ceili((fight_size - Swarm.BOSS_MELEE) / 2.0) and fight.size() < fight_size
+		and fight.slice(Swarm.BOSS_MELEE).all(func(enemy: Draugr) -> bool: return enemy is Archer or enemy is Warlock or enemy is Chanter or enemy is Hexer))
 	level.boss.ground = level.map.boss_at() + Vector2(150, 60)
 	var fell_at := level.boss.ground
 	level.boss.take_hit({&"physical": 1e9}, Vector2.ZERO, Vector2.RIGHT)

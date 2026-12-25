@@ -22,6 +22,9 @@ const TRIES := 14
 ## Every so many groups one of them is an elite, and a warlock comes with it.
 const ELITE_EACH := 4
 const WARLOCK_EACH := 3
+## Once the boss is in the fight the groups stand back: this many come to blows, and of the rest only
+## every second one comes at all, with a bow or a spell. He is not to be hidden behind a wall of claws.
+const BOSS_MELEE := 2
 
 var time := 0.0
 var groups := 0
@@ -47,6 +50,15 @@ func size() -> int:
 	return SIZE + int(time / GROWS) + _level.depth / 3
 
 
+func is_boss_fight() -> bool:
+	return _level.boss != null and _level.awake.has(_level.boss)
+
+
+## How many of a boss fight's group stand back with a bow or a spell.
+func standing_back() -> int:
+	return ceili(maxi(0, size() - BOSS_MELEE) / 2.0)
+
+
 func tick(delta: float) -> void:
 	if not is_coming():
 		return
@@ -66,8 +78,14 @@ func send() -> Array[Draugr]:
 	if groups == 0:
 		_level.message.emit("The dead keep coming. Find %s." % _level.boss.short_name, Color(1.0, 0.6, 0.45))
 	groups += 1
-	for i: int in size():
-		group.append(_level.spawn(_level.swarm_kind(_dice.randf()), at + Vector2.from_angle(_dice.randf() * TAU) * _dice.randf_range(0.0, SPREAD)))
+	var fight := is_boss_fight()
+	for i: int in (BOSS_MELEE + standing_back() if fight else size()):
+		var roll := _dice.randf()
+		var kind: PackedScene = Level.boss_fight_kind(_level.depth, roll) if fight and i >= BOSS_MELEE else _level.swarm_kind(roll)
+		var place := at + Vector2.from_angle(_dice.randf() * TAU) * _dice.randf_range(0.0, SPREAD)
+		# Before the maps of bows and spells nobody stands back: the group is only smaller.
+		if kind != null:
+			group.append(_level.spawn(kind, place))
 	if groups % ELITE_EACH == 0:
 		group[0].make_elite(_dice.randi() % Draugr.ELITES.size())
 	if groups % WARLOCK_EACH == 0 and _level.swarm_kind(-1.0) != null:
