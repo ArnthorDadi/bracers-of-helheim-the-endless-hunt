@@ -867,6 +867,8 @@ func _test_home() -> void:
 		[second_lift > 0.0, absf(54.0 - second_lift - 50.0) >= Draugr.NAME_STEP, third_lift > second_lift, Draugr.name_lift(Vector2(400.0, 50.0), names_taken),
 			Draugr.name_lift(Vector2(100.0, 50.0), [Vector2(100.0, 50.0), Vector2(100.0, 35.0), Vector2(100.0, 20.0), Vector2(100.0, 5.0), Vector2(100.0, -10.0)] as Array[Vector2]) <= Draugr.NAME_STEP * Draugr.NAME_STEPS],
 		[true, true, true, 0.0, true])
+	_check("the hunter's mark above the pack shows only when several stand over him",
+		[Player.beacon_shows(0), Player.beacon_shows(Player.BEACON_FROM - 1), Player.beacon_shows(Player.BEACON_FROM), Player.beacon_shows(20)], [false, false, true, true])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true

@@ -43,6 +43,10 @@ const HARDEST_BLOW := 0.5
 const HIT_GRACE := 0.4
 ## Over the horns.
 const BAR_HEIGHT := 108.0
+## With this many draugr standing over him a mark is drawn above them all, at his feet and over his head:
+## thin bodies still add up, and a hunter who cannot be found cannot be played.
+const BEACON_FROM := 4
+const BEACON_COLOR := Color(0.75, 0.95, 1.0)
 ## Once on each map a blow that would kill him does not. For a moment nothing can hurt him, and
 ## he gets this share of his health back.
 const STAND_TIME := 2.0
@@ -116,6 +120,7 @@ var _hurt_tint: Tween
 var _taken := false
 var _arrive_left := 0.0
 var _bar := HealthBar.new()
+var _beacon := Node2D.new()
 
 @onready var _body: VikingBody = $Body
 @onready var camera: ShakeCamera = $Camera
@@ -131,6 +136,10 @@ func _ready() -> void:
 	# Over the bars of the enemies around him.
 	_bar.z_index += 1
 	add_child(_bar)
+	_beacon.z_index = 8
+	_beacon.modulate.a = 0.0
+	_beacon.draw.connect(_draw_beacon)
+	add_child(_beacon)
 	inventory.changed.connect(_refresh)
 	_refresh()
 
@@ -145,6 +154,8 @@ func _process(delta: float) -> void:
 		return
 	_grace_left -= delta
 	_face_aim_left -= delta
+	_beacon.modulate.a = move_toward(_beacon.modulate.a, 1.0 if beacon_shows(Draugr.covering()) else 0.0, delta * 5.0)
+	_beacon.visible = _beacon.modulate.a > 0.0
 	if use_mouse:
 		aim = Iso.to_ground(level.get_local_mouse_position())
 	var move := Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
@@ -194,6 +205,21 @@ func _process(delta: float) -> void:
 	queue_redraw()
 	if _arrive_left > 0.0:
 		_fall_in(delta)
+
+
+static func beacon_shows(covering: int) -> bool:
+	return covering >= BEACON_FROM
+
+
+func _draw_beacon() -> void:
+	_beacon.draw_set_transform(Vector2.ZERO, 0.0, Iso.SQUASH)
+	_beacon.draw_arc(Vector2.ZERO, 27.0, 0.0, TAU, 32, Color(0, 0, 0, 0.6), 5.0)
+	_beacon.draw_arc(Vector2.ZERO, 27.0, 0.0, TAU, 32, BEACON_COLOR, 2.5)
+	_beacon.draw_set_transform(Vector2.ZERO)
+	var tip := Vector2(0.0, -BAR_HEIGHT - 8.0)
+	var arrow := PackedVector2Array([tip, tip + Vector2(-9.0, -13.0), tip + Vector2(9.0, -13.0)])
+	_beacon.draw_colored_polygon(arrow, BEACON_COLOR)
+	_beacon.draw_polyline(PackedVector2Array([arrow[0], arrow[1], arrow[2], arrow[0]]), Color(0, 0, 0, 0.7), 2.0)
 
 
 func _draw() -> void:
