@@ -353,12 +353,13 @@ func leave() -> void:
 	chosen.emit(null)
 
 
-## What stands beside the reels for a prize: nothing for an orb or a rune, which replace nothing.
+## What stands beside the reels for a prize: nothing for an orb. A rune says all it does there, its cost too:
+## its card has room for a word or two only.
 func compare_words(prize: Loot) -> String:
 	if inventory == null or prize == null:
 		return ""
 	if prize.kind == Loot.Kind.RUNE:
-		return "%s\n%s\n%s\n\n%s" % [BuildText.colored(prize.rune.title, prize.color().to_html(false)), BuildText.quiet("Skill rune" if prize.rune.is_skill() else "Support rune"), prize.rune.short, BuildText.quiet(inventory.rune_fate(prize.rune))]
+		return "%s\n%s\n%s\n\n%s" % [BuildText.colored(prize.rune.title, prize.color().to_html(false)), BuildText.quiet("Skill rune" if prize.rune.is_skill() else "Support rune"), prize.rune.description, BuildText.quiet(inventory.rune_fate(prize.rune))]
 	if prize.kind == Loot.Kind.ARTIFACT:
 		return "%s\n%s\n%s\n\n%s" % [BuildText.colored(prize.title(), prize.color().to_html(false)), BuildText.quiet("Artifact"), Artifacts.says(prize.artifact),
 			BuildText.quiet("Yours for the whole hunt. It replaces nothing.")]

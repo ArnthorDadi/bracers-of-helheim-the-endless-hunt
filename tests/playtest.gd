@@ -5489,7 +5489,7 @@ func _check_rune_pick() -> void:
 	var support_words := view.compare_words(view._prizes[view._prizes.find(three[2])])
 	var skill_words := view.compare_words(view._prizes[view._prizes.find(three[1])])
 	_expect("the pick says what each rune would do: %s / %s" % [bag.rune_fate(support), bag.rune_fate(skill)],
-		support_words.contains("Support rune") and support_words.contains("Goes into an empty socket and feeds %s" % bag.bracer.main_rune().title)
+		support_words.contains("Support rune") and support_words.contains(three[2].rune.description) and support_words.contains("Goes into an empty socket and feeds %s" % bag.bracer.main_rune().title)
 		and skill_words.contains("Skill rune") and skill_words.contains("Taking it destroys"))
 	view.take(view._prizes.find(three[2]))
 	await process_frame
