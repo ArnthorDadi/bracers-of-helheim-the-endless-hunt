@@ -859,6 +859,14 @@ func _test_home() -> void:
 	_check("damage numbers of one blast into a pack step up clear of each other, one alone stays where it is, and none climbs without end",
 		[pile_clear, DamageNumber.spread(Vector2(300.0, 50.0), pile), deep.back().y >= 50.0 - DamageNumber.CROWD_STEP * DamageNumber.CROWD_STEPS],
 		[true, Vector2(300.0, 50.0), true])
+	var names_taken: Array[Vector2] = [Vector2(100.0, 50.0)]
+	var second_lift := Draugr.name_lift(Vector2(140.0, 54.0), names_taken)
+	names_taken.append(Vector2(140.0, 54.0 - second_lift))
+	var third_lift := Draugr.name_lift(Vector2(120.0, 52.0), names_taken)
+	_check("the names of elites standing together step up clear of each other, and one standing apart keeps its place",
+		[second_lift > 0.0, absf(54.0 - second_lift - 50.0) >= Draugr.NAME_STEP, third_lift > second_lift, Draugr.name_lift(Vector2(400.0, 50.0), names_taken),
+			Draugr.name_lift(Vector2(100.0, 50.0), [Vector2(100.0, 50.0), Vector2(100.0, 35.0), Vector2(100.0, 20.0), Vector2(100.0, 5.0), Vector2(100.0, -10.0)] as Array[Vector2]) <= Draugr.NAME_STEP * Draugr.NAME_STEPS],
+		[true, true, true, 0.0, true])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true
