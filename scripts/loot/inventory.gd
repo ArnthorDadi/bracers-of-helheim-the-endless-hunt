@@ -477,6 +477,12 @@ func take_rune(loot: Loot, replaced: Rune = null) -> String:
 	return "New rune, socketed: %s!" % loot.rune.title
 
 
+## A support that would not feed the skill he casts. Never a skill rune, and never when he casts nothing.
+func misfit(rune: Rune) -> bool:
+	var cast := bracer.main_rune()
+	return not rune.is_skill() and cast != null and not rune.supports(cast)
+
+
 ## What taking this rune would do, in a line, for one who must choose.
 func rune_fate(rune: Rune) -> String:
 	var owned := find_rune(rune.id)

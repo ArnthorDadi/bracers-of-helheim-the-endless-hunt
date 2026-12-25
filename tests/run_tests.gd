@@ -1004,6 +1004,16 @@ func _test_home() -> void:
 			smash_offered.has(13), smash_offered.has(9), Blessings.fits(13, thrower), Blessings.fits(13, [] as Array[StringName])],
 		[[&"scale", &"cinder"], [&"gungnir", &"gleipnir", &"feather", &"quiver"], [&"gungnir", &"feather", &"quiver", &"scale", &"cinder"], [],
 			false, true, true, true])
+	var misfit_bag := Inventory.new()
+	misfit_bag.bracer = _bracer(ALL, [&"mjolnir"])
+	var bare_bag := Inventory.new()
+	bare_bag.bracer = _bracer(ALL, [])
+	var tide_prize := Loot.of_rune(RuneLibrary.find(&"tide"))
+	var fork_prize := Loot.of_rune(RuneLibrary.find(&"fork"))
+	_check("a pick's card says when a support would not feed the skill he casts, in the Gear screen's words; a fitting one, a skill rune and an empty hand say what kind of thing it is",
+		[misfit_bag.misfit(tide_prize.rune), misfit_bag.misfit(fork_prize.rune), misfit_bag.misfit(RuneLibrary.find(&"jotunn")), bare_bag.misfit(tide_prize.rune),
+			HoardView.card_tag(tide_prize, true), HoardView.card_tag(fork_prize, false), TitleCard.width_of(HoardView.MISFIT, 14) <= HoardView.TAG_ROOM],
+		[true, false, false, false, "Doesn't fit your skill", "Support rune", true])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true
