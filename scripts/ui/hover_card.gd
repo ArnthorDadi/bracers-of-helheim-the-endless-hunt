@@ -10,6 +10,7 @@ var _title := Label.new()
 var _text := RichTextLabel.new()
 var _style := StyleBoxFlat.new()
 var _beside := Rect2()
+var _hung := false
 
 
 func _init() -> void:
@@ -47,8 +48,10 @@ func _init() -> void:
 
 
 ## The card goes beside this place, which is in the same space as the card.
-func show_card(beside: Rect2, title: String, color: Color, text: String, picture: Texture2D = null) -> void:
+## `hung` hangs it from the top of that place instead of centering it there.
+func show_card(beside: Rect2, title: String, color: Color, text: String, picture: Texture2D = null, hung := false) -> void:
 	_beside = beside
+	_hung = hung
 	_picture.texture = picture
 	_picture.visible = picture != null
 	_title.text = title
@@ -61,12 +64,13 @@ func show_card(beside: Rect2, title: String, color: Color, text: String, picture
 
 
 func _place() -> void:
-	position = place_beside(_beside, size, get_parent_area_size())
+	position = place_beside(_beside, size, get_parent_area_size(), _hung)
 
 
 ## Where a card of `card` size goes: right of what it tells of, or left when the right has no room.
-static func place_beside(beside: Rect2, card: Vector2, room: Vector2) -> Vector2:
-	var at := Vector2(beside.end.x + GAP, beside.get_center().y - card.y / 2.0)
+## Centered on it, or with `hung` level with its top, so nothing above it is covered.
+static func place_beside(beside: Rect2, card: Vector2, room: Vector2, hung := false) -> Vector2:
+	var at := Vector2(beside.end.x + GAP, beside.position.y if hung else beside.get_center().y - card.y / 2.0)
 	if at.x + card.x > room.x - GAP:
 		at.x = beside.position.x - GAP - card.x
 	return Vector2(at.x, clampf(at.y, GAP, maxf(GAP, room.y - card.y - GAP)))
