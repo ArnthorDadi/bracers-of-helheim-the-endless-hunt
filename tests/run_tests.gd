@@ -591,6 +591,14 @@ func _test_reading() -> void:
 		one_held.held = [new_one[0]]
 		grown.append(roundi(StatMod.total(100.0, new_one[1], one_held.mods(), [])))
 	_check("the ring widens his reach for pickups, the eye his sight on the map, the cloak his dodge, and the tail brings dodges back sooner", grown, [160, 150, 130, 130])
+	var plain_growth := Growth.new()
+	var mead_growth := Growth.new()
+	var plain_paid := 0
+	var mead_paid := 0
+	for shard: int in 40:
+		plain_paid += plain_growth.scaled(Growth.KILL, 1.0)
+		mead_paid += mead_growth.scaled(Growth.KILL, 1.25)
+	_check("shards pay whole points: forty of them pay forty, fifty with the mead, and a boss's ten pay twelve and keep the half", [plain_paid, mead_paid, Growth.new().scaled(Growth.BOSS, 1.25)], [40, 50, 12])
 	var tinted: Array = Artifacts.ALL.filter(func(one: Array) -> bool: return Artifacts.tint(one[0]) != Artifacts.COLOR).map(func(one: Array) -> StringName: return one[3])
 	_check("the artifacts that add an element are painted in a color of their own, each a different one, and no other is", [tinted, Artifacts.TINTS.values().filter(func(color: Color) -> bool: return Artifacts.TINTS.values().count(color) == 1).size()], [[&"added_fire", &"added_ice", &"added_lightning"], 3])
 	_check("every rune has a picture and a tag", RuneLibrary.all().all(func(rune: Rune) -> bool: return RuneArt.PICTURES.has(rune.id) and rune.short != ""), true)

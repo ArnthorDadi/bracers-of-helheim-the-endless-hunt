@@ -26,6 +26,7 @@ const ALL: Array[Array] = [
 	[&"cloak", "Freyja's Cloak", "Dodges carry 30% further", &"dodge_length", StatMod.Kind.INCREASED, 0.3],
 	[&"tail", "Ratatoskr's Tail", "Dodges come back 30% faster", &"dodge_recharge", StatMod.Kind.INCREASED, 0.3],
 	[&"hourglass", "Skuld's Hourglass", "Each stage's clock runs 45 seconds longer", &"stage_time", StatMod.Kind.FLAT, 45.0],
+	[&"mead", "Kvasir's Mead", "Experience shards are worth 25% more", &"shard_worth", StatMod.Kind.INCREASED, 0.25],
 ]
 
 ## The three that add an element show it in their picture: the frame stays an artifact's own.
