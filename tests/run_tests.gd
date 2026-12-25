@@ -971,7 +971,7 @@ func _test_home() -> void:
 	_check("two artifacts give what only a gift gave: a blast strikes again and leaves fire, and those gifts now show the artifacts' pictures",
 		[is_equal_approx(blast_bag.stat(&"aftershock", 0.0), 0.2), is_equal_approx(blast_bag.stat(&"burning", 0.0), 0.25), Artifacts.ALL.size(),
 			BracerScreen.artifact_rows(Artifacts.ALL.size()) * 3 >= BracerScreen.artifacts_shown(Artifacts.ALL.size()), BlessingView.picture_of(32), BlessingView.picture_of(33)],
-		[true, true, 32, true, &"relic_scale", &"relic_cinder"])
+		[true, true, 33, true, &"relic_scale", &"relic_cinder"])
 	var dead_seen: Array[StringName] = []
 	var blast_seen: Array[StringName] = []
 	for dead_try: int in 40:
@@ -1038,6 +1038,13 @@ func _test_home() -> void:
 			RuneArt.PICTURES.has(&"relic_tooth"), RuneArt.PICTURES.has(&"relic_ring"),
 			[&"mjolnir", &"jotunn", &"nifl", &"storm", &"surtr", &"hrim"].all(func(skill: StringName) -> bool: return Artifacts.fits(&"tooth", [skill] as Array[StringName]) and Artifacts.fits(&"ring", [skill] as Array[StringName]))],
 		[1.0, true, true, true, true])
+	var horn_bag := Inventory.new()
+	var warned_before := horn_bag.stat(&"warn", 0.0)
+	horn_bag.take_artifact(&"horn")
+	_check("something gives sight of ambushes, so the Stats page's line on them can change: Gjallarhorn, with its picture, for every skill",
+		[warned_before, horn_bag.stat(&"warn", 0.0) > 0.0, RuneArt.PICTURES.has(&"relic_horn"), Artifacts.fits(&"horn", [&"storm"] as Array[StringName]),
+			Artifacts.ALL.filter(func(one: Array) -> bool: return one[3] == &"warn").size()],
+		[0.0, true, true, true, 1])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true

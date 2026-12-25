@@ -43,6 +43,8 @@ const ALL: Array[Array] = [
 	# Two that no gift and no other artifact stands in for: health from every hit, and better finds.
 	[&"tooth", "Sköll's Tooth", "+1 health for each enemy a skill hits", &"life_on_hit", StatMod.Kind.FLAT, 1.0],
 	[&"ring", "Andvaranaut", "Rarer loot turns up 30% more often", &"find", StatMod.Kind.INCREASED, 0.3],
+	# The only thing that gives it: without one the Stats page's line on ambushes could never change.
+	[&"horn", "Gjallarhorn", "The map shows where ambushes wait", &"warn", StatMod.Kind.FLAT, 1.0],
 ]
 
 ## The three that add an element show it in their picture: the frame stays an artifact's own.
