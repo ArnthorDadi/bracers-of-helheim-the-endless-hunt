@@ -5253,8 +5253,19 @@ func _check_boss_pick() -> void:
 		and BracerScreen.artifact_at(1).y > BracerScreen.artifact_at(0).y and BracerScreen.artifact_at(7).x > BracerScreen.artifact_at(0).x and BracerScreen.artifact_at(7).y == BracerScreen.artifact_at(0).y
 		and BracerScreen.artifact_at(13).y < 680.0)
 	var every := Artifacts.ALL.size()
-	_expect("and with every one of them held the list still ends above the screen's last line, in two columns", BracerScreen.artifact_rows(every) * 2 >= every
-		and range(every).all(func(i: int) -> bool: return BracerScreen.artifact_at(i, every).y + 28.0 <= 684.0 and BracerScreen.artifact_at(i, every).x < 1000.0))
+	var widest := 0.0
+	for named: Array in Artifacts.ALL:
+		widest = maxf(widest, TitleCard.width_of(named[1], 14))
+	var spots: Array = range(every).map(func(i: int) -> Vector2: return BracerScreen.artifact_at(i, every))
+	_expect("and with every one of them held the list still ends above the screen's last line, no two stand in one place, and the widest name ends on the screen", BracerScreen.artifact_rows(every) * 3 >= every
+		and spots.all(func(at: Vector2) -> bool: return at.y + 28.0 <= 684.0 and at.x + 34.0 + widest <= 1272.0 and spots.count(at) == 1)
+		and widest + 34.0 <= 208.0
+		and BracerScreen.artifact_at(17, 18).x < 1000.0)
+	var before_glass := level.stage_time()
+	bag.artifacts.held.append(&"hourglass")
+	var with_glass := level.stage_time()
+	bag.artifacts.held.erase(&"hourglass")
+	_expect("Skuld's Hourglass makes a stage's clock run 45 seconds longer", [before_glass, with_glass] == [Level.STAGE_TIME, Level.STAGE_TIME + 45.0])
 	_expect("what he holds is listed in the Stats screen with what it does, and named on the fall screen", in_stats
 		and FallView.artifacts_text("Artifacts lost", bag.artifacts.held) == "Artifacts lost: %s" % promised[0].title() and FallView.artifacts_text("Artifacts lost", []) == "")
 	_expect("on the game screen the picture under the pointer is found, and says its name and what it gives; beside the pictures nothing is said",

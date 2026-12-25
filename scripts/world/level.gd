@@ -199,6 +199,11 @@ func is_timed() -> bool:
 	return timed and not is_home and boss != null and not player.is_dead()
 
 
+## How long a stage's clock runs: longer with what he holds for it.
+func stage_time() -> float:
+	return STAGE_TIME + (player.inventory.stat(&"stage_time", 0.0) if player != null else 0.0)
+
+
 func _run_clock(delta: float) -> void:
 	var before := time_left
 	time_left = maxf(0.0, time_left - delta)
@@ -285,7 +290,7 @@ func _clear(p_depth: int, map_seed: int) -> void:
 	rng.seed = map_seed
 	map_seed_used = map_seed
 	swarm = Swarm.new(self, map_seed)
-	time_left = STAGE_TIME
+	time_left = stage_time()
 	map = DungeonMap.new(map_seed)
 	for child: Node in actors.get_children():
 		if child != player:
