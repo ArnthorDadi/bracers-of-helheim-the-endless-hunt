@@ -144,6 +144,7 @@ func burn() -> void:
 	add_child(_halo)
 	if get_parent() != null:
 		get_parent().add_child(Ash.create(position + Vector2(0, -_rest_height), _width * 1.3, 7))
+		get_parent().add_child(Scorch.create(position, _width))
 	set_process(true)
 
 

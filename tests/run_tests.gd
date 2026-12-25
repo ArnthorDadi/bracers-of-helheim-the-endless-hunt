@@ -1072,6 +1072,11 @@ func _test_home() -> void:
 			Artifacts.fits(&"net", [&"jotunn"] as Array[StringName]), Artifacts.fits(&"net", [&"mjolnir"] as Array[StringName]),
 			RuneArt.PICTURES.has(&"relic_grip"), RuneArt.PICTURES.has(&"relic_net"), RuneArt.PICTURES[&"relic_grip"] != RuneArt.PICTURES[&"relic_tyr_hand"]],
 		[true, true, true, false, true, false, true, true, true])
+	var scorch := Scorch.create(Vector2(10, 20), 12.0)
+	_check("a burnt body's mark lies on the floor under what stands there, dark at first and gone when its time is up",
+		[scorch.position, scorch.z_index < 0, Scorch.strength(0.0), Scorch.strength(Scorch.LIFE - Scorch.FADE / 2.0), Scorch.strength(Scorch.LIFE)],
+		[Vector2(10, 20), true, 1.0, 0.5, 0.0])
+	scorch.free()
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true
