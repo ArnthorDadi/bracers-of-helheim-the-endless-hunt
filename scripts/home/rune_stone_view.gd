@@ -145,14 +145,53 @@ func _link_done(done: Button) -> void:
 	if not is_instance_valid(done) or not is_instance_valid(_menu):
 		return
 	var open := _menu.stops()
-	if _menu2 != null:
-		open.append_array(_menu2.stops())
-	if open.is_empty():
+	if _menu2 == null:
+		if open.is_empty():
+			return
+		done.focus_neighbor_top = done.get_path_to(open[-1])
+		open[-1].focus_neighbor_bottom = open[-1].get_path_to(done)
+		done.focus_neighbor_bottom = done.get_path_to(open[0])
+		open[0].focus_neighbor_top = open[0].get_path_to(done)
 		return
-	done.focus_neighbor_top = done.get_path_to(open[-1])
-	open[-1].focus_neighbor_bottom = open[-1].get_path_to(done)
-	done.focus_neighbor_bottom = done.get_path_to(open[0])
-	open[0].focus_neighbor_top = open[0].get_path_to(done)
+	# Two columns: every step is named, as the engine's own search for the nearest row crosses columns.
+	var columns: Array = [open, _menu2.stops()]
+	for column: Array in columns:
+		for at: int in column.size():
+			var row: Control = column[at]
+			var above: Control = done if at == 0 else column[at - 1]
+			var below: Control = done if at == column.size() - 1 else column[at + 1]
+			row.focus_neighbor_top = row.get_path_to(above)
+			row.focus_neighbor_bottom = row.get_path_to(below)
+	for side: int in 2:
+		var here: Array = columns[side]
+		var there: Array = columns[1 - side]
+		for row: Control in here:
+			var across := beside_row(row, there)
+			# At the outer edge a step outward stays where it is.
+			var inward := across if across != null else row
+			if side == 0:
+				row.focus_neighbor_right = row.get_path_to(inward)
+				row.focus_neighbor_left = row.get_path_to(row)
+			else:
+				row.focus_neighbor_left = row.get_path_to(inward)
+				row.focus_neighbor_right = row.get_path_to(row)
+	var first: Array = columns[0] if not (columns[0] as Array).is_empty() else columns[1]
+	if first.is_empty():
+		return
+	done.focus_neighbor_top = done.get_path_to(first[-1])
+	done.focus_neighbor_bottom = done.get_path_to(first[0])
+	done.focus_neighbor_left = done.get_path_to(done)
+	var right: Array = columns[1]
+	done.focus_neighbor_right = done.get_path_to(right[-1] if not right.is_empty() else done)
+
+
+## The row of the other column that stands nearest in height to this one, or null when that column has none to stop on.
+static func beside_row(row: Control, others: Array) -> Control:
+	var best: Control = null
+	for other: Control in others:
+		if best == null or absf(other.position.y - row.position.y) < absf(best.position.y - row.position.y):
+			best = other
+	return best
 
 
 func _point_away(button: Button) -> void:

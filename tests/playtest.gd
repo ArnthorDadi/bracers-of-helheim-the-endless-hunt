@@ -3021,6 +3021,17 @@ func _check_home() -> void:
 	stone._refresh()
 	await process_frame
 	await _screenshot("home_runes")
+	await process_frame
+	# With the price of a skill every rune can be carved, so every row is a stop.
+	var stone_left := stone._menu.stops()
+	var stone_right: Array[Control] = stone._menu2.stops() if stone._menu2 != null else ([] as Array[Control])
+	_expect("on the stone's two columns down stays in the column, right crosses to the row beside, and the last row of each leads to Done",
+		stone_right.size() >= 2 and stone_left.size() >= 2
+		and stone_right[0].get_node(stone_right[0].focus_neighbor_bottom) == stone_right[1]
+		and stone_left[1].get_node(stone_left[1].focus_neighbor_right) == stone_right[1]
+		and stone_right[1].get_node(stone_right[1].focus_neighbor_left) == stone_left[1]
+		and stone_left[-1].get_node(stone_left[-1].focus_neighbor_bottom) == stone._done.stops()[0]
+		and stone_right[-1].get_node(stone_right[-1].focus_neighbor_bottom) == stone._done.stops()[0])
 	await _choose(RuneStoneView.text_of(RuneLibrary.find(&"nifl"), stone._menu2 != null))
 	_expect("renown carves a rune, and then it can be found", bag.known.has(&"nifl") and bag.renown == 0 and RuneLibrary.pool().any(func(rune: Rune) -> bool: return rune.id == &"nifl")
 		and not RuneLibrary.pool().any(func(rune: Rune) -> bool: return rune.id == &"oath"))
