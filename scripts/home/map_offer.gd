@@ -165,6 +165,16 @@ static func three(rng: RandomNumberGenerator) -> Array[MapOffer]:
 	return offers
 
 
+## A door's prize in words. With every socket cut, a socket or an awl would be a promise of nothing:
+## the door says what it will really give then.
+static func reward_words(prize: Reward, sockets_full := false) -> String:
+	if sockets_full and prize == Reward.FORGE:
+		return "%d embers" % REWARD_ORBS
+	if sockets_full and prize == Reward.ORBS:
+		return "%d embers" % (REWARD_ORBS + 1)
+	return REWARDS[prize]
+
+
 func title() -> String:
 	return "%s %s" % [MOODS[dangers.size()], Biome.of(biome).noun]
 
@@ -197,7 +207,8 @@ func reward_loot(rng: RandomNumberGenerator, owned: Array[StringName], depth: in
 		Reward.ORBS:
 			for i: int in REWARD_ORBS:
 				drops.append(Loot.of(Loot.Kind.EMBER))
-			drops.append(Loot.of(Loot.Kind.AWL))
+			# With every socket cut an awl is dead weight: a fifth ember lies there instead.
+			drops.append(Loot.of(Loot.Kind.EMBER if Loot.sockets_full else Loot.Kind.AWL))
 	return drops
 
 

@@ -794,6 +794,12 @@ func _test_home() -> void:
 	_check("a room of gold pays more deeper down", [prize_room.reward_loot(rng, [], 1)[0].amount, prize_room.reward_loot(rng, [], 4)[0].amount], [MapOffer.REWARD_GOLD, MapOffer.REWARD_GOLD + 3 * MapOffer.REWARD_GOLD_GROWTH])
 	prize_room.reward = MapOffer.Reward.ORBS
 	_check("a room of orbs gives four embers and an awl", prize_room.reward_loot(rng, [], 1).map(func(loot: Loot) -> Loot.Kind: return loot.kind), [Loot.Kind.EMBER, Loot.Kind.EMBER, Loot.Kind.EMBER, Loot.Kind.EMBER, Loot.Kind.AWL])
+	Loot.sockets_full = true
+	_check("and five embers once his bracer has every socket", prize_room.reward_loot(rng, [], 1).map(func(loot: Loot) -> Loot.Kind: return loot.kind), [Loot.Kind.EMBER, Loot.Kind.EMBER, Loot.Kind.EMBER, Loot.Kind.EMBER, Loot.Kind.EMBER])
+	Loot.sockets_full = false
+	_check("and the doors say so: a socket and an awl are named only while one can be cut",
+		[MapOffer.reward_words(MapOffer.Reward.ORBS), MapOffer.reward_words(MapOffer.Reward.ORBS, true), MapOffer.reward_words(MapOffer.Reward.FORGE), MapOffer.reward_words(MapOffer.Reward.FORGE, true)],
+		["4 embers, 1 awl", "5 embers", "A bracer socket", "4 embers"])
 	prize_room.reward = MapOffer.Reward.FORGE
 	_check("a socket does not lie on the ground", prize_room.reward_loot(rng, [], 1).size(), 0)
 	prize_room.reward = MapOffer.Reward.REST
