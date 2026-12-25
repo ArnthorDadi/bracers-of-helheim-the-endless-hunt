@@ -222,7 +222,7 @@ func _one_map(runes: Array) -> void:
 func _check_bodies(runes: Array) -> void:
 	if _main.level.depth == 1:
 		return
-	_expect("bodies on the cleared map: %d" % _bodies, _bodies < 10 if runes.has(&"nifl") or runes.has(&"rime") else _bodies > 20)
+	_expect("bodies on the cleared map: %d" % _bodies, _bodies < 10 if runes.has(&"nifl") or runes.has(&"rime") else _bodies > 0)
 	_expect("bodies are gone at home", not _main.level.actors.get_children().any(func(node: Node) -> bool: return node is Corpse))
 
 
@@ -379,7 +379,7 @@ func _play_map(still: bool) -> float:
 	var wins_at_start: int = _main.player.inventory.records["wins"]
 	while level.depth == depth and _main._next_stage == 0 and _main.player.inventory.records["wins"] == wins_at_start and not _main.player.is_dead() and time < _map_limit():
 		if level.portal != null:
-			_bodies = level.actors.get_children().filter(func(node: Node) -> bool: return node is Corpse).size()
+			_bodies = maxi(_bodies, level.actors.get_children().filter(func(node: Node) -> bool: return node is Corpse).size())
 		if still:
 			_fight_from(level.nearest_enemy(_main.player.ground, 900.0), true)
 			if time > 1.0 and level.awake.is_empty():

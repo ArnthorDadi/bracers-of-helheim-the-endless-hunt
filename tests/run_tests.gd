@@ -480,6 +480,16 @@ func _test_corpses() -> void:
 				jumps += int(corpse._ground.distance_to(before) > 12.0)
 		hidden += int(map.constrain(corpse._ground, 40.0).distance_to(corpse._ground) > 1.0)
 		restless += int(corpse.z_index == 0)
+		if i == 0:
+			var lying: Color = corpse._body.modulate
+			corpse.burn()
+			corpse._process(Corpse.BURN_TIME * 0.2)
+			var glowing: Color = corpse._body.modulate
+			corpse._process(Corpse.BURN_TIME * 0.7)
+			_check("a body that burns glows first, then chars and thins: lying %s, glowing %s" % [lying, glowing],
+				[corpse.is_burning(), glowing.r > lying.r + 0.5, corpse._body.modulate.a < 0.4, corpse._pivot.scale.x < 1.0, corpse.is_queued_for_deletion()], [true, true, true, true, false])
+			corpse._process(Corpse.BURN_TIME * 0.2)
+			_check("and is gone when it has burnt", corpse.is_queued_for_deletion(), true)
 		upright += int(absf(sin(corpse._pivot.rotation)) < 0.9)
 		corpse.free()
 		holder.free()
