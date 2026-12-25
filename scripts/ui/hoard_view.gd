@@ -570,9 +570,10 @@ func _draw_reels(font: Font) -> void:
 			var left := window.end.x + 20.0
 			var wide := card.end.x - left - 16.0
 			# A support that would not feed his skill says so on the card itself, in the Gear screen's own words and colour.
-			var unfit := prize.kind == Loot.Kind.RUNE and inventory != null and inventory.misfit(prize.rune)
+			# So does a rune he has already, and a skill rune that would take the place of the skill he casts.
+			var corner := corner_of(prize)
 			draw_string(font, Vector2(left, card.position.y + 31.0), prize.title(), HORIZONTAL_ALIGNMENT_LEFT, wide - TAG_ROOM, 21, color)
-			draw_string(font, Vector2(card.end.x - 16.0 - TAG_ROOM, card.position.y + 28.0), card_tag(prize, unfit), HORIZONTAL_ALIGNMENT_RIGHT, TAG_ROOM, 14, ItemTile.WORSE if unfit else QUIET)
+			draw_string(font, Vector2(card.end.x - 16.0 - TAG_ROOM, card.position.y + 28.0), corner[0], HORIZONTAL_ALIGNMENT_RIGHT, TAG_ROOM, 14, corner[1])
 			draw_multiline_string(font, Vector2(left, card.position.y + 56.0), card_words(prize), HORIZONTAL_ALIGNMENT_LEFT, wide, 15, 2, Color(0.92, 0.94, 0.98))
 		elif reel == 2 and not _lit:
 			# Dark, and shut. While the others spin it flickers: it may yet light.
@@ -596,6 +597,23 @@ func _draw_reels(font: Font) -> void:
 ## Room in a card's corner for its tag: the longest is the one below.
 const TAG_ROOM := 170.0
 const MISFIT := "Doesn't fit your skill"
+
+
+const LEVELS := "Levels up yours"
+const REPLACES := "Replaces your skill"
+
+
+## The words and the colour of a card's corner, for him who holds this bag: a rune says what taking it means
+## for what he carries (red for no use, green for a gain, gold for a trade), all else what kind of thing it is.
+func corner_of(prize: Loot) -> Array:
+	if prize.kind == Loot.Kind.RUNE and inventory != null:
+		if inventory.misfit(prize.rune):
+			return [MISFIT, ItemTile.WORSE]
+		if inventory.find_rune(prize.rune.id) != null:
+			return [LEVELS, ItemTile.BETTER]
+		if inventory.replaces_skill(prize.rune):
+			return [REPLACES, GOLD]
+	return [tag(prize), QUIET]
 
 
 ## The corner of a card: what kind of thing it is, or that it would do nothing for the skill he casts.

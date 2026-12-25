@@ -1014,6 +1014,16 @@ func _test_home() -> void:
 		[misfit_bag.misfit(tide_prize.rune), misfit_bag.misfit(fork_prize.rune), misfit_bag.misfit(RuneLibrary.find(&"jotunn")), bare_bag.misfit(tide_prize.rune),
 			HoardView.card_tag(tide_prize, true), HoardView.card_tag(fork_prize, false), TitleCard.width_of(HoardView.MISFIT, 14) <= HoardView.TAG_ROOM],
 		[true, false, false, false, "Doesn't fit your skill", "Support rune", true])
+	var corner_view := HoardView.new()
+	corner_view.inventory = misfit_bag
+	var slam_prize := Loot.of_rune(RuneLibrary.find(&"jotunn"))
+	var own_prize := Loot.of_rune(RuneLibrary.find(&"mjolnir"))
+	_check("a pick's card says what a rune means for what he carries: a new skill replaces his, one he has levels up, and an artifact says only what it is",
+		[misfit_bag.replaces_skill(slam_prize.rune), misfit_bag.replaces_skill(own_prize.rune), bare_bag.replaces_skill(slam_prize.rune), misfit_bag.replaces_skill(fork_prize.rune),
+			corner_view.corner_of(slam_prize), corner_view.corner_of(own_prize), corner_view.corner_of(tide_prize)[0], corner_view.corner_of(fork_prize)[0], corner_view.corner_of(Loot.of_artifact(&"fang")),
+			[HoardView.LEVELS, HoardView.REPLACES].all(func(words: String) -> bool: return TitleCard.width_of(words, 14) <= HoardView.TAG_ROOM)],
+		[true, false, false, false, ["Replaces your skill", HoardView.GOLD], ["Levels up yours", ItemTile.BETTER], "Doesn't fit your skill", "Support rune", ["Artifact", HoardView.QUIET], true])
+	corner_view.free()
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true
