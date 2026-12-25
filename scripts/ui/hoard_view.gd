@@ -148,9 +148,10 @@ static func way(was: String, now: String) -> int:
 
 
 ## His numbers as they would stand with this prize taken: an artifact held, a support in its empty socket, a rune
-## he has a level higher. Tried on and taken off again, with no word to anyone. What takes a choice first (a
-## support that must replace one) or changes no number (an orb) leaves them as they are.
-static func stat_lines_with(p_player: Player, prize: Loot) -> Array[Array]:
+## he has a level higher, a support in the place of the one he would give up for it. Tried on and taken off
+## again, with no word to anyone. A support that must replace one, before he has said which, and what changes
+## no number (an orb) leave them as they are.
+static func stat_lines_with(p_player: Player, prize: Loot, replaced: Rune = null) -> Array[Array]:
 	var bag := p_player.inventory
 	if prize == null:
 		return stat_lines(p_player)
@@ -174,12 +175,26 @@ static func stat_lines_with(p_player: Player, prize: Loot) -> Array[Array]:
 			var fed := stat_lines(p_player)
 			bag.bracer.sockets[socket] = null
 			return fed
+		var given_up := bag.bracer.sockets.find(replaced) if replaced != null and bag.swap_choices(prize.rune).has(replaced) else -1
+		if given_up >= 0:
+			bag.bracer.sockets[given_up] = prize.rune
+			var swapped := stat_lines(p_player)
+			bag.bracer.sockets[given_up] = replaced
+			return swapped
 	return stat_lines(p_player)
 
 
 ## The prize his numbers are shown with: the one under the cursor, once he is choosing.
 func previewed() -> Loot:
-	return _prizes[_cursor] if _swap == null and is_choosing() and _cursor >= 0 and _cursor < _prizes.size() else null
+	if _swap != null:
+		return _swap
+	return _prizes[_cursor] if is_choosing() and _cursor >= 0 and _cursor < _prizes.size() else null
+
+
+## The support under the cursor while he chooses which one the rune he took replaces. Null on "back".
+func given_up() -> Rune:
+	var choices := swap_choices()
+	return choices[_cursor] if _cursor >= 0 and _cursor < choices.size() else null
 
 
 ## His bracer and his numbers, left of the cards.
@@ -191,7 +206,7 @@ func _draw_his(font: Font) -> void:
 	var lines := bracer_lines(inventory.bracer)
 	var stats: Array[Array] = stat_lines(player) if player != null else ([] as Array[Array])
 	var prize := previewed()
-	var would: Array[Array] = stat_lines_with(player, prize) if player != null and prize != null else stats
+	var would: Array[Array] = stat_lines_with(player, prize, given_up()) if player != null and prize != null else stats
 	panel.size.y = 30.0 + lines.size() * 40.0 + (34.0 + stats.size() * HIS_STEP if not stats.is_empty() else 0.0) + 8.0
 	draw_rect(panel, Color(PANEL, 0.82))
 	draw_rect(panel, Color(QUIET, 0.35), false, 2.0)

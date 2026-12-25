@@ -5811,6 +5811,12 @@ func _check_rune_pick() -> void:
 	view.take(view._prizes.find(third[2]))
 	await process_frame
 	var asked := view.visible and view.is_swapping() and paused and bag.find_rune(&"haste") == null and view.swap_choices() == bag.bracer.supports() and view.swap_choices().size() == 2
+	var sockets_then := bag.bracer.sockets.duplicate()
+	var plain := HoardView.stat_lines(player)
+	var swapped := HoardView.stat_lines_with(player, third[2], view.swap_choices()[0])
+	_expect("while he chooses which support to give up, his numbers show the swap under the cursor, and trying it leaves his bracer as it was: attack power %s to %s" % [plain[1][1], swapped[1][1]],
+		view.previewed() == third[2] and view.given_up() == view.swap_choices()[view._cursor] and swapped != plain
+		and HoardView.stat_lines_with(player, third[2]) == plain and bag.bracer.sockets == sockets_then)
 	view.keep()
 	await process_frame
 	var back := view.visible and not view.is_swapping() and view.is_choosing() and bag.bracer.sockets.has(reach)
