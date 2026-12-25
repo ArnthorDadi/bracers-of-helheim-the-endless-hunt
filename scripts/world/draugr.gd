@@ -493,6 +493,11 @@ static func name_lift(at: Vector2, taken: Array[Vector2]) -> float:
 	return lift
 
 
+## How many stand over the hunter now: none, once no draugr has looked for a frame or two.
+static func covering() -> int:
+	return _cover_seen if Engine.get_process_frames() - _cover_frame <= 2 else 0
+
+
 static func cover_alpha(count: int) -> float:
 	if count <= 1:
 		return COVER_ALPHA
