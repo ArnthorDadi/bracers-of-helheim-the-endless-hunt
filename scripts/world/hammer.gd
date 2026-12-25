@@ -67,7 +67,8 @@ func _process(delta: float) -> void:
 		_trail.append(_trail[-1].move_toward(position, TRAIL_STEP))
 	while _trail.size() > TRAIL:
 		_trail.remove_at(0)
-	rotation += delta * 18.0
+	# A spear flies point first; a hammer spins.
+	rotation = (Iso.to_screen(_ground + _direction) - Iso.to_screen(_ground)).angle() if is_spear(_spec.rune) else rotation + delta * 18.0
 	queue_redraw()
 	if _level.map.is_blocked(_ground):
 		_ground -= _direction * step
@@ -87,12 +88,24 @@ func _draw() -> void:
 	_draw_trail()
 	# Drawn around the origin so it spins in place.
 	draw_circle(Vector2.ZERO, 15.0, Color(_spec.rune.color, 0.25))
+	if is_spear(_spec.rune):
+		draw_line(Vector2(-20, 0), Vector2(8, 0), Color(0.55, 0.36, 0.2), 3.0)
+		draw_colored_polygon(PackedVector2Array([Vector2(6, -6), Vector2(24, 0), Vector2(6, 6)]), Color(0.8, 0.95, 1.0))
+		draw_polyline(PackedVector2Array([Vector2(6, -6), Vector2(24, 0), Vector2(6, 6), Vector2(6, -6)]), Color(0.45, 0.75, 1.0), 1.5)
+		if _spec.parts.has(&"fire"):
+			draw_circle(Vector2(10, 0), 4.0, Color(1.0, 0.5, 0.15))
+		return
 	draw_line(Vector2(0, -3), Vector2(0, 14), Color(0.55, 0.36, 0.2), 4.0)
 	draw_rect(Rect2(-10, -11, 20, 10), Color(0.75, 0.85, 1.0))
 	if _spec.parts.has(&"fire"):
 		draw_circle(Vector2(0, -6), 5.0, Color(1.0, 0.5, 0.15))
 	if _spec.parts.has(&"ice"):
 		draw_rect(Rect2(-10, -11, 20, 10), Color(0.6, 1.0, 1.0), false, 3.0)
+
+
+## Whether this skill's thrown thing is a spear and not a hammer.
+static func is_spear(rune: Rune) -> bool:
+	return rune.tags.has(&"spear")
 
 
 ## A streak with lightning flickering along it.

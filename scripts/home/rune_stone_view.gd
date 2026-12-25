@@ -88,7 +88,7 @@ func _point_away(button: Button) -> void:
 ## full height while they fit, closer as he has more runes left to carve.
 static func row_fit(rows: int) -> Vector2i:
 	var height := clampi(int(ROOM / maxi(rows, 1) - gap_fit(rows)), 18, 46)
-	return Vector2i(height, clampi(int(height * 0.75), 15, 26))
+	return Vector2i(height, clampi(int(height * 0.72), 14, 26))
 
 
 static func gap_fit(rows: int) -> float:
