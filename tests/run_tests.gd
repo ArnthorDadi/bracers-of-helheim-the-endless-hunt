@@ -464,6 +464,15 @@ func _test_audio_files() -> void:
 		if not Sound.MUSIC.has(id) or not ResourceLoader.exists("res://assets/audio/music/%s.ogg" % Sound.LAYERS[id]):
 			missing.append(Sound.LAYERS[id])
 	_check("every sound has a file", missing.size(), 0)
+	Sound.apply_settings()
+	var muffled_bus := AudioServer.get_bus_index(&"Music")
+	var muffles := 0
+	for i: int in AudioServer.get_bus_effect_count(muffled_bus):
+		muffles += int(AudioServer.get_bus_effect(muffled_bus, i) is AudioEffectLowPassFilter)
+	_check("at low health the music is heard as through a wall, more so nearer death, and whole when he is well",
+		[muffles, Sound.cutoff_for(0.0), is_equal_approx(Sound.cutoff_for(0.001), Sound.MUFFLED_FROM) or Sound.cutoff_for(0.001) < Sound.MUFFLED_FROM + 20.0,
+			is_equal_approx(Sound.cutoff_for(1.0), Sound.MUFFLED_TO), Sound.cutoff_for(0.5) < Sound.cutoff_for(0.2), Sound.cutoff_for(7.0) >= Sound.MUFFLED_TO - 0.01],
+		[1, Sound.OPEN, true, true, true, true])
 	Sound.fight_on = false
 	Sound.set_fight(true)
 	var fight_heard := Sound.fight_on

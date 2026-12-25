@@ -75,6 +75,12 @@ const EFFECTS := {
 const MUSIC: Array[StringName] = [&"title", &"dungeon", &"boss"]
 ## A track's fight layer: as long as the track and in its key, started with it and silent until a fight is on.
 const LAYERS: Dictionary[StringName, StringName] = {&"dungeon": &"dungeon_fight"}
+## At low health the music is heard as through a wall: only what lies under this many hertz, from just low to nearly dead.
+const OPEN := 20000.0
+const MUFFLED_FROM := 5000.0
+const MUFFLED_TO := 900.0
+## How fast the muffling follows his health: this share of the way each second.
+const MUFFLE_PACE := 3.0
 ## Seconds for the fight layer to come in, and to leave once the last draugr is down.
 const FIGHT_IN := 0.8
 const FIGHT_OUT := 3.0
@@ -99,6 +105,8 @@ const FEW_VOICES: Dictionary[StringName, int] = {&"pickup": 2, &"step": 2, &"ui_
 static var music_playing := &""
 ## Whether draugr are awake and after him: the fight layer is heard.
 static var fight_on := false
+## How near death he is, 0 while his health is not low and 1 at the brink. The danger view tells it every frame.
+static var danger := 0.0
 static var play_counts := {}
 
 static var _node: Sound
@@ -116,6 +124,7 @@ var _clock := 0.0
 var _music: AudioStreamPlayer
 var _layer: AudioStreamPlayer
 var _layer_fade: Tween
+var _muffle: AudioEffectLowPassFilter
 ## Its own dice, so sound never changes how a fight or a scripted test plays out.
 var _rng := RandomNumberGenerator.new()
 
@@ -135,6 +144,8 @@ static func play_at(id: StringName, at: Vector2, listener: Vector2) -> void:
 static func play_music(id: StringName) -> void:
 	if id != music_playing:
 		music_playing = id
+		# The danger view tells of danger again next frame if it lasts; the title has none.
+		danger = 0.0
 		if not LAYERS.has(id):
 			# No level tells the title of a fight that ended with it.
 			fight_on = false
@@ -177,6 +188,9 @@ static func _instance() -> Sound:
 		duck.attack_us = 20000.0
 		duck.release_ms = DUCK_BACK
 		AudioServer.add_bus_effect(AudioServer.get_bus_index(&"Music"), duck)
+		_node._muffle = AudioEffectLowPassFilter.new()
+		_node._muffle.cutoff_hz = OPEN
+		AudioServer.add_bus_effect(AudioServer.get_bus_index(&"Music"), _node._muffle)
 		# Big fights stack many sounds. This keeps the sum from distorting.
 		AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
 		for id: StringName in EFFECTS:
@@ -198,6 +212,10 @@ static func _instance() -> Sound:
 
 func _process(delta: float) -> void:
 	_clock += delta
+	# On a curve of pitch, as ears hear it, so the wall closes evenly.
+	var wanted := cutoff_for(danger)
+	_muffle.cutoff_hz = wanted if absf(_muffle.cutoff_hz - wanted) < 20.0 \
+		else exp(lerpf(log(_muffle.cutoff_hz), log(wanted), minf(1.0, delta * MUFFLE_PACE)))
 
 
 ## Sounds still playing at quit would be reported as leaks.
@@ -237,6 +255,13 @@ func _play(id: StringName, quieter: float, pitch: float) -> void:
 	player.volume_db = effect[0] - quieter
 	player.pitch_scale = pitch * (1.0 + _rng.randf_range(-effect[1], effect[1]))
 	player.play()
+
+
+## What of the music is heard at this much danger, in hertz: all of it at 0.
+static func cutoff_for(at_danger: float) -> float:
+	if at_danger <= 0.0:
+		return OPEN
+	return exp(lerpf(log(MUFFLED_FROM), log(MUFFLED_TO), clampf(at_danger, 0.0, 1.0)))
 
 
 ## The bus a sound plays on.

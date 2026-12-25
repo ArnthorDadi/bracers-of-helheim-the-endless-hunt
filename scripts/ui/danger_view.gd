@@ -33,6 +33,7 @@ func _process(delta: float) -> void:
 	if get_tree().paused:
 		return
 	var danger := _danger()
+	Sound.danger = danger
 	_beat_left = maxf(0.0, _beat_left - delta)
 	if danger > 0.0 and _beat_left <= 0.0:
 		_beat_left = lerpf(CALM_BEAT, FAST_BEAT, danger)
