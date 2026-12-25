@@ -3011,6 +3011,7 @@ func _check_stats() -> void:
 	_expect("Q goes back", _main.open_tab() == MenuTabs.Tab.GEAR and paused)
 	await _click(_main.menu_tabs.button(MenuTabs.Tab.STATS))
 	_expect("a click opens a tab", _main.open_tab() == MenuTabs.Tab.STATS and paused)
+	_expect("under an open tab the game's own words and map are not seen", _main.hud.modulate.a == 0.0 and _main.minimap.self_modulate.a == 0.0)
 	await _click(_main.menu_tabs.button(MenuTabs.Tab.STATS))
 	_expect("a click on the open tab keeps it", _main.open_tab() == MenuTabs.Tab.STATS and paused)
 	await _click(_main.menu_tabs.button(MenuTabs.Tab.GEAR))
@@ -3024,6 +3025,7 @@ func _check_stats() -> void:
 	bag.changed.emit()
 	await _press(&"bracer")
 	_expect("I closes the gear", not _main.menu_tabs.visible and not paused)
+	_expect("and they are back when it closes", _main.hud.modulate.a == 1.0 and _main.minimap.self_modulate.a == 1.0)
 	var pressed := func(key: Key) -> Array:
 		var event := InputEventKey.new()
 		event.physical_keycode = key

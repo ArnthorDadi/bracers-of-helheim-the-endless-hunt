@@ -101,7 +101,9 @@ func _ready() -> void:
 	# Over both screens it belongs to.
 	$Interface.add_child(menu_tabs)
 	for screen: Control in [bracer_screen, stats_view]:
-		screen.visibility_changed.connect(func() -> void: menu_tabs.show_tab(open_tab()))
+		screen.visibility_changed.connect(func() -> void:
+			menu_tabs.show_tab(open_tab())
+			_show_game_screen())
 	menu_tabs.chosen.connect(go_to_tab)
 	menu_tabs.stepped.connect(_step_tab)
 	(_views[Station.Kind.MAPS] as MapTableView).chosen.connect(_choose)
@@ -301,6 +303,15 @@ func _menu_input(event: InputEvent) -> void:
 		_step_tab(1)
 	elif event.is_action_pressed(&"map"):
 		get_viewport().set_input_as_handled()
+
+
+## The game's own words, bars and map do not show through the Gear and Stats screens. They are only
+## made clear, not stopped, so what they count goes on and is there again when the screen closes.
+func _show_game_screen() -> void:
+	var shown := 1.0 if open_tab() == MenuTabs.Tab.NONE else 0.0
+	hud.modulate.a = shown
+	# The map fades itself as it grows, through `modulate`: this is its other handle.
+	minimap.self_modulate.a = shown
 
 
 func open_tab() -> MenuTabs.Tab:
