@@ -669,7 +669,10 @@ func _test_reading() -> void:
 	_check("between them each stage is a step harder", [Menace.eased(1.6, 1) < Menace.eased(1.6, 2), Menace.eased(1.6, 2) < Menace.eased(1.6, 3), Menace.eased(1.6, 3) < 1.6], [true, true, true])
 	_check("more kinds wait for the third stage", [Menace.kinds(1), Menace.kinds(2), Menace.kinds(3)], [false, false, true])
 	_check("the swarm comes slower at first", [is_equal_approx(Menace.swarm_at(1), Menace.SWARM_FIRST), Menace.swarm_at(4)], [true, 1.0])
+	_check("as shipped the screen is kept full of the weak, and every pack hunts him", [Menace.crowd, Menace.fodder_health < 0.6, Menace.fodder_damage < 1.0, Menace.hunted, Swarm.MOST >= 120, Swarm.FIRST <= 2.0],
+		[1.0, true, true, true, true, true])
 	Menace.calm()
+	_check("calm has no floor, no weak ones and no hunt", [Menace.crowd, Menace.fodder_health, Menace.fodder_damage, Menace.hunted], [0.0, 1.0, 1.0, false])
 	_check("calm is 1.0 on every stage, with no swarm", [Menace.eased(Menace.health, 7), Menace.kinds(9), Menace.swarm_at(5)], [1.0, false, 0.0])
 	var halo := Glow.halo(Color(1.0, 0.5, 0.2), 32.0, 0.4)
 	_check("a halo is as wide as asked, in its colour, added to what is under it and bright in the dark",

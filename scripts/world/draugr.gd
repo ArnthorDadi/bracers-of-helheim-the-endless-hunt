@@ -86,6 +86,7 @@ var recoil_taken := 1.0
 ## How far a killing blow throws the body, and how many bits fly off.
 var fling_taken := 1.0
 var shard_count := 9
+var is_fodder := false
 ## Looks of its corpse: the middle of the sprite above its feet, and how far it turns as it falls.
 var body_middle := 16.0
 var lies_at := PI / 2.0
@@ -160,6 +161,14 @@ func setup(p_level: Level, at: Vector2) -> void:
 	_speed = randf_range(150.0, 205.0) * level.offer.times(MapOffer.Danger.HASTE, MapOffer.FASTER) * Run.late_haste(level.depth) * Menace.eased(Menace.speed, level.depth)
 	_fan = randf_range(-1.0, 1.0)
 	_walk = randf() * TAU
+
+
+## One of the many: weaker, so that there can be many of them.
+func make_fodder() -> void:
+	is_fodder = true
+	max_health *= Menace.fodder_health
+	health = max_health
+	damage *= Menace.fodder_damage
 
 
 ## An elite's lit edge is its own colour, a boss's is gold: they are told from the crowd at a glance.

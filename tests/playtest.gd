@@ -5267,6 +5267,48 @@ func _check_swarm_stage() -> void:
 	for frame: int in 520:
 		await process_frame
 	_expect("they come by themselves: %d groups in under nine seconds" % (level.swarm.groups - groups_before), level.swarm.groups > groups_before)
+	# The floor: with the crowd's knob on, the screen is filled back up, with the weak.
+	Menace.crowd = 1.0
+	Menace.fodder_health = 0.45
+	Menace.fodder_damage = 0.6
+	for enemy: Draugr in level.enemies.duplicate():
+		if enemy != level.boss:
+			level.enemies.erase(enemy)
+			enemy.queue_free()
+	level.awake.clear()
+	var floor_here := level.swarm.floor_now()
+	for frame: int in 480:
+		await process_frame
+	_expect("the swarm fills the screen back up to its floor: %d awake, floor %d" % [level.awake.size(), floor_here],
+		floor_here == Swarm.FLOOR + Swarm.FLOOR_GROWS * 2 and level.awake.size() >= floor_here and level.awake.size() <= Swarm.MOST)
+	var plain := level.spawn(Level.DRAUGR, player.ground + Vector2(260, 0))
+	var weak: Array[Draugr] = level.awake.filter(func(enemy: Draugr) -> bool: return enemy.is_fodder and enemy.elite_name == "")
+	_expect("the many are weak: %.0f health against %.0f" % [weak[0].max_health if not weak.is_empty() else -1.0, plain.max_health],
+		weak.size() > level.awake.size() / 2 and is_equal_approx(weak[0].max_health, plain.max_health * 0.45) and is_equal_approx(weak[0].damage, plain.damage * 0.6))
+	var ring := level.swarm.rush()
+	_expect("a rush is a ring of the weak past the screen's edge: %d of %d" % [ring.size(), level.swarm.rush_size()],
+		ring.size() >= level.swarm.rush_size() - 2 and ring.size() <= level.swarm.rush_size()
+		and ring.all(func(enemy: Draugr) -> bool: return enemy.is_fodder and level.awake.has(enemy) and not level.map.is_blocked(enemy.ground)))
+	level.swarm.rushes = 0
+	level.swarm.time = Swarm.RUSH_EACH - 0.05
+	for frame: int in 12:
+		await process_frame
+	_expect("one comes each minute by itself", level.swarm.rushes == 1)
+	# The hunt: a pack that sleeps is called to him, and the boss's own stay with the boss.
+	var guard := level.spawn(Level.DRAUGR, level.boss.ground + Vector2(80, 0))
+	var sleeper := level.spawn(Level.DRAUGR, player.ground + Vector2(240, 0))
+	var called := level.call_sleeper()
+	_expect("the nearest sleeping pack is called, not the boss nor who stands with him",
+		called == sleeper and level.awake.has(sleeper) and not level.awake.has(guard) and not level.awake.has(level.boss) and level.call_sleeper() == null)
+	Menace.crowd = 0.0
+	Menace.fodder_health = 1.0
+	Menace.fodder_damage = 1.0
+	for enemy: Draugr in level.enemies.duplicate():
+		if enemy != level.boss:
+			level.enemies.erase(enemy)
+			enemy.queue_free()
+	level.awake.clear()
+	await process_frame
 	level.swarm.groups = Swarm.ELITE_EACH * Swarm.WARLOCK_EACH - 1
 	var special := level.swarm.send()
 	_expect("now and then an elite leads them and a warlock comes along", special[0].elite_name != "" and special.any(func(enemy: Draugr) -> bool: return enemy is Warlock))
