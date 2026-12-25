@@ -28,6 +28,13 @@ const SIDE_SHARE := 0.4
 const SIDE_STEP := 0.15
 ## How often the last of the three is a side weapon when one can be offered. The first level always offers one.
 const SIDE_CHANCE := 0.5
+## How rare an offered rise is: its name, how many times a plain rise it is worth, and its colour. Rolled anew for
+## each card of each level, so the same rise comes weak or strong. A side weapon has no rarity.
+const TIERS: Array[Array] = [["Common", 1.0, Color("c9d2e0")], ["Rare", 1.5, Color("6fb0ff")], ["Epic", 2.0, Color("c080ff")], ["Legendary", 3.0, Color("ffc040")]]
+## The chance of each, before luck: what is left is common. Luck (the "find" of artifacts) multiplies the three.
+const TIER_CHANCE: Array[float] = [0.0, 0.25, 0.11, 0.04]
+## A rise he took is kept as its place in RISES plus this for each step of rarity: a plain one is the number it always was.
+const TIER_STEP := 1000
 ## How many he chooses from.
 const OFFERED := 3
 ## Kills the second level takes, and how many more each level after it.
@@ -48,6 +55,8 @@ var waiting := 0
 var _part := 0.0
 ## The skill rune on his bracer: never offered as a side weapon. Not saved: whoever asks for an offer says it.
 var main: StringName = &""
+## How much oftener than plain luck a rarer rise is offered. Not saved: whoever asks for an offer says it.
+var luck := 1.0
 ## What this hunt's offers are rolled from, so no two hunts offer the same rises in the same order.
 ## From the clock and not from any dice of the game: no hunt rolls differently for it.
 var hunt := 0
@@ -91,8 +100,39 @@ func share() -> float:
 	return float(xp) / need(level())
 
 
+## The rise or side weapon this is, whatever its rarity.
+static func kind(rise: int) -> int:
+	return rise % TIER_STEP if rise >= 0 else -1
+
+
+static func tier(rise: int) -> int:
+	return clampi(rise / TIER_STEP, 0, TIERS.size() - 1) if rise >= 0 else 0
+
+
+static func tier_times(rise: int) -> float:
+	return TIERS[tier(rise)][1]
+
+
+static func is_rise(rise: int) -> bool:
+	return rise >= 0 and kind(rise) < RISES.size() and rise / TIER_STEP < TIERS.size()
+
+
+## How many times he chose this rise or side weapon, of whatever rarity.
 func held(rise: int) -> int:
-	return taken.count(rise)
+	var count := 0
+	for one: int in taken:
+		if kind(one) == kind(rise):
+			count += 1
+	return count
+
+
+## What he has of this rise, counted in plain ones: a rare one counts for one and a half.
+func worth(rise: int) -> float:
+	var sum := 0.0
+	for one: int in taken:
+		if kind(one) == kind(rise):
+			sum += tier_times(one)
+	return sum
 
 
 ## Three different rises for the level he is choosing for. Its own dice, so no hunt rolls differently for it,
@@ -109,11 +149,24 @@ func offer() -> Array[int]:
 	var roll := dice.randf()
 	if not sides.is_empty() and (taken.is_empty() or roll < SIDE_CHANCE):
 		picked[OFFERED - 1] = sides[dice.randi() % sides.size()]
+	# Each rise comes as rare as its own roll makes it.
+	for card: int in picked.size():
+		var rarity := dice.randf()
+		if is_side(picked[card]):
+			continue
+		var found := 0
+		var below := 0.0
+		for step: int in range(TIERS.size() - 1, 0, -1):
+			below += TIER_CHANCE[step] * luck
+			if rarity < below:
+				found = step
+				break
+		picked[card] += found * TIER_STEP
 	return picked
 
 
 func take(rise: int) -> void:
-	if waiting > 0 and ((rise >= 0 and rise < RISES.size()) or side_offers().has(rise)):
+	if waiting > 0 and (is_rise(rise) or side_offers().has(rise)):
 		waiting -= 1
 		taken.append(rise)
 
@@ -154,19 +207,19 @@ func side_offers() -> Array[int]:
 
 ## What a card or a message calls a rise or a side weapon, what it says of it, and its colour.
 static func title(rise: int) -> String:
-	return side_rune(rise).title if is_side(rise) else RISES[rise][0]
+	return side_rune(rise).title if is_side(rise) else RISES[kind(rise)][0]
 
 
 func words(rise: int) -> String:
 	if not is_side(rise):
-		return RISES[rise][1]
+		return StatMod.scaled(RISES[kind(rise)][1], tier_times(rise))
 	if held(rise) == 0:
 		return "Fires on its own at %d%% power. No support rune feeds it." % roundi(side_power(1) * 100.0)
 	return "Fires on its own at %d%% power, up from %d%%." % [roundi(side_power(held(rise) + 1) * 100.0), roundi(side_power(held(rise)) * 100.0)]
 
 
 static func color(rise: int) -> Color:
-	return side_rune(rise).color if is_side(rise) else RISES[rise][5]
+	return side_rune(rise).color if is_side(rise) else RISES[kind(rise)][5]
 
 
 ## Everything he chose, as one change a stat.
@@ -174,7 +227,7 @@ func mods() -> Array[StatMod]:
 	var all: Array[StatMod] = []
 	for rise: int in RISES.size():
 		if held(rise) > 0:
-			all.append(StatMod.make(RISES[rise][2], RISES[rise][3], float(RISES[rise][4]) * held(rise)))
+			all.append(StatMod.make(RISES[rise][2], RISES[rise][3], float(RISES[rise][4]) * worth(rise)))
 	return all
 
 
@@ -193,7 +246,7 @@ func unpack(data: Array) -> void:
 	hunt = int(data[2])
 	for rise: Variant in data.slice(3):
 		var one := int(rise)
-		if taken.size() < 200 and ((one >= 0 and one < RISES.size()) or (is_side(one) and held(one) < SIDE_MOST and (held(one) > 0 or sides().size() < SIDE_CAP))):
+		if taken.size() < 200 and (is_rise(one) or (is_side(one) and held(one) < SIDE_MOST and (held(one) > 0 or sides().size() < SIDE_CAP))):
 			taken.append(one)
 	waiting = clampi(int(data[1]), 0, 20)
 	xp = clampi(int(data[0]), 0, need(level()) - 1)

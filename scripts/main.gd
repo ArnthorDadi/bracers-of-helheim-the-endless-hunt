@@ -238,6 +238,7 @@ func _level_up() -> void:
 		return
 	var worn := player.inventory.bracer.main_rune()
 	growth.main = worn.id if worn != null else &""
+	growth.luck = player.inventory.stat(&"find", 1.0)
 	Sound.play(&"power_up")
 	hud.show_message("Level %d" % growth.level(), StationView.GOLD)
 	if not ceremonies:
@@ -253,7 +254,7 @@ func _rise(rise: int) -> void:
 	player.inventory.take_rise(rise)
 	# More room for health comes filled.
 	player.health += maxf(0.0, player.max_health() - health_before)
-	hud.show_message("%s: %s" % [Growth.title(rise), "side weapon, level %d" % player.inventory.growth.held(rise) if Growth.is_side(rise) else Growth.RISES[rise][1]], Growth.color(rise))
+	hud.show_message("%s%s: %s" % ["%s " % Growth.TIERS[Growth.tier(rise)][0] if Growth.tier(rise) > 0 and not Growth.is_side(rise) else "", Growth.title(rise), "side weapon, level %d" % player.inventory.growth.held(rise) if Growth.is_side(rise) else player.inventory.growth.words(rise)], Growth.color(rise))
 	# The fight comes back with light bursting from him: gold for the level, and wider in the colour of what he chose.
 	level.add_effect(Burst.create(player.ground, RISE_LIGHT * 0.6, StationView.GOLD))
 	level.add_effect(Burst.create(player.ground, RISE_LIGHT, Growth.color(rise)))

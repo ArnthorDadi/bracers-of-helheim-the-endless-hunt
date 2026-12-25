@@ -24,12 +24,20 @@ static func make(p_stat: StringName, p_kind: Kind, p_value: float, p_tag: String
 
 ## The first number in `words`, taken `count` times, with its sign and percent: "+6 max health" three times is "+18".
 ## For what is held several times and adds up. "" when the words hold no number.
-static func times(words: String, count: int) -> String:
+static func times(words: String, count: float) -> String:
 	var found := RegEx.create_from_string("(\\+?)(\\d+(?:\\.\\d+)?)(%?)").search(words)
 	if found == null:
 		return ""
 	var sum := found.get_string(2).to_float() * count
-	return found.get_string(1) + (("%.2f" % sum).rstrip("0").rstrip(".") if found.get_string(2).contains(".") else str(roundi(sum))) + found.get_string(3)
+	# A whole number stays whole; half a point, which a rarer rise can give, is not rounded away.
+	var whole := not found.get_string(2).contains(".") and is_equal_approx(sum, roundf(sum))
+	return found.get_string(1) + (str(roundi(sum)) if whole else ("%.2f" % sum).rstrip("0").rstrip(".")) + found.get_string(3)
+
+
+## The same words with their number made `count` times as large: "+4% damage" twice is "+8% damage".
+static func scaled(words: String, count: float) -> String:
+	var found := RegEx.create_from_string("(\\+?)(\\d+(?:\\.\\d+)?)(%?)").search(words)
+	return words if found == null else words.substr(0, found.get_start()) + times(words, count) + words.substr(found.get_end())
 
 
 ## Text for item tooltips, such as "24% increased ice damage".
