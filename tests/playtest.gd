@@ -1222,6 +1222,16 @@ func _check_hoard() -> void:
 	_main.level.open_hoard(hoard_plain.ground, Chest.Tier.RICH)
 	await process_frame
 	_expect("without the ceremony he is handed one prize, and nothing stops", not _main.hoard_view.visible and not paused and hoard_drops.call().size() == 1)
+	var all_chests: Array = _main.level.actors.get_children().filter(func(node: Node) -> bool: return node is Chest)
+	var counted_before := [_main.level.chests_here, _main.level.chests_opened]
+	var small_chest: Chest = all_chests.filter(func(chest: Chest) -> bool: return not chest.hoard)[0]
+	_main.player._grace_left = 100000.0
+	_main.player.ground = small_chest.ground
+	for frame: int in 4:
+		await process_frame
+	_expect("the top left says how many chests stand on the map and how many he has opened: %d, then %d of them; '%s'" % [counted_before[0], _main.level.chests_opened, Hud.top_line("Stage 3", 7, _main.level.chests_opened, _main.level.chests_here)],
+		counted_before == [all_chests.size(), 0] and all_chests.size() >= 2 and small_chest.opened and _main.level.chests_opened == 1
+		and Hud.top_line("Stage 3", 7, 1, 5) == "Stage 3    Kills 7    Chests 1 / 5" and Hud.top_line("Stage 3", 7, 0, 0) == "Stage 3    Kills 7")
 	_main.ceremonies = false
 
 
