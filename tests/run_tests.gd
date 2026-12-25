@@ -1414,6 +1414,26 @@ func _test_home() -> void:
 		[end_door.reward, end_door.ender >= 0, MapTableView._describe(end_door, true).contains("The end of the hunt"), MapTableView._describe(end_door, true).contains("Prize:"),
 			MapTableView._describe(way_door, true).contains("Prize:"), MapOffer.REWARD_NAMES.size() == MapOffer.Reward.size(), MapOffer.REWARD_NAMES.slice(1).all(func(word: String) -> bool: return word != "")],
 		[MapOffer.Reward.NONE, true, true, false, true, true, true])
+	var sites_all := 0
+	var sites_wrong := 0
+	var sites_rows_two := 0
+	var sites_none := 0
+	var site_seen: MapOffer = null
+	for map_seed: int in 200:
+		var laid := HuntMap.build(map_seed)
+		for door: MapOffer in HuntMap.build(map_seed, MapOffer.SMITH_ODDS, MapOffer.SHRINE_ODDS, MapOffer.CAIRN_ODDS, 0.0).rows.reduce(func(all: Array, row: Array) -> Array: return all + row, []):
+			sites_none += 1 if door.site else 0
+		for row: int in laid.rows.size():
+			var here: Array = laid.rows[row].filter(func(door: MapOffer) -> bool: return door.site)
+			sites_all += here.size()
+			sites_rows_two += 1 if here.size() > 1 else 0
+			for door: MapOffer in here:
+				site_seen = door
+				if row + 1 < MapOffer.SITE_FIRST or row + 1 > MapOffer.SITE_LAST or door.smith or door.shrine or door.cairn or door.reward != MapOffer.Reward.NONE or not door.dangers.is_empty() or door.gifts() != 0 or door.rest() != 0.0:
+					sites_wrong += 1
+	_check("rest sites stand on the hunt's map: rooms with no fight, one a row at most, never on the first two stages nor the last two, never where someone waits; none when their odds are nought: %d on 200 maps" % sites_all,
+		[sites_all > 200, sites_wrong, sites_rows_two, sites_none, site_seen.title(), site_seen.color() == MapOffer.SITE_COLOR, MapTableView._describe(site_seen, true).contains("No fight here"), MapTableView._describe(site_seen, true).contains("Prize:")],
+		[true, 0, 0, 0, "Rest site", true, true, false])
 	var chooser := Inventory.new()
 	var before_known := RuneLibrary.known
 	var before_main := RuneLibrary.main
@@ -1518,8 +1538,8 @@ func _test_home() -> void:
 	_check("the sheet is taller than its window, and the window opens on the row he stands before, whichever it is",
 		[MapTableView.SHEET_HEIGHT > MapTableView.CHART.size.y * 1.5, range(1, Run.LENGTH + 1).all(in_window), MapTableView.scroll_for(1), MapTableView.scroll_for(Run.LENGTH)],
 		[true, true, MapTableView.SHEET_HEIGHT - MapTableView.CHART.size.y, 0.0])
-	var met_all := HuntMap.build(77, 1.0, 1.0, 1.0)
-	var met_none := HuntMap.build(77, 0.0, 0.0, 0.0)
+	var met_all := HuntMap.build(77, 1.0, 1.0, 1.0, 0.0)
+	var met_none := HuntMap.build(77, 0.0, 0.0, 0.0, 0.0)
 	var met_rows_right := true
 	var met_stages_same := true
 	for row: int in met_all.rows.size():

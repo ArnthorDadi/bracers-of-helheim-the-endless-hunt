@@ -18,7 +18,7 @@ var links: Array[Array] = []
 
 ## Its own dice, from the seed alone: nothing else in the hunt rolls differently for it.
 ## `smith`, `shrine` and `cairn` are the odds that a row holds one: Brokk, a shrine of Hel, a fallen hunter's cairn.
-static func build(from_seed: int, smith := MapOffer.SMITH_ODDS, shrine := MapOffer.SHRINE_ODDS, cairn := MapOffer.CAIRN_ODDS) -> HuntMap:
+static func build(from_seed: int, smith := MapOffer.SMITH_ODDS, shrine := MapOffer.SHRINE_ODDS, cairn := MapOffer.CAIRN_ODDS, site := MapOffer.SITE_ODDS) -> HuntMap:
 	var map := HuntMap.new()
 	map.seed_used = from_seed
 	var rng := RandomNumberGenerator.new()
@@ -72,6 +72,15 @@ static func build(from_seed: int, smith := MapOffer.SMITH_ODDS, shrine := MapOff
 				door.shrine = true
 			else:
 				door.cairn = true
+	# Rest sites: rooms with no fight, one a row at most, on a stage no one waits on. Dice of their own again.
+	var camp := RandomNumberGenerator.new()
+	camp.seed = from_seed + 2
+	for stage: int in range(MapOffer.SITE_FIRST, MapOffer.SITE_LAST + 1):
+		var roll := camp.randf()
+		var pick := camp.randi()
+		var bare: Array = map.rows[stage - 1].filter(func(door: MapOffer) -> bool: return not door.smith and not door.shrine and not door.cairn)
+		if roll < site and not bare.is_empty():
+			(bare[pick % bare.size()] as MapOffer).make_site()
 	return map
 
 
@@ -80,7 +89,7 @@ func raise_cairn(stage: int, gift: int, by: String) -> void:
 	if stage < 2 or stage >= rows.size():
 		return
 	var row: Array = rows[stage - 1]
-	var free: Array = row.filter(func(door: MapOffer) -> bool: return not door.smith and not door.shrine)
+	var free: Array = row.filter(func(door: MapOffer) -> bool: return not door.smith and not door.shrine and not door.site)
 	if free.is_empty():
 		return
 	for door: MapOffer in row:

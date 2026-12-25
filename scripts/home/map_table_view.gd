@@ -333,7 +333,7 @@ func _build_nodes() -> void:
 					box.set_border_width_all(3)
 					box.border_color = Color(GOLD, 0.9)
 				node.add_theme_stylebox_override(state, box)
-			var prize := &"crown" if _map.rows[row].size() == 1 else PRIZE_PICTURES[offer.reward]
+			var prize := &"crown" if _map.rows[row].size() == 1 else (&"rest" if offer.site else PRIZE_PICTURES[offer.reward])
 			if prize != &"":
 				var picture := TextureRect.new()
 				picture.texture = RuneArt.picture(prize, Color(0.07, 0.08, 0.12))
@@ -433,6 +433,8 @@ func _draw_legend() -> void:
 		draw_circle(at + Vector2(7, -6), 7.0, MapOffer.COLORS[mood])
 		TitleCard.draw_text(self, MapOffer.MOODS[mood], at + Vector2(20, 0), 14, Color(MapOffer.COLORS[mood], 0.95), 4)
 		at.x += 34.0 + TitleCard.width_of(MapOffer.MOODS[mood], 14)
+	draw_circle(at + Vector2(7, -6), 7.0, MapOffer.SITE_COLOR)
+	TitleCard.draw_text(self, "Rest site", at + Vector2(20, 0), 14, Color(MapOffer.SITE_COLOR, 0.95), 4)
 	# A slim bar at the window's edge: where on the sheet he looks.
 	var track := Rect2(CHART.end.x + 4.0, CHART.position.y, 3.0, CHART.size.y)
 	draw_rect(track, Color(1, 1, 1, 0.08))
@@ -521,7 +523,8 @@ func _add_card(offer: MapOffer, at: Vector2, on_the_way := false, waits := "") -
 	picture.position = Vector2(24, CARD.y - PICTURE - 20)
 	picture.size = Vector2(CARD.x - 48, PICTURE)
 	card.add_child(picture)
-	if waits != "":
+	# No one waits at a rest site, and nothing done there counts for a deed.
+	if waits != "" and not offer.site:
 		# Who he will meet at the end of it, along the top of the picture.
 		var foe := _tag(" %s " % waits, Color(1.0, 0.62, 0.5))
 		foe.name = "BossTag"
@@ -559,7 +562,7 @@ func _add_card(offer: MapOffer, at: Vector2, on_the_way := false, waits := "") -
 		shrine.position = picture.position + Vector2(6, 30)
 		Flourish.glint(shrine, MapOffer.SHRINE_COLOR.lightened(0.5))
 		card.add_child(shrine)
-	if inventory.deeds.wants(offer):
+	if inventory.deeds.wants(offer) and not offer.site:
 		# On the picture, where no card's words can reach it.
 		var tag := _tag(" Counts for a deed ", GOLD)
 		tag.name = "DeedTag"
@@ -595,6 +598,15 @@ func _tag(words: String, color: Color) -> Label:
 
 static func _describe(offer: MapOffer, on_the_way := false, sockets_full := false) -> String:
 	var lines: PackedStringArray = ["[font_size=28][color=#%s]%s[/color][/font_size]" % [offer.color().to_html(false), offer.title()]]
+	if offer.site:
+		lines.append("[font_size=20][color=#%s]No fight here[/color][/font_size]" % offer.color().to_html(false))
+		lines.append("")
+		lines.append("Choose one by the fire:")
+		lines.append("%s Rest: %d%% of your health back" % [RuneArt.inline(&"rest", MapOffer.SITE_COLOR, 16), roundi(MapOffer.SITE_HEAL * 100.0)])
+		lines.append("%s Work: %s" % [RuneArt.inline(&"awl", MapOffer.REWARD_COLORS[MapOffer.Reward.FORGE], 16), ("%d embers" % MapOffer.REWARD_ORBS) if sockets_full else "a new bracer socket"])
+		lines.append("")
+		lines.append("No gift of the gods, no boss, no souls.")
+		return "\n".join(lines)
 	# Right under the name: it is what the door is picked for.
 	var prize_color := MapOffer.REWARD_COLORS[offer.reward]
 	# With all sockets cut, a socket's prize is paid in embers: the picture follows the words.
