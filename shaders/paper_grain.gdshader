@@ -4,6 +4,9 @@ render_mode blend_mul, unshaded;
 // when the camera moves.
 
 uniform float strength = 0.22;
+// How much darker the corners of the screen are than its middle: the eye is drawn to him. In this
+// shader, which already covers the screen, so it costs no pass of its own.
+uniform float vignette = 0.3;
 varying vec2 place;
 
 float hash(vec2 p) {
@@ -27,5 +30,6 @@ void fragment() {
 	float blotch = noise(place / 90.0) * 0.6 + noise(place / 23.0) * 0.4;
 	float fibre = smoothstep(0.78, 1.0, noise(vec2(place.x / 46.0 + place.y / 300.0, place.y / 3.0)));
 	float dark = strength * (0.45 * fine + 0.75 * blotch) + 0.1 * fibre * strength;
-	COLOR = vec4(vec3(1.0 - dark), 1.0);
+	float corner = smoothstep(0.38, 0.78, distance(SCREEN_UV, vec2(0.5)));
+	COLOR = vec4(vec3((1.0 - dark) * (1.0 - vignette * corner)), 1.0);
 }

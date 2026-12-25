@@ -27,6 +27,9 @@ static func create(level: Level, at: Vector2, p_worth: int, flying := false) -> 
 	shard._pulled = flying
 	shard.position = Iso.to_screen(at)
 	shard.material = Iso.glow()
+	var halo := Glow.halo(COLOR, 13.0 + 2.0 * sqrt(float(p_worth)), 0.55)
+	halo.position = Vector2(0, -8)
+	shard.add_child(halo)
 	return shard
 
 
