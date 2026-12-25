@@ -139,6 +139,8 @@ var ambushes: Array[Vector2] = []
 ## Graves that have not let their draugr out yet.
 var graves := 0
 var is_swept := false
+## The boss of this map has fallen. False on a map that never had one.
+var boss_fell := false
 ## Seconds the map has been empty. A split elite's twins come a moment after it dies.
 var _empty_for := 0.0
 var boss: Boss
@@ -207,9 +209,15 @@ func _process(delta: float) -> void:
 		_wake_nearby()
 
 
-## The clock runs on a hunt's map while its boss and the hunter both live.
+## The clock runs on a hunt's map while its boss and the hunter both live, and with Menace.endless on
+## after the boss's fall too: who stays to reap the waves stays on the clock.
 func is_timed() -> bool:
-	return timed and not is_home and boss != null and not player.is_dead()
+	return timed and not is_home and (boss != null or is_endless()) and not player.is_dead()
+
+
+## The boss of this map has fallen and the dead keep coming.
+func is_endless() -> bool:
+	return boss_fell and Menace.endless and Menace.swarm > 0.0 and not is_home
 
 
 ## How long a stage's clock runs: longer with what he holds for it.
@@ -317,6 +325,7 @@ func _clear(p_depth: int, map_seed: int) -> void:
 	_empty_for = 0.0
 	torches.clear()
 	boss = null
+	boss_fell = false
 	sealed = false
 	seals.clear()
 	portal = null
@@ -565,6 +574,7 @@ func on_enemy_died(enemy: Draugr) -> void:
 	if enemy == boss:
 		var fallen := boss.short_name
 		boss = null
+		boss_fell = true
 		sealed = false
 		for seal: Seal in seals:
 			seal.open()
@@ -574,13 +584,15 @@ func on_enemy_died(enemy: Draugr) -> void:
 		player.camera.look(enemy.position, 0.18, 0.7)
 		add_effect(LastLight.create(self, enemy.ground))
 		announced.emit("%s has fallen" % fallen, "%s cleared" % Run.title(depth), Color(1.0, 0.85, 0.45), enemy.position)
-		# The swarm ends with him, and the way on opens where he fell.
+		# The way on opens where he fell. With Menace.endless the swarm comes on in waves and the clock runs.
 		portal = Portal.create(self, map.constrain(enemy.ground, Portal.REACH))
 		add_effect(portal)
 		Sound.play(&"portal")
 		Sound.play(&"victory")
 		Sound.play_music(&"dungeon")
 		message.emit("The way home is open", Color(0.5, 0.9, 1.0))
+		if is_endless():
+			message.emit("The dead keep coming, stronger each wave. Leave, or stay and reap.", Color(1.0, 0.6, 0.45))
 		cleared.emit()
 
 

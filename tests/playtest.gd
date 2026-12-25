@@ -5349,6 +5349,30 @@ func _check_swarm_stage() -> void:
 		await process_frame
 	_expect("when the boss falls the swarm ends and the way on opens where he fell", level.swarm.groups == groups_at_fall and not level.swarm.is_coming()
 		and level.portal != null and level.portal.ground.distance_to(fell_at) < 60.0 and level.portal.ground.distance_to(level.map.boss_at()) > 80.0)
+	# With the knob for it the dead keep coming after the boss, in waves that harden, and the clock runs on.
+	var quiet_clock := level.is_timed()
+	Menace.endless = true
+	var weak_of := func(group: Array[Draugr]) -> Array[Draugr]: return group.filter(func(enemy: Draugr) -> bool: return enemy.is_fodder and enemy.elite_name == "")
+	level.swarm.tick(0.1)
+	level.swarm.groups = 0
+	var clock_before := level.time_left
+	level._run_clock(1.0)
+	var wave_one: Array[Draugr] = weak_of.call(level.swarm.send())
+	var first_wave := level.swarm.wave()
+	var first_elites := level.swarm.elite_each()
+	level.swarm.after = Swarm.WAVE_EACH * 3.0 + 1.0
+	level.swarm.tick(0.1)
+	level.swarm.groups = 0
+	var late := level.swarm.send()
+	var wave_four: Array[Draugr] = weak_of.call(late)
+	_expect("with the boss fallen the dead keep coming and the clock runs on; each wave has more health and a harder blow, and elites lead more often: wave %d then %d, health %.0f then %.0f" % [first_wave, level.swarm.wave(), wave_one[0].max_health if not wave_one.is_empty() else 0.0, wave_four[0].max_health if not wave_four.is_empty() else 0.0],
+		not quiet_clock and level.is_endless() and level.is_timed() and level.swarm.is_coming() and is_equal_approx(level.time_left, clock_before - 1.0)
+		and first_wave == 1 and level.swarm.wave() == 4 and first_elites == Swarm.ELITE_EACH and level.swarm.elite_each() == 1 and late[0].elite_name != ""
+		and not wave_one.is_empty() and not wave_four.is_empty()
+		and is_equal_approx(wave_four[0].max_health / wave_one[0].max_health, (1.0 + Swarm.WAVE_HEALTH * 4.0) / (1.0 + Swarm.WAVE_HEALTH))
+		and is_equal_approx(wave_four[0].damage / wave_one[0].damage, (1.0 + Swarm.WAVE_DAMAGE * 4.0) / (1.0 + Swarm.WAVE_DAMAGE)))
+	Menace.endless = false
+	_expect("without that knob the map is quiet after the boss and the clock stands", not level.is_endless() and not level.is_timed() and not level.swarm.is_coming())
 	Menace.swarm = 0.0
 	await _close()
 

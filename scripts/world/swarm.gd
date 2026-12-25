@@ -1,7 +1,8 @@
 class_name Swarm
 extends RefCounted
 ## The dead keep coming. While the map's boss lives, groups of them rise beyond the edge of the screen
-## and come for the hunter, larger and closer together the longer he takes. They stop when the boss falls.
+## and come for the hunter, larger and closer together the longer he takes. When the boss falls they stop,
+## or with Menace.endless come on in waves: each wave has more health, a harder blow and more elites.
 ## It has dice of its own, so the map is built the same with or without it.
 
 ## Seconds on the map before the first group.
@@ -38,11 +39,19 @@ const WARLOCK_EACH := 3
 ## Once the boss is in the fight the groups stand back: this many come to blows, and of the rest only
 ## every second one comes at all, with a bow or a spell. He is not to be hidden behind a wall of claws.
 const BOSS_MELEE := 2
+## After the boss's fall a new wave begins every so many seconds. Each adds this share to the health and to
+## the blow of whoever comes with it, and from wave to wave an elite leads a group more often.
+const WAVE_EACH := 20.0
+const WAVE_HEALTH := 0.25
+const WAVE_DAMAGE := 0.15
 
 var time := 0.0
 var groups := 0
 var rushes := 0
 var _fill := 0.0
+## Seconds since the boss fell, while the dead keep coming.
+var after := 0.0
+var _wave_told := 0
 var _call := CALL_EACH
 var _level: Level
 var _left := FIRST
@@ -55,7 +64,24 @@ func _init(level: Level, map_seed: int) -> void:
 
 
 func is_coming() -> bool:
-	return Menace.swarm > 0.0 and not _level.is_home and _level.boss != null and not _level.player.is_dead()
+	return Menace.swarm > 0.0 and not _level.is_home and (_level.boss != null or _level.is_endless()) and not _level.player.is_dead()
+
+
+## Which wave after the boss's fall this is: 0 while he lives, 1 from his fall, one more every WAVE_EACH seconds.
+func wave() -> int:
+	return 1 + int(after / WAVE_EACH) if _level.is_endless() else 0
+
+
+## Every so many groups an elite leads one: more often from wave to wave, down to every group.
+func elite_each() -> int:
+	return maxi(1, ELITE_EACH - maxi(0, wave() - 1))
+
+
+## Who comes after the boss's fall is of the wave he comes with.
+func _harden(enemy: Draugr) -> void:
+	var number := wave()
+	if number > 0:
+		enemy.harden(1.0 + WAVE_HEALTH * number, 1.0 + WAVE_DAMAGE * number)
 
 
 func gap() -> float:
@@ -86,6 +112,12 @@ func tick(delta: float) -> void:
 	if not is_coming():
 		return
 	time += delta
+	if _level.is_endless():
+		after += delta
+		if wave() > _wave_told:
+			_wave_told = wave()
+			if _wave_told > 1:
+				_level.message.emit("Wave %d: the dead grow stronger." % _wave_told, Color(1.0, 0.6, 0.45))
 	_left -= delta * Menace.swarm_at(_level.depth)
 	_fill -= delta
 	_call -= delta
@@ -136,6 +168,7 @@ func rush() -> Array[Draugr]:
 			continue
 		var enemy := _level.spawn(_level.swarm_kind(1.0), at)
 		enemy.make_fodder()
+		_harden(enemy)
 		_level.wake(enemy)
 		ring.append(enemy)
 	if not ring.is_empty():
@@ -150,7 +183,7 @@ func send() -> Array[Draugr]:
 	var at := spot()
 	if not at.is_finite() or _level.awake.size() >= MOST:
 		return group
-	if groups == 0:
+	if groups == 0 and _level.boss != null:
 		_level.message.emit("The dead keep coming. Find %s." % _level.boss.short_name, Color(1.0, 0.6, 0.45))
 	groups += 1
 	var fight := is_boss_fight()
@@ -164,11 +197,12 @@ func send() -> Array[Draugr]:
 			# The plain dead are the many. Whoever leaps, shoots or casts is as strong as ever.
 			if kind == _level.swarm_kind(1.0):
 				group.back().make_fodder()
-	if groups % ELITE_EACH == 0:
+	if groups % elite_each() == 0:
 		group[0].make_elite(_dice.randi() % Draugr.ELITES.size())
 	if groups % WARLOCK_EACH == 0 and _level.swarm_kind(-1.0) != null:
 		group.append(_level.spawn(_level.swarm_kind(-1.0), at))
 	for enemy: Draugr in group:
+		_harden(enemy)
 		_level.wake(enemy)
 	return group
 
