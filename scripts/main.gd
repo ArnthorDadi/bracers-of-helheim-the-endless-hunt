@@ -122,7 +122,11 @@ func _ready() -> void:
 			hud.show_message(player.inventory.replace_with(prize), prize.color())
 			Sound.play(&"equip")
 		elif prize.kind == Loot.Kind.ARTIFACT:
+			# One that lengthens the clock does so for the stage he stands in too.
+			var clock := level.stage_time()
 			hud.show_message(player.inventory.take_artifact(prize.artifact), prize.color())
+			if level.is_timed():
+				level.time_left += level.stage_time() - clock
 			Sound.play(&"equip")
 		elif prize.kind == Loot.Kind.RUNE:
 			# A rune he can use at once goes into the bracer; one he has grows; a support with no socket

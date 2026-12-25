@@ -395,10 +395,11 @@ func _stop_effects() -> void:
 
 ## What is in each socket, readable without hovering.
 ## Where the artifact he took as number `index` stands in the list under the orbs, when he holds `count`:
-## two columns of seven, and of nine with closer lines when he holds more than fourteen.
+## two columns of seven, of nine with closer lines when he holds more than fourteen, and three columns of
+## nine, names only, past eighteen.
 static func artifact_at(index: int, count := 1) -> Vector2:
 	var rows := artifact_rows(count)
-	return Vector2(BAG_AT.x + (index / rows) * 312.0, 392.0 + (index % rows) * (40.0 if rows == 7 else 32.0))
+	return Vector2(BAG_AT.x + (index / rows) * (312.0 if count <= 18 else 208.0), 392.0 + (index % rows) * (40.0 if rows == 7 else 32.0))
 
 
 static func artifact_rows(count: int) -> int:
@@ -415,6 +416,10 @@ func _draw_artifacts() -> void:
 	for i: int in held.size():
 		var at := artifact_at(i, held.size())
 		ItemArt.draw_artifact(_captions, Rect2(at, Vector2.ONE * (28.0 if close else 34.0)), held[i])
+		if held.size() > 18:
+			# No room for what each gives: the Stats screen says it.
+			TitleCard.draw_text(_captions, Artifacts.title(held[i]), at + Vector2(34, 19), 14, Artifacts.COLOR, 4)
+			continue
 		TitleCard.draw_text(_captions, Artifacts.title(held[i]), at + Vector2(44, 12 if close else 15), 15 if close else 16, Artifacts.COLOR, 4)
 		# The first sentence: the second only explains what fire, ice or lightning do.
 		TitleCard.draw_text(_captions, Artifacts.says(held[i]).get_slice(". ", 0).trim_suffix("."), at + Vector2(44, 26 if close else 32), 12 if close else 13, ItemTile.QUIET, 4)

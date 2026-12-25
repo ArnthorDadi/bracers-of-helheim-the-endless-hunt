@@ -170,6 +170,10 @@ const PICTURES := {
 	&"relic_tail": [
 		"............", "....wwoo....", "...wooooo...", "..wood.ood..", "..wod...od..", "..woo...od..",
 		"...wooo.od..", "....woo.od..", ".......ood..", "......oodd..", "....ooodd...", "............"],
+	# An hourglass, half run.
+	&"relic_hourglass": [
+		"............", "..ssssssss..", "..wo....od..", "..wooooood..", "...wooood...", "....wood....",
+		"....w.od....", "...w.o..d...", "..w..o...d..", "..wooooood..", "..ssssssss..", "............"],
 }
 
 static var _textures: Dictionary[StringName, ImageTexture] = {}

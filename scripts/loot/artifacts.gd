@@ -25,6 +25,7 @@ const ALL: Array[Array] = [
 	[&"eye", "Heimdall's Eye", "The map shows 50% further", &"sight", StatMod.Kind.INCREASED, 0.5],
 	[&"cloak", "Freyja's Cloak", "Dodges carry 30% further", &"dodge_length", StatMod.Kind.INCREASED, 0.3],
 	[&"tail", "Ratatoskr's Tail", "Dodges come back 30% faster", &"dodge_recharge", StatMod.Kind.INCREASED, 0.3],
+	[&"hourglass", "Skuld's Hourglass", "Each stage's clock runs 45 seconds longer", &"stage_time", StatMod.Kind.FLAT, 45.0],
 ]
 
 ## The three that add an element show it in their picture: the frame stays an artifact's own.
