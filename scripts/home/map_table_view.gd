@@ -333,7 +333,7 @@ func _build_nodes() -> void:
 					box.set_border_width_all(3)
 					box.border_color = Color(GOLD, 0.9)
 				node.add_theme_stylebox_override(state, box)
-			var prize := &"crown" if _map.rows[row].size() == 1 else (&"rest" if offer.site else PRIZE_PICTURES[offer.reward])
+			var prize := &"crown" if _map.rows[row].size() == 1 else (&"coin" if offer.trove else &"rest" if offer.site else PRIZE_PICTURES[offer.reward])
 			if prize != &"":
 				var picture := TextureRect.new()
 				picture.texture = RuneArt.picture(prize, Color(0.07, 0.08, 0.12))
@@ -435,6 +435,9 @@ func _draw_legend() -> void:
 		at.x += 34.0 + TitleCard.width_of(MapOffer.MOODS[mood], 14)
 	draw_circle(at + Vector2(7, -6), 7.0, MapOffer.SITE_COLOR)
 	TitleCard.draw_text(self, "Rest site", at + Vector2(20, 0), 14, Color(MapOffer.SITE_COLOR, 0.95), 4)
+	at.x += 34.0 + TitleCard.width_of("Rest site", 14)
+	draw_circle(at + Vector2(7, -6), 7.0, MapOffer.TROVE_COLOR)
+	TitleCard.draw_text(self, "Treasure", at + Vector2(20, 0), 14, Color(MapOffer.TROVE_COLOR, 0.95), 4)
 	# A slim bar at the window's edge: where on the sheet he looks.
 	var track := Rect2(CHART.end.x + 4.0, CHART.position.y, 3.0, CHART.size.y)
 	draw_rect(track, Color(1, 1, 1, 0.08))
@@ -598,6 +601,14 @@ func _tag(words: String, color: Color) -> Label:
 
 static func _describe(offer: MapOffer, on_the_way := false, sockets_full := false) -> String:
 	var lines: PackedStringArray = ["[font_size=28][color=#%s]%s[/color][/font_size]" % [offer.color().to_html(false), offer.title()]]
+	if offer.trove:
+		lines.append("[font_size=20][color=#%s]No fight here[/color][/font_size]" % offer.color().to_html(false))
+		lines.append("")
+		lines.append("A chest stands unguarded.")
+		lines.append("%s Take one of its three prizes" % RuneArt.inline(&"coin", MapOffer.TROVE_COLOR, 16))
+		lines.append("")
+		lines.append("No gift of the gods, no boss, no souls.")
+		return "\n".join(lines)
 	if offer.site:
 		lines.append("[font_size=20][color=#%s]No fight here[/color][/font_size]" % offer.color().to_html(false))
 		lines.append("")

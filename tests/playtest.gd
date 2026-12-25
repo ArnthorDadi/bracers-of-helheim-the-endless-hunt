@@ -184,6 +184,7 @@ func _open(save_path: String = "") -> void:
 	_main.smith_odds = 0.0
 	# Rest sites take a stage's fight away: only their own check lets them stand.
 	_main.site_odds = 0.0
+	_main.trove_odds = 0.0
 	# The stop to make ready waits for a click: only its own check lets it.
 	_main.ready_stop = false
 	# The roads of the hunt's map leave one to three doors, by its own dice: only their own checks walk them.
@@ -5925,6 +5926,37 @@ func _check_rest_site() -> void:
 	view.take(SiteView.WORK)
 	await process_frame
 	_expect("or he works, and his bracer has a socket more: %d" % player.inventory.bracer.socket_count, player.inventory.bracer.socket_count == sockets_before + 1 or Loot.sockets_full)
+	table.close()
+	# A treasure room: a chest and no fight. He takes one of three and the way goes on.
+	_main.site_odds = 0.0
+	_main.trove_odds = 1.0
+	_main._map = null
+	player.inventory.hunt_seed = 78
+	map = _main.hunt_map()
+	at = -1
+	for column: int in map.rows[2].size():
+		if (map.rows[2][column] as MapOffer).trove:
+			at = column
+	from = -1
+	for column: int in map.links[1].size():
+		if (map.links[1][column] as Array).has(at):
+			from = column
+	player.inventory.hunt_path.assign([0, from])
+	_main._site_after = 0
+	_main._choose_next(3)
+	await process_frame
+	var trove: MapOffer = map.rows[2][maxi(at, 0)]
+	_main._choose(trove)
+	await process_frame
+	var chest_shown: bool = _main.hoard_view.visible and paused and not _main.site_view.visible
+	var chest_prizes: int = _main.hoard_view._prizes.size()
+	_main.hoard_view.chosen.emit(null)
+	_main.hoard_view.hide()
+	await process_frame
+	await process_frame
+	_expect("a treasure room opens a chest of %d with no fight, and when he has chosen the way on opens for the stage after it" % chest_prizes,
+		at >= 0 and trove.title() == "Treasure room" and chest_shown and chest_prizes == 3 and _main._next_stage == 4 and table.visible and not _main._trove_open
+		and player.inventory.hunt_path == ([0, from, at] as Array[int]))
 	table.close()
 	paused = false
 	await _close()

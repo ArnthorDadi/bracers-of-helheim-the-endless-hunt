@@ -65,6 +65,9 @@ var _realms_told: Array[Biome.Kind] = []
 ## How often a smith waits on one of the roads on the way: 0 never, 1 always.
 var smith_odds := MapOffer.SMITH_ODDS
 var site_odds := MapOffer.SITE_ODDS
+var trove_odds := MapOffer.TROVE_ODDS
+## A treasure room's chest stands open: when he has taken from it, the way goes on.
+var _trove_open := false
 ## Whether he stops to make ready before each stage of a hunt. The scripted hunts switch it off.
 var ready_stop := true
 ## True while the Gear page is open for making ready: the door is chosen, the stage not yet begun.
@@ -125,6 +128,11 @@ func _ready() -> void:
 	stats_view.closed.connect(_back_to_ready.call_deferred)
 	blessing_view.chosen.connect(_bless)
 	$Interface.add_child(hoard_view)
+	# After the prize is his (the handler below this one runs first): a treasure room's chest was the whole room.
+	hoard_view.chosen.connect.call_deferred(func(_prize: Loot) -> void:
+		if _trove_open:
+			_trove_open = false
+			_after_room())
 	hoard_view.chosen.connect(func(prize: Loot) -> void:
 		get_tree().paused = false
 		if prize == null:
@@ -506,7 +514,7 @@ func hunt_map() -> HuntMap:
 		inventory.hunt_seed = maxi(1, dice.randi())
 		inventory.hunt_path.clear()
 	if _map == null or _map.seed_used != inventory.hunt_seed:
-		_map = HuntMap.build(inventory.hunt_seed, smith_odds, shrine_odds, cairn_odds, site_odds)
+		_map = HuntMap.build(inventory.hunt_seed, smith_odds, shrine_odds, cairn_odds, site_odds, trove_odds)
 		if own_cairns and inventory.grave_gift >= 0:
 			_map.raise_cairn(inventory.grave_stage, inventory.grave_gift, inventory.grave_by)
 	return _map
@@ -641,6 +649,28 @@ func _rest_at_site(choice: int) -> void:
 		player.heal(player.max_health() * MapOffer.SITE_HEAL)
 		hud.show_message("You rested by the fire: +%d health" % roundi(player.health - wounded), MapOffer.SITE_COLOR)
 		Sound.play(&"rest")
+	_after_room()
+
+
+## A treasure room: a rich chest's three prizes, by dice of the hunt's seed and the stage, and no fight for them.
+func _open_trove(stage: int) -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash([player.inventory.hunt_seed, stage, "trove"])
+	var prizes: Array[Loot] = []
+	for i: int in Chest.PRIZES[Chest.Tier.RICH]:
+		prizes.append(Loot.choice(stage, player.inventory.stat(&"find", 1.0) - 1.0, dice))
+	Loot.one_orb(prizes, dice)
+	player.inventory.fresh_artifacts(prizes, dice)
+	_trove_open = true
+	_open_hoard(prizes, Chest.Tier.RICH, player.ground)
+	# Without the ceremony the best of them was taken at once.
+	if not hoard_view.visible:
+		_trove_open = false
+		_after_room()
+
+
+## A room without a fight is behind him: the way on, from the stage after it.
+func _after_room() -> void:
 	get_tree().paused = false
 	var after := _site_after
 	if level.is_home:
@@ -659,6 +689,9 @@ func _choose(offer: MapOffer) -> void:
 		_walk(stage, offer)
 		_site_after = stage + 1
 		_next_stage = 0
+		if offer.trove:
+			_open_trove(stage)
+			return
 		if not ceremonies:
 			_rest_at_site(SiteView.REST)
 			return
