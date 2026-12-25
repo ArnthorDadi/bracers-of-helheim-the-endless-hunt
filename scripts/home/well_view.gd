@@ -15,7 +15,7 @@ func _init() -> void:
 
 func _draw() -> void:
 	super()
-	TitleCard.draw_text(self, "%d %s" % [inventory.souls, "soul" if inventory.souls == 1 else "souls"], Vector2(340, 82), 26, SOUL, 5)
+	RuneArt.draw_count(self, &"soul", "%d %s" % [inventory.souls, "soul" if inventory.souls == 1 else "souls"], Vector2(340, 82), 26, SOUL, 5)
 
 
 func _refresh() -> void:

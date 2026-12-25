@@ -155,7 +155,7 @@ func _draw() -> void:
 			# Only near the end, when it is a reason to stay and not a chore.
 			var ambushes := "" if level.hidden() == 0 else "%s%d ambush%s" % ["" if level.left() == 0 else "  +  ", level.hidden(), "" if level.hidden() == 1 else "es"]
 			_text("%s%s" % ["" if level.left() == 0 else "%d left" % level.left(), ambushes], Vector2(24, 88), 17, TIP_COLOR)
-		_text("%d gold" % player.inventory.gold, Vector2(24, 62), 17, Loot.GOLD_COLOR)
+		RuneArt.draw_count(self, &"coin", "%d gold" % player.inventory.gold, Vector2(24, 62), 17, Loot.GOLD_COLOR, 5)
 		# The artifacts he holds, small, in the order he took them. The one under the pointer says what it is.
 		var held := player.inventory.artifacts.held
 		for i: int in held.size():

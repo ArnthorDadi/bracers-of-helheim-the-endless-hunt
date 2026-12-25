@@ -210,8 +210,8 @@ func age() -> float:
 
 ## What no end of a hunt takes from him.
 func _add_kept(inventory: Inventory) -> void:
-	_rows.append(["Souls kept", inventory.souls, "", Station.SOUL])
-	_rows.append(["Renown kept", inventory.renown, "", Station.RUNE])
+	_rows.append(["Souls kept", inventory.souls, "", Station.SOUL, &"soul"])
+	_rows.append(["Renown kept", inventory.renown, "", Station.RUNE, &"renown"])
 	_inventory = inventory
 	_next = next_steps(inventory)
 
@@ -346,7 +346,12 @@ func _draw_row(canvas: CanvasItem, row: Array, y: float, age: float) -> void:
 		return
 	var alpha := minf(1.0, age / 0.15)
 	var counted := roundi(float(row[1]) * ease(minf(1.0, age / COUNT_TIME), 0.4))
-	TitleCard.draw_text(canvas, row[0], Vector2(-14.0 - TitleCard.width_of(row[0], 20), y), 20, Color(1, 1, 1, 0.7 * alpha), 5)
+	var label_at := Vector2(-14.0 - TitleCard.width_of(row[0], 20), y)
+	TitleCard.draw_text(canvas, row[0], label_at, 20, Color(1, 1, 1, 0.7 * alpha), 5)
+	if row.size() > 4:
+		# What he keeps has its picture before its name, as wherever else it is counted.
+		var id: StringName = row[4]
+		canvas.draw_texture_rect(RuneArt.picture(id, RuneArt.RESOURCE_COLORS[id]), RuneArt.count_place(label_at - Vector2(RuneArt.count_room(20), 0), 20), false, Color(1, 1, 1, alpha))
 	TitleCard.draw_text(canvas, "%d%s" % [counted, row[2]], Vector2(14, y + 2), 26, Color(row[3], alpha), 6)
 
 
