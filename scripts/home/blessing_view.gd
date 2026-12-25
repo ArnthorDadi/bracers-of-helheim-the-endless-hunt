@@ -157,6 +157,15 @@ static func row_words(described: String) -> Array[String]:
 	return [small.call("\n".join(parts[0])), "%s\n%s" % ["\n".join(parts[1]), foot]]
 
 
+## What a card says of the ones he carries already: how many of how many, and whether this pick fills it.
+static func carry_words(held: int, most: int, adding: int) -> String:
+	if held == 0:
+		return "New to this hunt."
+	var last := held + adding >= most
+	var adds := ("the last two" if last else "two more") if adding > 1 else ("the last" if last else "another")
+	return "You carry %d of %d. This adds %s." % [held, most, adds]
+
+
 ## What a card says: the gift, how it stands with what he carries, and what it leads to.
 static func describe(gifts: Blessings, blessing: int, bargain := false, lucky := false, unfound := false) -> String:
 	var held := gifts.held(blessing)
@@ -185,8 +194,7 @@ static func describe(gifts: Blessings, blessing: int, bargain := false, lucky :=
 		# no room for both, and "given once" matters less than "new".
 		lines.append("[color=#%s]%s[/color]" % [(GOLD if unfound else QUIET).to_html(false), "Never held before." if unfound else "Given once."])
 	else:
-		var adds := "two more" if bargain or lucky else "another"
-		lines.append("[color=#%s]%s[/color]" % [QUIET.to_html(false), "New to this hunt." if held == 0 else "You carry %d. This adds %s." % [held, adds]])
+		lines.append("[color=#%s]%s[/color]" % [QUIET.to_html(false), carry_words(held, int(Blessings.ALL[blessing][5]), 2 if bargain or lucky else 1)])
 	# Only the first time: after that the way is already open or already known.
 	if held == 0:
 		for way: Array in gifts.leads_to(blessing):
