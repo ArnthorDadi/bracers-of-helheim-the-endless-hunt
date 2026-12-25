@@ -301,9 +301,19 @@ func _test_inventory() -> void:
 		[true, true, &"mjolnir", [&"mjolnir"] as Array[StringName]])
 
 	var target := BracerForge.roll(Bracer.Rarity.RARE, 5, bag.rng)
-	for i: int in 3:
-		bag.use_orb(Orb.Kind.THREAD, target, 5)
-	_check("threads reroll links until they run out", [bag.find_orb(Orb.Kind.THREAD), bag.use_orb(Orb.Kind.THREAD, target, 5)], [null, false])
+	target.socket_count = Bracer.MAX_SOCKETS
+	target.links.assign([Vector2i(0, 1)])
+	var thread_grew := true
+	var threads_used := 0
+	while bag.find_orb(Orb.Kind.THREAD) != null and target.links.size() < Bracer.MAX_SOCKETS - 1:
+		var links_before := target.links.size()
+		thread_grew = bag.use_orb(Orb.Kind.THREAD, target, 5) and target.links.size() > links_before and thread_grew
+		threads_used += 1
+	var all_linked := Bracer.new()
+	all_linked.links.assign([Vector2i(0, 1), Vector2i(1, 2), Vector2i(2, 3), Vector2i(3, 4)])
+	_check("a thread links more sockets each time, in a row from the first, and is refused and kept when every socket is linked",
+		[thread_grew, threads_used >= 1, range(target.links.size()).all(func(at: int) -> bool: return target.links[at] == Vector2i(at, at + 1)),
+		Orb.create(Orb.Kind.THREAD).problem(all_linked)], [true, true, true, "Every socket is linked."])
 	_check("embers need a bracer with bonuses", bag.use_orb(Orb.Kind.EMBER, small, 5), false)
 	var tight := Bracer.new()
 	tight.socket_count = 2
@@ -317,20 +327,19 @@ func _test_inventory() -> void:
 	awl_target.rarity = Gear.Rarity.RARE
 	# The test's link lists are constants, which cannot be changed in place.
 	awl_target.links = ALL.duplicate()
-	var awl_counts := {}
+	awl_target.socket_count = 2
+	awl_target.links.assign([Vector2i(0, 1)])
 	var awl_ok := true
-	var awl_before := awl_target.socket_count
-	for turn: int in 30:
-		var awl_used := awl_bag.use_orb(Orb.Kind.AWL, awl_target, 3)
-		awl_ok = awl_ok and awl_used and awl_target.socket_count != awl_before and awl_target.socket_count >= 2 and awl_target.socket_count <= Bracer.MAX_SOCKETS \
-			and not awl_target.links.is_empty() and awl_target.links.all(func(link: Vector2i) -> bool: return link.y < awl_target.socket_count) \
-			and range(awl_target.socket_count, Bracer.MAX_SOCKETS).all(func(socket: int) -> bool: return awl_target.sockets[socket] == null)
-		awl_before = awl_target.socket_count
-		awl_counts[awl_before] = true
+	var awls_used := 0
+	while awl_target.socket_count < Bracer.MAX_SOCKETS:
+		var awl_before := awl_target.socket_count
+		awl_ok = awl_bag.use_orb(Orb.Kind.AWL, awl_target, 3) and awl_target.socket_count > awl_before and awl_target.links.size() == 1 and awl_ok
+		awls_used += 1
+	var awls_left: int = awl_bag.find_orb(Orb.Kind.AWL).count
 	var awl_runes: int = awl_target.sockets.filter(func(rune: Rune) -> bool: return rune != null).size()
-	var awl_bagged: int = awl_bag.slots.filter(func(item: RefCounted) -> bool: return item is Rune).size()
-	_check("an awl gives a bracer another number of sockets each time, two to five, links that fit; runes that lose their socket are destroyed, none goes to the bag, and the skill he casts stays",
-		[awl_ok, awl_counts.size(), awl_runes <= awl_target.socket_count and awl_runes < 5, awl_bagged, awl_target.main_rune() != null and awl_target.main_rune().id == &"mjolnir", awl_bag.find_orb(Orb.Kind.AWL) == null], [true, 4, true, 0, true, true])
+	_check("an awl gives a bracer more sockets each time, never fewer; its runes and links stay; with every socket there it is refused and not spent",
+		[awl_ok, awls_used >= 1 and awls_used <= 3, awl_runes, awl_bag.use_orb(Orb.Kind.AWL, awl_target, 3), awl_bag.find_orb(Orb.Kind.AWL).count == awls_left, awls_left == 30 - awls_used],
+		[true, true, 5, false, true, true])
 	var squeeze: Array[Rune] = [RuneLibrary.find(&"splinter"), RuneLibrary.find(&"reach"), null, RuneLibrary.find(&"mjolnir"), RuneLibrary.find(&"ember")]
 	var squeezed := Inventory._squeezed(squeeze, 2)
 	_check("squeezed into two sockets the skill rune takes the last support's place and the rest is left out",
@@ -413,14 +422,13 @@ func _test_fitting() -> void:
 	bag.slots[0] = small
 	_check("a rune finds an empty socket", [bag.lost_runes(small), bag.preview(small).power() > 0.0, bag.replace_with(Loot.of_bracer(small)) != ""], [0, true, true])
 	_check("in the right order", small.sockets.map(func(rune: Rune) -> StringName: return &"" if rune == null else rune.id), [&"mjolnir", &"haste", &"", &"", &""])
-	var links := _bracer(ALL.duplicate(), [])
+	var links := _bracer([Vector2i(0, 1)], [])
 	bag.slots[1] = Orb.create(Orb.Kind.THREAD, 20)
-	var same := 0
+	var fewer := 0
 	for i: int in 20:
-		var before := links.links.duplicate()
-		bag.use_orb(Orb.Kind.THREAD, links, 1)
-		same += int(links.links == before)
-	_check("a thread always changes the links", same, 0)
+		var before := links.links.size()
+		fewer += int(bag.use_orb(Orb.Kind.THREAD, links, 1) and links.links.size() <= before)
+	_check("a thread never leaves fewer links, and stops being spent when all are linked", [fewer, links.links.size(), (bag.slots[1] as Orb).count >= 16], [0, links.socket_count - 1, true])
 
 
 ## A save from before there was one bag must keep everything.
@@ -585,6 +593,24 @@ func _test_reading() -> void:
 	for relic_row: Array in Artifacts.ALL:
 		relic_pictures["".join(RuneArt.PICTURES.get(StringName("relic_%s" % relic_row[0]), []))] = true
 	_check("every artifact has a picture of its own, and no two are alike", [relic_pictures.size(), relic_pictures.has("")], [Artifacts.ALL.size(), false])
+	var row_dice := RandomNumberGenerator.new()
+	row_dice.seed = 5
+	var in_a_row := true
+	var link_counts := {}
+	for rolled_at: int in 300:
+		var rolled_arm := BracerForge.roll(rolled_at % 4 as Bracer.Rarity, 1 + rolled_at % 9, row_dice)
+		link_counts[rolled_arm.links.size()] = true
+		in_a_row = in_a_row and range(rolled_arm.links.size()).all(func(at: int) -> bool: return rolled_arm.links[at] == Vector2i(at, at + 1))
+	var old_arm := Bracer.new()
+	old_arm.socket_count = 4
+	old_arm.links.assign([Vector2i(2, 3)])
+	old_arm.pack_links()
+	var short_arm := Bracer.new()
+	short_arm.socket_count = 3
+	short_arm.links.assign([Vector2i(0, 1), Vector2i(2, 3), Vector2i(1, 2)])
+	short_arm.pack_links()
+	_check("links stand in a row from the first socket: on every rolled bracer, whatever their number, on an old one whose link lay further down, and never past the last socket",
+		[in_a_row, link_counts.size() > 1, Array(old_arm.links), Array(short_arm.links)], [true, true, [Vector2i(0, 1)], [Vector2i(0, 1), Vector2i(1, 2)]])
 	var one_held := Artifacts.new()
 	var grown: Array = []
 	for new_one: Array in [[&"draupnir", &"pickup"], [&"eye", &"sight"], [&"cloak", &"dodge_length"], [&"tail", &"dodge_recharge"]]:

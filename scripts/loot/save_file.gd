@@ -292,6 +292,8 @@ static func _unpack_bracer(data: Variant) -> Bracer:
 	bracer.links.clear()
 	for link: Array in data["links"]:
 		bracer.links.append(Vector2i(int(link[0]), int(link[1])))
+	# A bracer saved before links stood in a row keeps how many it had.
+	bracer.pack_links()
 	bracer.mods.assign(data["mods"].map(_unpack_mod))
 	for i: int in Bracer.MAX_SOCKETS:
 		bracer.sockets[i] = _unpack_rune(data["sockets"][i])

@@ -582,6 +582,7 @@ func grant_socket() -> bool:
 		return false
 	bracer.links.append(Vector2i(bracer.socket_count - 1, bracer.socket_count))
 	bracer.socket_count += 1
+	bracer.pack_links()
 	changed.emit()
 	return true
 
@@ -595,6 +596,7 @@ func add_socket() -> bool:
 	_spend(embers, cost)
 	bracer.links.append(Vector2i(bracer.socket_count - 1, bracer.socket_count))
 	bracer.socket_count += 1
+	bracer.pack_links()
 	changed.emit()
 	return true
 
@@ -623,25 +625,24 @@ func use_orb(kind: Orb.Kind, target: Gear, depth: int) -> bool:
 		return true
 	_spend(orb, 1)
 	if kind == Orb.Kind.THREAD:
+		# A thread only ever links more: at least one more than there were, in a row from the first socket.
 		var linked := target as Bracer
-		var before := linked.links.duplicate()
-		while linked.links == before:
-			BracerForge.reroll_links(linked, rng)
+		var more := rng.randi_range(linked.links.size() + 1, linked.socket_count - 1)
+		linked.links.clear()
+		for i: int in more:
+			linked.links.append(Vector2i(i, i + 1))
 	else:
 		BracerForge.reroll_mods(target as Bracer, depth, rng)
 	changed.emit()
 	return true
 
 
-## An awl's work: another number of sockets, two to the most there is, never what it had. Runes move up
-## into the sockets that are left, and those that find none are destroyed, never the one he casts.
+## An awl's work: more sockets, at least one more than it had and at most all there are. Its runes and
+## its links stay as they were. False when it has every socket already.
 func _reroll_sockets(target: Bracer) -> bool:
-	var count := target.socket_count
-	while count == target.socket_count:
-		count = rng.randi_range(2, Bracer.MAX_SOCKETS)
-	target.sockets = _squeezed(target.sockets, count)
-	target.socket_count = count
-	BracerForge.reroll_links(target, rng)
+	if target.socket_count >= Bracer.MAX_SOCKETS:
+		return false
+	target.socket_count = rng.randi_range(target.socket_count + 1, Bracer.MAX_SOCKETS)
 	return true
 
 
