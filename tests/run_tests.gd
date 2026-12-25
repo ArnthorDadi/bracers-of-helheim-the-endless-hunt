@@ -954,6 +954,10 @@ func _test_home() -> void:
 			is_equal_approx(far_bag.stat(&"life_on_kill", 0.0), 2.0), [44, 45, 46].map(BlessingView.picture_of),
 			[44, 45, 46].any(Blessings.is_joined), [44, 45, 46].any(Blessings.is_runed)],
 		[true, true, true, [&"relic_eye", &"relic_cloak", &"relic_fang"], false, false])
+	var page_places: Array[Rect2] = [Rect2(0, 0, 50, 20), Rect2(60, 0, 50, 20), Rect2(0, 20, 50, 20), Rect2(60, 20, 50, 20)]
+	_check("the Stats page counts the artifact names that end on the page, and the last place says how many more there are",
+		[StatsView.on_page(page_places, 40.0), StatsView.on_page(page_places, 39.0), StatsView.on_page(page_places, 10.0), StatsView.rest_words(7)],
+		[4, 2, 0, "+7 more"])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true
