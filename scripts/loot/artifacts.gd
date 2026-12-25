@@ -5,7 +5,8 @@ extends RefCounted
 ## takes them all.
 
 const COLOR := Color("ff7ab8")
-## Id, name, what it gives, stat, kind, value. A saved hunt keeps them by id, so the order is free.
+## Id, name, what it gives, stat, kind, value; and for one with a price a second stat, kind and value.
+## A saved hunt keeps them by id, so the order is free.
 const ALL: Array[Array] = [
 	[&"gungnir", "Gungnir's Splinter", "Throws 1 more of whatever you throw", &"projectiles", StatMod.Kind.FLAT, 1.0],
 	[&"whetstone", "Hrungnir's Whetstone", "+30% damage", &"damage", StatMod.Kind.INCREASED, 0.3],
@@ -31,6 +32,11 @@ const ALL: Array[Array] = [
 	[&"spur", "Hofvarpnir's Spur", "12% faster on your feet", &"move_speed", StatMod.Kind.INCREASED, 0.12],
 	[&"nail", "Naglfar's Nail", "The slain burst, for 15% of their health", &"explode", StatMod.Kind.FLAT, 0.15],
 	[&"ash", "Muspel's Ash", "Your dodge leaves fire: 50% of your hardest hit", &"fire_trail", StatMod.Kind.FLAT, 0.5],
+	# Those with a price: a larger boon than the others give, and a second change that costs him.
+	[&"pelt", "Bjarki's Pelt", "+60% damage. You take 25% more damage.", &"damage", StatMod.Kind.INCREASED, 0.6, &"damage_taken", StatMod.Kind.INCREASED, 0.25],
+	[&"mask", "Hel's Half-Mask", "+30% chance of a critical hit. 25 less max health.", &"crit_chance", StatMod.Kind.FLAT, 0.3, &"max_health", StatMod.Kind.FLAT, -25.0],
+	[&"anvil", "Eitri's Anvil", "50% wider blasts. Skills are 15% slower.", &"radius", StatMod.Kind.INCREASED, 0.5, &"speed", StatMod.Kind.INCREASED, -0.15],
+	[&"quiver", "Ullr's Quiver", "Throws 2 more. Each hit is 25% softer.", &"projectiles", StatMod.Kind.FLAT, 2.0, &"damage", StatMod.Kind.MORE, -0.25],
 ]
 
 ## The three that add an element show it in their picture: the frame stays an artifact's own.
@@ -53,6 +59,17 @@ static func title(id: StringName) -> String:
 
 static func says(id: StringName) -> String:
 	return row(id)[2]
+
+
+## Whether it changes a second thing, to his cost.
+static func has_price(id: StringName) -> bool:
+	return row(id).size() >= 9
+
+
+## Whether it changes this stat, by its boon or by its price.
+static func touches(id: StringName, stat: StringName) -> bool:
+	var one := row(id)
+	return not one.is_empty() and (one[3] == stat or (one.size() >= 9 and one[6] == stat))
 
 
 ## The color its picture is painted in.
@@ -88,6 +105,8 @@ func mods() -> Array[StatMod]:
 	for id: StringName in held:
 		var one := row(id)
 		all.append(StatMod.make(one[3], one[4], float(one[5])))
+		if has_price(id):
+			all.append(StatMod.make(one[6], one[7], float(one[8])))
 	return all
 
 

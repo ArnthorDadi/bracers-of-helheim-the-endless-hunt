@@ -872,6 +872,16 @@ func _test_home() -> void:
 	var rows_band := FallView.band_rect(100.0, 5, 1280.0)
 	_check("the strip behind the numbers of an ending holds every row and spans the screen",
 		[rows_band.position.x, rows_band.size.x, rows_band.position.y <= 100.0 - 24.0, rows_band.end.y >= 100.0 + 4 * FallView.ROW_HEIGHT + 6.0], [-640.0, 1280.0, true, true])
+	var priced := Artifacts.new()
+	priced.take(&"pelt")
+	var priced_mods := priced.mods()
+	var priced_count := 0
+	for priced_row: Array in Artifacts.ALL:
+		priced_count += 1 if Artifacts.has_price(priced_row[0]) else 0
+	_check("an artifact with a price changes two things, one to his cost, and the page of stats knows it by either",
+		[priced_mods.size(), priced_mods[0].stat, priced_mods[1].stat, priced_mods[1].value > 0.0, Artifacts.has_price(&"whetstone"), Artifacts.touches(&"pelt", &"damage_taken"),
+			Artifacts.touches(&"pelt", &"damage"), Artifacts.touches(&"whetstone", &"damage_taken"), priced_count],
+		[2, &"damage", &"damage_taken", true, false, true, true, false, 4])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true

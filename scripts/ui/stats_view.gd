@@ -345,7 +345,7 @@ func _origin(stat: StringName, base: String, note: String) -> String:
 		if mod.stat == stat:
 			lines.append("%s: %s" % [BuildText.colored("Gifts of the gods", GOLD.to_html(false)), mod.describe()])
 	for id: StringName in inventory.artifacts.held:
-		if Artifacts.row(id)[3] == stat:
+		if Artifacts.touches(id, stat):
 			lines.append("%s: %s" % [BuildText.colored(Artifacts.title(id), Artifacts.COLOR.to_html(false)), Artifacts.says(id)])
 	# What he chose at each level, or the lines above would not add up to the number.
 	for mod: StatMod in inventory.growth.mods():
