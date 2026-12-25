@@ -117,6 +117,14 @@ const PICTURES := {
 	&"mercy": [
 		"............", "....www.....", "....woo.....", ".wwwwoowww..", ".woooooood..", ".woooooood..",
 		".dddwooddd..", "....woo.....", "....ddd...w.", ".........woo", ".........ood", "............"],
+	# A flame and a bolt, side by side.
+	&"spite": [
+		"............", "..o.......w.", "..oo.....wo.", ".ooo....wo..", ".oowo..wwoo.", ".owwo....wo.",
+		".owwo...wo..", ".owwo..wo...", "..oo...o....", "..dd..d.....", "............", "............"],
+	# A sun with its rays.
+	&"glare": [
+		".....o......", ".o...o...o..", "..o.....o...", "....ooo.....", "...owwwo....", "oo.owdwo.oo.",
+		"...owwwo....", "....ooo.....", "..o.....o...", ".o...o...o..", ".....o......", "............"],
 	# Lips, and a flake of frost.
 	&"kiss": [
 		"..w.........", ".www........", "..w.........", "............", "..ww...ww...", ".woow.woow..",
