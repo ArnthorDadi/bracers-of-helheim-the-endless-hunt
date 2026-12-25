@@ -1170,6 +1170,14 @@ func _check_hoard() -> void:
 	_expect("touched, it rattles, then the fight stands still and its ceremony opens: after %d frames" % hoard_frames, hoard_view.visible and paused and hoard_frames > 20)
 	_expect("a chest's pick keeps the chest and shows his bracer and his numbers too", not hoard_view.is_boss() and hoard_view.player == _main.player
 		and not HoardView.bracer_lines(hoard_view.inventory.bracer).is_empty() and HoardView.stat_lines(hoard_view.player).size() == 7)
+	var numbers_now := HoardView.stat_lines(hoard_view.player)
+	var with_hide := HoardView.stat_lines_with(hoard_view.player, Loot.of_artifact(&"hide"))
+	var with_orb := HoardView.stat_lines_with(hoard_view.player, Loot.of(Loot.Kind.EMBER))
+	var with_haste := HoardView.stat_lines_with(hoard_view.player, Loot.of_rune(RuneLibrary.find(&"haste")))
+	_expect("his numbers show what the prize under the cursor would make of them, and trying it on leaves him as he was: health %s to %s, attack power %s to %s with a support" % [numbers_now[0][1], with_hide[0][1], numbers_now[1][1], with_haste[1][1]],
+		with_hide[0][1] == "%d / %d" % [ceili(_main.player.health), roundi(_main.player.max_health()) + 80] and with_hide[6][1] == "%d" % (_main.player.inventory.artifacts.held.size() + 1)
+		and with_orb == numbers_now and with_haste[1][1] != numbers_now[1][1] and HoardView.stat_lines(hoard_view.player) == numbers_now
+		and not _main.player.inventory.artifacts.has(&"hide") and _main.player.inventory.find_rune(&"haste") == null)
 	# Its gold spills at once, beside the choice. These are the prizes.
 	var hoard_drops := func() -> Array: return _main.level.actors.get_children().filter(func(node: Node) -> bool: return node is Drop and (node as Drop).loot.kind != Loot.Kind.GOLD)
 	_expect("a king's hoard offers three prizes, all artifacts, and gives nothing but its gold yet: %d prizes" % hoard_view._prizes.size(),

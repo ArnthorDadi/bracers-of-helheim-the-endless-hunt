@@ -137,6 +137,41 @@ static func stat_lines(p_player: Player) -> Array[Array]:
 	]
 
 
+## His numbers as they would stand with this prize taken: an artifact held, a support in its empty socket, a rune
+## he has a level higher. Tried on and taken off again, with no word to anyone. What takes a choice first (a
+## support that must replace one) or changes no number (an orb) leaves them as they are.
+static func stat_lines_with(p_player: Player, prize: Loot) -> Array[Array]:
+	var bag := p_player.inventory
+	if prize == null:
+		return stat_lines(p_player)
+	if prize.kind == Loot.Kind.ARTIFACT and not bag.artifacts.has(prize.artifact):
+		bag.artifacts.held.append(prize.artifact)
+		bag.bless()
+		var with_it := stat_lines(p_player)
+		bag.artifacts.held.erase(prize.artifact)
+		bag.bless()
+		return with_it
+	if prize.kind == Loot.Kind.RUNE:
+		var owned := bag.find_rune(prize.rune.id)
+		if owned != null:
+			owned.level += prize.rune.level
+			var grown := stat_lines(p_player)
+			owned.level -= prize.rune.level
+			return grown
+		var socket := bag.open_socket_for(prize.rune)
+		if socket >= 0 and not prize.rune.is_skill():
+			bag.bracer.sockets[socket] = prize.rune
+			var fed := stat_lines(p_player)
+			bag.bracer.sockets[socket] = null
+			return fed
+	return stat_lines(p_player)
+
+
+## The prize his numbers are shown with: the one under the cursor, once he is choosing.
+func previewed() -> Loot:
+	return _prizes[_cursor] if _swap == null and is_choosing() and _cursor >= 0 and _cursor < _prizes.size() else null
+
+
 ## His bracer and his numbers, left of the cards.
 func _draw_his(font: Font) -> void:
 	if inventory == null:
@@ -145,6 +180,8 @@ func _draw_his(font: Font) -> void:
 	var panel := Rect2(at - Vector2(8, 26), Vector2(HIS_WIDE + 10.0, 0.0))
 	var lines := bracer_lines(inventory.bracer)
 	var stats: Array[Array] = stat_lines(player) if player != null else ([] as Array[Array])
+	var prize := previewed()
+	var would: Array[Array] = stat_lines_with(player, prize) if player != null and prize != null else stats
 	panel.size.y = 30.0 + lines.size() * 40.0 + (34.0 + stats.size() * HIS_STEP if not stats.is_empty() else 0.0) + 8.0
 	draw_rect(panel, Color(PANEL, 0.82))
 	draw_rect(panel, Color(QUIET, 0.35), false, 2.0)
@@ -164,10 +201,15 @@ func _draw_his(font: Font) -> void:
 		return
 	at.y += 22.0
 	draw_string(font, at, "You", HORIZONTAL_ALIGNMENT_LEFT, HIS_WIDE, 16, GOLD)
-	for stat: Array in stats:
+	for i: int in stats.size():
+		var stat := stats[i]
 		at.y += HIS_STEP
 		draw_string(font, at, stat[0], HORIZONTAL_ALIGNMENT_LEFT, HIS_WIDE, 14, QUIET)
-		draw_string(font, at, stat[1], HORIZONTAL_ALIGNMENT_RIGHT, HIS_WIDE - 6.0, 14, Color.WHITE)
+		# What the prize under the cursor would make of a number stands in its place, in the prize's colour.
+		if would[i][1] != stat[1]:
+			draw_string(font, at, "→ %s" % would[i][1], HORIZONTAL_ALIGNMENT_RIGHT, HIS_WIDE - 6.0, 14, prize.color().lightened(0.25))
+		else:
+			draw_string(font, at, stat[1], HORIZONTAL_ALIGNMENT_RIGHT, HIS_WIDE - 6.0, 14, Color.WHITE)
 
 
 ## Where the chest stood, a fallen boss leaves his crown in a red light.
