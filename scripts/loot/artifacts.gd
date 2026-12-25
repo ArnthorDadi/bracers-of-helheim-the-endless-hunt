@@ -45,6 +45,9 @@ const ALL: Array[Array] = [
 ## The three that add an element show it in their picture: the frame stays an artifact's own.
 const TINTS: Dictionary = {&"coal": Color("ff7a45"), &"tear": Color("9fd8ff"), &"spark": Color("ffe066")}
 
+## Those that change only a blast: nothing to one whose skill is none.
+const BLAST: Array[StringName] = [&"scale", &"cinder"]
+
 ## The ids of those he holds, in the order he took them.
 var held: Array[StringName] = []
 
@@ -78,6 +81,11 @@ static func touches(id: StringName, stat: StringName) -> bool:
 ## The color its picture is painted in.
 static func tint(id: StringName) -> Color:
 	return TINTS.get(id, COLOR)
+
+
+## False for one that touches only a kind of skill he does not carry, as with the gifts.
+static func fits(id: StringName, carried: Array[StringName]) -> bool:
+	return not BLAST.has(id) or Blessings.BLAST_RUNES.any(carried.has)
 
 
 ## Any one of them.
