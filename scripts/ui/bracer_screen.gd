@@ -503,7 +503,7 @@ func _update_card() -> void:
 		_card.show_card(_clear_of(tile), rune.title, rune.color, BuildText.rune(rune, tile.index if tile.place == ItemTile.Place.SOCKET else -1, inventory.bracer), RuneArt.texture(rune))
 	elif item is Orb:
 		var orb := item as Orb
-		_card.show_card(_clear_of(tile), orb.title(), orb.color(), BuildText.orb(orb) if can_craft() else BuildText.orb_waiting(orb), orb.texture())
+		_card.show_card(_clear_of(tile), orb.title(), orb.color(), BuildText.orb(orb) if can_craft() else BuildText.orb_waiting(orb), orb.texture(), true)
 	elif item is Bracer:
 		var bracer := item as Bracer
 		var text := ""
@@ -528,7 +528,8 @@ static func orbs_width() -> float:
 func _clear_of(control: Control) -> Rect2:
 	if control.position.x >= BAG_AT.x:
 		# The orbs are one short row now: the card sits in the empty room to its right, not over the
-		# bracer's own words on the left.
+		# bracer's own words on the left. It hangs from the row's top, clear of the bonuses above,
+		# which are what an orb changes.
 		return Rect2(BAG_AT.x, control.position.y, orbs_width(), control.size.y)
 	return Rect2(0, control.position.y, BAG_AT.x - HoverCard.GAP, control.size.y)
 

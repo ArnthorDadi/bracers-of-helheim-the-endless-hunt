@@ -808,6 +808,8 @@ func _test_home() -> void:
 	_check("an orb's card sits right of the short orb row, and a card with no room to the right goes left",
 		[HoverCard.place_beside(orb_row, Vector2(360, 250), Vector2(1280, 720)).x > orb_row.end.x,
 		HoverCard.place_beside(Rect2(900, 230, 300, 104), Vector2(360, 250), Vector2(1280, 720)).x < 900.0], [true, true])
+	_check("an orb's card hangs from the top of the orb row, so the bracer's bonuses above stay in sight",
+		[HoverCard.place_beside(orb_row, Vector2(360, 280), Vector2(1280, 720), true).y, HoverCard.place_beside(orb_row, Vector2(360, 280), Vector2(1280, 720)).y < 230.0], [230.0, true])
 	var newer := Inventory.new()
 	var dodges_before := newer.stat(&"dodges", 1.0)
 	for id: StringName in [&"bristle", &"spur", &"nail", &"ash"]:
