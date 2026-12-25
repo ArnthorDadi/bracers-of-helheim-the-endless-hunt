@@ -94,15 +94,16 @@ func _card(card: int) -> Rect2:
 
 
 ## The foot of a card: what he has of this rise now and what choosing it makes it, in the rise's own number ("Now +6, with this +12.").
-static func held_text(rise: int, held: int) -> String:
+static func held_text(rise: int, held: int, worth := -1.0) -> String:
 	if Growth.is_side(rise):
 		return "New side weapon." if held == 0 else "Level %d, with this %d of %d." % [held, held + 1, Growth.SIDE_MOST]
 	if held == 0:
 		return "New to this hunt."
-	var words: String = Growth.RISES[rise][1]
+	var words: String = Growth.RISES[Growth.kind(rise)][1]
 	if StatMod.times(words, held) == "":
 		return "Chosen %d time%s." % [held, "" if held == 1 else "s"]
-	return "Now %s, with this %s." % [StatMod.times(words, held), StatMod.times(words, held + 1)]
+	var has := float(held) if worth < 0.0 else worth
+	return "Now %s, with this %s." % [StatMod.times(words, has), StatMod.times(words, has + Growth.tier_times(rise))]
 
 
 func _draw() -> void:
@@ -147,5 +148,12 @@ func _draw() -> void:
 		var left := mark.end.x + 20.0
 		var held := _growth.held(_offers[card])
 		draw_string(font, Vector2(left, rect.position.y + 33.0), Growth.title(_offers[card]), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(color, risen))
-		draw_string(font, Vector2(rect.end.x - 276.0, rect.position.y + 30.0), held_text(_offers[card], held), HORIZONTAL_ALIGNMENT_RIGHT, 260.0, 14, Color(QUIET, risen))
+		# A rise rarer than common says so beside its name, and wears a second frame in the rarity's colour.
+		var rarity := Growth.tier(_offers[card])
+		if side == null and rarity > 0:
+			var rare: Color = Growth.TIERS[rarity][2]
+			var name_wide := font.get_string_size(Growth.title(_offers[card]), HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+			draw_string(font, Vector2(left + name_wide + 14.0, rect.position.y + 32.0), String(Growth.TIERS[rarity][0]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(rare, risen))
+			draw_rect(rect.grow(-5.0), Color(rare, risen * 0.9), false, 2.0)
+		draw_string(font, Vector2(rect.end.x - 276.0, rect.position.y + 30.0), held_text(_offers[card], held, _growth.worth(_offers[card])), HORIZONTAL_ALIGNMENT_RIGHT, 260.0, 14, Color(QUIET, risen))
 		draw_multiline_string(font, Vector2(left, rect.position.y + 60.0), _growth.words(_offers[card]), HORIZONTAL_ALIGNMENT_LEFT, rect.end.x - left - 16.0, 16, 1, Color(1, 1, 1, risen))

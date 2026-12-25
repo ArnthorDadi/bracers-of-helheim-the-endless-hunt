@@ -1290,6 +1290,41 @@ func _test_home() -> void:
 			is_equal_approx(side_bag.side_specs()[0].cooldown, side_cool), is_equal_approx(Growth.side_power(1), 0.4), is_equal_approx(Growth.side_power(Growth.SIDE_MOST), 1.0),
 			side_bag.bracer.main_rune().id, side_bag.growth.sides().size()],
 		[1, &"jotunn", 0, true, true, true, true, &"mjolnir", 2])
+	var tiers_seen := [0, 0, 0, 0]
+	var lucky_seen := [0, 0, 0, 0]
+	var tier_same := true
+	for hunt_seed: int in 400:
+		for lucky: bool in [false, true]:
+			var roller := Growth.new()
+			roller.hunt = hunt_seed
+			roller.taken.append(0)
+			roller.luck = 2.0 if lucky else 1.0
+			var rolled := roller.offer()
+			tier_same = tier_same and rolled == roller.offer()
+			for card: int in rolled:
+				if not Growth.is_side(card):
+					(lucky_seen if lucky else tiers_seen)[Growth.tier(card)] += 1
+	var rare_bag := Growth.new()
+	rare_bag.waiting = 4
+	rare_bag.take(0)
+	rare_bag.take(2000)
+	rare_bag.take(3001)
+	rare_bag.take(4000 + 0)
+	var rare_twin := Growth.new()
+	rare_twin.unpack(rare_bag.pack())
+	var rare_damage := 0.0
+	for mod: StatMod in rare_bag.mods():
+		if mod.stat == Growth.RISES[0][2]:
+			rare_damage = mod.value
+	_check("a rise is offered common most often, rarer ones less and less, and luck brings more of them; the same hunt rolls the same: %s, lucky %s" % [tiers_seen, lucky_seen],
+		[tiers_seen[0] > tiers_seen[1], tiers_seen[1] > tiers_seen[2], tiers_seen[2] > tiers_seen[3], tiers_seen[3] > 0, lucky_seen[0] < tiers_seen[0], lucky_seen[3] > tiers_seen[3], tier_same],
+		[true, true, true, true, true, true, true])
+	_check("a rarer rise is worth more of the same: an epic one twice, a legendary one three times; a saved hunt keeps how rare each was, and a rarity that does not exist is not taken",
+		[rare_bag.taken, rare_bag.held(0), is_equal_approx(rare_bag.worth(0), 3.0), is_equal_approx(rare_damage, float(Growth.RISES[0][4]) * 3.0), is_equal_approx(rare_bag.worth(1), 3.0),
+			rare_twin.taken == rare_bag.taken, rare_bag.waiting, Growth.title(2000) == Growth.RISES[0][0], rare_bag.words(2000), rare_bag.words(1000), Growth.tier(3001), Growth.kind(3001),
+			LevelView.held_text(2000, 2, 3.0), StatMod.scaled("Skills are 3% faster", 1.5)],
+		[[0, 2000, 3001] as Array[int], 2, true, true, true, true, 1, true, StatMod.scaled(Growth.RISES[0][1], 2.0), StatMod.scaled(Growth.RISES[0][1], 1.5), 3, 1,
+			"Now %s, with this %s." % [StatMod.times(Growth.RISES[0][1], 3.0), StatMod.times(Growth.RISES[0][1], 5.0)], "Skills are 4.5% faster"])
 	var chooser := Inventory.new()
 	var before_known := RuneLibrary.known
 	var before_main := RuneLibrary.main

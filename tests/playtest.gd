@@ -4756,8 +4756,8 @@ func _check_levels() -> void:
 		and view._card(2).position.y > view._card(1).end.y and view._card(0).size.x > 3.0 * view._card(0).size.y and rise_top == 0 and rise_bottom == 2 and view._cursor == 0)
 	var chosen: int = view.offers()[0]
 	await press.call(&"ui_accept")
-	_expect("choosing one closes it, the fight goes on, and the rise is his: %s" % Growth.RISES[chosen][0], not view.visible and not paused and growth.taken == [chosen] and growth.waiting == 0
-		and (player.inventory.stat(&"damage", 100.0) > damage_before or player.max_health() > health_before or player.inventory.stat(Growth.RISES[chosen][2], 1.0) != 1.0))
+	_expect("choosing one closes it, the fight goes on, and the rise is his: %s" % Growth.title(chosen), not view.visible and not paused and growth.taken == [chosen] and growth.waiting == 0
+		and (player.inventory.stat(&"damage", 100.0) > damage_before or player.max_health() > health_before or player.inventory.stat(Growth.RISES[Growth.kind(chosen)][2], 1.0) != 1.0))
 	_expect("light bursts from him and the bar lights up", _main.hud.is_level_lit()
 		and _main.level.actors.get_children().filter(func(node: Node) -> bool: return node is Burst and (node as Burst).position.distance_to(Iso.to_screen(player.ground)) < 40.0).size() == 2)
 	for frame: int in 60:
@@ -4781,7 +4781,7 @@ func _check_levels() -> void:
 	await process_frame
 	var rise_card: String = _main.stats_view._rows[0].card
 	_expect("the stats say what of his health the levels gave: %s" % rise_card.get_slice("\n", rise_card.get_slice_count("\n") - 1),
-		rise_card.contains("Levels gained") and rise_card.contains("+%d max health" % (6 * growth.held(1))))
+		rise_card.contains("Levels gained") and rise_card.contains("+%d max health" % int(6 * growth.worth(1))))
 	_main.toggle_stats()
 	await process_frame
 	_main.hud._fall.show(level, "a draugr")
