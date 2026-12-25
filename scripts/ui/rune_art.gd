@@ -202,6 +202,14 @@ const PICTURES := {
 	&"relic_cinder": [
 		"............", "..w.....w...", ".....w......", "............", "....wwww....", "...woooow...",
 		"..woowwood..", "..wowoowod..", "..woowwood..", "...oooood...", "....dddd....", "............"],
+	# A wolf's jaw: two fangs under the gum.
+	&"relic_tooth": [
+		"............", "............", ".wwwwwwwwww.", ".oooooooood.", ".woodddwood.", ".woo....ood.",
+		"..wo....od..", "..wo....od..", "...w....d...", "...w....d...", "............", "............"],
+	# A ring with its stone.
+	&"relic_ring": [
+		"............", ".....ww.....", "....wood....", ".....dd.....", "...oooooo...", "..oo....oo..",
+		"..o......o..", "..o......o..", "..oo....od..", "...oooodd...", "....dddd....", "............"],
 	# A horseshoe.
 	&"relic_horseshoe": [
 		"............", "...wwwwww...", "..woooooood.", ".woo....ood.", ".wo......od.", ".wo......od.",

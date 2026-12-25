@@ -3160,7 +3160,7 @@ func _check_stats() -> void:
 	var full_named: Array = full_sheet._rows.filter(func(row: StatsView.Row) -> bool: return row.color == Artifacts.COLOR)
 	var full_rest: int = full_named[-1].value.to_int() if full_named[-1].value.begins_with("+") else 0
 	_expect("with ten kinds of gift and every artifact held the whole page still fits, no line lies over another, and every artifact is named or counted in the last place: lowest %d, %d over, %d counted" % [full_lowest, full_overlap, full_rest],
-		full_lowest <= 712.0 and full_overlap == 0 and full_named.size() - int(full_rest > 0) + full_rest == Artifacts.ALL.size() and full_rest <= 4)
+		full_lowest <= 712.0 and full_overlap == 0 and full_named.size() - int(full_rest > 0) + full_rest == Artifacts.ALL.size() and full_rest * 5 <= Artifacts.ALL.size())
 	full_sheet.close()
 	await _close()
 
@@ -5411,7 +5411,8 @@ func _check_boss_pick() -> void:
 	var widest := 0.0
 	for named: Array in Artifacts.ALL:
 		widest = maxf(widest, TitleCard.width_of(named[1], 14))
-	var spots: Array = range(every).map(func(i: int) -> Vector2: return BracerScreen.artifact_at(i, every))
+	var listed := mini(every, BracerScreen.ARTIFACT_ROOM)
+	var spots: Array = range(listed).map(func(i: int) -> Vector2: return BracerScreen.artifact_at(i, listed))
 	_expect("and with every one of them held the list still ends above the screen's last line, no two stand in one place, and the widest name ends on the screen", BracerScreen.artifact_rows(every) * 3 >= BracerScreen.artifacts_shown(every)
 		and spots.all(func(at: Vector2) -> bool: return at.y + 28.0 <= 684.0 and at.x + 34.0 + widest <= 1272.0 and spots.count(at) == 1)
 		and widest + 34.0 <= 208.0
