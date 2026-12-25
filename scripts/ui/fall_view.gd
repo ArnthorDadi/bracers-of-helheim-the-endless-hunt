@@ -62,6 +62,9 @@ func show(level: Level, killer: String) -> void:
 		var near := near_words(level.boss.short_name, level.boss.health / level.boss.max_health)
 		if near != "":
 			_story = [near]
+	var lesson := lesson_words(level.player.harm, Draugr.tips_heard)
+	if lesson != "":
+		_story.append(lesson)
 	_closing = fall_words()
 	_title = "You fell at %s" % Run.title(level.depth).to_lower()
 	_killer = slain_words(killer, level.player.harm)
@@ -115,6 +118,16 @@ static func key_of(action: StringName) -> String:
 			var key := event as InputEventKey
 			return OS.get_keycode_string(key.physical_keycode if key.keycode == KEY_NONE else key.keycode)
 	return "?"
+
+
+## What to do about the kind that hurt him most this hunt, in the words the game first told it in. Empty when
+## that one has no such words (a plain draugr, a boss).
+static func lesson_words(harm: Dictionary[String, float], tips: Dictionary[String, String]) -> String:
+	var worst := ""
+	for attacker: String in harm:
+		if worst == "" or harm[attacker] > harm[worst]:
+			worst = attacker
+	return tips.get(worst, "")
 
 
 ## Who struck last, and who hurt him most over the whole hunt, which is often someone else: so a fall teaches.

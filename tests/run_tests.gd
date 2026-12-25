@@ -939,6 +939,12 @@ func _test_home() -> void:
 		[stone_order.size() == RuneLibrary.all().size(), stone_order.slice(0, first_support).all(func(rune: Rune) -> bool: return rune.is_skill()),
 			stone_order.slice(first_support).any(func(rune: Rune) -> bool: return rune.is_skill()), stone_order[first_support - 1].id],
 		[true, true, false, &"hrim"])
+	var lesson_harm: Dictionary[String, float] = {"a draugr": 0.4, "a Draugr Archer": 1.9}
+	var lesson_tips: Dictionary[String, String] = {"a Draugr Archer": "Archers: Step off the red line before they loose."}
+	var plain_harm: Dictionary[String, float] = {"a draugr": 0.9}
+	_check("a fall says again what to do about the kind that hurt him most, and nothing when that kind has no such words",
+		[FallView.lesson_words(lesson_harm, lesson_tips), FallView.lesson_words(plain_harm, lesson_tips), FallView.lesson_words({}, lesson_tips)],
+		["Archers: Step off the red line before they loose.", "", ""])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true
