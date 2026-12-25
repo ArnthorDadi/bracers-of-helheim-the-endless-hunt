@@ -637,6 +637,7 @@ func _strike_bolt(use: SkillUse) -> void:
 			parts[element] = spec.parts[element] * share
 		var crit := rolls_crit(spec.crit_chance)
 		target.take_hit(Player.crit_parts(parts) if crit else parts, from.direction_to(at) * 40.0, from.direction_to(at), crit)
+		use.finish(target, from.direction_to(at))
 		heal(use.healing())
 		level.add_effect(Sparks.create(Iso.to_screen(at), Vector2(0, -Bolt.CHEST), Vector2.UP, spec.rune.color, 0.5))
 		share *= SkillSpec.BOLT_FALLOFF
@@ -676,6 +677,7 @@ func _hit_area(use: SkillUse, at: Vector2, knockback: float, share := 1.0) -> vo
 		# Fast enough to cover the way to the middle before it wears off.
 		var push := (at - enemy.ground) * PULL if spec.pulls else away * knockback
 		enemy.take_hit(Player.crit_parts(parts) if crit else parts, push, away, crit)
+		use.finish(enemy, away)
 		heal(use.healing())
 
 

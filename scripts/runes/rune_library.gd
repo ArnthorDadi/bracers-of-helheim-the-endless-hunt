@@ -83,6 +83,10 @@ static func all() -> Array[Rune]:
 		_support(&"fork", "Mistilteinn", "Jump and crit", "The skill jumps to 1 more enemy, with +15% chance of a critical hit. 10% less damage.", &"chain", Color("a8e06a"),
 			[0.5, 0.9, 0.5, 0.5, 0.5, 0.5, 0.2, 0.15, 0.5, 0.5, 0.8, 0.15, 0.5, 0.7, 0.3, 0.55, 0.5, 0.7, 0.7, 0.55],
 			[StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0), StatMod.make(&"skill_crit", StatMod.Kind.FLAT, 0.15), StatMod.make(&"damage", StatMod.Kind.MORE, -0.1)]),
+		# One that does what nothing else does: it ends what a hit has left nearly dead.
+		_support(&"claim", "Hel's Claim", "Slays the weak", "An enemy a hit leaves under 15% health is slain. Not bosses. 10% less damage.", &"", Color("c8f0a0"),
+			[0.5, 0.1, 0.5, 0.9, 0.2, 0.35, 0.8, 0.35, 0.3, 0.9, 0.7, 0.9],
+			[StatMod.make(&"cull", StatMod.Kind.FLAT, 0.15), StatMod.make(&"damage", StatMod.Kind.MORE, -0.1)]),
 		# Three more for blasts, as the throws and the leaps each got three: half the skills are blasts.
 		_support(&"quake", "Hrym's Quake", "Wide, hits again", "20% increased radius, and the same ground is hit again a moment later for 30% of the damage. 20% less damage.", &"area", Color("c8a878"),
 			[0.1, 0.5, 0.3, 0.3, 0.3, 0.3, 0.5, 0.7, 0.5, 0.7, 0.7, 0.3, 0.7, 0.3, 0.9, 0.5, 0.2, 0.9, 0.8, 0.9],

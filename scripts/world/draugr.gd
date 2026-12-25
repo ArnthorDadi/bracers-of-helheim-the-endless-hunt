@@ -73,6 +73,8 @@ const CRIT_SHAKE := 2.5
 
 var level: Level
 var ground := Vector2.ZERO
+## The colour of the number that ends one a skill slays outright.
+const CULL_COLOR := Color("c8f0a0")
 var health := 1.0
 var max_health := 1.0
 var damage := 8.0
@@ -342,6 +344,20 @@ func take_hit(parts: Dictionary, knockback: Vector2, fling := knockback, crit :=
 	level.sound(&"hit", ground)
 	_show_hit(dealt, fling, Chanter.COLOR if ward_left > 0.0 else _strongest_color(parts), crit)
 	_lose_health(dealt, fling)
+
+
+## Slain outright when he has this share of his health or less. Returns whether he was.
+func cull(share: float, fling: Vector2) -> bool:
+	if health <= 0.0 or not can_be_culled() or health > max_health * share:
+		return false
+	_show_hit(health, fling, CULL_COLOR)
+	_lose_health(health, fling)
+	return true
+
+
+## A boss is never slain outright.
+func can_be_culled() -> bool:
+	return true
 
 
 ## Harder hits, measured against full health, look bigger.

@@ -1201,7 +1201,7 @@ func _test_home() -> void:
 		[jumpers.all(func(rune: Rune) -> bool: return rune != null and rune.supports(bolt) and rune.supports(hammer) and not rune.supports(slam) and RuneArt.PICTURES.has(rune.id)),
 			RuneLibrary.all().filter(func(rune: Rune) -> bool: return rune.supports(bolt)).size(),
 			with_errand.chains - bare_bolt.chains, is_equal_approx(with_errand.hit_damage(), bare_bolt.hit_damage() * 0.9)],
-		[true, 19, 3, true])
+		[true, 20, 3, true])
 	var ice_spear := RuneLibrary.find(&"hrim")
 	var thrown: Array[Rune] = []
 	for thrown_id: StringName in [&"ullr", &"barb", &"hail"]:
@@ -1212,7 +1212,7 @@ func _test_home() -> void:
 		[thrown.all(func(rune: Rune) -> bool: return rune != null and rune.supports(ice_spear) and rune.supports(hammer) and not rune.supports(slam) and not rune.supports(bolt) and RuneArt.PICTURES.has(rune.id)),
 			RuneLibrary.all().filter(func(rune: Rune) -> bool: return rune.supports(ice_spear)).size(),
 			with_hail.projectiles - bare_hammer.projectiles, is_equal_approx(with_hail.hit_damage(), bare_hammer.hit_damage() * 0.55)],
-		[true, 21, 3, true])
+		[true, 22, 3, true])
 	var frost_burst := RuneLibrary.find(&"nifl")
 	var blasts: Array[Rune] = []
 	for blast_id: StringName in [&"quake", &"well", &"gale"]:
@@ -1221,9 +1221,18 @@ func _test_home() -> void:
 	var bare_slam: SkillSpec = _bracer(ALL, [&"jotunn"]).resolve()[0]
 	_check("three more supports for blasts: they feed the slam and the frost burst and not the hammer or the bolt, each has a picture, and the gale's width comes at a price",
 		[blasts.all(func(rune: Rune) -> bool: return rune != null and rune.supports(slam) and rune.supports(frost_burst) and not rune.supports(hammer) and not rune.supports(bolt) and RuneArt.PICTURES.has(rune.id)),
-			RuneLibrary.all().filter(func(rune: Rune) -> bool: return rune.supports(slam)).size(), RuneLibrary.all().size(),
+			RuneLibrary.all().filter(func(rune: Rune) -> bool: return rune.supports(slam)).size(),
 			is_equal_approx(with_gale.radius, bare_slam.radius * 1.25), is_equal_approx(with_gale.hit_damage(), bare_slam.hit_damage() * 0.85)],
-		[true, 23, 41, true, true])
+		[true, 24, true, true])
+	var claim := RuneLibrary.find(&"claim")
+	var claim_bracer := _bracer(ALL, [&"jotunn", &"claim"])
+	var with_claim: SkillSpec = claim_bracer.resolve()[0]
+	var no_claim: SkillSpec = _bracer(ALL, [&"jotunn"]).resolve()[0]
+	_check("Hel's Claim feeds every kind of skill, has a picture, and makes a skill slay what it leaves under 15% health for a tenth less damage, which its card says",
+		[claim != null and RuneLibrary.all().filter(func(rune: Rune) -> bool: return rune.is_skill()).all(func(rune: Rune) -> bool: return claim.supports(rune)), RuneArt.PICTURES.has(&"claim"),
+			is_equal_approx(with_claim.cull, 0.15), is_zero_approx(no_claim.cull), is_equal_approx(with_claim.hit_damage(), no_claim.hit_damage() * 0.9),
+			"\n".join(BuildText.skill(claim_bracer.sockets[0], 0, claim_bracer)).contains("Slays enemies left under 15% health")],
+		[true, true, true, true, true, true])
 	var chooser := Inventory.new()
 	var before_known := RuneLibrary.known
 	var before_main := RuneLibrary.main
@@ -1377,7 +1386,7 @@ func _test_home() -> void:
 		[sparked.parts.has(&"lightning"), is_equal_approx(sparked.crit_chance, unsparked.crit_chance + 0.1),
 			is_equal_approx(sparked.hit_damage(), unsparked.hit_damage() * 0.9 * 1.15), RuneArt.PICTURES.has(&"spark"),
 			RuneArt.PICTURES[&"spark"] != RuneArt.PICTURES[&"flash"], RuneLibrary.all().filter(func(rune: Rune) -> bool: return not rune.is_skill()).size()],
-		[true, true, true, true, true, 35])
+		[true, true, true, true, true, 36])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true

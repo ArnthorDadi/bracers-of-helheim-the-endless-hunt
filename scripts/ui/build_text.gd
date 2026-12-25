@@ -88,6 +88,7 @@ static func changes(before: SkillSpec, after: SkillSpec) -> PackedStringArray:
 			["Second hit", roundi(before.hit_damage() * before.aftershock), roundi(after.hit_damage() * after.aftershock)],
 			["Health for each enemy hit", roundi(before.life_on_hit), roundi(after.life_on_hit)],
 			["Added chance of a critical hit, %", roundi(before.crit_chance * 100.0), roundi(after.crit_chance * 100.0)],
+			["Slays enemies left under, % health", roundi(before.cull * 100.0), roundi(after.cull * 100.0)],
 			["Fire on the ground", roundi(before.hit_damage() * before.burning), roundi(after.hit_damage() * after.burning)],
 			["Radius", roundi(before.radius) if _hits_area(before) else 0, roundi(after.radius) if _hits_area(after) else 0]]:
 		if one[1] != one[2]:
@@ -164,6 +165,8 @@ static func skill(p_rune: Rune, socket: int, p_bracer: Bracer) -> PackedStringAr
 		lines.append("+%d%% chance of a critical hit" % roundi(spec.crit_chance * 100.0))
 	if spec.pulls:
 		lines.append("Pulls enemies to the middle")
+	if spec.cull > 0.0:
+		lines.append("Slays enemies left under %d%% health" % roundi(spec.cull * 100.0))
 	if spec.burning > 0.0:
 		lines.append("Leaves fire that burns for %d" % roundi(spec.hit_damage() * spec.burning))
 	if spec.life_on_hit > 0.0:
