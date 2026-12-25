@@ -77,6 +77,14 @@ const MUSIC: Array[StringName] = [&"title", &"dungeon", &"boss"]
 ## those must be known at once.
 const VARIANTS: Dictionary[StringName, int] = {
 	&"throw": 3, &"slam": 3, &"hit": 3, &"draugr_die": 3, &"swipe": 3, &"bow_shoot": 3, &"arrow_hit": 3}
+## The sounds he must not miss: his own hurt and death, and a boss's roar, slam and fall. They play on a bus of their own,
+## and the music steps back under them for a moment.
+const PRIORITY: Array[StringName] = [&"hurt", &"death", &"last_stand", &"boss_roar", &"boss_slam", &"boss_fall"]
+## How the music steps back: above DUCK_FROM decibels of such a sound, every DUCK_RATIO decibels more let one through.
+## A hurt at full strength takes the music down by about 5 decibels (measured on a steady tone), and it is back within DUCK_BACK milliseconds.
+const DUCK_FROM := -24.0
+const DUCK_RATIO := 1.25
+const DUCK_BACK := 250.0
 ## How many of one sound may ring at once. One more takes the place of the oldest: a crowd dying is a few voices, not all of them.
 const VOICES := 4
 const FEW_VOICES: Dictionary[StringName, int] = {&"pickup": 2, &"step": 2, &"ui_move": 2, &"slam": 3, &"draugr_die": 3, &"explode": 3}
@@ -127,15 +135,27 @@ static func apply_settings() -> void:
 		AudioServer.set_bus_mute(index, bus[1] <= 0.0)
 		# Squared, because ears hear loudness on a curve.
 		AudioServer.set_bus_volume_db(index, linear_to_db(maxf(0.0001, bus[1] * bus[1])) + BOOST)
+	# With the sound off, nothing unheard may push the music down.
+	AudioServer.set_bus_mute(AudioServer.get_bus_index(&"Priority"), Settings.sound_volume <= 0.0)
 
 
 static func _instance() -> Sound:
 	if _node == null:
 		_node = Sound.new()
 		_node.process_mode = Node.PROCESS_MODE_ALWAYS
-		for bus: StringName in [&"Effects", &"Music"]:
+		# Priority comes last: a bus sends only to one before it, and the music's compressor reads what it carries.
+		for bus: StringName in [&"Effects", &"Music", &"Priority"]:
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
+		# Through Effects, so the sound slider rules these too.
+		AudioServer.set_bus_send(AudioServer.get_bus_index(&"Priority"), &"Effects")
+		var duck := AudioEffectCompressor.new()
+		duck.sidechain = &"Priority"
+		duck.threshold = DUCK_FROM
+		duck.ratio = DUCK_RATIO
+		duck.attack_us = 20000.0
+		duck.release_ms = DUCK_BACK
+		AudioServer.add_bus_effect(AudioServer.get_bus_index(&"Music"), duck)
 		# Big fights stack many sounds. This keeps the sum from distorting.
 		AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
 		for id: StringName in EFFECTS:
@@ -192,9 +212,15 @@ func _play(id: StringName, quieter: float, pitch: float) -> void:
 	var take := next_take(takes.size(), int(_last_take.get(id, -1)), _rng.randi())
 	_last_take[id] = take
 	player.stream = takes[take]
+	player.bus = bus_of(id)
 	player.volume_db = effect[0] - quieter
 	player.pitch_scale = pitch * (1.0 + _rng.randf_range(-effect[1], effect[1]))
 	player.play()
+
+
+## The bus a sound plays on.
+static func bus_of(id: StringName) -> StringName:
+	return &"Priority" if id in PRIORITY else &"Effects"
 
 
 ## Which take plays next of `count`: any but the one that played last. `roll` is any dice throw.
