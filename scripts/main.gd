@@ -460,7 +460,9 @@ func hunt_map() -> HuntMap:
 		inventory.hunt_seed = maxi(1, dice.randi())
 		inventory.hunt_path.clear()
 	if _map == null or _map.seed_used != inventory.hunt_seed:
-		_map = HuntMap.build(inventory.hunt_seed)
+		_map = HuntMap.build(inventory.hunt_seed, smith_odds, shrine_odds, cairn_odds)
+		if own_cairns and inventory.grave_gift >= 0:
+			_map.raise_cairn(inventory.grave_stage, inventory.grave_gift, inventory.grave_by)
 	return _map
 
 
@@ -495,7 +497,14 @@ func _choose_next(stage: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	_offers = _way_offers(stage, rng)
-	# The dice below are thrown anew each time the way on is shown.
+	# On the hunt's map the smith, the shrines and the cairns stand where they were set when it was drawn.
+	if roads and stage <= Run.LENGTH:
+		(_views[Station.Kind.MAPS] as MapTableView).set_map(hunt_map(), _path_to(stage))
+		(_views[Station.Kind.MAPS] as MapTableView).set_offers(_offers, stage, true)
+		get_tree().paused = true
+		_views[Station.Kind.MAPS].open()
+		return
+	# Off the map the dice below are thrown anew each time the way on is shown.
 	for door: MapOffer in _offers:
 		door.smith = false
 		door.shrine = false

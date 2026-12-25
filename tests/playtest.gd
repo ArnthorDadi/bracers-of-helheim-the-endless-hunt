@@ -1868,6 +1868,9 @@ func _check_cursed_door() -> void:
 	_main.ready_stop = false
 	# As shipped the hunt's map binds him: only the stages a road leads to are his to take.
 	_main.roads = true
+	# Brokk on every row between the first and the last, set when the map is drawn.
+	_main.smith_odds = 1.0
+	_main._map = null
 	pilgrim.inventory.hunt_seed = 77
 	_main.start_map(3, 11)
 	pilgrim = _main.player
@@ -1882,6 +1885,28 @@ func _check_cursed_door() -> void:
 		chart.visible and paused and chart._nodes.size() == (Run.LENGTH - 1) * HuntMap.COLUMNS + 1 and not ways.is_empty()
 		and open_nodes.size() == ways.size() and chart._cards.size() == ways.size() and _main._offers.size() == ways.size()
 		and get_root().gui_get_focus_owner() == open_nodes[0] and chart._cards[0].visible)
+	var smiths_ahead: Array = range(1, Run.LENGTH - 1).map(func(row: int) -> int: return _main.hunt_map().rows[row].filter(func(door: MapOffer) -> bool: return door.smith).size())
+	_expect("the smith stands on the map from the start, on stages far ahead too, and the window opens on his row",
+		smiths_ahead.all(func(count: int) -> bool: return count == 1) and absf(chart._sheet.position.y + MapTableView.scroll_for(4)) < 1.0
+		and chart._chart.visible and open_nodes[0].get_global_rect().intersects(Rect2(chart.global_position + MapTableView.CHART.position, MapTableView.CHART.size)))
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	wheel.position = chart.global_position + MapTableView.CHART.get_center()
+	wheel.global_position = wheel.position
+	get_root().warp_mouse(wheel.position)
+	await process_frame
+	Input.parse_input_event(wheel)
+	await process_frame
+	await process_frame
+	var up_key := InputEventAction.new()
+	up_key.action = &"ui_up"
+	up_key.pressed = true
+	var before_key := chart._sheet.position.y
+	Input.parse_input_event(up_key)
+	await process_frame
+	await process_frame
+	_expect("the up key scrolls the map toward the end boss", chart._sheet.position.y > before_key or before_key == 0.0)
 	chart._point_at(7, 2)
 	await process_frame
 	_expect("a stage ahead can be read but not taken", chart._peek != null and chart._peek.disabled and (chart._peek.get_node("PeekTag") as Label).text.strip_edges() == "Stage 8, ahead"
@@ -1899,6 +1924,8 @@ func _check_cursed_door() -> void:
 		await process_frame
 	_expect("and the door behind it is the one the map showed", _main.level.depth == 4 and _main.level.offer == _main.hunt_map().rows[3][ways[-1]])
 	_main.roads = false
+	_main.smith_odds = 0.0
+	_main._map = null
 	pilgrim.inventory.hunt_seed = 0
 	pilgrim.inventory.hunt_path.clear()
 	await _close()
