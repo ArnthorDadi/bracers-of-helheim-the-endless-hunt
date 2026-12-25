@@ -57,7 +57,7 @@ const JOINED := {14: [0, 8], 15: [6, 9], 16: [7, 0], 17: [1, 10], 18: [13, 5], 1
 const RUNED := {20: &"mjolnir", 21: &"jotunn", 22: &"nifl", 23: &"storm", 28: &"mjolnir", 29: &"jotunn", 30: &"nifl", 31: &"storm"}
 ## Gifts that touch only skills that blast, and the skill runes that do: offered only while one of those sits on his bracer.
 const BLAST: Array[int] = [32, 33]
-const BLAST_RUNES: Array[StringName] = [&"jotunn", &"nifl"]
+const BLAST_RUNES: Array[StringName] = [&"jotunn", &"nifl", &"surtr"]
 ## The same for skills that jump.
 const CHAIN: Array[int] = [34, 35]
 const CHAIN_RUNES: Array[StringName] = [&"mjolnir", &"storm"]
