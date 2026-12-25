@@ -945,6 +945,15 @@ func _test_home() -> void:
 	_check("a fall says again what to do about the kind that hurt him most, and nothing when that kind has no such words",
 		[FallView.lesson_words(lesson_harm, lesson_tips), FallView.lesson_words(plain_harm, lesson_tips), FallView.lesson_words({}, lesson_tips)],
 		["Archers: Step off the red line before they loose.", "", ""])
+	var far_bag := Inventory.new()
+	var far_sight := far_bag.stat(&"sight", 100.0)
+	var far_dodge := far_bag.stat(&"dodge_length", 100.0)
+	far_bag.blessings.taken.assign([44, 45, 46])
+	_check("three more gifts kill nothing: he sees further, a dodge carries further, a kill gives health back, and each has a picture",
+		[is_equal_approx(far_bag.stat(&"sight", 100.0), far_sight * 1.25), is_equal_approx(far_bag.stat(&"dodge_length", 100.0), far_dodge * 1.15),
+			is_equal_approx(far_bag.stat(&"life_on_kill", 0.0), 2.0), [44, 45, 46].map(BlessingView.picture_of),
+			[44, 45, 46].any(Blessings.is_joined), [44, 45, 46].any(Blessings.is_runed)],
+		[true, true, true, [&"relic_eye", &"relic_cloak", &"relic_fang"], false, false])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true
@@ -1729,7 +1738,7 @@ func _test_stash() -> void:
 			named_twice.append(name_read)
 		named[name_read] = true
 	_check("no gift, rune, mythic bracer, boon, rise or best armor shares its name with another", [named_twice, named.size() > 80], [[] as Array[String], true])
-	_check("every joined gift is born of two plain ones, and every gift is plain, joined or for a rune", [joined_ok, Blessings.JOINED.size(), Blessings.RUNED.size(), Blessings.ALL.size()], [true, 8, 12, 44])
+	_check("every joined gift is born of two plain ones, and every gift is plain, joined or for a rune", [joined_ok, Blessings.JOINED.size(), Blessings.RUNED.size(), Blessings.ALL.size()], [true, 8, 12, 47])
 	var hoard_dice := RandomNumberGenerator.new()
 	hoard_dice.seed = 9
 	var hoard_tiers := [0, 0, 0]
