@@ -1076,6 +1076,16 @@ func _test_home() -> void:
 	_check("a burnt body's mark lies on the floor under what stands there, dark at first and gone when its time is up",
 		[scorch.position, scorch.z_index < 0, Scorch.strength(0.0), Scorch.strength(Scorch.LIFE - Scorch.FADE / 2.0), Scorch.strength(Scorch.LIFE)],
 		[Vector2(10, 20), true, 1.0, 0.5, 0.0])
+	var many: Array[Scorch] = []
+	for mark_try: int in Scorch.MOST + 5:
+		many.append(Scorch.create(Vector2.ZERO, 12.0))
+	_check("only so many marks lie at once: past that the oldest goes", [Scorch.lying(), many[0].is_queued_for_deletion() or scorch.is_queued_for_deletion(), many.back().is_queued_for_deletion()], [Scorch.MOST, true, false])
+	(many.pop_back() as Scorch).free()
+	var after_gone := Scorch.create(Vector2.ZERO, 12.0)
+	_check("a mark that is already gone, with its stage or its time, is no trouble to the next", [Scorch.lying(), is_instance_valid(after_gone)], [Scorch.MOST, true])
+	after_gone.free()
+	for mark: Scorch in many:
+		mark.free()
 	scorch.free()
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
