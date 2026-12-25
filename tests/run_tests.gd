@@ -461,6 +461,17 @@ func _test_audio_files() -> void:
 			if not Sound.EFFECTS.has(id) or not ResourceLoader.exists("res://assets/audio/sfx/%s_%d.ogg" % [id, take]):
 				missing.append(StringName("%s_%d" % [id, take]))
 	_check("every sound has a file", missing.size(), 0)
+	Sound.apply_settings()
+	var music_bus := AudioServer.get_bus_index(&"Music")
+	var ducks: Array[StringName] = []
+	for i: int in AudioServer.get_bus_effect_count(music_bus):
+		var effect := AudioServer.get_bus_effect(music_bus, i) as AudioEffectCompressor
+		if effect != null:
+			ducks.append(effect.sidechain)
+	_check("the music steps back under his own hurt and a boss's roar: they play on a bus of their own that the music's compressor listens to",
+		[Sound.bus_of(&"hurt"), Sound.bus_of(&"boss_roar"), Sound.bus_of(&"hit"), ducks, AudioServer.get_bus_send(AudioServer.get_bus_index(&"Priority")),
+			AudioServer.get_bus_index(&"Priority") > music_bus, Sound.PRIORITY.all(func(id: StringName) -> bool: return Sound.EFFECTS.has(id))],
+		[&"Priority", &"Priority", &"Effects", [&"Priority"] as Array[StringName], &"Effects", true, true])
 	var take_dice := RandomNumberGenerator.new()
 	take_dice.seed = 5
 	var repeats := 0
