@@ -1899,6 +1899,20 @@ func _check_cursed_door() -> void:
 	Input.parse_input_event(wheel)
 	await process_frame
 	await process_frame
+	var on_a_stage: Vector2 = chart.get_global_transform().affine_inverse() * open_nodes[0].get_global_rect().get_center()
+	var holds := [chart.can_drag(MapTableView.CHART.position + Vector2(6, 6)), chart.can_drag(on_a_stage), chart.can_drag(Vector2(4, 4))]
+	var before_drag := chart._sheet.position.y
+	chart._dragging = true
+	var pull := InputEventMouseMotion.new()
+	pull.relative = Vector2(0, 40)
+	chart._input(pull)
+	var dragged := chart._sheet.position.y - before_drag
+	chart._dragging = false
+	chart._input(pull)
+	_expect("the map is dragged by its empty ground, not by a stage nor from outside it, and follows the hand: %.0f" % dragged,
+		holds == [true, false, false]
+		and is_equal_approx(dragged, 40.0) and is_equal_approx(chart._sheet.position.y - before_drag, 40.0))
+	chart._scroll_to(-before_drag)
 	var up_key := InputEventAction.new()
 	up_key.action = &"ui_up"
 	up_key.pressed = true
