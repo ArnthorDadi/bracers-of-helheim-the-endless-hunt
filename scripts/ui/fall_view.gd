@@ -11,6 +11,8 @@ const FIRST_ROW := 0.8
 const ROW_GAP := 0.3
 const COUNT_TIME := 0.45
 const ROW_HEIGHT := 34.0
+## A darker strip behind the numbers: the hunter lies or stands right where they are counted.
+const BAND := Color(0.0, 0.0, 0.0, 0.5)
 const RED := Color(1.0, 0.42, 0.36)
 const GOLD := Color(1.0, 0.8, 0.4)
 const HEL := Color(0.6, 0.88, 1.0)
@@ -293,6 +295,8 @@ func draw(canvas: CanvasItem, size: Vector2) -> void:
 	var words := Color(1, 1, 1, smoothstep(LAND, LAND + 0.4, _age))
 	for i: int in _story.size():
 		_centered(canvas, _story[i], 78.0 + i * STORY_HEIGHT, 18, Color(GOLD if _color == RED else Color.WHITE, words.a * 0.9))
+	var band := band_rect(rows_at, _rows.size(), size.x)
+	canvas.draw_rect(band, Color(BAND, BAND.a * words.a))
 	for i: int in _rows.size():
 		_draw_row(canvas, _rows[i], rows_at + i * ROW_HEIGHT, _age - _row_start(i))
 	# Early, so nobody has to wait for the numbers.
@@ -306,6 +310,11 @@ func draw(canvas: CanvasItem, size: Vector2) -> void:
 
 
 ## Label to the left of the middle, number to the right.
+## The strip behind `count` rows whose first is written at `rows_at`, across a screen this wide, from the middle.
+static func band_rect(rows_at: float, count: int, width: float) -> Rect2:
+	return Rect2(-width / 2.0, rows_at - ROW_HEIGHT + 6.0, width, count * ROW_HEIGHT + 8.0)
+
+
 func _draw_row(canvas: CanvasItem, row: Array, y: float, age: float) -> void:
 	if age < 0.0:
 		return
