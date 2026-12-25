@@ -5,6 +5,14 @@ extends RefCounted
 const SIDE := 12
 ## o is the rune's color, w is light, d is dark, s is wood.
 const PICTURES := {
+	# Rest on the road: a heart.
+	&"rest": [
+		"............", "..ooo..ooo..", ".owwooooood.", ".owoooooood.", ".oooooooood.", ".oooooooood.",
+		"..oooooood..", "...oooood...", "....oood....", ".....od.....", "............", "............"],
+	# The end boss: a crown.
+	&"crown": [
+		"............", "............", ".o...oo...o.", ".o...oo...o.", ".oo.oooo.oo.", ".oowoooowoo.",
+		".oooooooooo.", ".owooowooow.", ".oooooooooo.", ".dddddddddd.", "............", "............"],
 	# What he gathers. A coin.
 	&"coin": [
 		"............", "...oooooo...", "..owwwwood..", ".owwooooood.", ".owoowwoood.", ".owoowooood.",
