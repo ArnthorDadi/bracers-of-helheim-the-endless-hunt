@@ -35,6 +35,12 @@ const TIERS: Array[Array] = [["Common", 1.0, Color("c9d2e0")], ["Rare", 1.5, Col
 const TIER_CHANCE: Array[float] = [0.0, 0.25, 0.11, 0.04]
 ## A rise he took is kept as its place in RISES plus this for each step of rarity: a plain one is the number it always was.
 const TIER_STEP := 1000
+## What each side weapon evolves into, in the order of SIDE: its new name and the rise he must hold for it. A side
+## weapon at its highest level, whose rise he holds, evolves when he next opens a chest or a boss's spoils.
+const EVOLVED: Array[Array] = [["Thunder's Return", 3], ["Ymir's Fist", 0], ["Fimbulwinter", 7], ["Sky-Father's Wrath", 2], ["Ragnarok's Flame", 6], ["Rime-Father's Spear", 4], ["Odin's Oath", 1]]
+## An evolved side weapon fires with this share of its rune's power, and waits this share of its time between.
+const EVOLVED_POWER := 1.6
+const EVOLVED_WAIT := 0.7
 ## A level he let pass with no rise: kept among what he took, so his level still counts it.
 const SKIP := 999
 ## How far toward the next level a skipped one carries him.
@@ -57,6 +63,8 @@ var xp := 0
 var taken: Array[int] = []
 ## How many times this hunt he had the cards dealt anew.
 var rerolled := 0
+## The side weapons that evolved, by their place in SIDE.
+var evolved: Array[int] = []
 ## Levels reached whose rise he has not chosen yet.
 var waiting := 0
 ## The part of a point that shards worth more have left over. Not saved: it is less than one.
@@ -225,6 +233,36 @@ func sides() -> Array[int]:
 	return found
 
 
+func is_evolved(rise: int) -> bool:
+	return is_side(rise) and evolved.has(rise - SIDE_BASE)
+
+
+## The rise a side weapon needs to evolve.
+static func evolves_with(rise: int) -> int:
+	return EVOLVED[rise - SIDE_BASE][1] if is_side(rise) else -1
+
+
+## The side weapon a chest would evolve now, or -1: one at its highest level whose rise he holds.
+func ripe() -> int:
+	for rise: int in sides():
+		if not is_evolved(rise) and SIDE[rise - SIDE_BASE] != main and held(rise) >= SIDE_MOST and held(evolves_with(rise)) > 0:
+			return rise
+	return -1
+
+
+## Evolves the side weapon that is ripe, and says which it was, or -1.
+func evolve() -> int:
+	var rise := ripe()
+	if rise >= 0:
+		evolved.append(rise - SIDE_BASE)
+	return rise
+
+
+## What a side weapon is called now.
+func side_title(rise: int) -> String:
+	return EVOLVED[rise - SIDE_BASE][0] if is_evolved(rise) else side_rune(rise).title
+
+
 ## The side weapons a level could offer now: new ones while he has room, and those he holds that can still rise.
 func side_offers() -> Array[int]:
 	var open: Array[int] = []
@@ -246,8 +284,8 @@ func words(rise: int) -> String:
 	if not is_side(rise):
 		return StatMod.scaled(RISES[kind(rise)][1], tier_times(rise))
 	if held(rise) == 0:
-		return "Fires on its own at %d%% power. No support rune feeds it." % roundi(side_power(1) * 100.0)
-	return "Fires on its own at %d%% power, up from %d%%." % [roundi(side_power(held(rise) + 1) * 100.0), roundi(side_power(held(rise)) * 100.0)]
+		return "Fires alone at %d%% power, no supports. Evolves with %s." % [roundi(side_power(1) * 100.0), RISES[evolves_with(rise)][0]]
+	return "Fires alone at %d%% power, up from %d%%. Evolves with %s." % [roundi(side_power(held(rise) + 1) * 100.0), roundi(side_power(held(rise)) * 100.0), RISES[evolves_with(rise)][0]]
 
 
 static func color(rise: int) -> Color:
@@ -266,7 +304,8 @@ func mods() -> Array[StatMod]:
 ## For a saved hunt: [xp, waiting, hunt, rises...].
 func pack() -> Array:
 	# The rerolls he used ride last, below zero, where no rise is.
-	return [xp, waiting, hunt] + taken + ([-rerolled] if rerolled > 0 else [])
+	# And the side weapons that evolved, further below zero.
+	return [xp, waiting, hunt] + taken + ([-rerolled] if rerolled > 0 else []) + evolved.map(func(place: int) -> int: return -(10 + place))
 
 
 ## Leaves out whatever is not a rise.
@@ -275,12 +314,16 @@ func unpack(data: Array) -> void:
 	waiting = 0
 	taken.clear()
 	rerolled = 0
+	evolved.clear()
 	if data.size() < 3 or not data.all(func(value: Variant) -> bool: return value is int or value is float):
 		return
 	hunt = int(data[2])
 	for rise: Variant in data.slice(3):
 		var one := int(rise)
-		if one < 0:
+		if one <= -10:
+			if -one - 10 < SIDE.size() and not evolved.has(-one - 10) and held(SIDE_BASE - one - 10) >= SIDE_MOST:
+				evolved.append(-one - 10)
+		elif one < 0:
 			rerolled = clampi(-one, 0, REROLLS)
 		elif taken.size() < 200 and (one == SKIP or is_rise(one) or (is_side(one) and held(one) < SIDE_MOST and (held(one) > 0 or sides().size() < SIDE_CAP))):
 			taken.append(one)

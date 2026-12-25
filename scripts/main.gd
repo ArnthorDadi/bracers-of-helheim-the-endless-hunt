@@ -219,6 +219,7 @@ func _notification(what: int) -> void:
 ## handed the best of them.
 func _open_hoard(prizes: Array[Loot], tier: int, at: Vector2, golden := true, title := "") -> void:
 	_hoard_at = at
+	_evolve()
 	if not ceremonies or sparring != null or player.is_dead():
 		level.take_prize(HoardView.best(prizes), at)
 		return
@@ -228,6 +229,21 @@ func _open_hoard(prizes: Array[Loot], tier: int, at: Vector2, golden := true, ti
 	hoard_view.plain = not golden
 	hoard_view.words = title
 	hoard_view.open(prizes, tier)
+
+
+## A chest or a boss's spoils opened: a side weapon that is ripe for it evolves.
+func _evolve() -> void:
+	var growth := player.inventory.growth
+	var worn := player.inventory.bracer.main_rune()
+	growth.main = worn.id if worn != null else &""
+	var rise := growth.evolve()
+	if rise < 0:
+		return
+	player.inventory.bless()
+	player.inventory.changed.emit()
+	Sound.play(&"power_up")
+	hud.show_message("%s evolves: %s" % [Growth.side_rune(rise).title, growth.side_title(rise)], StationView.GOLD)
+	level.add_effect(Burst.create(player.ground, RISE_LIGHT, Growth.color(rise)))
 
 
 ## A level reached: the fight stands still while he chooses a rise. Without the ceremony he is handed the
