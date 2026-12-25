@@ -869,6 +869,9 @@ func _test_home() -> void:
 		[true, true, true, 0.0, true])
 	_check("the hunter's mark above the pack shows only when several stand over him",
 		[Player.beacon_shows(0), Player.beacon_shows(Player.BEACON_FROM - 1), Player.beacon_shows(Player.BEACON_FROM), Player.beacon_shows(20)], [false, false, true, true])
+	var rows_band := FallView.band_rect(100.0, 5, 1280.0)
+	_check("the strip behind the numbers of an ending holds every row and spans the screen",
+		[rows_band.position.x, rows_band.size.x, rows_band.position.y <= 100.0 - 24.0, rows_band.end.y >= 100.0 + 4 * FallView.ROW_HEIGHT + 6.0], [-640.0, 1280.0, true, true])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true
