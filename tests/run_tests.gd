@@ -1544,6 +1544,24 @@ func _test_home() -> void:
 	_check("elite hunts stand on the hunt's map on doors with a fight and no one waiting, one a row at most, never on the first two stages nor the last two, and change no other room; their boss's three are all artifacts: %d on 200 maps" % elites,
 		[elites > 100, elites_wrong, elite_rest_same, elite_seen.promised_artifacts(count_dice, 3).size(), plain_room.promised_artifacts(count_dice, 3).size(), MapTableView.MEETINGS[3][2]],
 		[true, 0, true, MapOffer.ELITE_ARTIFACTS, 0, "Elite hunt"])
+	var slots := Growth.new()
+	slots.hunt = 5
+	slots.main = &"mjolnir"
+	var most_weapons := 0
+	var side_levels := 0
+	for step: int in 60:
+		slots.waiting = 1
+		var slot_cards := slots.offer()
+		var pick: int = slot_cards[0]
+		for card: int in slot_cards:
+			if Growth.is_side(card):
+				pick = card
+		slots.take(pick)
+		side_levels += int(Growth.is_side(pick))
+		most_weapons = maxi(most_weapons, slots.sides().size())
+	_check("a level of a side weapon takes no place among them: after every level of both, he holds two weapons, and the card says a level as a level",
+		[most_weapons, slots.sides().size(), side_levels, slots.side_offers().size(), LevelView.held_text(Growth.SIDE_BASE, 2)],
+		[Growth.SIDE_CAP, Growth.SIDE_CAP, Growth.SIDE_CAP * Growth.SIDE_MOST, 0, "Now level 2, with this level 3. Highest: 5."])
 	var chooser := Inventory.new()
 	var before_known := RuneLibrary.known
 	var before_main := RuneLibrary.main
