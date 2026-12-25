@@ -882,6 +882,8 @@ func _test_home() -> void:
 		[priced_mods.size(), priced_mods[0].stat, priced_mods[1].stat, priced_mods[1].value > 0.0, Artifacts.has_price(&"whetstone"), Artifacts.touches(&"pelt", &"damage_taken"),
 			Artifacts.touches(&"pelt", &"damage"), Artifacts.touches(&"whetstone", &"damage_taken"), priced_count],
 		[2, &"damage", &"damage_taken", true, false, true, true, false, 4])
+	_check("a chest's card says in its corner when an artifact has a price",
+		[HoardView.tag(Loot.of_artifact(&"pelt")), HoardView.tag(Loot.of_artifact(&"whetstone"))], ["Artifact, at a price", "Artifact"])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true
