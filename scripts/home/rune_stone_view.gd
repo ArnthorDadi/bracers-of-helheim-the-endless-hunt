@@ -14,6 +14,11 @@ const WIDE := 780.0
 const LEAST_ROW := 24.0
 
 var _menu: MenuList
+## The second column, when one would have to scroll. Null when one holds them all.
+var _menu2: MenuList
+## How wide a column is when there are two, and the size of its words.
+const COLUMN := 385.0
+const COLUMN_FONT := 14
 ## The list scrolls when he has more runes left to carve than the stone has room for.
 var _scroll: ScrollContainer
 ## "Done" stands under the list and never scrolls away.
@@ -53,26 +58,45 @@ func _refresh() -> void:
 	_scroll.follow_focus = true
 	_scroll.get_v_scroll_bar().value_changed.connect(func(_to: float) -> void: queue_redraw())
 	add_child(_scroll)
+	var unknown := in_order(RuneLibrary.all().filter(func(rune: Rune) -> bool: return not inventory.known.has(rune.id)))
+	var two := columns(unknown.size()) == 2
+	# With two columns the first holds the larger half, and the rows are counted as one column's.
+	var first := int(ceil(unknown.size() / 2.0)) if two else unknown.size()
+	var rows := first + 1
+	var fit := row_fit(rows)
+	if two:
+		fit.y = mini(fit.y, COLUMN_FONT)
 	_menu = MenuList.new()
-	_scroll.add_child(_menu)
+	_menu2 = MenuList.new() if two else null
+	var lists: Array[MenuList] = [_menu]
+	if two:
+		var side_by_side := HBoxContainer.new()
+		side_by_side.add_theme_constant_override("separation", 0)
+		_scroll.add_child(side_by_side)
+		side_by_side.add_child(_menu)
+		side_by_side.add_child(_menu2)
+		lists.append(_menu2)
+	else:
+		_scroll.add_child(_menu)
+	for list: MenuList in lists:
+		list.add_theme_constant_override("separation", int(gap_fit(rows)))
+		list.row_height = fit.x
+		list.font_size = fit.y
 	_shown.clear()
 	_card.visible = false
-	var unknown := in_order(RuneLibrary.all().filter(func(rune: Rune) -> bool: return not inventory.known.has(rune.id)))
-	var fit := row_fit(unknown.size() + 1)
-	_menu.add_theme_constant_override("separation", int(gap_fit(unknown.size() + 1)))
-	_menu.row_height = fit.x
-	_menu.font_size = fit.y
-	_scroll.size = Vector2(WIDE, list_room(fit.x, gap_fit(unknown.size() + 1)))
+	_scroll.size = Vector2(WIDE, list_room(fit.x, gap_fit(rows)))
 	_done = MenuList.new()
-	_done.add_theme_constant_override("separation", int(gap_fit(unknown.size() + 1)))
+	_done.add_theme_constant_override("separation", int(gap_fit(rows)))
 	_done.row_height = fit.x
 	_done.font_size = fit.y
 	add_child(_done)
 	if unknown.is_empty():
 		_menu.add_heading("Every rune is carved.", 20)
-	for rune: Rune in unknown:
-		var button := _menu.add_item(text_of(rune), _carve.bind(rune.id))
-		button.custom_minimum_size.x = 760
+	for at: int in unknown.size():
+		var rune := unknown[at]
+		var button := (_menu if at < first else _menu2).add_item(text_of(rune, two), _carve.bind(rune.id))
+		button.custom_minimum_size.x = COLUMN if two else 760.0
+		button.clip_text = two
 		button.icon = RuneArt.texture(rune)
 		button.expand_icon = true
 		button.add_theme_constant_override("icon_max_width", 22)
@@ -92,7 +116,7 @@ func _refresh() -> void:
 	_menu.resized.connect(_place_done)
 	_place_done()
 	_link_done.call_deferred(done)
-	if focused >= 0 and focused < _menu.get_child_count() and _menu.get_child(focused) is Button and not (_menu.get_child(focused) as Button).disabled:
+	if not two and focused >= 0 and focused < _menu.get_child_count() and _menu.get_child(focused) is Button and not (_menu.get_child(focused) as Button).disabled:
 		(_menu.get_child(focused) as Button).grab_focus()
 	else:
 		done.grab_focus()
@@ -102,13 +126,17 @@ func _refresh() -> void:
 
 func _point_at(button: Button) -> void:
 	var rune := _shown[button]
-	_card.show_card(Rect2(button.global_position - global_position, button.size), rune.title, rune.color,
+	# Beside the whole list when it has two columns, so the card of a rune on the left never lies over the right.
+	var beside := Rect2(button.global_position - global_position, button.size)
+	if _menu2 != null:
+		beside = Rect2(_scroll.position.x, beside.position.y, COLUMN * 2.0, beside.size.y)
+	_card.show_card(beside, rune.title, rune.color,
 		BuildText.rune(rune, -1, inventory.bracer, price_line(rune, inventory.renown)), RuneArt.texture(rune))
 
 
 ## "Done" right under the last row, or under the list's window when the rows run past it.
 func _place_done() -> void:
-	_done.position = Vector2(_scroll.position.x, _scroll.position.y + minf(_menu.size.y, _scroll.size.y) + gap_fit(_shown.size() + 1))
+	_done.position = Vector2(_scroll.position.x, _scroll.position.y + minf(_menu.size.y, _scroll.size.y) + gap_fit(_menu.get_child_count() + 1))
 	queue_redraw()
 
 
@@ -117,6 +145,8 @@ func _link_done(done: Button) -> void:
 	if not is_instance_valid(done) or not is_instance_valid(_menu):
 		return
 	var open := _menu.stops()
+	if _menu2 != null:
+		open.append_array(_menu2.stops())
 	if open.is_empty():
 		return
 	done.focus_neighbor_top = done.get_path_to(open[-1])
@@ -135,6 +165,12 @@ func _point_away(button: Button) -> void:
 static func row_fit(rows: int) -> Vector2i:
 	var height := clampi(int(ROOM / maxi(rows, 1) - gap_fit(rows)), 18, 46)
 	return Vector2i(height, clampi(int(height * 0.72), 14, 26))
+
+
+## One column while the rows stand at a readable height, two when one column would have to scroll.
+static func columns(runes: int) -> int:
+	var rows := runes + 1
+	return 1 if rows * (LEAST_ROW + TIGHT_GAP) <= ROOM else 2
 
 
 ## The order the stone lists runes in: the skills first, as they change a hunt the most, then the supports,
@@ -171,7 +207,10 @@ static func price_line(rune: Rune, renown: int) -> String:
 
 
 ## One line a rune: its name, what kind it is, what it does in a word or two, and its price.
-static func text_of(rune: Rune) -> String:
+## `short` leaves the kind out, for a narrow column: the skills stand first, and the card names the kind.
+static func text_of(rune: Rune, short := false) -> String:
+	if short:
+		return "%s  -  %s  -  %d renown" % [rune.title, rune.short.to_lower(), Inventory.rune_price(rune)]
 	return "%s  -  %s: %s  -  %d renown" % [rune.title, "skill" if rune.is_skill() else "support", rune.short.to_lower(), Inventory.rune_price(rune)]
 
 

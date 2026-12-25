@@ -1111,6 +1111,10 @@ func _test_home() -> void:
 			Artifacts.fits(&"claw", [&"mjolnir"] as Array[StringName]), Artifacts.fits(&"claw", [&"surtr"] as Array[StringName]), Artifacts.fits(&"bargain", [&"surtr"] as Array[StringName]),
 			RuneArt.PICTURES.has(&"relic_claw"), RuneArt.PICTURES.has(&"relic_bargain")],
 		[4, true, true, true, true, true, false, true, true, true])
+	_check("the rune stone stands in one column while the rows fit, in two when one would scroll, and two hold every rune there is",
+		[RuneStoneView.columns(4), RuneStoneView.columns(16), RuneStoneView.columns(24), RuneStoneView.columns(RuneLibrary.all().size()),
+			(int(ceil(RuneLibrary.all().size() / 2.0)) + 1) * (RuneStoneView.LEAST_ROW + RuneStoneView.TIGHT_GAP) <= RuneStoneView.ROOM],
+		[1, 1, 2, 2, true])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true
