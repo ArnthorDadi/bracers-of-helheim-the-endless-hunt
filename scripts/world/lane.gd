@@ -33,6 +33,8 @@ func _draw() -> void:
 	_fill(_outline(minf(1.0, _age / _duration)), Color(0.95, 0.2, 0.1, 0.3))
 	var edge := _outline(1.0)
 	edge.append(edge[0])
+	# A pale cut edge under the red line: red alone is lost on a red floor.
+	draw_polyline(edge, Color(Paper.EDGE, 0.9), 8.0)
 	draw_polyline(edge, Color(1.0, 0.3, 0.2), 4.0)
 
 

@@ -28,4 +28,6 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Iso.SQUASH)
 	draw_circle(Vector2.ZERO, _radius, Color(0.9, 0.1, 0.1, 0.2))
 	draw_circle(Vector2.ZERO, _radius * clampf(_age / _duration, 0.02, 1.0), Color(0.95, 0.2, 0.1, 0.3))
+	# A pale cut edge under the red line: red alone is lost on a red floor.
+	draw_arc(Vector2.ZERO, _radius, 0.0, TAU, 40, Color(Paper.EDGE, 0.9), 8.0)
 	draw_arc(Vector2.ZERO, _radius, 0.0, TAU, 40, Color(1.0, 0.3, 0.2), 4.0)
