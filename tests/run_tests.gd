@@ -303,10 +303,10 @@ func _test_inventory() -> void:
 	_check("no room for runes, no swap", bag.equip(0) or bag.bracer == small, false)
 	_check("no room to take a rune out", bag.unsocket_rune(0), false)
 	(bag.slots[5] as Bracer).rarity = Bracer.Rarity.MYTHIC
-	_check("breaking down needs room for both orbs", bag.salvage(5), false)
-	_check("breaking down gives a thread", bag.salvage(6) and bag.find_orb(Orb.Kind.THREAD).count == 1, true)
-	_check("a thread fits on its stack", bag.salvage(5) and bag.find_orb(Orb.Kind.THREAD).count == 2 and bag.find_orb(Orb.Kind.EMBER).count == 3, true)
-	bag.salvage(7)
+	for slot: int in [5, 6, 7]:
+		bag.slots[slot] = null
+	bag.add_orbs(Orb.Kind.THREAD, 2)
+	bag.add_orbs(Orb.Kind.EMBER, 3)
 	_check("swapping bracers keeps every rune", bag.equip(0) and bag.bracer == small and bag.owned_runes().size() == 2, true)
 	_check("runes that fit stay in", small.sockets[0].id, &"mjolnir")
 	_check("old bracer is emptied", (bag.slots[0] as Bracer).sockets.count(null), Bracer.MAX_SOCKETS)
@@ -450,8 +450,8 @@ func _test_old_save() -> void:
 	var bag := Inventory.new()
 	var loaded := SaveFile.read(path, bag)
 	_check("an old save loads", [loaded["result"], loaded["depth"]], [SaveFile.Result.LOADED, 6])
-	_check("its runes and levels are kept", [bag.find_rune(&"mjolnir").level, bag.find_rune(&"leap").level, bag.owned_runes().size()], [3, 2, 3])
-	_check("its bracers are kept", bag.slots.filter(func(item: RefCounted) -> bool: return item is Bracer).size(), 12)
+	_check("the runes in its bracer keep their levels; the one that lay loose is left behind", [bag.find_rune(&"mjolnir").level, bag.find_rune(&"leap"), bag.owned_runes().size()], [3, null, 2])
+	_check("its loose bracers are left behind", bag.slots.filter(func(item: RefCounted) -> bool: return item is Bracer).size(), 0)
 	_check("its orbs are kept", [bag.find_orb(Orb.Kind.THREAD).count, bag.find_orb(Orb.Kind.EMBER).count], [4, 7])
 	SaveFile.write(path, bag, 6)
 	var again := Inventory.new()
@@ -691,9 +691,6 @@ func _test_home() -> void:
 	bag.add_orbs(Orb.Kind.EMBER, 95)
 	_check("sockets up to five", [bag.add_socket(), bag.add_socket(), bag.add_socket(), bag.add_socket()], [true, true, true, false])
 	_check("all paid, all linked", [bag.find_orb(Orb.Kind.EMBER), bag.bracer.linked_sockets()], [null, 5])
-	for i: int in Inventory.SLOTS:
-		bag.slots[i] = BracerForge.roll(Bracer.Rarity.MAGIC, 1, rng)
-	_check("a full bag can be broken down, piece by piece", [range(Inventory.SLOTS).filter(func(slot: int) -> bool: return bag.salvage(slot)).size(), bag.find_orb(Orb.Kind.EMBER).count], [Inventory.SLOTS, Inventory.SLOTS])
 
 
 func _test_armor() -> void:
@@ -733,15 +730,13 @@ func _test_stash() -> void:
 	full.gold = 500
 	_check("with no room for it, the gold stays", [full.buy_orb(Orb.Kind.EMBER), full.gold], [false, 500])
 
-	armor.locked = true
 	var path := "user://stash_save_%d.json" % OS.get_process_id()
 	_check("a kind of enemy is met once", [bag.meet("Wolves"), bag.meet("Wolves"), bag.met], [true, false, ["Wolves"] as Array[String]])
 	SaveFile.write(path, bag, 2)
 	var again := Inventory.new()
-	_check("what he carries is saved", [SaveFile.read(path, again)["result"], again.gold, again.slots.map(SaveFile._pack_item)],
-		[SaveFile.Result.LOADED, bag.gold, bag.slots.map(SaveFile._pack_item)])
+	_check("his gold and orbs are saved, and gear that lay loose is left behind", [SaveFile.read(path, again)["result"], again.gold, again.find_orb(Orb.Kind.EMBER).count, again.slots.any(func(item: RefCounted) -> bool: return item is Gear or item is Rune), bag.slots[0] is Gear],
+		[SaveFile.Result.LOADED, bag.gold, bag.find_orb(Orb.Kind.EMBER).count, false, true])
 	_check("and which tips he has seen", again.met, ["Wolves"] as Array[String])
-	_check("with its locks", [(again.slots[0] as Gear).locked, (again.slots[3] as Gear).locked], [true, false])
 	var good: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
 	var refused := 0
 	for harm: Array in [["gold", -5], ["gold", "much"], ["gold", 1e300], ["met", null], ["met", [3]]]:
@@ -771,8 +766,8 @@ func _test_stash() -> void:
 		file.close()
 		var upgraded := Inventory.new()
 		upgraded.gold = 7
-		_check("a version %d save keeps its gear" % version, [SaveFile.read(path, upgraded)["result"], upgraded.slots[3] is Bracer, (upgraded.slots[3] as Gear).locked, upgraded.gold],
-			[SaveFile.Result.LOADED, true, false, 0])
+		_check("a version %d save loads, without the gear that lay loose" % version, [SaveFile.read(path, upgraded)["result"], upgraded.slots[3], upgraded.bracer != null, upgraded.gold],
+			[SaveFile.Result.LOADED, null, true, 0])
 	# As the game wrote it before there were tips.
 	var before_tips := good.duplicate(true)
 	before_tips["version"] = 4
@@ -1567,11 +1562,7 @@ func _test_loot_pack() -> void:
 	bag.stow(Loot.of_rune(RuneLibrary.find(&"nifl")))
 	bag.stow(Loot.of(Loot.Kind.EMBER))
 	_check("finds are new, orbs are not", bag.fresh.size(), 10)
-	var kept := bag.slots[5] as Gear
-	bag.toggle_lock(kept)
-	_check("locked gear can't be broken down", [bag.salvage(5), bag.slots[5] == kept], [false, true])
-	bag.toggle_lock(kept)
-	_check("unlocked it can", bag.salvage(5), true)
+	bag.slots[5] = null
 	var gold := {}
 	for depth: int in [1, 10]:
 		for i: int in 300:

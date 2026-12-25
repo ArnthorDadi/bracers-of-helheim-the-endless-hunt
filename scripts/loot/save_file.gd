@@ -65,7 +65,8 @@ static func read(path: String, inventory: Inventory) -> Dictionary:
 		return {"result": Result.BROKEN, "depth": 1}
 	inventory.bracer = _unpack_bracer(data["bracer"])
 	for i: int in Inventory.SLOTS:
-		inventory.slots[i] = _unpack_item(data["slots"][i])
+		# There is no bag: gear and runes that lay loose in an older save are left behind. Orbs stay.
+		inventory.slots[i] = _unpack_item(data["slots"][i]) as Orb
 	inventory.gold = int(data["gold"])
 	inventory.met.assign(data["met"])
 	inventory.deeds.unpack(data["deeds"])
@@ -277,7 +278,6 @@ static func _pack_bracer(bracer: Bracer) -> Variant:
 		"socket_count": bracer.socket_count,
 		"links": bracer.links.map(func(link: Vector2i) -> Array: return [link.x, link.y]),
 		"mods": bracer.mods.map(_pack_mod),
-		"locked": bracer.locked,
 		"sockets": bracer.sockets.map(_pack_rune),
 	}
 
@@ -293,7 +293,6 @@ static func _unpack_bracer(data: Variant) -> Bracer:
 	for link: Array in data["links"]:
 		bracer.links.append(Vector2i(int(link[0]), int(link[1])))
 	bracer.mods.assign(data["mods"].map(_unpack_mod))
-	bracer.locked = data.get("locked", false)
 	for i: int in Bracer.MAX_SOCKETS:
 		bracer.sockets[i] = _unpack_rune(data["sockets"][i])
 	return bracer

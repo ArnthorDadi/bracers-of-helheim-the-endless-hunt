@@ -135,19 +135,11 @@ func _draw() -> void:
 			draw_rect(rect, Color(0.02, 0.03, 0.05, 0.65))
 	if is_visible_in_tree() and rect.has_point(get_local_mouse_position()):
 		draw_rect(rect, Color(1, 1, 1, 0.12))
-	if item is Gear and (item as Gear).locked:
-		_draw_lock(Vector2(size.x - 15.0, 14.0))
 	if is_new:
 		draw_circle(Vector2(11, 11), 6.0, Color(0.02, 0.03, 0.05))
 		draw_circle(Vector2(11, 11), 4.5, StationView.GOLD)
 	if has_focus():
 		draw_rect(rect.grow(2.0), Color.WHITE, false, 2.0)
-
-
-func _draw_lock(at: Vector2) -> void:
-	draw_rect(Rect2(at - Vector2(9, 10), Vector2(18, 20)), Color(0.02, 0.03, 0.05, 0.85))
-	draw_arc(at - Vector2(0, 2), 4.0, PI, TAU, 10, Color.WHITE, 2.0)
-	draw_rect(Rect2(at + Vector2(-6, -2), Vector2(12, 9)), StationView.GOLD)
 
 
 ## A word or two along the bottom.

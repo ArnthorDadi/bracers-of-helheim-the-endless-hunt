@@ -126,12 +126,8 @@ static func _bonuses(p_bracer: Bracer) -> PackedStringArray:
 	return lines
 
 
-static func lock_hint(gear: Gear) -> String:
-	return ("Locked against breaking down\n%s: unlock it" if gear.locked else "%s: lock it against breaking down") % Keys.name_of(&"use")
-
-
 static func wear_hint(gear: Gear) -> String:
-	return "Click to wear it\n%s%s" % ["" if gear.locked else "Shift + right click to break it down\n", lock_hint(gear)]
+	return "Click to wear it"
 
 
 static func quiet(text: String) -> String:
