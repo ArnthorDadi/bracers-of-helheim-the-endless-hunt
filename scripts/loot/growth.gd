@@ -35,6 +35,12 @@ const TIERS: Array[Array] = [["Common", 1.0, Color("c9d2e0")], ["Rare", 1.5, Col
 const TIER_CHANCE: Array[float] = [0.0, 0.25, 0.11, 0.04]
 ## A rise he took is kept as its place in RISES plus this for each step of rarity: a plain one is the number it always was.
 const TIER_STEP := 1000
+## A level he let pass with no rise: kept among what he took, so his level still counts it.
+const SKIP := 999
+## How far toward the next level a skipped one carries him.
+const SKIP_SHARE := 0.25
+## How many times in one hunt he may have a level's cards dealt anew.
+const REROLLS := 3
 ## How many he chooses from.
 const OFFERED := 3
 ## Kills the second level takes, and how many more each level after it.
@@ -49,6 +55,8 @@ const BOSS := 10
 var xp := 0
 ## The rises he chose, in order. One can be chosen many times.
 var taken: Array[int] = []
+## How many times this hunt he had the cards dealt anew.
+var rerolled := 0
 ## Levels reached whose rise he has not chosen yet.
 var waiting := 0
 ## The part of a point that shards worth more have left over. Not saved: it is less than one.
@@ -139,7 +147,7 @@ func worth(rise: int) -> float:
 ## and the same three if he looks again.
 func offer() -> Array[int]:
 	var dice := RandomNumberGenerator.new()
-	dice.seed = hash([hunt, taken])
+	dice.seed = hash([hunt, taken] if rerolled == 0 else [hunt, taken, rerolled])
 	var left: Array = range(RISES.size())
 	var picked: Array[int] = []
 	while picked.size() < OFFERED:
@@ -165,7 +173,31 @@ func offer() -> Array[int]:
 	return picked
 
 
+func rerolls_left() -> int:
+	return REROLLS - rerolled
+
+
+## Deals the waiting level's cards anew, while he has rerolls left. Says whether it did.
+func reroll() -> bool:
+	if waiting == 0 or rerolls_left() <= 0:
+		return false
+	rerolled += 1
+	return true
+
+
+## What skipping the waiting level would give him toward the next.
+func skip_xp() -> int:
+	return roundi(need(level()) * SKIP_SHARE)
+
+
 func take(rise: int) -> void:
+	if waiting > 0 and rise == SKIP:
+		var gift := skip_xp()
+		waiting -= 1
+		taken.append(SKIP)
+		# Never a whole level: a skip does not chain into the next choice.
+		xp = mini(xp + gift, need(level()) - 1)
+		return
 	if waiting > 0 and (is_rise(rise) or side_offers().has(rise)):
 		waiting -= 1
 		taken.append(rise)
@@ -233,7 +265,8 @@ func mods() -> Array[StatMod]:
 
 ## For a saved hunt: [xp, waiting, hunt, rises...].
 func pack() -> Array:
-	return [xp, waiting, hunt] + taken
+	# The rerolls he used ride last, below zero, where no rise is.
+	return [xp, waiting, hunt] + taken + ([-rerolled] if rerolled > 0 else [])
 
 
 ## Leaves out whatever is not a rise.
@@ -241,12 +274,15 @@ func unpack(data: Array) -> void:
 	xp = 0
 	waiting = 0
 	taken.clear()
+	rerolled = 0
 	if data.size() < 3 or not data.all(func(value: Variant) -> bool: return value is int or value is float):
 		return
 	hunt = int(data[2])
 	for rise: Variant in data.slice(3):
 		var one := int(rise)
-		if taken.size() < 200 and (is_rise(one) or (is_side(one) and held(one) < SIDE_MOST and (held(one) > 0 or sides().size() < SIDE_CAP))):
+		if one < 0:
+			rerolled = clampi(-one, 0, REROLLS)
+		elif taken.size() < 200 and (one == SKIP or is_rise(one) or (is_side(one) and held(one) < SIDE_MOST and (held(one) > 0 or sides().size() < SIDE_CAP))):
 			taken.append(one)
 	waiting = clampi(int(data[1]), 0, 20)
 	xp = clampi(int(data[0]), 0, need(level()) - 1)

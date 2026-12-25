@@ -250,6 +250,12 @@ func _level_up() -> void:
 
 
 func _rise(rise: int) -> void:
+	if rise == Growth.SKIP:
+		var gift := player.inventory.growth.skip_xp()
+		player.inventory.take_rise(rise)
+		hud.show_message("Level skipped   +%d exp" % gift, LevelView.QUIET)
+		hud.flash_level()
+		return
 	var health_before := player.max_health()
 	player.inventory.take_rise(rise)
 	# More room for health comes filled.

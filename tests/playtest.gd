@@ -4750,10 +4750,12 @@ func _check_levels() -> void:
 	for i: int in 4:
 		await press.call(&"ui_down")
 	var rise_bottom := view._cursor
-	for i: int in 2:
+	await press.call(&"ui_right")
+	var on_skip := view._cursor
+	for i: int in 3:
 		await press.call(&"ui_up")
-	_expect("the rises are a column of wide cards that up and down walk", view._card(0).position.x == view._card(1).position.x and view._card(1).position.y > view._card(0).end.y
-		and view._card(2).position.y > view._card(1).end.y and view._card(0).size.x > 3.0 * view._card(0).size.y and rise_top == 0 and rise_bottom == 2 and view._cursor == 0)
+	_expect("the rises are a column of wide cards that up and down walk, with the two buttons under them: %d, %d" % [rise_bottom, on_skip], on_skip == LevelView.SKIP and view._card(0).position.x == view._card(1).position.x and view._card(1).position.y > view._card(0).end.y
+		and view._card(2).position.y > view._card(1).end.y and view._card(0).size.x > 3.0 * view._card(0).size.y and rise_top == 0 and rise_bottom == LevelView.REROLL and view._cursor == 0)
 	var chosen: int = view.offers()[0]
 	await press.call(&"ui_accept")
 	_expect("choosing one closes it, the fight goes on, and the rise is his: %s" % Growth.title(chosen), not view.visible and not paused and growth.taken == [chosen] and growth.waiting == 0
@@ -5825,6 +5827,32 @@ func _check_side_weapons() -> void:
 	_expect("his first level offers a side weapon as its last card, never his main rune, and taking it arms him: %s" % Growth.title(last),
 		Growth.is_side(last) and Growth.side_rune(last).id != &"mjolnir" and not view.visible and growth.sides() == ([last] as Array[int])
 		and player.side_skills.size() == 1 and player.side_skills[0].rune.id == Growth.side_rune(last).id and player.skills.size() == 1)
+	# The two buttons under the cards: one deals them anew, a few times a hunt; one lets the level pass.
+	growth.waiting = 1
+	_main._level_up()
+	await process_frame
+	view._opened_at -= 1000
+	var first_deal := view.offers().duplicate()
+	var level_was := growth.level()
+	var deals := 0
+	for i: int in Growth.REROLLS + 2:
+		var before := view.offers().duplicate()
+		view.press(LevelView.REROLL)
+		await process_frame
+		if view.offers() != before:
+			deals += 1
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = view.button_rect(LevelView.SKIP).get_center()
+	var rises_held := growth.taken.size()
+	var xp_was := growth.xp
+	view.handle(click)
+	await process_frame
+	_expect("the cards are dealt anew %d times and then no more; a click on Skip lets the level pass: no rise, a little exp, the fight goes on" % deals,
+		deals == Growth.REROLLS and view.offers() != first_deal and growth.rerolls_left() == 0 and view.visible == false and not paused and growth.waiting == 0
+		and growth.taken.size() == rises_held + 1 and growth.taken[-1] == Growth.SKIP and growth.level() == level_was and growth.xp > xp_was
+		and view.button_rect(LevelView.REROLL).position.y > view._card(2).end.y and view.button_rect(LevelView.SKIP).position.x > view.button_rect(LevelView.REROLL).end.x)
 	await _close()
 
 

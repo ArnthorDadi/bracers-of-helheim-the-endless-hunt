@@ -1,7 +1,8 @@
 class_name LevelView
 extends Control
 ## A level reached: the fight stands still and he chooses one of three small rises. They stand as a column
-## of cards, as the prizes of a chest do. The mouse or up and down mark a card, a click or the accept key takes it. There is no way out but to choose.
+## of cards, as the prizes of a chest do. The mouse or up and down mark a card, a click or the accept key takes it. Under
+## them stand two small buttons: one deals the cards anew, a few times a hunt, and one lets the level pass for a little exp.
 
 signal chosen(rise: int)
 
@@ -12,12 +13,17 @@ const CARD := Vector2(600, 88)
 const GAP := 12.0
 ## No key or click chooses sooner than this, in real seconds: he was in the middle of a fight, hammering.
 const DEAF := 0.6
+## What the cursor is on when it is on a button and not on a card.
+const REROLL := 3
+const SKIP := 4
 
 var _growth: Growth
 var _offers: Array[int] = []
 var _cursor := 1
 var _opened_at := 0
 var _age := 0.0
+## When the cards on show were dealt, in the menu's own age: a reroll brings them up again.
+var _dealt := 0.0
 
 
 func _init() -> void:
@@ -33,6 +39,7 @@ func open(growth: Growth) -> void:
 	_cursor = 1
 	_opened_at = Time.get_ticks_msec()
 	_age = 0.0
+	_dealt = 0.0
 	show()
 	queue_redraw()
 
@@ -58,21 +65,54 @@ func handle(event: InputEvent) -> void:
 					Sound.play(&"ui_move")
 				if event is InputEventMouseButton and event.is_pressed() and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 					take(card)
+		for button: int in [REROLL, SKIP]:
+			if button_rect(button).has_point((event as InputEventMouse).position):
+				if _cursor != button:
+					_cursor = button
+					Sound.play(&"ui_move")
+				if event is InputEventMouseButton and event.is_pressed() and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+					press(button)
 		return
 	for way: int in [-1, 1]:
 		if event.is_action_pressed(&"ui_up" if way < 0 else &"ui_down") or event.is_action_pressed(&"move_up" if way < 0 else &"move_down"):
-			var next := clampi(_cursor + way, 0, _offers.size() - 1)
+			# Below the last card stand the buttons; up from either goes back to it.
+			var next := clampi(_cursor + way, 0, REROLL) if _cursor < REROLL else (_offers.size() - 1 if way < 0 else _cursor)
 			if next != _cursor:
 				_cursor = next
 				Sound.play(&"ui_move")
 			return
 		# Left and right walk them too, round and round, as when they stood side by side.
 		if event.is_action_pressed(&"ui_left" if way < 0 else &"ui_right") or event.is_action_pressed(&"move_left" if way < 0 else &"move_right"):
-			_cursor = posmod(_cursor + way, _offers.size())
+			_cursor = posmod(_cursor + way, _offers.size()) if _cursor < REROLL else (SKIP if _cursor == REROLL else REROLL)
 			Sound.play(&"ui_move")
 			return
 	if event.is_action_pressed(&"ui_accept"):
-		take(_cursor)
+		if _cursor >= REROLL:
+			press(_cursor)
+		else:
+			take(_cursor)
+
+
+## The reroll button deals the cards anew while he has rerolls; the skip button lets the level pass.
+func press(button: int) -> void:
+	if not visible:
+		return
+	if button == REROLL:
+		if _growth.reroll():
+			_offers = _growth.offer()
+			_dealt = _age
+			Sound.play(&"ui_move")
+			queue_redraw()
+	elif button == SKIP:
+		hide()
+		chosen.emit(Growth.SKIP)
+
+
+## Where a button stands: the two share the width of a card, under the last one.
+func button_rect(button: int) -> Rect2:
+	var last := _card(Growth.OFFERED - 1)
+	var wide := (CARD.x - GAP) / 2.0
+	return Rect2(last.position.x + (wide + GAP) * (button - REROLL), last.end.y + GAP + 8.0, wide, 44.0)
 
 
 func take(card: int) -> void:
@@ -123,7 +163,7 @@ func _draw() -> void:
 	draw_string(font, Vector2((size.x - line_width) / 2.0, size.y * 0.2 + 58.0), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, QUIET)
 	for card: int in _offers.size():
 		# They come up one after the other.
-		var risen := clampf((_age - 0.08 * card) / 0.22, 0.0, 1.0)
+		var risen := clampf((_age - _dealt - 0.08 * card) / 0.22, 0.0, 1.0)
 		var rect := _card(card)
 		rect.position.y += (1.0 - risen) * (1.0 - risen) * 60.0
 		var side := Growth.side_rune(_offers[card])
@@ -157,3 +197,15 @@ func _draw() -> void:
 			draw_rect(rect.grow(-5.0), Color(rare, risen * 0.9), false, 2.0)
 		draw_string(font, Vector2(rect.end.x - 276.0, rect.position.y + 30.0), held_text(_offers[card], held, _growth.worth(_offers[card])), HORIZONTAL_ALIGNMENT_RIGHT, 260.0, 14, Color(QUIET, risen))
 		draw_multiline_string(font, Vector2(left, rect.position.y + 60.0), _growth.words(_offers[card]), HORIZONTAL_ALIGNMENT_LEFT, rect.end.x - left - 16.0, 16, 1, Color(1, 1, 1, risen))
+	for button: int in [REROLL, SKIP]:
+		var rect := button_rect(button)
+		var open := button == SKIP or _growth.rerolls_left() > 0
+		var marked := button == _cursor and is_listening()
+		var shown := fade * (1.0 if open else 0.45)
+		draw_rect(rect, Color(PANEL, fade))
+		draw_rect(rect, Color(QUIET, shown * (1.0 if marked else 0.55)), false, 3.0 if marked else 2.0)
+		if marked:
+			draw_rect(rect.grow(5.0), Color(1, 1, 1, 0.8), false, 2.0)
+		draw_string(font, rect.position + Vector2(16.0, 29.0), "Reroll" if button == REROLL else "Skip", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, shown))
+		var says := ("%d left this hunt" % _growth.rerolls_left()) if button == REROLL else ("+%d exp, no rise" % _growth.skip_xp())
+		draw_string(font, Vector2(rect.end.x - 196.0, rect.position.y + 28.0), says, HORIZONTAL_ALIGNMENT_RIGHT, 180.0, 14, Color(QUIET, shown))
