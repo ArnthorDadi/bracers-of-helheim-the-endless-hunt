@@ -110,7 +110,9 @@ func _build() -> void:
 	# One counter for each kind of orb, always in the same place.
 	for kind: int in Orb.Kind.size():
 		_no_orbs.append(Orb.create(kind as Orb.Kind, 0))
-		_bag_tiles.append(_add_tile(ItemTile.Place.BAG, kind, BAG_AT + Vector2(BAG_STEP.x * kind, 0), ItemTile.BAG_SIZE))
+		_bag_tiles.append(_add_tile(ItemTile.Place.BAG, kind, BAG_AT + Vector2(BAG_STEP.x * maxi(0, kind - 1), 0), ItemTile.BAG_SIZE))
+		# There is no orb for links any more: its counter is kept for the order of the others, and never shown.
+		_bag_tiles[-1].visible = kind != Orb.Kind.THREAD
 
 	for i: int in Bracer.MAX_SOCKETS - 1:
 		var link := Vector2i(i, i + 1)

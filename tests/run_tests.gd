@@ -267,7 +267,7 @@ func _test_loot() -> void:
 	for i: int in 400:
 		for loot: Loot in Loot.roll(Loot.Source.ELITE, 1, 0.0, [], rng):
 			kinds[loot.kind] = kinds.get(loot.kind, 0) + 1
-	_check("artifacts and orbs for the bracer are both rolled often, bracers and armor never", [kinds.get(Loot.Kind.ARTIFACT, 0) > 60 and kinds.get(Loot.Kind.AWL, 0) > 30 and kinds.get(Loot.Kind.THREAD, 0) > 60, kinds.get(Loot.Kind.BRACER, 0), kinds.get(Loot.Kind.ARMOR, 0)], [true, 0, 0])
+	_check("artifacts and orbs for the bracer are both rolled often, bracers and armor never", [kinds.get(Loot.Kind.ARTIFACT, 0) > 60 and kinds.get(Loot.Kind.AWL, 0) > 60 and kinds.get(Loot.Kind.THREAD, 0) == 0, kinds.get(Loot.Kind.BRACER, 0), kinds.get(Loot.Kind.ARMOR, 0)], [true, 0, 0])
 	_check("the boss's roll holds an artifact", Loot.roll(Loot.Source.BOSS, 1, 0.0, [], rng).any(func(loot: Loot) -> bool: return loot.kind == Loot.Kind.ARTIFACT), true)
 	var plain := _count_top_rolls(0.0)
 	_check("his bonus to better loot makes more of what he finds an artifact", _count_top_rolls(0.5) > plain * 1.2, true)
@@ -301,23 +301,11 @@ func _test_inventory() -> void:
 		[true, true, &"mjolnir", [&"mjolnir"] as Array[StringName]])
 
 	var target := BracerForge.roll(Bracer.Rarity.RARE, 5, bag.rng)
-	target.socket_count = Bracer.MAX_SOCKETS
-	target.links.assign([Vector2i(0, 1)])
-	var thread_grew := true
-	var threads_used := 0
-	while bag.find_orb(Orb.Kind.THREAD) != null and target.links.size() < Bracer.MAX_SOCKETS - 1:
-		var links_before := target.links.size()
-		thread_grew = bag.use_orb(Orb.Kind.THREAD, target, 5) and target.links.size() > links_before and thread_grew
-		threads_used += 1
-	var all_linked := Bracer.new()
-	all_linked.links.assign([Vector2i(0, 1), Vector2i(1, 2), Vector2i(2, 3), Vector2i(3, 4)])
-	_check("a thread links more sockets each time, in a row from the first, and is refused and kept when every socket is linked",
-		[thread_grew, threads_used >= 1, range(target.links.size()).all(func(at: int) -> bool: return target.links[at] == Vector2i(at, at + 1)),
-		Orb.create(Orb.Kind.THREAD).problem(all_linked)], [true, true, true, "Every socket is linked."])
+	_check("there is no orb for links any more: a thread found or held is the orb for sockets, and none can be used as a thread",
+		[bag.find_orb(Orb.Kind.THREAD), bag.find_orb(Orb.Kind.AWL).count, Orb.create(Orb.Kind.THREAD).problem(target) != "", bag.buy_orb(Orb.Kind.THREAD)], [null, 2, true, false])
 	_check("embers need a bracer with bonuses", bag.use_orb(Orb.Kind.EMBER, small, 5), false)
 	var tight := Bracer.new()
 	tight.socket_count = 2
-	_check("a thread is not wasted on two sockets", Orb.create(Orb.Kind.THREAD).problem(tight) != "", true)
 	var mods := target.mods.duplicate()
 	_check("an ember rerolls bonuses", bag.use_orb(Orb.Kind.EMBER, target, 5) and target.mods != mods and bag.find_orb(Orb.Kind.EMBER).count == 2, true)
 	var awl_bag := Inventory.new()
@@ -333,11 +321,11 @@ func _test_inventory() -> void:
 	var awls_used := 0
 	while awl_target.socket_count < Bracer.MAX_SOCKETS:
 		var awl_before := awl_target.socket_count
-		awl_ok = awl_bag.use_orb(Orb.Kind.AWL, awl_target, 3) and awl_target.socket_count > awl_before and awl_target.links.size() == 1 and awl_ok
+		awl_ok = awl_bag.use_orb(Orb.Kind.AWL, awl_target, 3) and awl_target.socket_count > awl_before and awl_target.links.size() == awl_target.socket_count - 1 and awl_ok
 		awls_used += 1
 	var awls_left: int = awl_bag.find_orb(Orb.Kind.AWL).count
 	var awl_runes: int = awl_target.sockets.filter(func(rune: Rune) -> bool: return rune != null).size()
-	_check("an awl gives a bracer more sockets each time, never fewer; its runes and links stay; with every socket there it is refused and not spent",
+	_check("an awl gives a bracer more sockets each time, never fewer, and links every one; its runes stay; with every socket there it is refused and not spent",
 		[awl_ok, awls_used >= 1 and awls_used <= 3, awl_runes, awl_bag.use_orb(Orb.Kind.AWL, awl_target, 3), awl_bag.find_orb(Orb.Kind.AWL).count == awls_left, awls_left == 30 - awls_used],
 		[true, true, 5, false, true, true])
 	var squeeze: Array[Rune] = [RuneLibrary.find(&"splinter"), RuneLibrary.find(&"reach"), null, RuneLibrary.find(&"mjolnir"), RuneLibrary.find(&"ember")]
@@ -394,7 +382,7 @@ func _test_inventory() -> void:
 	var awl_seen := 0
 	for turn: int in 400:
 		awl_seen += int(Loot.choice(3, 0.0, awl_dice).kind == Loot.Kind.AWL)
-	_check("about one chest prize in five is an awl, now that it also lies where a bracer lay: %d of 400" % awl_seen, awl_seen > 55 and awl_seen < 110, true)
+	_check("about one chest prize in three is an awl, the one orb for the bracer's sockets: %d of 400" % awl_seen, awl_seen > 100 and awl_seen < 170, true)
 	small.mods = [StatMod.make(&"max_health", StatMod.Kind.FLAT, -40.0)]
 	_check("mythic drawback lowers health", bag.stat(&"max_health", 100.0), 60.0)
 	var mythic_dice := RandomNumberGenerator.new()
@@ -422,13 +410,6 @@ func _test_fitting() -> void:
 	bag.slots[0] = small
 	_check("a rune finds an empty socket", [bag.lost_runes(small), bag.preview(small).power() > 0.0, bag.replace_with(Loot.of_bracer(small)) != ""], [0, true, true])
 	_check("in the right order", small.sockets.map(func(rune: Rune) -> StringName: return &"" if rune == null else rune.id), [&"mjolnir", &"haste", &"", &"", &""])
-	var links := _bracer([Vector2i(0, 1)], [])
-	bag.slots[1] = Orb.create(Orb.Kind.THREAD, 20)
-	var fewer := 0
-	for i: int in 20:
-		var before := links.links.size()
-		fewer += int(bag.use_orb(Orb.Kind.THREAD, links, 1) and links.links.size() <= before)
-	_check("a thread never leaves fewer links, and stops being spent when all are linked", [fewer, links.links.size(), (bag.slots[1] as Orb).count >= 16], [0, links.socket_count - 1, true])
 
 
 ## A save from before there was one bag must keep everything.
@@ -449,7 +430,7 @@ func _test_old_save() -> void:
 	_check("an old save loads", [loaded["result"], loaded["depth"]], [SaveFile.Result.LOADED, 6])
 	_check("the runes in its bracer keep their levels; the one that lay loose is left behind", [bag.find_rune(&"mjolnir").level, bag.find_rune(&"leap"), bag.owned_runes().size()], [3, null, 2])
 	_check("its loose bracers are left behind", bag.slots.filter(func(item: RefCounted) -> bool: return item is Bracer).size(), 0)
-	_check("its orbs are kept", [bag.find_orb(Orb.Kind.THREAD).count, bag.find_orb(Orb.Kind.EMBER).count], [4, 7])
+	_check("its orbs are kept, its threads as awls", [bag.find_orb(Orb.Kind.THREAD), bag.find_orb(Orb.Kind.AWL).count, bag.find_orb(Orb.Kind.EMBER).count], [null, 4, 7])
 	SaveFile.write(path, bag, 6)
 	var again := Inventory.new()
 	SaveFile.read(path, again)
@@ -609,8 +590,8 @@ func _test_reading() -> void:
 	short_arm.socket_count = 3
 	short_arm.links.assign([Vector2i(0, 1), Vector2i(2, 3), Vector2i(1, 2)])
 	short_arm.pack_links()
-	_check("links stand in a row from the first socket: on every rolled bracer, whatever their number, on an old one whose link lay further down, and never past the last socket",
-		[in_a_row, link_counts.size() > 1, Array(old_arm.links), Array(short_arm.links)], [true, true, [Vector2i(0, 1)], [Vector2i(0, 1), Vector2i(1, 2)]])
+	_check("every socket is linked to the next: on every rolled bracer, on an old one with a single link further down, and never past the last socket",
+		[in_a_row, link_counts.size() > 1, Array(old_arm.links), Array(short_arm.links)], [true, true, [Vector2i(0, 1), Vector2i(1, 2), Vector2i(2, 3)], [Vector2i(0, 1), Vector2i(1, 2)]])
 	var hunt_bag := Inventory.new()
 	hunt_bag.rng.seed = 11
 	_check("a bag fresh from nothing wears a plain bracer with no grade", [hunt_bag.bracer.grade(), hunt_bag.bracer.grade_letter()], [-1, ""])
@@ -642,7 +623,7 @@ func _test_reading() -> void:
 		for i: int in shape[1]:
 			steps_arm.links.append(Vector2i(i, i + 1))
 		by_steps.append(steps_arm.grade_letter())
-	_check("the grade by sockets and links", by_steps, ["D", "C", "B", "B", "A", "A", "S"] as Array[String])
+	_check("the grade by sockets and links", by_steps, ["D", "C", "C", "B", "A", "A", "S"] as Array[String])
 	hunt_bag.add_orbs(Orb.Kind.EMBER, 1)
 	var before_ember := named_arm.title
 	_check("an ember gives a graded bracer three new bonuses in its grade's range, and its name and grade stay",
@@ -661,6 +642,17 @@ func _test_reading() -> void:
 		for source: Loot.Source in [Loot.Source.CHEST, Loot.Source.BOSS, Loot.Source.ELITE]:
 			bracer_prizes += Loot.roll(source, 5, 0.5, [&"mjolnir"] as Array[StringName], prize_dice).filter(func(loot: Loot) -> bool: return loot.kind == Loot.Kind.BRACER).size()
 	_check("no chest, boss, hoard or elite ever gives a bracer", bracer_prizes, 0)
+	var hungry_dice := RandomNumberGenerator.new()
+	hungry_dice.seed = 9
+	var fed := 0
+	var hungry := 0
+	for i: int in 400:
+		Loot.wants_sockets = false
+		fed += int(Loot.choice(2, 0.0, hungry_dice).kind == Loot.Kind.AWL)
+		Loot.wants_sockets = true
+		hungry += int(Loot.choice(2, 0.0, hungry_dice).kind == Loot.Kind.AWL)
+	Loot.wants_sockets = false
+	_check("while his bracer has too few sockets, a chest's prize is the orb for more far more often: %d against %d of 400" % [hungry, fed], hungry > fed * 1.25 and hungry > 150, true)
 
 	var one_held := Artifacts.new()
 	var grown: Array = []
@@ -761,7 +753,7 @@ func _test_home() -> void:
 	prize_room.reward = MapOffer.Reward.GOLD
 	_check("a room of gold pays more deeper down", [prize_room.reward_loot(rng, [], 1)[0].amount, prize_room.reward_loot(rng, [], 4)[0].amount], [MapOffer.REWARD_GOLD, MapOffer.REWARD_GOLD + 3 * MapOffer.REWARD_GOLD_GROWTH])
 	prize_room.reward = MapOffer.Reward.ORBS
-	_check("a room of orbs gives four of each", prize_room.reward_loot(rng, [], 1).size(), 8)
+	_check("a room of orbs gives four embers and an awl", prize_room.reward_loot(rng, [], 1).map(func(loot: Loot) -> Loot.Kind: return loot.kind), [Loot.Kind.EMBER, Loot.Kind.EMBER, Loot.Kind.EMBER, Loot.Kind.EMBER, Loot.Kind.AWL])
 	prize_room.reward = MapOffer.Reward.FORGE
 	_check("a socket does not lie on the ground", prize_room.reward_loot(rng, [], 1).size(), 0)
 	prize_room.reward = MapOffer.Reward.REST
@@ -806,10 +798,10 @@ func _test_stash() -> void:
 	bag.slots[3] = Bracer.new()
 	bag.add_orbs(Orb.Kind.EMBER, 5)
 	var buyer := Inventory.new()
-	buyer.gold = Inventory.ORB_PRICES[Orb.Kind.THREAD] - 1
-	_check("an orb must be paid for", [buyer.buy_orb(Orb.Kind.THREAD), buyer.find_orb(Orb.Kind.THREAD) == null, buyer.gold], [false, true, Inventory.ORB_PRICES[Orb.Kind.THREAD] - 1])
-	buyer.gold = Inventory.ORB_PRICES[Orb.Kind.THREAD] + Inventory.ORB_PRICES[Orb.Kind.EMBER] * 2 + 5
-	_check("gold buys threads and embers, one at a time", [buyer.buy_orb(Orb.Kind.THREAD), buyer.buy_orb(Orb.Kind.EMBER), buyer.buy_orb(Orb.Kind.EMBER), buyer.find_orb(Orb.Kind.THREAD).count, buyer.find_orb(Orb.Kind.EMBER).count, buyer.gold], [true, true, true, 1, 2, 5])
+	buyer.gold = Inventory.ORB_PRICES[Orb.Kind.AWL] - 1
+	_check("an orb must be paid for", [buyer.buy_orb(Orb.Kind.AWL), buyer.find_orb(Orb.Kind.AWL) == null, buyer.gold], [false, true, Inventory.ORB_PRICES[Orb.Kind.AWL] - 1])
+	buyer.gold = Inventory.ORB_PRICES[Orb.Kind.AWL] + Inventory.ORB_PRICES[Orb.Kind.EMBER] * 2 + 5
+	_check("gold buys awls and embers, one at a time", [buyer.buy_orb(Orb.Kind.AWL), buyer.buy_orb(Orb.Kind.EMBER), buyer.buy_orb(Orb.Kind.EMBER), buyer.find_orb(Orb.Kind.AWL).count, buyer.find_orb(Orb.Kind.EMBER).count, buyer.gold], [true, true, true, 1, 2, 5])
 	var full := Inventory.new()
 	for i: int in Inventory.SLOTS:
 		if full.slots[i] == null:
@@ -1012,8 +1004,8 @@ func _test_stash() -> void:
 	anvil.add_orbs(Orb.Kind.EMBER, 2)
 	var anvil_done := anvil.smith_work()
 	_check("the smith on the road hands over an orb of each kind, on top of what he has",
-		[anvil_done, range(Orb.Kind.size()).map(func(kind: int) -> int: return anvil.find_orb(kind as Orb.Kind).count)],
-		[true, range(Orb.Kind.size()).map(func(kind: int) -> int: return 3 if kind == Orb.Kind.EMBER else 1)])
+		[anvil_done, Orb.USED.map(func(kind: Orb.Kind) -> int: return anvil.find_orb(kind).count), anvil.find_orb(Orb.Kind.THREAD)],
+		[true, [3, 1], null])
 	var altar := MapOffer.new()
 	var altar_plain := altar.souls()
 	altar.shrine = true
@@ -1548,7 +1540,7 @@ func _test_stash() -> void:
 	_check("most hoards are plain, about one in four is rich and one in twelve a king's; a chest holds three prizes, a hoard's never blood, and the best lands last",
 		[Chest.tier_of(0.0), Chest.tier_of(0.079), Chest.tier_of(0.2), Chest.tier_of(0.36), [Chest.PRIZES, hoard_kinds.has(Loot.Kind.BLOOD), hoard_kinds.size()], hoard_tiers[0] > 1200, hoard_tiers[1] > 440 and hoard_tiers[1] < 640, hoard_tiers[2] > 110 and hoard_tiers[2] < 210,
 			hoard_crown.kind == Loot.Kind.ARTIFACT, hoard_row.map(func(prize: Loot) -> Loot.Kind: return prize.kind).slice(0, 4), hoard_row[4] == hoard_crown],
-		[Chest.Tier.KINGLY, Chest.Tier.KINGLY, Chest.Tier.RICH, Chest.Tier.PLAIN, [[3, 3, 3], false, 6], true, true, true, true, [Loot.Kind.GOLD, Loot.Kind.BLOOD, Loot.Kind.EMBER, Loot.Kind.RUNE], true])
+		[Chest.Tier.KINGLY, Chest.Tier.KINGLY, Chest.Tier.RICH, Chest.Tier.PLAIN, [[3, 3, 3], false, 5], true, true, true, true, [Loot.Kind.GOLD, Loot.Kind.BLOOD, Loot.Kind.EMBER, Loot.Kind.RUNE], true])
 	var rot_bag := Inventory.new()
 	var rot_plain := [rot_bag.stat(&"explode", 0.0), rot_bag.stat(&"fire_trail", 0.0)]
 	rot_bag.take_blessing(24)

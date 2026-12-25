@@ -832,6 +832,10 @@ func _hits_on_row(runes: Array[StringName], way: Vector2, gap: float, twice := f
 ## A chest rattles first, then gives its gold and one prize, and both can be taken.
 func _check_loot_reveal() -> void:
 	await _open()
+	# With every socket there, whatever the chest holds can be taken: a rune needs a free socket,
+	# and no bracer is found to bring one any more.
+	while _main.player.inventory.grant_socket():
+		pass
 	_main.start_map(1, 11)
 	var level := _main.level
 	var player := _main.player
@@ -847,17 +851,17 @@ func _check_loot_reveal() -> void:
 	# No ceremony here, so he is handed the best of its three, beside its gold.
 	_expect("then it gives its gold and one prize: %d" % drops.call(false), drops.call(false) == 2)
 	var bag := player.inventory
-	var owned := func() -> Array: return [_orbs(Orb.Kind.THREAD), _orbs(Orb.Kind.EMBER), _spare().size()]
+	var owned := func() -> Array: return [_orbs(Orb.Kind.AWL), _orbs(Orb.Kind.EMBER), _spare().size()]
 	var expected: Array = owned.call()
 	for node: Node in level.actors.get_children():
 		if node is Drop:
-			var slot := [Loot.Kind.THREAD, Loot.Kind.EMBER, Loot.Kind.BRACER].find((node as Drop).loot.kind)
+			var slot := [Loot.Kind.AWL, Loot.Kind.EMBER, Loot.Kind.BRACER].find((node as Drop).loot.kind)
 			if slot >= 0:
 				expected[slot] += 1
 	player.health = 1.0
 	for i: int in 90:
 		await process_frame
-	_expect("all of it ends up with the player", drops.call(false) == 0 and owned.call() == expected)
+	_expect("all of it ends up with the player: %s, expected %s" % [owned.call(), expected], drops.call(false) == 0 and owned.call() == expected)
 	Drop._streak_ends = 0
 	var first := Drop._streak_pitch()
 	_expect("quick pickups climb in pitch", first == 1.0 and Drop._streak_pitch() > first)
@@ -1494,7 +1498,7 @@ func _check_smith() -> void:
 		await process_frame
 	var anvil_now: Array = anvil_count_of.call()
 	_expect("through the smith's door he has one more orb of each kind, %s to %s" % [anvil_was, anvil_now],
-		range(Orb.Kind.size()).all(func(kind: int) -> bool: return anvil_now[kind] == anvil_was[kind] + 1))
+		Orb.USED.all(func(kind: Orb.Kind) -> bool: return anvil_now[kind] == anvil_was[kind] + 1) and anvil_now[Orb.Kind.THREAD] == 0)
 	_main.smith_odds = MapOffer.SMITH_ODDS
 	_main.luck_odds = Blessings.LUCK_ODDS
 	await _close()
@@ -2958,7 +2962,7 @@ func _check_home() -> void:
 	bag.gold = 0
 	(_main._views[Station.Kind.FORGE] as ForgeView)._refresh()
 	await process_frame
-	_expect("without gold there is nothing to buy", _button("Buy an ember").disabled and _button("Buy a thread").disabled)
+	_expect("without gold there is nothing to buy", _button("Buy an ember").disabled and _button("Buy an awl").disabled and _main._views[Station.Kind.FORGE].find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return button.text.contains("thread")).is_empty())
 	bag.gold = Inventory.ORB_PRICES[Orb.Kind.EMBER]
 	(_main._views[Station.Kind.FORGE] as ForgeView)._refresh()
 	await process_frame
@@ -3554,12 +3558,15 @@ func _check_orbs(screen: BracerScreen) -> void:
 	root.push_input(up, true)
 	await process_frame
 	_expect("letting go of Shift puts it back", screen._held == null)
-	await _click(tiles[Orb.Kind.THREAD], MOUSE_BUTTON_RIGHT)
+	await _click(tiles[Orb.Kind.AWL], MOUSE_BUTTON_RIGHT)
 	var runes := bag.bracer.sockets.duplicate()
+	var sockets_were := bag.bracer.socket_count
+	var awls_were := _orbs(Orb.Kind.AWL)
 	await _click(screen._socket_tiles[0])
-	_expect("a thread works on the sockets and leaves the runes", _orbs(Orb.Kind.THREAD) == 0 and bag.bracer.sockets == runes)
-	_expect("rerolled links light up, each once", screen._effects._flows.size() == bag.bracer.links.size())
-	_expect("a spent stack leaves the bag and the mouse", screen._held == null and bag.find_orb(Orb.Kind.THREAD) == null)
+	_expect("an awl works on the sockets, gives more, links them all and leaves the runes: %d to %d" % [sockets_were, bag.bracer.socket_count],
+		_orbs(Orb.Kind.AWL) == awls_were - 1 and bag.bracer.sockets == runes and bag.bracer.socket_count > sockets_were and bag.bracer.links.size() == bag.bracer.socket_count - 1)
+	_expect("the links light up, each once", screen._effects._flows.size() == bag.bracer.links.size())
+	_expect("the orb leaves the mouse once used", screen._held == null)
 	var link := screen._link_views.any(func(view: LinkView) -> bool: return view.visible and view.is_live())
 	_expect("a link that helps shows it", link == not bag.bracer.flows().is_empty())
 
@@ -5505,7 +5512,6 @@ func _check_orb_counters() -> void:
 	for slot: int in bag.slots.size():
 		bag.slots[slot] = null
 	bag.add_orbs(Orb.Kind.EMBER, 2)
-	bag.add_orbs(Orb.Kind.AWL, 1)
 	bag.changed.emit()
 	_main.toggle_bracer()
 	for frame: int in 20:
@@ -5515,7 +5521,7 @@ func _check_orb_counters() -> void:
 	var seen := counters.filter(func(tile: ItemTile) -> bool: return tile.visible).size()
 	var counts := counters.map(func(tile: ItemTile) -> int: return (tile.item as Orb).count)
 	var dimmed := counters.map(func(tile: ItemTile) -> bool: return tile.idle)
-	await _click(counters[Orb.Kind.THREAD], MOUSE_BUTTON_RIGHT)
+	await _click(counters[Orb.Kind.AWL], MOUSE_BUTTON_RIGHT)
 	var none_said: bool = screen._held == null and screen._note.text.contains("You have no")
 	var free := bag.bracer.first_empty()
 	bag.bracer.sockets[free] = RuneLibrary.find(&"reach")
@@ -5527,7 +5533,7 @@ func _check_orb_counters() -> void:
 	await _click(screen._socket_tiles[free], MOUSE_BUTTON_RIGHT, true)
 	_expect("a support is destroyed from its socket, and the skill he casts is not: %s" % screen._note.text,
 		cast_stays and bag.bracer.sockets[free] == null and bag.find_rune(&"reach") == null and screen._note.text.contains("destroyed"))
-	_expect("orbs stand as three counters, each kind in its own place, and one he has none of is dimmed and says so: %s %s" % [counts, dimmed],
-		seen == 3 and counters.size() == Orb.Kind.size() and plain and counts == [0, 2, 1] and dimmed == [true, false, false] and none_said)
+	_expect("orbs stand as two counters, none for links, each kind in its own place, and one he has none of is dimmed and says so: %s %s" % [counts, dimmed],
+		seen == 2 and not counters[Orb.Kind.THREAD].visible and plain and counts == [0, 2, 0] and dimmed == [true, false, true] and none_said)
 	_main.toggle_bracer()
 	await _close()
