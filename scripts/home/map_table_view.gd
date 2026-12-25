@@ -216,7 +216,7 @@ func _add_card(offer: MapOffer, at: Vector2, on_the_way := false, waits := "") -
 	text.position = Vector2(24, 22)
 	text.size = CARD - Vector2(48, 44)
 	text.add_theme_font_size_override("normal_font_size", 19)
-	text.text = _describe(offer, on_the_way)
+	text.text = _describe(offer, on_the_way, inventory.bracer.socket_count >= Bracer.MAX_SOCKETS)
 	card.add_child(text)
 	var picture := BiomePicture.create(Biome.of(offer.biome), offer.color())
 	picture.position = Vector2(24, CARD.y - PICTURE - 20)
@@ -294,10 +294,10 @@ func _tag(words: String, color: Color) -> Label:
 	return tag
 
 
-static func _describe(offer: MapOffer, on_the_way := false) -> String:
+static func _describe(offer: MapOffer, on_the_way := false, sockets_full := false) -> String:
 	var lines: PackedStringArray = ["[font_size=28][color=#%s]%s[/color][/font_size]" % [offer.color().to_html(false), offer.title()]]
 	# Right under the name: it is what the door is picked for.
-	lines.append("" if offer.reward == MapOffer.Reward.NONE else "[font_size=20][color=#%s]Prize: %s[/color][/font_size]" % [MapOffer.REWARD_COLORS[offer.reward].to_html(false), MapOffer.REWARDS[offer.reward]])
+	lines.append("" if offer.reward == MapOffer.Reward.NONE else "[font_size=20][color=#%s]Prize: %s[/color][/font_size]" % [MapOffer.REWARD_COLORS[offer.reward].to_html(false), MapOffer.reward_words(offer.reward, sockets_full)])
 	if on_the_way and offer.gifts() > 1:
 		lines.append("[font_size=20][color=#%s]The gods give twice[/color][/font_size]" % GOLD.to_html(false))
 	else:
