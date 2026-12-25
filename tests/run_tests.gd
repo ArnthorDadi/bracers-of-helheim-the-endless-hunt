@@ -1094,6 +1094,10 @@ func _test_home() -> void:
 	win_view.show_win(Inventory.new(), false, false)
 	_check("a won hunt names the artifacts he carried, and none when he had none, whatever an earlier fall said",
 		[win_named, win_view._relics], ["Artifacts carried: Gjallarhorn, Kvasir's Mead", ""])
+	var many_names: PackedStringArray = ["a", "b", "c", "d", "e", "f", "g", "h", "i"]
+	_check("a long list on the ending screen names six and counts the rest, a short one names all, none says nothing",
+		[FallView.listed("Lost", many_names), FallView.listed("Lost", many_names.slice(0, 6)), FallView.listed("Lost", PackedStringArray())],
+		["Lost: a, b, c, d, e, f, +3 more", "Lost: a, b, c, d, e, f", ""])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true
