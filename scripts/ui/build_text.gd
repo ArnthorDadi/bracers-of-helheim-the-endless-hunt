@@ -126,10 +126,6 @@ static func _bonuses(p_bracer: Bracer) -> PackedStringArray:
 	return lines
 
 
-static func wear_hint(gear: Gear) -> String:
-	return "Click to wear it"
-
-
 static func quiet(text: String) -> String:
 	return colored(text, QUIET)
 

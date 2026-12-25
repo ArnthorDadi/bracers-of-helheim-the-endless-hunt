@@ -389,8 +389,6 @@ func _play_map(still: bool) -> float:
 			_fell_gap = level.portal.ground.distance_to(_main.player.ground)
 		if level.portal != null and level.portal.is_taking() and _taken_at < 0.0:
 			_taken_at = time
-		if fmod(time, 1.0) < STEP and _part.begins_with("climb"):
-			_wear_best()
 		await _capture_moments(time)
 	if _fell_at >= 0.0 and _part.begins_with("climb"):
 		print("way on %d: the portal took him %.1fs after the boss fell (it stood %.0f away), the doors came %.1fs after" % [depth, _taken_at - _fell_at, _fell_gap, time - _fell_at])
@@ -531,16 +529,6 @@ func _power() -> int:
 	for spec: SkillSpec in _main.player.skills:
 		sum += spec.power()
 	return roundi(sum)
-
-
-func _wear_best() -> void:
-	var bag := _main.player.inventory
-	for i: int in Inventory.SLOTS:
-		if bag.slots[i] is Rune and not (bag.slots[i] as Rune).is_skill() and bag.bracer.first_empty() >= 0:
-			bag.socket_rune(i, bag.bracer.first_empty())
-	for i: int in Inventory.SLOTS:
-		if bag.slots[i] is Bracer and bag.preview(bag.slots[i] as Bracer).power() > bag.bracer.power():
-			bag.equip(i)
 
 
 ## Bracers in the bag.
@@ -2765,13 +2753,10 @@ func _check_save() -> void:
 	_main.start_map(4)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 8
-	for rarity: Bracer.Rarity in [Bracer.Rarity.MYTHIC, Bracer.Rarity.RARE]:
-		bag.stow(Loot.of_bracer(BracerForge.roll(rarity, 4, rng)))
-	bag.stow(Loot.of_rune(RuneLibrary.find(&"mjolnir")))
-	bag.stow(Loot.of_rune(RuneLibrary.find(&"nifl")))
+	bag.slots[bag.slots.find(null)] = BracerForge.roll(Bracer.Rarity.MYTHIC, 4, rng)
+	bag.replace_with(Loot.of_bracer(BracerForge.roll(Bracer.Rarity.RARE, 4, rng)))
+	bag.bracer.sockets[bag.bracer.first_empty()] = RuneLibrary.find(&"nifl")
 	bag.stow(Loot.of(Loot.Kind.EMBER))
-	bag.equip(1)
-	bag.socket_rune(bag.slots.find(bag.find_rune(&"nifl")), bag.bracer.first_empty())
 	# What lies loose is not carried over: there is no bag. The bracer, its runes and the orbs are.
 	var before := str(([bag.bracer] + bag.slots.map(func(item: RefCounted) -> RefCounted: return item as Orb)).map(SaveFile._pack_item))
 	await _close()
@@ -3477,19 +3462,15 @@ func _check_screen() -> void:
 	Input.action_release(&"move_right")
 	_expect("game is paused", _main.player.ground == before)
 	var bag := _main.player.inventory
-	for id: StringName in [&"splinter", &"leap", &"nifl"]:
-		bag.stow(Loot.of_rune(RuneLibrary.find(id)))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 8
-	for rarity: Bracer.Rarity in [Bracer.Rarity.MYTHIC, Bracer.Rarity.RARE, Bracer.Rarity.MAGIC, Bracer.Rarity.NORMAL]:
-		bag.stow(Loot.of_bracer(BracerForge.roll(rarity, 3, rng)))
 	var tiles := screen._bag_tiles
-	# Real mouse events, so clicks and drags go through the tiles themselves.
 	var shown := screen._power._shown
-	await _click(tiles[0])
-	_expect("click fills the first empty socket", bag.bracer.sockets[1] != null and bag.slots[0] == null)
-	_expect("the card closes when its item is gone", not screen._card.visible)
-	_expect("the rune drops in with a flash", screen._socket_tiles[1].scale.x > 1.0 and not screen._effects.is_idle())
+	# A rune comes to the bracer from a chest or a boss, and the open screen shows it arrive.
+	bag.bracer.sockets[1] = RuneLibrary.find(&"splinter")
+	bag.changed.emit()
+	await process_frame
+	_expect("a rune that arrives drops in with a flash", screen._socket_tiles[1].scale.x > 1.0 and not screen._effects.is_idle())
 	_expect("attack power counts up", screen._power._power == _power() and screen._power._shown > shown and screen._power._shown < _power())
 	await _screenshot("screen_flash")
 	for i: int in 60:
@@ -3497,34 +3478,34 @@ func _check_screen() -> void:
 	_expect("then all is still", screen._socket_tiles[1].scale == Vector2.ONE and screen._effects.is_idle() and screen._power._shown == _power())
 	await _hover(screen._socket_tiles[0])
 	_expect("hover opens a card clear of the arm", screen._card.visible and screen._card.position.x > screen._socket_tiles[0].get_rect().end.x + 300.0)
-	await _hover(tiles[4])
-	_expect("hover compares a bracer, clear of the bag", screen._card.visible and screen._card.get_rect().end.x < tiles[0].position.x)
-	await _click(tiles[1])
-	_expect("a full bracer takes no click, and says so", bag.slots[1] is Rune and screen._note.text != "")
-	await _drag(tiles[1], screen._socket_tiles[1])
-	_expect("a dragged rune swaps with the one there", bag.bracer.sockets[1].id == &"leap" and (bag.slots[1] as Rune).id == &"splinter")
-	await _drag(tiles[1], tiles[20])
-	_expect("items move around the bag", bag.slots[1] == null and bag.slots[20] is Rune)
+	# Real mouse events, so clicks and drags go through the tiles themselves.
+	bag.add_orbs(Orb.Kind.AWL, 1)
+	bag.changed.emit()
+	await process_frame
+	var awl := bag.slots.find(bag.find_orb(Orb.Kind.AWL))
+	await _hover(tiles[awl])
+	_expect("hover on an orb opens its card, clear of the bag", screen._card.visible and screen._card.get_rect().end.x < tiles[0].position.x)
+	await _drag(tiles[awl], tiles[20])
+	_expect("orbs move around the bag", bag.slots[awl] == null and bag.slots[20] is Orb)
 	await _drag(tiles[20], screen._worn_tile)
-	_expect("a rune does not go in the bracer slot", bag.slots[20] is Rune)
+	_expect("an orb does not go in the bracer slot", bag.slots[20] is Orb and bag.bracer != null)
 	await _click(screen._socket_tiles[1])
 	_expect("a click takes no rune out, for there is no bag, and says what can be done: %s" % screen._note.text, bag.bracer.sockets[1] != null and screen._note.text == BracerScreen.NO_BAG_RUNE)
-	# What follows still plays with a loose rune and an empty socket.
-	bag.unsocket_rune(1)
+	await _drag(screen._socket_tiles[1], tiles[21])
+	_expect("nor does a drag to the bag", bag.bracer.sockets[1] != null and bag.slots[21] == null)
+	bag.replace_with(Loot.of_bracer(BracerForge.roll(Bracer.Rarity.MYTHIC, 3, rng)))
 	await process_frame
-	await _drag(tiles[3], screen._worn_tile)
-	_expect("a dragged bracer is worn", bag.bracer.rarity == Bracer.Rarity.MYTHIC and bag.slots[3] is Bracer)
-	_expect("no rune lost or copied", bag.owned_runes().size() == 4)
+	_expect("a bracer from a chest is worn, with the skill he casts", bag.bracer.rarity == Bracer.Rarity.MYTHIC and bag.bracer.main_rune() != null)
 	_expect("another bracer shines", float(screen._shine.get_shader_parameter(&"place")) > -0.2)
 	await _drag(screen._worn_tile, tiles[21])
 	_expect("the worn bracer never leaves an empty slot", bag.bracer != null and bag.slots[21] == null)
 	await _screenshot("screen_mythic")
-	await _click(tiles[4])
-	_expect("click wears a bracer", bag.bracer.rarity == Bracer.Rarity.RARE)
+	bag.replace_with(Loot.of_bracer(BracerForge.roll(Bracer.Rarity.RARE, 3, rng)))
+	await process_frame
 	await _check_orbs(screen)
-	_expect("menu sounds play", [&"open", &"socket", &"equip", &"reroll"].all(func(id: StringName) -> bool: return Sound.play_counts.has(id)))
+	_expect("menu sounds play", [&"open", &"socket", &"reroll"].all(func(id: StringName) -> bool: return Sound.play_counts.has(id)))
 	await _screenshot("screen_rare")
-	await _drag(tiles[3], screen._worn_tile)
+	bag.replace_with(Loot.of_bracer(BracerForge.roll(Bracer.Rarity.MAGIC, 3, rng)))
 	await process_frame
 	_main.toggle_bracer()
 	_expect("closing the screen ends its effects", screen._effects.is_idle() and screen._power._shown == _power()
@@ -3542,11 +3523,6 @@ func _check_screen() -> void:
 func _check_orbs(screen: BracerScreen) -> void:
 	var bag := _main.player.inventory
 	var tiles := screen._bag_tiles
-	await _click(tiles[5], MOUSE_BUTTON_RIGHT)
-	_expect("right click alone breaks nothing", bag.slots[5] is Bracer)
-	await _click(tiles[5], MOUSE_BUTTON_RIGHT, true)
-	_expect("nor do Shift and right click", bag.slots[5] is Bracer and bag.find_orb(Orb.Kind.EMBER) == null)
-	bag.slots[5] = null
 	bag.add_orbs(Orb.Kind.EMBER, 1)
 	bag.add_orbs(Orb.Kind.EMBER, 3)
 	bag.add_orbs(Orb.Kind.THREAD, 1)
@@ -5498,12 +5474,10 @@ func _check_orb_counters() -> void:
 	var dragging := screen._bag_tiles.all(func(tile: ItemTile) -> bool: return tile.visible)
 	screen.notification(Control.NOTIFICATION_DRAG_END)
 	var after := screen._bag_tiles.filter(func(tile: ItemTile) -> bool: return tile.visible).size()
-	bag.slots[bag.slots.find(null)] = RuneLibrary.find(&"reach")
-	bag.changed.emit()
-	await process_frame
-	var reach := bag.slots[bag.slots.find_custom(func(item: RefCounted) -> bool: return item is Rune)] as Rune
 	var free := bag.bracer.first_empty()
-	bag.socket_rune(bag.slots.find(reach), free)
+	var reach := RuneLibrary.find(&"reach")
+	bag.bracer.sockets[free] = reach
+	bag.changed.emit()
 	await process_frame
 	var cast_at := bag.bracer.sockets.find(bag.bracer.main_rune())
 	await _click(screen._socket_tiles[cast_at], MOUSE_BUTTON_RIGHT, true)
