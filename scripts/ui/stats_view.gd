@@ -180,13 +180,41 @@ func _add_artifacts(top: float) -> void:
 		places = _artifact_places(held, Vector2(LEFT, top + 14.0), full, fit[0], fit[1], fit[2])
 		if places[-1].end.y <= PAGE_END:
 			break
-	for i: int in held.size():
+	# With many gifts over them even the closest lines can run off the page: then the last place counts the rest.
+	var shown := on_page(places, PAGE_END)
+	if shown < held.size():
+		shown = maxi(shown - 1, 0)
+		while shown > 0 and places[shown].position.x + TitleCard.width_of(rest_words(held.size() - shown), 17) + 16.0 > LEFT + full:
+			shown -= 1
+	for i: int in shown:
 		var row := Row.new()
 		row.value = Artifacts.title(held[i])
 		row.color = Artifacts.COLOR
 		row.card_title = row.value
 		row.card = "%s\n%s" % [Artifacts.says(held[i]), BuildText.quiet("From a chest or a boss. Yours until the hunt ends.")]
 		_add_rows(places[i].position, places[i].size.x, [row], places[i].size.y)
+	if shown < held.size():
+		var rest := Row.new()
+		rest.value = rest_words(held.size() - shown)
+		rest.color = Artifacts.COLOR
+		rest.card_title = "%d more artifacts" % (held.size() - shown)
+		rest.card = ", ".join(held.slice(shown).map(Artifacts.title))
+		_add_rows(places[shown].position, TitleCard.width_of(rest.value, 17) + 16.0, [rest], places[shown].size.y)
+
+
+## How many of the names end on the page, counted from the first.
+static func on_page(places: Array[Rect2], page_end: float) -> int:
+	var count := 0
+	for place: Rect2 in places:
+		if place.end.y > page_end:
+			break
+		count += 1
+	return count
+
+
+## What stands in the last place when the page cannot hold every name.
+static func rest_words(hidden: int) -> String:
+	return "+%d more" % hidden
 
 
 ## Where each name stands: one after the other, on a new line when the width is used up.
