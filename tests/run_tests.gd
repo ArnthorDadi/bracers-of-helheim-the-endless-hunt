@@ -1251,6 +1251,45 @@ func _test_home() -> void:
 			is_equal_approx(StatMod.total(1.0, &"speed", lance_gifts.mods(), lance_tags), 1.35), is_equal_approx(StatMod.total(1.0, &"projectiles", lance_gifts.mods(), lance_tags), 2.0),
 			is_equal_approx(StatMod.total(1.0, &"speed", lance_gifts.mods(), ice_tags), 1.0), is_equal_approx(StatMod.total(1.0, &"projectiles", lance_gifts.mods(), ice_tags), 1.0)],
 		[&"lance", &"lance", 1, 1, &"lance", true, true, true, true])
+	var sided := Growth.new()
+	sided.hunt = 5
+	sided.main = &"mjolnir"
+	var side_first := sided.offer()
+	var side_one: int = side_first[2]
+	sided.waiting = 20
+	sided.take(side_one)
+	var side_second_words := sided.words(side_one)
+	for again: int in Growth.SIDE_MOST - 1:
+		sided.take(side_one)
+	var side_full := sided.taken.size()
+	sided.take(side_one)
+	var side_other: int = sided.side_offers()[0]
+	sided.take(side_other)
+	var side_twin := Growth.new()
+	side_twin.unpack(sided.pack())
+	var sided_none := Growth.new()
+	sided_none.waiting = 1
+	sided_none.take(Growth.SIDE_BASE + 99)
+	_check("the first level offers a side weapon as its last card, never his main rune; it rises to level %d and no further, he holds %d at most, and a saved hunt keeps them" % [Growth.SIDE_MOST, Growth.SIDE_CAP],
+		[side_first.size(), side_first[0] < Growth.RISES.size(), side_first[1] < Growth.RISES.size(), Growth.is_side(side_one), Growth.side_rune(side_one).id != &"mjolnir",
+			not sided.side_offers().has(Growth.SIDE_BASE), sided.held(side_one), sided.taken.size() == side_full + 1, sided.sides(), sided.side_offers(), sided.taken.size(),
+			side_twin.sides() == sided.sides() and side_twin.held(side_one) == Growth.SIDE_MOST, sided_none.taken.size(), sided.mods().size(),
+			side_second_words.contains("55%") and side_second_words.contains("40%")],
+		[3, true, true, true, true, true, Growth.SIDE_MOST, true, [side_one, side_other] as Array[int], [side_other] as Array[int], Growth.SIDE_MOST + 1,
+			true, 0, 0, true])
+	var side_bag := Inventory.new()
+	side_bag.growth.waiting = 10
+	side_bag.growth.take(Growth.SIDE_BASE + 1)
+	var side_weak: float = side_bag.side_specs()[0].hit_damage()
+	var side_cool: float = side_bag.side_specs()[0].cooldown
+	for again: int in Growth.SIDE_MOST - 1:
+		side_bag.growth.take(Growth.SIDE_BASE + 1)
+	side_bag.growth.take(Growth.SIDE_BASE)
+	_check("a side weapon fires alone with no support, at 40% of its power and at all of it at its highest level, as often as ever; one that is his main rune stays silent",
+		[side_bag.side_specs().size(), side_bag.side_specs()[0].rune.id, side_bag.side_specs()[0].supports.size(), is_equal_approx(side_bag.side_specs()[0].hit_damage(), side_weak * 2.5),
+			is_equal_approx(side_bag.side_specs()[0].cooldown, side_cool), is_equal_approx(Growth.side_power(1), 0.4), is_equal_approx(Growth.side_power(Growth.SIDE_MOST), 1.0),
+			side_bag.bracer.main_rune().id, side_bag.growth.sides().size()],
+		[1, &"jotunn", 0, true, true, true, true, &"mjolnir", 2])
 	var chooser := Inventory.new()
 	var before_known := RuneLibrary.known
 	var before_main := RuneLibrary.main

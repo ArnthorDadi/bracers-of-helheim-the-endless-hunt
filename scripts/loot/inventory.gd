@@ -315,6 +315,22 @@ func take_rise(rise: int) -> void:
 	changed.emit()
 
 
+## His side weapons as they fire: each alone, with what he himself gives every skill and no support rune,
+## at the share of its power its level gives. One that is his main rune now stays silent.
+func side_specs() -> Array[SkillSpec]:
+	var specs: Array[SkillSpec] = []
+	var worn := bracer.main_rune()
+	for rise: int in growth.sides():
+		var rune := Growth.side_rune(rise)
+		if rune == null or (worn != null and worn.id == rune.id):
+			continue
+		var spec := SkillSpec.build(rune, [] as Array[Rune], bracer.skill_mods())
+		for element: StringName in spec.parts:
+			spec.parts[element] = float(spec.parts[element]) * Growth.side_power(growth.held(rise))
+		specs.append(spec)
+	return specs
+
+
 ## Hands the worn bracer his boons, blessings and rises, so his skills have them.
 func bless() -> void:
 	bracer.boons = boons.mods() + blessings.mods() + growth.mods() + artifacts.mods()

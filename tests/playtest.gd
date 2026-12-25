@@ -144,6 +144,8 @@ func _run() -> void:
 		await _check_crafting_stop()
 		await _check_rune_pick()
 		await _check_paper_look()
+		# Late, so the dice it rolls shift few checks: a check earlier in the list changed how a wolf leapt.
+		await _check_side_weapons()
 		await _check_orb_counters()
 	if _part == "home":
 		await _check_home()
@@ -5779,6 +5781,50 @@ func _check_crafting_stop() -> void:
 		and _main.level.stations.any(func(station: Station) -> bool: return station.kind == Station.Kind.FORGE))
 	screen.put_back()
 	_main.toggle_bracer()
+	await _close()
+
+
+## A side weapon fires by itself at what is near, and a level offers one.
+func _check_side_weapons() -> void:
+	await _open()
+	_main.start_map(1, 11)
+	await process_frame
+	var player := _main.player
+	var level := _main.level
+	var growth := player.inventory.growth
+	player._grace_left = 100000.0
+	for enemy: Draugr in level.enemies.duplicate():
+		enemy.ground = Vector2(-9999, -9999)
+	# With no skill of his own in hand at all: whatever is hurt, the side weapon hurt.
+	player.inventory.bracer.sockets[0] = null
+	growth.taken.append(Growth.SIDE_BASE + 3)
+	player.inventory.changed.emit()
+	await process_frame
+	var stood := level.spawn(Level.DRAUGR, player.ground + Vector2(90, 0))
+	stood.set_process(false)
+	stood.max_health = 1000.0
+	stood.health = 1000.0
+	var side_had := player.side_skills.size() == 1 and player.skills.is_empty() and player.side_skills[0].rune.id == &"storm"
+	for i: int in 90:
+		await process_frame
+	_expect("a side weapon fires on its own at what is near, and stands on the HUD beside his skill: %d dealt" % roundi(stood.max_health - stood.health),
+		side_had and stood.health < stood.max_health and Hud.side_rect(0, Vector2(1280, 720)).position.x > 640.0)
+	growth.taken.clear()
+	player.inventory.bracer.sockets[0] = RuneLibrary.find(&"mjolnir")
+	player.inventory.changed.emit()
+	# His first level: the last card is a side weapon that is not his main rune, and taking it arms him.
+	_main.ceremonies = true
+	growth.waiting = 1
+	_main._level_up()
+	await process_frame
+	var view := _main.level_view
+	var last: int = view.offers()[2]
+	view._opened_at -= 1000
+	view.take(2)
+	await process_frame
+	_expect("his first level offers a side weapon as its last card, never his main rune, and taking it arms him: %s" % Growth.title(last),
+		Growth.is_side(last) and Growth.side_rune(last).id != &"mjolnir" and not view.visible and growth.sides() == ([last] as Array[int])
+		and player.side_skills.size() == 1 and player.side_skills[0].rune.id == Growth.side_rune(last).id and player.skills.size() == 1)
 	await _close()
 
 
