@@ -1,6 +1,20 @@
 class_name Menace
 ## How hard the enemies are, all of it in one place. Set high on purpose: past fair, to be turned
 ## down after playing. 1.0 is the game as it was before; `calm()` sets all of it back to that.
+##
+## The knobs are what a hunt reaches, not where it starts: the first stage has FIRST of them and
+## each stage after it is a step harder, up to the full knobs from stage FULL_FROM. A start that
+## cannot be lived through teaches nothing. (As shipped before, the bot died on the first stage six
+## hunts of six; with the first stage at plain 1.0 it took one blow there, which is no fight.)
+
+## The stage from which the knobs count in full.
+const FULL_FROM := 4
+## How much of the knobs the first stage has.
+const FIRST := 0.3
+## The stage from which `more_kinds` counts.
+const KINDS_FROM := 3
+## How fast the swarm's groups follow each other on the first stage, as a share of `swarm`.
+const SWARM_FIRST := 0.6
 
 ## Every enemy but a boss.
 static var health := 1.6
@@ -15,6 +29,30 @@ static var boss_damage := 1.4
 static var more_kinds := true
 ## How fast the swarm's groups follow each other. 0 is no swarm at all.
 static var swarm := 1.0
+
+
+## How far a stage is on the way to FULL_FROM: 0 on the first, 1 from there.
+static func steps(depth: int) -> float:
+	return clampf((depth - 1.0) / (FULL_FROM - 1.0), 0.0, 1.0)
+
+
+## How much of the knobs a stage has: FIRST on the first, 1 from FULL_FROM.
+static func share(depth: int) -> float:
+	return lerpf(FIRST, 1.0, steps(depth))
+
+
+## What a knob is worth on a stage: a little over 1.0 on the first, itself from FULL_FROM.
+static func eased(knob: float, depth: int) -> float:
+	return lerpf(1.0, knob, share(depth))
+
+
+static func kinds(depth: int) -> bool:
+	return more_kinds and depth >= KINDS_FROM
+
+
+## The swarm's pace on a stage: slower at first, `swarm` itself from FULL_FROM, and 0 while it is off.
+static func swarm_at(depth: int) -> float:
+	return swarm * lerpf(SWARM_FIRST, 1.0, steps(depth))
 
 
 static func wild() -> void:

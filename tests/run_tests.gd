@@ -611,6 +611,13 @@ func _test_reading() -> void:
 	_check("a named one says its grade beside its name", named_arm.graded_title(), "%s  ·  grade D" % named_arm.title)
 	var grade_plate := ItemArt.grade_rect(Rect2(100, 50, 100, 100))
 	_check("its grade stands in the top right corner of its picture", [grade_plate.end.x, grade_plate.position.y, grade_plate.size], [200.0, 50.0, Vector2(30, 30)])
+	Menace.wild()
+	_check("the first stage has under a third of the knobs, and the fourth has them in full", [is_equal_approx(Menace.eased(1.6, 1), 1.18), is_equal_approx(Menace.eased(1.8, 1), 1.24), Menace.eased(Menace.health, 4), Menace.eased(Menace.damage, 9)], [true, true, Menace.health, Menace.damage])
+	_check("between them each stage is a step harder", [Menace.eased(1.6, 1) < Menace.eased(1.6, 2), Menace.eased(1.6, 2) < Menace.eased(1.6, 3), Menace.eased(1.6, 3) < 1.6], [true, true, true])
+	_check("more kinds wait for the third stage", [Menace.kinds(1), Menace.kinds(2), Menace.kinds(3)], [false, false, true])
+	_check("the swarm comes slower at first", [is_equal_approx(Menace.swarm_at(1), Menace.SWARM_FIRST), Menace.swarm_at(4)], [true, 1.0])
+	Menace.calm()
+	_check("calm is 1.0 on every stage, with no swarm", [Menace.eased(Menace.health, 7), Menace.kinds(9), Menace.swarm_at(5)], [1.0, false, 0.0])
 	var halo := Glow.halo(Color(1.0, 0.5, 0.2), 32.0, 0.4)
 	_check("a halo is as wide as asked, in its colour, added to what is under it and bright in the dark",
 		[halo.scale.x * Glow.SIZE, halo.modulate, (halo.material as CanvasItemMaterial).blend_mode, (halo.material as CanvasItemMaterial).light_mode],

@@ -5064,9 +5064,9 @@ func _check_menace() -> void:
 	_main.start_map(3, 11)
 	await process_frame
 	_expect("Menace turns enemies up from one place: health x%.2f, damage x%.2f, the boss x%.2f" % [tougher, harder, wild_boss_health / calm_boss_health],
-		is_equal_approx(tougher, 1.6) and is_equal_approx(harder, 1.8) and is_equal_approx(wild_boss_health / calm_boss_health, 1.5))
+		is_equal_approx(tougher, Menace.eased(1.6, 3)) and is_equal_approx(harder, Menace.eased(1.8, 3)) and is_equal_approx(wild_boss_health / calm_boss_health, Menace.eased(1.5, 3)))
 	_expect("and fills the packs: %d enemies against %d, kinds %s against %s" % [wild_count, _main.level.enemies.size(), wild_packs, calm_packs],
-		wild_count > _main.level.enemies.size() * 1.15 and wild_packs == [2, true, false] and calm_packs == [1, false, true])
+		wild_count > _main.level.enemies.size() * 1.08 and wild_packs == [2, true, false] and calm_packs == [1, false, true])
 	await _close()
 
 

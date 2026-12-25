@@ -63,7 +63,7 @@ func tick(delta: float) -> void:
 	if not is_coming():
 		return
 	time += delta
-	_left -= delta * Menace.swarm
+	_left -= delta * Menace.swarm_at(_level.depth)
 	if _left <= 0.0:
 		_left = gap()
 		send()

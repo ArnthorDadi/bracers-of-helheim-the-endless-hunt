@@ -89,7 +89,7 @@ func _think(delta: float) -> void:
 				level.add_effect(Arrow.create(level, ground + _aim * radius, _aim, damage, spoken_name()))
 		State.RECOVER:
 			_timer -= delta
-			if _timer <= 0.0 and level.depth >= (EARLY_VOLLEY_FROM if Menace.more_kinds else VOLLEY_FROM) and not _second and not target.is_dead():
+			if _timer <= 0.0 and level.depth >= (EARLY_VOLLEY_FROM if Menace.kinds(level.depth) else VOLLEY_FROM) and not _second and not target.is_dead():
 				_second = true
 				_state = State.WINDUP
 				_timer = SECOND_DRAW
