@@ -361,7 +361,7 @@ func compare_words(prize: Loot) -> String:
 	if prize.kind == Loot.Kind.RUNE:
 		return "%s\n%s\n%s\n\n%s" % [BuildText.colored(prize.rune.title, prize.color().to_html(false)), BuildText.quiet("Skill rune" if prize.rune.is_skill() else "Support rune"), prize.rune.description, BuildText.quiet(inventory.rune_fate(prize.rune))]
 	if prize.kind == Loot.Kind.ARTIFACT:
-		return "%s\n%s\n%s\n\n%s" % [BuildText.colored(prize.title(), prize.color().to_html(false)), BuildText.quiet("Artifact"), Artifacts.says(prize.artifact),
+		return "%s\n%s\n%s\n\n%s" % [BuildText.colored(prize.title(), prize.color().to_html(false)), BuildText.quiet(tag(prize)), Artifacts.says(prize.artifact),
 			BuildText.quiet("Yours for the whole hunt. It replaces nothing.")]
 	if prize.gear() == null:
 		return ""
@@ -595,7 +595,8 @@ func _draw_reels(font: Font) -> void:
 static func tag(prize: Loot) -> String:
 	match prize.kind:
 		Loot.Kind.ARTIFACT:
-			return "Artifact"
+			# One that costs him something says so before he reads the line: it is not a plain gain.
+			return "Artifact, at a price" if Artifacts.has_price(prize.artifact) else "Artifact"
 		Loot.Kind.RUNE:
 			return "Skill rune" if prize.rune.is_skill() else "Support rune"
 		Loot.Kind.BRACER:
