@@ -3157,8 +3157,10 @@ func _check_stats() -> void:
 		full_lowest = maxf(full_lowest, full_one.position.y + full_one.size.y)
 		for full_other: int in range(full_at + 1, full_sheet._rows.size()):
 			full_overlap += int(Rect2(full_one.position, full_one.size).grow(-1.0).intersects(Rect2(full_sheet._rows[full_other].position, full_sheet._rows[full_other].size).grow(-1.0)))
-	_expect("with ten kinds of gift and every artifact held the whole page still fits, and no line lies over another: lowest %d, %d over" % [full_lowest, full_overlap],
-		full_lowest <= 712.0 and full_overlap == 0 and full_sheet._rows.filter(func(row: StatsView.Row) -> bool: return row.color == Artifacts.COLOR).size() == Artifacts.ALL.size())
+	var full_named: Array = full_sheet._rows.filter(func(row: StatsView.Row) -> bool: return row.color == Artifacts.COLOR)
+	var full_rest: int = full_named[-1].value.to_int() if full_named[-1].value.begins_with("+") else 0
+	_expect("with ten kinds of gift and every artifact held the whole page still fits, no line lies over another, and every artifact is named or counted in the last place: lowest %d, %d over, %d counted" % [full_lowest, full_overlap, full_rest],
+		full_lowest <= 712.0 and full_overlap == 0 and full_named.size() - int(full_rest > 0) + full_rest == Artifacts.ALL.size() and full_rest <= 4)
 	full_sheet.close()
 	await _close()
 
