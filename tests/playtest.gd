@@ -187,6 +187,7 @@ func _open(save_path: String = "") -> void:
 	_main.trove_odds = 0.0
 	_main.shop_odds = 0.0
 	_main.omen_odds = 0.0
+	_main.elite_odds = 0.0
 	_main.run_log_path = ""
 	# The stop to make ready waits for a click: only its own check lets it.
 	_main.ready_stop = false
@@ -6028,10 +6029,14 @@ func _check_rest_site() -> void:
 	var omens: OmenView = _main.omen_view
 	var omen_shown: bool = omens.visible and paused and omens.cards.size() == 3 and omens.cards[2].title == "Walk on"
 	# The altar, whatever the dice chose: blood for an artifact, and gold he lacks buys nothing.
-	_main._omen = _main.omen(0, RandomNumberGenerator.new())
+	# Dice of a seed of their own: an unseeded one is another artifact every run, and some change his health.
+	var altar_dice := RandomNumberGenerator.new()
+	altar_dice.seed = 7
+	_main._omen = _main.omen(0, altar_dice)
 	omens.open(_main._omen)
 	player.inventory.gold = 0
 	player.health = player.max_health()
+	var whole_before := player.max_health()
 	var relics_held := player.inventory.artifacts.held.size()
 	var no_gold := omens.take(1)
 	var bled := omens.take(0)
@@ -6039,13 +6044,14 @@ func _check_rest_site() -> void:
 	await process_frame
 	_expect("an omen offers three cards with no fight: one he cannot pay for cannot be taken, blood buys an artifact, and the way on opens for the stage after it",
 		at >= 0 and omen_door.title() == "Omen" and omen_shown and not no_gold and bled and not omens.visible
-		and is_equal_approx(player.health, player.max_health() * (1.0 - Main.ALTAR_BLOOD)) and player.inventory.artifacts.held.size() == relics_held + 1
+		and is_equal_approx(player.health, whole_before * (1.0 - Main.ALTAR_BLOOD)) and player.inventory.artifacts.held.size() == relics_held + 1
 		and _main._next_stage == 4 and table.visible and player.inventory.hunt_path == ([0, from, at] as Array[int]))
 	table.close()
 	paused = false
 	await _close()
 	await _check_run_log()
 	await _check_touch()
+	await _check_elite_hunt()
 
 
 ## A rune taken from a pick goes into the bracer when it would work there at once, and the pick says what it will do.
@@ -6321,5 +6327,25 @@ func _check_touch() -> void:
 	_expect("an enemy's body on his hurts for half its blow, not again within a second, and not while it sleeps or stands apart: %.1f of %.1f" % [touched, due],
 		is_equal_approx(touched, due) and due > 0.0 and is_equal_approx(again, touched) and is_equal_approx(asleep, touched) and is_equal_approx(apart, touched)
 		and player.harm.has(foe.spoken_name()))
+	await _close()
+
+
+## An elite hunt: more named dead than the same map holds without it, and three artifacts in the boss's three.
+func _check_elite_hunt() -> void:
+	await _open()
+	var level: Level = _main.level
+	_main.start_map(3, 41)
+	await process_frame
+	var plain_named := level.enemies.filter(func(enemy: Draugr) -> bool: return enemy.elite_name != "").size()
+	var plain_all := level.enemies.size()
+	var door := MapOffer.new()
+	door.elite = true
+	_main.start_map(3, 41, door)
+	await process_frame
+	var named := level.enemies.filter(func(enemy: Draugr) -> bool: return enemy.elite_name != "").size()
+	var prizes := level.boss_prizes(_main.player.ground)
+	var relics := prizes.filter(func(prize: Loot) -> bool: return prize.kind == Loot.Kind.ARTIFACT).size()
+	_expect("an elite hunt holds more named dead than the same map without it (%d against %d), and its boss's three are all artifacts: %d, others %d against %d" % [named, plain_named, relics, level.enemies.size() - named, plain_all - plain_named],
+		named >= plain_named + 4 and level.enemies.size() - named == plain_all - plain_named and relics == 3)
 	await _close()
 

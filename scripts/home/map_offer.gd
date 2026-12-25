@@ -82,6 +82,13 @@ const OMEN_ODDS := 0.25
 const OMEN_COLOR := Color(0.45, 0.9, 0.85)
 const OMENS := 3
 var omen := false
+## An elite hunt: a fight where every pack past the first is led by ELITE_EACH named dead, and the boss's three
+## prizes are all artifacts. On stages SITE_FIRST to SITE_LAST, on a door with a fight and no one waiting.
+const ELITE_ODDS := 0.3
+const ELITE_COLOR := Color(1.0, 0.42, 0.55)
+const ELITE_EACH := 2
+const ELITE_ARTIFACTS := 3
+var elite := false
 var dangers: Array[Danger] = []
 ## Dangers he swore to bear on every map of this hunt. They change nothing about the door: not its mood, gifts or trophies.
 var sworn: Array[Danger] = []
@@ -285,9 +292,8 @@ func reward_loot(rng: RandomNumberGenerator, owned: Array[StringName], depth: in
 ## The promised artifacts of such a room: they take the place of two of the three in the boss's hoard.
 func promised_artifacts(rng: RandomNumberGenerator, depth: int) -> Array[Loot]:
 	var pieces: Array[Loot] = []
-	if reward == Reward.ARTIFACTS:
-		for i: int in REWARD_ARTIFACTS:
-			pieces.append(Loot.of_artifact(Artifacts.roll(rng)))
+	for i: int in ELITE_ARTIFACTS if elite else REWARD_ARTIFACTS if reward == Reward.ARTIFACTS else 0:
+		pieces.append(Loot.of_artifact(Artifacts.roll(rng)))
 	return pieces
 
 

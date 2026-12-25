@@ -517,7 +517,7 @@ func boss_prizes(at: Vector2) -> Array[Loot]:
 	var prizes: Array[Loot] = [Loot.choice(depth, find, dice), Loot.choice(depth, find, dice), Loot.treasure(depth, dice)]
 	# A room of artifacts keeps its word here: its two are two of the three.
 	var promised := offer.promised_artifacts(dice, depth)
-	for i: int in mini(promised.size(), 2):
+	for i: int in mini(promised.size(), prizes.size()):
 		prizes[i] = promised[i]
 	# A room that promised two artifacts keeps its word before anything else.
 	if promised.size() < 2:
@@ -857,9 +857,16 @@ func _populate() -> void:
 		var wolves := has_wolves(packs.find(spot))
 		for i: int in roundi(size * (WOLF_PACK_SHARE if wolves else FIRST_PACK_SHARE if first.has(spot) else 1.0)):
 			pack.append(spawn(WOLF if wolves else _kind(i), pack_at + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(10.0, PACK_SPREAD)))
-		if rng.randf() < 0.6 and not first.has(spot):
+		# An elite hunt has one in every such pack, and more of them. Those the map's dice did not send are
+		# named without them, so the rest of the map is what it would have been.
+		var sent := rng.randf() < 0.6
+		if (sent or offer.elite) and not first.has(spot):
 			pack.append(spawn(WOLF if wolves else DRAUGR, pack_at))
-			pack.back().make_elite(rng.randi() % Draugr.ELITES.size())
+			var named := (rng.randi() if sent else packs.find(spot)) % Draugr.ELITES.size()
+			pack.back().make_elite(named)
+			for more: int in range(1, MapOffer.ELITE_EACH if offer.elite else 1):
+				pack.append(spawn(WOLF if wolves else DRAUGR, pack_at + Vector2.from_angle(more * 2.1 + packs.find(spot)) * PACK_SPREAD * 0.5))
+				pack.back().make_elite((named + more) % Draugr.ELITES.size())
 		if has_chanter(packs.find(spot)) and not wolves:
 			pack.append(spawn(CHANTER, pack_at))
 		if has_warlock(packs.find(spot)) and not wolves and not first.has(spot):

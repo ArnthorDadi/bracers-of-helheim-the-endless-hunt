@@ -76,6 +76,7 @@ var site_odds := MapOffer.SITE_ODDS
 var trove_odds := MapOffer.TROVE_ODDS
 var shop_odds := MapOffer.SHOP_ODDS
 var omen_odds := MapOffer.OMEN_ODDS
+var elite_odds := MapOffer.ELITE_ODDS
 ## What the omen he stands before offers: what each card does when taken.
 var _omen := {}
 ## A treasure room's chest stands open: when he has taken from it, the way goes on.
@@ -560,7 +561,7 @@ func hunt_map() -> HuntMap:
 		inventory.hunt_seed = maxi(1, dice.randi())
 		inventory.hunt_path.clear()
 	if _map == null or _map.seed_used != inventory.hunt_seed:
-		_map = HuntMap.build(inventory.hunt_seed, smith_odds, shrine_odds, cairn_odds, site_odds, trove_odds, shop_odds, omen_odds)
+		_map = HuntMap.build(inventory.hunt_seed, smith_odds, shrine_odds, cairn_odds, site_odds, trove_odds, shop_odds, omen_odds, elite_odds)
 		if own_cairns and inventory.grave_gift >= 0:
 			_map.raise_cairn(inventory.grave_stage, inventory.grave_gift, inventory.grave_by)
 	return _map
@@ -878,7 +879,7 @@ func _log_stage(outcome: String) -> void:
 		if share > 0.0:
 			harm[attacker] = snappedf(share, 0.01)
 	var row := _log_row("stage", level.depth)
-	row.merge({"room": level.offer.title(), "mood": level.offer.dangers.size(), "boss": Level.END_TITLES[level.boss_kind] if level.boss_kind >= 0 else "",
+	row.merge({"room": level.offer.title(), "mood": level.offer.dangers.size(), "elite": level.offer.elite, "boss": Level.END_TITLES[level.boss_kind] if level.boss_kind >= 0 else "",
 		"outcome": outcome, "boss_fell": level.boss_fell, "seconds": snappedf(_stage_seconds, 0.1), "boss_seconds": snappedf(float(began["boss_at"]), 0.1),
 		"clock_left": snappedf(level.time_left, 0.1), "health_start": began["health_start"], "lowest": snappedf(player.lowest, 0.01),
 		"hits": began["hits"], "harm": harm, "killer": player.last_hit_by if outcome == "died" else "",
