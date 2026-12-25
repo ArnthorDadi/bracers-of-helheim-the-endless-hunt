@@ -182,6 +182,8 @@ func _open(save_path: String = "") -> void:
 	_main.player.inventory.rng.seed = 7
 	# The smith comes by chance and changes what he wears: only his own check lets him.
 	_main.smith_odds = 0.0
+	# Rest sites take a stage's fight away: only their own check lets them stand.
+	_main.site_odds = 0.0
 	# The stop to make ready waits for a click: only its own check lets it.
 	_main.ready_stop = false
 	# The roads of the hunt's map leave one to three doors, by its own dice: only their own checks walk them.
@@ -5867,6 +5869,64 @@ func _check_side_weapons() -> void:
 	await process_frame
 	_expect("a chest opened evolves his ripe side weapon: %s, ready sooner" % growth.side_title(Growth.SIDE_BASE + 3),
 		growth.is_evolved(Growth.SIDE_BASE + 3) and player.side_skills.size() == 1 and player.side_skills[0].cooldown < wait_before and _main.hud._messages.any(func(line: Variant) -> bool: return str(line).contains("evolves")))
+	await _close()
+	await _check_rest_site()
+
+
+## A rest site on the hunt's map: no fight. He rests or works, and the way goes on from the stage after.
+func _check_rest_site() -> void:
+	await _open()
+	_main.roads = true
+	_main.site_odds = 1.0
+	_main.ceremonies = true
+	var player := _main.player
+	player.inventory.hunt_seed = 77
+	_main._map = null
+	_main.start_map(2, 5)
+	await process_frame
+	var map := _main.hunt_map()
+	var at := -1
+	for column: int in map.rows[2].size():
+		if (map.rows[2][column] as MapOffer).site:
+			at = column
+	# He stands on a stage of the second row that a road leads from to the site.
+	var from := -1
+	for column: int in map.links[1].size():
+		if (map.links[1][column] as Array).has(at):
+			from = column
+	player.inventory.hunt_path.assign([0, from])
+	player.health = player.max_health() * 0.4
+	var sockets_before := player.inventory.bracer.socket_count
+	var gifts_before := player.inventory.blessings.taken.size()
+	_main._choose_next(3)
+	await process_frame
+	var site: MapOffer = map.rows[2][at]
+	_main._choose(site)
+	await process_frame
+	var view := _main.site_view
+	var shown := view.visible and paused and not _main.blessing_view.visible
+	view._opened_at -= 1000
+	var said := SiteView.words(SiteView.REST, player)[1]
+	view.take(SiteView.REST)
+	await process_frame
+	var table: MapTableView = _main._views[Station.Kind.MAPS]
+	_expect("a rest site has no fight and no gift: he rests, %s, and the way on opens for the stage after it" % said,
+		at >= 0 and shown and not view.visible and absf(player.health - player.max_health() * (0.4 + MapOffer.SITE_HEAL)) < 1.5 and player.inventory.blessings.taken.size() == gifts_before
+		and _main._next_stage == 4 and table.visible and player.inventory.hunt_path == ([0, from, at] as Array[int]) and _main._next_depth() == 4)
+	# The other choice, on a second hunt's site: work cuts a socket.
+	table.close()
+	player.inventory.hunt_path.assign([0, from])
+	_main._site_after = 0
+	_main._choose_next(3)
+	await process_frame
+	_main._choose(site)
+	await process_frame
+	view._opened_at -= 1000
+	view.take(SiteView.WORK)
+	await process_frame
+	_expect("or he works, and his bracer has a socket more: %d" % player.inventory.bracer.socket_count, player.inventory.bracer.socket_count == sockets_before + 1 or Loot.sockets_full)
+	table.close()
+	paused = false
 	await _close()
 
 

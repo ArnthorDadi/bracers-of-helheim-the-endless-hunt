@@ -54,6 +54,15 @@ const CURSED_GIFTS := 2
 ## At 1.3 the bot won a hunt of cursed doors only 2 times in 12, at 1.25 it won 5: the aim is about half.
 const CURSE_HARM := 1.25
 
+## A rest site: a room with no fight. He rests or works there and goes on. On the hunt's map only.
+const SITE_ODDS := 0.35
+const SITE_COLOR := Color(0.5, 0.9, 0.55)
+## The share of his health resting at one gives back.
+const SITE_HEAL := 0.3
+## The stages a rest site may stand on: never the first two, never the camp before the end boss nor his own stage.
+const SITE_FIRST := 3
+const SITE_LAST := Run.LENGTH - 2
+var site := false
 var dangers: Array[Danger] = []
 ## Dangers he swore to bear on every map of this hunt. They change nothing about the door: not its mood, gifts or trophies.
 var sworn: Array[Danger] = []
@@ -89,12 +98,22 @@ const QUIET_REST := 0.15
 
 
 func rest() -> float:
-	return QUIET_REST if dangers.is_empty() else 0.0
+	return QUIET_REST if dangers.is_empty() and not site else 0.0
 
 
 ## How many gifts of the gods wait behind this door on the way. The worst road is watched most closely.
 func gifts() -> int:
+	if site:
+		return 0
 	return CURSED_GIFTS if is_cursed() and gives_twice else 1
+
+
+## Makes this door a rest site: nothing to fight, nothing to win but what he chooses there.
+func make_site() -> void:
+	site = true
+	dangers.clear()
+	prizes.clear()
+	reward = Reward.NONE
 
 
 ## One plain map, one with a danger, and one with two. Each danger brings a prize.
@@ -193,11 +212,11 @@ static func reward_words(prize: Reward, sockets_full := false) -> String:
 
 
 func title() -> String:
-	return "%s %s" % [MOODS[dangers.size()], Biome.of(biome).noun]
+	return "Rest site" if site else "%s %s" % [MOODS[dangers.size()], Biome.of(biome).noun]
 
 
 func color() -> Color:
-	return COLORS[dangers.size()]
+	return SITE_COLOR if site else COLORS[dangers.size()]
 
 
 ## `amount` when the map has this danger, else 1. An oath of the same kind counts once more.

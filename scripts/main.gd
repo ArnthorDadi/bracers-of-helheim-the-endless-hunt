@@ -36,6 +36,7 @@ var sparring: Sparring
 @onready var blessing_view := BlessingView.new()
 @onready var hoard_view := HoardView.new()
 @onready var level_view := LevelView.new()
+@onready var site_view := SiteView.new()
 @onready var minimap: Minimap = $Interface/Minimap
 @onready var menu_tabs := MenuTabs.new()
 @onready var _darkness: CanvasModulate = $Level/Darkness
@@ -63,6 +64,7 @@ var _luck := RandomNumberGenerator.new()
 var _realms_told: Array[Biome.Kind] = []
 ## How often a smith waits on one of the roads on the way: 0 never, 1 always.
 var smith_odds := MapOffer.SMITH_ODDS
+var site_odds := MapOffer.SITE_ODDS
 ## Whether he stops to make ready before each stage of a hunt. The scripted hunts switch it off.
 var ready_stop := true
 ## True while the Gear page is open for making ready: the door is chosen, the stage not yet begun.
@@ -84,6 +86,8 @@ var _rested := 0.0
 ## The smith's own dice, so the doors stay what they would have been without him.
 var _fate := RandomNumberGenerator.new()
 var _door_stage := 0
+## The stage after the rest site he last passed, until a level is built again. Zero for none.
+var _site_after := 0
 
 
 func _ready() -> void:
@@ -154,6 +158,8 @@ func _ready() -> void:
 			level.take_prize(prize, _hoard_at))
 	level.hoard_opened.connect(_open_hoard)
 	$Interface.add_child(level_view)
+	$Interface.add_child(site_view)
+	site_view.chosen.connect(_rest_at_site)
 	level_view.chosen.connect(func(rise: int) -> void:
 		_rise(rise)
 		if player.inventory.growth.waiting > 0:
@@ -285,6 +291,10 @@ func _rise(rise: int) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if site_view.visible:
+		site_view.handle(event)
+		get_viewport().set_input_as_handled()
+		return
 	if level_view.visible:
 		# It takes every key and the mouse, and none reaches the game behind it.
 		level_view.handle(event)
@@ -408,6 +418,7 @@ func _tell_realm(depth: int) -> void:
 
 
 func start_map(depth: int, map_seed: int = randi(), offer := MapOffer.new()) -> void:
+	_site_after = 0
 	# What he swore lies on every map of the hunt, not in the practice yard.
 	offer.sworn = Oaths.dangers(player.inventory.oaths) if sparring == null else ([] as Array[MapOffer.Danger])
 	var held: Array[int] = []
@@ -495,7 +506,7 @@ func hunt_map() -> HuntMap:
 		inventory.hunt_seed = maxi(1, dice.randi())
 		inventory.hunt_path.clear()
 	if _map == null or _map.seed_used != inventory.hunt_seed:
-		_map = HuntMap.build(inventory.hunt_seed, smith_odds, shrine_odds, cairn_odds)
+		_map = HuntMap.build(inventory.hunt_seed, smith_odds, shrine_odds, cairn_odds, site_odds)
 		if own_cairns and inventory.grave_gift >= 0:
 			_map.raise_cairn(inventory.grave_stage, inventory.grave_gift, inventory.grave_by)
 	return _map
@@ -616,8 +627,44 @@ func _give_reward() -> void:
 	hud.show_message(words, color)
 
 
+## What he chose at a rest site: to rest, or to work on his bracer. Then the way on, from the stage after it.
+func _rest_at_site(choice: int) -> void:
+	if choice == SiteView.WORK:
+		if player.inventory.grant_socket():
+			hud.show_message("You worked by the fire: your bracer has a new socket", MapOffer.REWARD_COLORS[MapOffer.Reward.FORGE])
+		else:
+			player.inventory.add_orbs(Orb.Kind.EMBER, MapOffer.REWARD_ORBS)
+			hud.show_message("You worked by the fire: + %d Dwarven Embers" % MapOffer.REWARD_ORBS, MapOffer.REWARD_COLORS[MapOffer.Reward.ORBS])
+		Sound.play(&"equip")
+	else:
+		var wounded := player.health
+		player.heal(player.max_health() * MapOffer.SITE_HEAL)
+		hud.show_message("You rested by the fire: +%d health" % roundi(player.health - wounded), MapOffer.SITE_COLOR)
+		Sound.play(&"rest")
+	get_tree().paused = false
+	var after := _site_after
+	if level.is_home:
+		_site_after = 0
+		go_home(after)
+	else:
+		_choose_next(after)
+
+
 ## He can still change his mind until he walks in.
 func _choose(offer: MapOffer) -> void:
+	if offer.site and (_next_stage > 0 or level.is_home):
+		# A rest site: no fight, no gift of the gods. The stage is behind him once he has chosen there.
+		# From the hall too, where a hunt taken up again may find one among its doors.
+		var stage := _next_stage if _next_stage > 0 else level.depth
+		_walk(stage, offer)
+		_site_after = stage + 1
+		_next_stage = 0
+		if not ceremonies:
+			_rest_at_site(SiteView.REST)
+			return
+		get_tree().paused = true
+		site_view.open(player)
+		return
 	if _next_stage > 0:
 		# Before the door opens, the gods give him something for the road.
 		_door = offer
@@ -923,7 +970,8 @@ func _apply_settings() -> void:
 ## The map counts as cleared once the portal has him, even if he leaves the game on the way.
 func _next_depth() -> int:
 	var cleared := not level.is_home and level.portal != null and level.portal.is_taking()
-	return level.depth + int(cleared)
+	# A rest site he has been through counts as a stage behind him, though no level was built for it.
+	return maxi(level.depth + int(cleared), _site_after)
 
 
 ## Runs on every inventory change and every new map, so quitting at any time is safe.
