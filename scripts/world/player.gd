@@ -464,7 +464,7 @@ func _run(move: Vector2, delta: float) -> void:
 func _step(way: Vector2) -> void:
 	var steps := ceili(way.length() / LONGEST_STEP)
 	for i: int in steps:
-		ground = level.map.constrain(ground + way / steps, RADIUS)
+		ground = level.held(ground, level.map.constrain(ground + way / steps, RADIUS))
 
 
 ## Towards where he walks, or where he looks when he stands still.

@@ -142,6 +142,11 @@ var is_swept := false
 ## Seconds the map has been empty. A split elite's twins come a moment after it dies.
 var _empty_for := 0.0
 var boss: Boss
+## He is in the boss's arena and its gates are shut behind him, until the boss falls.
+var sealed := false
+## Off for a check that needs the arena's open floor without its fight.
+var locks := true
+var seals: Array[Seal] = []
 ## Which of BOSSES he is. Below zero where another waits.
 var boss_kind := -1
 var portal: Portal
@@ -180,6 +185,8 @@ func _process(delta: float) -> void:
 	if cell != _player_cell:
 		_player_cell = cell
 		player_field = map.distance_field(cell, HUNT_LIMIT if Menace.hunted else FIELD_LIMIT)
+	if locks and not sealed and boss != null and not is_home and map.deep_in_arena(player.ground):
+		seal_arena()
 	if streak.run_down(delta):
 		_end_streak()
 	if not is_home and not is_swept and boss == null and portal != null and left() == 0 and hidden() == 0:
@@ -310,6 +317,8 @@ func _clear(p_depth: int, map_seed: int) -> void:
 	_empty_for = 0.0
 	torches.clear()
 	boss = null
+	sealed = false
+	seals.clear()
 	portal = null
 	kills = 0
 	best_streak = 0
@@ -554,6 +563,10 @@ func on_enemy_died(enemy: Draugr) -> void:
 	if enemy == boss:
 		var fallen := boss.short_name
 		boss = null
+		sealed = false
+		for seal: Seal in seals:
+			seal.open()
+		seals.clear()
 		player.camera.shake(12.0)
 		hit_stop.strike(0.15, 1.1)
 		player.camera.look(enemy.position, 0.18, 0.7)
@@ -715,6 +728,23 @@ func _spring_ambush() -> void:
 		if at.distance_to(player.ground) > 110.0 and map.has_line(player.ground, at):
 			add_effect(Grave.create(self, at, rng.randf() * 0.9))
 			graves += 1
+
+
+## The gates of the boss's arena shut behind him, and the boss knows he is there. Who walks in to the boss
+## does not walk out again while the boss lives. Only he is held: the dead still come through the gates.
+func seal_arena() -> void:
+	sealed = true
+	for cell: Vector2i in map.gates():
+		var seal := Seal.create(DungeonMap.to_ground(Vector2(cell)))
+		seals.append(seal)
+		add_effect(seal)
+	message.emit("The way out is sealed.", Color(1.0, 0.6, 0.45))
+	wake(boss)
+
+
+## Where a step ends for him: inside the arena while it is sealed.
+func held(from: Vector2, to: Vector2) -> Vector2:
+	return from if sealed and not map.in_arena(DungeonMap.to_cell(to)) else to
 
 
 ## The nearest pack that still sleeps comes for him. Not the boss, nor those who stand with him. Returns who woke.

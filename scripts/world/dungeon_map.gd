@@ -97,6 +97,27 @@ func in_arena(cell: Vector2i) -> bool:
 	return is_floor(cell) and Vector2(cell / BLOCK - arena / BLOCK).length() <= ARENA
 
 
+## Well inside the arena, a block and more from its wall: past its gate, not on the threshold.
+func deep_in_arena(ground: Vector2) -> bool:
+	return (to_grid(ground) / BLOCK).distance_to(Vector2(arena / BLOCK)) <= ARENA - 1.5 and in_arena(to_cell(ground))
+
+
+## The floor cells just outside the arena that touch it: its gates.
+func gates() -> Array[Vector2i]:
+	var found: Array[Vector2i] = []
+	var reach := int((ARENA + ARENA_WALL + 1.0) * BLOCK)
+	for x: int in range(arena.x - reach, arena.x + reach + 1):
+		for y: int in range(arena.y - reach, arena.y + reach + 1):
+			var cell := Vector2i(x, y)
+			if not is_floor(cell) or in_arena(cell):
+				continue
+			for side: Vector2i in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]:
+				if in_arena(cell + side):
+					found.append(cell)
+					break
+	return found
+
+
 ## Up to `count` open spots, at least `gap` cells apart and `from_start` cells from the start.
 ## They keep off the arena and its gates, so a pack around a spot stays outside.
 func spread_spots(count: int, gap: float, from_start: float, rng: RandomNumberGenerator) -> Array[Vector2i]:

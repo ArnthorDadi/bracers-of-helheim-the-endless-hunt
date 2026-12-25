@@ -77,6 +77,7 @@ func _run() -> void:
 		await _check_skill_bar()
 		await _check_packs()
 		await _check_swarm()
+		await _check_seal()
 		await _check_archers()
 		await _check_marks()
 		await _check_axe()
@@ -173,6 +174,8 @@ func _open(save_path: String = "") -> void:
 	root.add_child(_main)
 	await process_frame
 	_main.player.use_mouse = false
+	# The boss's arena is the open floor many checks stand on: its gates shut only in their own check and for the bots.
+	_main.level.locks = false
 	# His gift dice are thrown anew each game. Left so, a check failed now and then: the last card at Hel's stage was one she cannot double.
 	_main.player.inventory.rng.seed = 7
 	# The smith comes by chance and changes what he wears: only his own check lets him.
@@ -206,6 +209,7 @@ func _close() -> void:
 
 func _one_map(runes: Array) -> void:
 	await _open()
+	_main.level.locks = true
 	var inventory := _main.player.inventory
 	inventory.bracer.links = [Vector2i(0, 1), Vector2i(1, 2), Vector2i(2, 3)]
 	inventory.bracer.socket_count = runes.size()
@@ -264,6 +268,7 @@ func _map_limit() -> float:
 func _climb(map_seed: int) -> void:
 	seed(map_seed)
 	await _open()
+	_main.level.locks = true
 	_main.player.inventory.rng.seed = map_seed
 	# One of the hunts is sworn, so every round shows how hard the oaths make it.
 	# CLIMB_OATHS=0,2 swears those instead, to try one alone; CLIMB_OATHS=none swears nothing.
@@ -5330,6 +5335,44 @@ func _check_swarm_stage() -> void:
 	_expect("when the boss falls the swarm ends and the way on opens where he fell", level.swarm.groups == groups_at_fall and not level.swarm.is_coming()
 		and level.portal != null and level.portal.ground.distance_to(fell_at) < 60.0 and level.portal.ground.distance_to(level.map.boss_at()) > 80.0)
 	Menace.swarm = 0.0
+	await _close()
+
+
+## Who walks in to the boss does not walk out while the boss lives.
+func _check_seal() -> void:
+	await _open()
+	_main.level.locks = true
+	_main.start_map(2, 11)
+	await process_frame
+	var level := _main.level
+	var player := _main.player
+	player._grace_left = 100000.0
+	var gates := level.map.gates()
+	_expect("the arena has a gate, and nothing is shut before he is in: %d cells" % gates.size(), not gates.is_empty() and not level.sealed and level.seals.is_empty())
+	var gate := DungeonMap.to_ground(Vector2(gates[0]))
+	player.ground = gate
+	for frame: int in 5:
+		await process_frame
+	_expect("on the threshold nothing shuts", not level.sealed and not level.awake.has(level.boss))
+	player.ground = level.map.boss_at() + Vector2(120, 0)
+	for frame: int in 5:
+		await process_frame
+	_expect("inside, the gates shut behind him and the boss wakes", level.sealed and level.seals.size() == gates.size() and level.awake.has(level.boss))
+	player.ground = gate + gate.direction_to(level.map.boss_at()) * 120.0
+	for i: int in 40:
+		player._step(player.ground.direction_to(gate) * 14.0)
+	_expect("he cannot walk out: %.0f from the gate" % player.ground.distance_to(gate), level.map.in_arena(DungeonMap.to_cell(player.ground)) and player.ground.distance_to(gate) < 130.0)
+	var bars := level.seals.duplicate()
+	level.boss.take_hit({&"physical": 1e9}, Vector2.ZERO, Vector2.RIGHT)
+	await process_frame
+	for i: int in 40:
+		player._step(player.ground.direction_to(gate) * 14.0)
+	_expect("when the boss falls the gates open", not level.sealed and level.seals.is_empty() and player.ground.distance_to(gate) < 20.0)
+	# The prize of the boss may hold the game still: gone, or on their way out.
+	_expect("and the bars fade", bars.all(func(bar: Seal) -> bool: return not is_instance_valid(bar) or bar._opening >= 0.0))
+	# The boss's fall slows the world for a moment: let it pass, or the next check starts inside it.
+	for frame: int in 240:
+		await process_frame
 	await _close()
 
 
