@@ -372,21 +372,27 @@ func _draw_skills() -> void:
 	if player.skills.is_empty():
 		_centered("No skill rune! Press I.", size.y - 50, 18, Color(1, 0.5, 0.4))
 	# His side weapons stand small beside it: the rune, its level, and dark from below while it is not ready.
-	var sides := player.inventory.growth.sides()
-	for i: int in mini(player.side_skills.size(), sides.size()):
+	# Every place he has for one is shown, the empty ones as frames: a level of a weapon takes no place.
+	var growth := player.inventory.growth
+	for i: int in range(player.side_skills.size(), Growth.SIDE_CAP):
+		draw_rect(side_rect(i, size), Color(0.05, 0.07, 0.11, 0.5))
+		draw_rect(side_rect(i, size), Color(1, 1, 1, 0.22), false, 1.0)
+	for i: int in player.side_skills.size():
 		var spec := player.side_skills[i]
+		# By its rune, not its place among those he took: one that is also his main rune is not fired and not shown.
+		var rise := Growth.SIDE_BASE + Growth.SIDE.find(spec.rune.id)
 		var rect := side_rect(i, size)
 		draw_rect(rect, Color(0.05, 0.07, 0.11, 0.85))
 		draw_texture_rect(RuneArt.texture(spec.rune), rect.grow(-3.0), false)
 		var wait := clampf(player.side_cooldowns[i] / maxf(spec.cooldown, 0.01), 0.0, 1.0)
 		draw_rect(Rect2(rect.position.x, rect.end.y - rect.size.y * wait, rect.size.x, rect.size.y * wait), Color(0, 0, 0, 0.55))
 		# An evolved one wears gold and no number.
-		if player.inventory.growth.is_evolved(sides[i]):
+		if growth.is_evolved(rise):
 			draw_rect(rect, Color(1.0, 0.85, 0.4), false, 3.0)
 			draw_rect(rect.grow(3.0), Color(1.0, 0.85, 0.4, 0.45), false, 1.0)
 		else:
 			draw_rect(rect, Color(spec.rune.color, 0.8), false, 2.0)
-			_text("%d" % player.inventory.growth.held(sides[i]), rect.end - Vector2(9, 2), 13, Color(1.0, 0.85, 0.4))
+			_text("%d" % growth.held(rise), rect.end - Vector2(9, 2), 13, Color(1.0, 0.85, 0.4))
 
 
 ## Where the side weapon he took as number `index` stands: right of his skill, at the foot of the screen.
