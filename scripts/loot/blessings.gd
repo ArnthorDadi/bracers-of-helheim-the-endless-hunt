@@ -50,11 +50,15 @@ const ALL: Array[Array] = [
 	# Gifts for skills that jump from one enemy to the next (see CHAIN): offered only to one who carries such a skill.
 	["Ratatoskr's Errand", "Skills that jump reach 1 more enemy", &"chains", StatMod.Kind.FLAT, 1.0, 2, Color("6fd08c"), &"chain"],
 	["Thjalfi's Run", "Skills that jump are ready 15% faster", &"speed", StatMod.Kind.INCREASED, 0.15, 2, Color("ffe066"), &"chain"],
+	# The two rune gifts of the fifth skill (see RUNED), last as every new gift is.
+	["Sinmara's Bellows", "Surtr's Fall is ready 40% faster", &"speed", StatMod.Kind.INCREASED, 0.4, 1, Color("b48cff"), &"fire"],
+	["Eldjötunn's Heart", "Surtr's Fall hits 50% harder", &"damage", StatMod.Kind.MORE, 0.5, 1, Color("b48cff"), &"fire"],
 ]
 ## Gifts two gods give together: offered only to one who holds a gift of each, and held once. They are what a hunt is steered towards.
 const JOINED := {14: [0, 8], 15: [6, 9], 16: [7, 0], 17: [1, 10], 18: [13, 5], 19: [2, 12], 26: [24, 3], 27: [25, 11]}
 ## Gifts for one skill rune, two for each: offered only while that rune sits on his bracer, and held once.
-const RUNED := {20: &"mjolnir", 21: &"jotunn", 22: &"nifl", 23: &"storm", 28: &"mjolnir", 29: &"jotunn", 30: &"nifl", 31: &"storm"}
+const RUNED := {20: &"mjolnir", 21: &"jotunn", 22: &"nifl", 23: &"storm", 28: &"mjolnir", 29: &"jotunn", 30: &"nifl", 31: &"storm",
+	36: &"surtr", 37: &"surtr"}
 ## Gifts that touch only skills that blast, and the skill runes that do: offered only while one of those sits on his bracer.
 const BLAST: Array[int] = [32, 33]
 const BLAST_RUNES: Array[StringName] = [&"jotunn", &"nifl", &"surtr"]
