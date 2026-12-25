@@ -230,6 +230,14 @@ const PICTURES := {
 	&"relic_net": [
 		"............", ".w..w..w..w.", "..oo.oo.oo..", "..oo.oo.oo..", ".o..o..o..o.", "..oo.oo.oo..",
 		"..oo.oo.oo..", ".o..o..o..o.", "..dd.dd.dd..", "..dd.dd.dd..", ".d..d..d..d.", "............"],
+	# Three claw marks.
+	&"relic_claw": [
+		"............", "..w...w...w.", "..wo..wo..wo", "..wo..wo..wo", "..oo..oo..oo", "..oo..oo..oo",
+		".ood.ood.ood", ".od..od..od.", ".od..od..od.", ".d...d...d..", ".d...d...d..", "............"],
+	# One eye, given away.
+	&"relic_bargain": [
+		"............", "............", "...wwwwww...", "..woooooow..", ".woowwwwood.", ".wowddddwod.",
+		".wowddddwod.", ".woowwwwood.", "..woooooood.", "...dddddd...", "............", "............"],
 	# A horseshoe.
 	&"relic_horseshoe": [
 		"............", "...wwwwww...", "..woooooood.", ".woo....ood.", ".wo......od.", ".wo......od.",

@@ -883,7 +883,7 @@ func _test_home() -> void:
 	_check("an artifact with a price changes two things, one to his cost, and the page of stats knows it by either",
 		[priced_mods.size(), priced_mods[0].stat, priced_mods[1].stat, priced_mods[1].value > 0.0, Artifacts.has_price(&"whetstone"), Artifacts.touches(&"pelt", &"damage_taken"),
 			Artifacts.touches(&"pelt", &"damage"), Artifacts.touches(&"whetstone", &"damage_taken"), priced_count],
-		[2, &"damage", &"damage_taken", true, false, true, true, false, 5])
+		[2, &"damage", &"damage_taken", true, false, true, true, false, 7])
 	_check("a chest's card says in its corner when an artifact has a price",
 		[HoardView.tag(Loot.of_artifact(&"pelt")), HoardView.tag(Loot.of_artifact(&"whetstone"))], ["Artifact, at a price", "Artifact"])
 	var focus: SkillSpec = _bracer(ALL, [&"jotunn", &"focus"]).resolve()[0]
@@ -981,7 +981,7 @@ func _test_home() -> void:
 	_check("two artifacts give what only a gift gave: a blast strikes again and leaves fire, and those gifts now show the artifacts' pictures",
 		[is_equal_approx(blast_bag.stat(&"aftershock", 0.0), 0.2), is_equal_approx(blast_bag.stat(&"burning", 0.0), 0.25), Artifacts.ALL.size(),
 			BracerScreen.artifact_rows(Artifacts.ALL.size()) * 3 >= BracerScreen.artifacts_shown(Artifacts.ALL.size()), BlessingView.picture_of(32), BlessingView.picture_of(33)],
-		[true, true, 35, true, &"relic_scale", &"relic_cinder"])
+		[true, true, 37, true, &"relic_scale", &"relic_cinder"])
 	var dead_seen: Array[StringName] = []
 	var blast_seen: Array[StringName] = []
 	for dead_try: int in 40:
@@ -1012,7 +1012,7 @@ func _test_home() -> void:
 	_check("no pick holds what the shape of his skill cannot use: more thrown and passing through are for a throw, leaps for a throw or a bolt, a blast's for a blast; and the gifts follow",
 		[fit_of.call(thrower), fit_of.call(smasher), fit_of.call(bolter), fit_of.call([] as Array[StringName]),
 			smash_offered.has(13), smash_offered.has(9), Blessings.fits(13, thrower), Blessings.fits(13, [] as Array[StringName])],
-		[[&"scale", &"cinder", &"net"], [&"gungnir", &"gleipnir", &"feather", &"quiver", &"grip"], [&"gungnir", &"feather", &"quiver", &"scale", &"cinder", &"grip", &"net"], [],
+		[[&"scale", &"cinder", &"net"], [&"gungnir", &"gleipnir", &"feather", &"quiver", &"grip", &"claw"], [&"gungnir", &"feather", &"quiver", &"scale", &"cinder", &"grip", &"net"], [],
 			false, true, true, true])
 	var misfit_bag := Inventory.new()
 	misfit_bag.bracer = _bracer(ALL, [&"mjolnir"])
@@ -1102,6 +1102,15 @@ func _test_home() -> void:
 		["Lost: a, b, c, d, e, f, +3 more", "Lost: a, b, c, d, e, f", ""])
 	_check("the ember's words speak of the graded bracer he wears, not of magic or rare ones",
 		[Orb.TEXTS[Orb.Kind.EMBER].contains("grade"), Orb.TEXTS[Orb.Kind.EMBER].contains("magic"), Orb.TEXTS[Orb.Kind.EMBER].contains("rare")], [true, false, false])
+	var claw_bag := Artifacts.new()
+	claw_bag.take(&"claw")
+	claw_bag.take(&"bargain")
+	var claw_mods := claw_bag.mods()
+	_check("two more artifacts with a price: a wider leap that hits softer, and worthier shards that leave him open; a leap is no use to a blast",
+		[claw_mods.size(), Artifacts.touches(&"claw", &"chains"), Artifacts.touches(&"claw", &"damage"), Artifacts.touches(&"bargain", &"shard_worth"), Artifacts.touches(&"bargain", &"damage_taken"),
+			Artifacts.fits(&"claw", [&"mjolnir"] as Array[StringName]), Artifacts.fits(&"claw", [&"surtr"] as Array[StringName]), Artifacts.fits(&"bargain", [&"surtr"] as Array[StringName]),
+			RuneArt.PICTURES.has(&"relic_claw"), RuneArt.PICTURES.has(&"relic_bargain")],
+		[4, true, true, true, true, true, false, true, true, true])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true
