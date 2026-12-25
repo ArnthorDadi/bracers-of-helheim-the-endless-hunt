@@ -409,6 +409,16 @@ static func artifact_rows(count: int) -> int:
 	return 7 if count <= 14 else 9 if count <= 27 else 10
 
 
+## How many the list has room for: three columns of ten.
+const ARTIFACT_ROOM := 30
+
+
+## How many of his artifacts are named in the list. With more than it holds, the last place says how many
+## more there are, and the Stats screen names them.
+static func artifacts_shown(count: int) -> int:
+	return count if count <= ARTIFACT_ROOM else ARTIFACT_ROOM - 1
+
+
 ## The artifacts he holds, under the orbs: its picture, its name, and what it gives.
 func _draw_artifacts() -> void:
 	var held := player.inventory.artifacts.held
@@ -417,7 +427,10 @@ func _draw_artifacts() -> void:
 	TitleCard.draw_text(_captions, "Artifacts", Vector2(BAG_AT.x, 372.0), 18, Color.WHITE, 4)
 	var close := artifact_rows(held.size()) > 7
 	for i: int in held.size():
-		var at := artifact_at(i, held.size())
+		var at := artifact_at(i, mini(held.size(), ARTIFACT_ROOM))
+		if i >= artifacts_shown(held.size()):
+			TitleCard.draw_text(_captions, StatsView.rest_words(held.size() - i), at + Vector2(34, 19), 14, ItemTile.QUIET, 4)
+			break
 		ItemArt.draw_artifact(_captions, Rect2(at, Vector2.ONE * (28.0 if close else 34.0)), held[i])
 		if held.size() > 18:
 			# No room for what each gives: the Stats screen says it.
