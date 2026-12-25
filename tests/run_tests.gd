@@ -1242,6 +1242,15 @@ func _test_home() -> void:
 			Inventory.rune_price(lance) == Inventory.rune_price(RuneLibrary.find(&"hrim")), RuneArt.PICTURES.has(&"lance"), RuneLibrary.STARTING.has(&"lance"),
 			RuneLibrary.all().filter(func(rune: Rune) -> bool: return rune.is_skill()).size(), RuneLibrary.find(&"hrim").pierces],
 		[true, Rune.Shape.PROJECTILE, &"physical", true, 3, 5, 0, 1, true, true, false, 7, 0])
+	var lance_gifts := Blessings.new()
+	lance_gifts.taken = [49, 50] as Array[int]
+	var lance_tags: Array[StringName] = lance.tags
+	var ice_tags: Array[StringName] = RuneLibrary.find(&"hrim").tags
+	_check("Gungnir's Flight has two gifts of its own, held once each: it is ready 35% faster and throws one more spear, and neither touches the ice spear",
+		[Blessings.rune_of(49), Blessings.rune_of(50), int(Blessings.ALL[49][5]), int(Blessings.ALL[50][5]), BlessingView.picture_of(49),
+			is_equal_approx(StatMod.total(1.0, &"speed", lance_gifts.mods(), lance_tags), 1.35), is_equal_approx(StatMod.total(1.0, &"projectiles", lance_gifts.mods(), lance_tags), 2.0),
+			is_equal_approx(StatMod.total(1.0, &"speed", lance_gifts.mods(), ice_tags), 1.0), is_equal_approx(StatMod.total(1.0, &"projectiles", lance_gifts.mods(), ice_tags), 1.0)],
+		[&"lance", &"lance", 1, 1, &"lance", true, true, true, true])
 	var chooser := Inventory.new()
 	var before_known := RuneLibrary.known
 	var before_main := RuneLibrary.main
@@ -2181,7 +2190,7 @@ func _test_stash() -> void:
 			named_twice.append(name_read)
 		named[name_read] = true
 	_check("no gift, rune, mythic bracer, boon, rise or best armor shares its name with another", [named_twice, named.size() > 80], [[] as Array[String], true])
-	_check("every joined gift is born of two plain ones, and every gift is plain, joined or for a rune", [joined_ok, Blessings.JOINED.size(), Blessings.RUNED.size(), Blessings.ALL.size()], [true, 10, 12, 49])
+	_check("every joined gift is born of two plain ones, and every gift is plain, joined or for a rune", [joined_ok, Blessings.JOINED.size(), Blessings.RUNED.size(), Blessings.ALL.size()], [true, 10, 14, 51])
 	var hoard_dice := RandomNumberGenerator.new()
 	hoard_dice.seed = 9
 	var hoard_tiers := [0, 0, 0]
