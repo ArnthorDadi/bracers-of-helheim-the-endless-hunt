@@ -24,8 +24,8 @@ const GOLD_GROWTH := 0.12
 const FIRST_RUNE_CHANCE := 0.4
 ## For each draugr. Low, because they come in swarms.
 const DRAUGR_CHANCE := 0.08
-## Of all gear that drops.
-const ARMOR_SHARE := 0.45
+## Of what is rolled as gear, the share that is an artifact: the rest are bracers.
+const ARTIFACT_SHARE := 0.45
 ## A hoard's gold is this many times a chest's, for it is one of few prizes.
 const HOARD_GOLD := 2.0
 ## How often a prize of a king's hoard is mythic and not rare.
@@ -124,7 +124,7 @@ static func prize(depth: int, find: float, rng: RandomNumberGenerator) -> Loot:
 	if at < 0.6:
 		var runes := RuneLibrary.pool()
 		return of_rune(runes[rng.randi() % runes.size()])
-	if rng.randf() < ARMOR_SHARE:
+	if rng.randf() < ARTIFACT_SHARE:
 		return of_artifact(Artifacts.roll(rng))
 	return of_bracer(_roll_bracer(Source.CHEST, depth, find, rng))
 
@@ -141,7 +141,7 @@ static func choice(depth: int, find: float, rng: RandomNumberGenerator) -> Loot:
 	if at < 0.55:
 		var runes := RuneLibrary.pool()
 		return of_rune(runes[rng.randi() % runes.size()])
-	if rng.randf() < ARMOR_SHARE:
+	if rng.randf() < ARTIFACT_SHARE:
 		return of_artifact(Artifacts.roll(rng))
 	return of_bracer(_roll_bracer(Source.CHEST, depth, find, rng))
 
@@ -149,7 +149,7 @@ static func choice(depth: int, find: float, rng: RandomNumberGenerator) -> Loot:
 ## Rare gear or better: what a king's hoard holds.
 static func treasure(depth: int, rng: RandomNumberGenerator) -> Loot:
 	var rarity := Gear.Rarity.MYTHIC if rng.randf() < TREASURE_MYTHIC else Gear.Rarity.RARE
-	if rng.randf() < ARMOR_SHARE:
+	if rng.randf() < ARTIFACT_SHARE:
 		return of_artifact(Artifacts.roll(rng))
 	return of_bracer(BracerForge.roll(rarity, depth, rng))
 
@@ -224,7 +224,7 @@ static func _roll_one(source: Source, depth: int, find: float, rng: RandomNumber
 	if at < 0.64:
 		var runes := RuneLibrary.pool()
 		return of_rune(runes[rng.randi() % runes.size()])
-	if rng.randf() < ARMOR_SHARE:
+	if rng.randf() < ARTIFACT_SHARE:
 		return of_artifact(Artifacts.roll(rng))
 	return of_bracer(_roll_bracer(source, depth, find, rng))
 

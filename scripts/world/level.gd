@@ -452,7 +452,7 @@ func boss_prizes(at: Vector2) -> Array[Loot]:
 	var find := player.inventory.stat(&"find", 1.0) - 1.0
 	var prizes: Array[Loot] = [Loot.choice(depth, find, dice), Loot.choice(depth, find, dice), Loot.treasure(depth, dice)]
 	# A room of artifacts keeps its word here: its two are two of the three.
-	var promised := offer.reward_armor(dice, depth)
+	var promised := offer.promised_artifacts(dice, depth)
 	for i: int in mini(promised.size(), 2):
 		prizes[i] = promised[i]
 	player.inventory.fresh_artifacts(prizes, dice)

@@ -32,7 +32,7 @@ const LONGEST_STEP := 12.0
 const LOOK_AHEAD := 0.2
 const RADIUS := 16.0
 const PICKUP_RANGE := 120.0
-## Share of a hit that always gets through his armor.
+## Share of a hit that always gets through, whatever shields him.
 const LEAST_DAMAGE := 0.4
 const BASE_HEALTH := 100.0
 ## No single blow takes more of his health than this share. Deep down, numbers outgrow him, and one hit from full
@@ -103,7 +103,7 @@ var _ghost_left := 0.0
 ## Each enemy is pushed aside once per dodge.
 var _shoved: Array[Draugr] = []
 var _unpaused_at := -1
-## Only when his boots leave one.
+## Only when something he holds leaves one.
 var _trail: FireTrail
 var _grace_left := 0.0
 var _stand_left := 0.0
@@ -248,7 +248,7 @@ func max_dodges() -> int:
 	return int(inventory.stat(&"dodges", DODGES))
 
 
-## Share of a hit that gets through his armor.
+## Share of a hit that gets through what shields him.
 func damage_taken() -> float:
 	return maxf(LEAST_DAMAGE, inventory.stat(&"damage_taken", 1.0))
 
@@ -267,7 +267,7 @@ func dodge_time() -> float:
 	return inventory.stat(&"dodge_length", DODGE_TIME)
 
 
-## What the fire behind a dodge does to an enemy that stays in it. 0 when his boots leave none.
+## What the fire behind a dodge does to an enemy that stays in it. 0 when nothing he holds leaves one.
 func fire_damage() -> float:
 	var strongest := 0.0
 	for spec: SkillSpec in skills:

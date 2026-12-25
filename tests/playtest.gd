@@ -5218,13 +5218,13 @@ func _check_boss_pick() -> void:
 	await process_frame
 	_expect("a new map forgets a hoard that was still to come", _main.level._boss_pick_in <= 0.0)
 	var armory := MapOffer.new()
-	armory.reward = MapOffer.Reward.ARMOR
+	armory.reward = MapOffer.Reward.ARTIFACTS
 	_main.start_map(3, 11, armory)
 	await process_frame
 	var promised := _main.level.boss_prizes(Vector2(40, 40))
 	_expect("a room of artifacts keeps its word in the boss's three: two artifacts, not the same, and one more: %s" % [promised.map(func(prize: Loot) -> String: return prize.title())],
 		promised.size() == 3 and promised[0].kind == Loot.Kind.ARTIFACT and promised[1].kind == Loot.Kind.ARTIFACT and promised[0].artifact != promised[1].artifact
-		and MapOffer.REWARDS[MapOffer.Reward.ARMOR].contains("artifacts in the boss's three"))
+		and MapOffer.REWARDS[MapOffer.Reward.ARTIFACTS].contains("artifacts in the boss's three"))
 	# Taken from a pick it is his at once, replaces nothing, and is not offered again.
 	var bag := _main.player.inventory
 	var bracer_before := bag.bracer

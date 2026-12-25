@@ -6,7 +6,7 @@ enum Danger { SWARM, GRAVES, TOUGH, HASTE, WRATH }
 ## SOULS and RENOWN are kept through a fall: they are what the next hunt is built from.
 enum Prize { FORTUNE, SOULS, RUNES, RENOWN }
 ## What clearing the room gives for certain. It is why he picks one door over another.
-enum Reward { NONE, RUNES, FORGE, ARMOR, GOLD, ORBS, REST }
+enum Reward { NONE, RUNES, FORGE, ARTIFACTS, GOLD, ORBS, REST }
 
 ## By the number of dangers. The biome gives the rest of the name.
 const MOODS: Array[String] = ["Quiet", "Restless", "Cursed"]
@@ -32,7 +32,7 @@ const REWARDS: Array[String] = [
 	"Half your health back"]
 const REWARD_COLORS: Array[Color] = [Color.WHITE, Color(0.5, 0.75, 1.0), Color(1.0, 0.6, 0.25), Color(0.8, 0.85, 0.9), Color(1.0, 0.8, 0.4), Color(0.75, 0.6, 1.0), Color(0.5, 0.9, 0.55)]
 const REWARD_RUNES := 2
-const REWARD_ARMOR := 2
+const REWARD_ARTIFACTS := 2
 const REWARD_ORBS := 4
 ## The share of his health a room of rest gives back. Wounds are carried from room to room.
 const REWARD_REST := 0.5
@@ -189,8 +189,8 @@ func reward_loot(rng: RandomNumberGenerator, owned: Array[StringName], depth: in
 				var rune := pool[rng.randi() % pool.size()]
 				missing.erase(rune)
 				drops.append(Loot.of_rune(rune))
-		Reward.ARMOR:
-			# Not on the ground: gear is only ever taken from a pick, in place of what he wears (reward_armor).
+		Reward.ARTIFACTS:
+			# Not on the ground: an artifact is only ever taken from a pick (promised_artifacts).
 			pass
 		Reward.GOLD:
 			drops.append(Loot.of_gold(REWARD_GOLD + REWARD_GOLD_GROWTH * (depth - 1)))
@@ -202,10 +202,10 @@ func reward_loot(rng: RandomNumberGenerator, owned: Array[StringName], depth: in
 
 
 ## The promised artifacts of such a room: they take the place of two of the three in the boss's hoard.
-func reward_armor(rng: RandomNumberGenerator, depth: int) -> Array[Loot]:
+func promised_artifacts(rng: RandomNumberGenerator, depth: int) -> Array[Loot]:
 	var pieces: Array[Loot] = []
-	if reward == Reward.ARMOR:
-		for i: int in REWARD_ARMOR:
+	if reward == Reward.ARTIFACTS:
+		for i: int in REWARD_ARTIFACTS:
 			pieces.append(Loot.of_artifact(Artifacts.roll(rng)))
 	return pieces
 
