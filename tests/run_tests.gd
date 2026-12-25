@@ -1189,6 +1189,19 @@ func _test_home() -> void:
 			is_equal_approx(body_bag.stat(&"dodge_recharge", 1.0), body_before[4] * 0.75), is_equal_approx(body_bag.stat(&"damage_taken", 1.0), body_before[5] * 1.15),
 			[&"hide", &"wing", &"collar", &"boot"].all(func(id: StringName) -> bool: return Artifacts.has_price(id) and RuneArt.PICTURES.has(StringName("relic_" + id)) and Artifacts.fits(id, [&"surtr"] as Array[StringName]))],
 		[true, true, true, true, true, true, true])
+	var bolt := RuneLibrary.find(&"storm")
+	var hammer := RuneLibrary.find(&"mjolnir")
+	var slam := RuneLibrary.find(&"jotunn")
+	var jumpers: Array[Rune] = []
+	for jump_id: StringName in [&"skein", &"ire", &"errand"]:
+		jumpers.append(RuneLibrary.find(jump_id))
+	var with_errand: SkillSpec = _bracer(ALL, [&"storm", &"errand"]).resolve()[0]
+	var bare_bolt: SkillSpec = _bracer(ALL, [&"storm"]).resolve()[0]
+	_check("three more supports for skills that jump: they feed the bolt and the hammer and not the slam, each has a picture, and the errand's three jumps come at a price",
+		[jumpers.all(func(rune: Rune) -> bool: return rune != null and rune.supports(bolt) and rune.supports(hammer) and not rune.supports(slam) and RuneArt.PICTURES.has(rune.id)),
+			RuneLibrary.all().filter(func(rune: Rune) -> bool: return rune.supports(bolt)).size(),
+			with_errand.chains - bare_bolt.chains, is_equal_approx(with_errand.hit_damage(), bare_bolt.hit_damage() * 0.9)],
+		[true, 19, 3, true])
 	var chooser := Inventory.new()
 	var before_known := RuneLibrary.known
 	var before_main := RuneLibrary.main
@@ -1222,9 +1235,9 @@ func _test_home() -> void:
 			Artifacts.fits(&"claw", [&"mjolnir"] as Array[StringName]), Artifacts.fits(&"claw", [&"surtr"] as Array[StringName]), Artifacts.fits(&"bargain", [&"surtr"] as Array[StringName]),
 			RuneArt.PICTURES.has(&"relic_claw"), RuneArt.PICTURES.has(&"relic_bargain")],
 		[4, true, true, true, true, true, false, true, true, true])
-	_check("the rune stone stands in one column while the rows fit, in two when one would scroll, and two hold every rune there is",
+	_check("the rune stone stands in one column while the rows fit, in two when one would scroll, and two hold every rune he can still carve",
 		[RuneStoneView.columns(4), RuneStoneView.columns(16), RuneStoneView.columns(24), RuneStoneView.columns(RuneLibrary.all().size()),
-			(int(ceil(RuneLibrary.all().size() / 2.0)) + 1) * (RuneStoneView.LEAST_ROW + RuneStoneView.TIGHT_GAP) <= RuneStoneView.ROOM],
+			(int(ceil((RuneLibrary.all().size() - RuneLibrary.STARTING.size()) / 2.0)) + 1) * (RuneStoneView.LEAST_ROW + RuneStoneView.TIGHT_GAP) <= RuneStoneView.ROOM],
 		[1, 1, 2, 2, true])
 	_check("the stop before a stage says which stage it is and the numbers he weighs his orbs by, and why to use them now",
 		[BracerScreen.ready_words(4), BracerScreen.READY_HINT.contains("orbs"),
@@ -1342,7 +1355,7 @@ func _test_home() -> void:
 		[sparked.parts.has(&"lightning"), is_equal_approx(sparked.crit_chance, unsparked.crit_chance + 0.1),
 			is_equal_approx(sparked.hit_damage(), unsparked.hit_damage() * 0.9 * 1.15), RuneArt.PICTURES.has(&"spark"),
 			RuneArt.PICTURES[&"spark"] != RuneArt.PICTURES[&"flash"], RuneLibrary.all().filter(func(rune: Rune) -> bool: return not rune.is_skill()).size()],
-		[true, true, true, true, true, 26])
+		[true, true, true, true, true, 29])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true

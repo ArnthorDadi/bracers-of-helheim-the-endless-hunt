@@ -126,6 +126,18 @@ const PICTURES := {
 		"............", "............", "..ww....ww..", ".wooo..wooo.", "oo..oooo..oo", "............",
 		"..ww....ww..", ".wooo..wooo.", "oo..oooo..oo", "dd..dddd..dd", "............", "............"],
 	# A forked sprig with a berry.
+	# A thread wound from spool to spool.
+	&"skein": [
+		"............", ".oo......oo.", ".oow....woo.", "..oww..wwo..", "...owwwwo...", "....owwo....",
+		"....owwo....", "...owwwwo...", "..oww..wwo..", ".oow....woo.", ".dd......dd.", "............"],
+	# A bolt that splits in two.
+	&"ire": [
+		"............", "......oo....", ".....oo.....", "....oo......", "...ooooo....", ".....ooo....",
+		"....oo.oo...", "...ww...ww..", "..ww.....ww.", ".ww.......ww", ".d.........d", "............"],
+	# A squirrel's leaps along a branch.
+	&"errand": [
+		"............", "............", "..oo...oo...", ".o..o.o..o..", "o....o....o.", "o....o....oo",
+		"............", "wwwwwwwwwwww", "dddddddddddd", "............", "............", "............"],
 	&"fork": [
 		"............", ".o.......o..", ".oo.....oo..", "..oo...oo...", "...oo.oo....", "....ooo.....",
 		".....o...ww.", ".....o..wwww", ".....o...ww.", ".....d......", ".....d......", "............"],
