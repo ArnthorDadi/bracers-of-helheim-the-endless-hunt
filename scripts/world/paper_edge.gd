@@ -20,6 +20,8 @@ var _margin := 4.0
 var _frame := Vector2(32, 32)
 ## How the body lay on the screen when the shadow's way was last worked out.
 var _lay := NAN
+## The colour of the edge that faces the light: the paper's own for the many, their own for elites and bosses.
+var _rim := Paper.EDGE
 
 
 func _ready() -> void:
@@ -59,6 +61,14 @@ func _process(_delta: float) -> void:
 			copy.material = paint
 
 
+## Lights the edge that faces the light in this colour: how an elite or a boss stands out of the crowd.
+func light(color: Color) -> void:
+	_rim = color
+	_lay = NAN
+	if is_inside_tree():
+		_process(0.0)
+
+
 ## The body has come to rest for good (a corpse): the copies are right once more and are left alone.
 func rest() -> void:
 	_lay = NAN
@@ -67,13 +77,14 @@ func rest() -> void:
 
 
 func _paint_for() -> ShaderMaterial:
-	var key := "%.2f %.2f %.2f %s %s" % [global_rotation, global_scale.x, global_scale.y, _frame, _margin]
+	var key := "%.2f %.2f %.2f %s %s %s" % [global_rotation, global_scale.x, global_scale.y, _frame, _margin, _rim.to_html(false)]
 	var paint: ShaderMaterial = _paints.get(key)
 	if paint == null:
 		paint = ShaderMaterial.new()
 		paint.shader = EDGE
 		paint.set_shader_parameter(&"margin", _margin)
 		paint.set_shader_parameter(&"edge", Paper.EDGE)
+		paint.set_shader_parameter(&"rim", _rim)
 		paint.set_shader_parameter(&"frame", _frame)
 		# The shadow falls down and to the right on the screen however the body is turned or mirrored.
 		paint.set_shader_parameter(&"drop", global_transform.affine_inverse().basis_xform(DROP))

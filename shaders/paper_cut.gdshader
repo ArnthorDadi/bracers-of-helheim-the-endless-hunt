@@ -8,6 +8,8 @@ uniform vec4 edge : source_color = vec4(0.93, 0.89, 0.78, 1.0);
 uniform float width = 2.0;
 uniform vec2 drop = vec2(5.0, 6.0);
 uniform float shade = 0.5;
+// The edge that faces the light keeps its colour; the edge that faces away is this much darker.
+uniform float dim = 0.6;
 
 void fragment() {
 	vec2 px = SCREEN_PIXEL_SIZE;
@@ -28,7 +30,8 @@ void fragment() {
 	}
 	thrown /= 4.0;
 	vec4 made = vec4(0.0, 0.0, 0.0, thrown * shade);
-	made = mix(made, vec4(edge.rgb, 1.0), step(0.5, around));
+	float facing = step(0.5, textureLod(screen_texture, SCREEN_UV + normalize(drop) * width * 2.0 * px, 0.0).a);
+	made = mix(made, vec4(edge.rgb * mix(dim, 1.0, facing), 1.0), step(0.5, around));
 	made = mix(made, vec4(own.rgb, 1.0), own.a);
 	COLOR *= made;
 }

@@ -10,6 +10,7 @@ enum Pose { STAND, COIL, CLAW, LIFT, SMASH }
 const RADIUS := 16.0
 const REACH := 44.0
 ## Name, colour, size, health, speed and damage multipliers, and what he does when he dies.
+const BOSS_RIM := Color(1.0, 0.78, 0.36)
 const ELITES: Array[Array] = [
 	["Swift", Color(1.0, 0.95, 0.4), 1.25, 4.8, 1.4, 1.9, &""],
 	["Hulking", Color(1.0, 0.5, 0.45), 1.7, 9.7, 0.85, 3.2, &""],
@@ -143,10 +144,22 @@ func setup(p_level: Level, at: Vector2) -> void:
 	_walk = randf() * TAU
 
 
+## An elite's lit edge is its own colour, a boss's is gold: they are told from the crowd at a glance.
+func _light_rim() -> void:
+	var drawn := (_body.get_node_or_null(^"Edge") as PaperEdge) if is_node_ready() else null
+	if drawn == null:
+		return
+	if self is Boss:
+		drawn.light(BOSS_RIM)
+	elif elite_name != "":
+		drawn.light(elite_color.lightened(0.25))
+
+
 func make_elite(index: int) -> void:
 	var elite: Array = ELITES[index]
 	elite_name = "%s %s" % [elite[0], kind_name]
 	elite_color = elite[1]
+	_light_rim()
 	elite_trait = elite[6]
 	if elite_trait == &"bursts":
 		tip_title = "Volatile elites"
@@ -173,6 +186,7 @@ func make_elite(index: int) -> void:
 
 func _ready() -> void:
 	Paper.edge(_body)
+	_light_rim()
 	_full_scale = _body.scale
 	_odd = get_index() % 2 == 1
 	add_child(_bar)
