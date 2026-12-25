@@ -5252,6 +5252,10 @@ func _check_boss_pick() -> void:
 		and BracerScreen.artifact_at(13).y < 680.0)
 	_expect("what he holds is listed in the Stats screen with what it does, and named on the fall screen", in_stats
 		and FallView.artifacts_text("Artifacts lost", bag.artifacts.held) == "Artifacts lost: %s" % promised[0].title() and FallView.artifacts_text("Artifacts lost", []) == "")
+	_expect("on the game screen the picture under the pointer is found, and says its name and what it gives; beside the pictures nothing is said",
+		Hud.artifact_index(Hud.artifact_rect(1).get_center(), 2) == 1 and Hud.artifact_index(Hud.artifact_rect(1).get_center(), 1) == -1
+		and Hud.artifact_index(Hud.artifact_rect(0).position - Vector2(4, 4), 3) == -1 and Hud.artifact_index(Hud.artifact_rect(14).get_center(), 15) == 14
+		and Hud.artifact_words(&"gungnir") == ([Artifacts.title(&"gungnir"), Artifacts.says(&"gungnir")] as Array[String]) and Artifacts.says(&"gungnir") != "")
 	_expect("an artifact taken from a pick is his at once, replaces nothing, and no later pick offers it: %s" % [bag.artifacts.held],
 		bag.artifacts.held == ([promised[0].artifact] as Array[StringName]) and bag.bracer == bracer_before and said.contains("replaces nothing")
 		and bag.bracer.boons.size() > 0 and again.all(func(prize: Loot) -> bool: return prize.kind != Loot.Kind.ARTIFACT or prize.artifact != promised[0].artifact))
