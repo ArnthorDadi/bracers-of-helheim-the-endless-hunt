@@ -884,6 +884,16 @@ func _test_home() -> void:
 		[2, &"damage", &"damage_taken", true, false, true, true, false, 4])
 	_check("a chest's card says in its corner when an artifact has a price",
 		[HoardView.tag(Loot.of_artifact(&"pelt")), HoardView.tag(Loot.of_artifact(&"whetstone"))], ["Artifact, at a price", "Artifact"])
+	var focus: SkillSpec = _bracer(ALL, [&"jotunn", &"focus"]).resolve()[0]
+	var slam_plain: SkillSpec = _bracer(ALL, [&"jotunn"]).resolve()[0]
+	var mercy: SkillSpec = _bracer(ALL, [&"storm", &"mercy"]).resolve()[0]
+	var kiss: SkillSpec = _bracer(ALL, [&"storm", &"kiss"]).resolve()[0]
+	var storm_plain: SkillSpec = _bracer(ALL, [&"storm"]).resolve()[0]
+	_check("Vidar's Heel makes a blast small and hard, Eir's Mercy heals and hastens, Hel's Kiss adds ice and crit, and none is ignored where it fits",
+		[is_equal_approx(focus.radius, slam_plain.radius * 0.7), focus.hit_damage() > slam_plain.hit_damage() * 1.4, mercy.life_on_hit, mercy.cooldown < storm_plain.cooldown,
+			is_equal_approx(kiss.crit_chance - storm_plain.crit_chance, 0.1), kiss.parts.has(&"ice"),
+			[focus.ignored.size(), mercy.ignored.size(), kiss.ignored.size()], _bracer(ALL, [&"mjolnir", &"focus"]).resolve()[0].ignored.size()],
+		[true, true, 1.0, true, true, true, [0, 0, 0], 1])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true

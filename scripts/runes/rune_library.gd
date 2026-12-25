@@ -80,6 +80,16 @@ static func all() -> Array[Rune]:
 		_support(&"fork", "Mistilteinn", "Jump and crit", "The skill jumps to 1 more enemy, with +15% chance of a critical hit. 10% less damage.", &"chain", Color("a8e06a"),
 			[0.5, 0.9, 0.5, 0.5, 0.5, 0.5, 0.2, 0.15, 0.5, 0.5, 0.8, 0.15, 0.5, 0.7, 0.3, 0.55, 0.5, 0.7, 0.7, 0.55],
 			[StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0), StatMod.make(&"skill_crit", StatMod.Kind.FLAT, 0.15), StatMod.make(&"damage", StatMod.Kind.MORE, -0.1)]),
+		# Three that trade one thing for another in ways the others do not.
+		_support(&"focus", "Vidar's Heel", "Small and hard", "30% reduced radius, 45% more damage.", &"area", Color("d8a070"),
+			[0.5, 0.1, 0.5, 0.6, 0.3, 0.4, 0.5, 0.6, 0.7, 0.4, 0.5, 0.6, 0.2, 0.85, 0.8, 0.85],
+			[StatMod.make(&"radius", StatMod.Kind.INCREASED, -0.3), StatMod.make(&"damage", StatMod.Kind.MORE, 0.45)]),
+		_support(&"mercy", "Eir's Mercy", "Heal and haste", "Heals 1 health for each enemy hit, up to 5 each time you use the skill, and 20% increased speed. 20% less damage.", &"", Color("7fe0b0"),
+			[0.5, 0.15, 0.5, 0.85, 0.15, 0.5, 0.85, 0.5],
+			[StatMod.make(&"life_on_hit", StatMod.Kind.FLAT, 1.0), StatMod.make(&"speed", StatMod.Kind.INCREASED, 0.2), StatMod.make(&"damage", StatMod.Kind.MORE, -0.2)]),
+		_support(&"kiss", "Hel's Kiss", "Ice and crit", "Adds 15% of damage as ice, with +10% chance of a critical hit. 10% less damage.", &"", Color("b0c8ff"),
+			[0.5, 0.1, 0.5, 0.9, 0.15, 0.3, 0.85, 0.7, 0.15, 0.7, 0.85, 0.3],
+			[StatMod.make(&"added_ice", StatMod.Kind.FLAT, 0.15), StatMod.make(&"skill_crit", StatMod.Kind.FLAT, 0.1), StatMod.make(&"damage", StatMod.Kind.MORE, -0.1)]),
 		# A fifth skill: Jötunn Slam's shape in fire. Last, so the others keep their places.
 		# A hit of fire burns for as much again over two seconds (Ailments.BURN_FRACTION), so the hit itself is well under
 		# the Jötunn's 34: 20 and 20 more in burning is a little over it, paid late.
