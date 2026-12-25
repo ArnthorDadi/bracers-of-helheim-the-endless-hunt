@@ -15,6 +15,8 @@ const LIFT := Vector2(0, -26)
 ## keeps its length during a freeze and at any frame rate.
 const TRAIL := 10
 const TRAIL_STEP := 10.0
+## Of the glow around it.
+const HALO := 40.0
 ## Its own dice, so looks never change how a fight plays out.
 static var _rng := RandomNumberGenerator.new()
 
@@ -46,6 +48,7 @@ static func create(level: Level, use: SkillUse, at: Vector2, direction: Vector2)
 	hammer.material = Iso.glow()
 	hammer.position = Iso.to_screen(at) + LIFT
 	hammer._trail.append(hammer.position)
+	hammer.add_child(Glow.halo(use.spec.rune.color.lightened(0.2), HALO, 0.45))
 	return hammer
 
 

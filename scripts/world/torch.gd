@@ -27,6 +27,10 @@ var _strength := 0.0
 var _light := PointLight2D.new()
 ## Drawn at full strength in the dark.
 var _flame := Node2D.new()
+## The glow around the flame.
+var _halo: Sprite2D
+const HALO := 66.0
+const HALO_STRENGTH := 0.46
 
 
 ## A child of its wall, so it sorts with it. `side` is -1 for the wall's left face and 1 for the right.
@@ -44,6 +48,9 @@ static func create(player: Player, side: float, color: Color) -> Torch:
 	torch._light.position = Vector2(side * 14.0, HEIGHT * 0.6)
 	torch._light.scale = Vector2(3.4, 2.2)
 	torch.add_child(torch._light)
+	torch._halo = Glow.halo(color, HALO, HALO_STRENGTH)
+	torch._halo.position = Vector2(0, -12)
+	torch.add_child(torch._halo)
 	torch._flame.material = Iso.glow()
 	torch._flame.draw.connect(torch._draw_flame)
 	torch.add_child(torch._flame)
@@ -61,6 +68,7 @@ func _process(delta: float) -> void:
 		return
 	_time += delta
 	_light.energy = ENERGY * _flicker() * _strength
+	_halo.modulate.a = HALO_STRENGTH * _flicker()
 	_flame.queue_redraw()
 
 

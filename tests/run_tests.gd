@@ -601,6 +601,12 @@ func _test_reading() -> void:
 	_check("a named one says its grade beside its name", named_arm.graded_title(), "%s  ·  grade D" % named_arm.title)
 	var grade_plate := ItemArt.grade_rect(Rect2(100, 50, 100, 100))
 	_check("its grade stands in the top right corner of its picture", [grade_plate.end.x, grade_plate.position.y, grade_plate.size], [200.0, 50.0, Vector2(30, 30)])
+	var halo := Glow.halo(Color(1.0, 0.5, 0.2), 32.0, 0.4)
+	_check("a halo is as wide as asked, in its colour, added to what is under it and bright in the dark",
+		[halo.scale.x * Glow.SIZE, halo.modulate, (halo.material as CanvasItemMaterial).blend_mode, (halo.material as CanvasItemMaterial).light_mode],
+		[64.0, Color(1.0, 0.5, 0.2, 0.4), CanvasItemMaterial.BLEND_MODE_ADD, CanvasItemMaterial.LIGHT_MODE_UNSHADED])
+	_check("every halo shares one picture and one material, so they draw in one go", [Glow.halo(Color.WHITE, 8.0).material == halo.material, Glow.halo(Color.WHITE, 8.0).texture == halo.texture], [true, true])
+	halo.free()
 	_check("an arrow to something right of the screen stands at its right edge, level with the middle", Hud.edge_point(Vector2(5000, 360), Vector2(640, 360), Rect2(40, 40, 1200, 640)), Vector2(1240, 360))
 	_check("one to something below and left stands on the bottom edge", Hud.edge_point(Vector2(640 - 320, 360 + 3200), Vector2(640, 360), Rect2(40, 40, 1200, 640)), Vector2(640 - 32, 680))
 	_check("a frame that ends higher holds the arrow higher", Hud.edge_point(Vector2(640, 5000), Vector2(640, 360), Rect2(40, 64, 1200, 552)), Vector2(640, 616))
