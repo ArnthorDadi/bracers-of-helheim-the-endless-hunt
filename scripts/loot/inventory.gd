@@ -75,6 +75,9 @@ var growth := Growth.new()
 ## Earned by deeds, and spent at the rune stone. It outlasts every hunt.
 var renown := 0
 ## Ids of the runes he knows. Only these are found on a hunt. They outlast every hunt too.
+## The checks' switch, like Menace.calm(): a hunt then begins with the plain bracer, so what a skill
+## does is measured without a named bracer's bonuses on top.
+static var plain_start := false
 var known: Array[StringName] = RuneLibrary.STARTING.duplicate()
 var rng := RandomNumberGenerator.new()
 
@@ -342,8 +345,16 @@ func after_run() -> Inventory:
 	next.renown = renown
 	next.known = known
 	next.boons = boons
+	next.name_bracer()
 	next.bless()
 	return next
+
+
+## The one bracer of this hunt takes the next name in turn, and its bonuses at grade D.
+func name_bracer() -> void:
+	if plain_start:
+		return
+	BracerForge.name_it(bracer, int(records["runs"]), rng)
 
 
 ## Takes everything he wore and carried. Nothing survives a hunt.
@@ -583,6 +594,7 @@ func grant_socket() -> bool:
 	bracer.links.append(Vector2i(bracer.socket_count - 1, bracer.socket_count))
 	bracer.socket_count += 1
 	bracer.pack_links()
+	bracer.regrade()
 	changed.emit()
 	return true
 
@@ -597,6 +609,7 @@ func add_socket() -> bool:
 	bracer.links.append(Vector2i(bracer.socket_count - 1, bracer.socket_count))
 	bracer.socket_count += 1
 	bracer.pack_links()
+	bracer.regrade()
 	changed.emit()
 	return true
 
@@ -631,6 +644,7 @@ func use_orb(kind: Orb.Kind, target: Gear, depth: int) -> bool:
 		linked.links.clear()
 		for i: int in more:
 			linked.links.append(Vector2i(i, i + 1))
+		linked.regrade()
 	else:
 		BracerForge.reroll_mods(target as Bracer, depth, rng)
 	changed.emit()
@@ -643,6 +657,7 @@ func _reroll_sockets(target: Bracer) -> bool:
 	if target.socket_count >= Bracer.MAX_SOCKETS:
 		return false
 	target.socket_count = rng.randi_range(target.socket_count + 1, Bracer.MAX_SOCKETS)
+	target.regrade()
 	return true
 
 

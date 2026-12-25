@@ -18,7 +18,7 @@ const DANGERS: Array[String] = [
 	"Draugr are 20% faster",
 	"The boss has 60% more health"]
 const PRIZES: Array[String] = [
-	"Twice the odds of rare and mythic gear",
+	"Twice the odds of an artifact",
 	"The boss yields 2 more souls",
 	"The boss drops 3 more runes",
 	"2 renown for clearing it"]

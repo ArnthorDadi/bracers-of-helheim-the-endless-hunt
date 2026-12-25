@@ -301,7 +301,7 @@ func _say(text: String, color: Color) -> void:
 func _refresh() -> void:
 	var inventory := player.inventory
 	var bracer := inventory.bracer
-	_title.text = bracer.title
+	_title.text = bracer.title if bracer.grade() < 0 else "%s  ·  grade %s" % [bracer.title, bracer.grade_letter()]
 	_title.modulate = bracer.color()
 	var bonuses: PackedStringArray = []
 	for mod: StatMod in bracer.mods:

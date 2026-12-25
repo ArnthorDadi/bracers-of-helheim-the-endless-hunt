@@ -40,6 +40,7 @@ func _initialize() -> void:
 	# MENACE=wild in the environment plays a part with the knobs as shipped.
 	if OS.get_environment("MENACE") != "wild":
 		Menace.calm()
+		Inventory.plain_start = true
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0:
 		_part = args[0]
@@ -286,6 +287,11 @@ func _climb(map_seed: int) -> void:
 		# How the stage hurt him: [hits, shares of his health lost, the largest, his lowest health, who hit hardest].
 		var wounds: Array = [0, 0.0, 0.0, 1.0, ""]
 		# What the boss's own fight took, and how much of that came from others than the boss.
+		# No bracer is found any more: like a player between stages, he spends his orbs on the one he wears.
+		var crafter := _main.player.inventory
+		for orb_kind: Orb.Kind in [Orb.Kind.AWL, Orb.Kind.THREAD]:
+			while crafter.use_orb(orb_kind, crafter.bracer, stage):
+				pass
 		var boss_wounds: Array = [0.0, 0.0]
 		var hunted := _main.player
 		# Every blow of the stage as [frame, share of his health], to tell how fast a death came.
@@ -1113,9 +1119,9 @@ func _check_hoard() -> void:
 	_expect("touched, it rattles, then the fight stands still and its ceremony opens: after %d frames" % hoard_frames, hoard_view.visible and paused and hoard_frames > 20)
 	# Its gold spills at once, beside the choice. These are the prizes.
 	var hoard_drops := func() -> Array: return _main.level.actors.get_children().filter(func(node: Node) -> bool: return node is Drop and (node as Drop).loot.kind != Loot.Kind.GOLD)
-	_expect("a king's hoard offers three prizes, all rare gear or better, and gives nothing but its gold yet: %d prizes" % hoard_view._prizes.size(),
+	_expect("a king's hoard offers three prizes, all artifacts, and gives nothing but its gold yet: %d prizes" % hoard_view._prizes.size(),
 		hoard_view.tier == Chest.Tier.KINGLY and hoard_drops.call().is_empty() and hoard_view._prizes.size() == 3
-			and hoard_view._prizes.all(func(prize: Loot) -> bool: return prize.kind == Loot.Kind.ARTIFACT or (prize.gear() != null and prize.gear().rarity >= Gear.Rarity.RARE)))
+			and hoard_view._prizes.all(func(prize: Loot) -> bool: return prize.kind == Loot.Kind.ARTIFACT))
 	var hoard_worths: Array = hoard_view._prizes.map(func(prize: Loot) -> int: return HoardView.worth(prize))
 	var hoard_sorted := hoard_worths.duplicate()
 	hoard_sorted.sort()
@@ -3363,7 +3369,7 @@ func _check_offers() -> void:
 		for i: int in 300:
 			level.drop_loot(Loot.Source.CHEST, _main.player.ground)
 		return level.actors.get_children().filter(func(node: Node) -> bool:
-			return node is Drop and (node as Drop).loot.kind == Loot.Kind.BRACER and (node as Drop).loot.bracer.rarity >= Bracer.Rarity.RARE).size()
+			return node is Drop and (node as Drop).loot.kind == Loot.Kind.ARTIFACT).size()
 	var lucky := MapOffer.new()
 	lucky.prizes.append(MapOffer.Prize.FORTUNE)
 	var usual: int = rares.call(MapOffer.new())
@@ -5235,7 +5241,7 @@ func _check_boss_pick() -> void:
 		frames += 1
 	_expect("then his hoard opens under his name, with three to take one of: %s after %d frames" % [view.words, frames],
 		view.visible and paused and view.words == "%s's hoard" % fallen and view._prizes.size() == 3 and gear_drops.call() == 0)
-	_expect("one of the three is rare gear or better", view._prizes.any(func(prize: Loot) -> bool: return prize.kind == Loot.Kind.ARTIFACT or (prize.gear() != null and prize.gear().rarity >= Gear.Rarity.RARE)))
+	_expect("one of the three is an artifact, and none is a bracer", view._prizes.any(func(prize: Loot) -> bool: return prize.kind == Loot.Kind.ARTIFACT) and not view._prizes.any(func(prize: Loot) -> bool: return prize.kind == Loot.Kind.BRACER))
 	view._age = view.shown_after()
 	view.leave()
 	await process_frame

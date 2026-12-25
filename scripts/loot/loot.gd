@@ -28,15 +28,8 @@ const DRAUGR_CHANCE := 0.08
 const ARTIFACT_SHARE := 0.45
 ## A hoard's gold is this many times a chest's, for it is one of few prizes.
 const HOARD_GOLD := 2.0
-## How often a prize of a king's hoard is mythic and not rare.
-const TREASURE_MYTHIC := 0.25
-## Weights for normal, magic, rare and mythic gear.
-const RARITY_WEIGHTS := {
-	Source.DRAUGR: [55.0, 34.0, 10.0, 1.0],
-	Source.ELITE: [15.0, 50.0, 30.0, 5.0],
-	Source.CHEST: [15.0, 50.0, 30.0, 5.0],
-	Source.BOSS: [0.0, 20.0, 60.0, 20.0],
-}
+## The most his bonus to better loot can make of that share.
+const ARTIFACT_MOST := 0.9
 
 var kind: Kind
 var rune: Rune
@@ -91,7 +84,7 @@ static func roll(source: Source, depth: int, find: float, owned: Array[StringNam
 			for i: int in 3:
 				drops.append(_roll_one(source, depth, find, rng))
 		Source.CHEST:
-			drops.append(of_bracer(_roll_bracer(source, depth, find, rng)))
+			drops.append(_for_the_bracer(rng))
 			var skills := RuneLibrary.pool().filter(func(rune: Rune) -> bool: return rune.is_skill())
 			var missing := skills.filter(func(rune: Rune) -> bool: return not owned.has(rune.id))
 			# He starts with one skill. The first chest always has a second.
@@ -101,7 +94,7 @@ static func roll(source: Source, depth: int, find: float, owned: Array[StringNam
 				drops.append(_roll_one(source, depth, find, rng))
 		Source.BOSS:
 			drops.append(of_rune(_new_rune(owned, rng)))
-			drops.append(of_bracer(_roll_bracer(source, depth, find, rng)))
+			drops.append(_for_the_bracer(rng))
 			drops.append(of_artifact(Artifacts.roll(rng)))
 			for i: int in 5:
 				drops.append(_roll_one(source, depth, find, rng))
@@ -124,9 +117,7 @@ static func prize(depth: int, find: float, rng: RandomNumberGenerator) -> Loot:
 	if at < 0.6:
 		var runes := RuneLibrary.pool()
 		return of_rune(runes[rng.randi() % runes.size()])
-	if rng.randf() < ARTIFACT_SHARE:
-		return of_artifact(Artifacts.roll(rng))
-	return of_bracer(_roll_bracer(Source.CHEST, depth, find, rng))
+	return _keepsake(find, rng)
 
 
 ## One of the three a chest offers: an orb, a rune or gear. No gold: the chest spills that beside them.
@@ -141,17 +132,12 @@ static func choice(depth: int, find: float, rng: RandomNumberGenerator) -> Loot:
 	if at < 0.55:
 		var runes := RuneLibrary.pool()
 		return of_rune(runes[rng.randi() % runes.size()])
-	if rng.randf() < ARTIFACT_SHARE:
-		return of_artifact(Artifacts.roll(rng))
-	return of_bracer(_roll_bracer(Source.CHEST, depth, find, rng))
+	return _keepsake(find, rng)
 
 
-## Rare gear or better: what a king's hoard holds.
-static func treasure(depth: int, rng: RandomNumberGenerator) -> Loot:
-	var rarity := Gear.Rarity.MYTHIC if rng.randf() < TREASURE_MYTHIC else Gear.Rarity.RARE
-	if rng.randf() < ARTIFACT_SHARE:
-		return of_artifact(Artifacts.roll(rng))
-	return of_bracer(BracerForge.roll(rarity, depth, rng))
+## What a king's hoard and a fallen boss hold: always an artifact.
+static func treasure(_depth: int, rng: RandomNumberGenerator) -> Loot:
+	return of_artifact(Artifacts.roll(rng))
 
 
 func title() -> String:
@@ -224,20 +210,19 @@ static func _roll_one(source: Source, depth: int, find: float, rng: RandomNumber
 	if at < 0.64:
 		var runes := RuneLibrary.pool()
 		return of_rune(runes[rng.randi() % runes.size()])
-	if rng.randf() < ARTIFACT_SHARE:
+	return _keepsake(find, rng)
+
+
+## An artifact, or an orb that betters the one bracer he wears all hunt: no bracer is ever found.
+## His bonus to better loot makes it an artifact more often.
+static func _keepsake(find: float, rng: RandomNumberGenerator) -> Loot:
+	if rng.randf() < minf(ARTIFACT_MOST, ARTIFACT_SHARE * (1.0 + find)):
 		return of_artifact(Artifacts.roll(rng))
-	return of_bracer(_roll_bracer(source, depth, find, rng))
+	return _for_the_bracer(rng)
 
 
-static func _roll_bracer(source: Source, depth: int, find: float, rng: RandomNumberGenerator) -> Bracer:
-	return BracerForge.roll(_roll_rarity(source, find, rng), depth, rng)
-
-
-static func _roll_rarity(source: Source, find: float, rng: RandomNumberGenerator) -> Gear.Rarity:
-	var weights: Array = RARITY_WEIGHTS[source].duplicate()
-	weights[2] *= 1.0 + find
-	weights[3] *= 1.0 + find
-	return rng.rand_weighted(PackedFloat32Array(weights)) as Gear.Rarity
+static func _for_the_bracer(rng: RandomNumberGenerator) -> Loot:
+	return of(Kind.AWL if rng.randf() < 0.5 else Kind.THREAD)
 
 
 static func _fitting_support(skill: StringName, rng: RandomNumberGenerator) -> Rune:
