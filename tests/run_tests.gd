@@ -1391,6 +1391,23 @@ func _test_home() -> void:
 			grown.burning > plain.burning, grown.projectiles == plain.projectiles + 2, grown.cull > plain.cull].find(true) == place and Growth.evolved_words(Growth.SIDE_BASE + place) != "")
 	_check("each evolved side weapon does one thing of its own that it did not before: comes back, hits again, pulls, jumps further, burns the ground, throws more, slays the weak",
 		[ways], [[true, true, true, true, true, true, true]])
+	var rest_first := 0
+	var rest_camp := 0
+	var rest_between := 0
+	var first_differ := true
+	for map_seed: int in 200:
+		var laid := HuntMap.build(map_seed)
+		for door: MapOffer in laid.rows[0]:
+			rest_first += 1 if door.reward == MapOffer.Reward.REST else 0
+		first_differ = first_differ and laid.rows[0].map(func(door: MapOffer) -> int: return door.reward).all(func(kind: int) -> bool:
+			return kind != MapOffer.Reward.NONE and laid.rows[0].filter(func(door: MapOffer) -> bool: return door.reward == kind).size() == 1)
+		for door: MapOffer in laid.rows[Run.LENGTH - 2]:
+			rest_camp += 1 if door.reward == MapOffer.Reward.REST else 0
+		for row: int in range(1, Run.LENGTH - 2):
+			for door: MapOffer in laid.rows[row]:
+				rest_between += 1 if door.reward == MapOffer.Reward.REST else 0
+	_check("no room of the first stage gives rest, for he sets out whole, and its three prizes still differ; every room of the last stage before the end boss gives rest; between them rest stands as it did: %d" % rest_between,
+		[rest_first, first_differ, rest_camp, rest_between > 200], [0, true, 200 * HuntMap.COLUMNS, true])
 	var chooser := Inventory.new()
 	var before_known := RuneLibrary.known
 	var before_main := RuneLibrary.main
