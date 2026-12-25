@@ -164,6 +164,13 @@ func setup(p_level: Level, at: Vector2) -> void:
 
 
 ## One of the many: weaker, so that there can be many of them.
+## One of a wave after the boss's fall: more health and a harder blow, by these many times.
+func harden(health_times: float, damage_times: float) -> void:
+	max_health *= health_times
+	health = max_health
+	damage *= damage_times
+
+
 func make_fodder() -> void:
 	is_fodder = true
 	max_health *= Menace.fodder_health

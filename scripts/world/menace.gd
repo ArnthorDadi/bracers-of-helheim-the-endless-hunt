@@ -37,6 +37,9 @@ static var fodder_health := 0.45
 static var fodder_damage := 0.6
 ## Every pack on the map comes for him, one after another, and not only the ones he walks into. The boss waits.
 static var hunted := true
+## The swarm does not end with the boss: it comes on in waves, each harder than the last, and the clock runs on.
+## He may leave by the portal or stay for the experience. Off, the map falls quiet at the boss's fall as it did.
+static var endless := true
 
 
 ## How far a stage is on the way to FULL_FROM: 0 on the first, 1 from there.
@@ -76,6 +79,7 @@ static func wild() -> void:
 	fodder_health = 0.45
 	fodder_damage = 0.6
 	hunted = true
+	endless = true
 
 
 ## The game as it was. The checks run on this: they are about what enemies do, not how hard they hit.
@@ -92,3 +96,4 @@ static func calm() -> void:
 	fodder_health = 1.0
 	fodder_damage = 1.0
 	hunted = false
+	endless = false
