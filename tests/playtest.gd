@@ -2966,8 +2966,9 @@ func _check_home() -> void:
 	await _choose("Done")
 	_expect("Done leaves", _main._open_view() == null and not paused)
 
+	# Runes he carries that he never carved: set straight in place, for the stone must not count them as known.
 	for id: StringName in [&"splinter", &"leap", &"nifl"]:
-		bag.stow(Loot.of_rune(RuneLibrary.find(id)))
+		bag.slots[bag.slots.find(null)] = RuneLibrary.find(id)
 	bag.find_rune(&"leap").level = 3
 	await _go_to(Station.Kind.RUNES)
 	await _press(&"use")
@@ -3013,8 +3014,9 @@ func _check_stats() -> void:
 	await _click(_main.menu_tabs.button(MenuTabs.Tab.STATS))
 	_expect("a click on the open tab keeps it", _main.open_tab() == MenuTabs.Tab.STATS and paused)
 	await _click(_main.menu_tabs.button(MenuTabs.Tab.GEAR))
-	bag.stow(Loot.of_rune(RuneLibrary.find(&"splinter")))
-	var from: Control = _main.bracer_screen._bag_tiles[0]
+	bag.add_orbs(Orb.Kind.EMBER, 1)
+	bag.changed.emit()
+	var from: Control = _main.bracer_screen._bag_tiles[bag.slots.find(bag.find_orb(Orb.Kind.EMBER))]
 	await _mouse(from.get_global_rect().get_center(), true)
 	await _move_mouse(from.get_global_rect().get_center() + Vector2(60, 60), Vector2(60, 60))
 	await _press(&"stats")
@@ -3192,19 +3194,13 @@ func _check_filter() -> void:
 	_expect("gold comes along and is counted", await drop.call(Loot.of_gold(12)) == null and bag.gold == 12)
 	_expect("without a save for every coin", changes[0] == 0)
 
-	# What is left of the bag's own handling, for gear and runes that lie in the store.
-	bag.stow(Loot.of_rune(RuneLibrary.find(&"reach")))
-	bag.stow(Loot.of_bracer(BracerForge.roll(Gear.Rarity.MAGIC, 1, rng)))
-	bag.stow(Loot.of_bracer(BracerForge.roll(Gear.Rarity.RARE, 1, rng)))
+	_expect("nothing is stored: a rune he does not have and a bracer are refused, and the bag holds orbs only",
+		bag.stow(Loot.of_rune(RuneLibrary.find(&"reach"))) == "" and bag.stow(Loot.of_bracer(BracerForge.roll(Gear.Rarity.RARE, 1, rng))) == ""
+		and bag.slots.all(func(item: RefCounted) -> bool: return item == null or item is Orb))
 	_main.toggle_bracer()
-	var gear := bag.slots.rfind_custom(func(item: RefCounted) -> bool: return item is Gear)
-	_expect("new items are marked", screen._bag_tiles[gear].is_new)
-	await _click(screen._bag_tiles[gear], MOUSE_BUTTON_RIGHT, true)
-	_expect("nothing breaks gear down any more", bag.slots[gear] is Gear)
 	_expect("the Gear screen has no Sort and no pickup filter", screen.find_children("*", "Button", true, false).all(func(one: Button) -> bool:
 		return one.text != "Sort" and not one.text.begins_with("Pick up gear") and not one.text.begins_with("The rest")))
 	_main.toggle_bracer()
-	_expect("closing the bag forgets what was new", bag.fresh.is_empty())
 	await _close()
 
 
@@ -5475,8 +5471,7 @@ func _check_orb_counters() -> void:
 	screen.notification(Control.NOTIFICATION_DRAG_END)
 	var after := screen._bag_tiles.filter(func(tile: ItemTile) -> bool: return tile.visible).size()
 	var free := bag.bracer.first_empty()
-	var reach := RuneLibrary.find(&"reach")
-	bag.bracer.sockets[free] = reach
+	bag.bracer.sockets[free] = RuneLibrary.find(&"reach")
 	bag.changed.emit()
 	await process_frame
 	var cast_at := bag.bracer.sockets.find(bag.bracer.main_rune())
@@ -5485,11 +5480,7 @@ func _check_orb_counters() -> void:
 	await _click(screen._socket_tiles[free], MOUSE_BUTTON_RIGHT, true)
 	_expect("a support is destroyed from its socket, and the skill he casts is not: %s" % screen._note.text,
 		cast_stays and bag.bracer.sockets[free] == null and bag.find_rune(&"reach") == null and screen._note.text.contains("destroyed"))
-	bag.slots[bag.slots.find(null)] = reach
-	bag.changed.emit()
-	await process_frame
-	_expect("orbs stand as counters with no bag around them, empty slots show only while he drags, and a loose rune brings the bag's name back: %d seen" % seen,
-		seen == 2 and plain and dragging and after == 2 and screen._bag_label.text == "Bag"
-		and screen._bag_tiles.filter(func(tile: ItemTile) -> bool: return tile.visible).size() == 3)
+	_expect("orbs stand as counters with no bag around them, and empty slots show only while he drags: %d seen" % seen,
+		seen == 2 and plain and dragging and after == 2 and screen._bag_label.text == "Orbs")
 	_main.toggle_bracer()
 	await _close()
