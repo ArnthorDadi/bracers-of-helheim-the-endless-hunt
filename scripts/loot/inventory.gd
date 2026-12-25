@@ -483,6 +483,11 @@ func misfit(rune: Rune) -> bool:
 	return not rune.is_skill() and cast != null and not rune.supports(cast)
 
 
+## A skill rune he lacks, found while he casts another: taking it destroys that one.
+func replaces_skill(rune: Rune) -> bool:
+	return rune.is_skill() and find_rune(rune.id) == null and bracer.main_rune() != null
+
+
 ## What taking this rune would do, in a line, for one who must choose.
 func rune_fate(rune: Rune) -> String:
 	var owned := find_rune(rune.id)
