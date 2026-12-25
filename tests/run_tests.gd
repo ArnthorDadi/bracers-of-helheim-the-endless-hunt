@@ -981,6 +981,11 @@ func _test_stash() -> void:
 	_check("the early stages are as they were, and the late ones harder each time", [Run.late_health(1), Run.late_health(3), Run.late_damage(3), snappedf(Run.late_health(4), 0.01), snappedf(Run.late_health(10), 0.01), snappedf(Run.late_damage(10), 0.01), Run.late_health(11) > Run.late_health(10)], [1.0, 1.0, 1.0, 1.18, 3.19, 1.23, true])
 	_check("late draugr run faster each stage", [Run.late_haste(3), snappedf(Run.late_haste(4), 0.001), snappedf(Run.late_haste(10), 0.01)], [1.0, 1.025, 1.19])
 	var bolt_rune := RuneLibrary.find(&"storm")
+	var most_rows := RuneLibrary.all().size() - RuneLibrary.STARTING.size() + 1
+	var tight := RuneStoneView.row_fit(most_rows)
+	_check("the rune stone's rows stand closer when there are many, so every rune and Done are on the screen",
+		[RuneStoneView.row_fit(5), most_rows * (tight.x + RuneStoneView.GAP) <= RuneStoneView.ROOM, tight.y >= 15],
+		[Vector2i(46, 26), true, true])
 	_check("the rune stone says what stands between him and a rune", [RuneStoneView.price_line(bolt_rune, 8), RuneStoneView.price_line(bolt_rune, 12)], ["4 more renown carves it", "Click to carve it for 12 renown"])
 	var curse_bag := Inventory.new()
 	curse_bag.renown = 0
