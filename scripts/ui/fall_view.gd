@@ -12,7 +12,8 @@ const ROW_GAP := 0.3
 const COUNT_TIME := 0.45
 const ROW_HEIGHT := 34.0
 ## A darker strip behind the numbers: the hunter lies or stands right where they are counted.
-const BAND := Color(0.0, 0.0, 0.0, 0.5)
+## Dark enough that his body, which lies in the middle of the screen where the camera left it, does not show through the numbers.
+const BAND := Color(0.0, 0.0, 0.0, 0.78)
 const RED := Color(1.0, 0.42, 0.36)
 const GOLD := Color(1.0, 0.8, 0.4)
 const HEL := Color(0.6, 0.88, 1.0)
