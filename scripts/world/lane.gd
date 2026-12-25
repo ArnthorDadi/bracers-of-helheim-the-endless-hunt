@@ -29,13 +29,18 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Iso.SQUASH)
-	draw_colored_polygon(_outline(1.0), Color(0.9, 0.1, 0.1, 0.2))
-	# Before any time has passed the filled part has no area, and the engine refuses to draw that.
-	if _age > 0.0:
-		draw_colored_polygon(_outline(minf(1.0, _age / _duration)), Color(0.95, 0.2, 0.1, 0.3))
+	_fill(_outline(1.0), Color(0.9, 0.1, 0.1, 0.2))
+	_fill(_outline(minf(1.0, _age / _duration)), Color(0.95, 0.2, 0.1, 0.3))
 	var edge := _outline(1.0)
 	edge.append(edge[0])
 	draw_polyline(edge, Color(1.0, 0.3, 0.2), 4.0)
+
+
+## A strip with no area (before any time has passed, or from a thrower standing on its mark) cannot be
+## cut into triangles, and the engine says so each frame: it is left undrawn.
+func _fill(points: PackedVector2Array, color: Color) -> void:
+	if not Geometry2D.triangulate_polygon(points).is_empty():
+		draw_colored_polygon(points, color)
 
 
 ## A strip with round ends, on the ground, for this share of the way.

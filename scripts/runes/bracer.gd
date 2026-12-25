@@ -7,7 +7,8 @@ const MAX_SOCKETS := 5
 
 ## Set by its creator. Runes fit in the first `socket_count` sockets.
 var socket_count := MAX_SOCKETS
-var links: Array[Vector2i] = [Vector2i(0, 1), Vector2i(2, 3)]
+## Always in a row from the first socket: one link joins sockets 1 and 2, two join 1, 2 and 3 (pack_links).
+var links: Array[Vector2i] = [Vector2i(0, 1), Vector2i(1, 2)]
 var sockets: Array[Rune] = []
 ## What the well has given its wearer. Not part of the bracer: it is set by whoever wears it, and never saved with it.
 var boons: Array[StatMod] = []
@@ -23,6 +24,17 @@ func first_empty() -> int:
 		if sockets[i] == null:
 			return i
 	return -1
+
+
+## Puts the links in a row from the first socket: as many as there were, and never past the last socket.
+func pack_links() -> void:
+	var kept := {}
+	for link: Vector2i in links:
+		kept[link] = true
+	var count := mini(kept.size(), socket_count - 1)
+	links.clear()
+	for i: int in count:
+		links.append(Vector2i(i, i + 1))
 
 
 ## Every socket connected to this one, including itself.

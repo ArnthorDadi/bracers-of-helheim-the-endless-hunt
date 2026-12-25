@@ -9,9 +9,9 @@ const SHORTS: Array[String] = ["New links", "New bonuses", "New sockets"]
 ## As counted: "3 threads".
 const PLURALS: Array[String] = ["threads", "embers", "awls"]
 const TEXTS: Array[String] = [
-	"Rerolls which sockets of a bracer are linked.",
+	"Links more sockets of a bracer: at least one more, counted from the first.",
 	"Rerolls the bonuses of a magic or rare bracer.",
-	"Rerolls how many sockets a bracer has: two to five, never as many as it had. Runes that lose their socket are destroyed, never the one you cast."]
+	"Gives a bracer more sockets: at least one more, up to five in all."]
 const COLORS: Array[Color] = [Color(0.75, 0.6, 1.0), Color(1.0, 0.6, 0.25), Color(0.55, 0.85, 1.0)]
 ## Pictures in RuneArt.
 const PICTURES: Array[StringName] = [&"thread", &"coal", &"awl"]
@@ -42,9 +42,11 @@ func texture() -> ImageTexture:
 ## Why it can't be used on this, or "" when it can.
 func problem(gear: Gear) -> String:
 	if kind == Kind.AWL:
-		return "Mythic sockets never change." if gear.rarity == Gear.Rarity.MYTHIC else ""
-	if kind == Kind.THREAD and (gear as Bracer).socket_count <= 2:
-		return "Two sockets can only be linked one way."
+		if gear.rarity == Gear.Rarity.MYTHIC:
+			return "Mythic sockets never change."
+		return "It has every socket." if (gear as Bracer).socket_count >= Bracer.MAX_SOCKETS else ""
+	if kind == Kind.THREAD and (gear as Bracer).links.size() >= (gear as Bracer).socket_count - 1:
+		return "Every socket is linked."
 	if kind == Kind.EMBER and gear.rarity == Gear.Rarity.NORMAL:
 		return "It has no bonuses to reroll."
 	if kind == Kind.EMBER and gear.rarity == Gear.Rarity.MYTHIC:

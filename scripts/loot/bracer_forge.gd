@@ -75,7 +75,7 @@ static func roll(rarity: Bracer.Rarity, depth: int, rng: RandomNumberGenerator) 
 	return bracer
 
 
-## Always leaves at least one link.
+## Always leaves at least one link. The dice say how many there are; they stand in a row from the first socket.
 static func reroll_links(bracer: Bracer, rng: RandomNumberGenerator) -> void:
 	bracer.links.clear()
 	for i: int in bracer.socket_count - 1:
@@ -84,6 +84,7 @@ static func reroll_links(bracer: Bracer, rng: RandomNumberGenerator) -> void:
 	if bracer.links.is_empty():
 		var at := rng.randi_range(0, bracer.socket_count - 2)
 		bracer.links.append(Vector2i(at, at + 1))
+	bracer.pack_links()
 
 
 static func reroll_mods(bracer: Bracer, depth: int, rng: RandomNumberGenerator) -> void:
