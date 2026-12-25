@@ -126,6 +126,18 @@ const PICTURES := {
 		"............", "............", "..ww....ww..", ".wooo..wooo.", "oo..oooo..oo", "............",
 		"..ww....ww..", ".wooo..wooo.", "oo..oooo..oo", "dd..dddd..dd", "............", "............"],
 	# A forked sprig with a berry.
+	# Ground split by a crack, and a second ring about it.
+	&"quake": [
+		"............", "..dddddddd..", ".d........d.", "d....oo....d", "d...oo.....d", "d....oo....d",
+		"d.....oo...d", "d....oo....d", ".d..oo....d.", "..dddddddd..", "............", "............"],
+	# A well: water drawn to its dark middle.
+	&"well": [
+		"............", ".oooooooooo.", ".o........o.", ".o.wwwwww.o.", ".o.w....w.o.", ".o.w.dd.w.o.",
+		".o.w.dd.w.o.", ".o.w....w.o.", ".o.wwwwww.o.", ".o........o.", ".oooooooooo.", "............"],
+	# Wind in three sweeps.
+	&"gale": [
+		"............", "......ooo...", ".........o..", "oooooooooo..", "............", "wwwwwwwwwww.",
+		"...........w", "..........w.", "oooooooo....", "........o...", ".......o....", "............"],
 	# An arrow with frost at its head.
 	&"ullr": [
 		".....ww.....", "....wwww....", "...wwoowww..", ".....oo.....", ".....oo.....", ".....oo.....",

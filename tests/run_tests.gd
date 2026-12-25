@@ -1210,9 +1210,20 @@ func _test_home() -> void:
 	var bare_hammer: SkillSpec = _bracer(ALL, [&"mjolnir"]).resolve()[0]
 	_check("three more supports for what is thrown: they feed the spear and the hammer and not the slam or the bolt, each has a picture, and the hail's three more come at nearly half the damage",
 		[thrown.all(func(rune: Rune) -> bool: return rune != null and rune.supports(ice_spear) and rune.supports(hammer) and not rune.supports(slam) and not rune.supports(bolt) and RuneArt.PICTURES.has(rune.id)),
-			RuneLibrary.all().filter(func(rune: Rune) -> bool: return rune.supports(ice_spear)).size(), RuneLibrary.all().size(),
+			RuneLibrary.all().filter(func(rune: Rune) -> bool: return rune.supports(ice_spear)).size(),
 			with_hail.projectiles - bare_hammer.projectiles, is_equal_approx(with_hail.hit_damage(), bare_hammer.hit_damage() * 0.55)],
-		[true, 21, 38, 3, true])
+		[true, 21, 3, true])
+	var frost_burst := RuneLibrary.find(&"nifl")
+	var blasts: Array[Rune] = []
+	for blast_id: StringName in [&"quake", &"well", &"gale"]:
+		blasts.append(RuneLibrary.find(blast_id))
+	var with_gale: SkillSpec = _bracer(ALL, [&"jotunn", &"gale"]).resolve()[0]
+	var bare_slam: SkillSpec = _bracer(ALL, [&"jotunn"]).resolve()[0]
+	_check("three more supports for blasts: they feed the slam and the frost burst and not the hammer or the bolt, each has a picture, and the gale's width comes at a price",
+		[blasts.all(func(rune: Rune) -> bool: return rune != null and rune.supports(slam) and rune.supports(frost_burst) and not rune.supports(hammer) and not rune.supports(bolt) and RuneArt.PICTURES.has(rune.id)),
+			RuneLibrary.all().filter(func(rune: Rune) -> bool: return rune.supports(slam)).size(), RuneLibrary.all().size(),
+			is_equal_approx(with_gale.radius, bare_slam.radius * 1.25), is_equal_approx(with_gale.hit_damage(), bare_slam.hit_damage() * 0.85)],
+		[true, 23, 41, true, true])
 	var chooser := Inventory.new()
 	var before_known := RuneLibrary.known
 	var before_main := RuneLibrary.main
@@ -1246,9 +1257,9 @@ func _test_home() -> void:
 			Artifacts.fits(&"claw", [&"mjolnir"] as Array[StringName]), Artifacts.fits(&"claw", [&"surtr"] as Array[StringName]), Artifacts.fits(&"bargain", [&"surtr"] as Array[StringName]),
 			RuneArt.PICTURES.has(&"relic_claw"), RuneArt.PICTURES.has(&"relic_bargain")],
 		[4, true, true, true, true, true, false, true, true, true])
-	_check("the rune stone stands in one column while the rows fit, in two when one would scroll, and two hold every rune he can still carve",
+	_check("the rune stone stands in one column while the rows fit, in two when one would scroll, and past what two hold the list scrolls and says so",
 		[RuneStoneView.columns(4), RuneStoneView.columns(16), RuneStoneView.columns(24), RuneStoneView.columns(RuneLibrary.all().size()),
-			(int(ceil((RuneLibrary.all().size() - RuneLibrary.STARTING.size()) / 2.0)) + 1) * (RuneStoneView.LEAST_ROW + RuneStoneView.TIGHT_GAP) <= RuneStoneView.ROOM],
+			RuneStoneView.more_words(0.0, 40.0) == "More runes below"],
 		[1, 1, 2, 2, true])
 	_check("the stop before a stage says which stage it is and the numbers he weighs his orbs by, and why to use them now",
 		[BracerScreen.ready_words(4), BracerScreen.READY_HINT.contains("orbs"),
@@ -1366,7 +1377,7 @@ func _test_home() -> void:
 		[sparked.parts.has(&"lightning"), is_equal_approx(sparked.crit_chance, unsparked.crit_chance + 0.1),
 			is_equal_approx(sparked.hit_damage(), unsparked.hit_damage() * 0.9 * 1.15), RuneArt.PICTURES.has(&"spark"),
 			RuneArt.PICTURES[&"spark"] != RuneArt.PICTURES[&"flash"], RuneLibrary.all().filter(func(rune: Rune) -> bool: return not rune.is_skill()).size()],
-		[true, true, true, true, true, 32])
+		[true, true, true, true, true, 35])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true

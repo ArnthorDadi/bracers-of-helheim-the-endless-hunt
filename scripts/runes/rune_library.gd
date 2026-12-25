@@ -83,6 +83,16 @@ static func all() -> Array[Rune]:
 		_support(&"fork", "Mistilteinn", "Jump and crit", "The skill jumps to 1 more enemy, with +15% chance of a critical hit. 10% less damage.", &"chain", Color("a8e06a"),
 			[0.5, 0.9, 0.5, 0.5, 0.5, 0.5, 0.2, 0.15, 0.5, 0.5, 0.8, 0.15, 0.5, 0.7, 0.3, 0.55, 0.5, 0.7, 0.7, 0.55],
 			[StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0), StatMod.make(&"skill_crit", StatMod.Kind.FLAT, 0.15), StatMod.make(&"damage", StatMod.Kind.MORE, -0.1)]),
+		# Three more for blasts, as the throws and the leaps each got three: half the skills are blasts.
+		_support(&"quake", "Hrym's Quake", "Wide, hits again", "20% increased radius, and the same ground is hit again a moment later for 30% of the damage. 20% less damage.", &"area", Color("c8a878"),
+			[0.1, 0.5, 0.3, 0.3, 0.3, 0.3, 0.5, 0.7, 0.5, 0.7, 0.7, 0.3, 0.7, 0.3, 0.9, 0.5, 0.2, 0.9, 0.8, 0.9],
+			[StatMod.make(&"radius", StatMod.Kind.INCREASED, 0.2), StatMod.make(&"aftershock", StatMod.Kind.FLAT, 0.3), StatMod.make(&"damage", StatMod.Kind.MORE, -0.2)]),
+		_support(&"well", "Hvergelmir's Well", "Pulls in, ice", "Enemies that are hit are pulled to the middle, and 20% of damage is added as ice. 20% less damage.", &"area", Color("88c8e8"),
+			[0.2, 0.2, 0.8, 0.2, 0.2, 0.2, 0.35, 0.85, 0.8, 0.2, 0.65, 0.85, 0.35, 0.85, 0.65, 0.85, 0.5, 0.35, 0.5, 0.65],
+			[StatMod.make(&"pull", StatMod.Kind.FLAT, 1.0), StatMod.make(&"added_ice", StatMod.Kind.FLAT, 0.2), StatMod.make(&"damage", StatMod.Kind.MORE, -0.2)]),
+		_support(&"gale", "Hræsvelgr's Gale", "Wide and crit", "25% increased radius, with +12% chance of a critical hit. 15% less damage.", &"area", Color("b0e0c0"),
+			[0.1, 0.3, 0.9, 0.3, 0.9, 0.3, 0.75, 0.15, 0.1, 0.55, 0.7, 0.55, 0.1, 0.8, 0.9, 0.8, 0.9, 0.8, 0.75, 0.95],
+			[StatMod.make(&"radius", StatMod.Kind.INCREASED, 0.25), StatMod.make(&"skill_crit", StatMod.Kind.FLAT, 0.12), StatMod.make(&"damage", StatMod.Kind.MORE, -0.15)]),
 		# Three more for what is thrown: four supports of their own, and the spear, which does not jump, had the fewest in all.
 		_support(&"ullr", "Ullr's Arrow", "+1 thrown, ice", "+1 projectile, and adds 20% of damage as ice. 20% less damage.", &"projectile", Color("a0e0f0"),
 			[0.5, 0.9, 0.5, 0.1, 0.5, 0.1, 0.3, 0.3, 0.5, 0.1, 0.7, 0.3, 0.35, 0.75, 0.65, 0.75],
