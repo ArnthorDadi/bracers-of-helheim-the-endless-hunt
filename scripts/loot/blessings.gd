@@ -53,6 +53,11 @@ const ALL: Array[Array] = [
 	# The two rune gifts of the fifth skill (see RUNED), last as every new gift is.
 	["Sinmara's Bellows", "Surtr's Fall is ready 40% faster", &"speed", StatMod.Kind.INCREASED, 0.4, 1, Color("b48cff"), &"fire"],
 	["Eldjötunn's Heart", "Surtr's Fall hits 50% harder", &"damage", StatMod.Kind.MORE, 0.5, 1, Color("b48cff"), &"fire"],
+	# Four plain gifts that are not about killing: reach, learning, time and footwork. Last, as every new gift is.
+	["Gná's Reach", "Gathers what lies 30% further off", &"pickup", StatMod.Kind.INCREASED, 0.3, 3, Color("f0c878")],
+	["Bragi's Verse", "Experience shards are worth 12% more", &"shard_worth", StatMod.Kind.INCREASED, 0.12, 3, Color("c8a0f0")],
+	["Verdandi's Thread", "Each stage's clock runs 20 seconds longer", &"stage_time", StatMod.Kind.FLAT, 20.0, 2, Color("d0d8a0")],
+	["Hlin's Footing", "Dodges come back 20% faster", &"dodge_recharge", StatMod.Kind.INCREASED, 0.2, 3, Color("80c8e0")],
 ]
 ## Gifts two gods give together: offered only to one who holds a gift of each, and held once. They are what a hunt is steered towards.
 const JOINED := {14: [0, 8], 15: [6, 9], 16: [7, 0], 17: [1, 10], 18: [13, 5], 19: [2, 12], 26: [24, 3], 27: [25, 11]}
