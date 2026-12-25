@@ -5316,6 +5316,22 @@ func _check_boss_pick() -> void:
 	_main.start_map(3, 11)
 	await process_frame
 	_expect("a new map forgets a hoard that was still to come", _main.level._boss_pick_in <= 0.0)
+	# A plain room: with a socket empty the boss's three hold a rune for it, every time.
+	var hungry := _main.player.inventory.bracer
+	var holds_rune := func(prizes: Array[Loot]) -> bool: return prizes.any(func(prize: Loot) -> bool: return prize.kind == Loot.Kind.RUNE)
+	var sure := 0
+	for spot: int in 12:
+		sure += int(holds_rune.call(_main.level.boss_prizes(Vector2(40 + spot * 10, 40))))
+	_expect("with an empty socket a boss's three always hold a rune: %d of 12, empty socket %d" % [sure, hungry.first_empty()], hungry.first_empty() >= 0 and sure == 12)
+	var kept: Array[Rune] = hungry.sockets.duplicate()
+	for socket: int in hungry.socket_count:
+		if hungry.sockets[socket] == null:
+			hungry.sockets[socket] = RuneLibrary.pool()[0]
+	var by_chance := 0
+	for spot: int in 12:
+		by_chance += int(holds_rune.call(_main.level.boss_prizes(Vector2(40 + spot * 10, 40))))
+	_expect("with every socket filled it is the dice's business again: %d of 12" % by_chance, hungry.first_empty() < 0 and by_chance < 12)
+	hungry.sockets = kept
 	var armory := MapOffer.new()
 	armory.reward = MapOffer.Reward.ARTIFACTS
 	_main.start_map(3, 11, armory)
