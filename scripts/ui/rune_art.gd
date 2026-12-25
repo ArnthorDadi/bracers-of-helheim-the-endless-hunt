@@ -109,6 +109,18 @@ const PICTURES := {
 	&"fork": [
 		"............", ".o.......o..", ".oo.....oo..", "..oo...oo...", "...oo.oo....", "....ooo.....",
 		".....o...ww.", ".....o..wwww", ".....o...ww.", ".....d......", ".....d......", "............"],
+	# A boot coming down.
+	&"focus": [
+		"............", "...www......", "...woo......", "...woo......", "...woo......", "...woo......",
+		"...woooo....", "...woooooo..", "...wooooood.", "...ddddddd..", "............", ".d..d..d..d."],
+	# A healer's cross with a drop.
+	&"mercy": [
+		"............", "....www.....", "....woo.....", ".wwwwoowww..", ".woooooood..", ".woooooood..",
+		".dddwooddd..", "....woo.....", "....ddd...w.", ".........woo", ".........ood", "............"],
+	# Lips, and a flake of frost.
+	&"kiss": [
+		"..w.........", ".www........", "..w.........", "............", "..ww...ww...", ".woow.woow..",
+		"wooooooooow.", ".dddddddddd.", "..oooooooo..", "...dooood...", "....dddd....", "............"],
 	# A burning sword, point down.
 	&"surtr": [
 		".....ww.....", "....wooo....", "....wood....", "..ooooooood.", "....wood....", "....wood....",
