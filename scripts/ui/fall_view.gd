@@ -260,7 +260,17 @@ static func artifacts_text(label: String, held: Array[StringName]) -> String:
 	var names: PackedStringArray = []
 	for id: StringName in held:
 		names.append(Artifacts.title(id))
-	return "" if names.is_empty() else "%s: %s" % [label, ", ".join(names)]
+	return listed(label, names)
+
+
+## A label and its names in one line that stays on the screen: the first few, then how many more.
+const NAMED := 6
+static func listed(label: String, names: PackedStringArray) -> String:
+	if names.is_empty():
+		return ""
+	if names.size() <= NAMED:
+		return "%s: %s" % [label, ", ".join(names)]
+	return "%s: %s, %s" % [label, ", ".join(names.slice(0, NAMED)), StatsView.rest_words(names.size() - NAMED)]
 
 
 static func gifts_text(label: String, gifts: Array[int]) -> String:
@@ -269,7 +279,7 @@ static func gifts_text(label: String, gifts: Array[int]) -> String:
 		var held := gifts.count(blessing)
 		if held > 0:
 			names.append(Blessings.title(blessing) if held == 1 else "%s x%d" % [Blessings.title(blessing), held])
-	return "" if names.is_empty() else "%s: %s" % [label, ", ".join(names)]
+	return listed(label, names)
 
 
 func update(delta: float) -> void:
