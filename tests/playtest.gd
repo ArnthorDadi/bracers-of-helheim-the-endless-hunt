@@ -670,8 +670,11 @@ func _check_hit_stops() -> void:
 		level.spawn(Level.DRAUGR, near).take_hit({&"physical": 1e6}, Vector2.RIGHT)
 	_expect("many kills at once freeze time", frozen.call())
 	level.hit_stop.cancel()
+	var boss_purse := _main.player.inventory.gold
 	level.boss.take_hit({&"physical": 1e9}, Vector2.RIGHT)
 	_expect("the boss dies in slow motion", frozen.call() and level.hit_stop._slow_left > 0.5)
+	_expect("the boss's fall pays the gold a swept map paid, at once: +%d" % (_main.player.inventory.gold - boss_purse),
+		_main.player.inventory.gold == boss_purse + Main.SWEEP_GOLD + Main.SWEEP_GOLD_PER_DEPTH * level.depth)
 	var tally := _main.hud._clear
 	_expect("the first map cleared is nobody's best yet", tally.bests().is_empty() and _main.player.inventory.records["kills"] == level.kills and _main.player.inventory.records["time"] >= 1)
 	_expect("and the map is counted up: %s" % [tally.rows()], tally.is_shown() and tally.rows()[0] == ["Kills", level.kills] and tally.rows()[-1][0] == "Gold found")
@@ -687,9 +690,9 @@ func _check_hit_stops() -> void:
 	level._process(0.01)
 	_expect("an empty map is not swept at once, for twins may still rise", not level.is_swept)
 	level._process(Level.SWEEP_WAIT)
-	_expect("once nothing is left the map is swept, and that pays", level.is_swept and tally.is_swept() and _main.player.inventory.gold == sweep_purse + Main.SWEEP_GOLD + Main.SWEEP_GOLD_PER_DEPTH * level.depth)
+	_expect("once nothing is left the map is swept; its gold was the boss's, so it pays nothing more", level.is_swept and tally.is_swept() and _main.player.inventory.gold == sweep_purse)
 	level._process(1.0)
-	_expect("and only once", _main.player.inventory.gold == sweep_purse + Main.SWEEP_GOLD + Main.SWEEP_GOLD_PER_DEPTH * level.depth)
+	_expect("and it is swept only once", level.is_swept and _main.player.inventory.gold == sweep_purse)
 	_main.start_map(10, 11)
 	_expect("a new map runs at full speed", not frozen.call())
 	player._grace_left = 0.0

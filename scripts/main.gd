@@ -165,6 +165,7 @@ func _ready() -> void:
 	level.deeds = player.inventory.deeds
 	level.cleared.connect(func() -> void:
 		if sparring == null:
+			_pay_for_boss()
 			hud.show_clear())
 	level.swept.connect(_sweep)
 	level.cleared.connect(_give_reward)
@@ -434,14 +435,20 @@ func _open_view() -> StationView:
 	return null
 
 
-## Nothing is left on the map: a little gold for the trouble.
+## Nothing is left on the map: the count of the map says so. Its gold is paid at the boss's fall.
 func _sweep() -> void:
 	if sparring != null:
 		return
+	hud.show_swept()
+	hud.show_message("Map swept", Color(1.0, 0.8, 0.45))
+
+
+## The boss has fallen: the gold a swept map paid is paid here. With the dead coming on after him no map
+## is ever empty, so the sweep itself pays nothing now.
+func _pay_for_boss() -> void:
 	var gold := SWEEP_GOLD + SWEEP_GOLD_PER_DEPTH * level.depth
 	player.inventory.add_gold(gold)
-	hud.show_swept()
-	hud.show_message("Map swept   +%d gold" % gold, Color(1.0, 0.8, 0.45))
+	hud.show_message("Boss slain   +%d gold" % gold, Color(1.0, 0.8, 0.45))
 
 
 ## A deed is done: it pays at once, wherever he is.
