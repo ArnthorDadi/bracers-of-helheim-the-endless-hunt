@@ -1325,6 +1325,30 @@ func _test_home() -> void:
 			LevelView.held_text(2000, 2, 3.0), StatMod.scaled("Skills are 3% faster", 1.5)],
 		[[0, 2000, 3001] as Array[int], 2, true, true, true, true, 1, true, StatMod.scaled(Growth.RISES[0][1], 2.0), StatMod.scaled(Growth.RISES[0][1], 1.5), 3, 1,
 			"Now %s, with this %s." % [StatMod.times(Growth.RISES[0][1], 3.0), StatMod.times(Growth.RISES[0][1], 5.0)], "Skills are 4.5% faster"])
+	var redeal := Growth.new()
+	redeal.hunt = 9
+	redeal.taken.append(0)
+	redeal.waiting = 2
+	var dealt_first := redeal.offer()
+	var redeal_no_level := Growth.new().reroll()
+	var dealt: Array = [dealt_first]
+	var redeals := 0
+	while redeal.reroll():
+		redeals += 1
+		dealt.append(redeal.offer())
+	var dealt_same: bool = redeal.offer() == dealt[-1]
+	var level_before_skip := redeal.level()
+	var skip_gift := redeal.skip_xp()
+	redeal.take(Growth.SKIP)
+	redeal.xp = Growth.need(redeal.level()) - 2
+	redeal.take(Growth.SKIP)
+	var redeal_twin := Growth.new()
+	redeal_twin.unpack(redeal.pack())
+	_check("he may have a level's cards dealt anew %d times a hunt and no more, and each deal differs; a skipped level counts as a level, gives no rise and a quarter of the way to the next, never a whole level; a saved hunt keeps both" % Growth.REROLLS,
+		[redeals, redeal.rerolls_left(), redeal_no_level, dealt_same, dealt.all(func(one: Array) -> bool: return dealt.count(one) == 1), level_before_skip, redeal.level(), redeal.waiting,
+			redeal.mods().size(), skip_gift == roundi(Growth.need(level_before_skip) * 0.25), redeal.xp == Growth.need(redeal.level()) - 1, redeal.sides().size(),
+			redeal_twin.rerolled, redeal_twin.taken == redeal.taken, redeal_twin.level(), redeal_twin.xp == redeal.xp],
+		[Growth.REROLLS, 0, false, true, true, 4, 4, 0, 1, true, true, 0, Growth.REROLLS, true, 4, true])
 	var chooser := Inventory.new()
 	var before_known := RuneLibrary.known
 	var before_main := RuneLibrary.main
