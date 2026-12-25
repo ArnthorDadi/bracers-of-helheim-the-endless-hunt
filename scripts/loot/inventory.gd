@@ -507,13 +507,6 @@ func add_orbs(kind: Orb.Kind, count: int) -> bool:
 	return _store(Orb.create(kind, count))
 
 
-func swap_slots(a: int, b: int) -> void:
-	var held := slots[a]
-	slots[a] = slots[b]
-	slots[b] = held
-	changed.emit()
-
-
 func swap_sockets(a: int, b: int) -> void:
 	if a >= bracer.socket_count or b >= bracer.socket_count:
 		return

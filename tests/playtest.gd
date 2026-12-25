@@ -3014,9 +3014,7 @@ func _check_stats() -> void:
 	await _click(_main.menu_tabs.button(MenuTabs.Tab.STATS))
 	_expect("a click on the open tab keeps it", _main.open_tab() == MenuTabs.Tab.STATS and paused)
 	await _click(_main.menu_tabs.button(MenuTabs.Tab.GEAR))
-	bag.add_orbs(Orb.Kind.EMBER, 1)
-	bag.changed.emit()
-	var from: Control = _main.bracer_screen._bag_tiles[bag.slots.find(bag.find_orb(Orb.Kind.EMBER))]
+	var from: Control = _main.bracer_screen._socket_tiles[0]
 	await _mouse(from.get_global_rect().get_center(), true)
 	await _move_mouse(from.get_global_rect().get_center() + Vector2(60, 60), Vector2(60, 60))
 	await _press(&"stats")
@@ -3478,23 +3476,20 @@ func _check_screen() -> void:
 	bag.add_orbs(Orb.Kind.AWL, 1)
 	bag.changed.emit()
 	await process_frame
-	var awl := bag.slots.find(bag.find_orb(Orb.Kind.AWL))
-	await _hover(tiles[awl])
-	_expect("hover on an orb opens its card, clear of the bag", screen._card.visible and screen._card.get_rect().end.x < tiles[0].position.x)
-	await _drag(tiles[awl], tiles[20])
-	_expect("orbs move around the bag", bag.slots[awl] == null and bag.slots[20] is Orb)
-	await _drag(tiles[20], screen._worn_tile)
-	_expect("an orb does not go in the bracer slot", bag.slots[20] is Orb and bag.bracer != null)
+	await _hover(tiles[Orb.Kind.AWL])
+	_expect("hover on an orb opens its card, clear of the counters", screen._card.visible and screen._card.get_rect().end.x < tiles[0].position.x)
+	await _drag(tiles[Orb.Kind.AWL], tiles[Orb.Kind.THREAD])
+	_expect("an orb's counter is not dragged anywhere", not root.gui_is_dragging() and tiles[Orb.Kind.AWL].item == bag.find_orb(Orb.Kind.AWL) and tiles[Orb.Kind.THREAD].item != bag.find_orb(Orb.Kind.AWL))
 	await _click(screen._socket_tiles[1])
 	_expect("a click takes no rune out, for there is no bag, and says what can be done: %s" % screen._note.text, bag.bracer.sockets[1] != null and screen._note.text == BracerScreen.NO_BAG_RUNE)
-	await _drag(screen._socket_tiles[1], tiles[21])
-	_expect("nor does a drag to the bag", bag.bracer.sockets[1] != null and bag.slots[21] == null)
+	await _drag(screen._socket_tiles[1], tiles[Orb.Kind.THREAD])
+	_expect("nor does a drag onto a counter", bag.bracer.sockets[1] != null and bag.slots.all(func(item: RefCounted) -> bool: return item == null or item is Orb))
 	bag.replace_with(Loot.of_bracer(BracerForge.roll(Bracer.Rarity.MYTHIC, 3, rng)))
 	await process_frame
 	_expect("a bracer from a chest is worn, with the skill he casts", bag.bracer.rarity == Bracer.Rarity.MYTHIC and bag.bracer.main_rune() != null)
 	_expect("another bracer shines", float(screen._shine.get_shader_parameter(&"place")) > -0.2)
-	await _drag(screen._worn_tile, tiles[21])
-	_expect("the worn bracer never leaves an empty slot", bag.bracer != null and bag.slots[21] == null)
+	await _drag(screen._worn_tile, tiles[Orb.Kind.THREAD])
+	_expect("the worn bracer never leaves its slot", bag.bracer != null and bag.slots.all(func(item: RefCounted) -> bool: return item == null or item is Orb))
 	await _screenshot("screen_mythic")
 	bag.replace_with(Loot.of_bracer(BracerForge.roll(Bracer.Rarity.RARE, 3, rng)))
 	await process_frame
@@ -3525,12 +3520,12 @@ func _check_orbs(screen: BracerScreen) -> void:
 	bag.changed.emit()
 	for i: int in 60:
 		await process_frame
-	var ember: ItemTile = tiles[bag.slots.find(bag.find_orb(Orb.Kind.EMBER))]
+	var ember: ItemTile = tiles[Orb.Kind.EMBER]
 	await _click(ember, MOUSE_BUTTON_RIGHT)
 	_expect("right click takes an orb", screen._held != null and _orbs(Orb.Kind.EMBER) == 4)
 	await _screenshot("screen_orb")
-	await _click(tiles[23])
-	await _click(tiles[6])
+	await _click(tiles[Orb.Kind.AWL])
+	await _click(tiles[Orb.Kind.THREAD])
 	_expect("a wrong target spends nothing and keeps the orb", screen._held != null and _orbs(Orb.Kind.EMBER) == 4 and bag.bracer.rarity == Bracer.Rarity.RARE)
 	await _press(&"ui_cancel")
 	_expect("Esc puts the orb back and stays", screen._held == null and screen.visible)
@@ -3551,7 +3546,7 @@ func _check_orbs(screen: BracerScreen) -> void:
 	root.push_input(up, true)
 	await process_frame
 	_expect("letting go of Shift puts it back", screen._held == null)
-	await _click(tiles[bag.slots.find(bag.find_orb(Orb.Kind.THREAD))], MOUSE_BUTTON_RIGHT)
+	await _click(tiles[Orb.Kind.THREAD], MOUSE_BUTTON_RIGHT)
 	var runes := bag.bracer.sockets.duplicate()
 	await _click(screen._socket_tiles[0])
 	_expect("a thread works on the sockets and leaves the runes", _orbs(Orb.Kind.THREAD) == 0 and bag.bracer.sockets == runes)
@@ -4674,8 +4669,7 @@ func _check_break_down_click() -> void:
 	bag.changed.emit()
 	_main.toggle_bracer()
 	await process_frame
-	var ember := bag.slots.find(bag.find_orb(Orb.Kind.EMBER))
-	await _click(screen._bag_tiles[ember], MOUSE_BUTTON_RIGHT)
+	await _click(screen._bag_tiles[Orb.Kind.EMBER], MOUSE_BUTTON_RIGHT)
 	var holding: bool = screen._held != null
 	await _click(screen._worn_tile, MOUSE_BUTTON_RIGHT, true)
 	_expect("Shift and right click on worn gear says why it stays, with an orb still on the mouse, and the orb is let go: %s %s %s" % [holding, screen._note.text, screen._held],
@@ -5277,7 +5271,7 @@ func _check_crafting_stop() -> void:
 	_main.toggle_bracer()
 	for frame: int in 20:
 		await process_frame
-	var ember: ItemTile = screen._bag_tiles[bag.slots.find(bag.find_orb(Orb.Kind.EMBER))]
+	var ember: ItemTile = screen._bag_tiles[Orb.Kind.EMBER]
 	await _click(ember, MOUSE_BUTTON_RIGHT)
 	_expect("on a stage an orb stays in the bag, and he is told where crafting is done: %s" % screen._note.text,
 		not _main.level.is_home and not screen.can_craft() and screen._held == null and screen._note.text == BracerScreen.NO_CRAFTING and _orbs(Orb.Kind.EMBER) == 2
@@ -5288,7 +5282,7 @@ func _check_crafting_stop() -> void:
 	_main.toggle_bracer()
 	for frame: int in 20:
 		await process_frame
-	ember = screen._bag_tiles[bag.slots.find(bag.find_orb(Orb.Kind.EMBER))]
+	ember = screen._bag_tiles[Orb.Kind.EMBER]
 	await _click(ember, MOUSE_BUTTON_RIGHT)
 	_expect("in the hall, between two stages, he takes it up as before, and the forge stands there", _main.level.is_home and screen.can_craft() and screen._held != null
 		and _main.level.stations.any(func(station: Station) -> bool: return station.kind == Station.Kind.FORGE))
@@ -5464,12 +5458,13 @@ func _check_orb_counters() -> void:
 	_main.toggle_bracer()
 	for frame: int in 20:
 		await process_frame
-	var seen := screen._bag_tiles.filter(func(tile: ItemTile) -> bool: return tile.visible).size()
+	var counters := screen._bag_tiles
 	var plain: bool = screen._bag_label.text == "Orbs"
-	screen.notification(Control.NOTIFICATION_DRAG_BEGIN)
-	var dragging := screen._bag_tiles.all(func(tile: ItemTile) -> bool: return tile.visible)
-	screen.notification(Control.NOTIFICATION_DRAG_END)
-	var after := screen._bag_tiles.filter(func(tile: ItemTile) -> bool: return tile.visible).size()
+	var seen := counters.filter(func(tile: ItemTile) -> bool: return tile.visible).size()
+	var counts := counters.map(func(tile: ItemTile) -> int: return (tile.item as Orb).count)
+	var dimmed := counters.map(func(tile: ItemTile) -> bool: return tile.idle)
+	await _click(counters[Orb.Kind.THREAD], MOUSE_BUTTON_RIGHT)
+	var none_said: bool = screen._held == null and screen._note.text.contains("You have no")
 	var free := bag.bracer.first_empty()
 	bag.bracer.sockets[free] = RuneLibrary.find(&"reach")
 	bag.changed.emit()
@@ -5480,7 +5475,7 @@ func _check_orb_counters() -> void:
 	await _click(screen._socket_tiles[free], MOUSE_BUTTON_RIGHT, true)
 	_expect("a support is destroyed from its socket, and the skill he casts is not: %s" % screen._note.text,
 		cast_stays and bag.bracer.sockets[free] == null and bag.find_rune(&"reach") == null and screen._note.text.contains("destroyed"))
-	_expect("orbs stand as counters with no bag around them, and empty slots show only while he drags: %d seen" % seen,
-		seen == 2 and plain and dragging and after == 2 and screen._bag_label.text == "Orbs")
+	_expect("orbs stand as three counters, each kind in its own place, and one he has none of is dimmed and says so: %s %s" % [counts, dimmed],
+		seen == 3 and counters.size() == Orb.Kind.size() and plain and counts == [0, 2, 1] and dimmed == [true, false, false] and none_said)
 	_main.toggle_bracer()
 	await _close()

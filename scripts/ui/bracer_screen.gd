@@ -16,7 +16,6 @@ const WORN_AT := Vector2(17, 106)
 const SOCKET_SIZE := Vector2(60, 60)
 const CAPTION_X := 244.0
 const BAG_AT := Vector2(640, 230)
-const BAG_COLUMNS := 6
 const BAG_STEP := Vector2(98, 112)
 
 @export var player: Player
@@ -48,7 +47,8 @@ var _shown_links: Array[Vector2i] = []
 var _gold := Label.new()
 var _bag_label := Label.new()
 ## While something is dragged every slot shows, so it can be put down.
-var _dragging := false
+## What stands in a counter of an orb he has none of.
+var _no_orbs: Array[Orb] = []
 
 
 func _ready() -> void:
@@ -107,8 +107,10 @@ func _build() -> void:
 	for i: int in Bracer.MAX_SOCKETS:
 		_socket_tiles.append(_add_tile(ItemTile.Place.SOCKET, i, ARM_AT + (SOCKET_AT + Vector2(0, SOCKET_STEP * i)) * ARM_PIXEL, SOCKET_SIZE))
 	_worn_tile = _add_tile(ItemTile.Place.WORN, 0, ARM_AT + WORN_AT * ARM_PIXEL, SOCKET_SIZE)
-	for i: int in Inventory.SLOTS:
-		_bag_tiles.append(_add_tile(ItemTile.Place.BAG, i, BAG_AT + BAG_STEP * Vector2(i % BAG_COLUMNS, i / BAG_COLUMNS), ItemTile.BAG_SIZE))
+	# One counter for each kind of orb, always in the same place.
+	for kind: int in Orb.Kind.size():
+		_no_orbs.append(Orb.create(kind as Orb.Kind, 0))
+		_bag_tiles.append(_add_tile(ItemTile.Place.BAG, kind, BAG_AT + Vector2(BAG_STEP.x * kind, 0), ItemTile.BAG_SIZE))
 
 	for i: int in Bracer.MAX_SOCKETS - 1:
 		var link := Vector2i(i, i + 1)
@@ -209,6 +211,8 @@ func _click(tile: ItemTile, button: MouseButton, shift: bool) -> void:
 			_destroy(tile)
 		elif breaking:
 			_say("What you wear is only replaced, by what a chest or a boss gives.", ItemTile.WORSE)
+		elif tile.item is Orb and (tile.item as Orb).count == 0:
+			_say("You have no %s." % (tile.item as Orb).title(), ItemTile.WORSE)
 		elif tile.item is Orb and not can_craft():
 			_say(NO_CRAFTING, ItemTile.WORSE)
 		elif tile.item is Orb:
@@ -230,9 +234,6 @@ func _move(from: ItemTile, to: ItemTile) -> void:
 		[ItemTile.Place.SOCKET, ItemTile.Place.BAG]:
 			# Nothing is taken out into a bag.
 			_say(NO_BAG_RUNE, ItemTile.QUIET)
-		[ItemTile.Place.BAG, ItemTile.Place.BAG]:
-			inventory.swap_slots(from.index, to.index)
-			Sound.play(&"socket")
 
 
 ## Shift + right click on a rune in a socket: a support is destroyed, the skill he casts is not.
@@ -314,12 +315,11 @@ func _refresh() -> void:
 	_put(_worn_tile, bracer)
 	_show_gold()
 	var power := bracer.power()
-	# No bag to look into: his orbs stand as counters, and empty slots show only while he drags.
+	# No bag to look into: his orbs stand as counters, dimmed when he has none of a kind.
 	for tile: ItemTile in _bag_tiles:
-		_put(tile, inventory.slots[tile.index])
-		tile.visible = tile.item != null or _dragging
-		if tile.item is Bracer:
-			tile.change = inventory.gain(tile.item as Bracer)
+		var orb := inventory.find_orb(tile.index as Orb.Kind)
+		_put(tile, orb if orb != null else _no_orbs[tile.index])
+		tile.idle = orb == null
 	for view: LinkView in _link_views:
 		view.visible = bracer.links.has(view.link)
 		view.bracer = bracer
@@ -502,15 +502,11 @@ func _watch(control: Control) -> void:
 			_update_card())
 
 
-## The card would be in the way of a dragged item, and the empty slots show so it can be put down.
+## The card would be in the way of a dragged rune.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_DRAG_BEGIN:
 		_hovered = null
 		_card.visible = false
-	if what == NOTIFICATION_DRAG_BEGIN or what == NOTIFICATION_DRAG_END:
-		_dragging = what == NOTIFICATION_DRAG_BEGIN
-		for tile: ItemTile in _bag_tiles:
-			tile.visible = tile.item != null or _dragging
 
 
 static func _link_start(link: Vector2i) -> Vector2:
