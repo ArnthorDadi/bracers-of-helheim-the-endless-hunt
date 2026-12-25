@@ -1269,6 +1269,15 @@ func _test_home() -> void:
 		[1, 3, "Leif", 1, 3, false, false])
 	_check("a stage that is not his to take says why", [MapTableView.peek_words(2, 4), MapTableView.peek_words(4, 4), MapTableView.peek_words(8, 4)],
 		["Behind you", "No road leads here", "Stage 8, ahead"])
+	var coin_tag := RuneArt.inline(&"coin", Color(1.0, 0.8, 0.4), 20)
+	var coin_path := coin_tag.get_slice("]", 1).get_slice("[", 0)
+	var gold_door := MapOffer.new()
+	gold_door.reward = MapOffer.Reward.GOLD
+	var bare_door := MapOffer.new()
+	_check("a door's prize line carries the prize's picture, which rich text finds by its path; a door without a prize has none",
+		[coin_tag.begins_with("[img=23x23]"), load(coin_path) == RuneArt.picture(&"coin", Color(1.0, 0.8, 0.4)),
+			MapTableView._describe(gold_door).contains(coin_tag + " Prize: "), MapTableView._describe(bare_door).contains("[img")],
+		[true, true, true, false])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true
