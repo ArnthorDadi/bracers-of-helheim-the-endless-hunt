@@ -5412,7 +5412,7 @@ func _check_boss_pick() -> void:
 	for named: Array in Artifacts.ALL:
 		widest = maxf(widest, TitleCard.width_of(named[1], 14))
 	var spots: Array = range(every).map(func(i: int) -> Vector2: return BracerScreen.artifact_at(i, every))
-	_expect("and with every one of them held the list still ends above the screen's last line, no two stand in one place, and the widest name ends on the screen", BracerScreen.artifact_rows(every) * 3 >= every
+	_expect("and with every one of them held the list still ends above the screen's last line, no two stand in one place, and the widest name ends on the screen", BracerScreen.artifact_rows(every) * 3 >= BracerScreen.artifacts_shown(every)
 		and spots.all(func(at: Vector2) -> bool: return at.y + 28.0 <= 684.0 and at.x + 34.0 + widest <= 1272.0 and spots.count(at) == 1)
 		and widest + 34.0 <= 208.0
 		and BracerScreen.artifact_at(17, 18).x < 1000.0)

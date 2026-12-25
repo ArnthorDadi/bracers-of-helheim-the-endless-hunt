@@ -970,7 +970,7 @@ func _test_home() -> void:
 	blast_bag.artifacts.held.assign([&"scale", &"cinder"])
 	_check("two artifacts give what only a gift gave: a blast strikes again and leaves fire, and those gifts now show the artifacts' pictures",
 		[is_equal_approx(blast_bag.stat(&"aftershock", 0.0), 0.2), is_equal_approx(blast_bag.stat(&"burning", 0.0), 0.25), Artifacts.ALL.size(),
-			BracerScreen.artifact_rows(Artifacts.ALL.size()) * 3 >= Artifacts.ALL.size(), BlessingView.picture_of(32), BlessingView.picture_of(33)],
+			BracerScreen.artifact_rows(Artifacts.ALL.size()) * 3 >= BracerScreen.artifacts_shown(Artifacts.ALL.size()), BlessingView.picture_of(32), BlessingView.picture_of(33)],
 		[true, true, 30, true, &"relic_scale", &"relic_cinder"])
 	var dead_seen: Array[StringName] = []
 	var blast_seen: Array[StringName] = []
@@ -1024,6 +1024,10 @@ func _test_home() -> void:
 			[HoardView.LEVELS, HoardView.REPLACES].all(func(words: String) -> bool: return TitleCard.width_of(words, 14) <= HoardView.TAG_ROOM)],
 		[true, false, false, false, ["Replaces your skill", HoardView.GOLD], ["Levels up yours", ItemTile.BETTER], "Doesn't fit your skill", "Support rune", ["Artifact", HoardView.QUIET], true])
 	corner_view.free()
+	_check("the Gear screen names every artifact while its list has room, and past that the last place counts the rest",
+		[BracerScreen.artifacts_shown(1), BracerScreen.artifacts_shown(30), BracerScreen.artifacts_shown(31), BracerScreen.artifacts_shown(40),
+			BracerScreen.artifact_rows(BracerScreen.ARTIFACT_ROOM) * 3, StatsView.rest_words(40 - BracerScreen.artifacts_shown(40))],
+		[1, 30, 29, 29, 30, "+11 more"])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
 	Loot.sockets_full = true
