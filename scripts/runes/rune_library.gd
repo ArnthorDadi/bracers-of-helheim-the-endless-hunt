@@ -80,9 +80,11 @@ static func all() -> Array[Rune]:
 		_support(&"fork", "Mistilteinn", "Jump and crit", "The skill jumps to 1 more enemy, with +15% chance of a critical hit. 10% less damage.", &"chain", Color("a8e06a"),
 			[0.5, 0.9, 0.5, 0.5, 0.5, 0.5, 0.2, 0.15, 0.5, 0.5, 0.8, 0.15, 0.5, 0.7, 0.3, 0.55, 0.5, 0.7, 0.7, 0.55],
 			[StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0), StatMod.make(&"skill_crit", StatMod.Kind.FLAT, 0.15), StatMod.make(&"damage", StatMod.Kind.MORE, -0.1)]),
-		# A fifth skill: Jötunn Slam's shape in fire. It hits softer and burns. Last, so the others keep their places.
+		# A fifth skill: Jötunn Slam's shape in fire. Last, so the others keep their places.
+		# A hit of fire burns for as much again over two seconds (Ailments.BURN_FRACTION), so the hit itself is well under
+		# the Jötunn's 34: 20 and 20 more in burning is a little over it, paid late.
 		_skill(&"surtr", "Surtr's Fall", "Fire smash", "Bring fire down on the ground in front of you. Burns, up to 3 stacks.",
-			Rune.Shape.SLAM, &"fire", [&"area", &"fire"], 27.0, 0.75, 95.0, Color("ff7a45"),
+			Rune.Shape.SLAM, &"fire", [&"area", &"fire"], 20.0, 0.75, 95.0, Color("ff7a45"),
 			[0.5, 0.1, 0.5, 0.9, 0.25, 0.3, 0.75, 0.3, 0.3, 0.9, 0.5, 0.65, 0.5, 0.65, 0.7, 0.9]),
 	]
 

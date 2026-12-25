@@ -830,6 +830,10 @@ func _test_home() -> void:
 	var plain_slam: SkillSpec = _bracer(ALL, [&"jotunn"]).resolve()[0]
 	var fire_bag := Inventory.new()
 	fire_bag.bracer.sockets[0] = RuneLibrary.find(&"surtr")
+	var fire_hit := float(RuneLibrary.find(&"surtr").damage)
+	var fire_whole := fire_hit * (1.0 + Ailments.BURN_FRACTION * Ailments.BURN_DURATION)
+	_check("the fire slam's hit and its burning together come to a little more than the Jötunn's blow, never to half as much again",
+		[fire_whole > RuneLibrary.find(&"jotunn").damage, fire_whole <= RuneLibrary.find(&"jotunn").damage * 1.25], [true, true])
 	_check("the fifth skill is a slam of fire: softer than the Jötunn's, fed by area supports and not by thrown ones, and the gifts for blasts know it",
 		[fire_slam.parts.keys(), float(fire_slam.parts[&"fire"]) < float(plain_slam.parts[&"physical"]), fire_slam.radius > plain_slam.radius, fire_slam.ignored.size(),
 		is_equal_approx(fire_slam.cooldown, plain_slam.cooldown), Blessings.BLAST_RUNES.has(&"surtr"), RuneLibrary.find(&"surtr").is_skill()],
