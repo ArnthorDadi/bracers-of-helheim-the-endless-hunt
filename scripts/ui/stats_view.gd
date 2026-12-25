@@ -171,18 +171,32 @@ func _add_artifacts(top: float) -> void:
 		return
 	var full := RIGHT + RIGHT_WIDTH - LEFT
 	_headings.append(["Artifacts", Vector2(LEFT, top), full])
-	var at := Vector2(LEFT, top + 14.0)
-	for id: StringName in held:
+	# Names that would need a third line stand closer, and then the lines do, so the page keeps its height.
+	var places: Array[Rect2] = []
+	for fit: Array in [[16.0, 8.0, GIFT_STEP], [16.0, 2.0, GIFT_STEP], [16.0, 2.0, 19.0]]:
+		places = _artifact_places(held, Vector2(LEFT, top + 14.0), full, fit[0], fit[1], fit[2])
+		if places[-1].position.y < top + 14.0 + 2.0 * GIFT_STEP:
+			break
+	for i: int in held.size():
 		var row := Row.new()
-		row.value = Artifacts.title(id)
+		row.value = Artifacts.title(held[i])
 		row.color = Artifacts.COLOR
 		row.card_title = row.value
-		row.card = "%s\n%s" % [Artifacts.says(id), BuildText.quiet("From a chest or a boss. Yours until the hunt ends.")]
-		var width := TitleCard.width_of(row.value, 17) + 16.0
-		if at.x + width > LEFT + full:
-			at = Vector2(LEFT, at.y + GIFT_STEP)
-		_add_rows(at, width, [row], GIFT_STEP)
-		at.x += width + 8.0
+		row.card = "%s\n%s" % [Artifacts.says(held[i]), BuildText.quiet("From a chest or a boss. Yours until the hunt ends.")]
+		_add_rows(places[i].position, places[i].size.x, [row], places[i].size.y)
+
+
+## Where each name stands: one after the other, on a new line when the width is used up.
+static func _artifact_places(held: Array[StringName], from: Vector2, full: float, pad: float, gap: float, step: float) -> Array[Rect2]:
+	var places: Array[Rect2] = []
+	var at := from
+	for id: StringName in held:
+		var width := TitleCard.width_of(Artifacts.title(id), 17) + pad
+		if at.x + width > from.x + full:
+			at = Vector2(from.x, at.y + step)
+		places.append(Rect2(at, Vector2(width, step)))
+		at.x += width + gap
+	return places
 
 
 ## The oaths this hunt is sworn under, over the figure's head: what he took on himself, and what it pays.

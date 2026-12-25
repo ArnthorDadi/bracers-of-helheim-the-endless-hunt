@@ -5252,6 +5252,9 @@ func _check_boss_pick() -> void:
 	_expect("the Gear screen has no armor column, and lists his artifacts in two columns of seven under the orbs", not gear_screen.find_children("*", "Label", true, false).any(func(label: Label) -> bool: return label.text == "Armor")
 		and BracerScreen.artifact_at(1).y > BracerScreen.artifact_at(0).y and BracerScreen.artifact_at(7).x > BracerScreen.artifact_at(0).x and BracerScreen.artifact_at(7).y == BracerScreen.artifact_at(0).y
 		and BracerScreen.artifact_at(13).y < 680.0)
+	var every := Artifacts.ALL.size()
+	_expect("and with every one of them held the list still ends above the screen's last line, in two columns", BracerScreen.artifact_rows(every) * 2 >= every
+		and range(every).all(func(i: int) -> bool: return BracerScreen.artifact_at(i, every).y + 28.0 <= 684.0 and BracerScreen.artifact_at(i, every).x < 1000.0))
 	_expect("what he holds is listed in the Stats screen with what it does, and named on the fall screen", in_stats
 		and FallView.artifacts_text("Artifacts lost", bag.artifacts.held) == "Artifacts lost: %s" % promised[0].title() and FallView.artifacts_text("Artifacts lost", []) == "")
 	_expect("on the game screen the picture under the pointer is found, and says its name and what it gives; beside the pictures nothing is said",

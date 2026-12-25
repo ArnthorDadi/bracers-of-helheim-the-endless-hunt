@@ -21,6 +21,10 @@ const ALL: Array[Array] = [
 	[&"coal", "Surtr's Coal", "Adds 25% of damage as fire. Fire burns.", &"added_fire", StatMod.Kind.FLAT, 0.25],
 	[&"tear", "Skadi's Tear", "Adds 25% of damage as ice. Ice chills and slows.", &"added_ice", StatMod.Kind.FLAT, 0.25],
 	[&"spark", "Thrud's Spark", "Adds 25% of damage as lightning. Lightning shocks.", &"added_lightning", StatMod.Kind.FLAT, 0.25],
+	[&"draupnir", "Draupnir", "Gathers what lies 60% further off", &"pickup", StatMod.Kind.INCREASED, 0.6],
+	[&"eye", "Heimdall's Eye", "The map shows 50% further", &"sight", StatMod.Kind.INCREASED, 0.5],
+	[&"cloak", "Freyja's Cloak", "Dodges carry 30% further", &"dodge_length", StatMod.Kind.INCREASED, 0.3],
+	[&"tail", "Ratatoskr's Tail", "Dodges come back 30% faster", &"dodge_recharge", StatMod.Kind.INCREASED, 0.3],
 ]
 
 ## The three that add an element show it in their picture: the frame stays an artifact's own.

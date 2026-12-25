@@ -154,6 +154,22 @@ const PICTURES := {
 	&"relic_spark": [
 		"............", "......www...", ".....wwo....", "....wwo.....", "...wwo......", "..wwwwwww...",
 		".....wwo....", "....wwo.....", "...wwo......", "..wo........", "..d.........", "............"],
+	# An arm ring, open at the top.
+	&"relic_draupnir": [
+		"............", "...ww..ww...", "..woo..ood..", ".wo......od.", ".wo......od.", ".wo......od.",
+		".wo......od.", ".woo....ood.", "..wooooood..", "...oooodd...", "....dddd....", "............"],
+	# An open eye.
+	&"relic_eye": [
+		"............", "............", "....wwww....", "..wwooooww..", ".woowwwwood.", "woowwddwwood",
+		"woowwddwwood", ".doowwwwood.", "..ddoooodd..", "....dddd....", "............", "............"],
+	# A cloak hanging from its clasp.
+	&"relic_cloak": [
+		"............", "....wssw....", "...woooow...", "...wooood...", "..woooooo...", "..wooooood..",
+		"..woooooodd.", ".wooooooood.", ".woooooooodd", ".wododoodod.", ".d.d.d.dd.d.", "............"],
+	# A squirrel's tail, curled.
+	&"relic_tail": [
+		"............", "....wwoo....", "...wooooo...", "..wood.ood..", "..wod...od..", "..woo...od..",
+		"...wooo.od..", "....woo.od..", ".......ood..", "......oodd..", "....ooodd...", "............"],
 }
 
 static var _textures: Dictionary[StringName, ImageTexture] = {}

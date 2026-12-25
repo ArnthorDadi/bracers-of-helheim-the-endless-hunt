@@ -394,9 +394,15 @@ func _stop_effects() -> void:
 
 
 ## What is in each socket, readable without hovering.
-## Where the artifact he took as number `index` stands in the list under the orbs: two columns of seven.
-static func artifact_at(index: int) -> Vector2:
-	return Vector2(BAG_AT.x + (index / 7) * 312.0, 392.0 + (index % 7) * 40.0)
+## Where the artifact he took as number `index` stands in the list under the orbs, when he holds `count`:
+## two columns of seven, and of nine with closer lines when he holds more than fourteen.
+static func artifact_at(index: int, count := 1) -> Vector2:
+	var rows := artifact_rows(count)
+	return Vector2(BAG_AT.x + (index / rows) * 312.0, 392.0 + (index % rows) * (40.0 if rows == 7 else 32.0))
+
+
+static func artifact_rows(count: int) -> int:
+	return 7 if count <= 14 else 9
 
 
 ## The artifacts he holds, under the orbs: its picture, its name, and what it gives.
@@ -405,12 +411,13 @@ func _draw_artifacts() -> void:
 	if held.is_empty():
 		return
 	TitleCard.draw_text(_captions, "Artifacts", Vector2(BAG_AT.x, 372.0), 18, Color.WHITE, 4)
+	var close := artifact_rows(held.size()) > 7
 	for i: int in held.size():
-		var at := artifact_at(i)
-		ItemArt.draw_artifact(_captions, Rect2(at, Vector2(34, 34)), held[i])
-		TitleCard.draw_text(_captions, Artifacts.title(held[i]), at + Vector2(44, 15), 16, Artifacts.COLOR, 4)
+		var at := artifact_at(i, held.size())
+		ItemArt.draw_artifact(_captions, Rect2(at, Vector2.ONE * (28.0 if close else 34.0)), held[i])
+		TitleCard.draw_text(_captions, Artifacts.title(held[i]), at + Vector2(44, 12 if close else 15), 15 if close else 16, Artifacts.COLOR, 4)
 		# The first sentence: the second only explains what fire, ice or lightning do.
-		TitleCard.draw_text(_captions, Artifacts.says(held[i]).get_slice(". ", 0).trim_suffix("."), at + Vector2(44, 32), 13, ItemTile.QUIET, 4)
+		TitleCard.draw_text(_captions, Artifacts.says(held[i]).get_slice(". ", 0).trim_suffix("."), at + Vector2(44, 26 if close else 32), 12 if close else 13, ItemTile.QUIET, 4)
 
 
 func _draw_captions() -> void:
