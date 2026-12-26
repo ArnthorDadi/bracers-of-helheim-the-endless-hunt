@@ -51,7 +51,7 @@ Level up, hoard, blessing, rest site, merchant, omen.
 - **It does not listen for 0.6 seconds** after it opens, for keys or mouse, so a blow he was throwing does not choose for him: left click is both attack and accept. The cards show that they are not ready (dimmed), then light. *Today: 0.3, 0.4 and 0.6 on different screens, and none on the blessing.*
 - **Nothing behind it takes input** while it is open.
 - **Esc where there is a way out** (merchant's "Go on", hoard's "Leave them all") takes that way out. *Today: the merchant ignores Esc.*
-- **Esc where there is none** (level up, blessing, rest site, omen) opens the pause menu over the screen. He can always reach settings or leave the game; he cannot skip the choice. Closing the pause menu comes back to the choice with the game still paused, and the 0.6 seconds start again. "Give up" ends the hunt and the choice with it. "Save and leave" must not lose the choice: it is offered again when he comes back, or the row is not shown there. Task 11 settles which. *Today: Esc does nothing there.*
+- **Esc where there is none** (level up, blessing, rest site, omen) opens the pause menu over the screen. He can always reach settings or leave the game; he cannot skip the choice. Closing the pause menu comes back to the choice with the game still paused, and the 0.6 seconds start again. "Give up" ends the hunt and the choice with it. "Save and leave" is not shown there: leaving would lose the choice, so the pause menu says "Choose first, then you can save and leave." *Today: Esc does nothing there.*
 - **The hoard** opens its own way: the 0.6 seconds guard the key that lands the spinning pictures, and Esc leaves only once they have landed.
 
 ## Backdrop and the HUD

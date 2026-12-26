@@ -123,7 +123,10 @@ func _ready() -> void:
 	add_child(pointer)
 	pause_menu.settings_changed.connect(_apply_settings)
 	# A choice he must make stays open under the pause menu, and the fight stays stopped.
-	pause_menu.resumed.connect(func() -> void: get_tree().paused = ScreenFrame.any_open())
+	pause_menu.resumed.connect(func() -> void:
+		get_tree().paused = ScreenFrame.any_open()
+		if ScreenFrame.any_open():
+			ScreenFrame.top().resumed())
 	pause_menu.left.connect(leave)
 	pause_menu.gave_up.connect(_give_up)
 	stats_view.player = player
@@ -455,7 +458,7 @@ func _input(event: InputEvent) -> void:
 		# Its own controls take the keys. Nothing behind it does. Esc steps back, or pauses over a choice he must make.
 		if event.is_action_pressed(&"ui_cancel"):
 			if not ScreenFrame.top().back():
-				pause_menu.open(not level.is_home)
+				pause_menu.open(not level.is_home, false)
 			get_viewport().set_input_as_handled()
 		return
 	if site_view.visible:
@@ -1274,6 +1277,8 @@ func _travel() -> void:
 
 func _give_up() -> void:
 	pause_menu.visible = false
+	# A choice left open goes with the hunt.
+	ScreenFrame.close_all()
 	get_tree().paused = false
 	if sparring != null:
 		sparring.again()
