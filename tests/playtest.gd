@@ -6092,7 +6092,35 @@ func _check_rest_site() -> void:
 	var health_after := player.health
 	var drank_twice := stall.buy(mead)
 	var gold_left := player.inventory.gold
-	stall.press(stall.wares.size())
+	# He sells: a support out of his bracer and a side weapon, each for gold.
+	var seller := player.inventory
+	var loose_supports := func() -> Array: return seller.bracer.sockets.slice(0, seller.bracer.socket_count).filter(func(rune: Rune) -> bool: return rune != null and not rune.is_skill())
+	var sold_support: Rune = loose_supports.call()[0] if not loose_supports.call().is_empty() else null
+	var sold_side: int = seller.growth.sides()[0] if not seller.growth.sides().is_empty() else -1
+	var sell_rows := stall.sales.size()
+	var support_gold := seller.support_worth(sold_support) if sold_support != null else 0
+	var side_gold := seller.side_worth(sold_side) if sold_side >= 0 else 0
+	var sockets_at_stall := seller.bracer.socket_count
+	var level_at_stall := seller.growth.level()
+	var no_sale_yet := stall.sell(0)
+	stall.press(stall.sell_row())
+	await process_frame
+	var on_sales: bool = stall.selling and stall.rows() == sell_rows + 1 and stall.row_rect(stall.go_row()).end.y <= stall.size.y
+	await _screenshot("merchant_sells")
+	var support_row := stall.sales.map(func(sale: Dictionary) -> Rune: return sale.rune).find(sold_support)
+	var sold_one := stall.sell(support_row)
+	var sold_twice := stall.sell(support_row)
+	var side_row := stall.sales.size() - 1
+	var sold_other := stall.sell(side_row)
+	stall.press(stall.go_row())
+	await process_frame
+	_expect("the merchant buys too: on a page of its own lie his supports and side weapons (%d), each sold once for gold; the support's socket stays open, the side weapon's place is free and his level is as it was" % sell_rows,
+		sold_support != null and sold_side >= 0 and sell_rows == loose_supports.call().size() + 1 + seller.growth.sides().size() + 1 and not no_sale_yet and on_sales
+		and sold_one and not sold_twice and sold_other and not stall.selling and stall.visible and seller.gold == gold_left + support_gold + side_gold and support_gold >= Inventory.SELL_SUPPORT and side_gold >= Inventory.SELL_SIDE
+		and seller.find_rune(sold_support.id) == null and seller.bracer.socket_count == sockets_at_stall and seller.bracer.first_empty() >= 0
+		and seller.growth.held(sold_side) == 0 and seller.growth.level() == level_at_stall and seller.growth.side_offers().has(sold_side))
+	seller.gold = gold_left
+	stall.press(stall.go_row())
 	await process_frame
 	await process_frame
 	_expect("a merchant lays out %d wares with no fight: gold buys one once, what he cannot pay for stays, and when he goes on the way opens for the stage after it" % stall.wares.size(),

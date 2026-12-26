@@ -148,7 +148,7 @@ func _hunt() -> void:
 	await _shot("36_rest_site")
 	_main.site_view.hide()
 
-	_main.merchant_view.open(bag, _main.shop_wares(3))
+	_main.merchant_view.open(bag, _main.shop_wares(3), _main.shop_sales())
 	await _frames(50)
 	await _shot("37_merchant")
 	_main.merchant_view.hide()
