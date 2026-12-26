@@ -40,6 +40,7 @@ func _initialize() -> void:
 	_test_choice_screen()
 	_test_hover_card()
 	_test_button_note()
+	_test_low_cards()
 	_test_palette()
 	_test_carved_letters()
 	print("%d passed, %d failed" % [_passed, _failed])
@@ -3139,3 +3140,17 @@ func _test_button_note() -> void:
 	_check("a row with a note is wide enough that the note never runs under the words at its end", row.custom_minimum_size.x >= needs, true)
 	_check("the well's longest row fits the well", needs <= WellView.WIDTH, true)
 	row.free()
+
+
+func _test_low_cards() -> void:
+	var card := ChoiceCard.new()
+	var whole := card.custom_minimum_size.y
+	card.low = true
+	var room := ScreenFrame.BOX.y - ScreenFrame.CONTENT_AT - ScreenFrame.TOP - ScreenFrame.BOTTOM - ScreenFrame.HINT_ROOM
+	_check("a low card is half a card, and whole again when asked", [card.custom_minimum_size.y, whole], [ChoiceCard.LOW, ChoiceCard.SIZE.y])
+	_check("as many whole cards as a rest site shows fit the screen, and twice as many low ones",
+		[SiteView.WHOLE_CARDS * (ChoiceCard.SIZE.y + ChoiceScreen.GAP) <= room + ChoiceScreen.GAP, 2 * SiteView.WHOLE_CARDS * (ChoiceCard.LOW + ChoiceScreen.GAP) <= room + ChoiceScreen.GAP], [true, true])
+	_check("a rest site never has more choices than fit as low cards: rest, every socket, every side weapon", 1 + Bracer.MAX_SOCKETS + Growth.SIDE_CAP <= 2 * SiteView.WHOLE_CARDS, true)
+	card.low = false
+	_check("and stands whole again", card.custom_minimum_size.y, ChoiceCard.SIZE.y)
+	card.free()

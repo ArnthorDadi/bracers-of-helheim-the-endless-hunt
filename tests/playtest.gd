@@ -6002,7 +6002,7 @@ func _check_rest_site() -> void:
 	view._opened_at -= 1000
 	var said: String = view.choice(SiteView.REST)["says"]
 	var cards := view._choices.size()
-	var on_rest := view._cursor == SiteView.REST
+	var on_rest := view.cursor == SiteView.REST
 	view.take(SiteView.REST)
 	await process_frame
 	var table: MapTableView = _main._views[Station.Kind.MAPS]
@@ -6035,8 +6035,8 @@ func _check_rest_site() -> void:
 	var skill_level := skill_rune.level
 	var health_was := player.health
 	_expect("whole, the cursor stands on work: a card for rest, one for each rune in his bracer that works (%d of %d) and one for each side weapon below its highest: %s" % [runes_held.size(), in_sockets.size(), view._choices.map(func(card: Dictionary) -> String: return card["title"])],
-		view._cursor == 1 and kinds[0] == SiteView.Kind.REST and kinds.count(SiteView.Kind.RUNE) == runes_held.size() and runes_held.size() >= 1 and kinds.count(SiteView.Kind.SIDE) == 1
-		and view.choice(kinds.find(SiteView.Kind.SIDE))["rise"] == side_rise and view.card_rect(kinds.size() - 1).end.y <= view.size.y)
+		view.cursor == 1 and kinds[0] == SiteView.Kind.REST and kinds.count(SiteView.Kind.RUNE) == runes_held.size() and runes_held.size() >= 1 and kinds.count(SiteView.Kind.SIDE) == 1
+		and view.choice(kinds.find(SiteView.Kind.SIDE))["rise"] == side_rise and view.content.get_global_rect().encloses(view.card_rect(kinds.size() - 1)))
 	await _screenshot("rest_site")
 	view.take(skill_card)
 	await process_frame
@@ -6187,7 +6187,7 @@ func _check_rest_site() -> void:
 	var altar_dice := RandomNumberGenerator.new()
 	altar_dice.seed = 7
 	_main._omen = _main.omen(0, altar_dice)
-	omens.open(_main._omen)
+	omens.open_for(_main._omen)
 	player.inventory.gold = 0
 	player.health = player.max_health()
 	var whole_before := player.max_health()

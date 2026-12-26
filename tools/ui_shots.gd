@@ -144,11 +144,10 @@ func _hunt() -> void:
 	_main.blessing_view.close()
 	paused = false
 
-	paused = true
-	_main.site_view.open(player)
+	_main.site_view.open_for(player)
 	await _frames(50)
 	await _shot("36_rest_site")
-	_main.site_view.hide()
+	_main.site_view.close()
 
 	_main.merchant_view.open(bag, _main.shop_wares(3), _main.shop_sales())
 	await _frames(50)
@@ -156,10 +155,10 @@ func _hunt() -> void:
 	_main.merchant_view.hide()
 
 	for kind: int in MapOffer.OMENS:
-		_main.omen_view.open(_main.omen(kind, dice))
+		_main.omen_view.open_for(_main.omen(kind, dice))
 		await _frames(50)
 		await _shot("38_omen_%d" % kind)
-	_main.omen_view.hide()
+	_main.omen_view.close()
 
 	_main.pause_menu.open(true)
 	await _frames(40)

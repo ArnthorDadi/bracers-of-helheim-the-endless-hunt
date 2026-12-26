@@ -113,6 +113,14 @@ func step(way: int) -> void:
 	cursor = posmod(maxi(cursor, 0) + way, _stops.size())
 
 
+## Opens it, or when it is open already with new cards, deals those: the mark and the wait start anew.
+func open_anew() -> void:
+	if visible:
+		deal()
+	else:
+		open()
+
+
 ## Deals the cards from the first: they arrive one after another. On opening it also does not listen for a
 ## moment; a reroll he asked for himself passes false and can be answered at once.
 func deal(wait := true) -> void:
