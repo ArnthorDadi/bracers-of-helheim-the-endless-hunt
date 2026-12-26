@@ -977,17 +977,23 @@ func _lay_mires() -> void:
 		if not open:
 			continue
 		cells.append(cell)
-		var mire := Mire.create(DungeonMap.to_ground(Vector2(cell)), dice.randi())
+		var mire := Mire.create(DungeonMap.to_ground(Vector2(cell)), dice.randi(), Mire.REACH, Mire.kind_in(biome))
 		mires.append(mire)
 		actors.add_child(mire)
 
 
 ## The share of his speed whoever stands here keeps: less in mud.
 func slow_at(at: Vector2) -> float:
+	var mire := mire_at(at)
+	return mire.slow() if mire != null else 1.0
+
+
+## The mud or water that lies here. Null on dry ground.
+func mire_at(at: Vector2) -> Mire:
 	for mire: Mire in mires:
 		if mire.holds(at):
-			return Mire.SLOW
-	return 1.0
+			return mire
+	return null
 
 
 ## `tall` has a wall for each cell. The boss's arena chooses first, so it always gets its own.
