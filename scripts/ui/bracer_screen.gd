@@ -531,11 +531,11 @@ func _draw_captions() -> void:
 		if tile.closed:
 			if not told_closed:
 				told_closed = true
-				_caption("Not cut yet", y + 22, 15, Color(ItemTile.QUIET, 0.6))
-				_caption("Sindri's Awl cuts more sockets, and the grade rises", y + 42, 13, Color(ItemTile.QUIET, 0.6))
+				_caption("Not cut yet", y + 22, 15, Palette.DIMMED)
+				_caption("Sindri's Awl cuts more sockets, and the grade rises", y + 42, 13, Palette.DIMMED)
 			continue
 		if tile.item == null:
-			_caption("Empty socket", y + 35, 15, Color(ItemTile.QUIET, 0.6))
+			_caption("Empty socket", y + 35, 15, Palette.DIMMED)
 			continue
 		var rune := tile.item as Rune
 		var first := rune.short
@@ -593,7 +593,7 @@ func _update_card() -> void:
 			text = BuildText.worn_bracer(bracer)
 		_card.show_card(_clear_of(tile), bracer.title, bracer.color(), text, RuneArt.picture(&"cuff", bracer.color()))
 	elif _hovered is LinkView and _hovered.visible:
-		_card.show_card(_clear_of(_hovered), "Link", Color(0.75, 0.8, 0.88), BuildText.link((_hovered as LinkView).link, inventory.bracer))
+		_card.show_card(_clear_of(_hovered), "Link", Palette.IDLE, BuildText.link((_hovered as LinkView).link, inventory.bracer))
 	else:
 		_card.visible = false
 

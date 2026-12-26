@@ -4,7 +4,8 @@ extends RefCounted
 
 const BETTER := "8cf08c"
 const WORSE := "ff8a73"
-const QUIET := "9fb0c4"
+## Palette.QUIET, as rich text wants it.
+const QUIET := "9eb8cc"
 const RARITIES: Array[String] = ["Normal", "Magic", "Rare", "Mythic"]
 const NEEDS := {&"projectile": "a skill that throws", &"area": "a skill that hits an area", &"chain": "a skill that can jump between enemies"}
 

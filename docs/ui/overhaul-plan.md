@@ -62,7 +62,7 @@ Every task that changes a screen is done when:
 - [x] 4. **`Palette` and `TypeScale` scripts** (`scripts/ui/palette.gd`, `type_scale.gd`) built from that list. Nothing reads them yet. No pixel change.
 - [x] 5. **Point constants at `Palette`** where the value is already identical. Pure rename; tests that read view constants are updated. No pixel change: compare playtest screenshots before and after.
 - [ ] 6. **Collapse near-duplicate colours**, one family per PR, with before and after screenshots:
-  - [ ] quiet blues
+  - [x] quiet blues, and the dimmed colour for what he cannot take
   - [ ] golds
   - [ ] panels
   - [ ] reds

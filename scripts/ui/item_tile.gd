@@ -9,7 +9,7 @@ enum Place { SOCKET, WORN, BAG }
 
 const BETTER := Palette.BETTER
 const WORSE := Palette.WORSE
-const QUIET := Color(0.62, 0.69, 0.77)
+const QUIET := Palette.QUIET
 const BAG_SIZE := Vector2(92, 104)
 const PICTURE := 72.0
 

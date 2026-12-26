@@ -37,7 +37,7 @@ func _refresh() -> void:
 			button.mouse_entered.disconnect(button.grab_focus)
 			button.mouse_default_cursor_shape = Control.CURSOR_ARROW
 			# What he has in full stays bright: it is his, not out of reach.
-			button.add_theme_color_override("font_disabled_color", Color(SOUL, 0.8) if price == 0 else Color(QUIET, 0.5))
+			button.add_theme_color_override("font_disabled_color", Color(SOUL, 0.8) if price == 0 else Palette.DIMMED)
 	var done := _menu.add_item("Done", close)
 	if focused >= 0 and focused < _menu.get_child_count() and _menu.get_child(focused) is Button and not (_menu.get_child(focused) as Button).disabled:
 		(_menu.get_child(focused) as Button).grab_focus()

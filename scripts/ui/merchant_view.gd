@@ -137,6 +137,6 @@ func _draw() -> void:
 		draw_string(font, Vector2(mark.end.x + 18.0, rect.position.y + 29.0), ware.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(color, fade * dim))
 		draw_string(font, Vector2(mark.end.x + 18.0, rect.position.y + 54.0), ware.says, HORIZONTAL_ALIGNMENT_LEFT, rect.end.x - mark.end.x - 150.0, 15, Color(1, 1, 1, fade * dim))
 		var price := "Sold" if ware.sold else "%d gold" % int(ware.price)
-		var price_color := LevelView.QUIET if ware.sold else Loot.GOLD_COLOR if can_buy(row) else Color(1.0, 0.45, 0.4)
+		var price_color := Palette.DIMMED if ware.sold else Loot.GOLD_COLOR if can_buy(row) else Color(1.0, 0.45, 0.4)
 		var price_width := font.get_string_size(price, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 		draw_string(font, Vector2(rect.end.x - price_width - 18.0, rect.get_center().y + 7.0), price, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(price_color, fade))

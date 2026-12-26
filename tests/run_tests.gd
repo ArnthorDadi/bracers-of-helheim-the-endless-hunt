@@ -2793,4 +2793,5 @@ func _test_palette() -> void:
 	_check("the plain sizes, largest first", [TypeScale.PLAIN, TypeScale.PLAIN.min() >= 12], [[46, 30, 26, 22, 18, 16, 14], true])
 	_check("each carved height has its weight", TypeScale.WEIGHTS, {50.0: 7.5, 36.0: 5.6, 24.0: 3.8, 21.0: 3.4, 15.0: 2.4})
 	_check("a height between them gets a weight in step", TypeScale.weight_of(20.0), 3.2)
+	_check("rich text's quiet is the palette's", BuildText.QUIET, Palette.QUIET.to_html(false))
 	_check("the outline thins under a card's name", [TypeScale.outline_of(TypeScale.LEAD), TypeScale.outline_of(TypeScale.LIST)], [6, 5])
