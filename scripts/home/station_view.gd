@@ -37,7 +37,7 @@ func _refresh() -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Palette.dim())
+	draw_rect(ScreenFrame.ground_of(self), Palette.dim())
 	# As ScreenFrame draws them: a carved heading, a plain line under it, the keys at the bottom right.
 	var height := TypeScale.CARVED_HEADING
 	RuneTitle.carve(self, _title.to_upper(), Vector2(80, 62), height, TypeScale.weight_of(height), Palette.ICE)

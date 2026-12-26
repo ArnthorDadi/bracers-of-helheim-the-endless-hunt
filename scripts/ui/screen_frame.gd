@@ -147,6 +147,26 @@ func _exit_tree() -> void:
 
 
 ## Closes every open screen, the top one first: the hunt they belonged to is over.
+## Keeps a full-screen page that is laid out for the box's width in the middle of a wider window. Call it
+## when the page is ready, and draw its ground with `ground_of`.
+static func centre(page: Control) -> void:
+	var fit := func() -> void:
+		var spare := maxf(0.0, (page.get_parent_area_size().x - BOX.x) / 2.0)
+		page.offset_left = spare
+		page.offset_right = -spare
+		page.queue_redraw()
+	var window := page.get_viewport()
+	window.size_changed.connect(fit)
+	# The window outlives the page.
+	page.tree_exiting.connect(func() -> void: window.size_changed.disconnect(fit))
+	fit.call()
+
+
+## The whole window, in the coordinates of a page that `centre` holds in its middle.
+static func ground_of(page: Control) -> Rect2:
+	return Rect2(-page.offset_left, 0.0, page.size.x + 2.0 * page.offset_left, page.size.y)
+
+
 static func close_all() -> void:
 	var all := _open.duplicate()
 	all.reverse()

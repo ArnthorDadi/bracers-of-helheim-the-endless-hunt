@@ -2866,6 +2866,17 @@ func _test_palette() -> void:
 	_check("every word colour reads on a panel and on the brightest dimmed game", least >= Palette.LEAST_CONTRAST, true)
 	_check("black on white is the widest contrast", Palette.contrast(Color.BLACK, Color.WHITE), 21.0)
 	_check("a card's edge shows on its fill, and is too dim for words", [Palette.contrast(Palette.BORDER, Palette.PANEL) > 3.0, Palette.contrast(Palette.BORDER, Palette.PANEL) < Palette.LEAST_CONTRAST], [true, true])
+	# 12 in the 720-high frame is 18 px on a 1080 screen: the least a line may be.
+	var tiny: PackedStringArray = []
+	var sized := RegEx.new()
+	sized.compile("font_size(?:\",\\s*|=)(\\d+)")
+	for folder: String in ["res://scripts/ui", "res://scripts/home", "res://scripts/menu"]:
+		for file: String in DirAccess.get_files_at(folder):
+			if file.ends_with(".gd"):
+				for found: RegExMatch in sized.search_all(FileAccess.get_file_as_string(folder.path_join(file))):
+					if int(found.get_string(1)) < 12:
+						tiny.append("%s: %s" % [file, found.get_string(1)])
+	_check("no words are written smaller than 18 px on a 1080 screen", [tiny, TypeScale.PLAIN.min() >= 12], [PackedStringArray(), true])
 	var loud: PackedStringArray = []
 	for folder: String in ["res://scripts", "res://scripts/ui", "res://scripts/home", "res://scripts/menu"]:
 		for file: String in DirAccess.get_files_at(folder):
