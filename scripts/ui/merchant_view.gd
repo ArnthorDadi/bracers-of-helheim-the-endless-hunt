@@ -36,13 +36,16 @@ func open_for(inventory: Inventory, p_wares: Array[Dictionary], p_sales: Array[D
 	open_anew()
 
 
-## Esc on the page of what he can sell goes back to the wares. On the wares it pauses: "Go on" is the way out.
+## Esc takes the way out that is on the screen: back to the wares from what he can sell, and on from the wares.
 func back() -> bool:
-	if visible and selling:
-		UiSound.back()
+	if not visible:
+		return false
+	UiSound.back()
+	if selling:
 		_turn(false)
-		return true
-	return false
+	else:
+		_go()
+	return true
 
 
 ## The rows of the page shown. Buying: every ware, the way to the other page when he has something to
@@ -120,8 +123,8 @@ func _go() -> void:
 ## Lays out the page shown, with the mark to start on `marked`.
 func _fill(marked: int) -> void:
 	clear()
-	# Esc goes back from what he can sell; from the wares there is no back, only on.
-	hint = BACK_HINT if selling else ""
+	# Esc goes back from what he can sell, and on from the wares.
+	hint = BACK_HINT if selling else "Esc  go on"
 	line = "What you sell is gone for good. Its socket stays open, its place is free." if selling else "No one hunts you here. Buy what you can pay for, then the way goes on."
 	var page := sales if selling else wares
 	for ware: Dictionary in page:
