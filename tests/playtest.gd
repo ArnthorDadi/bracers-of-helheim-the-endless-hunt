@@ -6114,7 +6114,11 @@ func _check_rest_site() -> void:
 	_main._choose(shop)
 	await process_frame
 	var stall: MerchantView = _main.merchant_view
-	var stall_shown: bool = stall.visible and paused and not _main.hoard_view.visible
+	# It does not listen at first, as every choice on the road: a press now buys nothing.
+	stall.press(stall.wares.size() - 2)
+	var stall_waited: bool = not stall.is_listening() and not stall.wares[-2].sold
+	stall.deaf = 0.0
+	var stall_shown: bool = stall.visible and paused and not _main.hoard_view.visible and stall_waited
 	var mead := stall.wares.size() - 2
 	var relics_before := player.inventory.artifacts.held.size()
 	var too_dear := stall.buy(0)
@@ -6135,7 +6139,7 @@ func _check_rest_site() -> void:
 	var no_sale_yet := stall.sell(0)
 	stall.press(stall.sell_row())
 	await process_frame
-	var on_sales: bool = stall.selling and stall.rows() == sell_rows + 1 and stall.row_rect(stall.go_row()).end.y <= stall.size.y
+	var on_sales: bool = stall.selling and stall.rows() == sell_rows + 1 and stall.content.get_global_rect().encloses(stall.row_rect(stall.go_row()))
 	await _screenshot("merchant_sells")
 	var support_row := stall.sales.map(func(sale: Dictionary) -> Rune: return sale.rune).find(sold_support)
 	var sold_one := stall.sell(support_row)

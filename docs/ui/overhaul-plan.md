@@ -100,7 +100,7 @@ Settings and Controls are carved when opened from the title and plain when opene
 
 - [x] 18. Blessing (`blessing_view.gd`). Moves family: from `StationView` with buttons to the choice base.
 - [x] 19. Omen (`omen_view.gd`) and rest site (`site_view.gd`)
-- [ ] 20. Merchant (`merchant_view.gd`): choice base plus prices and the "cannot pay" and "sold" states
+- [x] 20. Merchant (`merchant_view.gd`): choice base plus prices and the "cannot pay" and "sold" states
 - [ ] 21. Hoard chest (`hoard_view.gd`, 835 lines), two PRs:
   - [ ] colours, type and card frame
   - [ ] move onto the choice base, spin kept

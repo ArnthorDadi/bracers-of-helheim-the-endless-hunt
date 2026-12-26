@@ -465,10 +465,6 @@ func _input(event: InputEvent) -> void:
 				pause_menu.open(not level.is_home, false)
 			get_viewport().set_input_as_handled()
 		return
-	if merchant_view.visible:
-		merchant_view.handle(event)
-		get_viewport().set_input_as_handled()
-		return
 	if hoard_view.visible:
 		# It takes every key and the mouse, and none reaches the game behind it.
 		hoard_view.handle(event)
@@ -952,8 +948,7 @@ func _open_shop(stage: int) -> void:
 	if not ceremonies:
 		_after_room()
 		return
-	get_tree().paused = true
-	merchant_view.open(player.inventory, shop_wares(stage), shop_sales())
+	merchant_view.open_for(player.inventory, shop_wares(stage), shop_sales())
 
 
 ## What the merchant buys of him: each support rune in his bracer and each side weapon, for gold. Sold, it
