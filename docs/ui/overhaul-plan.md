@@ -110,7 +110,7 @@ Settings and Controls are carved when opened from the title and plain when opene
 - [x] 22. Rune stone (`rune_stone_view.gd`). First screen with a hover card: check task 12 here.
 - [x] 23. Forge (`forge_view.gd`)
 - [ ] 24. Map table (`map_table_view.gd`, 691 lines), two PRs:
-  - [ ] door cards and oath buttons
+  - [x] door cards and oath buttons, and the table itself onto the shared frame
   - [ ] the hunt map sheet and `biome_picture.gd`
 - [ ] 25. Stats sheet (`stats_view.gd`) and tab bar (`menu_tabs.gd`) as carved tabs. The "Gear" tab is renamed: the screen behind it shows the bracer, runes, orbs and artifacts, no gear. The bare Q and E key boxes at the ends of the bar get a word or an arrow.
 - [ ] 26. Bracer screen (`bracer_screen.gd`, 639 lines), three PRs.

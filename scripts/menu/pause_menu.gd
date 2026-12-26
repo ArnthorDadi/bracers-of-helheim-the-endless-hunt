@@ -23,6 +23,8 @@ func _draw() -> void:
 func open(on_map := true, can_leave := true) -> void:
 	_on_map = on_map
 	_can_leave = can_leave
+	# Over whatever screen it was opened on: those are added to the interface after it.
+	move_to_front()
 	visible = true
 	_show_list()
 

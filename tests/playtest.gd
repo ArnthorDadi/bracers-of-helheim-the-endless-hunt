@@ -309,7 +309,7 @@ func _climb(map_seed: int) -> void:
 	var climb_door := 2 if map_seed == 22 and OS.get_environment("CLIMB_DOOR") == "" else clampi(int(OS.get_environment("CLIMB_DOOR")), 0, 2)
 	print("door: %d" % climb_door)
 	_main.start_map(1, map_seed)
-	var way_on: MapTableView = _main._views[Station.Kind.MAPS]
+	var way_on: MapTableView = _main.map_view
 	# The gifts he holds, kept here because a won hunt empties his bag.
 	var gift_names: PackedStringArray = []
 	for stage: int in range(1, Run.LENGTH + 1):
@@ -1093,7 +1093,7 @@ func _check_quiet_road() -> void:
 	for road_door: int in [0, 1]:
 		_main.player.health = road_full * 0.5
 		_main._choose_next(3 + road_door)
-		_main._views[Station.Kind.MAPS]._cards[road_door].pressed.emit()
+		_main.map_view._cards[road_door].pressed.emit()
 		await process_frame
 		# Measured before the gifts: Freyja's Grace heals too, and made this fail one run in a few.
 		road_got.append(_main.player.health / road_full - 0.5)
@@ -1130,12 +1130,12 @@ func _check_cairn() -> void:
 		if mound_offer.cairn:
 			mound_door = mound_at
 			mound_alone = not mound_offer.smith and not mound_offer.shrine
-	var mound_tag: bool = mound_door >= 0 and _main._views[Station.Kind.MAPS]._cards[mound_door].find_child("CairnTag", true, false) != null
+	var mound_tag: bool = mound_door >= 0 and _main.map_view._cards[mound_door].find_child("CairnTag", true, false) != null
 	_expect("with all three about, each door holds one meeting, the cairn its own, never before an end boss, named on its card: %d %d %s %d %s" % [mound_meetings, mound_door, mound_alone, mound_last, mound_tag],
 		mound_meetings == 3 and mound_door >= 0 and mound_alone and mound_last == 0 and mound_tag)
 	var mound_before: int = _main.player.inventory.blessings.taken.size()
 	var mound_heard: int = int(Sound.play_counts.get(&"cairn", 0))
-	_main._views[Station.Kind.MAPS]._cards[maxi(mound_door, 0)].pressed.emit()
+	_main.map_view._cards[maxi(mound_door, 0)].pressed.emit()
 	await process_frame
 	var mound_offered: int = 0
 	while _main.blessing_view.visible:
@@ -1350,12 +1350,12 @@ func _check_own_cairn() -> void:
 		if _main._offers[kept_at].cairn_gift == 1:
 			kept_door = kept_at
 			kept_count += 1
-	var kept_tag: Label = _main._views[Station.Kind.MAPS]._cards[maxi(kept_door, 0)].find_child("CairnTag", true, false)
+	var kept_tag: Label = _main.map_view._cards[maxi(kept_door, 0)].find_child("CairnTag", true, false)
 	_expect("his own cairn stands on one door of the stage he fell on, not on another stage, and names what it keeps: %d %d %d %s" % [kept_elsewhere, kept_door, kept_count, kept_tag.text if kept_tag != null else "none"],
 		kept_elsewhere == 0 and kept_door >= 0 and kept_count == 1 and kept_tag != null and kept_tag.text.contains(Blessings.title(1)))
 	var kept_before: int = kept_bag.blessings.taken.size()
 	var kept_picks := 0
-	_main._views[Station.Kind.MAPS]._cards[maxi(kept_door, 0)].pressed.emit()
+	_main.map_view._cards[maxi(kept_door, 0)].pressed.emit()
 	await process_frame
 	while _main.blessing_view.visible:
 		kept_picks += 1
@@ -1416,12 +1416,12 @@ func _check_flourish() -> void:
 	await process_frame
 	var glint_tags := 0
 	var glint_plain := 0
-	for glint_card: Button in _main._views[Station.Kind.MAPS]._cards:
+	for glint_card: Button in _main.map_view._cards:
 		for glint_name: String in ["SmithTag", "ShrineTag"]:
 			var glint_tag: Node = glint_card.find_child(glint_name, true, false)
 			glint_tags += int(glint_tag != null and glint_tag.has_node("Glint"))
 		glint_plain += int(glint_card.find_child("BossTag", true, false).has_node("Glint"))
-	_main._views[Station.Kind.MAPS]._cards[0].pressed.emit()
+	_main.map_view._cards[0].pressed.emit()
 	await process_frame
 	var glint_cards := 0
 	var glint_band: Control = null
@@ -1460,7 +1460,7 @@ func _check_road_marks() -> void:
 			var trail_offer: MapOffer = _main._offers[trail_at]
 			if (trail_offer.smith and trail_stage == 3) or (trail_offer.shrine and trail_stage == 4):
 				trail_door = trail_at
-		_main._views[Station.Kind.MAPS]._cards[trail_door].pressed.emit()
+		_main.map_view._cards[trail_door].pressed.emit()
 		await process_frame
 		while _main.blessing_view.visible:
 			_main.blessing_view._cards[0].pressed.emit()
@@ -1497,7 +1497,7 @@ func _check_shrine() -> void:
 			altar_door = altar_at
 			altar_count += 1
 	var altar_tags := 0
-	for altar_card: Button in _main._views[Station.Kind.MAPS]._cards:
+	for altar_card: Button in _main.map_view._cards:
 		altar_tags += int(altar_card.find_child("ShrineTag", true, false) != null)
 	_expect("a shrine stands on one road of three, never the smith's, never before an end boss, named on its card: %d %d %d %d" % [altar_count, altar_shared, altar_last, altar_tags],
 		altar_count == 1 and altar_shared == 0 and altar_last == 0 and altar_tags == 1)
@@ -1507,7 +1507,7 @@ func _check_shrine() -> void:
 	var altar_full: float = _main.player.max_health()
 	var altar_heard: int = int(Sound.play_counts.get(&"shrine", 0))
 	var altar_hexes: int = int(Sound.play_counts.get(&"hex", 0))
-	_main._views[Station.Kind.MAPS]._cards[altar_door].pressed.emit()
+	_main.map_view._cards[altar_door].pressed.emit()
 	await process_frame
 	var altar_left: float = _main.player.health / altar_full
 	while _main.blessing_view.visible:
@@ -1544,7 +1544,7 @@ func _check_road_sounds() -> void:
 	# The quiet door, whoever waits behind it.
 	for chime_offer: MapOffer in _main._offers:
 		chime_offer.smith = chime_offer == _main._offers[0]
-	_main._views[Station.Kind.MAPS]._cards[0].pressed.emit()
+	_main.map_view._cards[0].pressed.emit()
 	await process_frame
 	while _main.blessing_view.visible:
 		_main.blessing_view._cards[0].pressed.emit()
@@ -1590,14 +1590,14 @@ func _check_smith() -> void:
 			anvil_door = anvil_at
 			anvil_count += 1
 	var anvil_tags := 0
-	for anvil_card: Button in _main._views[Station.Kind.MAPS]._cards:
+	for anvil_card: Button in _main.map_view._cards:
 		anvil_tags += int(anvil_card.find_child("SmithTag", true, false) != null)
 	_expect("with no luck no smith waits, never before an end boss, else on one road of three, named on its card: %d %d %d %d" % [anvil_none, anvil_last, anvil_count, anvil_tags],
 		anvil_none == 0 and anvil_last == 0 and anvil_count == 1 and anvil_tags == 1)
 	var anvil_count_of := func() -> Array:
 		return range(Orb.Kind.size()).map(func(kind: int) -> int: return 0 if anvil_bag.find_orb(kind as Orb.Kind) == null else anvil_bag.find_orb(kind as Orb.Kind).count)
 	var anvil_was: Array = anvil_count_of.call()
-	_main._views[Station.Kind.MAPS]._cards[maxi(anvil_door, 0)].pressed.emit()
+	_main.map_view._cards[maxi(anvil_door, 0)].pressed.emit()
 	await process_frame
 	while _main.blessing_view.visible:
 		_main.blessing_view._cards[0].pressed.emit()
@@ -1619,7 +1619,7 @@ func _check_norns() -> void:
 	await process_frame
 	_main.luck_odds = 0.0
 	_main._choose_next(6)
-	_main._views[Station.Kind.MAPS]._cards[0].pressed.emit()
+	_main.map_view._cards[0].pressed.emit()
 	await process_frame
 	# The cards are laid out a frame after they are made.
 	await process_frame
@@ -1636,7 +1636,7 @@ func _check_norns() -> void:
 	await process_frame
 	_main.luck_odds = 1.0
 	_main._choose_next(7)
-	_main._views[Station.Kind.MAPS]._cards[0].pressed.emit()
+	_main.map_view._cards[0].pressed.emit()
 	await process_frame
 	var norn_card: int = _main.blessing_view._lucky
 	var norn_before: int = norn_bag.blessings.taken.size()
@@ -1647,7 +1647,7 @@ func _check_norns() -> void:
 	# Dice that end the offering on a gift he can take twice, so that Hel has something to bargain with.
 	_main.player.inventory.rng.seed = 3
 	_main._choose_next(8)
-	_main._views[Station.Kind.MAPS]._cards[0].pressed.emit()
+	_main.map_view._cards[0].pressed.emit()
 	await process_frame
 	var norn_with_hel: Array[int] = [_main.blessing_view._lucky, _main.blessing_view._bargain]
 	_main.blessing_view._cards[0].pressed.emit()
@@ -1668,7 +1668,7 @@ func _check_bargain() -> void:
 	_main.start_map(3, 7)
 	await process_frame
 	_main._choose_next(4)
-	_main._views[Station.Kind.MAPS]._cards[0].pressed.emit()
+	_main.map_view._cards[0].pressed.emit()
 	await process_frame
 	var deal_plain: int = _main.blessing_view._bargain
 	_main.blessing_view._cards[0].pressed.emit()
@@ -1676,7 +1676,7 @@ func _check_bargain() -> void:
 	await process_frame
 	_main.player.health = _main.player.max_health()
 	_main._choose_next(5)
-	_main._views[Station.Kind.MAPS]._cards[0].pressed.emit()
+	_main.map_view._cards[0].pressed.emit()
 	await process_frame
 	var deal_card: int = _main.blessing_view._bargain
 	var deal_before: int = deal_bag.blessings.taken.size()
@@ -1751,7 +1751,7 @@ func _check_rune_gift() -> void:
 	runed_bag.blessings.taken = [0, 3] as Array[int]
 	var damage_was: float = (runed_bag.bracer.resolve()[0] as SkillSpec).parts.values().reduce(func(sum: float, part: float) -> float: return sum + part, 0.0)
 	_main._choose_next(4)
-	_main._views[Station.Kind.MAPS]._cards[0].pressed.emit()
+	_main.map_view._cards[0].pressed.emit()
 	await process_frame
 	var runed_cards: Array = _main.blessing_view._cards
 	_expect("the third offering is open with three gifts", _main.blessing_view.visible and runed_cards.size() == 3)
@@ -1778,7 +1778,7 @@ func _check_who_waits() -> void:
 	_main.go_home(Run.LENGTH)
 	_main.open_station(Station.Kind.MAPS)
 	await process_frame
-	var end_table: MapTableView = _main._views[Station.Kind.MAPS]
+	var end_table: MapTableView = _main.map_view
 	var named: Array = end_table._cards.map(func(card: Button) -> String: return (card.get_node("BossTag") as Label).text.strip_edges())
 	_expect("the cards of the last doors name three different bosses: %s" % [named], named.size() == 3 and named[0] != named[1] and named[1] != named[2] and named[0] != named[2])
 	end_table.close()
@@ -1983,28 +1983,36 @@ func _check_cursed_door() -> void:
 	pilgrim.inventory.hunt_path.assign([1, 1, 0])
 	_main._choose_next(4)
 	await process_frame
-	var chart: MapTableView = _main._views[Station.Kind.MAPS]
+	var chart: MapTableView = _main.map_view
 	var ways := _main.hunt_map().reachable(pilgrim.inventory.hunt_path)
 	var open_nodes := chart._open_nodes()
 	_expect("the way on shows the whole hunt's map, and only the stages his road leads to are open: %d" % ways.size(),
 		chart.visible and paused and chart._nodes.size() == (Run.LENGTH - 1) * HuntMap.COLUMNS + 1 and not ways.is_empty()
 		and open_nodes.size() == ways.size() and chart._cards.size() == ways.size() and _main._offers.size() == ways.size()
 		and get_root().gui_get_focus_owner() == open_nodes[0] and chart._cards[0].visible)
+	# A door must be taken: Esc pauses over the map, the menu lies over it, and closing it gives the mark back.
+	await _press(&"ui_cancel")
+	var paused_over_map: bool = chart.visible and _main.pause_menu.visible and not _has_button("Save and leave") and _main.pause_menu.get_index() > chart.get_index()
+	await _press(&"ui_cancel")
+	await process_frame
+	await process_frame
+	_expect("Esc on the way on pauses over the map and never leaves it; the menu lies over the map, and closing it gives the mark back",
+		paused_over_map and chart.visible and not _main.pause_menu.visible and paused and get_root().gui_get_focus_owner() == open_nodes[0])
 	var smiths_ahead: Array = range(1, Run.LENGTH - 1).map(func(row: int) -> int: return _main.hunt_map().rows[row].filter(func(door: MapOffer) -> bool: return door.smith).size())
 	_expect("the smith stands on the map from the start, on stages far ahead too, and the window opens on his row",
 		smiths_ahead.all(func(count: int) -> bool: return count == 1) and absf(chart._sheet.position.y + MapTableView.scroll_for(4)) < 1.0
-		and chart._chart.visible and open_nodes[0].get_global_rect().intersects(Rect2(chart.global_position + MapTableView.CHART.position, MapTableView.CHART.size)))
+		and chart._chart.visible and open_nodes[0].get_global_rect().intersects(chart._chart.get_global_rect()))
 	var wheel := InputEventMouseButton.new()
 	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
 	wheel.pressed = true
-	wheel.position = chart.global_position + MapTableView.CHART.get_center()
+	wheel.position = chart._chart.get_global_rect().get_center()
 	wheel.global_position = wheel.position
 	get_root().warp_mouse(wheel.position)
 	await process_frame
 	Input.parse_input_event(wheel)
 	await process_frame
 	await process_frame
-	var on_a_stage: Vector2 = chart.get_global_transform().affine_inverse() * open_nodes[0].get_global_rect().get_center()
+	var on_a_stage: Vector2 = chart._board.get_global_transform().affine_inverse() * open_nodes[0].get_global_rect().get_center()
 	var holds := [chart.can_drag(MapTableView.CHART.position + Vector2(6, 6)), chart.can_drag(on_a_stage), chart.can_drag(Vector2(4, 4))]
 	var before_drag := chart._sheet.position.y
 	chart._dragging = true
@@ -2042,6 +2050,18 @@ func _check_cursed_door() -> void:
 		godsend._cards[0].pressed.emit()
 		await process_frame
 	_expect("and the door behind it is the one the map showed", _main.level.depth == 4 and _main.level.offer == _main.hunt_map().rows[3][ways[-1]])
+	# Given up over the way on, the hunt ends there: the map is not asked again and nothing is counted twice.
+	_main._choose_next(5)
+	await process_frame
+	var deeds_before: Array = pilgrim.inventory.deeds.active.map(func(deed: Deeds.Deed) -> String: return deed.progress())
+	_main.pause_menu.open(true, false)
+	await process_frame
+	_main._give_up()
+	await process_frame
+	await process_frame
+	_expect("giving up over the way on ends the hunt at home, with the map put away and no deed counted again",
+		_main.level.is_home and not chart.visible and not ScreenFrame.any_open() and not paused and _main._next_stage == 0
+		and pilgrim.inventory.deeds.active.map(func(deed: Deeds.Deed) -> String: return deed.progress()) == deeds_before)
 	_main.roads = false
 	_main.smith_odds = 0.0
 	_main._map = null
@@ -2649,7 +2669,7 @@ func _check_travel() -> void:
 		if _main._next_stage == 2:
 			break
 		await process_frame
-	var way_on: MapTableView = _main._views[Station.Kind.MAPS]
+	var way_on: MapTableView = _main.map_view
 	_expect("the portal leaves him before three doors", not level.is_home and _main._next_stage == 2 and way_on.visible)
 	_expect("and the next stage is saved", SaveFile.peek_depth(path) == 2)
 	# Home by hand, not through a door: the checks after this one count on the dice as they fall this way.
@@ -3079,7 +3099,7 @@ func _check_home() -> void:
 
 	await _go_to(Station.Kind.MAPS)
 	await _press(&"use")
-	var table: MapTableView = _main._views[Station.Kind.MAPS]
+	var table: MapTableView = _main.map_view
 	_expect("the table opens and pauses", table.visible and paused and table._cards.size() == 3)
 	var pictured := 0
 	for card: Button in table._cards:
@@ -3123,7 +3143,7 @@ func _check_home() -> void:
 	level.boss.take_hit({&"physical": 1e9}, Vector2.ZERO)
 	level.portal._age = Portal.DELAY
 	await _enter_portal()
-	var doors: MapTableView = _main._views[Station.Kind.MAPS]
+	var doors: MapTableView = _main.map_view
 	_expect("a cleared map leads to three doors, not home, and the next stage is saved", not level.is_home and doors.visible and paused and _main._next_stage == 2 and SaveFile.peek_depth(path) == 2)
 	doors.close()
 	await process_frame
@@ -6029,7 +6049,7 @@ func _check_rest_site() -> void:
 	var on_rest := view.cursor == SiteView.REST
 	view.take(SiteView.REST)
 	await process_frame
-	var table: MapTableView = _main._views[Station.Kind.MAPS]
+	var table: MapTableView = _main.map_view
 	_expect("a rest site has no fight and no gift: hurt, the cursor stands on rest, he rests, %s, and the way on opens for the stage after it" % said,
 		at >= 0 and shown and on_rest and cards >= 2 and not view.visible and absf(player.health - player.max_health() * (0.4 + MapOffer.SITE_HEAL)) < 1.5 and player.inventory.blessings.taken.size() == gifts_before
 		and _main._next_stage == 4 and table.visible and player.inventory.hunt_path == ([0, from, at] as Array[int]) and _main._next_depth() == 4)
