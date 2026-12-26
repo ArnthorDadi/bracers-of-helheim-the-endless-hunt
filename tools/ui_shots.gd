@@ -211,9 +211,10 @@ func _ends() -> void:
 	await _close()
 
 	await _open()
-	_main.start_map(3, 11)
+	# A won hunt is shown over the hall, where nothing can fell him under it.
+	_main.go_home(1)
 	await _frames(30)
-	_main.hud.show_ending(false, true)
+	_main.fall_screen.show_ending(false, true)
 	await _frames(600)
 	await _shot("52_win")
 	await _close()
