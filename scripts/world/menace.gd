@@ -40,7 +40,7 @@ static var hunted := true
 ## The swarm does not end with the boss: it comes on in waves, each harder than the last, and the clock runs on.
 ## He may leave by the portal or stay for the experience. Off, the map falls quiet at the boss's fall as it did.
 static var endless := true
-## How much mud lies on a stage: a share of Level.MIRES. 0 is none.
+## How much lies on a stage's floor: a share of Level.MIRES patches of mud or water, and of Level.PLATES spike plates. 0 is none.
 static var mire := 1.0
 
 

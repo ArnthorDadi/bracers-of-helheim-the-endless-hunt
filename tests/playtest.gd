@@ -6406,6 +6406,7 @@ func _check_rest_site() -> void:
 	await _check_touch()
 	await _check_mud()
 	await _check_arc()
+	await _check_spikes()
 	await _check_elite_hunt()
 
 
@@ -6730,6 +6731,65 @@ func _check_arc() -> void:
 	var wet_loss := whole - player.health
 	_expect("it reaches him too if he stands in the pool, capped: %.1f lost of %d" % [wet_loss, roundi(player.max_health())],
 		dry_loss == 0.0 and wet_loss > 0.0 and wet_loss <= player.max_health() * Mire.ARC_CAP * player.damage_taken() * level.offer.harm() + 0.01)
+
+
+func _check_spikes() -> void:
+	await _open()
+	var player: Player = _main.player
+	var level: Level = _main.level
+	Menace.mire = 1.0
+	var barrow := MapOffer.new()
+	barrow.biome = Biome.Kind.BARROW
+	_main.start_map(1, 5, barrow)
+	for i: int in 10:
+		await process_frame
+	var laid := level.plates.size()
+	var clear := level.plates.all(func(one: SpikePlate) -> bool: return level.mire_at(one.ground) == null and Vector2(DungeonMap.to_cell(one.ground) - level.map.start).length() >= Level.MIRE_FREE)
+	var ice := MapOffer.new()
+	ice.biome = Biome.Kind.ICE
+	_main.start_map(1, 5, ice)
+	for i: int in 10:
+		await process_frame
+	var in_ice := level.plates.size()
+	Menace.mire = 0.0
+	_main.start_map(1, 5, barrow)
+	for i: int in 10:
+		await process_frame
+	_expect("a barrow has spike plates in its floor, clear of the mud and of his start; an ice cave has none: %d" % laid,
+		laid >= 3 and laid <= Level.PLATES and clear and in_ice == 0 and level.plates.is_empty())
+	# One of the dead steps on it: it glows, then the spikes take a third of his health and none from one beside it.
+	var plate := SpikePlate.create(player.ground + Vector2(500, 0), level)
+	level.plates.append(plate)
+	level.actors.add_child(plate)
+	var on := level.spawn(Level.DRAUGR, plate.ground)
+	var beside := level.spawn(Level.DRAUGR, plate.ground + Vector2(SpikePlate.REACH + 40.0, 0))
+	for foe: Draugr in [on, beside]:
+		foe.set_process(false)
+		foe.max_health = 1000.0
+		foe.health = 1000.0
+		level.wake(foe)
+	on.ground = plate.ground
+	beside.ground = plate.ground + Vector2(SpikePlate.REACH + 40.0, 0)
+	plate.tick(0.01)
+	var armed := plate.state == SpikePlate.State.ARMED and on.health == 1000.0
+	plate.tick(SpikePlate.WAIT)
+	_expect("a step sets a plate off, and after a moment its spikes take a third of the health of the dead on it and none beside it: %d and %d" % [roundi(on.health), roundi(beside.health)],
+		armed and plate.state == SpikePlate.State.UP and absf(on.health - 1000.0 * (1.0 - SpikePlate.SHARE)) < 0.5 and beside.health == 1000.0)
+	# It rests, then works again; him it takes little from, and nothing while he dodges.
+	plate.tick(SpikePlate.STAND)
+	var resting := plate.state == SpikePlate.State.REST
+	plate.tick(0.01)
+	var still := plate.state == SpikePlate.State.REST
+	plate.tick(SpikePlate.REST)
+	on.ground = Vector2(-9000, -9000)
+	player.place(plate.ground)
+	player._grace_left = 0.0
+	var whole := player.health
+	plate.tick(0.01)
+	plate.tick(SpikePlate.WAIT)
+	var lost := whole - player.health
+	_expect("it rests and works again; of him the spikes take a little: %.1f of %d" % [lost, roundi(player.max_health())],
+		resting and still and lost > 0.0 and lost <= player.max_health() * SpikePlate.HIM * player.damage_taken() * level.offer.harm() + 0.01)
 
 
 func _check_touch() -> void:

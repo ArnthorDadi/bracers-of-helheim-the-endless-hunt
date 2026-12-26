@@ -120,6 +120,8 @@ const MIRES := 7 * DungeonMap.AREA
 const MIRE_FREE := 7.0
 const MIRE_APART := 12.0
 const MIRE_TRIES := 400 * DungeonMap.AREA
+## Spike plates on a barrow's floor.
+const PLATES := 6 * DungeonMap.AREA
 ## The same for the hall, which is small and lived in, and how much room a station keeps to itself, in cells.
 const FURNISHED := 0.4
 const STATION_ROOM := 2.2
@@ -178,6 +180,8 @@ var torches: Array[Torch] = []
 var props: Array[Prop] = []
 ## The mud that lies on this stage.
 var mires: Array[Mire] = []
+## The spike plates in this stage's floor.
+var plates: Array[SpikePlate] = []
 ## Steps to the player from nearby cells. Enemies follow it around corners.
 var player_field: PackedInt32Array = []
 var rng := RandomNumberGenerator.new()
@@ -365,6 +369,7 @@ func _clear(p_depth: int, map_seed: int) -> void:
 	_lay_floor()
 	_stand_props()
 	_lay_mires()
+	_lay_plates()
 
 
 func spawn(scene: PackedScene, at: Vector2) -> Draugr:
@@ -1065,6 +1070,41 @@ func _lay_mires() -> void:
 		var mire := Mire.create(DungeonMap.to_ground(Vector2(cell)), dice.randi(), Mire.REACH, Mire.kind_in(biome))
 		mires.append(mire)
 		actors.add_child(mire)
+
+
+## Spike plates in a barrow's floor, as far from his start and from each other as the mud is, and never under it.
+## Their own dice.
+func _lay_plates() -> void:
+	for old: SpikePlate in plates:
+		old.queue_free()
+	plates.clear()
+	if is_home or Menace.mire <= 0.0 or biome.kind != Biome.Kind.BARROW:
+		return
+	var dice := RandomNumberGenerator.new()
+	dice.seed = rng.seed * 37 + 1231
+	var wanted := roundi(PLATES * Menace.mire)
+	var cells: Array[Vector2i] = []
+	for mire: Mire in mires:
+		cells.append(DungeonMap.to_cell(mire.ground))
+	var taken := cells.size()
+	for attempt: int in MIRE_TRIES:
+		if cells.size() - taken >= wanted:
+			break
+		var cell := Vector2i(dice.randi() % DungeonMap.SIZE, dice.randi() % DungeonMap.SIZE)
+		if Vector2(cell - map.start).length() < MIRE_FREE or cells.any(func(other: Vector2i) -> bool: return Vector2(other - cell).length() < MIRE_APART):
+			continue
+		var open := true
+		for x: int in range(-1, 2):
+			for y: int in range(-1, 2):
+				var near := cell + Vector2i(x, y)
+				if not map.is_floor(near) or map.in_arena(near):
+					open = false
+		if not open:
+			continue
+		cells.append(cell)
+		var plate := SpikePlate.create(DungeonMap.to_ground(Vector2(cell)), self)
+		plates.append(plate)
+		actors.add_child(plate)
 
 
 ## The share of his speed whoever stands here keeps: less in mud.
