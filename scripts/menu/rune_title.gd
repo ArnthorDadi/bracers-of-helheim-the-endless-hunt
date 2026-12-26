@@ -33,7 +33,7 @@ const LETTERS := {
 	"-": [[0.05, 0.5, 0.45, 0.56]],
 	":": [[0.08, 0.3, 0.08, 0.36], [0.08, 0.72, 0.08, 0.78]],
 }
-const ICE := Color(0.78, 0.94, 1.0)
+const ICE := Palette.ICE
 const AMBER := Color(1.0, 0.68, 0.32)
 
 static func stroke_on(canvas: CanvasItem, points: PackedVector2Array, width: float, color: Color) -> void:

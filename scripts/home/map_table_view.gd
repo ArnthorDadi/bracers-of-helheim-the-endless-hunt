@@ -153,7 +153,7 @@ func _draw() -> void:
 	var row := 0
 	for deed: Deeds.Deed in inventory.deeds.active:
 		var at := Vector2(700, DEEDS_AT + row * DEED_HEIGHT)
-		TitleCard.draw_text(self, deed.text(), at, 17, Color(0.9, 0.92, 0.95), 4)
+		TitleCard.draw_text(self, deed.text(), at, 17, Palette.TEXT, 4)
 		TitleCard.draw_text(self, deed.progress(), at + Vector2(300, 0), 17, QUIET, 4)
 		RuneArt.draw_count(self, &"renown", "%d renown" % deed.renown, at + Vector2(400, 0), 17, Station.RUNE, 4)
 		row += 1
@@ -720,7 +720,7 @@ static func _describe(offer: MapOffer, on_the_way := false, sockets_full := fals
 		# A door where the gods give twice has one line more: its bonus follows its dangers at once, or a long prize pushes it off the card.
 		if not (on_the_way and offer.gifts() > 1):
 			lines.append("")
-		lines.append("[color=#%s]Bonus[/color]" % Color(0.55, 0.94, 0.55).to_html(false))
+		lines.append("[color=#%s]Bonus[/color]" % Palette.BETTER.to_html(false))
 		for prize: MapOffer.Prize in offer.prizes:
 			var bonus := BONUS_PICTURES[prize]
 			lines.append("%s %s" % [RuneArt.inline(bonus, RuneArt.RESOURCE_COLORS.get(bonus, Color(0.8, 0.85, 0.9)), 16), MapOffer.PRIZES[prize]])

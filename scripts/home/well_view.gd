@@ -2,7 +2,7 @@ class_name WellView
 extends StationView
 ## Mimir's well: souls for boons that outlast every hunt.
 
-const SOUL := Color(0.55, 0.95, 0.85)
+const SOUL := Palette.SOUL
 
 var _menu: MenuList
 
