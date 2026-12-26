@@ -3811,6 +3811,7 @@ func _check_screen() -> void:
 	await _drag(tiles[Orb.Kind.EMBER], tiles[Orb.Kind.AWL])
 	_expect("an orb's counter is not dragged anywhere", not root.gui_is_dragging() and tiles[Orb.Kind.EMBER].item == bag.find_orb(Orb.Kind.EMBER) and tiles[Orb.Kind.AWL].item != bag.find_orb(Orb.Kind.EMBER))
 	await _click(screen._socket_tiles[1])
+	_expect("a click takes no rune up either: two clicks do not change two runes", screen._lifted == null)
 	_expect("a click takes no rune out, for there is no bag, and says what can be done: %s" % screen._note.text, bag.bracer.sockets[1] != null and screen._note.text == BracerScreen.NO_BAG_RUNE)
 	await _drag(screen._socket_tiles[1], tiles[Orb.Kind.THREAD])
 	_expect("nor does a drag onto a counter", bag.bracer.sockets[1] != null and bag.slots.all(func(item: RefCounted) -> bool: return item == null or item is Orb))
@@ -3873,6 +3874,41 @@ func _check_orbs(screen: BracerScreen) -> void:
 	root.push_input(up, true)
 	await process_frame
 	_expect("letting go of Shift puts it back", screen._held == null)
+	# The keys alone: the mark walks the arm and the orbs, Enter takes up and sets down.
+	root.gui_release_focus()
+	await process_frame
+	await _press(&"ui_down")
+	_expect("with no mark, an arrow puts it on the first socket", root.gui_get_focus_owner() == screen._socket_tiles[0] and screen._card.visible)
+	var top_rune: Rune = bag.bracer.sockets[0]
+	var next_rune: Rune = bag.bracer.sockets[1]
+	await _press(&"ui_accept")
+	var taken_up: bool = screen._lifted == screen._socket_tiles[0] and screen._socket_tiles[0].lifted
+	await _press(&"ui_cancel")
+	var set_back: bool = screen._lifted == null and screen.visible and bag.bracer.sockets[0] == top_rune
+	await _press(&"ui_accept")
+	await _press(&"ui_down")
+	await _press(&"ui_accept")
+	_expect("Enter takes a rune up, Esc sets it back, and Enter on another socket sets it there: %d sockets" % bag.bracer.socket_count,
+		top_rune != null and taken_up and set_back and screen._lifted == null and bag.bracer.sockets[1] == top_rune and bag.bracer.sockets[0] == next_rune)
+	bag.add_orbs(Orb.Kind.EMBER, 1)
+	bag.changed.emit()
+	await process_frame
+	var embers := _orbs(Orb.Kind.EMBER)
+	for i: int in 4:
+		if root.gui_get_focus_owner() != tiles[Orb.Kind.EMBER]:
+			await _press(&"ui_right")
+	var on_orb: bool = root.gui_get_focus_owner() == tiles[Orb.Kind.EMBER] and screen._card.visible
+	await _press(&"ui_accept")
+	var orb_held: bool = screen._held != null and screen._held.kind == Orb.Kind.EMBER
+	for i: int in 4:
+		if not root.gui_get_focus_owner() in screen._socket_tiles:
+			await _press(&"ui_left")
+	var back_on_arm: bool = root.gui_get_focus_owner() == screen._socket_tiles[0]
+	await _press(&"ui_accept")
+	_expect("right from the arm is the orbs; Enter takes an ember, left is the arm again, and Enter there spends it%s" % ("" if Orb.create(Orb.Kind.EMBER, 1).problem(bag.bracer) == "" else ": the bracer takes no ember"),
+		on_orb and orb_held and back_on_arm and screen._held == null and _orbs(Orb.Kind.EMBER) == embers - 1)
+	var closed_stop := screen._socket_tiles.any(func(tile: ItemTile) -> bool: return tile.closed and tile.focus_mode != Control.FOCUS_NONE)
+	_expect("a socket the bracer has not is no stop for the mark", not closed_stop)
 	var link := screen._link_views.any(func(view: LinkView) -> bool: return view.visible and view.is_live())
 	_expect("a link that helps shows it", link == not bag.bracer.flows().is_empty())
 

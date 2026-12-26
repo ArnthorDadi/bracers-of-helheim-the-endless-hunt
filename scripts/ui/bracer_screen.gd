@@ -45,6 +45,8 @@ var _hovered: Control
 var _held: Orb
 ## It has been used with Shift down, so letting go of Shift puts it back.
 var _held_by_shift := false
+## The socket whose rune he has taken up, by a click or the mark, to set down in another.
+var _lifted: ItemTile
 var _cursor := Control.new()
 var _power := PowerView.new()
 var _effects := ForgeEffects.new()
@@ -76,6 +78,9 @@ func _input(event: InputEvent) -> void:
 	if is_visible_in_tree() and event.is_action_pressed(&"use"):
 		get_viewport().set_input_as_handled()
 		return
+	if is_visible_in_tree() and _keys(event):
+		get_viewport().set_input_as_handled()
+		return
 	if _held == null:
 		return
 	if event is InputEventMouseMotion:
@@ -93,10 +98,45 @@ func _gui_input(event: InputEvent) -> void:
 
 ## Lets go of the orb on the mouse. False when there is none.
 func put_back() -> bool:
+	if _lifted != null:
+		_lift(null)
+		return true
 	if _held == null:
 		return false
 	_hold(null)
 	return true
+
+
+## What the keys alone do here beyond walking the mark, which the engine does. True when the key was his.
+func _keys(event: InputEvent) -> bool:
+	# Another screen over this one has the keys.
+	if ScreenFrame.any_open():
+		return false
+	var marked := get_viewport().gui_get_focus_owner()
+	if marked == null:
+		# No mark yet: the first arrow puts it on the first socket. The mouse needs none.
+		for way: StringName in [&"ui_up", &"ui_down", &"ui_left", &"ui_right"]:
+			if event.is_action_pressed(way):
+				_socket_tiles[0].grab_focus()
+				return true
+		return false
+	var key := event as InputEventKey
+	var tile := marked as ItemTile
+	# Shift + Delete on a support is Shift + right click on it: never by one key alone, for it cannot be undone.
+	if key != null and key.pressed and not key.echo and key.shift_pressed and key.keycode in [KEY_DELETE, KEY_BACKSPACE] and tile != null and is_ancestor_of(tile):
+		_click(tile, MOUSE_BUTTON_RIGHT, true)
+		return true
+	return false
+
+
+## Takes up the rune in `tile`, or sets down the one taken up when `tile` is null.
+func _lift(tile: ItemTile) -> void:
+	if _lifted != null:
+		_lifted.lifted = false
+	_lifted = tile
+	if tile != null:
+		tile.lifted = true
+		Sound.play(&"socket")
 
 
 func _build() -> void:
@@ -143,9 +183,9 @@ func _build() -> void:
 	_add_label(_bag_label, Vector2(BAG_AT.x, 198), TypeScale.LIST)
 	_add_label(_note, Vector2(BAG_AT.x + 60, 200), TypeScale.BODY)
 	# The keys, bottom right, where every screen has them.
-	_hint.text = ScreenFrame.BACK_HINT
+	_hint.text = KEYS_HINT
 	_hint.add_theme_color_override("font_color", Palette.QUIET)
-	_add_label(_hint, Vector2(ScreenFrame.BOX.x - ScreenFrame.SIDE - TitleCard.width_of(ScreenFrame.BACK_HINT, TypeScale.SMALL), 668), TypeScale.SMALL)
+	_add_label(_hint, Vector2(ScreenFrame.BOX.x - ScreenFrame.SIDE - TitleCard.width_of(KEYS_HINT, TypeScale.SMALL), 668), TypeScale.SMALL)
 	_ready_line.add_theme_color_override("font_color", Palette.GOLD)
 	# Over the bracer, where the page is bare: what this stop is, and why the orbs are for now.
 	_add_label(_ready_line, Vector2(60, 56), TypeScale.BUTTON)
@@ -226,6 +266,7 @@ func _add_tile(place: ItemTile.Place, index: int, at: Vector2, tile_size: Vector
 	tile.position = at
 	tile.clicked.connect(_click)
 	tile.item_dropped.connect(_move)
+	tile.take_focus()
 	add_child(tile)
 	_watch(tile)
 	return tile
@@ -233,7 +274,9 @@ func _add_tile(place: ItemTile.Place, index: int, at: Vector2, tile_size: Vector
 
 ## Said when he reaches for an orb on a stage.
 ## There is no bag to take things out into.
-const NO_BAG_RUNE := "Drag it to another socket. Shift + right click destroys a support."
+const NO_BAG_RUNE := "Drag it to another socket, or Enter and choose one. Shift + right click, or Shift + Delete, destroys a support."
+## The keys that work here, bottom right.
+const KEYS_HINT := "Arrows  move    Enter  take or use    Esc  back"
 const NO_CRAFTING := "Crafting waits for the hall, between stages."
 
 
@@ -276,6 +319,14 @@ static func ready_rows(health: float, most: float, taken: float, crit: float, sp
 
 
 func _click(tile: ItemTile, button: MouseButton, shift: bool) -> void:
+	if _lifted != null:
+		var from := _lifted
+		_lift(null)
+		if button == MOUSE_BUTTON_LEFT and tile.place == ItemTile.Place.SOCKET:
+			# Set down where he points: in another socket it changes places, in its own it stays.
+			if tile != from and tile.accepts(from):
+				_move(from, tile)
+			return
 	if button == MOUSE_BUTTON_RIGHT:
 		# Shift + right click on what he wears always gets its answer, whatever is on the mouse:
 		# an orb still held from the last use must not swallow the click.
@@ -296,12 +347,19 @@ func _click(tile: ItemTile, button: MouseButton, shift: bool) -> void:
 	elif _held != null:
 		_use_held(tile, shift)
 	elif tile.place == ItemTile.Place.SOCKET and tile.item != null:
+		# By the keys it is taken up, and the next socket he chooses gets it. The mouse drags, and a
+		# click only says so: two clicks to look at two runes must not make them change places.
+		if tile.keyed:
+			_lift(tile)
 		_say(NO_BAG_RUNE, ItemTile.QUIET)
 	elif tile.item is Orb:
-		_say("Right click it, then left click what to use it on.", ItemTile.QUIET)
+		# A plain click or the mark takes an orb up too, as a right click does.
+		_click(tile, MOUSE_BUTTON_RIGHT, false)
 
 
 func _move(from: ItemTile, to: ItemTile) -> void:
+	# Dragged while another was taken up: that one is set down where it was.
+	_lift(null)
 	var inventory := player.inventory
 	match [from.place, to.place]:
 		[ItemTile.Place.SOCKET, ItemTile.Place.SOCKET]:
@@ -324,10 +382,17 @@ func _destroy(tile: ItemTile) -> void:
 		_say("%s is destroyed." % rune.title, ItemTile.WORSE)
 
 
+## The orb he holds goes with the mark when the keys moved it; under the mouse it stays on the mouse.
+func _carry(marked: Control) -> void:
+	if _held != null and marked is ItemTile and is_ancestor_of(marked) and not marked.get_global_rect().has_point(get_global_mouse_position()):
+		_cursor.position = marked.position + marked.size / 2.0
+
+
 func _hold(orb: Orb) -> void:
 	_held = orb
 	_held_by_shift = false
 	_cursor.position = get_local_mouse_position()
+	_carry(get_viewport().gui_get_focus_owner())
 	_cursor.queue_redraw()
 	for tile: ItemTile in _socket_tiles + _bag_tiles + [_worn_tile]:
 		tile.orb = orb
@@ -399,6 +464,7 @@ func _refresh() -> void:
 		# Dimmed: a skill rune that is not the one cast, or a support that helps nothing.
 		tile.idle = tile.item != null and (bracer.is_idle(tile.index) if (tile.item as Rune).is_skill() else BuildText.problem(tile.index, bracer) != "")
 	_put(_worn_tile, bracer)
+	_link_marks(bracer)
 	_show_gold()
 	var power := bracer.power()
 	# No bag to look into: his orbs stand as counters, dimmed when he has none of a kind.
@@ -415,6 +481,40 @@ func _refresh() -> void:
 	_update_card()
 	_show_new_bracer(bracer)
 	_show_new_links(bracer)
+
+
+## Where the mark goes from each place: down the arm's sockets to the bracer under them, and across to the orbs.
+func _link_marks(bracer: Bracer) -> void:
+	var arm: Array[ItemTile] = []
+	for tile: ItemTile in _socket_tiles:
+		tile.focus_mode = Control.FOCUS_NONE if tile.closed else Control.FOCUS_ALL
+		if not tile.closed:
+			arm.append(tile)
+	if _lifted != null and (_lifted.closed or _lifted.item == null):
+		_lift(null)
+	arm.append(_worn_tile)
+	var orbs: Array[ItemTile] = []
+	for tile: ItemTile in _bag_tiles:
+		tile.focus_mode = Control.FOCUS_ALL if tile.visible else Control.FOCUS_NONE
+		if tile.visible:
+			orbs.append(tile)
+	for i: int in arm.size():
+		var tile := arm[i]
+		tile.focus_neighbor_top = tile.get_path_to(arm[posmod(i - 1, arm.size())])
+		tile.focus_neighbor_bottom = tile.get_path_to(arm[posmod(i + 1, arm.size())])
+		tile.focus_neighbor_left = tile.get_path_to(tile)
+		tile.focus_neighbor_right = tile.get_path_to(orbs[0] if not orbs.is_empty() else tile)
+	for i: int in orbs.size():
+		var tile := orbs[i]
+		tile.focus_neighbor_left = tile.get_path_to(orbs[i - 1] if i > 0 else arm[0])
+		tile.focus_neighbor_right = tile.get_path_to(orbs[mini(i + 1, orbs.size() - 1)])
+		tile.focus_neighbor_top = tile.get_path_to(tile)
+		tile.focus_neighbor_bottom = tile.get_path_to(_continue if _continue.visible else tile)
+	if not orbs.is_empty():
+		_continue.focus_neighbor_top = _continue.get_path_to(orbs[0])
+		_continue.focus_neighbor_left = _continue.get_path_to(arm[-1])
+	_continue.focus_neighbor_bottom = _continue.get_path_to(_continue)
+	_continue.focus_neighbor_right = _continue.get_path_to(_continue)
 
 
 ## Something new in a place on the arm drops in.
@@ -626,6 +726,15 @@ func _watch(control: Control) -> void:
 		_hovered = control
 		_update_card())
 	control.mouse_exited.connect(func() -> void:
+		if _hovered == control:
+			_hovered = null
+			_update_card())
+	# The mark shows what the mouse shows, and carries the orb he holds.
+	control.focus_entered.connect(func() -> void:
+		_hovered = control
+		_carry(control)
+		_update_card())
+	control.focus_exited.connect(func() -> void:
 		if _hovered == control:
 			_hovered = null
 			_update_card())
