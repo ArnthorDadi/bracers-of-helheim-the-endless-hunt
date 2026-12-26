@@ -54,9 +54,9 @@ func draw(canvas: CanvasItem, corner: Vector2) -> void:
 	corner.y += 40.0 * gone * gone
 	var tier := KillStreak.tier_of(_count)
 	var size := 1.0 + 0.1 * (tier + 1) + 0.25 * _pop * _pop + 0.6 * _tier_pop * _tier_pop
-	_text(canvas, str(_count), corner, 44, size, color.lerp(Color(1, 1, 1, color.a), _pop * 0.6))
+	_text(canvas, str(_count), corner, TypeScale.BANNER, size, color.lerp(Color(1, 1, 1, color.a), _pop * 0.6))
 	var name := KillStreak.name_of(_count)
-	_text(canvas, "kills" if name == "" else name, corner + Vector2(0, 26), 20, 1.0 + 0.4 * _tier_pop * _tier_pop, color)
+	_text(canvas, "kills" if name == "" else name, corner + Vector2(0, 26), TypeScale.LEAD, 1.0 + 0.4 * _tier_pop * _tier_pop, color)
 	if _ended == 0.0:
 		canvas.draw_rect(Rect2(corner + Vector2(-BAR, 38), Vector2(BAR, 4)), Color(0, 0, 0, 0.6))
 		canvas.draw_rect(Rect2(corner + Vector2(-BAR * _left_share, 38), Vector2(BAR * _left_share, 4)), color)

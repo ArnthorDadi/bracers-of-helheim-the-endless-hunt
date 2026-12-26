@@ -10,6 +10,9 @@ const LEVEL_FILL_SPEED := 0.5
 const TIP_TIME := 6.0
 ## With this many enemies or fewer on the map, their number is shown.
 const FEW_LEFT := 20
+## From the sides of the screen in to everything that hangs on them.
+const EDGE := 24.0
+const TIP_SIZE := TypeScale.LIST
 const TIP_COLOR := Palette.LIT
 const DODGE_READY := Color(0.32, 0.81, 1.0)
 const DODGE_FILLING := Color(0.09, 0.25, 0.31)
@@ -140,12 +143,12 @@ static func top_line(stage: String, kills: int, opened: int, chests: int) -> Str
 func _draw() -> void:
 	# The summary after a fall has its own count, which no longer changes.
 	if not player.is_dead():
-		_text("Home" if level.is_home else top_line(Run.title(level.depth), level.kills, level.chests_opened, level.chests_here), Vector2(24, 36), 20)
+		_text("Home" if level.is_home else top_line(Run.title(level.depth), level.kills, level.chests_opened, level.chests_here), Vector2(EDGE, 36), TypeScale.LEAD)
 		if not level.is_home and level.left() <= FEW_LEFT and (level.left() > 0 or level.hidden() > 0) and banner == "":
 			# Only near the end, when it is a reason to stay and not a chore.
 			var ambushes := "" if level.hidden() == 0 else "%s%d ambush%s" % ["" if level.left() == 0 else "  +  ", level.hidden(), "" if level.hidden() == 1 else "es"]
-			_text("%s%s" % ["" if level.left() == 0 else "%d left" % level.left(), ambushes], Vector2(24, 88), 17, TIP_COLOR)
-		RuneArt.draw_count(self, &"coin", "%d gold" % player.inventory.gold, Vector2(24, 62), 17, Loot.GOLD_COLOR, 5)
+			_text("%s%s" % ["" if level.left() == 0 else "%d left" % level.left(), ambushes], Vector2(EDGE, 88), TypeScale.LIST, TIP_COLOR)
+		RuneArt.draw_count(self, &"coin", "%d gold" % player.inventory.gold, Vector2(EDGE, 62), TypeScale.LIST, Palette.GOLD, TypeScale.outline_of(TypeScale.LIST))
 		# The artifacts he holds, small, in the order he took them. The one under the pointer says what it is.
 		var held := player.inventory.artifacts.held
 		for i: int in held.size():
@@ -155,7 +158,7 @@ func _draw() -> void:
 			_draw_artifact_words(held[pointed], pointed, held.size())
 	# A fallen hunter has no bars: the ways on from his fall stand where they were.
 	if not player.is_dead():
-		_health.draw(self, Rect2(24, size.y - 50, 280, 24))
+		_health.draw(self, Rect2(EDGE, size.y - 50, 280, 24))
 	if not level.is_home and not player.is_dead():
 		_draw_level()
 	# A fall and an ending have the screen to themselves: the clock and the boss's bar lay over their words.
@@ -172,18 +175,18 @@ func _draw() -> void:
 		_draw_boss_bar()
 	# The ending has the middle of the screen to itself.
 	if level.is_home and not _ending():
-		_centered("Choose your next map at the map table" if level.portal == null else "Walk into the portal", size.y - 116, 20, TIP_COLOR)
+		_centered("Choose your next map at the map table" if level.portal == null else "Walk into the portal", size.y - 116, TypeScale.LEAD, TIP_COLOR)
 	for i: int in _messages.size():
 		var message := _messages[_messages.size() - 1 - i]
-		_text(message[0], Vector2(24, size.y - 128 - i * 24), 17, Color(message[1], minf(1.0, message[2])))
+		_text(message[0], Vector2(EDGE, size.y - 128 - i * 24), TypeScale.LIST, Color(message[1], minf(1.0, message[2])))
 	if not _tips.is_empty() and not player.is_dead() and not _card.is_shown():
 		_draw_tip()
 	if banner != "":
 		# Under the gold, clear of the boss bar.
-		_text(banner, Vector2(24, 114), 15, TIP_COLOR)
+		_text(banner, Vector2(EDGE, 114), TypeScale.BODY, TIP_COLOR)
 	if not player.is_dead():
 		# Under the minimap.
-		_streak.draw(self, Vector2(size.x - 24, 250))
+		_streak.draw(self, Vector2(size.x - EDGE, 250))
 		_clear.draw(self, Vector2(size.x - 30, 330))
 		_card.draw(self, Vector2(size.x / 2.0, size.y * _card_height))
 
@@ -192,16 +195,16 @@ func _draw() -> void:
 func _draw_tip() -> void:
 	var font := ThemeDB.fallback_font
 	var title: String = _tips[0][0] + "  "
-	var title_width := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
-	var width := title_width + font.get_string_size(_tips[0][1], HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
+	var title_width := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, TIP_SIZE).x
+	var width := title_width + font.get_string_size(_tips[0][1], HORIZONTAL_ALIGNMENT_LEFT, -1, TIP_SIZE).x
 	var alpha := minf(1.0, minf(_tip_left, TIP_TIME - _tip_left) * 3.0)
 	var left := (size.x - width) / 2.0
 	# Above the lines of messages on the left, which reach the middle when they are long.
 	var y := size.y - TIP_UP
 	draw_rect(Rect2(left - 18, y - 24, width + 36, 36), Color(Palette.SHADE, Palette.SHADE.a * alpha))
 	draw_rect(Rect2(left - 18, y - 24, 4, 36), Color(TIP_COLOR, alpha))
-	_text(title, Vector2(left, y), 19, Color(TIP_COLOR, alpha))
-	_text(_tips[0][1], Vector2(left + title_width, y), 19, Color(Palette.TEXT, alpha))
+	_text(title, Vector2(left, y), TIP_SIZE, Color(TIP_COLOR, alpha))
+	_text(_tips[0][1], Vector2(left + title_width, y), TIP_SIZE, Color(Palette.TEXT, alpha))
 
 
 ## What the clock shows, as minutes and seconds.
@@ -219,7 +222,7 @@ func is_clock_red() -> bool:
 func _draw_clock() -> void:
 	var y := CLOCK_Y
 	if not is_clock_red():
-		_centered(clock_words(), y, 24, Palette.TEXT)
+		_centered(clock_words(), y, TypeScale.BUTTON, Palette.TEXT)
 		return
 	var beat := 1.0 - fposmod(level.time_left, 1.0)
 	_centered(clock_words(), y + 4.0, roundi(30.0 + 8.0 * (1.0 - beat)), Color(1.0, 0.25 + 0.3 * beat, 0.2 + 0.25 * beat))
@@ -310,7 +313,7 @@ func level_shown() -> float:
 ## A thin bar under the health that kills fill, and the level it leads from.
 func _draw_level() -> void:
 	var growth := player.inventory.growth
-	var bar := Rect2(24, size.y - 21, 280, 5)
+	var bar := Rect2(EDGE, size.y - 21, 280, 5)
 	draw_rect(bar, Color(0.0, 0.0, 0.0, 0.55))
 	# What the last kills gave is white, until the gold has caught up.
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * growth.share(), bar.size.y)), Color(1.0, 0.98, 0.9))
@@ -320,8 +323,8 @@ func _draw_level() -> void:
 		draw_rect(bar.grow(4.0 * _level_flash), Color(1.0, 0.95, 0.75, _level_flash))
 	# Between "HP" and the count, over the health: beside the bar it sat under the dodge marks.
 	var words := "Level %d" % growth.level()
-	var width := ThemeDB.fallback_font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-	_text(words, Vector2(bar.get_center().x - width / 2.0, size.y - 58.0), 15, Palette.GOLD.lerp(Palette.TEXT, _level_flash))
+	var width := ThemeDB.fallback_font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.BODY).x
+	_text(words, Vector2(bar.get_center().x - width / 2.0, size.y - 58.0), TypeScale.BODY, Palette.GOLD.lerp(Palette.TEXT, _level_flash))
 
 
 ## Slanted bars beside the health that fill as dodges come back.
@@ -353,7 +356,7 @@ func _draw_last_stand() -> void:
 func _draw_skills() -> void:
 	_skills.draw(self, size, player.skills, player.cooldowns)
 	if player.skills.is_empty():
-		_centered("No skill rune! Press I.", size.y - 50, 18, Palette.DANGER)
+		_centered("No skill rune! Press I.", size.y - 50, TypeScale.LIST, Palette.DANGER)
 	# His side weapons stand small beside it: the rune, its level, and dark from below while it is not ready.
 	# Every place he has for one is shown, the empty ones as frames: a level of a weapon takes no place.
 	var growth := player.inventory.growth
@@ -375,7 +378,7 @@ func _draw_skills() -> void:
 			draw_rect(rect.grow(3.0), Color(Palette.GOLD, 0.45), false, 1.0)
 		else:
 			draw_rect(rect, Color(spec.rune.color, 0.8), false, 2.0)
-			_text("%d" % growth.held(rise), rect.end - Vector2(9, 2), 13, Palette.GOLD)
+			_text("%d" % growth.held(rise), rect.end - Vector2(9, 2), TypeScale.SMALL, Palette.GOLD)
 
 
 ## Where the side weapon he took as number `index` stands: right of his skill, at the foot of the screen.
@@ -390,13 +393,13 @@ static func sworn_line(oaths: Array[int]) -> String:
 
 func _draw_boss_bar() -> void:
 	if not _card.is_shown():
-		_centered(level.boss.title, 42 + BOSS_DOWN, 20, Palette.WORSE.lightened(0.2))
+		_centered(level.boss.title, 42 + BOSS_DOWN, TypeScale.LEAD, Palette.WORSE.lightened(0.2))
 		# How he fights, for the first seconds of the fight.
 		var fades := clampf(BOSS_WAY_TIME - _boss_met, 0.0, 1.0) * _boss_filled
 		if fades > 0.0:
-			_centered(Level.way_of(level.boss.title, true), 90 + BOSS_DOWN, 15, Color(Palette.TEXT, fades))
+			_centered(Level.way_of(level.boss.title, true), 90 + BOSS_DOWN, TypeScale.BODY, Color(Palette.TEXT, fades))
 			# And what he swore to fight under, while there is still time to remember it.
-			_centered(sworn_line(player.inventory.oaths), 112 + BOSS_DOWN, 15, Color(MapTableView.OATH, fades))
+			_centered(sworn_line(player.inventory.oaths), 112 + BOSS_DOWN, TypeScale.BODY, Color(MapTableView.OATH, fades))
 	_boss_health.draw(self, Rect2(size.x / 2.0 - 240, 52 + BOSS_DOWN, 480, 16), Color(0.8, 0.18, 0.14), Color(0.75, 0.6, 0.45), _boss_filled)
 
 
@@ -407,7 +410,7 @@ func _centered(text: String, y: float, font_size: int, color: Color = Palette.TE
 
 func _text(text: String, at: Vector2, font_size: int, color: Color = Palette.TEXT) -> void:
 	var font := ThemeDB.fallback_font
-	draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 5, Color(Palette.DARK, Palette.OUTLINE_ALPHA * color.a))
+	draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, TypeScale.outline_of(font_size), Color(Palette.DARK, Palette.OUTLINE_ALPHA * color.a))
 	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
 
@@ -434,8 +437,8 @@ func _draw_artifact_words(id: StringName, index: int, count: int) -> void:
 	var words := artifact_words(id)
 	var font := ThemeDB.fallback_font
 	var top := artifact_rect(count - 1).end.y + 6.0
-	var wide := maxf(font.get_string_size(words[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x, font.get_string_size(words[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x)
+	var wide := maxf(font.get_string_size(words[0], HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.LIST).x, font.get_string_size(words[1], HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.SMALL).x)
 	draw_rect(Rect2(18.0, top, wide + 20.0, 50.0), Color(Palette.DARK, 0.85))
 	draw_rect(artifact_rect(index).grow(1.0), Artifacts.COLOR, false, 2.0)
-	_text(words[0], Vector2(28.0, top + 21.0), 17, Artifacts.COLOR)
-	_text(words[1], Vector2(28.0, top + 41.0), 14)
+	_text(words[0], Vector2(28.0, top + 21.0), TypeScale.LIST, Artifacts.COLOR)
+	_text(words[1], Vector2(28.0, top + 41.0), TypeScale.SMALL)
