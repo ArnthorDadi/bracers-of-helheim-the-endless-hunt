@@ -385,7 +385,7 @@ static var _textures: Dictionary[StringName, ImageTexture] = {}
 
 ## What each resource is drawn in, wherever it is counted.
 const RESOURCE_COLORS: Dictionary[StringName, Color] = {
-	&"coin": Color(1.0, 0.82, 0.3), &"soul": Color(0.55, 0.95, 0.85), &"renown": Color(0.35, 0.85, 1.0)}
+	&"coin": Color(1.0, 0.82, 0.3), &"soul": Palette.SOUL, &"renown": Palette.RENOWN}
 
 
 ## How wide a resource's picture stands beside words of this size, with the gap after it.

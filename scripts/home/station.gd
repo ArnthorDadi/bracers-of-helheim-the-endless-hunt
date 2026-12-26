@@ -10,8 +10,8 @@ const REACH := 105.0
 const LIT := Color(1.0, 0.8, 0.45)
 const QUIET := Color(0.75, 0.8, 0.88, 0.75)
 const COAL := Color(1.0, 0.5, 0.15)
-const RUNE := Color(0.35, 0.85, 1.0)
-const SOUL := Color(0.55, 0.95, 0.85)
+const RUNE := Palette.RENOWN
+const SOUL := Palette.SOUL
 
 var kind: Kind
 var ground: Vector2

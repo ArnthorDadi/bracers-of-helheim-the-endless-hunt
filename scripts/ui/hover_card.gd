@@ -18,7 +18,7 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# Over everything else on the screen, also runes that drop in.
 	z_index = 5
-	_style.bg_color = Color(0.055, 0.075, 0.11)
+	_style.bg_color = Palette.PANEL
 	_style.set_border_width_all(2)
 	_style.set_content_margin_all(16)
 	add_theme_stylebox_override("panel", _style)

@@ -4,8 +4,8 @@ extends Control
 
 signal closed
 
-const PANEL := Color(0.055, 0.075, 0.11)
-const BORDER := Color(0.33, 0.42, 0.53)
+const PANEL := Palette.PANEL
+const BORDER := Palette.BORDER
 const QUIET := ItemTile.QUIET
 const GOLD := Color(1.0, 0.8, 0.45)
 

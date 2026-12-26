@@ -4,7 +4,7 @@ extends Control
 
 const MENU_AT := Vector2(78, 372)
 ## Of a row that destroys something.
-const DANGER := Color(1.0, 0.42, 0.36)
+const DANGER := Palette.DANGER
 ## Added to the name of a save that New game replaced. Only the last one is kept.
 const OLD := ".old"
 const KEYS := "Arrows   choose          Enter   select          Esc   back"
@@ -137,7 +137,7 @@ func ask_new_game(saved: Dictionary) -> void:
 	var menu := MenuList.new()
 	menu.carved = true
 	menu.add_heading("Start over? This deletes your saved game:", 24)
-	menu.add_note("Stage %d   ·   %s gold   ·   all your loot and runes" % [saved["depth"], grouped(saved["gold"])], Color(0.9, 0.92, 0.95))
+	menu.add_note("Stage %d   ·   %s gold   ·   all your loot and runes" % [saved["depth"], grouped(saved["gold"])], Palette.TEXT)
 	if saved["bracer"] != "":
 		menu.add_note(saved["bracer"], saved["color"])
 	menu.add_note("").custom_minimum_size.y = 6
