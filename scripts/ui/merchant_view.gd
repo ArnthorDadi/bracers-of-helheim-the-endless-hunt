@@ -103,7 +103,7 @@ func row_rect(row: int) -> Rect2:
 func _draw() -> void:
 	var age := (Time.get_ticks_msec() - _opened_at) / 1000.0
 	var fade := minf(1.0, age / 0.15)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.01, 0.03, 0.78 * fade))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(Palette.DARK, Palette.DIM_ALPHA * fade))
 	var font := get_theme_default_font()
 	var title := "Merchant"
 	var width := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x
@@ -137,6 +137,6 @@ func _draw() -> void:
 		draw_string(font, Vector2(mark.end.x + 18.0, rect.position.y + 29.0), ware.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(color, fade * dim))
 		draw_string(font, Vector2(mark.end.x + 18.0, rect.position.y + 54.0), ware.says, HORIZONTAL_ALIGNMENT_LEFT, rect.end.x - mark.end.x - 150.0, 15, Color(1, 1, 1, fade * dim))
 		var price := "Sold" if ware.sold else "%d gold" % int(ware.price)
-		var price_color := Palette.DIMMED if ware.sold else Loot.GOLD_COLOR if can_buy(row) else Color(1.0, 0.45, 0.4)
+		var price_color := Palette.DIMMED if ware.sold else Loot.GOLD_COLOR if can_buy(row) else Palette.WORSE
 		var price_width := font.get_string_size(price, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 		draw_string(font, Vector2(rect.end.x - price_width - 18.0, rect.get_center().y + 7.0), price, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(price_color, fade))

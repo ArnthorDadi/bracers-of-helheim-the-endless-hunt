@@ -14,7 +14,7 @@ var _on_map := true
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.02, 0.05, 0.78))
+	draw_rect(Rect2(Vector2.ZERO, size), Palette.dim())
 
 
 ## `on_map` is false at home, where there is nothing to give up.
@@ -68,7 +68,7 @@ func _ask_give_up() -> void:
 	menu.add_heading("Give up the hunt?")
 	menu.add_heading("All you carry is lost. This cannot be undone.", 16)
 	menu.add_item("Keep hunting", back)
-	menu.tint(menu.add_item("Give up", gave_up.emit), Color(0.85, 0.42, 0.36), Color(1.0, 0.5, 0.4))
+	menu.tint(menu.add_item("Give up", gave_up.emit), Palette.DANGER.darkened(0.15), Palette.DANGER)
 	_swap(menu)
 
 

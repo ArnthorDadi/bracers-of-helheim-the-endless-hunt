@@ -8,7 +8,7 @@ signal chosen(rise: int)
 
 const GOLD := Palette.GOLD
 const QUIET := Palette.QUIET
-const PANEL := Color(0.05, 0.07, 0.11)
+const PANEL := Palette.PANEL
 const CARD := Vector2(600, 88)
 const GAP := 12.0
 ## No key or click chooses sooner than this, in real seconds: he was in the middle of a fight, hammering.
@@ -148,7 +148,7 @@ static func held_text(rise: int, held: int, worth := -1.0) -> String:
 
 func _draw() -> void:
 	var fade := minf(1.0, _age / 0.15)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.01, 0.03, 0.78 * fade))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(Palette.DARK, Palette.DIM_ALPHA * fade))
 	var font := get_theme_default_font()
 	# A ring of light that runs out from the middle, once.
 	var ring := minf(1.0, _age / 0.5)

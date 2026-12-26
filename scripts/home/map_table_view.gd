@@ -714,7 +714,7 @@ static func _describe(offer: MapOffer, on_the_way := false, sockets_full := fals
 		lines.append("No bonus.")
 	else:
 		var danger_head := "[font_size=18]Cursed: blows land %d%% harder[/font_size]" % roundi((MapOffer.CURSE_HARM - 1.0) * 100.0) if offer.is_cursed() else "Danger"
-		lines.append("[color=#%s]%s[/color]" % [Color(1.0, 0.45, 0.35).to_html(false), danger_head])
+		lines.append("[color=#%s]%s[/color]" % [Palette.DANGER.to_html(false), danger_head])
 		for danger: MapOffer.Danger in offer.dangers:
 			lines.append(MapOffer.DANGERS[danger])
 		# A door where the gods give twice has one line more: its bonus follows its dangers at once, or a long prize pushes it off the card.

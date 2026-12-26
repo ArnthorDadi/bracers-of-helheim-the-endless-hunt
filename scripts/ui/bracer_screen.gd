@@ -69,7 +69,7 @@ func _ready() -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.05, 0.93))
+	draw_rect(Rect2(Vector2.ZERO, size), Palette.dim())
 
 
 func _input(event: InputEvent) -> void:
