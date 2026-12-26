@@ -62,6 +62,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	ScreenFrame.centre(self)
 	_body = BODY.instantiate()
 	_body.position = FEET
 	_body.scale = Vector2(9, 9)

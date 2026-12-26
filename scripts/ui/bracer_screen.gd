@@ -63,6 +63,7 @@ var _no_orbs: Array[Orb] = []
 
 
 func _ready() -> void:
+	ScreenFrame.centre(self)
 	_build()
 	player.inventory.changed.connect(_refresh)
 	player.inventory.gold_changed.connect(_show_gold)
@@ -71,7 +72,7 @@ func _ready() -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Palette.dim())
+	draw_rect(ScreenFrame.ground_of(self), Palette.dim())
 
 
 func _input(event: InputEvent) -> void:
@@ -84,7 +85,7 @@ func _input(event: InputEvent) -> void:
 	if _held == null:
 		return
 	if event is InputEventMouseMotion:
-		_cursor.position = (event as InputEventMouseMotion).position
+		_cursor.position = get_local_mouse_position()
 	elif event is InputEventKey and (event as InputEventKey).keycode == KEY_SHIFT and not event.is_pressed() and _held_by_shift:
 		put_back()
 

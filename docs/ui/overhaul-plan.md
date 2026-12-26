@@ -114,7 +114,7 @@ Settings and Controls are carved when opened from the title and plain when opene
   - [x] the hunt map sheet and `biome_picture.gd`: sizes from the type scale, the lit edge on the stage under the mark, shared sounds. The hide, the roads and the biome pictures keep their own colours: they are pictures of things, not chrome.
 - [x] 25. Stats sheet (`stats_view.gd`) and tab bar (`menu_tabs.gd`) as carved tabs. The "Gear" tab is renamed: the screen behind it shows the bracer, runes, orbs and artifacts, no gear. The bare Q and E key boxes at the ends of the bar get a word or an arrow.
 - [x] 26. Bracer screen (`bracer_screen.gd`, 639 lines), three PRs.
-  - [x] layout on the frame: the keys bottom right, Continue carved, sizes from the type scale. **Not centred in a wide window:** the arm, its sockets and links are placed from the window's corner in many places; left for the cleanup.
+  - [x] layout on the frame: the keys bottom right, Continue carved, sizes from the type scale. Centred in a wide window since task 31.
   - [x] tiles, links, forge effects, power number: the lit edge on the tile under the mouse, the power number from the type scale. The iron of the links and the forge's sparks keep their own colours: pictures of things. Artifact names keep 12 and 13 px where fourteen of them share the column; task 31 looks at that.
   - [x] keys-only: arrows walk the sockets, the bracer and the orbs, the card shows for the mark, Enter takes a rune or an orb up and sets it down or spends it, Esc sets it back, Shift + Delete destroys a support. A plain click takes an orb up too; a rune is taken up by Enter only, for the mouse drags it. Links are no stop: their card is for the mouse.
 
@@ -136,7 +136,10 @@ Audits with a checklist, not new building: the shared pieces already carry motio
 - [x] 30. Keys-only audit: every screen can be finished without the mouse; focus is always visible; lists follow the task 2 rule
   - Fixed: W A S D moved the mark only on choice screens and the hoard; the walking keys are now lent to the menu actions everywhere, and follow a rebind. The oaths over the hunt's map could not be reached by keys; they are left of the first stage. The sparring menu and the stats sheet did not go round. In a menu list left and right could find a stop of the screen behind it.
   - **Open, for the owner:** on the hunt's map the stages he cannot take yet are read by the mouse only, and up and down can move the marked stage out of sight. The bracer screen opens with no mark until the first arrow (so the mouse sees none). Esc does nothing while making ready (Continue is the way on), so the pause menu is out of reach there. The tabs' Q and E caps are written as shipped, not as rebound. Links on the bracer have their card for the mouse only. The hint line says only what Esc does on most screens.
-- [ ] 31. Readability audit: smallest text 18 px at 1080p, contrast 4.5:1, a wide and a narrow window; fixed by changing `Palette` and `TypeScale`
+- [x] 31. Readability audit: smallest text 18 px at 1080p, contrast 4.5:1, a wide and a narrow window; fixed by changing `Palette` and `TypeScale`
+  - Size: the smallest words are 12 in the 720-high frame, which is 18 px at 1080p: at the floor, not under it (the hoard's bracer lines, artifact lines on the bracer screen). A test fails on a named font size under 12.
+  - Contrast: the palette's word colours are tested at 4.5:1 on a panel and on the dimmed game since task 3. Not measured: words drawn straight over the fight (HUD), which lean on their outline.
+  - Wide window (1720 x 720): frames and choice screens were centred already; the bracer screen and the stats sheet hung on the left edge and are centred now (`ScreenFrame.centre`). Narrow and tall: the scripted hunts run in a taller frame and pass.
 - [ ] 32. Cleanup: delete `StationView` and unused constants. A test fails if a file under `scripts/ui`, `scripts/home` or `scripts/menu` holds a `Color(` or a literal font size outside `Palette` and `TypeScale`.
 
 ## After the MVP
