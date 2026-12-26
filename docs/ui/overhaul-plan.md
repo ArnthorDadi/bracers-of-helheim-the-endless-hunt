@@ -101,7 +101,7 @@ Settings and Controls are carved when opened from the title and plain when opene
 - [x] 18. Blessing (`blessing_view.gd`). Moves family: from `StationView` with buttons to the choice base.
 - [x] 19. Omen (`omen_view.gd`) and rest site (`site_view.gd`)
 - [x] 20. Merchant (`merchant_view.gd`): choice base plus prices and the "cannot pay" and "sold" states
-- [ ] 21. Hoard chest (`hoard_view.gd`, 835 lines), two PRs:
+- [x] 21. Hoard chest (`hoard_view.gd`, 835 lines), two PRs:
   - [x] colours, type and card frame
   - [x] walked and left as the choice screens are, spin kept. **Not moved onto `ChoiceScreen`:** the reels, the chest and the compare panel are its own drawing, and rebuilding 860 lines unseen was judged a worse risk than a screen that follows the rules by its own code. It wraps and makes the shared sounds; Esc takes "Leave them all" once the pictures have landed, as the rules say. Moving it for real is open, for after the owner's hunt.
 
@@ -109,7 +109,7 @@ Settings and Controls are carved when opened from the title and plain when opene
 
 - [x] 22. Rune stone (`rune_stone_view.gd`). First screen with a hover card: check task 12 here.
 - [x] 23. Forge (`forge_view.gd`)
-- [ ] 24. Map table (`map_table_view.gd`, 691 lines), two PRs:
+- [x] 24. Map table (`map_table_view.gd`, 691 lines), two PRs:
   - [x] door cards and oath buttons, and the table itself onto the shared frame
   - [x] the hunt map sheet and `biome_picture.gd`: sizes from the type scale, the lit edge on the stage under the mark, shared sounds. The hide, the roads and the biome pictures keep their own colours: they are pictures of things, not chrome.
 - [x] 25. Stats sheet (`stats_view.gd`) and tab bar (`menu_tabs.gd`) as carved tabs. The "Gear" tab is renamed: the screen behind it shows the bracer, runes, orbs and artifacts, no gear. The bare Q and E key boxes at the ends of the bar get a word or an arrow.
