@@ -44,6 +44,10 @@ Two kinds.
 
 **Carved** (`RuneTitle`): capitals only, drawn as strokes. A dark stroke `weight + 4` wide, then the colour darkened by 0.42 at `weight`, then the colour itself at 0.55 of the weight, lifted up and left by 0.14 of it. Height is cap height.
 
+The set has A to Z, 0 to 9 and `' . , ! ? % + / ( ) - :`. Any other character draws a crossed box, so a gap shows on screen. A test reads every button label and short heading in the scripts and fails if one would lose a character.
+
+Tried at every height in the table (task 7). At 21 and above it reads well. At 15 it reads, but digits and `%` are tight: use 15 for short words such as a tab's name, not for a price or a sentence.
+
 **Plain:** the engine's default font, with a `dark` outline.
 
 | Name | Plain size | Carved height | Carved weight | For | Today |
