@@ -26,6 +26,7 @@ func setup(p_level: Level, at: Vector2) -> void:
 	tip_title = "Shield-bearers"
 	tip = "They block from the front. Strike as they swing, or get behind."
 	kind_name = "Shield-bearer"
+	shard_worth = Growth.RARE
 	max_health *= TOUGHER
 	health = max_health
 	_speed *= SLOWER

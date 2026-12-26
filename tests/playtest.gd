@@ -4717,6 +4717,7 @@ func _check_levels() -> void:
 	for frame: int in 30:
 		await process_frame
 	level.levels = true
+	level.shard_luck = 100.0
 	_main.ceremonies = true
 	for foe: Draugr in level.enemies.duplicate():
 		foe.process_mode = Node.PROCESS_MODE_DISABLED
@@ -4785,6 +4786,7 @@ func _check_levels() -> void:
 	growth.taken.append(0)
 	_main.ceremonies = false
 	level.levels = true
+	level.shard_luck = 100.0
 	growth.xp = Growth.need(growth.level()) - 1
 	var rises_before := growth.taken.size()
 	kill.call()
@@ -5212,6 +5214,7 @@ func _check_exp_shards() -> void:
 	var player := _main.player
 	var growth := player.inventory.growth
 	level.levels = true
+	level.shard_luck = 100.0
 	_main.ceremonies = false
 	for enemy: Draugr in level.enemies.duplicate():
 		if enemy != level.boss:
@@ -5258,6 +5261,23 @@ func _check_exp_shards() -> void:
 	for frame: int in 240:
 		await process_frame
 	_expect("and is his", of_kind.call(ExpShard).is_empty() and growth.taken.size() * 1000 + growth.xp + growth.level() * 100000 != taken_before)
+	# Left to its own luck, most of the many leave nothing, and the rarer kinds leave more, in a color of their own.
+	level.shard_luck = 1.0
+	var many := 300
+	for kill: int in many:
+		level.spawn(Level.DRAUGR, player.ground + Vector2(400, 0)).take_hit({&"physical": 1e9}, Vector2.ZERO, Vector2.RIGHT)
+	var left: int = of_kind.call(ExpShard).size()
+	var named := level.spawn(Level.DRAUGR, player.ground + Vector2(400, 40))
+	named.make_elite(0)
+	named.take_hit({&"physical": 1e9}, Vector2.ZERO, Vector2.RIGHT)
+	level.shard_luck = 100.0
+	level.spawn(Level.CHANTER, player.ground + Vector2(400, 80)).take_hit({&"physical": 1e9}, Vector2.ZERO, Vector2.RIGHT)
+	var worths := {}
+	for shard: ExpShard in of_kind.call(ExpShard):
+		worths[shard.worth] = shard.color()
+	_expect("one kill in five leaves a shard, a named one always, and each worth has its color: %d of %d, %s" % [left, many, worths.keys()],
+		left > many * Growth.odds(Growth.KILL) * 0.6 and left < many * Growth.odds(Growth.KILL) * 1.4 and of_kind.call(ExpShard).size() == left + 2
+		and worths.keys() == [Growth.KILL, Growth.ELITE, Growth.RARE] and worths.values().all(func(color: Color) -> bool: return worths.values().count(color) == 1))
 	await _close()
 
 

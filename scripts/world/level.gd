@@ -141,6 +141,10 @@ var map_seed_used := 0
 ## Everything alive, including sleepers.
 var enemies: Array[Draugr] = []
 var awake: Array[Draugr] = []
+## Times how often a kill leaves its shard. Checks that count shards set it high, so every kill leaves one.
+var shard_luck := 1.0
+## Their own dice, so a map is the same whatever was killed on it.
+var _shard_dice := RandomNumberGenerator.new()
 var ambushes: Array[Vector2] = []
 ## Graves that have not let their draugr out yet.
 var graves := 0
@@ -325,6 +329,7 @@ func _clear(p_depth: int, map_seed: int) -> void:
 	rng.seed = map_seed
 	map_seed_used = map_seed
 	swarm = Swarm.new(self, map_seed)
+	_shard_dice.seed = map_seed * 43 + 389
 	time_left = stage_time()
 	map = DungeonMap.new(map_seed)
 	for child: Node in actors.get_children():
@@ -578,10 +583,11 @@ func on_enemy_died(enemy: Draugr) -> void:
 	sound(&"draugr_die", enemy.ground)
 	player.heal(player.inventory.stat(&"life_on_kill", 0.0))
 	if levels and not is_home and deeds != null:
-		# Nothing is handed over at the kill. It lies where the enemy fell, a little to one side so two do
-		# not hide each other, and a boss's comes to him.
-		var worth := Growth.BOSS if enemy == boss else Growth.ELITE if enemy.elite_name != "" else Growth.KILL
-		add_effect(ExpShard.create(self, map.constrain(enemy.ground + Vector2.from_angle(kills * 2.4) * 10.0, 10.0), worth, enemy == boss))
+		# Nothing is handed over at the kill, and most of the many leave nothing at all. What is left lies
+		# where the enemy fell, a little to one side so two do not hide each other, and a boss's comes to him.
+		var worth := Growth.BOSS if enemy == boss else enemy.shard_worth
+		if _shard_dice.randf() < Growth.odds(worth) * shard_luck:
+			add_effect(ExpShard.create(self, map.constrain(enemy.ground + Vector2.from_angle(kills * 2.4) * 10.0, 10.0), worth, enemy == boss))
 	# Loot is a boss's and a chest's. A kill leaves none: no gear, no rune, no orb, no gold, no blood.
 	if enemy.loot_source == Loot.Source.BOSS:
 		_boss_loot(enemy)

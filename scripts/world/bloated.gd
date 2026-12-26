@@ -21,6 +21,7 @@ func setup(p_level: Level, at: Vector2) -> void:
 	super(p_level, at)
 	tip_title = "Bloated draugr"
 	kind_name = "Bloated %s" % kind_name
+	shard_worth = Growth.RARE
 	tip = "They burst when they die. Stand back, or kill them chilled."
 	max_health *= TOUGHER
 	health = max_health
