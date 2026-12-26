@@ -1275,7 +1275,7 @@ func _test_home() -> void:
 			not sided.side_offers().has(Growth.SIDE_BASE), sided.held(side_one), sided.taken.size() == side_full + 1, sided.sides(), sided.side_offers(), sided.taken.size(),
 			side_twin.sides() == sided.sides() and side_twin.held(side_one) == Growth.SIDE_MOST, sided_none.taken.size(), sided.mods().size(),
 			side_second_words.contains("35%") and side_second_words.contains("25%")],
-		[3, true, true, true, true, true, Growth.SIDE_MOST, true, [side_one, side_other] as Array[int], [side_other] as Array[int], Growth.SIDE_MOST + 1,
+		[3, true, true, true, true, true, Growth.SIDE_MOST, true, [side_one, side_other] as Array[int], (range(Growth.SIDE_BASE, Growth.SIDE_BASE + Growth.SIDE.size()).filter(func(rise: int) -> bool: return rise != Growth.SIDE_BASE and rise != side_one)) as Array[int], Growth.SIDE_MOST + 1,
 			true, 0, 0, true])
 	var side_bag := Inventory.new()
 	side_bag.growth.waiting = 10

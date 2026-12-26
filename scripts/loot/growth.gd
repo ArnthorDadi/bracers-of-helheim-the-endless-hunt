@@ -21,7 +21,7 @@ const SIDE: Array[StringName] = [&"mjolnir", &"jotunn", &"nifl", &"storm", &"sur
 ## What a side weapon is called among the rises he took: this and its place in SIDE.
 const SIDE_BASE := 100
 ## How many different ones he can hold, and the highest level of one. One at its highest is never offered.
-const SIDE_CAP := 2
+const SIDE_CAP := 4
 const SIDE_MOST := 5
 ## The share of its power it fires with at level 1, and what each level adds: its full power at the highest.
 const SIDE_SHARE := 0.25
