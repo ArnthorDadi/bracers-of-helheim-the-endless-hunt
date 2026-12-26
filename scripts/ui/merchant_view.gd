@@ -121,7 +121,7 @@ func _draw() -> void:
 		var color: Color = MapOffer.SHOP_COLOR if going else wares[row].color
 		var dim := 1.0 if going or can_buy(row) else 0.4
 		Paper.sheet(self, rect, fade)
-		draw_rect(rect, Color(LevelView.PANEL, fade))
+		draw_rect(rect, Color(Palette.PANEL, fade))
 		draw_rect(rect, Color(color, fade * dim * (1.0 if marked else 0.55)), false, 4.0 if marked else 2.0)
 		if marked:
 			draw_rect(rect.grow(7.0), Color(1, 1, 1, 0.8), false, 2.0)

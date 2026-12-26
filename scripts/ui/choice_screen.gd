@@ -177,7 +177,8 @@ func _input(event: InputEvent) -> void:
 		return
 	if not is_listening():
 		# Deaf to what would choose or move. Esc still reaches Main, which pauses over it.
-		if (event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton) and not event.is_action(&"ui_cancel"):
+		# Everything but the mouse moving: a key, a click, a pad, and an action sent by code.
+		if not event is InputEventMouseMotion and not event.is_action(&"ui_cancel"):
 			get_viewport().set_input_as_handled()
 		return
 	# W and S walk the list as the arrows do; the arrows themselves move Godot's focus.

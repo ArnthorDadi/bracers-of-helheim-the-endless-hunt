@@ -153,7 +153,7 @@ func _draw() -> void:
 		var color: Color = said["color"]
 		var marked := card == _cursor and is_listening()
 		Paper.sheet(self, rect, fade)
-		draw_rect(rect, Color(LevelView.PANEL, fade))
+		draw_rect(rect, Color(Palette.PANEL, fade))
 		draw_rect(rect, Color(color, fade * (1.0 if marked else 0.55)), false, 4.0 if marked else 2.0)
 		var mark := Rect2(rect.position, Vector2(height, height))
 		draw_rect(mark, Color(color, fade * 0.16))

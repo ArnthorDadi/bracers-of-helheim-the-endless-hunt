@@ -119,7 +119,7 @@ func _hunt() -> void:
 	# Its cards come up by the clock on the wall, not by frames.
 	await _seconds(2.0)
 	await _shot("32_level_up")
-	_main.level_view.hide()
+	_main.level_view.close()
 	bag.growth.waiting = 0
 	paused = false
 

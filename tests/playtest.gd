@@ -4735,22 +4735,29 @@ func _check_levels() -> void:
 			await process_frame
 	await press.call(&"ui_accept")
 	_expect("it hears nothing at first: he was hammering keys in a fight", not view.is_listening() and view.visible and growth.waiting == 1)
-	view._opened_at -= 1000
+	view.deaf = 0.0
 	await press.call(&"skill_1")
 	_expect("no key but his choice closes it", view.visible and paused and growth.waiting == 1)
+	_expect("the HUD and the map are away while he chooses, and the mark starts on the middle card", not _main.hud.visible and not _main.minimap.visible and view.cursor == 1)
 	await press.call(&"ui_left")
-	# The rises stand as a column of cards, as a chest's prizes do: up and down walk it and stop at its ends.
+	# The rises stand as a column of cards with the two buttons under them: up and down walk it, round the ends.
 	await press.call(&"ui_up")
-	var rise_top := view._cursor
+	var rise_top := view.cursor
 	for i: int in 4:
 		await press.call(&"ui_down")
-	var rise_bottom := view._cursor
+	var rise_bottom := view.cursor
 	await press.call(&"ui_right")
-	var on_skip := view._cursor
-	for i: int in 3:
-		await press.call(&"ui_up")
-	_expect("the rises are a column of wide cards that up and down walk, with the two buttons under them: %d, %d" % [rise_bottom, on_skip], on_skip == LevelView.SKIP and view._card(0).position.x == view._card(1).position.x and view._card(1).position.y > view._card(0).end.y
-		and view._card(2).position.y > view._card(1).end.y and view._card(0).size.x > 3.0 * view._card(0).size.y and rise_top == 0 and rise_bottom == LevelView.REROLL and view._cursor == 0)
+	var on_skip := view.cursor
+	await press.call(&"ui_down")
+	_expect("the rises are a column of wide cards that up and down walk, with the two buttons under them: %d, %d" % [rise_bottom, on_skip], on_skip == LevelView.SKIP and view.card_rect(0).position.x == view.card_rect(1).position.x and view.card_rect(1).position.y > view.card_rect(0).end.y
+		and view.card_rect(2).position.y > view.card_rect(1).end.y and view.card_rect(0).size.x > 3.0 * view.card_rect(0).size.y and rise_top == 0 and rise_bottom == LevelView.SKIP and view.cursor == 0)
+	# Esc does not skip the choice: it pauses over it, without the row that would lose it, and comes back to it.
+	await press.call(&"ui_cancel")
+	var paused_over := _main.pause_menu.visible and view.visible and paused
+	await press.call(&"ui_cancel")
+	_expect("Esc pauses over the choice and comes back to it, the fight still stopped, the mark where it was", paused_over and not _main.pause_menu.visible and view.visible and paused and view.cursor == 0 and growth.waiting == 1)
+	view.deaf = 0.0
+	await process_frame
 	var chosen: int = view.offers()[0]
 	await press.call(&"ui_accept")
 	_expect("choosing one closes it, the fight goes on, and the rise is his: %s" % Growth.title(chosen), not view.visible and not paused and growth.taken == [chosen] and growth.waiting == 0
@@ -5881,7 +5888,7 @@ func _check_side_weapons() -> void:
 	await process_frame
 	var view := _main.level_view
 	var last: int = view.offers()[2]
-	view._opened_at -= 1000
+	view.deaf = 0.0
 	view.take(2)
 	await process_frame
 	_expect("his first level offers a side weapon as its last card, never his main rune, and taking it arms him: %s" % Growth.title(last),
@@ -5891,7 +5898,6 @@ func _check_side_weapons() -> void:
 	growth.waiting = 1
 	_main._level_up()
 	await process_frame
-	view._opened_at -= 1000
 	var first_deal := view.offers().duplicate()
 	var level_was := growth.level()
 	var deals := 0
@@ -5901,18 +5907,18 @@ func _check_side_weapons() -> void:
 		await process_frame
 		if view.offers() != before:
 			deals += 1
-	var click := InputEventMouseButton.new()
-	click.button_index = MOUSE_BUTTON_LEFT
-	click.pressed = true
-	click.position = view.button_rect(LevelView.SKIP).get_center()
 	var rises_held := growth.taken.size()
 	var xp_was := growth.xp
-	view.handle(click)
+	var under := view.card_rect(LevelView.REROLL).position.y > view.card_rect(2).end.y and view.card_rect(LevelView.SKIP).position.y > view.card_rect(LevelView.REROLL).end.y
+	UiSound.heard.clear()
+	view.press(LevelView.REROLL)
+	var refused := view.visible and UiSound.heard == ([&"deny"] as Array[StringName])
+	view.press(LevelView.SKIP)
 	await process_frame
-	_expect("the cards are dealt anew %d times and then no more; a click on Skip lets the level pass: no rise, a little exp, the fight goes on" % deals,
+	_expect("the cards are dealt anew %d times and then no more, and it says so; Skip lets the level pass: no rise, a little exp, the fight goes on" % deals,
 		deals == Growth.REROLLS and view.offers() != first_deal and growth.rerolls_left() == 0 and view.visible == false and not paused and growth.waiting == 0
 		and growth.taken.size() == rises_held + 1 and growth.taken[-1] == Growth.SKIP and growth.level() == level_was and growth.xp > xp_was
-		and view.button_rect(LevelView.REROLL).position.y > view._card(2).end.y and view.button_rect(LevelView.SKIP).position.x > view.button_rect(LevelView.REROLL).end.x)
+		and under and refused)
 	# A side weapon at its highest level, whose rise he holds, evolves when a chest opens.
 	growth.taken.clear()
 	growth.evolved.clear()
