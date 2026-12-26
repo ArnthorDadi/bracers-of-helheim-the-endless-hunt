@@ -3211,21 +3211,31 @@ func _check_home() -> void:
 	_expect("the forge sells no socket: a socket opens with the support rune that fills it", not _has_button("Add a socket") and not _has_button("Buy an awl") and bag.bracer.socket_count == 2)
 	var forge_purse := bag.gold
 	bag.gold = 0
-	(_main._views[Station.Kind.FORGE] as ForgeView)._refresh()
+	_main.forge_view._refresh()
 	await process_frame
-	_expect("without gold there is nothing to buy", _button("Buy an ember").disabled and _main._views[Station.Kind.FORGE].find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return button.text.contains("thread")).is_empty())
+	var ember_row := _button("Buy an ember") as CarvedButton
+	var had_none := _orbs(Orb.Kind.EMBER)
+	var ember_heard: Array[String] = []
+	var hear_chosen := func() -> void: ember_heard.append("chosen")
+	var hear_refused := func() -> void: ember_heard.append("refused")
+	ember_row.chosen.connect(hear_chosen)
+	ember_row.refused.connect(hear_refused)
+	ember_row.pressed.emit()
+	ember_row.chosen.disconnect(hear_chosen)
+	ember_row.refused.disconnect(hear_refused)
+	_expect("without gold there is nothing to buy: the row says what he lacks and a press is refused", ember_row.locked.contains("need") and ember_heard == ["refused"] and _orbs(Orb.Kind.EMBER) == had_none and _main.forge_view.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return button.text.contains("thread")).is_empty())
 	bag.gold = Inventory.ORB_PRICES[Orb.Kind.EMBER]
-	(_main._views[Station.Kind.FORGE] as ForgeView)._refresh()
+	_main.forge_view._refresh()
 	await process_frame
 	var had_embers := _orbs(Orb.Kind.EMBER)
 	await _choose("Buy an ember")
-	_expect("gold buys an ember at the forge", _orbs(Orb.Kind.EMBER) == had_embers + 1 and bag.gold == 0 and _button("Buy an ember").disabled)
+	_expect("gold buys an ember at the forge", _orbs(Orb.Kind.EMBER) == had_embers + 1 and bag.gold == 0 and (_button("Buy an ember") as CarvedButton).locked != "")
 	bag.find_orb(Orb.Kind.EMBER).count = had_embers
 	bag.gold = forge_purse
-	(_main._views[Station.Kind.FORGE] as ForgeView)._refresh()
+	_main.forge_view._refresh()
 	await process_frame
 	await _choose("Done")
-	_expect("Done leaves", _main._open_view() == null and not paused)
+	_expect("Done leaves", not _main.forge_view.visible and not ScreenFrame.any_open() and not paused)
 
 	# Runes he carries that he never carved: set straight in place, for the stone must not count them as known.
 	for id: StringName in [&"splinter", &"leap", &"nifl"]:
