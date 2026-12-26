@@ -1,136 +1,139 @@
 class_name BlessingView
-extends StationView
-## Three gifts as a column of wide cards, as a chest's prizes and a level's rises stand: on each its name and
-## what kind of gift it is to the left, what it gives and how it stands with what he carries to the right.
-## He takes one for the rest of the hunt. There is no way out but to choose.
+extends ChoiceScreen
+## Three gifts as a column of wide cards, as a level's rises stand: on each its name, what it gives, what kind
+## of gift it is and what it leads to, and at the right how it stands with what he carries.
+## He takes one for the rest of the hunt. There is no way out but to choose: Esc opens the pause menu over it.
 
-signal chosen(blessing: int)
+signal gift_chosen(blessing: int)
 
-const CARD := Vector2(1120, 88)
-const GAP := 10.0
-## Where the name's column ends and the words begin, from a card's left edge.
-const NAME_WIDE := 400.0
-## The picture at the left of a card, and the room it takes from the name.
-const PICTURE := 48.0
-const PICTURE_ROOM := 62.0
+const WIDTH := 1120.0
+const BARGAIN := Color(1.0, 0.45, 0.35)
+const GOLD := Palette.GOLD
+const QUIET := Palette.QUIET
 ## The pictures of stats no artifact changes: those of the support runes that do the same.
 const OTHER_PICTURES: Dictionary = {&"life_on_hit": &"oath", &"aftershock": &"echo", &"burning": &"pyre"}
-const BARGAIN := Color(1.0, 0.45, 0.35)
-## Size of the line that says which joined gift a card leads to.
-const WAY_SIZE := 15
 
-var _cards: Array[Button] = []
-var _picked := false
+var inventory: Inventory
+var _offers: Array[int] = []
 ## The card that is Hel's bargain, or -1, and whether he took it.
 var _bargain := -1
 var bargained := false
 ## The card the Norns smiled on, or -1, and whether he took it.
 var _lucky := -1
 var lucked := false
+var _carried := Control.new()
 
 
 func _init() -> void:
 	super()
-	_title = "A gift of the gods"
-	_line = "Choose one. It is yours until the hunt ends."
-	_footer = ""
+	closable = false
+	heading = "A gift of the gods"
+	line = "Choose one. It is yours until the hunt ends."
+	_carried.custom_minimum_size = Vector2(WIDTH, 0)
+	_carried.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_carried.draw.connect(_draw_carried)
+	_list.add_child(_carried)
+	chosen.connect(_take)
 
 
 ## `second` for the gift a cursed road adds.
 ## `bargain` is the card that comes twice for a price, or -1.
 func set_offers(blessings: Array[int], second := false, bargain := -1, lucky := -1) -> void:
-	_picked = false
+	_offers = blessings.duplicate()
 	_bargain = bargain
 	bargained = false
 	_lucky = lucky
 	lucked = false
-	_title = "A second gift, for the cursed road" if second else "A gift of the gods"
-	_line = "Choose one. It is yours until the hunt ends." if bargain < 0 else "Choose one. The last is Hel's bargain: more, at a price."
+	heading = "A second gift" if second else "A gift of the gods"
+	line = "For the cursed road. Choose one. It is yours until the hunt ends." if second else "Choose one. It is yours until the hunt ends."
+	if bargain >= 0:
+		line = "Choose one. The last is Hel's bargain: more, at a price."
 	# Whose gifts these are and why, where there is something to say: his first of the hunt, and Hel's hand in it.
 	if bargain >= 0:
-		_line = "%s %s" % [Lore.WHY_HEL, _line]
+		line = "%s %s" % [Lore.WHY_HEL, line]
 	elif not second and inventory != null and inventory.blessings.taken.is_empty():
-		_line = "%s %s" % [Lore.WHY_GODS, _line]
+		line = "%s %s" % [Lore.WHY_GODS, line]
 	if lucky >= 0:
-		_title = "The Norns smile on you"
-		_line = "Choose one. A rare thing: one of them is given twice, freely."
-	for card: Button in _cards:
-		card.queue_free()
-	_cards.clear()
+		heading = "The Norns smile on you"
+		line = "Choose one. A rare thing: one of them is given twice, freely."
+	clear()
 	for i: int in blessings.size():
-		_cards.append(_add_card(blessings[i], Vector2(80, 168 + i * (CARD.y + GAP)), i == bargain, i == lucky))
+		var card := add_card(_card_of(blessings[i], i == bargain, i == lucky))
+		if i == lucky:
+			Flourish.glint(card, Color(GOLD, 0.7), 110.0)
+	_list.move_child(_carried, -1)
+	# As tall as what he carries needs, and nothing when he carries nothing.
+	_carried.custom_minimum_size.y = 0.0 if inventory == null or inventory.blessings.taken.is_empty() else 40.0 + 24.0 * _carried_rows().size()
+	_carried.queue_redraw()
 
 
-func open() -> void:
-	super()
-	_cards[0].grab_focus()
-
-
-## Esc closes any station, but here it would throw the gift away.
-func close() -> void:
-	if _picked:
-		super()
-
-
-func _draw() -> void:
-	super()
-	if inventory.blessings.taken.is_empty():
+func _take(card: int) -> void:
+	if not visible or card < 0 or card >= _offers.size():
 		return
-	# What he already carries, so a choice can build on it.
-	TitleCard.draw_text(self, "You carry", Vector2(80, 496), 18, GOLD, 4)
-	var at := Vector2(80, 524)
+	Sound.play(&"power_up")
+	bargained = card == _bargain
+	lucked = card == _lucky
+	close()
+	gift_chosen.emit(_offers[card])
+
+
+func _card_of(blessing: int, bargain: bool, lucky: bool) -> ChoiceCard:
+	var gifts := inventory.blessings
+	var words := card_words(gifts, blessing, bargain, lucky, Blessings.is_joined(blessing) and not inventory.found.has(blessing))
+	var card := ChoiceCard.new()
+	card.custom_minimum_size.x = WIDTH
+	card.color = BARGAIN if bargain else GOLD if lucky else Blessings.color(blessing)
+	card.title = words["title"]
+	card.body = words["body"]
+	card.note = words["note"]
+	card.note_color = words["note_color"]
+	card.held = words["held"]
+	card.tag = words["tag"]
+	card.tag_color = card.color
+	# The Norns' own sound plays for theirs.
+	card.sounds = true
+	var art := picture_of(blessing)
+	if art != &"":
+		card.picture = RuneArt.picture(art, GOLD if lucky else Blessings.color(blessing))
+	return card
+
+
+## What he already carries, under the cards, so a choice can build on it.
+func _draw_carried() -> void:
+	if inventory == null or inventory.blessings.taken.is_empty():
+		return
+	var font := ThemeDB.fallback_font
+	var say := func(words: String, at: Vector2, color: Color) -> float:
+		_carried.draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.BODY, TypeScale.outline_of(TypeScale.BODY), Palette.outline())
+		_carried.draw_string(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.BODY, color)
+		return font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.BODY).x
+	say.call("You carry", Vector2(0, 30), GOLD)
+	var rows := _carried_rows()
+	for row: int in rows.size():
+		var at := Vector2(0, 56 + 24 * row)
+		for gift: Array in rows[row]:
+			at.x += say.call(gift[0], at, gift[1]) + 28
+
+
+## The gifts he carries as rows of [words, colour] that each fit the cards' width.
+func _carried_rows() -> Array[Array]:
+	var font := ThemeDB.fallback_font
+	var rows: Array[Array] = [[]]
+	var used := 0.0
 	for blessing: int in Blessings.ALL.size():
 		var held := inventory.blessings.held(blessing)
 		if held == 0:
 			continue
 		var words := Blessings.title(blessing) if held == 1 else "%s x%d" % [Blessings.title(blessing), held]
-		if at.x + TitleCard.width_of(words, 17) > size.x - 80:
-			at = Vector2(80, at.y + 26)
-		TitleCard.draw_text(self, words, at, 17, Blessings.color(blessing), 4)
-		at.x += TitleCard.width_of(words, 17) + 28
+		var wide := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.BODY).x
+		if used + wide > WIDTH and not rows[-1].is_empty():
+			rows.append([])
+			used = 0.0
+		rows[-1].append([words, Blessings.color(blessing)])
+		used += wide + 28
+	return rows
 
 
-func _add_card(blessing: int, at: Vector2, bargain := false, lucky := false) -> Button:
-	var card := Button.new()
-	card.position = at
-	card.size = CARD
-	style_card(card, BARGAIN if bargain else (GOLD if lucky else Blessings.color(blessing)))
-	card.pressed.connect(func() -> void:
-		Sound.play(&"power_up")
-		_picked = true
-		bargained = bargain
-		lucked = lucky
-		close()
-		chosen.emit(blessing))
-	add_child(card)
-	if lucky:
-		Flourish.glint(card, Color(GOLD, 0.7), 110.0)
-	var art := picture_of(blessing)
-	if art != &"":
-		var picture := TextureRect.new()
-		picture.texture = RuneArt.picture(art, GOLD if lucky else Blessings.color(blessing))
-		picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		picture.stretch_mode = TextureRect.STRETCH_SCALE
-		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		picture.position = Vector2(20.0, (CARD.y - PICTURE) / 2.0)
-		picture.size = Vector2(PICTURE, PICTURE)
-		card.add_child(picture)
-	var words := row_words(describe(inventory.blessings, blessing, bargain, lucky, Blessings.is_joined(blessing) and not inventory.found.has(blessing)))
-	for side: int in 2:
-		var text := RichTextLabel.new()
-		text.bbcode_enabled = true
-		text.scroll_active = false
-		text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		text.position = Vector2(22.0 + PICTURE_ROOM if side == 0 else NAME_WIDE + 22.0, 13.0)
-		text.size = Vector2((NAME_WIDE - PICTURE_ROOM if side == 0 else CARD.x - NAME_WIDE - 22.0) - 22.0, CARD.y - 18.0)
-		text.add_theme_font_size_override("normal_font_size", 18)
-		text.text = words[side]
-		card.add_child(text)
-	return card
-
-
-## A card's words for a wide row, from `describe`: the name and what kind of gift it is, then what it gives,
-## how it stands with what he carries and what it leads to. Smaller type, for a row is lower than a box was.
 ## The picture a gift's card shows: its rune's for a rune gift, else that of the artifact or support rune
 ## that changes the same thing, so one thing has one picture wherever he meets it. Empty when there is none.
 static func picture_of(blessing: int) -> StringName:
@@ -143,20 +146,6 @@ static func picture_of(blessing: int) -> StringName:
 	return OTHER_PICTURES.get(stat, &"")
 
 
-static func row_words(described: String) -> Array[String]:
-	var parts: Array[PackedStringArray] = [[], [], []]
-	var part := 0
-	for line: String in described.split("\n"):
-		if line == "" and part < 2:
-			part += 1
-		elif line != "":
-			parts[part].append(line)
-	var small := func(text: String) -> String:
-		return text.replace("[font_size=30]", "[font_size=24]").replace("[font_size=18]", "[font_size=14]").replace("[font_size=%d]" % WAY_SIZE, "[font_size=14]")
-	var foot := "[font_size=14]%s[/font_size]" % "   ".join(parts[2]).replace("[font_size=18]", "").replace("[font_size=%d]" % WAY_SIZE, "").replace("[/font_size]", "")
-	return [small.call("\n".join(parts[0])), "%s\n%s" % ["\n".join(parts[1]), foot]]
-
-
 ## What a card says of the ones he carries already: how many of how many, and whether this pick fills it.
 static func carry_words(held: int, most: int, adding: int) -> String:
 	if held == 0:
@@ -166,43 +155,60 @@ static func carry_words(held: int, most: int, adding: int) -> String:
 	return "You carry %d of %d. This adds %s." % [held, most, adds]
 
 
-## What a card says: the gift, how it stands with what he carries, and what it leads to.
-static func describe(gifts: Blessings, blessing: int, bargain := false, lucky := false, unfound := false) -> String:
+## What a card says, by where it stands on the card: "title", "tag" beside it, "body" (what the gift gives),
+## "note" under it (what kind of gift it is and what it leads to) with "note_color", and "held" at the right.
+static func card_words(gifts: Blessings, blessing: int, bargain := false, lucky := false, unfound := false) -> Dictionary:
 	var held := gifts.held(blessing)
-	var lines: PackedStringArray = ["[font_size=30][color=#%s]%s[/color][/font_size]" % [Blessings.color(blessing).to_html(false), Blessings.title(blessing)]]
+	var notes: PackedStringArray = []
+	var tag := ""
+	var opens := false
 	if lucky:
-		lines.append("[font_size=18][color=#%s]The Norns smile: given twice, freely[/color][/font_size]" % GOLD.to_html(false))
+		notes.append("The Norns smile: given twice, freely")
+		tag = "Norns' gift"
 	if bargain:
-		lines.append("[font_size=18][color=#%s]Hel's bargain: given twice, for %d%% of your health[/color][/font_size]" % [BARGAIN.to_html(false), roundi(Blessings.BARGAIN_PRICE * 100.0)])
+		notes.append("Hel's bargain: given twice, for %d%% of your health" % roundi(Blessings.BARGAIN_PRICE * 100.0))
+		tag = "Hel's bargain"
 	if Blessings.is_joined(blessing):
 		var both := Blessings.parents(blessing)
-		lines.append("[font_size=18][color=#%s]Joined gift of %s and %s[/color][/font_size]" % [GOLD.to_html(false), Blessings.title(both[0]), Blessings.title(both[1])])
+		notes.append("Joined gift of %s and %s" % [Blessings.title(both[0]), Blessings.title(both[1])])
+		tag = "Joined gift" if tag == "" else tag
 	if Blessings.is_runed(blessing):
-		lines.append("[font_size=18][color=#%s]For a rune on your bracer[/color][/font_size]" % Blessings.color(blessing).to_html(false))
-	lines.append("")
-	if bargain or lucky:
-		# The sum of both, in the colour of the line above that says "given twice": nobody has to double it
-		# in his head while weighing the price. In place of the plain words, for the card has no line to spare.
-		var sum := Blessings.twice_text(blessing)
-		var first := sum.get_slice(". ", 0)
-		lines.append("[color=#%s]%s[/color]%s" % [(BARGAIN if bargain else GOLD).to_html(false), first, sum.substr(first.length())])
-	else:
-		lines.append(Blessings.text(blessing))
-	lines.append("")
-	if Blessings.is_joined(blessing) or Blessings.is_runed(blessing):
-		# A joined gift he has never held on any hunt says that instead, one more for the tally: the card has
-		# no room for both, and "given once" matters less than "new".
-		lines.append("[color=#%s]%s[/color]" % [(GOLD if unfound else QUIET).to_html(false), "Never held before." if unfound else "Given once."])
-	else:
-		lines.append("[color=#%s]%s[/color]" % [QUIET.to_html(false), carry_words(held, int(Blessings.ALL[blessing][5]), 2 if bargain or lucky else 1)])
+		notes.append("For a rune on your bracer")
+		tag = "Rune gift" if tag == "" else tag
 	# Only the first time: after that the way is already open or already known.
 	if held == 0:
+		var ways: PackedStringArray = []
 		for way: Array in gifts.leads_to(blessing):
 			var joined: int = way[0]
 			var other: int = way[1]
 			if gifts.held(other) > 0:
-				lines.append("[font_size=18][color=#%s]Opens %s[/color][/font_size]" % [GOLD.to_html(false), Blessings.title(joined)])
+				# What it opens now stands before what it may open one day.
+				ways.insert(0, "Opens %s" % Blessings.title(joined))
+				opens = true
 			else:
-				# Short and small enough for one line each: Thor's Fury leads two ways, and two wrapped lines ran off the card.
-				lines.append("[font_size=%d][color=#%s]With %s: %s[/color][/font_size]" % [WAY_SIZE, QUIET.to_html(false), Blessings.title(other), Blessings.title(joined)])
-	return "\n".join(lines)
+				ways.append("With %s: %s" % [Blessings.title(other), Blessings.title(joined)])
+		notes.append_array(ways)
+	# One colour a line: the price first, then what is rare, then what is his own rune's.
+	var note_color := QUIET
+	if bargain:
+		note_color = BARGAIN
+	elif lucky or opens or Blessings.is_joined(blessing):
+		note_color = GOLD
+	elif Blessings.is_runed(blessing):
+		note_color = Blessings.color(blessing)
+	var carry: String
+	if Blessings.is_joined(blessing) or Blessings.is_runed(blessing):
+		# A joined gift he has never held on any hunt says that instead: "given once" matters less than "new".
+		carry = "Never held before." if unfound else "Given once."
+	else:
+		carry = carry_words(held, int(Blessings.ALL[blessing][5]), 2 if bargain or lucky else 1)
+	return {"title": Blessings.title(blessing), "tag": tag,
+		# The sum of both when it is given twice: nobody has to double it in his head while weighing the price.
+		"body": Blessings.twice_text(blessing) if bargain or lucky else Blessings.text(blessing),
+		"note": "   ".join(notes), "note_color": note_color, "held": carry}
+
+
+## All a card says, a line each, for a test or a log.
+static func describe(gifts: Blessings, blessing: int, bargain := false, lucky := false, unfound := false) -> String:
+	var words := card_words(gifts, blessing, bargain, lucky, unfound)
+	return "\n".join(PackedStringArray([words["title"], words["body"], words["note"].replace("   ", "\n"), words["held"]]))

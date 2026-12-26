@@ -35,6 +35,13 @@ var body := "":
 	set(value):
 		body = value
 		queue_redraw()
+## A small second line under the body, in a colour of its own: what kind of thing it is, what it leads to.
+## With one, the body keeps to a single line.
+var note := "":
+	set(value):
+		note = value
+		queue_redraw()
+var note_color := Palette.QUIET
 ## The colour of the thing it shows.
 var color := Palette.TEXT:
 	set(value):
@@ -211,12 +218,16 @@ func _draw() -> void:
 	var body_left := square.end.x + 20.0
 	var lines := TextParagraph.new()
 	lines.width = maxf(BODY_LEAST, (end if end < right else right) - body_left)
-	lines.max_lines_visible = 2
+	lines.max_lines_visible = 1 if note != "" else 2
 	lines.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	lines.add_string(body, font, TypeScale.BODY)
 	var body_at := Vector2(body_left, NAME_AT + 9.0) + Vector2(GLIDE * pow(1.0 - reveal, 3.0), 0.0)
 	lines.draw_outline(get_canvas_item(), body_at, TypeScale.outline_of(TypeScale.BODY), Palette.outline())
 	lines.draw(get_canvas_item(), body_at, Palette.TEXT if open else Palette.DIMMED)
+	# Not where the words at the bottom right leave it no room.
+	if note != "" and (end if end < right else right) - body_left >= BODY_LEAST:
+		var note_shown := fit(note, TypeScale.SMALL, lines.width)
+		_words(font, note_shown, Vector2(body_left, NAME_AT + 9.0 + 38.0), TypeScale.SMALL, note_color if open else Palette.DIMMED)
 
 
 ## `words` cut to fit `room` at `font_size`, ending in "…" when cut.

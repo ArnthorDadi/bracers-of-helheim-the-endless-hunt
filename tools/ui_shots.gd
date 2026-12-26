@@ -138,11 +138,10 @@ func _hunt() -> void:
 	paused = false
 
 	_main.blessing_view.set_offers(bag.blessings.offer(dice))
-	paused = true
 	_main.blessing_view.open()
 	await _frames(50)
 	await _shot("35_blessing")
-	_main.blessing_view.hide()
+	_main.blessing_view.close()
 	paused = false
 
 	paused = true

@@ -1621,13 +1621,16 @@ func _check_norns() -> void:
 	_main._choose_next(6)
 	_main._views[Station.Kind.MAPS]._cards[0].pressed.emit()
 	await process_frame
+	# The cards are laid out a frame after they are made.
+	await process_frame
 	var norn_none: int = _main.blessing_view._lucky
 	var gift_rows: Array = _main.blessing_view._cards
-	var seeker_words := BlessingView.row_words(BlessingView.describe(Blessings.new(), 0))
+	var seeker_words := BlessingView.card_words(Blessings.new(), 0)
 	_expect("the gods' gifts stand as a column of wide cards, the name to the left and what it gives to the right: %d cards" % gift_rows.size(),
 		gift_rows.size() >= 2 and gift_rows[0].position.x == gift_rows[1].position.x and gift_rows[1].position.y >= gift_rows[0].position.y + gift_rows[0].size.y
-		and gift_rows[0].size.x > 3.0 * gift_rows[0].size.y and gift_rows[-1].position.y + gift_rows[-1].size.y < 490.0
-		and seeker_words[0].contains(Blessings.title(0)) and not seeker_words[0].contains(Blessings.text(0)) and seeker_words[1].contains(Blessings.text(0)) and seeker_words[1].contains("New to this hunt."))
+		and gift_rows[0].size.x > 3.0 * gift_rows[0].size.y and _main.blessing_view.content.get_global_rect().encloses(gift_rows[-1].get_global_rect())
+		and (gift_rows[0] as ChoiceCard).title == Blessings.title(_main.blessing_view._offers[0]) and (gift_rows[0] as ChoiceCard).body == Blessings.text(_main.blessing_view._offers[0])
+		and seeker_words["title"] == Blessings.title(0) and seeker_words["body"] == Blessings.text(0) and seeker_words["held"] == "New to this hunt.")
 	_main.blessing_view._cards[0].pressed.emit()
 	await process_frame
 	await process_frame
@@ -1750,7 +1753,7 @@ func _check_rune_gift() -> void:
 	_main._choose_next(4)
 	_main._views[Station.Kind.MAPS]._cards[0].pressed.emit()
 	await process_frame
-	var runed_cards: Array[Button] = _main.blessing_view._cards
+	var runed_cards: Array = _main.blessing_view._cards
 	_expect("the third offering is open with three gifts", _main.blessing_view.visible and runed_cards.size() == 3)
 	runed_cards[2].pressed.emit()
 	await process_frame
@@ -1917,10 +1920,10 @@ func _check_cursed_door() -> void:
 	_main._choose(dire)
 	await process_frame
 	var godsend := _main.blessing_view
-	_expect("a cursed door shows a first gift", godsend.visible and paused and godsend._title == "A gift of the gods")
+	_expect("a cursed door shows a first gift", godsend.visible and paused and godsend.heading == "A gift of the gods")
 	godsend._cards[0].pressed.emit()
 	await process_frame
-	_expect("then a second, before it opens", godsend.visible and paused and godsend._title.begins_with("A second gift") and pilgrim.inventory.blessings.taken.size() == 1 and _main.level.depth == 3)
+	_expect("then a second, before it opens", godsend.visible and paused and godsend.heading.begins_with("A second gift") and pilgrim.inventory.blessings.taken.size() == 1 and _main.level.depth == 3)
 	godsend._cards[0].pressed.emit()
 	await process_frame
 	_expect("with both in hand he is through", not godsend.visible and not paused and pilgrim.inventory.blessings.taken.size() == 2 and _main.level.depth == 4 and _main.level.offer == dire)
@@ -3124,7 +3127,9 @@ func _check_home() -> void:
 	var gift_cards := _main.blessing_view._cards
 	_expect("behind the door the gods offer three gifts, and Esc does not refuse them", _main.blessing_view.visible and paused and gift_cards.size() == 3 and level.depth == 1)
 	await _press(&"ui_cancel")
-	_expect("he must choose", _main.blessing_view.visible)
+	_expect("he must choose: Esc pauses over them, with no way to leave them behind", _main.blessing_view.visible and _main.pause_menu.visible and not _has_button("Save and leave"))
+	await _press(&"ui_cancel")
+	_expect("and comes back to them", _main.blessing_view.visible and not _main.pause_menu.visible and paused)
 	# One that leaves his health alone.
 	player.inventory.rng.seed = 5
 	_main.blessing_view.set_offers([0, 1, 4] as Array[int])
