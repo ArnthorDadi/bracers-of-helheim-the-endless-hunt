@@ -5,8 +5,8 @@ extends RefCounted
 const TIME := 2.6
 const LAND := 0.18
 const FADE := 0.6
-const FONT_SIZE := 46
-const LINE_SIZE := 18
+const FONT_SIZE := TypeScale.BANNER
+const LINE_SIZE := TypeScale.LIST
 
 var _title := ""
 var _line := ""

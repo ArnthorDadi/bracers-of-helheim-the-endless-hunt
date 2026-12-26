@@ -88,10 +88,10 @@ func draw(canvas: CanvasItem, bar: Rect2) -> void:
 	var font := ThemeDB.fallback_font
 	if _shake_left > 0.0:
 		bar.position += Vector2(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * SHAKE * Settings.screen_effects
-	_write(canvas, "HP", bar.position + Vector2(1, -8), 15, Palette.QUIET)
+	_write(canvas, "HP", bar.position + Vector2(1, -8), TypeScale.SMALL, Palette.QUIET)
 	var count := "%d / %d" % [ceili(_health), int(_maximum)]
-	var width := font.get_string_size(count, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
-	_write(canvas, count, bar.position + Vector2(bar.size.x - width - 1, -8), 17, Palette.TEXT if color == COLORS[-1][1] else color.lightened(0.2))
+	var width := font.get_string_size(count, HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.LIST).x
+	_write(canvas, count, bar.position + Vector2(bar.size.x - width - 1, -8), TypeScale.LIST, Palette.TEXT if color == COLORS[-1][1] else color.lightened(0.2))
 	bar = bar.grow_side(SIDE_TOP, bar.size.y * _swell / 2.0).grow_side(SIDE_BOTTOM, bar.size.y * _swell / 2.0)
 	canvas.draw_rect(bar, Color(Palette.DARK, 0.85))
 	var inner := bar.grow(-2.0)
@@ -109,7 +109,7 @@ func draw(canvas: CanvasItem, bar: Rect2) -> void:
 		canvas.draw_rect(Rect2(at - Vector2(1.5, 1.5), Vector2(3, 3)), Color(0.85, 1.0, 0.8, 1.0 - one[3] / SPARK_TIME))
 	for one: Array in _numbers:
 		var fade := 1.0 - pow(one[3] / NUMBER_TIME, 2.0)
-		_write(canvas, one[0], Vector2(inner.position.x + inner.size.x * one[2] - 12, bar.position.y - 26 + NUMBER_SPEED * one[3]), 18, Color(one[1], fade))
+		_write(canvas, one[0], Vector2(inner.position.x + inner.size.x * one[2] - 12, bar.position.y - 26 + NUMBER_SPEED * one[3]), TypeScale.LIST, Color(one[1], fade))
 
 
 func _hit(lost: float) -> void:

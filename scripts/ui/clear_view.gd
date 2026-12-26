@@ -98,7 +98,7 @@ func draw(canvas: CanvasItem, corner: Vector2) -> void:
 	var shown := minf(1.0, (_age - WAIT) / 0.25)
 	var left := corner.x - WIDTH
 	canvas.draw_rect(Rect2(left - 14.0, corner.y - 26.0, WIDTH + 28.0, 44.0 + (_rows.size() + 1) * ROW_HEIGHT), Color(Palette.DARK, 0.55 * shown))
-	TitleCard.draw_text(canvas, _title, Vector2(left, corner.y), 20, Color(GOLD, shown), 5)
+	TitleCard.draw_text(canvas, _title, Vector2(left, corner.y), TypeScale.LEAD, Color(GOLD, shown), 5)
 	for i: int in _rows.size():
 		var age := _age - _row_start(i)
 		if age < 0.0:
@@ -108,17 +108,17 @@ func draw(canvas: CanvasItem, corner: Vector2) -> void:
 		var counted := roundi(float(row[1]) * ease(minf(1.0, age / COUNT_TIME), 0.4))
 		var number := "%d:%02d" % [counted / 60, counted % 60] if row[3] else str(counted)
 		var y := corner.y + 32.0 + i * ROW_HEIGHT
-		TitleCard.draw_text(canvas, row[0], Vector2(left, y), 17, Color(Palette.QUIET, alpha), 4)
+		TitleCard.draw_text(canvas, row[0], Vector2(left, y), TypeScale.LIST, Color(Palette.QUIET, alpha), 4)
 		if row[4] and age >= COUNT_TIME:
 			# Once the number has landed.
-			TitleCard.draw_text(canvas, "best yet", Vector2(left + TitleCard.width_of(row[0], 17) + 8.0, y - 1.0), 13, Color(GOLD, minf(1.0, (age - COUNT_TIME) / 0.2)), 4)
-		TitleCard.draw_text(canvas, number, Vector2(corner.x - TitleCard.width_of(number, 20), y + 1), 20, Color(row[2], alpha), 5)
+			TitleCard.draw_text(canvas, "best yet", Vector2(left + TitleCard.width_of(row[0], TypeScale.LIST) + 8.0, y - 1.0), TypeScale.SMALL, Color(GOLD, minf(1.0, (age - COUNT_TIME) / 0.2)), 4)
+		TitleCard.draw_text(canvas, number, Vector2(corner.x - TitleCard.width_of(number, TypeScale.LEAD), y + 1), TypeScale.LEAD, Color(row[2], alpha), 5)
 
 
 	if _left != "" and _age >= _row_start(_rows.size()):
 		var y := corner.y + 32.0 + _rows.size() * ROW_HEIGHT
 		var pop := 1.0 + 0.25 * maxf(0.0, 1.0 - (_age - _swept_at) / 0.3) if _swept else 1.0
-		TitleCard.draw_text(canvas, _left, Vector2(left, y), roundi(17 * pop), Color(GOLD, 1.0) if _swept else Palette.QUIET, 4)
+		TitleCard.draw_text(canvas, _left, Vector2(left, y), roundi(TypeScale.LIST * pop), Color(GOLD, 1.0) if _swept else Palette.QUIET, 4)
 
 
 static func _row_start(index: int) -> float:
