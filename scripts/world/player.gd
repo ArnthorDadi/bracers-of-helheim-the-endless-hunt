@@ -451,7 +451,7 @@ func fall_now(cause: String) -> void:
 ## At full speed at once, but he slides a little before he stands still.
 func _run(move: Vector2, delta: float) -> void:
 	if move != Vector2.ZERO:
-		_velocity = move * run_speed() * (1.0 + SPRINT * sprint())
+		_velocity = move * run_speed() * (1.0 + SPRINT * sprint()) * level.slow_at(ground)
 	else:
 		if sprint() > 0.5:
 			# Skids out of a sprint.

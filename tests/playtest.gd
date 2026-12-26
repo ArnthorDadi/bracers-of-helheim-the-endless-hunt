@@ -6058,6 +6058,7 @@ func _check_rest_site() -> void:
 	await _close()
 	await _check_run_log()
 	await _check_touch()
+	await _check_mud()
 	await _check_elite_hunt()
 
 
@@ -6294,6 +6295,40 @@ func _check_run_log() -> void:
 
 
 ## An enemy's body on his hurts, once a second for each enemy; one that sleeps or stands apart does not.
+func _check_mud() -> void:
+	await _open()
+	var player: Player = _main.player
+	var level: Level = _main.level
+	# As shipped a stage has mud, away from his start and out of the boss's arena; the same map is the same without it.
+	Menace.mire = 1.0
+	_main.start_map(1, 5)
+	for i: int in 10:
+		await process_frame
+	var laid := level.mires.size()
+	var far := level.mires.all(func(mire: Mire) -> bool: return Vector2(DungeonMap.to_cell(mire.ground) - level.map.start).length() >= Level.MIRE_FREE and not level.map.in_arena(DungeonMap.to_cell(mire.ground)))
+	var first_pack: Vector2 = level.enemies[0].ground
+	var others := level.enemies.size()
+	Menace.mire = 0.0
+	_main.start_map(1, 5)
+	for i: int in 10:
+		await process_frame
+	_expect("a stage has mud, never at his start nor in the boss's arena, and none when it is turned off; the dead stand where they stood: %d patches" % laid,
+		laid >= 3 and laid <= Level.MIRES and far and level.mires.is_empty() and level.enemies[0].ground == first_pack and level.enemies.size() == others)
+	# In it he and the dead walk at a little over half their speed; out of it as ever.
+	var mire := Mire.create(player.ground + Vector2(2000, 0), 1)
+	level.mires.append(mire)
+	level.actors.add_child(mire)
+	var foe := level.spawn(Level.DRAUGR, player.ground + Vector2(400, 0))
+	var dry_from := foe.ground
+	foe._walk_along(Vector2.RIGHT, 0.1)
+	var dry := foe.ground.distance_to(dry_from)
+	foe.ground = mire.ground
+	foe._walk_along(Vector2.RIGHT, 0.1)
+	var wet := foe.ground.distance_to(mire.ground)
+	_expect("mud slows the dead and him alike, and only inside it: %.1f dry, %.1f in mud" % [dry, wet],
+		is_equal_approx(wet, dry * Mire.SLOW) and level.slow_at(mire.ground) == Mire.SLOW and level.slow_at(mire.ground + Vector2(Mire.REACH + 5.0, 0)) == 1.0 and level.slow_at(player.ground) == 1.0)
+
+
 func _check_touch() -> void:
 	await _open()
 	var player: Player = _main.player
