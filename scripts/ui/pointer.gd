@@ -7,9 +7,9 @@ extends Node
 enum Kind { ARROW, AIM }
 
 const SIZE := 40
-const GOLD := Color(1.0, 0.78, 0.42)
+const GOLD := Palette.LIT
 const PALE := Color(1.0, 0.95, 0.8)
-const RIM := Color(0.02, 0.02, 0.05)
+const RIM := Palette.DARK
 ## The arrowhead, its tip at the hot spot.
 const ARROW_SHAPE: Array[Vector2] = [Vector2(3, 3), Vector2(3, 29), Vector2(10.5, 22.5), Vector2(15.5, 34), Vector2(20.5, 31.8), Vector2(15.5, 20.8), Vector2(25, 20.5)]
 const ARROW_SPOT := Vector2(3, 3)

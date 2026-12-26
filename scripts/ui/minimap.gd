@@ -10,7 +10,7 @@ const LARGE_CELL := 7.0
 const LARGE_ALPHA := 0.75
 ## The floor nearly vanishes on the large map, where lines show the walls.
 const LARGE_FLOOR := 0.3
-const WALL := Color(0.72, 0.88, 1.0)
+const WALL := Palette.ICE
 ## Seconds to move between the corner and the middle.
 const MOVE_TIME := 0.16
 
@@ -83,7 +83,7 @@ func _draw() -> void:
 	var at := DungeonMap.to_grid(level.player.ground)
 	var cell := _cell_size()
 	var tilt := Transform2D(Vector2(cell, cell / 2.0), Vector2(-cell, cell / 2.0), Vector2.ZERO)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.02, 0.04, 0.55 * (1.0 - _grown)))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(Palette.DARK, 0.55 * (1.0 - _grown)))
 	# A cut paper edge, so the small map reads as a thing on the screen and not as a hole in the hall.
 	draw_rect(Rect2(Vector2.ZERO, size).grow(-1.0), Color(Paper.EDGE, 0.5 * (1.0 - _grown)), false, 2.0)
 	tilt.origin = center - tilt.basis_xform(at + Vector2(0.5, 0.5))
@@ -95,7 +95,7 @@ func _draw() -> void:
 	for node: Node in level.actors.get_children():
 		if node is Chest and not (node as Chest).opened and is_seen((node as Chest).ground):
 			# The hoard shows larger, so it can be told from afar which chest is worth the walk.
-			_mark(center, (node as Chest).ground, Color(1.0, 0.8, 0.3), 4.5 if (node as Chest).hoard else 3.0)
+			_mark(center, (node as Chest).ground, Palette.GOLD, 4.5 if (node as Chest).hoard else 3.0)
 		elif node is Drop and (node as Drop).visible and (node as Drop).loot.is_special():
 			_mark(center, (node as Drop).ground, (node as Drop).loot.color())
 	if level.player.inventory.stat(&"warn", 0.0) > 0.0:
@@ -108,10 +108,10 @@ func _draw() -> void:
 			if enemy != level.boss:
 				_mark(center, enemy.ground, Color(1.0, 0.55, 0.3), 2.5)
 	if level.boss != null and is_seen(level.boss.ground):
-		_mark(center, level.boss.ground, Color(1.0, 0.25, 0.2), 4.5)
+		_mark(center, level.boss.ground, Palette.DANGER, 4.5)
 	if level.portal != null:
 		_mark(center, level.portal.ground, Color(0.4, 0.8, 1.0), 4.5)
-	draw_circle(center, lerpf(3.0, 6.0, _grown), Color.WHITE)
+	draw_circle(center, lerpf(3.0, 6.0, _grown), Palette.TEXT)
 
 
 func _mark(center: Vector2, ground: Vector2, color: Color, radius: float = 3.0) -> void:
