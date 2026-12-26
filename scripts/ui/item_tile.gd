@@ -39,6 +39,15 @@ var change := 0:
 		change = value
 		queue_redraw()
 
+## True while `clicked` is told for a key and not for the mouse.
+var keyed := false
+
+## Taken up to be moved: the next socket he chooses gets it.
+var lifted := false:
+	set(value):
+		lifted = value
+		queue_redraw()
+
 ## The orb on the mouse, if any. Items it can be used on light up, and nothing can be dragged.
 var orb: Orb:
 	set(value):
@@ -96,7 +105,10 @@ func _ready() -> void:
 ## Lets the keyboard reach it, for screens that are not only for the mouse.
 func take_focus() -> void:
 	focus_mode = Control.FOCUS_ALL
-	mouse_entered.connect(grab_focus)
+	# A socket the bracer has not is no stop, for the mouse either.
+	mouse_entered.connect(func() -> void:
+		if focus_mode != Control.FOCUS_NONE:
+			grab_focus())
 	focus_entered.connect(queue_redraw)
 	focus_exited.connect(queue_redraw)
 
@@ -132,7 +144,10 @@ func _draw() -> void:
 			draw_rect(rect, Color(0.02, 0.03, 0.05, 0.65))
 	if is_visible_in_tree() and rect.has_point(get_local_mouse_position()):
 		draw_rect(rect, Color(1, 1, 1, 0.12))
-	if has_focus():
+	if lifted:
+		draw_rect(rect, Color(Palette.LIT, 0.22))
+		draw_rect(rect.grow(4.0), Palette.LIT, false, 4.0)
+	elif has_focus():
 		draw_rect(rect.grow(2.0), Palette.LIT, false, 2.0)
 
 
@@ -163,7 +178,9 @@ func _draw_cover(rect: Rect2) -> void:
 
 func _gui_input(event: InputEvent) -> void:
 	if focus_mode == Control.FOCUS_ALL and event.is_action_pressed(&"ui_accept"):
+		keyed = true
 		clicked.emit(self, MOUSE_BUTTON_LEFT, false)
+		keyed = false
 		accept_event()
 		return
 	var button := event as InputEventMouseButton
