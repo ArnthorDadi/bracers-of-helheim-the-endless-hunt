@@ -37,6 +37,7 @@ func _initialize() -> void:
 	_test_carved_button()
 	_test_screen_frame()
 	_test_choice_card()
+	_test_choice_screen()
 	_test_palette()
 	_test_carved_letters()
 	print("%d passed, %d failed" % [_passed, _failed])
@@ -2922,6 +2923,10 @@ func _test_screen_frame() -> void:
 	over.free()
 	_check("freed while open, it lets the game go on and the HUD back", [paused, hud.visible, ScreenFrame.any_open()], [false, true, false])
 	_check("it says when it opens and closes", said, ["opened", "closed", "opened", "closed", "opened", "closed"])
+	said.clear()
+	frame.open()
+	ScreenFrame.close_all()
+	_check("a hunt given up closes every screen, and each says so", [frame.visible, ScreenFrame.any_open(), paused, said], [false, false, false, ["opened", "closed"]])
 	for node: Node in [hud, unseen, frame]:
 		node.queue_free()
 	paused = before
@@ -2961,3 +2966,65 @@ func _test_choice_card() -> void:
 	card.mark_quietly()
 	_check("marked quietly, it takes the focus without a sound", [card.has_focus(), UiSound.heard.size(), card.process_mode], [true, 0, Node.PROCESS_MODE_ALWAYS])
 	card.queue_free()
+
+
+func _test_choice_screen() -> void:
+	var before := paused
+	var screen := ChoiceScreen.new()
+	root.add_child(screen)
+	screen.closable = false
+	var took: Array[int] = []
+	screen.chosen.connect(took.append)
+	var skip := CarvedButton.new("Skip")
+	screen.add_button(skip)
+	for name: String in ["Grit", "Blood", "Surtr's Fall"]:
+		var card := ChoiceCard.new()
+		card.title = name
+		screen.add_card(card)
+	screen.card(1).locked = "Not yet"
+	var skipped: Array[bool] = []
+	skip.chosen.connect(skipped.append.bind(true))
+	_check("cards stand above the buttons, whatever was added first", [screen.count(), screen.card(0).get_index(), skip.get_index()], [4, 0, 3])
+	screen.start = 1
+	UiSound.heard.clear()
+	screen.open()
+	_check("opened, the mark is where the screen asked, without a sound", [screen.cursor, UiSound.heard.size()], [1, 0])
+	_check("it does not listen at once", screen.is_listening(), false)
+	screen.press(0)
+	_check("and a press then takes nothing", [took, screen.visible], [[], true])
+	_check("the cards have not arrived yet", screen.card(2).reveal, 0.0)
+	screen.deaf = 0.0
+	_check("listening", screen.is_listening(), true)
+	screen.step(1)
+	screen.step(1)
+	_check("down walks the cards and then the buttons", screen.cursor, 3)
+	screen.step(1)
+	_check("and from the last to the first", screen.cursor, 0)
+	screen.step(-1)
+	_check("up from the first is the last", screen.cursor, 3)
+	_check("each stop knows its neighbours for the arrows too", [screen.card(0).get_node(screen.card(0).focus_neighbor_top) == skip, skip.get_node(skip.focus_neighbor_bottom) == screen.card(0)], [true, true])
+	screen.press(1)
+	_check("a card he cannot have is not taken", took, [])
+	screen.press(2)
+	screen.press(3)
+	_check("a card taken says which; a button says its own", [took, skipped], [[2], [true]])
+	screen.cursor = 2
+	var pause := Button.new()
+	root.add_child(pause)
+	pause.grab_focus()
+	_check("something over it takes the mark away", screen.cursor, -1)
+	screen.deaf = ChoiceScreen.DEAF
+	screen.resumed()
+	_check("when that closes, the mark is back on the card he was on, and it waits again", [screen.cursor, screen.is_listening()], [2, false])
+	pause.free()
+	screen.deal(false)
+	_check("cards dealt anew at his own asking do not make it wait", [screen.card(0).reveal, screen.is_listening()], [0.0, false])
+	screen.deaf = 0.0
+	screen.deal(false)
+	_check("nor stop it listening", screen.is_listening(), true)
+	_check("a stop's place is known to a test that would click it", screen.card_rect(0).size.y, ChoiceCard.SIZE.y)
+	screen.clear()
+	_check("cleared, it holds nothing", [screen.count(), screen.cursor], [0, -1])
+	screen.close()
+	screen.queue_free()
+	paused = before

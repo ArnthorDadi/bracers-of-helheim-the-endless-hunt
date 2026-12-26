@@ -11,15 +11,18 @@ var _page: MenuList
 var _in_settings := false
 var _in_controls := false
 var _on_map := true
+var _can_leave := true
 
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Palette.dim())
 
 
-## `on_map` is false at home, where there is nothing to give up.
-func open(on_map := true) -> void:
+## `on_map` is false at home, where there is nothing to give up. `can_leave` is false over a choice he must
+## make first: leaving would lose it.
+func open(on_map := true, can_leave := true) -> void:
 	_on_map = on_map
+	_can_leave = can_leave
 	visible = true
 	_show_list()
 
@@ -44,7 +47,10 @@ func _show_list() -> void:
 	menu.add_item("Settings", _show_settings)
 	if _on_map:
 		menu.add_item("Give up the hunt", _ask_give_up)
-	menu.add_item("Save and leave", left.emit)
+	if _can_leave:
+		menu.add_item("Save and leave", left.emit)
+	else:
+		menu.add_heading("Choose first, then you can save and leave.", 16)
 	if _on_map:
 		menu.add_heading("Giving up ends the hunt: all you carry is lost. Leaving keeps it, and you come back to the hall.", 16)
 	_swap(menu)

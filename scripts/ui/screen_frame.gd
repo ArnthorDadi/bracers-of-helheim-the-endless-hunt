@@ -127,9 +127,23 @@ func back() -> bool:
 	return true
 
 
+## The pause menu was opened over it and has closed again. A choice screen marks its card anew.
+func resumed() -> void:
+	pass
+
+
 ## Freed while open, it must not leave the game paused and the HUD away.
 func _exit_tree() -> void:
 	close()
+
+
+## Closes every open screen, the top one first: the hunt they belonged to is over.
+static func close_all() -> void:
+	var all := _open.duplicate()
+	all.reverse()
+	# A copy: something that hears `closed` may open another, and that one stays.
+	for frame: ScreenFrame in all:
+		frame.close()
 
 
 static func any_open() -> bool:
