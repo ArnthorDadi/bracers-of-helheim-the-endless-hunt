@@ -400,13 +400,14 @@ func handle(event: InputEvent) -> void:
 		_handle_swap(event)
 		return
 	if event.is_action_pressed(&"ui_cancel"):
+		# The way out is on the screen, so Esc takes it, as the rule for every such screen says.
 		leave()
 		return
 	if event is InputEventMouse:
 		if leave_rect().has_point((event as InputEventMouse).position):
 			if _cursor != _prizes.size():
 				_cursor = _prizes.size()
-				Sound.play(&"ui_move")
+				UiSound.move()
 			if event is InputEventMouseButton and event.is_pressed() and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 				leave()
 			return
@@ -414,22 +415,23 @@ func handle(event: InputEvent) -> void:
 			if _card(reel).grow(REEL_GAP / 2.0).has_point((event as InputEventMouse).position):
 				if _cursor != reel:
 					_cursor = reel
-					Sound.play(&"ui_move")
+					UiSound.move()
 				if event is InputEventMouseButton and event.is_pressed() and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 					take(reel)
 		return
-	# The cards stand in a column with "Leave them all" below: up and down walk it, and stop at its ends.
+	# The cards stand in a column with "Leave them all" below: up and down walk it, round the ends as every list.
 	# Left and right walk the cards too, round and round, as they did when the reels stood side by side.
 	for way: int in [-1, 1]:
 		if event.is_action_pressed(&"ui_up" if way < 0 else &"ui_down") or event.is_action_pressed(&"move_up" if way < 0 else &"move_down"):
-			var next := clampi(_cursor + way, 0, _prizes.size())
+			var next := posmod(_cursor + way, _prizes.size() + 1)
 			if next != _cursor:
 				_cursor = next
-				Sound.play(&"ui_move")
+				UiSound.move()
 			return
 		if event.is_action_pressed(&"ui_left" if way < 0 else &"ui_right") or event.is_action_pressed(&"move_left" if way < 0 else &"move_right"):
-			_cursor = posmod(mini(_cursor, _prizes.size() - 1) + way, _prizes.size())
-			Sound.play(&"ui_move")
+			# From the way out under them, left is the last card and right the first.
+			_cursor = (_prizes.size() - 1 if way < 0 else 0) if _cursor >= _prizes.size() else posmod(_cursor + way, _prizes.size())
+			UiSound.move()
 			return
 	if event.is_action_pressed(&"ui_accept") or event.is_action_pressed(&"dodge"):
 		take(_cursor)
@@ -477,7 +479,7 @@ func keep() -> void:
 		return
 	_cursor = _prizes.find(_swap)
 	_swap = null
-	Sound.play(&"ui_press")
+	UiSound.back()
 	queue_redraw()
 
 
@@ -491,7 +493,7 @@ func _handle_swap(event: InputEvent) -> void:
 		if leave_rect().has_point((event as InputEventMouse).position):
 			if _cursor != count:
 				_cursor = count
-				Sound.play(&"ui_move")
+				UiSound.move()
 			if pressed:
 				keep()
 			return
@@ -499,7 +501,7 @@ func _handle_swap(event: InputEvent) -> void:
 			if swap_rect(choice).has_point((event as InputEventMouse).position):
 				if _cursor != choice:
 					_cursor = choice
-					Sound.play(&"ui_move")
+					UiSound.move()
 				if pressed:
 					replace(choice)
 		return
@@ -507,7 +509,7 @@ func _handle_swap(event: InputEvent) -> void:
 	for way: int in [-1, 1]:
 		if event.is_action_pressed(&"ui_up" if way < 0 else &"ui_down") or event.is_action_pressed(&"move_up" if way < 0 else &"move_down"):
 			_cursor = posmod(_cursor + way, count + 1)
-			Sound.play(&"ui_move")
+			UiSound.move()
 			return
 	if event.is_action_pressed(&"ui_accept") or event.is_action_pressed(&"dodge"):
 		if _cursor >= count:
@@ -520,7 +522,7 @@ func _handle_swap(event: InputEvent) -> void:
 func leave() -> void:
 	if not is_choosing():
 		return
-	Sound.play(&"ui_press")
+	UiSound.back()
 	hide()
 	chosen.emit(null)
 
@@ -567,7 +569,7 @@ func take(reel: int) -> void:
 		# It has no socket of its own: he says which support it replaces, or thinks again.
 		_swap = prize
 		_cursor = 0
-		Sound.play(&"ui_press")
+		UiSound.accept()
 		queue_redraw()
 		return
 	Sound.play(&"power_up")

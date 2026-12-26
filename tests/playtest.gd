@@ -1249,15 +1249,15 @@ func _check_hoard() -> void:
 	await hoard_press.call(&"ui_up")
 	var top := hoard_view._cursor
 	await hoard_press.call(&"ui_down")
-	var second_card := hoard_view._cursor
-	for i: int in 4:
+	var round_again := hoard_view._cursor
+	for i: int in 3:
 		await hoard_press.call(&"ui_down")
 	var bottom := hoard_view._cursor
 	for i: int in 3:
 		await hoard_press.call(&"ui_up")
-	_expect("the prizes are a column of cards that up and down walk, ending at Leave them all, and every card names its kind and says what it does",
+	_expect("the prizes are a column of cards that up and down walk, round by way of Leave them all, and every card names its kind and says what it does",
 		cards[0].position.x == cards[1].position.x and cards[1].position.y > cards[0].end.y and cards[2].position.y > cards[1].end.y and cards[2].end.y < hoard_view.leave_rect().position.y
-		and cards[0].size.x > 3.0 * cards[0].size.y and top == 0 and second_card == 1 and bottom == 3 and hoard_view._cursor == 0
+		and cards[0].size.x > 3.0 * cards[0].size.y and top == 3 and round_again == 0 and bottom == 3 and hoard_view._cursor == 0
 		and hoard_view._prizes.all(func(prize: Loot) -> bool: return HoardView.tag(prize) != "" and HoardView.card_words(prize) != ""))
 	var hoard_taken: Loot = hoard_view._prizes[0]
 	# The ring of the chest's opening stands still while the choice holds the fight, so count from there.
@@ -5643,6 +5643,10 @@ func _check_chest_pick() -> void:
 		view.visible and view.plain and paused and view._prizes.size() == 3 and not view._prizes.any(func(prize: Loot) -> bool: return prize.kind == Loot.Kind.GOLD or prize.kind == Loot.Kind.BLOOD)
 		and drops.call().size() == 1 and (drops.call()[0] as Drop).loot.kind == Loot.Kind.GOLD)
 	view._age = view.shown_after()
+	# Up from the first prize is "Leave them all", as every list goes round.
+	view._cursor = 0
+	await _press(&"ui_up")
+	_expect("up from the first prize goes round to the way out under them", view._cursor == view._prizes.size())
 	view.leave()
 	await process_frame
 	_expect("he may leave them all: nothing is taken and the fight goes on", not view.visible and not paused and drops.call().size() == 1)
@@ -6154,9 +6158,10 @@ func _check_rest_site() -> void:
 		and seller.find_rune(sold_support.id) == null and seller.bracer.socket_count == sockets_at_stall and seller.bracer.first_empty() >= 0
 		and seller.growth.held(sold_side) == 0 and seller.growth.level() == level_at_stall and seller.growth.side_offers().has(sold_side))
 	seller.gold = gold_left
-	stall.press(stall.go_row())
+	# Esc takes the way out that stands on the screen: from his wares that is "Go on".
+	await _press(&"ui_cancel")
 	await process_frame
-	await process_frame
+	_expect("Esc at the merchant's wares goes on, with no pause menu", not stall.visible and not _main.pause_menu.visible)
 	_expect("a merchant lays out %d wares with no fight: gold buys one once, what he cannot pay for stays, and when he goes on the way opens for the stage after it" % stall.wares.size(),
 		at >= 0 and shop.title() == "Merchant" and stall_shown and stall.wares.size() == MapOffer.SHOP_ARTIFACTS + 2 and not too_dear
 		and player.inventory.artifacts.held.size() == relics_before and drank and not drank_twice and gold_left == 5

@@ -103,7 +103,7 @@ Settings and Controls are carved when opened from the title and plain when opene
 - [x] 20. Merchant (`merchant_view.gd`): choice base plus prices and the "cannot pay" and "sold" states
 - [ ] 21. Hoard chest (`hoard_view.gd`, 835 lines), two PRs:
   - [x] colours, type and card frame
-  - [ ] move onto the choice base, spin kept
+  - [x] walked and left as the choice screens are, spin kept. **Not moved onto `ChoiceScreen`:** the reels, the chest and the compare panel are its own drawing, and rebuilding 860 lines unseen was judged a worse risk than a screen that follows the rules by its own code. It wraps and makes the shared sounds; Esc takes "Leave them all" once the pictures have landed, as the rules say. Moving it for real is open, for after the owner's hunt.
 
 ### Rollout: station screens
 
