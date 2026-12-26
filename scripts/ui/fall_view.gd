@@ -21,6 +21,10 @@ const STORY_HEIGHT := 28.0
 const NOTE_HEIGHT := 26.0
 ## Of the lines that say what waits at home.
 const NEXT := Color(0.62, 0.95, 0.75)
+## Room under the last line, for the buttons of the screen that shows this.
+const FOOT := 104.0
+## The least room over the title's line.
+const TITLE_ROOM := 48.0
 const FALL_WORDS := "All you carried is lost."
 const WIN_WORDS := "Press any key to begin a new hunt"
 const STIRS: Array[String] = ["Something stirs below the last map.", "Win again to find the way down."]
@@ -66,7 +70,7 @@ func show(level: Level, killer: String) -> void:
 	var lesson := lesson_words(level.player.harm, Draugr.tips_heard)
 	if lesson != "":
 		_story.append(lesson)
-	_closing = fall_words()
+	_closing = FALL_WORDS
 	_title = "You fell at %s" % Run.title(level.depth).to_lower()
 	_killer = slain_words(killer, level.player.harm)
 	_rows = [["Kills", level.kills, "", Color.WHITE]]
@@ -105,11 +109,6 @@ static func near_words(boss_name: String, left: float) -> String:
 	if left <= 0.0 or left > NEAR:
 		return ""
 	return "So close: %s had %d%% of his health left." % [boss_name, ceili(left * 100.0)] if left > 0.1 else "A blow or two more: %s had %d%% of his health left." % [boss_name, ceili(left * 100.0)]
-
-
-## The two ways on from a fall: the hall, or at once through the quiet door with the same oaths.
-static func fall_words() -> String:
-	return "%s    %s: back to the hall    %s: hunt again at once" % [FALL_WORDS, key_of(&"restart"), key_of(&"use")]
 
 
 ## The first key of an action, as it is written on the key.
@@ -312,7 +311,8 @@ func draw(canvas: CanvasItem, size: Vector2) -> void:
 		notes.append(_cairn)
 	var closing_at := rows_at + 24.0 + maxi(3, _rows.size()) * ROW_HEIGHT + (notes.size() * NOTE_HEIGHT + 12.0 if not notes.is_empty() else 0.0)
 	# Higher up when there is much to say, so the last line stays on the screen.
-	var middle := Vector2(size.x / 2.0, minf(size.y * 0.34, size.y - 56.0 - closing_at))
+	# Never so high that the title leaves the screen: with everything to say at once the last lines go low instead.
+	var middle := Vector2(size.x / 2.0, maxf(TITLE_ROOM, minf(size.y * 0.34, size.y - FOOT - closing_at)))
 	var landed := minf(1.0, _age / LAND)
 	canvas.draw_set_transform(middle, 0.0, Vector2.ONE * lerpf(1.6, 1.0, landed * landed))
 	_centered(canvas, _title, 0, 46, Color(_color, landed))

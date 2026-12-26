@@ -1074,11 +1074,11 @@ func _check_trophy_won() -> void:
 	_main.level.portal._taking = 0.1
 	_main._travel()
 	await process_frame
-	var trophy_last: Array = _main.hud._fall._rows.back()
+	var trophy_last: Array = _main.fall_screen.view._rows.back()
 	_expect("the win took the boss behind the door as a trophy and paid for it: %s" % [trophy_last.slice(0, 3)],
 		_main.player.inventory.trophies == ([0, 0, 1] as Array[int]) and _main.player.inventory.renown >= Inventory.TROPHY_RENOWN and trophy_last[0] == "End bosses slain" and trophy_last[1] == 1
 		and String(trophy_last[2]).contains("Garm's first fall"))
-	_main.hud.close_ending()
+	_main.fall_screen.close_ending()
 	await _close()
 
 
@@ -1727,7 +1727,12 @@ func _check_hunt_again() -> void:
 	_main.player.harm["a Draugr"] = 0.5
 	_kill(_main.player)
 	await process_frame
-	var again_words: String = _main.hud._fall._closing
+	var again_words := ""
+	for way: CarvedButton in _main.fall_screen.buttons():
+		again_words += "%s [%s]  " % [way.text, way.trailing]
+	root.gui_release_focus()
+	var deaf_at_first: bool = _main.fall_screen.visible and not _main.fall_screen.is_armed() and _main.fall_screen.buttons().size() == 2 and _main.fall_screen.buttons().all(func(way: CarvedButton) -> bool: return way.focus_mode == Control.FOCUS_NONE)
+	_expect("the buttons of a fall hear nothing at first: the keys he fought with choose nothing", deaf_at_first and root.gui_get_focus_owner() == null)
 	var again_press := InputEventAction.new()
 	again_press.action = &"use"
 	again_press.pressed = true
@@ -1735,7 +1740,7 @@ func _check_hunt_again() -> void:
 	await process_frame
 	await process_frame
 	var again_now: Inventory = _main.player.inventory
-	_expect("a fall offers the hall or a new hunt at once: %s" % again_words, again_words.contains("back to the hall") and again_words.contains("hunt again at once") and not again_words.contains("?"))
+	_expect("a fall offers the hall or a new hunt at once: %s" % again_words, again_words.contains("Back to the hall") and again_words.contains("Hunt again at once") and not again_words.contains("?"))
 	_expect("hunt again starts stage 1 at once, with his oaths and nothing else", not _main.player.is_dead() and not _main.level.is_home and _main.level.depth == 1
 		and again_now.oaths == ([1] as Array[int]) and again_now.blessings.taken.is_empty() and _main.player.harm.is_empty()
 		and _main.level.offer.sworn == ([MapOffer.Danger.HASTE] as Array[MapOffer.Danger]) and _main.level.offer.dangers.is_empty())
@@ -2139,12 +2144,12 @@ func _check_endings() -> void:
 	await _open()
 	var ended_bag := _main.player.inventory
 	ended_bag.souls = 3
-	_main.hud.show_ending(false, true)
+	_main.fall_screen.show_ending(false, true)
 	await _press(&"bracer")
-	_expect("the ending holds the screen at first", _main.hud.is_ending() and not _main.bracer_screen.visible)
-	_main.hud._fall._age = Main.ENDING_WAIT + 0.1
+	_expect("the ending holds the screen at first", _main.fall_screen.is_ending() and not _main.bracer_screen.visible)
+	_main.fall_screen.view._age = Main.ENDING_WAIT + 0.1
 	await _press(&"bracer")
-	_expect("then any key closes it, and does nothing else", not _main.hud.is_ending() and not _main.bracer_screen.visible)
+	_expect("then any key closes it, and does nothing else", not _main.fall_screen.is_ending() and not _main.bracer_screen.visible)
 	await _press(&"bracer")
 	_expect("after that keys work again", _main.bracer_screen.visible)
 	await _press(&"bracer")
@@ -2154,8 +2159,8 @@ func _check_endings() -> void:
 	_main.player.health = 1.0
 	_main.player.take_damage(1e9, true, "a test")
 	await process_frame
-	var kept_rows := _main.hud._fall._rows.map(func(row: Array) -> String: return "%s %d" % [row[0], row[1]])
-	_expect("a fall says what he keeps", _main.player.is_dead() and kept_rows.has("Souls kept 3") and _main.hud._fall._next.size() == 2 and kept_rows.has("Renown kept %d" % ended_bag.renown) and _main.hud._fall._closing == FallView.fall_words())
+	var kept_rows := _main.fall_screen.view._rows.map(func(row: Array) -> String: return "%s %d" % [row[0], row[1]])
+	_expect("a fall says what he keeps", _main.player.is_dead() and kept_rows.has("Souls kept 3") and _main.fall_screen.view._next.size() == 2 and kept_rows.has("Renown kept %d" % ended_bag.renown) and _main.fall_screen.view._closing == FallView.FALL_WORDS)
 	await _close()
 
 
@@ -2539,7 +2544,7 @@ func _check_fall() -> void:
 	_main.start_map(3, 11)
 	var level := _main.level
 	var player := _main.player
-	var fall := _main.hud._fall
+	var fall := _main.fall_screen.view
 	for i: int in 5:
 		level.raise_draugr(player.ground + Vector2(60, 0))
 		level.awake.back().take_hit({&"physical": 1e9}, Vector2.ZERO)
@@ -2560,6 +2565,33 @@ func _check_fall() -> void:
 	for i: int in 150:
 		await process_frame
 	_expect("rows come one by one, and what happens later doesn't count", fall._rows_heard == 6 and fall._rows[0][1] == 5 and fall._rows[3][2].contains("further than ever"))
+	var screen: FallScreen = _main.fall_screen
+	for i: int in 300:
+		if screen.is_armed() and root.gui_get_focus_owner() != null:
+			break
+		await process_frame
+	var ways := screen.buttons()
+	await _press(&"bracer")
+	var under_menu: bool = _main.bracer_screen.visible and not screen.is_armed() and root.gui_get_focus_owner() != ways[0] and ways[0].focus_mode == Control.FOCUS_NONE
+	await _press(&"bracer")
+	for i: int in 30:
+		await process_frame
+	_expect("under the bracer screen the ways on are no stops, so no key of its presses one; they are back when it closes", under_menu and not _main.bracer_screen.visible and screen.is_armed())
+	_expect("then the ways on stand under it as buttons, the mark on the first, side by side and on the screen",
+		screen.is_armed() and ways.size() == 2 and root.gui_get_focus_owner() == ways[0] and ways[0].text == "Back to the hall" and ways[1].text == "Hunt again at once"
+		and screen.get_global_rect().encloses(ways[0].get_global_rect()) and screen.get_global_rect().encloses(ways[1].get_global_rect()) and ways[0].get_global_rect().end.x <= ways[1].get_global_rect().position.x)
+	await _press(&"ui_right")
+	var on_second: bool = root.gui_get_focus_owner() == ways[1]
+	await _press(&"ui_left")
+	await _press(&"ui_accept")
+	await process_frame
+	_expect("the arrows walk them, and Enter on the first takes him to the hall", on_second and not player.is_dead() and level.is_home and not screen.visible)
+	_main.start_map(3, 11)
+	await process_frame
+	player._grace_left = 0.0
+	_kill(player)
+	for i: int in 150:
+		await process_frame
 	_main.restart()
 	await process_frame
 	player._grace_left = 0.0
@@ -3213,8 +3245,8 @@ func _check_home() -> void:
 	_main._travel()
 	await process_frame
 	_expect("clearing the last stage wins the hunt, and a new one begins with nothing", level.is_home and level.depth == 1 and player.inventory.gold == 0 and player.inventory.records["wins"] == 1 and player.inventory.records["runs"] == hunts_ended + 1 and player.inventory.records["deepest"] == Run.LENGTH)
-	_expect("a first win ends on its own screen, which hints at what is below", _main.hud.is_ending() and _main.hud._fall._title == "The hunt is won" and _main.hud._fall._story == FallView.STIRS)
-	_main.hud.close_ending()
+	_expect("a first win ends on its own screen, which hints at what is below", _main.fall_screen.is_ending() and _main.fall_screen.view._title == "The hunt is won" and _main.fall_screen.view._story == FallView.STIRS)
+	_main.fall_screen.close_ending()
 	await _press(&"ui_cancel")
 	_expect("there is nothing to give up at home", _main.pause_menu.visible and not _has_button("Give up"))
 	await _press(&"ui_cancel")
@@ -4900,16 +4932,16 @@ func _check_levels() -> void:
 		rise_card.contains("Levels gained") and rise_card.contains("+%d max health" % int(6 * growth.worth(1))))
 	_main.toggle_stats()
 	await process_frame
-	_main.hud._fall.show(level, "a draugr")
-	var fall_levels: Array = _main.hud._fall._rows.filter(func(row: Array) -> bool: return row[0] == "Level reached")
+	_main.fall_screen.view.show(level, "a draugr")
+	var fall_levels: Array = _main.fall_screen.view._rows.filter(func(row: Array) -> bool: return row[0] == "Level reached")
 	player.inventory.new_run()
 	_expect("a new hunt starts at level 1 with nothing", player.inventory.growth.level() == 1 and player.inventory.growth.taken.is_empty() and player.inventory.artifacts.held.is_empty()
 		# The artifact he held when the damage was measured may have been one that lowers it: the bare 100 is the floor.
 		and player.inventory.stat(&"damage", 100.0) <= maxf(damage_before, 100.0))
 	level.levels = false
-	_main.hud._fall.show(level, "a draugr")
+	_main.fall_screen.view.show(level, "a draugr")
 	_expect("his fall tells the level he reached, and says nothing of level 1: %s" % [fall_levels],
-		fall_levels.size() == 1 and fall_levels[0][1] > 1 and not _main.hud._fall._rows.any(func(row: Array) -> bool: return row[0] == "Level reached"))
+		fall_levels.size() == 1 and fall_levels[0][1] > 1 and not _main.fall_screen.view._rows.any(func(row: Array) -> bool: return row[0] == "Level reached"))
 	await _close()
 
 

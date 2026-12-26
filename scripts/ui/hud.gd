@@ -42,9 +42,8 @@ var _level_shown := 0.0
 const BOSS_WAY_TIME := 8.0
 var _card := TitleCard.new()
 var _streak := StreakView.new()
-var _fall := FallView.new()
-## A won hunt is shown over the hall until a key is pressed.
-var _ending := false
+## The screen a fall and a won hunt are shown on: while it is up, much here stays away.
+var fall: FallScreen
 var _clear := ClearView.new()
 ## Seconds on this map so far, and the gold he came with.
 var _map_time := 0.0
@@ -57,7 +56,6 @@ var _card_height := 0.0
 func _ready() -> void:
 	# A full screen hides it while it is open.
 	add_to_group(ScreenFrame.HUD_GROUP)
-	player.died.connect(func() -> void: _fall.show(level, player.last_hit_by))
 
 
 func show_message(text: String, color: Color) -> void:
@@ -72,25 +70,11 @@ func show_tip(title: String, text: String) -> void:
 		_tip_left = TIP_TIME
 
 
+func _ending() -> bool:
+	return fall != null and fall.is_ending()
+
+
 ## The words stay off whatever they are about: low when it is above the player, else high.
-func show_ending(below: bool, hint: bool, gifts: Array[int] = [], road: Dictionary[int, int] = {}, reached := 1, relics: Array[StringName] = []) -> void:
-	_ending = true
-	_fall.show_win(player.inventory, below, hint, gifts, road, reached, relics)
-
-
-func close_ending() -> void:
-	_ending = false
-
-
-func is_ending() -> bool:
-	return _ending
-
-
-## Seconds the ending has been up.
-func ending_age() -> float:
-	return _fall.age() if _ending else 0.0
-
-
 func announce(title: String, line: String, color: Color, at: Vector2) -> void:
 	_card_height = 0.72 if at.y <= player.position.y else 0.2
 	_card.show(title, line, color)
@@ -141,8 +125,6 @@ func _process(delta: float) -> void:
 		# A new level, or a new hunt, starts the bar over.
 		_level_shown = share if share < _level_shown else move_toward(_level_shown, share, LEVEL_FILL_SPEED * level.hit_stop.real_delta)
 		_skills.update(player.skills, player.cooldowns, delta)
-		if player.is_dead() or _ending:
-			_fall.update(level.hit_stop.real_delta)
 		_health.update(player.health, player.max_health(), delta)
 		if level.boss != null:
 			_boss_health.update(level.boss.health, level.boss.max_health, delta)
@@ -171,22 +153,25 @@ func _draw() -> void:
 		var pointed := artifact_index(get_local_mouse_position(), held.size())
 		if pointed >= 0:
 			_draw_artifact_words(held[pointed], pointed, held.size())
-	_health.draw(self, Rect2(24, size.y - 50, 280, 24))
+	# A fallen hunter has no bars: the ways on from his fall stand where they were.
+	if not player.is_dead():
+		_health.draw(self, Rect2(24, size.y - 50, 280, 24))
 	if not level.is_home and not player.is_dead():
 		_draw_level()
 	# A fall and an ending have the screen to themselves: the clock and the boss's bar lay over their words.
-	var over := player.is_dead() or _ending
+	var over := player.is_dead() or _ending()
 	if level.is_timed() and not over:
 		_draw_clock()
 	if not over:
 		_draw_pointers()
-	_draw_dodges()
-	_draw_last_stand()
-	_draw_skills()
+	if not player.is_dead():
+		_draw_dodges()
+		_draw_last_stand()
+		_draw_skills()
 	if _boss_awake() and not over:
 		_draw_boss_bar()
 	# The ending has the middle of the screen to itself.
-	if level.is_home and not _ending:
+	if level.is_home and not _ending():
 		_centered("Choose your next map at the map table" if level.portal == null else "Walk into the portal", size.y - 116, 20, Color(1.0, 0.85, 0.55))
 	for i: int in _messages.size():
 		var message := _messages[_messages.size() - 1 - i]
@@ -201,10 +186,6 @@ func _draw() -> void:
 		_streak.draw(self, Vector2(size.x - 24, 250))
 		_clear.draw(self, Vector2(size.x - 30, 330))
 		_card.draw(self, Vector2(size.x / 2.0, size.y * _card_height))
-	else:
-		_fall.draw(self, size)
-	if _ending and not player.is_dead():
-		_fall.draw(self, size)
 
 
 ## One line low in the middle, on a dark band so it reads over a fight.

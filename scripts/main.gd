@@ -40,6 +40,7 @@ var sparring: Sparring
 @onready var well_view := WellView.new()
 @onready var rune_view := RuneStoneView.new()
 @onready var forge_view := ForgeView.new()
+@onready var fall_screen := FallScreen.new()
 @onready var stats_view := StatsView.new()
 @onready var blessing_view := BlessingView.new()
 @onready var hoard_view := HoardView.new()
@@ -133,6 +134,15 @@ func _ready() -> void:
 	# Under the pause menu the map table hears no keys, wheel or drag of its own.
 	pause_menu.visibility_changed.connect(func() -> void: map_view.set_process_input(not pause_menu.visible))
 	pause_menu.gave_up.connect(_give_up)
+	# Under every menu, over the game's own words.
+	fall_screen.player = player
+	fall_screen.clock = func() -> float: return level.hit_stop.real_delta
+	fall_screen.home.connect(restart)
+	fall_screen.again.connect(hunt_again)
+	$Interface.add_child(fall_screen)
+	$Interface.move_child(fall_screen, hud.get_index() + 1)
+	hud.fall = fall_screen
+	player.died.connect(func() -> void: fall_screen.fell(level, player.last_hit_by, sparring != null))
 	stats_view.player = player
 	blessing_view.inventory = player.inventory
 	$Interface.add_child(blessing_view)
@@ -479,10 +489,10 @@ func _input(event: InputEvent) -> void:
 		hoard_view.handle(event)
 		get_viewport().set_input_as_handled()
 		return
-	if hud.is_ending():
+	if fall_screen.is_ending():
 		# Not at once, so the key that was held when the hunt ended does not skip it.
-		if event.is_pressed() and not event.is_echo() and hud.ending_age() > ENDING_WAIT:
-			hud.close_ending()
+		if event.is_pressed() and not event.is_echo() and fall_screen.ending_age() > ENDING_WAIT:
+			fall_screen.close_ending()
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed(&"ui_cancel"):
@@ -543,6 +553,7 @@ func _show_game_screen() -> void:
 	# Under a menu, and under a hoard's pick: its words and bars showed through the three prizes.
 	var shown := 1.0 if open_tab() == MenuTabs.Tab.NONE and not hoard_view.visible else 0.0
 	hud.modulate.a = shown
+	fall_screen.covered = shown == 0.0
 	# The map fades itself as it grows, through `modulate`: this is its other handle.
 	minimap.self_modulate.a = shown
 
@@ -1295,7 +1306,7 @@ func _travel() -> void:
 				var reached := player.inventory.growth.level()
 				var relics := player.inventory.artifacts.held.duplicate()
 				_begin_anew("Hel has fallen" if below else "The hunt is won", HEL_COLOR if below else Palette.GOLD)
-				hud.show_ending(below, not below and not won_before, gifts, road, reached, relics)
+				fall_screen.show_ending(below, not below and not won_before, gifts, road, reached, relics)
 				return
 			_choose_next(_next_depth())
 			return
