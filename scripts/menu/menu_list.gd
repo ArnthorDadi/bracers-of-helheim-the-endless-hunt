@@ -132,7 +132,7 @@ func add_item(text: String, action: Callable = Callable()) -> Button:
 	button.custom_minimum_size = Vector2(360, row_height)
 	button.pressed.connect(func() -> void:
 		_flashes[button] = 1.0
-		Sound.play(&"ui_press"))
+		UiSound.accept())
 	if action.is_valid():
 		button.pressed.connect(action)
 	_style(button)
@@ -242,7 +242,7 @@ func focus_first() -> void:
 
 func _tick() -> void:
 	if not _quiet:
-		Sound.play(&"ui_move")
+		UiSound.move()
 
 
 func _style(button: Button) -> void:

@@ -130,7 +130,9 @@ Settings and Controls are carved when opened from the title and plain when opene
 
 Audits with a checklist, not new building: the shared pieces already carry motion, sound and focus.
 
-- [ ] 29. Motion and sound audit: every screen opens, closes, moves and accepts through the shared pieces; no screen plays a UI sound itself
+- [x] 29. Motion and sound audit: every screen opens, closes, moves and accepts through the shared pieces; no screen plays a UI sound itself
+  - Found and moved to `UiSound`: the menu list, the title gate, the old station buttons, the map key. A test now fails if a script plays a `ui_` sound itself. Left on purpose: the hoard's reel tick (the move sound at its own pitch), the `socket` sounds of runes, orbs and counted rows, the `open` sound of the two tabs.
+  - Motion: frames, choice screens and carved buttons carry their own. Not on shared motion, by their nature: the hoard's reels, the fall's landing title, the bracer screen (no opening motion). No change made.
 - [ ] 30. Keys-only audit: every screen can be finished without the mouse; focus is always visible; lists follow the task 2 rule
 - [ ] 31. Readability audit: smallest text 18 px at 1080p, contrast 4.5:1, a wide and a narrow window; fixed by changing `Palette` and `TypeScale`
 - [ ] 32. Cleanup: delete `StationView` and unused constants. A test fails if a file under `scripts/ui`, `scripts/home` or `scripts/menu` holds a `Color(` or a literal font size outside `Palette` and `TypeScale`.

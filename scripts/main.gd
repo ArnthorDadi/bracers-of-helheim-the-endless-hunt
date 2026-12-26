@@ -513,7 +513,7 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"map"):
 		if not level.is_home and not player.is_dead():
 			minimap.large = not minimap.large
-			Sound.play(&"ui_move")
+			UiSound.move()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"restart") and player.is_dead():
 		restart()

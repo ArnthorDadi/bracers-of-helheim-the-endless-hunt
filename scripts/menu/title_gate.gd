@@ -132,7 +132,7 @@ func add_row(text: String, action: Callable, answer: Mood, note := "", note_colo
 	row.button.focus_entered.connect(_pick.bind(_rows.size()))
 	row.button.mouse_entered.connect(row.button.grab_focus)
 	row.button.pressed.connect(func() -> void:
-		Sound.play(&"ui_press")
+		UiSound.accept()
 		action.call())
 	row.button.visible = _rows_shown
 	row.mood = answer
@@ -190,7 +190,7 @@ func zoom() -> float:
 func _pick(row: int) -> void:
 	if row != _picked:
 		_waited = 0.0
-		Sound.play(&"ui_move")
+		UiSound.move()
 	_picked = row
 	_set_mood(_rows[row].mood)
 	_tell()
