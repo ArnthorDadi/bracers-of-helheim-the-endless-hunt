@@ -1562,6 +1562,9 @@ func _test_home() -> void:
 	_check("a level of a side weapon takes no place among them: after every level of both, he holds two weapons, and the card says a level as a level",
 		[most_weapons, slots.sides().size(), side_levels, slots.side_offers().size(), LevelView.held_text(Growth.SIDE_BASE, 2)],
 		[Growth.SIDE_CAP, Growth.SIDE_CAP, Growth.SIDE_CAP * Growth.SIDE_MOST, 0, "Now level 2, with this level 3. Highest: 5."])
+	var no_steps: Array[int] = []
+	var two_steps: Array[int] = [1, 2]
+	_check("the map marks where he stands: nowhere before his first step, then the last stage of his road", [MapTableView.here(no_steps), MapTableView.here(two_steps)], [Vector2i(-1, -1), Vector2i(1, 2)])
 	var chooser := Inventory.new()
 	var before_known := RuneLibrary.known
 	var before_main := RuneLibrary.main
