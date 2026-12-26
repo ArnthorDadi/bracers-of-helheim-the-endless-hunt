@@ -1273,9 +1273,14 @@ func _check_hoard() -> void:
 	_main.start_map(3, 5)
 	await process_frame
 	var hoard_plain: Chest = _main.level.actors.get_children().filter(func(node: Node) -> bool: return node is Chest and (node as Chest).hoard)[0]
+	var plain_prizes: Array[Loot] = []
+	_main.level.hoard_opened.connect(func(prizes: Array[Loot], _tier: int, _at: Vector2, _golden: bool, _title: String) -> void: plain_prizes.assign(prizes), CONNECT_ONE_SHOT)
 	_main.level.open_hoard(hoard_plain.ground, Chest.Tier.RICH)
 	await process_frame
-	_expect("without the ceremony he is handed one prize, and nothing stops", not _main.hoard_view.visible and not paused and hoard_drops.call().size() == 1)
+	# A rune goes straight into its socket and leaves nothing on the ground. Which prize is best hangs on where the chest stands.
+	var on_ground := int(HoardView.best(plain_prizes).kind != Loot.Kind.RUNE)
+	_expect("without the ceremony he is handed one prize, and nothing stops: %d of %d on the ground" % [on_ground, plain_prizes.size()],
+		not _main.hoard_view.visible and not paused and plain_prizes.size() == Chest.PRIZES[Chest.Tier.RICH] and hoard_drops.call().size() == on_ground)
 	var all_chests: Array = _main.level.actors.get_children().filter(func(node: Node) -> bool: return node is Chest)
 	var counted_before := [_main.level.chests_here, _main.level.chests_opened]
 	var small_chest: Chest = all_chests.filter(func(chest: Chest) -> bool: return not chest.hoard)[0]
@@ -4640,6 +4645,8 @@ func _check_wolves() -> void:
 	player.health = player.max_health()
 	var hunter := level.spawn(Level.WOLF, home + Vector2(-300, 200)) as Wolf
 	level.wake(hunter)
+	# It waits a while of its own choosing before it leaps. Held here, or now and then it has leapt before it is put in place.
+	hunter._timer = 10.0
 	Input.action_press(&"move_right")
 	for i: int in 60:
 		await process_frame
