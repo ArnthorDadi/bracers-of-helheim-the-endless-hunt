@@ -153,6 +153,7 @@ func _run() -> void:
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
+		await _check_keys_alone()
 	if _part == "armor":
 		await _check_armor_effects()
 	if _part == "stats":
@@ -3351,6 +3352,11 @@ func _check_stats() -> void:
 	var next_line: Control = root.gui_get_focus_owner()
 	_expect("the mark starts on the first line and the keys walk the sheet, its card telling where each number comes from",
 		first_line == sheet._rows[0] and next_line is StatsView.Row and next_line != first_line and sheet._card.visible and sheet._card._text.text != "")
+	sheet._rows[0].grab_focus()
+	await _press(&"ui_up")
+	var at_last: bool = root.gui_get_focus_owner() == sheet._rows[-1]
+	await _press(&"ui_down")
+	_expect("the sheet goes round: up from the first line is the last, down from it the first", at_last and root.gui_get_focus_owner() == sheet._rows[0])
 	await _press(&"stats")
 	_expect("and closes them", not sheet.visible and not paused)
 	await _press(&"bracer")
@@ -6083,6 +6089,45 @@ func _check_side_weapons() -> void:
 		growth.is_evolved(Growth.SIDE_BASE + 3) and player.side_skills.size() == 1 and player.side_skills[0].cooldown < wait_before and _main.hud._messages.any(func(line: Variant) -> bool: return str(line).contains("evolves")))
 	await _close()
 	await _check_rest_site()
+
+
+## What the keys-only audit found out of reach: the oaths over the hunt's map, W A S D in the menus, lists that stopped.
+func _check_keys_alone() -> void:
+	await _open()
+	_main.roads = true
+	_main._map = null
+	_main.open_station(Station.Kind.MAPS)
+	await process_frame
+	await process_frame
+	var chart: MapTableView = _main.map_view
+	var open_nodes := chart._open_nodes()
+	var sworn_before := _main.player.inventory.oaths.size()
+	var started: bool = chart.visible and not open_nodes.is_empty() and not chart._oaths.is_empty() and root.gui_get_focus_owner() == open_nodes[0]
+	await _press(&"ui_left")
+	var on_oath: bool = root.gui_get_focus_owner() == chart._oaths[-1]
+	await _press(&"ui_accept")
+	var swore: bool = _main.player.inventory.oaths.size() == sworn_before + 1
+	await _press(&"ui_accept")
+	await _press(&"ui_right")
+	_expect("left of the first stage on the hunt's map is the last oath, Enter swears it, and right of it is the stage again",
+		started and on_oath and swore and _main.player.inventory.oaths.size() == sworn_before and root.gui_get_focus_owner() == open_nodes[0])
+	# W A S D walk the mark as the arrows do: here A is left.
+	var a_key := InputEventKey.new()
+	a_key.physical_keycode = KEY_A
+	a_key.pressed = true
+	root.push_input(a_key)
+	await process_frame
+	_expect("the keys he walks with walk a menu too: A is left", root.gui_get_focus_owner() == chart._oaths[-1])
+	await _press(&"ui_cancel")
+	await _press(&"ui_cancel")
+	var menu: PauseMenu = _main.pause_menu
+	var top_row: Control = root.gui_get_focus_owner()
+	await _press(&"ui_left")
+	await _press(&"ui_right")
+	_expect("in the pause menu left and right stay on the row: no stop of a screen behind it is found", menu.visible and top_row != null and menu.is_ancestor_of(top_row) and root.gui_get_focus_owner() == top_row
+		and top_row.focus_neighbor_left == NodePath(".") and top_row.focus_neighbor_right == NodePath("."))
+	await _press(&"ui_cancel")
+	await _close()
 
 
 ## A rest site on the hunt's map: no fight. He rests or works, and the way goes on from the stage after.

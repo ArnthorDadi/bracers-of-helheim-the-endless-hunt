@@ -72,6 +72,10 @@ func _ready() -> void:
 ## The mark starts on the first line, so the keys can read the sheet from the moment it opens.
 func open() -> void:
 	super()
+	# Down from the last line is the first, as in every list.
+	if _rows.size() > 1:
+		_rows[0].focus_neighbor_top = _rows[0].get_path_to(_rows[-1])
+		_rows[-1].focus_neighbor_bottom = _rows[-1].get_path_to(_rows[0])
 	_mark.call_deferred()
 
 

@@ -37,6 +37,8 @@ static func load_once() -> void:
 	if _loaded:
 		return
 	_loaded = true
+	# With no file of his own too: the shipped walking keys walk the menus.
+	Keys.share_walks()
 	var file := ConfigFile.new()
 	if path == "" or file.load(path) != OK:
 		return

@@ -126,7 +126,7 @@ func set_offers(offers: Array[MapOffer], depth: int, on_the_way := false) -> voi
 	_on_the_way = on_the_way
 	heading = "The way on" if on_the_way else "Map table"
 	# On the way a door must be taken: Esc pauses over the doors and never leaves them.
-	hint = BACK_HINT
+	hint = "Arrows  choose    Enter  take    " + BACK_HINT
 	closable = not on_the_way
 	_says = "Choose where the hunt goes next" if on_the_way else ""
 	var swears := not on_the_way and depth == 1
@@ -160,6 +160,26 @@ func set_offers(offers: Array[MapOffer], depth: int, on_the_way := false) -> voi
 	if swears:
 		for oath: int in Oaths.ALL.size():
 			_oaths.append(_add_oath(oath, Vector2(80 + oath * (OATH_WIDTH + OATH_GAP), 131)))
+		_link_oaths()
+
+
+## Up and down move the map, so the oaths over it are reached sideways: left of the first stage is the
+## last oath, right of the last oath the first stage. The keys could not reach an oath there at all.
+func _link_oaths() -> void:
+	var open := _open_nodes()
+	var sworn: Array[Button] = []
+	for oath: Button in _oaths:
+		if oath.visible and oath.focus_mode != Control.FOCUS_NONE and not oath.disabled:
+			sworn.append(oath)
+	if open.is_empty() or sworn.is_empty():
+		return
+	open[0].focus_neighbor_left = open[0].get_path_to(sworn[-1])
+	for i: int in sworn.size():
+		var oath := sworn[i]
+		oath.focus_neighbor_left = oath.get_path_to(sworn[maxi(0, i - 1)])
+		oath.focus_neighbor_right = oath.get_path_to(sworn[i + 1] if i + 1 < sworn.size() else open[0])
+		oath.focus_neighbor_top = oath.get_path_to(oath)
+		oath.focus_neighbor_bottom = oath.get_path_to(oath)
 
 
 func _draw() -> void:
