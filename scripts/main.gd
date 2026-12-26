@@ -1137,7 +1137,7 @@ func _travel() -> void:
 				var road := player.inventory.road.duplicate()
 				var reached := player.inventory.growth.level()
 				var relics := player.inventory.artifacts.held.duplicate()
-				_begin_anew("Hel has fallen" if below else "The hunt is won", HEL_COLOR if below else Color(1.0, 0.85, 0.45))
+				_begin_anew("Hel has fallen" if below else "The hunt is won", HEL_COLOR if below else Palette.GOLD)
 				hud.show_ending(below, not below and not won_before, gifts, road, reached, relics)
 				return
 			_choose_next(_next_depth())

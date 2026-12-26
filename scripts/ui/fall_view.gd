@@ -15,7 +15,7 @@ const ROW_HEIGHT := 34.0
 ## Dark enough that his body, which lies in the middle of the screen where the camera left it, does not show through the numbers.
 const BAND := Palette.SHADE
 const RED := Palette.DANGER
-const GOLD := Color(1.0, 0.8, 0.4)
+const GOLD := Palette.GOLD
 const HEL := Color(0.6, 0.88, 1.0)
 const STORY_HEIGHT := 28.0
 const NOTE_HEIGHT := 26.0

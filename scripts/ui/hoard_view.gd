@@ -8,9 +8,9 @@ extends Control
 
 signal chosen(prize: Loot)
 
-const GOLD := Color(1.0, 0.85, 0.4)
+const GOLD := Palette.GOLD
 const TITLES: Array[String] = ["A hoard", "A rich hoard", "A king's hoard"]
-const TITLE_COLORS: Array[Color] = [Color(1.0, 0.85, 0.4), Color(1.0, 0.92, 0.6), Color(1.0, 0.97, 0.85)]
+const TITLE_COLORS: Array[Color] = [Palette.GOLD, Color(1.0, 0.92, 0.6), Color(1.0, 0.97, 0.85)]
 const REELS := 3
 ## The chest shakes this long before its lid flies and the reels start.
 const SHAKE := 0.45

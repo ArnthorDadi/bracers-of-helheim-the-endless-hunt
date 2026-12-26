@@ -8,7 +8,7 @@ const ROW_GAP := 0.3
 const COUNT_TIME := 0.45
 const ROW_HEIGHT := 28.0
 const WIDTH := 230.0
-const GOLD := Color(1.0, 0.85, 0.45)
+const GOLD := Palette.GOLD
 
 var _title := ""
 ## Each is [label, number, color, whether the number is seconds, whether it is his best yet].

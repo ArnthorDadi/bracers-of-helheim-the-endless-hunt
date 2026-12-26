@@ -7,7 +7,7 @@ signal closed
 const PANEL := Palette.PANEL
 const BORDER := Palette.BORDER
 const QUIET := ItemTile.QUIET
-const GOLD := Color(1.0, 0.8, 0.45)
+const GOLD := Palette.GOLD
 
 var inventory: Inventory
 var _title := ""

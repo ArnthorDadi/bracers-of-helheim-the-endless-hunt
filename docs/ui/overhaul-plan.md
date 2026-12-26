@@ -63,7 +63,7 @@ Every task that changes a screen is done when:
 - [x] 5. **Point constants at `Palette`** where the value is already identical. Pure rename; tests that read view constants are updated. No pixel change: compare playtest screenshots before and after.
 - [ ] 6. **Collapse near-duplicate colours**, one family per PR, with before and after screenshots:
   - [x] quiet blues, and the dimmed colour for what he cannot take
-  - [ ] golds
+  - [x] golds: one gold; the tab he is on and a hovered box are lit
   - [ ] panels
   - [ ] reds
 

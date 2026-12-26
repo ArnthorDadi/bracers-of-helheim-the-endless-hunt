@@ -10,7 +10,7 @@ const ORBS := {Kind.THREAD: Orb.Kind.THREAD, Kind.EMBER: Orb.Kind.EMBER, Kind.AW
 enum Source { DRAUGR, ELITE, CHEST, BOSS }
 
 const HEAL := 20.0
-const GOLD_COLOR := Color(1.0, 0.82, 0.3)
+const GOLD_COLOR := Palette.GOLD
 ## Lowest and highest amount of gold on the first map, and how often it drops.
 const GOLD := {
 	Source.DRAUGR: [1.0, 3.0, 0.22],

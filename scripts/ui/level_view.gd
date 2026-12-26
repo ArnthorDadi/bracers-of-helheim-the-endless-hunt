@@ -6,7 +6,7 @@ extends Control
 
 signal chosen(rise: int)
 
-const GOLD := Color(1.0, 0.85, 0.4)
+const GOLD := Palette.GOLD
 const QUIET := Palette.QUIET
 const PANEL := Color(0.05, 0.07, 0.11)
 const CARD := Vector2(600, 88)
