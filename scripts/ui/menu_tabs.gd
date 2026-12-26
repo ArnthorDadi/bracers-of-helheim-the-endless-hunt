@@ -8,14 +8,17 @@ signal stepped(way: int)
 
 enum Tab { NONE = -1, GEAR, STATS }
 
-const TITLES: Array[String] = ["Gear", "Stats"]
+## The first is the screen of what he wears: the bracer, its runes, orbs and artifacts. No gear is left in the game.
+const TITLES: Array[String] = ["Bracer", "Stats"]
 ## The actions that open each tab, for the key drawn on it.
 const KEYS: Array[StringName] = [&"bracer", &"stats"]
 const HEIGHT := 46.0
 const WIDTH := 150.0
 ## The tab he is on.
 const LIT := Palette.LIT
-const QUIET := ItemTile.QUIET
+const QUIET := Palette.IDLE
+## How high a tab's carved letters stand.
+const LETTERS := TypeScale.CARVED_LIST
 
 var current := Tab.NONE
 ## The tabs, then the two arrows.
@@ -70,29 +73,36 @@ func _lay_out() -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(0, 0, size.x, HEIGHT), StationView.PANEL)
-	draw_line(Vector2(0, HEIGHT), Vector2(size.x, HEIGHT), StationView.BORDER, 2.0)
+	draw_rect(Rect2(0, 0, size.x, HEIGHT), Palette.PANEL)
+	draw_line(Vector2(0, HEIGHT), Vector2(size.x, HEIGHT), Palette.BORDER, 2.0)
 	for tab: int in TITLES.size():
 		var place := Rect2(_buttons[tab].position, _buttons[tab].size)
 		var on := tab == current
 		if on:
-			draw_rect(place, Color(LIT, 0.12))
+			draw_rect(place, Color(LIT, CarvedButton.GLOW))
 			draw_rect(Rect2(place.position.x, HEIGHT - 3.0, WIDTH, 4), LIT)
-		var color := LIT if on else (Color.WHITE if _buttons[tab].is_hovered() else QUIET)
-		var width := TitleCard.width_of(TITLES[tab], 20) + 34.0
-		var at := place.position + Vector2((WIDTH - width) / 2.0, 30)
-		TitleCard.draw_text(self, TITLES[tab], at, 20, color, 0)
-		_draw_key(Keys.name_of(KEYS[tab], true), at + Vector2(width - 12.0, -7), color)
+		var color := LIT if on else (Palette.TEXT if _buttons[tab].is_hovered() else QUIET)
+		var words := TITLES[tab].to_upper()
+		var width := RuneTitle.width_of(words, LETTERS) + 34.0
+		var at := place.position + Vector2((WIDTH - width) / 2.0, (HEIGHT - LETTERS) / 2.0)
+		RuneTitle.carve(self, words, at, LETTERS, TypeScale.weight_of(LETTERS), color)
+		_draw_key(Keys.name_of(KEYS[tab], true), Vector2(at.x + width - 12.0, HEIGHT / 2.0), color)
 	for i: int in 2:
 		var arrow := _buttons[i - 2]
-		_draw_key("QE"[i], arrow.position + arrow.size / 2.0, Color.WHITE if arrow.is_hovered() else QUIET)
+		var color := Palette.TEXT if arrow.is_hovered() else QUIET
+		var middle := arrow.position + arrow.size / 2.0
+		# The key, and beside it which way it turns the tabs.
+		var way := -1.0 if i == 0 else 1.0
+		_draw_key("QE"[i], middle - Vector2(way * 8.0, 0), color)
+		var tip := middle + Vector2(way * 20.0, 0)
+		draw_colored_polygon([tip, tip + Vector2(-way * 8.0, -6.0), tip + Vector2(-way * 8.0, 6.0)], color)
 
 
 ## A key cap around `middle`.
 func _draw_key(key: String, middle: Vector2, color: Color) -> void:
 	# A long word, as for a key he chose himself, widens the cap.
-	var wide := maxf(24.0, TitleCard.width_of(key, 14) + 10.0)
+	var wide := maxf(24.0, TitleCard.width_of(key, TypeScale.SMALL) + 10.0)
 	var cap := Rect2(middle - Vector2(wide / 2.0, 12), Vector2(wide, 24))
-	draw_rect(cap, Color(0.02, 0.03, 0.05))
+	draw_rect(cap, Palette.DARK)
 	draw_rect(cap, Color(color, 0.7), false, 1.5)
-	TitleCard.draw_text(self, key, middle + Vector2(-TitleCard.width_of(key, 14) / 2.0, 5), 14, color, 0)
+	TitleCard.draw_text(self, key, middle + Vector2(-TitleCard.width_of(key, TypeScale.SMALL) / 2.0, 5), TypeScale.SMALL, color, 0)

@@ -3313,6 +3313,12 @@ func _check_stats() -> void:
 	var bag := _main.player.inventory
 	await _press(&"stats")
 	_expect("C opens the stats", sheet.visible and paused)
+	await process_frame
+	var first_line: Control = root.gui_get_focus_owner()
+	await _press(&"ui_down")
+	var next_line: Control = root.gui_get_focus_owner()
+	_expect("the mark starts on the first line and the keys walk the sheet, its card telling where each number comes from",
+		first_line == sheet._rows[0] and next_line is StatsView.Row and next_line != first_line and sheet._card.visible and sheet._card._text.text != "")
 	await _press(&"stats")
 	_expect("and closes them", not sheet.visible and not paused)
 	await _press(&"bracer")

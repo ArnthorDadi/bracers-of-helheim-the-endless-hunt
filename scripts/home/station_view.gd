@@ -38,9 +38,11 @@ func _refresh() -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Palette.dim())
-	TitleCard.draw_text(self, _title, Vector2(80, 88), 38, GOLD, 6)
-	TitleCard.draw_text(self, _line, Vector2(80, 122), 18, QUIET, 4)
-	TitleCard.draw_text(self, _footer, Vector2(80, size.y - 32), 15, QUIET, 4)
+	# As ScreenFrame draws them: a carved heading, a plain line under it, the keys at the bottom right.
+	var height := TypeScale.CARVED_HEADING
+	RuneTitle.carve(self, _title.to_upper(), Vector2(80, 62), height, TypeScale.weight_of(height), Palette.ICE)
+	TitleCard.draw_text(self, _line, Vector2(80, 124), TypeScale.BODY, Palette.QUIET, TypeScale.outline_of(TypeScale.BODY))
+	TitleCard.draw_text(self, _footer, Vector2(size.x - 80.0 - TitleCard.width_of(_footer, TypeScale.SMALL), size.y - 32), TypeScale.SMALL, Palette.QUIET, TypeScale.outline_of(TypeScale.SMALL))
 
 
 ## A box that lights up under the mouse or the keys.

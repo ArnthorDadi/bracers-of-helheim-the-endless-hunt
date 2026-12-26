@@ -24,7 +24,7 @@ const OATHS_WIDTH := 232.0
 class Row extends Control:
 	var label := ""
 	var value := ""
-	var color := Color.WHITE
+	var color := Palette.TEXT
 	var picture: Texture2D
 	var detail := ""
 	var card_title := ""
@@ -32,18 +32,20 @@ class Row extends Control:
 	var lit := false
 
 	func _draw() -> void:
-		if lit:
-			draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.07))
+		if lit or has_focus():
+			# The mark: the same light every list's row has under it.
+			draw_rect(Rect2(Vector2.ZERO, size), Color(Palette.LIT, CarvedButton.GLOW))
+			draw_rect(Rect2(0.0, size.y - 1.0, size.x, 1.0), Color(Palette.LIT, 0.7))
 		var base := size.y / 2.0 + 6.0
 		var x := 8.0
 		if picture != null:
 			draw_texture_rect(picture, Rect2(6, size.y / 2.0 - 18.0, 36, 36), false)
 			x = 54.0
 		if detail != "":
-			TitleCard.draw_text(self, detail, Vector2(x, base + 11.0), 14, StationView.QUIET, 0)
+			TitleCard.draw_text(self, detail, Vector2(x, base + 11.0), TypeScale.SMALL, Palette.QUIET, 0)
 			base -= 8.0
-		TitleCard.draw_text(self, label, Vector2(x, base), 17, Palette.TEXT, 0)
-		TitleCard.draw_text(self, value, Vector2(size.x - 8.0 - TitleCard.width_of(value, 17), size.y / 2.0 + 6.0), 17, color, 0)
+		TitleCard.draw_text(self, label, Vector2(x, base), TypeScale.BODY, Palette.TEXT, 0)
+		TitleCard.draw_text(self, value, Vector2(size.x - 8.0 - TitleCard.width_of(value, TypeScale.BODY), size.y / 2.0 + 6.0), TypeScale.BODY, color, 0)
 
 var player: Player
 var _rows: Array[Row] = []
@@ -56,7 +58,7 @@ func _init() -> void:
 	super()
 	_title = "Your stats"
 	_line = "Everything you wear, added up. Point at a line to see where it comes from."
-	_footer = "Esc: close"
+	_footer = "Esc  back"
 
 
 func _ready() -> void:
@@ -67,8 +69,20 @@ func _ready() -> void:
 	add_child(_card)
 
 
+## The mark starts on the first line, so the keys can read the sheet from the moment it opens.
+func open() -> void:
+	super()
+	_mark.call_deferred()
+
+
+## The first line as it is when the frame ends: opened twice in one frame, the rows of the first are gone.
+func _mark() -> void:
+	if visible and not _rows.is_empty():
+		_rows[0].grab_focus()
+
+
 func close() -> void:
-	_card.visible = false
+	_card.put_away()
 	super()
 
 
@@ -78,7 +92,7 @@ func _process(delta: float) -> void:
 
 
 func _refresh() -> void:
-	_card.visible = false
+	_card.put_away()
 	for row: Row in _rows:
 		row.free()
 	_rows.clear()
@@ -134,10 +148,10 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	for heading: Array in _headings:
 		var at: Vector2 = heading[1]
-		TitleCard.draw_text(self, heading[0], at + Vector2(8, 0), 21, GOLD, 4)
+		TitleCard.draw_text(self, heading[0], at + Vector2(8, 0), TypeScale.LEAD, GOLD, TypeScale.outline_of(TypeScale.LEAD))
 		draw_line(at + Vector2(0, 10), at + Vector2(heading[2], 10), BORDER, 2.0)
 	var power := "Attack power %d" % roundi(inventory.bracer.power())
-	TitleCard.draw_text(self, power, Vector2(RIGHT + RIGHT_WIDTH - 8.0 - TitleCard.width_of(power, 17), TOP), 17, Color.WHITE, 4)
+	TitleCard.draw_text(self, power, Vector2(RIGHT + RIGHT_WIDTH - 8.0 - TitleCard.width_of(power, TypeScale.BODY), TOP), TypeScale.BODY, Palette.TEXT, TypeScale.outline_of(TypeScale.BODY))
 
 
 ## The gifts of this hunt, side by side under the right column. After the other rows, so they keep their places.
@@ -158,7 +172,7 @@ func _add_gifts(top: float) -> float:
 		row.color = Blessings.color(blessing)
 		row.card_title = row.value
 		row.card = gift_card(gifts, blessing)
-		var width := TitleCard.width_of(row.value, 17) + 16.0
+		var width := TitleCard.width_of(row.value, TypeScale.BODY) + 16.0
 		if at.x + width > RIGHT + full:
 			at = Vector2(RIGHT, at.y + GIFT_STEP)
 		_add_rows(at, width, [row], GIFT_STEP)
@@ -184,7 +198,7 @@ func _add_artifacts(top: float) -> void:
 	var shown := on_page(places, PAGE_END)
 	if shown < held.size():
 		shown = maxi(shown - 1, 0)
-		while shown > 0 and places[shown].position.x + TitleCard.width_of(rest_words(held.size() - shown), 17) + 16.0 > LEFT + full:
+		while shown > 0 and places[shown].position.x + TitleCard.width_of(rest_words(held.size() - shown), TypeScale.BODY) + 16.0 > LEFT + full:
 			shown -= 1
 	for i: int in shown:
 		var row := Row.new()
@@ -199,7 +213,7 @@ func _add_artifacts(top: float) -> void:
 		rest.color = Artifacts.COLOR
 		rest.card_title = "%d more artifacts" % (held.size() - shown)
 		rest.card = ", ".join(held.slice(shown).map(Artifacts.title))
-		_add_rows(places[shown].position, TitleCard.width_of(rest.value, 17) + 16.0, [rest], places[shown].size.y)
+		_add_rows(places[shown].position, TitleCard.width_of(rest.value, TypeScale.BODY) + 16.0, [rest], places[shown].size.y)
 
 
 ## How many of the names end on the page, counted from the first.
@@ -222,7 +236,7 @@ static func _artifact_places(held: Array[StringName], from: Vector2, full: float
 	var places: Array[Rect2] = []
 	var at := from
 	for id: StringName in held:
-		var width := TitleCard.width_of(Artifacts.title(id), 17) + pad
+		var width := TitleCard.width_of(Artifacts.title(id), TypeScale.BODY) + pad
 		if at.x + width > from.x + full:
 			at = Vector2(from.x, at.y + step)
 		places.append(Rect2(at, Vector2(width, step)))
@@ -245,7 +259,7 @@ func _add_oaths() -> void:
 		row.color = MapTableView.OATH
 		row.card_title = Oaths.name_of(oath)
 		row.card = oath_card(oath)
-		var width := TitleCard.width_of(row.value, 17) + 16.0
+		var width := TitleCard.width_of(row.value, TypeScale.BODY) + 16.0
 		if at.x + width > OATHS_LEFT + OATHS_WIDTH:
 			at = Vector2(OATHS_LEFT, at.y + GIFT_STEP)
 		_add_rows(at, width, [row], GIFT_STEP)
@@ -291,21 +305,31 @@ func _add_rows(at: Vector2, width: float, rows: Array[Row], step: float) -> Vect
 	for row: Row in rows:
 		row.position = at
 		row.size = Vector2(width, step)
-		row.mouse_entered.connect(_point_at.bind(row, true))
-		row.mouse_exited.connect(_point_at.bind(row, false))
+		# The mark reaches every line the mouse reaches, so the keys read where a number comes from too.
+		row.focus_mode = Control.FOCUS_ALL
+		row.mouse_entered.connect(row.grab_focus)
+		row.mouse_entered.connect(_light.bind(row, true))
+		row.mouse_exited.connect(_light.bind(row, false))
+		row.focus_entered.connect(row.queue_redraw)
+		row.focus_entered.connect(UiSound.move)
+		row.focus_exited.connect(row.queue_redraw)
+		_card.watch(row, tell.bind(row))
 		add_child(row)
 		_rows.append(row)
 		at.y += step
 	return at
 
 
-func _point_at(row: Row, on: bool) -> void:
+func _light(row: Row, on: bool) -> void:
 	row.lit = on
 	row.queue_redraw()
-	if on:
-		_card.show_card(Rect2(row.position, row.size), row.card_title, row.color, row.card, row.picture)
-	elif not _rows.any(func(other: Row) -> bool: return other.lit):
-		_card.visible = false
+
+
+## What the card says of a line: where its number comes from. Nothing for a line with nothing to add.
+func tell(row: Row) -> Dictionary:
+	if row.card == "" and row.card_title == "":
+		return {}
+	return {"title": row.card_title, "color": row.color, "text": row.card, "picture": row.picture}
 
 
 ## `base` is what he has with no gear at all.
