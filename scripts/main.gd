@@ -131,7 +131,9 @@ func _ready() -> void:
 	pause_menu.left.connect(leave)
 	pause_menu.gave_up.connect(_give_up)
 	stats_view.player = player
-	for view: StationView in _views.values() + [stats_view, blessing_view]:
+	blessing_view.inventory = player.inventory
+	$Interface.add_child(blessing_view)
+	for view: StationView in _views.values() + [stats_view]:
 		view.inventory = player.inventory
 		view.closed.connect(func() -> void: get_tree().paused = false)
 		$Interface.add_child(view)
@@ -150,7 +152,7 @@ func _ready() -> void:
 	bracer_screen.ready_done.connect(_ready_done)
 	# However the Stats page is left while he makes ready, the way back is the Gear page: only Continue goes on.
 	stats_view.closed.connect(_back_to_ready.call_deferred)
-	blessing_view.chosen.connect(_bless)
+	blessing_view.gift_chosen.connect(_bless)
 	$Interface.add_child(hoard_view)
 	# After the prize is his (the handler below this one runs first): a treasure room's chest was the whole room.
 	hoard_view.chosen.connect.call_deferred(func(prize: Loot) -> void:
@@ -648,7 +650,7 @@ func _arrive() -> void:
 
 
 func _open_view() -> StationView:
-	for view: StationView in _views.values() + [stats_view, blessing_view]:
+	for view: StationView in _views.values() + [stats_view]:
 		if view.visible:
 			return view
 	return null
@@ -1168,7 +1170,7 @@ func _offer_gift() -> bool:
 	blessing_view.set_offers(gifts, second, bargain, lucky)
 	if lucky >= 0:
 		Sound.play(&"norns")
-	get_tree().paused = true
+	# The screen stops the game itself.
 	blessing_view.open()
 	return true
 

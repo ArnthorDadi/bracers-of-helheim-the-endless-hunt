@@ -2069,7 +2069,7 @@ func _test_stash() -> void:
 	_check("a boss's fight names the sworn oaths in their own order, and says nothing when none stand", [Hud.sworn_line([] as Array[int]), Hud.sworn_line([Oaths.BLOOD, 1] as Array[int])], ["", "Sworn: Haste, Blood"])
 	_check("a gift given twice says its doubled sum", [Blessings.twice_text(0), Blessings.twice_text(3), Blessings.twice_text(5), Blessings.twice_text(8), Blessings.twice_text(13), Blessings.twice_text(4)],
 		["+50% damage", "+2.4 health a second", "+2 dodges", "Adds 40% of damage as lightning. Lightning shocks.", "Thrown things pass through 2 more enemies", "20% less damage taken"])
-	_check("and its card shows the sum in place of the single gift only when it is given twice", [BlessingView.describe(Blessings.new(), 0, true).contains("]+50% damage["), BlessingView.describe(Blessings.new(), 0, true).contains("+25% damage"), BlessingView.describe(Blessings.new(), 0, false, true).contains("]+50% damage["), BlessingView.describe(Blessings.new(), 0).contains("+25% damage"), BlessingView.describe(Blessings.new(), 8, true).contains("[/color]. Lightning shocks.")], [true, false, true, true, true])
+	_check("and its card shows the sum in place of the single gift only when it is given twice", [BlessingView.describe(Blessings.new(), 0, true).contains("\n+50% damage\n"), BlessingView.describe(Blessings.new(), 0, true).contains("+25% damage"), BlessingView.describe(Blessings.new(), 0, false, true).contains("\n+50% damage\n"), BlessingView.describe(Blessings.new(), 0).contains("+25% damage"), BlessingView.describe(Blessings.new(), 8, true).contains("Adds 40% of damage as lightning. Lightning shocks.")], [true, false, true, true, true])
 	var plaque_bag := Inventory.new()
 	plaque_bag.trophies = [0, 1, 3] as Array[int]
 	plaque_bag.cursed_trophies = [0, 0, 2] as Array[int]
@@ -2554,12 +2554,12 @@ func _test_stash() -> void:
 	var why_three: Array[int] = [0, 2, 5]
 	var why_lines: Array[String] = []
 	why_view.set_offers(why_three)
-	why_lines.append(why_view._line)
+	why_lines.append(why_view.line)
 	why_view.set_offers(why_three, false, 2)
-	why_lines.append(why_view._line)
+	why_lines.append(why_view.line)
 	why_view.inventory.blessings.taken.append(0)
 	why_view.set_offers(why_three)
-	why_lines.append(why_view._line)
+	why_lines.append(why_view.line)
 	why_view.free()
 	_check("the first gift of a hunt says why the gods give, Hel's bargain says why she does, and later gifts say neither",
 		[why_lines[0].begins_with(Lore.WHY_GODS), why_lines[1].begins_with(Lore.WHY_HEL), why_lines[2], Lore.WHY_GODS.contains("Hrodvar") or Lore.WHY_HEL.contains("Hrodvar")],
@@ -2606,6 +2606,13 @@ func _test_stash() -> void:
 		[[0.0, 0.0], true, true, false, true, true, "The slain burst, for 24% of their health", "Your dodge leaves fire: 100% of your hardest hit", false, true])
 	var seeker := Blessings.new()
 	seeker.taken = [8] as Array[int]
+	var ways_bag := Blessings.new()
+	ways_bag.taken = [7] as Array[int]
+	var ways_said: Dictionary = BlessingView.card_words(ways_bag, 0)
+	_check("what a gift opens now stands first on its card and colours the line; what it may open later is quiet",
+		[ways_said["note"].begins_with("Opens "), ways_said["note"].contains("   With "), ways_said["note_color"], BlessingView.card_words(Blessings.new(), 0)["note_color"],
+			BlessingView.card_words(Blessings.new(), 0, true)["note_color"], BlessingView.card_words(Blessings.new(), 0, true)["tag"], BlessingView.card_words(Blessings.new(), 0, false, true)["tag"]],
+		[true, true, Palette.GOLD, Palette.QUIET, BlessingView.BARGAIN, "Hel's bargain", "Norns' gift"])
 	_check("a card says what a gift leads to", [BlessingView.describe(seeker, 0).contains("Opens Mjolnir's Wrath"), BlessingView.describe(seeker, 0).contains("With Surtr's Brand: Ragnarok's Ember"), BlessingView.describe(seeker, 4).contains("pens") or BlessingView.describe(seeker, 4).contains("With "), BlessingView.describe(seeker, 14).contains("Joined gift of Thor's Fury and Thor's Spark")], [true, true, false, true])
 	seeker.taken = [8, 0, 0, 14] as Array[int]
 	_check("a gift he holds says what it gives and what it is on the way to", [StatsView.gift_card(seeker, 0).contains("+25% damage"), StatsView.gift_card(seeker, 0).contains("You carry 2"), StatsView.gift_card(seeker, 0).contains("With Surtr's Brand, opens Ragnarok's Ember"), StatsView.gift_card(seeker, 0).contains("Mjolnir"), StatsView.gift_card(seeker, 14).contains("Joined gift of Thor's Fury and Thor's Spark")], [true, true, true, false, true])
