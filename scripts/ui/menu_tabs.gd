@@ -13,7 +13,8 @@ const TITLES: Array[String] = ["Gear", "Stats"]
 const KEYS: Array[StringName] = [&"bracer", &"stats"]
 const HEIGHT := 46.0
 const WIDTH := 150.0
-const GOLD := StationView.GOLD
+## The tab he is on.
+const LIT := Palette.LIT
 const QUIET := ItemTile.QUIET
 
 var current := Tab.NONE
@@ -75,9 +76,9 @@ func _draw() -> void:
 		var place := Rect2(_buttons[tab].position, _buttons[tab].size)
 		var on := tab == current
 		if on:
-			draw_rect(place, Color(GOLD, 0.12))
-			draw_rect(Rect2(place.position.x, HEIGHT - 3.0, WIDTH, 4), GOLD)
-		var color := GOLD if on else (Color.WHITE if _buttons[tab].is_hovered() else QUIET)
+			draw_rect(place, Color(LIT, 0.12))
+			draw_rect(Rect2(place.position.x, HEIGHT - 3.0, WIDTH, 4), LIT)
+		var color := LIT if on else (Color.WHITE if _buttons[tab].is_hovered() else QUIET)
 		var width := TitleCard.width_of(TITLES[tab], 20) + 34.0
 		var at := place.position + Vector2((WIDTH - width) / 2.0, 30)
 		TitleCard.draw_text(self, TITLES[tab], at, 20, color, 0)

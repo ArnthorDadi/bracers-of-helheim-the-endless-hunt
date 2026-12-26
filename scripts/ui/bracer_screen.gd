@@ -145,7 +145,7 @@ func _build() -> void:
 	_hint.text = "Esc: close"
 	_hint.modulate.a = 0.6
 	_add_label(_hint, Vector2(BAG_AT.x, 688), 15)
-	_ready_line.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
+	_ready_line.add_theme_color_override("font_color", Palette.GOLD)
 	# Over the bracer, where the page is bare: what this stop is, and why the orbs are for now.
 	_add_label(_ready_line, Vector2(60, 56), 26)
 	_ready_sub.text = READY_HINT
@@ -199,7 +199,7 @@ func _add_button(button: Button, place: Rect2, action: Callable) -> void:
 	for state: String in ["normal", "hover", "pressed", "disabled"]:
 		var box := StyleBoxFlat.new()
 		box.bg_color = StationView.PANEL.lightened(0.08 if state == "hover" else 0.0)
-		box.border_color = StationView.GOLD if state == "hover" else StationView.BORDER
+		box.border_color = Palette.LIT if state == "hover" else StationView.BORDER
 		box.set_border_width_all(2)
 		button.add_theme_stylebox_override(state, box)
 	# So Space and Enter never press it by surprise.
