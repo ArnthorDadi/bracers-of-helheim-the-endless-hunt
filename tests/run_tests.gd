@@ -1565,6 +1565,21 @@ func _test_home() -> void:
 	var no_steps: Array[int] = []
 	var two_steps: Array[int] = [1, 2]
 	_check("the map marks where he stands: nowhere before his first step, then the last stage of his road", [MapTableView.here(no_steps), MapTableView.here(two_steps)], [Vector2i(-1, -1), Vector2i(1, 2)])
+	# Hunts as the log holds them: [outcome, stage, seconds of fighting, seconds since the last one ended].
+	var keen: Array[Dictionary] = []
+	var sour: Array[Dictionary] = []
+	var smooth: Array[Dictionary] = []
+	var clock := 1000.0
+	for n: int in 8:
+		clock += 300.0 + 60.0
+		keen.append({"kind": "hunt", "outcome": "died", "stage": 2 + n, "seconds": 300.0, "at": clock})
+		sour.append({"kind": "hunt", "outcome": "abandoned" if n % 2 == 0 else "died", "stage": 1, "seconds": 300.0, "at": clock + n * 5000.0})
+		smooth.append({"kind": "hunt", "outcome": "won" if n < 6 else "died", "stage": 10, "seconds": 300.0, "at": clock})
+	var keen_mood := RunLog.mood(keen)
+	_check("the log says how he took his hunts: engaged when he goes again at once after a fall and gets further, frustrated when he gives them up, breezing when he mostly wins, nothing on too few",
+		[keen_mood["says"], keen_mood["again"], keen_mood["falls_followed"], is_equal_approx(keen_mood["pause"], 60.0), keen_mood["reached_lately"] > keen_mood["reached_before"], keen_mood["early"],
+			RunLog.mood(sour)["says"], RunLog.mood(sour)["abandoned"], RunLog.mood(smooth)["says"], RunLog.mood(keen.slice(0, 3))["says"], RunLog.table(keen).contains("He seems: engaged.")],
+		["engaged", 7, 7, true, true, 1, "frustrated", 4, "breezing", "too few", true])
 	var chooser := Inventory.new()
 	var before_known := RuneLibrary.known
 	var before_main := RuneLibrary.main
