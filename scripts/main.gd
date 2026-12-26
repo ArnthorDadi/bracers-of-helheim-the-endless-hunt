@@ -118,7 +118,8 @@ func _ready() -> void:
 	pointer.aiming = func() -> bool: return level != null and not level.is_home and not player.is_dead()
 	add_child(pointer)
 	pause_menu.settings_changed.connect(_apply_settings)
-	pause_menu.resumed.connect(func() -> void: get_tree().paused = false)
+	# A choice he must make stays open under the pause menu, and the fight stays stopped.
+	pause_menu.resumed.connect(func() -> void: get_tree().paused = ScreenFrame.any_open())
 	pause_menu.left.connect(leave)
 	pause_menu.gave_up.connect(_give_up)
 	stats_view.player = player
@@ -334,6 +335,13 @@ func _rise(rise: int) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if ScreenFrame.any_open() and not pause_menu.visible:
+		# Its own controls take the keys. Nothing behind it does. Esc steps back, or pauses over a choice he must make.
+		if event.is_action_pressed(&"ui_cancel"):
+			if not ScreenFrame.top().back():
+				pause_menu.open(not level.is_home)
+			get_viewport().set_input_as_handled()
+		return
 	if site_view.visible:
 		site_view.handle(event)
 		get_viewport().set_input_as_handled()

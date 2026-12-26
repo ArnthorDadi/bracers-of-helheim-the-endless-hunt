@@ -55,6 +55,8 @@ var _card_height := 0.0
 
 
 func _ready() -> void:
+	# A full screen hides it while it is open.
+	add_to_group(ScreenFrame.HUD_GROUP)
 	player.died.connect(func() -> void: _fall.show(level, player.last_hit_by))
 
 
