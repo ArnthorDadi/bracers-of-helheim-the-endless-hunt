@@ -36,6 +36,7 @@ func _initialize() -> void:
 	_test_life_bar()
 	_test_carved_button()
 	_test_screen_frame()
+	_test_choice_card()
 	_test_palette()
 	_test_carved_letters()
 	print("%d passed, %d failed" % [_passed, _failed])
@@ -2924,3 +2925,39 @@ func _test_screen_frame() -> void:
 	for node: Node in [hud, unseen, frame]:
 		node.queue_free()
 	paused = before
+
+
+func _test_choice_card() -> void:
+	var card := ChoiceCard.new()
+	root.add_child(card)
+	card.title = "Megingjord"
+	card.cost = "100 gold"
+	var said: Array[String] = []
+	card.chosen.connect(said.append.bind("chosen"))
+	card.refused.connect(said.append.bind("refused"))
+	_check("a card has room for a name and two lines, and its name is in the tree for a reader", [card.get_combined_minimum_size(), card.text], [ChoiceCard.SIZE, "Megingjord"])
+	card.title = "A name far too long for any card, written out to the very end and then some more beyond it"
+	_check("a long name does not widen the card", card.get_combined_minimum_size(), ChoiceCard.SIZE)
+	var cut := ChoiceCard.fit(card.title, TypeScale.LEAD, 300.0)
+	_check("it is cut to its room and says so", [cut.ends_with("…"), TitleCard.width_of(cut, TypeScale.LEAD) <= 300.0, cut.length() > 10], [true, true, true])
+	_check("a name that fits is left whole", ChoiceCard.fit("Grit", TypeScale.LEAD, 300.0), "Grit")
+	card.reveal = 0.5
+	_check("arriving, it is half seen", card.modulate.a, 0.5)
+	card.reveal = 1.0
+	UiSound.heard.clear()
+	card.pressed.emit()
+	card.locked = "Need 40 more gold"
+	_check("one he cannot pay for is not open, yet takes the keys", [card.is_open(), card.disabled, card.focus_mode == Control.FOCUS_ALL], [false, false, true])
+	card.pressed.emit()
+	card.locked = ""
+	card.sold = true
+	_check("nor is one sold", card.is_open(), false)
+	card.pressed.emit()
+	card.sold = false
+	card.pressed.emit()
+	_check("taken, it is chosen; locked or sold, it refuses", said, ["chosen", "refused", "refused", "chosen"])
+	_check("and each sounds its part", UiSound.heard, [&"accept", &"deny", &"deny", &"accept"] as Array[StringName])
+	UiSound.heard.clear()
+	card.mark_quietly()
+	_check("marked quietly, it takes the focus without a sound", [card.has_focus(), UiSound.heard.size(), card.process_mode], [true, 0, Node.PROCESS_MODE_ALWAYS])
+	card.queue_free()
