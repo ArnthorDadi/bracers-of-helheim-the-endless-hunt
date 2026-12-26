@@ -140,7 +140,9 @@ Audits with a checklist, not new building: the shared pieces already carry motio
   - Size: the smallest words are 12 in the 720-high frame, which is 18 px at 1080p: at the floor, not under it (the hoard's bracer lines, artifact lines on the bracer screen). A test fails on a named font size under 12.
   - Contrast: the palette's word colours are tested at 4.5:1 on a panel and on the dimmed game since task 3. Not measured: words drawn straight over the fight (HUD), which lean on their outline.
   - Wide window (1720 x 720): frames and choice screens were centred already; the bracer screen and the stats sheet hung on the left edge and are centred now (`ScreenFrame.centre`). Narrow and tall: the scripted hunts run in a taller frame and pass.
-- [ ] 32. Cleanup: delete `StationView` and unused constants. A test fails if a file under `scripts/ui`, `scripts/home` or `scripts/menu` holds a `Color(` or a literal font size outside `Palette` and `TypeScale`.
+- [x] 32. Cleanup: delete `StationView` and unused constants. A test fails if a file under `scripts/ui`, `scripts/home` or `scripts/menu` holds a `Color(` or a literal font size outside `Palette` and `TypeScale`.
+  - Done: `StationView` is deleted (the stats sheet, its last user, stands on its own), with the bracer screen's unused button maker.
+  - **Not as written:** the test does not forbid every `Color(`. 295 are still written out in the three folders (ui 164, home 110, menu 21): gauges, effects, map legends, pictures. The test holds each folder to its number, which may only go down. A named font size under 12 fails (task 31); literal sizes at or over it are not yet forbidden.
 
 ## After the MVP
 

@@ -4,8 +4,7 @@ extends Control
 ## it, a line of keys at the bottom, and a box in the middle of the window for the screen's own things.
 ## While one is open the game is paused and the HUD is hidden. Laid out by docs/ui/ux-rules.md.
 ##
-## A screen adds its controls to `content`, which is the box inside the margins. Built beside StationView, which
-## the screens leave one by one.
+## A screen adds its controls to `content`, which is the box inside the margins.
 
 signal opened
 signal closed

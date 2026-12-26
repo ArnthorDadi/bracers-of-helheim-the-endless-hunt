@@ -1,7 +1,13 @@
 class_name StatsView
-extends StationView
+extends Control
 ## The character sheet: what he can do now, with everything he wears. Opens anywhere, not only at home.
 
+signal closed
+
+var inventory: Inventory
+
+const TITLE := "Your stats"
+const LINE := "Everything you wear, added up. Point at a line to see where it comes from."
 const BODY: PackedScene = preload("res://scenes/viking_body.tscn")
 const FEET := Vector2(196, 560)
 const LEFT := 340.0
@@ -55,10 +61,8 @@ var _card := HoverCard.new()
 
 
 func _init() -> void:
-	super()
-	_title = "Your stats"
-	_line = "Everything you wear, added up. Point at a line to see where it comes from."
-	_footer = "Esc  back"
+	visible = false
+	set_anchors_preset(Control.PRESET_FULL_RECT)
 
 
 func _ready() -> void:
@@ -72,7 +76,9 @@ func _ready() -> void:
 
 ## The mark starts on the first line, so the keys can read the sheet from the moment it opens.
 func open() -> void:
-	super()
+	visible = true
+	_refresh()
+	queue_redraw()
 	# Down from the last line is the first, as in every list.
 	if _rows.size() > 1:
 		_rows[0].focus_neighbor_top = _rows[0].get_path_to(_rows[-1])
@@ -88,7 +94,8 @@ func _mark() -> void:
 
 func close() -> void:
 	_card.put_away()
-	super()
+	visible = false
+	closed.emit()
 
 
 func _process(delta: float) -> void:
@@ -143,7 +150,12 @@ func _refresh() -> void:
 
 
 func _draw() -> void:
-	super()
+	draw_rect(ScreenFrame.ground_of(self), Palette.dim())
+	# As ScreenFrame draws them: a carved heading, a plain line under it, the keys at the bottom right.
+	var height := TypeScale.CARVED_HEADING
+	RuneTitle.carve(self, TITLE.to_upper(), Vector2(ScreenFrame.SIDE, 62), height, TypeScale.weight_of(height), Palette.ICE)
+	TitleCard.draw_text(self, LINE, Vector2(ScreenFrame.SIDE, 124), TypeScale.BODY, Palette.QUIET, TypeScale.outline_of(TypeScale.BODY))
+	TitleCard.draw_text(self, ScreenFrame.BACK_HINT, Vector2(size.x - ScreenFrame.SIDE - TitleCard.width_of(ScreenFrame.BACK_HINT, TypeScale.SMALL), size.y - 32), TypeScale.SMALL, Palette.QUIET, TypeScale.outline_of(TypeScale.SMALL))
 	# The figure is black, so it needs light behind it.
 	for i: int in 8:
 		draw_circle(FEET - Vector2(0, 140), 180.0 - i * 18.0, Color(0.6, 0.8, 1.0, 0.035))
@@ -153,8 +165,8 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	for heading: Array in _headings:
 		var at: Vector2 = heading[1]
-		TitleCard.draw_text(self, heading[0], at + Vector2(8, 0), TypeScale.LEAD, GOLD, TypeScale.outline_of(TypeScale.LEAD))
-		draw_line(at + Vector2(0, 10), at + Vector2(heading[2], 10), BORDER, 2.0)
+		TitleCard.draw_text(self, heading[0], at + Vector2(8, 0), TypeScale.LEAD, Palette.GOLD, TypeScale.outline_of(TypeScale.LEAD))
+		draw_line(at + Vector2(0, 10), at + Vector2(heading[2], 10), Palette.BORDER, 2.0)
 	var power := "Attack power %d" % roundi(inventory.bracer.power())
 	TitleCard.draw_text(self, power, Vector2(RIGHT + RIGHT_WIDTH - 8.0 - TitleCard.width_of(power, TypeScale.BODY), TOP), TypeScale.BODY, Palette.TEXT, TypeScale.outline_of(TypeScale.BODY))
 
@@ -294,7 +306,7 @@ static func gift_card(gifts: Blessings, blessing: int) -> String:
 		var joined: int = way[0]
 		var other: int = way[1]
 		if gifts.held(other) > 0:
-			lines.append(BuildText.colored("%s is within reach: the gods will offer it." % Blessings.title(joined), GOLD.to_html(false)))
+			lines.append(BuildText.colored("%s is within reach: the gods will offer it." % Blessings.title(joined), Palette.GOLD.to_html(false)))
 		else:
 			lines.append(BuildText.quiet("With %s, opens %s." % [Blessings.title(other), Blessings.title(joined)]))
 	return "\n".join(lines)
@@ -355,7 +367,7 @@ func _last_stand() -> Row:
 	var row := Row.new()
 	row.label = "Last Stand"
 	row.value = "Ready" if player.has_last_stand else "Used"
-	row.color = Player.STAND_COLOR if player.has_last_stand else StationView.QUIET
+	row.color = Player.STAND_COLOR if player.has_last_stand else Palette.QUIET
 	row.card_title = row.label
 	row.card = "Once on each map, a blow that would kill you leaves you with 1 health. It throws enemies back, and for %.1f seconds nothing can hurt you while you heal %d%%." % [Player.STAND_TIME, roundi(Player.STAND_HEALTH * 100.0)]
 	return row
@@ -403,14 +415,14 @@ func _origin(stat: StringName, base: String, note: String) -> String:
 			lines.append("%s: %s" % [BuildText.colored("Mimir's well", Station.SOUL.to_html(false)), mod.describe()])
 	for mod: StatMod in inventory.blessings.mods():
 		if mod.stat == stat:
-			lines.append("%s: %s" % [BuildText.colored("Gifts of the gods", GOLD.to_html(false)), mod.describe()])
+			lines.append("%s: %s" % [BuildText.colored("Gifts of the gods", Palette.GOLD.to_html(false)), mod.describe()])
 	for id: StringName in inventory.artifacts.held:
 		if Artifacts.touches(id, stat):
 			lines.append("%s: %s" % [BuildText.colored(Artifacts.title(id), Artifacts.COLOR.to_html(false)), Artifacts.says(id)])
 	# What he chose at each level, or the lines above would not add up to the number.
 	for mod: StatMod in inventory.growth.mods():
 		if mod.stat == stat:
-			lines.append("%s: %s" % [BuildText.colored("Levels gained", GOLD.to_html(false)), mod.describe()])
+			lines.append("%s: %s" % [BuildText.colored("Levels gained", Palette.GOLD.to_html(false)), mod.describe()])
 	if lines.size() == 1:
 		lines.append(BuildText.quiet("Nothing you wear changes it."))
 	if note != "":

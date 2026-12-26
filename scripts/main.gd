@@ -146,7 +146,7 @@ func _ready() -> void:
 	stats_view.player = player
 	blessing_view.inventory = player.inventory
 	$Interface.add_child(blessing_view)
-	for view: StationView in [stats_view]:
+	for view: StatsView in [stats_view]:
 		view.inventory = player.inventory
 		view.closed.connect(func() -> void: get_tree().paused = false)
 		$Interface.add_child(view)
@@ -191,7 +191,7 @@ func _ready() -> void:
 			hud.show_message("Left for the dead", HoardView.QUIET)
 			return
 		# The chest gives it up in light: gold, and wider in the prize's own colour.
-		level.add_effect(Burst.create(_hoard_at, PRIZE_LIGHT * 0.6, StationView.GOLD))
+		level.add_effect(Burst.create(_hoard_at, PRIZE_LIGHT * 0.6, Palette.GOLD))
 		level.add_effect(Burst.create(_hoard_at, PRIZE_LIGHT, prize.color()))
 		if prize.gear() != null:
 			# Gear goes on at once and what he wore is gone.
@@ -434,8 +434,8 @@ func _evolve() -> void:
 	player.inventory.bless()
 	player.inventory.changed.emit()
 	Sound.play(&"power_up")
-	hud.show_message("%s evolves: %s" % [Growth.side_rune(rise).title, growth.side_title(rise)], StationView.GOLD)
-	hud.show_message(Growth.evolved_words(rise), StationView.GOLD)
+	hud.show_message("%s evolves: %s" % [Growth.side_rune(rise).title, growth.side_title(rise)], Palette.GOLD)
+	hud.show_message(Growth.evolved_words(rise), Palette.GOLD)
 	level.add_effect(Burst.create(player.ground, RISE_LIGHT, Growth.color(rise)))
 
 
@@ -449,7 +449,7 @@ func _level_up() -> void:
 	growth.main = worn.id if worn != null else &""
 	growth.luck = player.inventory.stat(&"find", 1.0)
 	Sound.play(&"power_up")
-	hud.show_message("Level %d" % growth.level(), StationView.GOLD)
+	hud.show_message("Level %d" % growth.level(), Palette.GOLD)
 	if not ceremonies:
 		while growth.waiting > 0:
 			_rise(growth.offer()[0])
@@ -471,7 +471,7 @@ func _rise(rise: int) -> void:
 	player.health += maxf(0.0, player.max_health() - health_before)
 	hud.show_message("%s%s: %s" % ["%s " % Growth.TIERS[Growth.tier(rise)][0] if Growth.tier(rise) > 0 and not Growth.is_side(rise) else "", Growth.title(rise), "side weapon, level %d" % player.inventory.growth.held(rise) if Growth.is_side(rise) else player.inventory.growth.words(rise)], Growth.color(rise))
 	# The fight comes back with light bursting from him: gold for the level, and wider in the colour of what he chose.
-	level.add_effect(Burst.create(player.ground, RISE_LIGHT * 0.6, StationView.GOLD))
+	level.add_effect(Burst.create(player.ground, RISE_LIGHT * 0.6, Palette.GOLD))
 	level.add_effect(Burst.create(player.ground, RISE_LIGHT, Growth.color(rise)))
 	hud.flash_level()
 
@@ -662,8 +662,8 @@ func _arrive() -> void:
 	_travel_view.open()
 
 
-func _open_view() -> StationView:
-	for view: StationView in [stats_view]:
+func _open_view() -> StatsView:
+	for view: StatsView in [stats_view]:
 		if view.visible:
 			return view
 	return null
@@ -1198,7 +1198,7 @@ func _bless(blessing: int) -> void:
 		return
 	_make_ready()
 	if lucked:
-		hud.show_message("The Norns smile: %s, twice" % Blessings.title(blessing), StationView.GOLD)
+		hud.show_message("The Norns smile: %s, twice" % Blessings.title(blessing), Palette.GOLD)
 	elif bargained:
 		hud.show_message("Hel's bargain: %s, twice" % Blessings.title(blessing), BlessingView.BARGAIN)
 	else:
