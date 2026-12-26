@@ -60,6 +60,8 @@ var inventory: Inventory
 var plain := false
 ## Whose hoard it is, when it is a boss's. "" for a chest's own title.
 var words := ""
+## It is his waking bracer that offers, not a boss: its own light instead of the boss's red.
+var wakes := false
 ## Beside the reels: what the gear under the cursor would change, and what he wears there now.
 var _compare := RichTextLabel.new()
 var _compared: Loot
@@ -108,6 +110,10 @@ func _init() -> void:
 ## A fallen boss's prize, not a chest's.
 func is_boss() -> bool:
 	return words != ""
+
+
+func _hue() -> Color:
+	return Awakening.COLOR if wakes else BOSS_COLOR
 
 
 ## What he wears in his bracer, top to bottom: [rune or null for an empty socket, what it is]. The main rune first.
@@ -171,9 +177,21 @@ static func stat_lines_with(p_player: Player, prize: Loot, replaced: Rune = null
 			return grown
 		var socket := bag.open_socket_for(prize.rune)
 		if socket >= 0 and not prize.rune.is_skill():
+			# A support he lacks may open its own socket: the numbers are those of the bracer with it open.
+			var opens := socket >= bag.bracer.socket_count
+			var links_were := bag.bracer.links.duplicate()
+			# Nothing is told of it (no signal): this runs each frame the card is looked at.
+			if opens:
+				bag.bracer.socket_count += 1
+				bag.bracer.pack_links()
+				bag.bracer.regrade()
 			bag.bracer.sockets[socket] = prize.rune
 			var fed := stat_lines(p_player)
 			bag.bracer.sockets[socket] = null
+			if opens:
+				bag.bracer.socket_count -= 1
+				bag.bracer.links = links_were
+				bag.bracer.regrade()
 			return fed
 		var given_up := bag.bracer.sockets.find(replaced) if replaced != null and bag.swap_choices(prize.rune).has(replaced) else -1
 		if given_up >= 0:
@@ -247,9 +265,10 @@ func _draw_crown(at: Vector2, since: float) -> void:
 	var place := Rect2(at + Vector2(-side / 2.0, -side - 10.0 - 26.0 * risen + bob), Vector2(side, side))
 	draw_set_transform(at, 0.0, Vector2(1.0, 0.4))
 	draw_circle(Vector2.ZERO, 92.0, Color(0, 0, 0, 0.5))
-	draw_arc(Vector2.ZERO, 98.0, 0.0, TAU, 48, Color(BOSS_COLOR, 0.35 + 0.35 * risen), 4.0)
+	draw_arc(Vector2.ZERO, 98.0, 0.0, TAU, 48, Color(_hue(), 0.35 + 0.35 * risen), 4.0)
 	draw_set_transform(Vector2.ZERO)
-	draw_texture_rect(RuneArt.picture(&"crown", BOSS_COLOR.lerp(GOLD, 0.5 * risen)), place, false, Color(1, 1, 1, 0.55 + 0.45 * risen))
+	# His own bracer stands where a boss's crown would: it is the bracer that gives.
+	draw_texture_rect(RuneArt.picture(&"cuff" if wakes else &"crown", _hue().lerp(Color.WHITE if wakes else GOLD, 0.5 * risen)), place, false, Color(1, 1, 1, 0.55 + 0.45 * risen))
 
 
 ## Where a prize's card stands: one under the other.
@@ -314,6 +333,8 @@ static func worth(loot: Loot) -> int:
 			return 1
 		Loot.Kind.THREAD, Loot.Kind.EMBER, Loot.Kind.AWL:
 			return 2
+		Loot.Kind.ROOM:
+			return 4
 		Loot.Kind.RUNE:
 			return 5
 		Loot.Kind.ARTIFACT:
@@ -615,7 +636,7 @@ func _place(reel: int) -> float:
 
 func _draw() -> void:
 	var fade := minf(1.0, _age / 0.2)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.0, 0.02, 0.84 * fade) if is_boss() else Color(Palette.DARK, Palette.DIM_ALPHA * fade))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.0, 0.03, 0.06, 0.84 * fade) if wakes else Color(0.05, 0.0, 0.02, 0.84 * fade) if is_boss() else Color(Palette.DARK, Palette.DIM_ALPHA * fade))
 	var chest_at := Vector2(size.x / 2.0 - CARD_SHIFT, size.y * 0.88)
 	var since := _age - SHAKE
 	if _opened:
@@ -644,7 +665,7 @@ func _draw() -> void:
 		var words := self.words if self.words != "" else "A chest" if plain else TITLES[tier]
 		var title_size := roundi(44 * pop)
 		var width := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x
-		draw_string(font, Vector2((size.x - width) / 2.0, size.y * 0.13 + title_size * 0.35), words, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, BOSS_TITLE if is_boss() else TITLE_COLORS[tier])
+		draw_string(font, Vector2((size.x - width) / 2.0, size.y * 0.13 + title_size * 0.35), words, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, (Awakening.COLOR.lightened(0.5) if wakes else BOSS_TITLE) if is_boss() else TITLE_COLORS[tier])
 		var line := "Take one."
 		var leave := leave_rect()
 		var on_leave := _cursor == _prizes.size()
@@ -665,10 +686,10 @@ func _draw_rays(at: Vector2, since: float) -> void:
 		var angle := i * TAU / count + since * 0.35
 		var half := TAU / count * 0.22
 		var reach := (620.0 + 80.0 * sin(since * 2.0 + i)) * grown
-		var bright := Color(BOSS_COLOR if is_boss() else TITLE_COLORS[shown], 0.14 + 0.05 * shown)
+		var bright := Color(_hue() if is_boss() else TITLE_COLORS[shown], 0.14 + 0.05 * shown)
 		draw_polygon([at, at + Vector2.from_angle(angle - half) * reach, at + Vector2.from_angle(angle + half) * reach], [bright, Color(bright, 0.0), Color(bright, 0.0)])
-	draw_circle(at, 90.0 * grown, Color(BOSS_COLOR if is_boss() else GOLD, 0.16))
-	draw_circle(at, 55.0 * grown, Color(BOSS_COLOR if is_boss() else GOLD, 0.2))
+	draw_circle(at, 90.0 * grown, Color(_hue() if is_boss() else GOLD, 0.16))
+	draw_circle(at, 55.0 * grown, Color(_hue() if is_boss() else GOLD, 0.2))
 
 
 ## Seen from the front, in blocks, like everything else here.
@@ -796,6 +817,8 @@ static func tag(prize: Loot) -> String:
 			return "Bracer"
 		Loot.Kind.GOLD:
 			return "Gold"
+		Loot.Kind.ROOM:
+			return "This room's prize"
 		Loot.Kind.THREAD, Loot.Kind.EMBER, Loot.Kind.AWL:
 			return "Orb"
 	return ""
@@ -831,5 +854,7 @@ func _draw_prize(canvas: CanvasItem, prize: Loot, rect: Rect2, moved := Vector2.
 			ItemArt.draw_bracer(canvas, rect, prize.bracer)
 		Loot.Kind.ARTIFACT:
 			ItemArt.draw_artifact(canvas, rect, prize.artifact)
+		Loot.Kind.ROOM:
+			ItemArt.draw_picture(canvas, rect, RuneArt.picture(MapTableView.PRIZE_PICTURES[prize.reward], prize.color()), 0.8)
 		Loot.Kind.THREAD, Loot.Kind.EMBER, Loot.Kind.AWL:
 			ItemArt.draw_orb(canvas, rect, Orb.create(Loot.ORBS[prize.kind]))

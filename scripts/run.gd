@@ -17,6 +17,15 @@ const LATE_DAMAGE := 1.03
 const LATE_HASTE := 1.025
 
 
+## The first stage is fought with a sleeping bracer: one socket, the skill alone, no bonuses. Its dead
+## and its boss have this share of their health, so the fight is as long as it was with a support.
+const FIRST_EASE := 0.75
+
+
+static func first_ease(stage: int) -> float:
+	return FIRST_EASE if stage <= 1 else 1.0
+
+
 ## How much more health enemies have on this stage for the gifts he holds by now. 1 on the early stages.
 static func late_health(stage: int) -> float:
 	return pow(LATE_HEALTH, maxi(0, stage - EARLY))

@@ -81,6 +81,10 @@ var elite_odds := MapOffer.ELITE_ODDS
 var _omen := {}
 ## A treasure room's chest stands open: when he has taken from it, the way goes on.
 var _trove_open := false
+## The hoard shown is what his waking bracer offers. The boss's spoils follow it.
+var _waking := false
+## Real seconds until that offer is shown: the waking has its moment first. Negative when none waits.
+var _wake_in := -1.0
 ## Whether he stops to make ready before each stage of a hunt. The scripted hunts switch it off.
 var ready_stop := true
 ## True while the Gear page is open for making ready: the door is chosen, the stage not yet begun.
@@ -146,9 +150,15 @@ func _ready() -> void:
 		if _trove_open:
 			_trove_open = false
 			_log_room("Treasure room", "nothing" if prize == null else prize.title())
-			_after_room())
+			_after_room()
+		# One of a fallen boss's choices is made: the next follows, if one waits. A chest's hoard is none of them.
+		if hoard_view.is_boss():
+			_waking = false
+			level.pick_done())
 	hoard_view.chosen.connect(func(prize: Loot) -> void:
 		get_tree().paused = false
+		if _settle_room(prize):
+			return
 		if prize == null:
 			hud.show_message("Left for the dead", HoardView.QUIET)
 			return
@@ -170,15 +180,20 @@ func _ready() -> void:
 			# A rune he can use at once goes into the bracer; one he has grows; a support with no socket
 			# replaces the one he chose. With no room in the bag
 			# it lies by the chest.
+			var opens := player.inventory.opens_socket(prize.rune)
 			var said := player.inventory.take_rune(prize, hoard_view.replaced)
 			if said == "":
 				level.take_prize(prize, _hoard_at)
 			else:
 				hud.show_message(said, prize.color())
 				Sound.play(&"socket")
+				if opens:
+					_socket_opens()
 		else:
 			level.take_prize(prize, _hoard_at))
 	level.hoard_opened.connect(_open_hoard)
+	level.bracer_wakes.connect(_wake_bracer)
+	level.room_owed.connect(_pay_room)
 	$Interface.add_child(level_view)
 	$Interface.add_child(site_view)
 	site_view.chosen.connect(_rest_at_site)
@@ -252,6 +267,10 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not _stage.is_empty() and not get_tree().paused:
 		_stage_seconds += delta
+	if _wake_in >= 0.0 and not get_tree().paused:
+		_wake_in -= level.hit_stop.real_delta
+		if _wake_in < 0.0:
+			_offer_waking()
 	if _gold_age >= 0.0:
 		_gold_age += delta
 		if _gold_age > GOLD_SAVE_TIME:
@@ -270,14 +289,111 @@ func _open_hoard(prizes: Array[Loot], tier: int, at: Vector2, golden := true, ti
 	_hoard_at = at
 	_evolve()
 	if not ceremonies or sparring != null or player.is_dead():
-		level.take_prize(HoardView.best(prizes), at)
+		var best := HoardView.best(prizes)
+		# One handed a rune he has no socket for takes the room's own prize instead: nothing is forgone for nothing.
+		if best.kind == Loot.Kind.RUNE and prizes[0].kind == Loot.Kind.ROOM and player.inventory.why_left(best) != "":
+			best = prizes[0]
+		if not _settle_room(best):
+			# A rune is his at once where it can be: the next choice is rolled by what he holds.
+			if best.kind != Loot.Kind.RUNE or player.inventory.take_rune(best) == "":
+				level.take_prize(best, at)
+		if title != "":
+			_waking = false
+			level.pick_done()
 		return
 	get_tree().paused = true
 	hoard_view.inventory = player.inventory
 	hoard_view.player = player
 	hoard_view.plain = not golden
 	hoard_view.words = title
+	hoard_view.wakes = _waking
 	hoard_view.open(prizes, tier)
+
+
+## A room's prize that waited on a choice (Level.reward_held): he took the room's card, or left both, so
+## the room pays as it promised; or he took the support rune beside it, and the prize is forgone.
+## True when the prize was the room's card or nothing, and so is dealt with here.
+func _settle_room(prize: Loot) -> bool:
+	if level.open_pick != Level.Pick.ROOM or not level.reward_held:
+		return false
+	if prize != null and prize.kind != Loot.Kind.ROOM:
+		level.reward_held = false
+		return false
+	_pay_room()
+	return true
+
+
+func _pay_room() -> void:
+	var reward := level.offer.reward
+	level.pay_room()
+	if reward == MapOffer.Reward.REST:
+		var wounded := player.health
+		player.heal(player.max_health() * MapOffer.REWARD_REST)
+		hud.show_message("You rest, and your wounds close: +%d health" % roundi(player.health - wounded), MapOffer.REWARD_COLORS[reward])
+		Sound.play(&"rest")
+	else:
+		hud.show_message(MapOffer.reward_words(reward, level.depth), MapOffer.REWARD_COLORS[reward])
+		Sound.play(&"equip")
+
+
+## A support he lacked is his: its socket opens on his arm. The waking's own light, smaller and quicker.
+func _socket_opens() -> void:
+	var bracer := player.inventory.bracer
+	player.inventory.bless()
+	level.hit_stop.strike(SOCKET_FREEZE, SOCKET_SLOW)
+	level.add_effect(Awakening.create(level, true))
+	Sound.play(&"anvil")
+	Sound.play(&"power_up")
+	hud.announce("A socket opens", "%d of %d    %s" % [bracer.socket_count, Bracer.MAX_SOCKETS, bracer.graded_title()], WAKE_COLOR, player.position + Vector2.DOWN)
+
+
+const SOCKET_FREEZE := 0.06
+const SOCKET_SLOW := 0.5
+
+
+## The first boss has fallen and his bracer slept until now: it wakes. A second socket, its own bonuses at
+## grade D, and a choice of three supports to put in the socket. Then what else the boss leaves.
+const WAKE_COLOR := Awakening.COLOR
+## Real seconds from the first crack to the offer.
+const WAKE_WAIT := 1.5
+const WAKE_FREEZE := 0.1
+const WAKE_SLOW := 1.2
+
+
+func _wake_bracer() -> void:
+	if sparring != null or not player.inventory.bracer.is_asleep() or not player.inventory.grant_socket():
+		level.pick_done()
+		return
+	var bracer := player.inventory.bracer
+	player.inventory.bless()
+	level.hit_stop.strike(WAKE_FREEZE, WAKE_SLOW)
+	level.add_effect(Awakening.create(level))
+	Sound.play(&"anvil")
+	Sound.play(&"power_up", 0.0, 0.8)
+	Sound.play(&"norns")
+	hud.announce("Your bracer wakes", "A second socket opens", WAKE_COLOR, player.position + Vector2.DOWN)
+	var bonuses: PackedStringArray = []
+	for mod: StatMod in bracer.mods:
+		bonuses.append(mod.describe())
+	if not bonuses.is_empty():
+		hud.show_message("%s: %s" % [bracer.graded_title(), ",  ".join(bonuses)], bracer.color())
+	_wake_in = WAKE_WAIT if ceremonies else 0.0
+
+
+## What the woken bracer offers for its new socket. Without the ceremony he is handed one of them.
+func _offer_waking() -> void:
+	_wake_in = -1.0
+	if is_queued_for_deletion() or player.is_dead() or level.is_home:
+		level.pick_done()
+		return
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash([player.inventory.hunt_seed, level.map_seed_used, "wake"])
+	var prizes := Loot.rune_choices(player.inventory.bracer.main_rune(), player.inventory.owned_runes(), dice)
+	if prizes.is_empty():
+		level.pick_done()
+		return
+	_waking = true
+	_open_hoard(prizes, Chest.Tier.RICH, player.ground, true, "Your bracer wakes: choose what feeds %s" % player.inventory.bracer.main_rune().title)
 
 
 ## A chest or a boss's spoils opened: a side weapon that is ripe for it evolves.
@@ -667,17 +783,11 @@ func _give_reward() -> void:
 	var color := WellView.SOUL
 	match level.offer.reward:
 		MapOffer.Reward.REST:
-			player.heal(player.max_health() * MapOffer.REWARD_REST)
-			words = "You rest, and your wounds close    " + words
-			color = MapOffer.REWARD_COLORS[MapOffer.Reward.REST]
-		MapOffer.Reward.FORGE:
-			color = MapOffer.REWARD_COLORS[MapOffer.Reward.FORGE]
-			if player.inventory.grant_socket():
-				words = "Your bracer has a new socket    " + words
-			else:
-				# Every socket is there already.
-				player.inventory.add_orbs(Orb.Kind.EMBER, MapOffer.REWARD_ORBS)
-				words = "+ %d Dwarven Embers    %s" % [MapOffer.REWARD_ORBS, words]
+			# Held back when its boss offers a support rune beside it: he takes one of the two (_settle_room).
+			if not level.reward_held:
+				player.heal(player.max_health() * MapOffer.REWARD_REST)
+				words = "You rest, and your wounds close    " + words
+				color = MapOffer.REWARD_COLORS[MapOffer.Reward.REST]
 	Sound.play(&"equip")
 	hud.show_message(words, color)
 
@@ -686,11 +796,8 @@ func _give_reward() -> void:
 func _rest_at_site(choice: int) -> void:
 	_log_room("Rest site", "work" if choice == SiteView.WORK else "rest")
 	if choice == SiteView.WORK:
-		if player.inventory.grant_socket():
-			hud.show_message("You worked by the fire: your bracer has a new socket", MapOffer.REWARD_COLORS[MapOffer.Reward.FORGE])
-		else:
-			player.inventory.add_orbs(Orb.Kind.EMBER, MapOffer.REWARD_ORBS)
-			hud.show_message("You worked by the fire: + %d Dwarven Embers" % MapOffer.REWARD_ORBS, MapOffer.REWARD_COLORS[MapOffer.Reward.ORBS])
+		player.inventory.add_orbs(Orb.Kind.EMBER, MapOffer.SITE_EMBERS)
+		hud.show_message("You worked by the fire: + %d Dwarven Embers" % MapOffer.SITE_EMBERS, MapOffer.REWARD_COLORS[MapOffer.Reward.ORBS])
 		Sound.play(&"equip")
 	else:
 		var wounded := player.health
@@ -705,6 +812,7 @@ func _open_trove(stage: int) -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = hash([player.inventory.hunt_seed, stage, "trove"])
 	var prizes: Array[Loot] = []
+	level.tell_loot()
 	for i: int in Chest.PRIZES[Chest.Tier.RICH]:
 		prizes.append(Loot.choice(stage, player.inventory.stat(&"find", 1.0) - 1.0, dice))
 	Loot.one_orb(prizes, dice)
@@ -1101,7 +1209,7 @@ func _go_through() -> void:
 			player.inventory.smith_work()
 			player.inventory.road[stage] = int(player.inventory.road.get(stage, 0)) | MapOffer.MET_SMITH
 			Sound.play(&"anvil")
-			hud.show_message("Brokk's work: an orb of each kind", MapOffer.SMITH_COLOR)
+			hud.show_message("Brokk's work: %d Dwarven Embers" % Inventory.SMITH_EMBERS, MapOffer.SMITH_COLOR)
 		player.health = maxf(1.0, player.max_health() - wounds)
 		hud.announce(Run.title(stage), offer.title(), offer.color(), player.position + Vector2.DOWN)
 

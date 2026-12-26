@@ -61,7 +61,7 @@ static func sturdy(depth: int) -> float:
 
 
 func _set_strength(first_health: float, first_damage: float) -> void:
-	max_health = first_health * sturdy(level.depth) * pow(1.32, level.depth - 1) * Run.late_health(level.depth) * level.offer.times(MapOffer.Danger.WRATH, MapOffer.WRATH) * Menace.eased(Menace.boss_health, level.depth)
+	max_health = first_health * sturdy(level.depth) * pow(1.32, level.depth - 1) * Run.first_ease(level.depth) * Run.late_health(level.depth) * level.offer.times(MapOffer.Danger.WRATH, MapOffer.WRATH) * Menace.eased(Menace.boss_health, level.depth)
 	health = max_health
 	damage = first_damage * pow(1.12, level.depth - 1) * Run.late_damage(level.depth) * Menace.eased(Menace.boss_damage, level.depth)
 	# Under the Oath of Fury he rages from the start, without the turn that marks it at 40%.

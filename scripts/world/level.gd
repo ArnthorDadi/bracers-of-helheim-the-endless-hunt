@@ -18,6 +18,10 @@ var levels := true
 ## Whoever hears it answers with take_prize for the one prize he takes.
 ## `title` names whose it is when it is not a chest's: "Hrodvar's spoils".
 signal hoard_opened(prizes: Array[Loot], tier: int, at: Vector2, golden: bool, title: String)
+## The boss fell while his bracer slept. What else he leaves waits for pick_done.
+signal bracer_wakes
+## A room's prize was held back for a choice that could not be offered after all: it is to be paid now.
+signal room_owed
 ## Big words across the screen, about something at `at` on the screen plane.
 ## A few words about a kind of enemy the player meets for the first time.
 signal tip(title: String, text: String)
@@ -316,6 +320,9 @@ func _clear(p_depth: int, map_seed: int) -> void:
 	stations.clear()
 	hit_stop.cancel()
 	_boss_pick_in = 0.0
+	_picks.clear()
+	open_pick = -1
+	reward_held = false
 	_end_streak()
 	player.camera.stop_look()
 	rng.seed = map_seed
@@ -430,14 +437,11 @@ func add_effect(effect: Node2D) -> void:
 
 ## `wait` is the time until the first drop comes out.
 func drop_loot(source: Loot.Source, at: Vector2, wait: float = 0.0) -> Array[Loot]:
-	_tell_loot()
+	tell_loot()
 	var find := player.inventory.stat(&"find", 1.0) - 1.0
 	if offer.prizes.has(MapOffer.Prize.FORTUNE):
 		find = (1.0 + find) * 2.0 - 1.0
 	var drops := Loot.roll(source, depth, find, _known_runes(), rng, player.inventory.stat(&"drop_chance", 1.0))
-	if source == Loot.Source.BOSS:
-		drops.append_array(offer.boss_loot(rng))
-		drops.append_array(offer.reward_loot(rng, _known_runes(), depth))
 	_scatter(drops, at, wait, rng)
 	return drops
 
@@ -457,47 +461,36 @@ func open_hoard(at: Vector2, forced := -1, golden := true) -> void:
 	dice.seed = hash([map_seed_used, Vector2i(at)])
 	var tier := Chest.tier_of(dice.randf()) if forced < 0 else forced
 	var find := player.inventory.stat(&"find", 1.0) - 1.0
-	_tell_loot()
+	tell_loot()
 	var prizes: Array[Loot] = []
 	for i: int in Chest.PRIZES[tier]:
 		prizes.append(Loot.treasure(depth, dice) if tier == Chest.Tier.KINGLY else Loot.choice(depth, find, dice))
 	if tier != Chest.Tier.KINGLY:
-		_offer_sockets(prizes, 0)
 		Loot.one_orb(prizes, dice)
 	player.inventory.fresh_artifacts(prizes, dice)
 	hoard_opened.emit(prizes, tier, at, golden, "")
 
 
-## Says to the loot rolls whether his bracer still has too few sockets.
-func _tell_loot() -> void:
-	Loot.wants_sockets = player != null and player.inventory.bracer.socket_count < Bracer.ENOUGH_SOCKETS
-	Loot.sockets_full = player != null and player.inventory.bracer.socket_count >= Bracer.MAX_SOCKETS
+## Says to the loot rolls which runes he holds: a chest turns up only those.
+func tell_loot() -> void:
+	Loot.held = player.inventory.owned_runes() if player != null else ([] as Array[StringName])
 
 
-## While his bracer has too few sockets, a pick always holds the orb for more: it takes this place
-## unless one is among them already.
-func _offer_sockets(prizes: Array[Loot], place: int) -> void:
-	_tell_loot()
-	if Loot.wants_sockets and not prizes.any(func(prize: Loot) -> bool: return prize.kind == Loot.Kind.AWL):
-		prizes[place] = Loot.of(Loot.Kind.AWL)
-
-
-## While his bracer has an empty socket, a boss's pick always holds a rune to put in it: it takes this
-## place unless one is among them already. How strong he is by the middle of a hunt must not hang on
-## whether the dice ever showed him a rune.
-func _offer_rune(prizes: Array[Loot], place: int, dice: RandomNumberGenerator) -> void:
-	if player.inventory.bracer.first_empty() < 0 or prizes.any(func(prize: Loot) -> bool: return prize.kind == Loot.Kind.RUNE):
-		return
-	var runes := RuneLibrary.pool()
-	prizes[place] = Loot.of_rune(runes[dice.randi() % runes.size()])
-
-
-## What a fallen boss leaves. His gold and blood, and what the map promised, burst out of him as before.
-## The rest is a choice of three, shown once his death has had its moment: one is always rare gear or better.
+## What a fallen boss leaves. His gold and blood burst out of him, and what the room promised when that is
+## gold or embers. The rest is laid out for him to choose from, once his death has had its moment, one
+## choice after the other: his bracer's waking, the room's own choice, an elite hunt's artifacts.
 const BOSS_PICK_WAIT := 0.9
+enum Pick { WAKE, ROOM, ELITE }
 var _boss_pick_in := 0.0
 var _boss_pick_at := Vector2.ZERO
-var _boss_pick_title := ""
+var _boss_name := ""
+## The choices still to come, in the order they are shown.
+var _picks: Array[Pick] = []
+## The one on the screen, or -1: whoever shows it says when it is done (pick_done).
+var open_pick := -1
+## The room's prize is given outright, and by luck its boss offers a support rune too: he takes one of the
+## two. So the prize is not given at the kill: Main pays it when he takes its card (pay_room).
+var reward_held := false
 
 
 func _boss_loot(fallen: Draugr) -> void:
@@ -509,30 +502,70 @@ func _boss_loot(fallen: Draugr) -> void:
 	for rolled: Loot in Loot.roll(Loot.Source.BOSS, depth, find, _known_runes(), rng, player.inventory.stat(&"drop_chance", 1.0)):
 		if rolled.kind == Loot.Kind.GOLD or rolled.kind == Loot.Kind.BLOOD:
 			spilled.append(rolled)
-	spilled.append_array(offer.boss_loot(rng))
-	spilled.append_array(offer.reward_loot(rng, _known_runes(), depth))
-	_scatter(spilled, at, LastLight.GATHER, rng)
-	_boss_pick_in = BOSS_PICK_WAIT
 	_boss_pick_at = at
-	_boss_pick_title = "%s's spoils" % (fallen as Boss).short_name if fallen is Boss else "Spoils"
+	_boss_name = (fallen as Boss).short_name if fallen is Boss else ""
+	_picks.clear()
+	open_pick = -1
+	if player.inventory.bracer.is_asleep():
+		_picks.append(Pick.WAKE)
+	reward_held = offer.reward != MapOffer.Reward.NONE and not offer.is_choice() and offers_support()
+	if offer.is_choice() or reward_held:
+		_picks.append(Pick.ROOM)
+	if offer.elite:
+		_picks.append(Pick.ELITE)
+	if not reward_held:
+		spilled.append_array(offer.reward_loot(depth))
+	_scatter(spilled, at, LastLight.GATHER, rng)
+	_boss_pick_in = BOSS_PICK_WAIT if not _picks.is_empty() else 0.0
 
 
-func boss_prizes(at: Vector2) -> Array[Loot]:
+## Whether this room's boss offers a support rune he lacks beside its prize. By dice of the map's own, so
+## it is the same however often it is asked. Never where no support is left for him to find: one of his
+## own runes to grow is no match for a room's prize.
+func offers_support() -> bool:
 	var dice := RandomNumberGenerator.new()
-	dice.seed = hash([map_seed_used, Vector2i(at), depth])
-	var find := player.inventory.stat(&"find", 1.0) - 1.0
-	_tell_loot()
-	var prizes: Array[Loot] = [Loot.choice(depth, find, dice), Loot.choice(depth, find, dice), Loot.treasure(depth, dice)]
-	# A room of artifacts keeps its word here: its two are two of the three.
-	var promised := offer.promised_artifacts(dice, depth)
-	for i: int in mini(promised.size(), prizes.size()):
-		prizes[i] = promised[i]
-	# A room that promised two artifacts keeps its word before anything else.
-	if promised.size() < 2:
-		_offer_sockets(prizes, 1)
-		if promised.is_empty():
-			_offer_rune(prizes, 0, dice)
-	Loot.one_orb(prizes, dice)
+	dice.seed = hash([map_seed_used, depth, "support"])
+	if dice.randf() >= offer.support_odds():
+		return false
+	return not Loot.fresh(player.inventory.bracer.main_rune(), player.inventory.owned_runes()).is_empty()
+
+
+## What the room's boss lays out. A room of runes: three supports he lacks. A room of artifacts: three
+## artifacts, one of them a support rune when luck has it. Any other room, when luck has it: its own
+## prize or a support rune. Empty when the room gives no choice.
+func room_prizes() -> Array[Loot]:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash([map_seed_used, Vector2i(_boss_pick_at), depth])
+	tell_loot()
+	var skill := player.inventory.bracer.main_rune()
+	var owned := player.inventory.owned_runes()
+	var prizes: Array[Loot] = []
+	match offer.reward:
+		MapOffer.Reward.RUNES:
+			return Loot.rune_choices(skill, owned, dice)
+		MapOffer.Reward.ARTIFACTS:
+			for i: int in MapOffer.REWARD_ARTIFACTS:
+				prizes.append(Loot.treasure(depth, dice))
+			player.inventory.fresh_artifacts(prizes, dice)
+			if offers_support():
+				prizes[0] = Loot.fresh_support(skill, owned, dice)
+		MapOffer.Reward.NONE:
+			pass
+		_:
+			# Decided at the kill (reward_held): the offer stands, unless his bracer's waking took the last
+			# support there was to find. Then the room pays as it promised (Main, on an empty choice).
+			if reward_held and not Loot.fresh(skill, owned).is_empty():
+				prizes = [Loot.of_room(offer.reward, depth), Loot.fresh_support(skill, owned, dice)]
+	return prizes
+
+
+## An elite hunt's own: a choice of artifacts, each another.
+func elite_prizes() -> Array[Loot]:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash([map_seed_used, Vector2i(_boss_pick_at), depth, "elite"])
+	var prizes: Array[Loot] = []
+	for i: int in MapOffer.ELITE_ARTIFACTS:
+		prizes.append(Loot.treasure(depth, dice))
 	player.inventory.fresh_artifacts(prizes, dice)
 	return prizes
 
@@ -541,8 +574,50 @@ func _tick_boss_pick(delta: float) -> void:
 	if _boss_pick_in <= 0.0:
 		return
 	_boss_pick_in -= delta
-	if _boss_pick_in <= 0.0 and not player.is_dead():
-		hoard_opened.emit(boss_prizes(_boss_pick_at), Chest.Tier.RICH, _boss_pick_at, true, _boss_pick_title)
+	if _boss_pick_in > 0.0 or player.is_dead():
+		return
+	while not _picks.is_empty():
+		var pick: Pick = _picks.pop_front()
+		if pick == Pick.WAKE:
+			open_pick = pick
+			bracer_wakes.emit()
+			return
+		var prizes := room_prizes() if pick == Pick.ROOM else elite_prizes()
+		if prizes.is_empty():
+			if pick == Pick.ROOM and reward_held:
+				room_owed.emit()
+			continue
+		var named := "Spoils" if _boss_name == "" else "%s's spoils" % _boss_name
+		open_pick = pick
+		hoard_opened.emit(prizes, Chest.Tier.RICH, _boss_pick_at, true, "The elite's hoard" if pick == Pick.ELITE else named)
+		return
+
+
+## The boss still has a choice to lay out, or one is on the screen: the way on waits for it.
+func picks_wait() -> bool:
+	return _boss_pick_in > 0.0 or open_pick >= 0 or not _picks.is_empty()
+
+
+## The choice on the screen is made, or was left: the next one follows, if one waits.
+func pick_done() -> void:
+	if open_pick < 0:
+		return
+	open_pick = -1
+	if not _picks.is_empty():
+		_boss_pick_in = BOSS_PICK_WAIT
+
+
+## A room's prize that was held back for a choice: he took its card, so it is paid now. Gold and embers
+## go straight to him, for the way on may stand open where he is; rest is Main's to give.
+func pay_room() -> void:
+	if not reward_held:
+		return
+	reward_held = false
+	for loot: Loot in offer.reward_loot(depth):
+		if loot.kind == Loot.Kind.GOLD:
+			player.inventory.add_gold(loot.amount)
+		else:
+			player.inventory.stow(loot)
 
 
 ## The one prize he took from the hoard jumps out of it.

@@ -15,8 +15,6 @@ const WIN_SOULS := 5
 const SKILL_PRICE := 12
 const SUPPORT_PRICE := 6
 const ORB_PRICES: Array[int] = [40, 60, 90]
-## Embers for a bracer's third, fourth and fifth socket.
-const SOCKET_COSTS := {3: 10, 4: 25, 5: 60}
 
 ## The worn one. There always is one, so it can only be swapped.
 var bracer := Bracer.new():
@@ -82,6 +80,9 @@ var renown := 0
 ## The checks' switch, like Menace.calm(): a hunt then begins with the plain bracer, so what a skill
 ## does is measured without a named bracer's bonuses on top.
 static var plain_start := false
+## Another switch of the checks: a hunt then begins with its bracer awake, two sockets and one link, as
+## before it slept. Most checks are about a fight or a screen, not about how a hunt begins.
+static var awake_start := false
 var known: Array[StringName] = RuneLibrary.STARTING.duplicate()
 ## The skill rune every hunt begins with, chosen at the rune stone. It outlasts every hunt too.
 var main_rune: StringName = &"mjolnir"
@@ -91,8 +92,9 @@ var rng := RandomNumberGenerator.new()
 func _init() -> void:
 	slots.resize(SLOTS)
 	rng.randomize()
-	bracer.socket_count = 2
-	bracer.links = [Vector2i(0, 1)]
+	# Asleep: one socket, for the skill rune. The first boss to fall wakes it.
+	bracer.socket_count = 2 if awake_start else Bracer.ASLEEP_SOCKETS
+	bracer.pack_links()
 	bracer.sockets[0] = RuneLibrary.find(&"mjolnir")
 
 
@@ -403,13 +405,13 @@ func name_bracer() -> void:
 	BracerForge.name_it(bracer, int(records["runs"]), rng)
 
 
-## Threads held from before there was one orb for sockets and links become that orb.
+## Threads and awls held from before a socket opened with its support become embers.
 func settle_threads() -> void:
 	for i: int in slots.size():
 		var orb := slots[i] as Orb
-		if orb != null and orb.kind == Orb.Kind.THREAD:
+		if orb != null and not Orb.USED.has(orb.kind):
 			slots[i] = null
-			add_orbs(Orb.Kind.AWL, orb.count)
+			add_orbs(Orb.Kind.EMBER, orb.count)
 
 
 ## Takes everything he wore and carried. Nothing survives a hunt.
@@ -461,7 +463,7 @@ func spend_gold(amount: int) -> bool:
 
 ## One orb for gold. False when he cannot pay, or has no room for it.
 func buy_orb(kind: Orb.Kind) -> bool:
-	if kind == Orb.Kind.THREAD or gold < ORB_PRICES[kind] or not add_orbs(kind, 1):
+	if not Orb.USED.has(kind) or gold < ORB_PRICES[kind] or not add_orbs(kind, 1):
 		return false
 	gold -= ORB_PRICES[kind]
 	gold_changed.emit()
@@ -484,14 +486,22 @@ func runes() -> Array[Rune]:
 	return found
 
 
-## The empty socket a new rune would take and work in at once: any, for a skill when he has none, or for
-## a support while fewer than four feed his skill. -1 when it would lie idle there, or none is empty.
+## The socket a new rune would take and work in at once: an empty one, or for a support the next one
+## the bracer has not opened yet (take_rune opens it). -1 when it would lie idle: a skill while he casts
+## one, a support while four feed his skill already.
 func open_socket_for(rune: Rune) -> int:
 	if rune.is_skill() and bracer.main_rune() != null:
 		return -1
 	if not rune.is_skill() and bracer.supports().size() >= Bracer.MOST_SUPPORTS:
 		return -1
-	return bracer.first_empty()
+	if bracer.first_empty() >= 0 or rune.is_skill():
+		return bracer.first_empty()
+	return bracer.socket_count if bracer.socket_count < Bracer.MAX_SOCKETS else -1
+
+
+## Whether taking this rune would open a new socket for it.
+func opens_socket(rune: Rune) -> bool:
+	return find_rune(rune.id) == null and open_socket_for(rune) >= bracer.socket_count
 
 
 ## The supports one of which a new support must replace, for it has no socket of its own: four feed
@@ -525,9 +535,16 @@ func take_rune(loot: Loot, replaced: Rune = null) -> String:
 		bracer.sockets[bracer.sockets.find(replaced)] = loot.rune
 		changed.emit()
 		return "%s replaces %s" % [loot.rune.title, replaced.title]
-	if open_socket_for(loot.rune) < 0:
+	var socket := open_socket_for(loot.rune)
+	if socket < 0:
 		return pick_up(loot)
-	bracer.sockets[open_socket_for(loot.rune)] = loot.rune
+	if socket >= bracer.socket_count:
+		# A support he lacks opens its own socket: there is no other way to one.
+		grant_socket()
+		bracer.sockets[socket] = loot.rune
+		changed.emit()
+		return "A socket opens for %s" % loot.rune.title
+	bracer.sockets[socket] = loot.rune
 	changed.emit()
 	return "New rune, socketed: %s!" % loot.rune.title
 
@@ -551,6 +568,8 @@ func rune_fate(rune: Rune) -> String:
 	var cast := bracer.main_rune()
 	# A support only feeds the skills it is made for: said before he pays for it.
 	var unfed := "" if rune.is_skill() or cast == null or rune.supports(cast) else " It does not feed %s." % cast.title
+	if opens_socket(rune):
+		return "Opens a new socket in your bracer%s.%s" % ["" if cast == null or unfed != "" else " and feeds %s" % cast.title, unfed]
 	if open_socket_for(rune) >= 0:
 		if unfed != "":
 			return "Goes into an empty socket.%s" % unfed
@@ -563,7 +582,7 @@ func rune_fate(rune: Rune) -> String:
 		return "Taking it destroys %s, which you cast now.%s" % [cast.title, "" if idle.is_empty() else " %s will not feed it." % " and ".join(idle)]
 	if not swap_choices(rune).is_empty():
 		return "Replaces one of your supports, which is destroyed: you choose which.%s" % unfed
-	return "Goes to your bag: %s." % ("four supports already feed your skill" if bracer.supports().size() >= Bracer.MOST_SUPPORTS else "no socket is empty")
+	return "Not taken: %s." % ("four supports already feed your skill" if bracer.supports().size() >= Bracer.MOST_SUPPORTS else "your bracer has every socket")
 
 
 func find_rune(id: StringName) -> Rune:
@@ -590,10 +609,10 @@ func find_orb(kind: Orb.Kind) -> Orb:
 
 ## Returns false when there is no room for a new stack.
 func add_orbs(kind: Orb.Kind, count: int) -> bool:
-	# There is no orb for links any more: one orb gives sockets and links them. A thread from an older
-	# save, or from anywhere else, is that orb.
-	if kind == Orb.Kind.THREAD:
-		kind = Orb.Kind.AWL
+	# There is no orb for links or for sockets any more: a thread or an awl from an older save, or from
+	# anywhere else, is an ember.
+	if not Orb.USED.has(kind):
+		kind = Orb.Kind.EMBER
 	var stack := find_orb(kind)
 	if stack != null:
 		stack.count += count
@@ -635,12 +654,13 @@ func replace_with(loot: Loot) -> String:
 	return pick_up(loot)
 
 
-## The smith's work on the road: an orb of each kind, for the bracer is all he wears that can be worked on.
-## False when the bag had no room for one of them.
+## The smith's work on the road: embers, for the bracer is all he wears that can be worked on.
+## False when the bag had no room for them.
+const SMITH_EMBERS := 2
+
+
 func smith_work() -> bool:
-	var all := true
-	for kind: Orb.Kind in Orb.USED:
-		all = add_orbs(kind, 1) and all
+	var all := add_orbs(Orb.Kind.EMBER, SMITH_EMBERS)
 	changed.emit()
 	return all
 
@@ -664,31 +684,10 @@ func preview(other: Bracer) -> Bracer:
 	return next
 
 
-## Breaks the gear in a slot down into orbs. False when they would not fit.
-## Embers for one more socket on the worn bracer, or 0 when it has them all.
-func socket_cost() -> int:
-	return SOCKET_COSTS.get(bracer.socket_count + 1, 0)
-
-
-## A socket for nothing, linked like a bought one. False when the bracer has them all.
+## One more socket, linked to the rest: as it wakes, and for a support he lacks. False when it has them all.
 func grant_socket() -> bool:
 	if bracer.socket_count >= Bracer.MAX_SOCKETS:
 		return false
-	bracer.links.append(Vector2i(bracer.socket_count - 1, bracer.socket_count))
-	bracer.socket_count += 1
-	bracer.pack_links()
-	bracer.regrade()
-	changed.emit()
-	return true
-
-
-## The new socket comes linked to the one above it. False when he can't pay.
-func add_socket() -> bool:
-	var embers := find_orb(Orb.Kind.EMBER)
-	var cost := socket_cost()
-	if cost == 0 or embers == null or embers.count < cost:
-		return false
-	_spend(embers, cost)
 	bracer.links.append(Vector2i(bracer.socket_count - 1, bracer.socket_count))
 	bracer.socket_count += 1
 	bracer.pack_links()
@@ -713,12 +712,6 @@ func use_orb(kind: Orb.Kind, target: Gear, depth: int) -> bool:
 	var orb := find_orb(kind)
 	if orb == null or orb.problem(target) != "":
 		return false
-	if kind == Orb.Kind.AWL:
-		if not _reroll_sockets(target as Bracer):
-			return false
-		_spend(orb, 1)
-		changed.emit()
-		return true
 	_spend(orb, 1)
 	if kind == Orb.Kind.THREAD:
 		# A thread only ever links more: at least one more than there were, in a row from the first socket.
@@ -731,17 +724,6 @@ func use_orb(kind: Orb.Kind, target: Gear, depth: int) -> bool:
 	else:
 		BracerForge.reroll_mods(target as Bracer, depth, rng)
 	changed.emit()
-	return true
-
-
-## An awl's work: more sockets, at least one more than it had and at most all there are. Its runes and
-## its links stay as they were. False when it has every socket already.
-func _reroll_sockets(target: Bracer) -> bool:
-	if target.socket_count >= Bracer.MAX_SOCKETS:
-		return false
-	target.socket_count = rng.randi_range(target.socket_count + 1, Bracer.MAX_SOCKETS)
-	target.pack_links()
-	target.regrade()
 	return true
 
 

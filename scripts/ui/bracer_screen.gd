@@ -120,8 +120,8 @@ func _build() -> void:
 	for kind: int in Orb.Kind.size():
 		_no_orbs.append(Orb.create(kind as Orb.Kind, 0))
 		_bag_tiles.append(_add_tile(ItemTile.Place.BAG, kind, BAG_AT + Vector2(BAG_STEP.x * maxi(0, kind - 1), 0), ItemTile.BAG_SIZE))
-		# There is no orb for links any more: its counter is kept for the order of the others, and never shown.
-		_bag_tiles[-1].visible = kind != Orb.Kind.THREAD
+		# There is no orb for links or for sockets any more: their counters are kept for the order, and never shown.
+		_bag_tiles[-1].visible = Orb.USED.has(kind as Orb.Kind)
 
 	for i: int in Bracer.MAX_SOCKETS - 1:
 		var link := Vector2i(i, i + 1)
@@ -389,7 +389,7 @@ func _refresh() -> void:
 	var bonuses: PackedStringArray = []
 	for mod: StatMod in bracer.mods:
 		bonuses.append(mod.describe())
-	_bonuses.text = "No bonuses" if bonuses.is_empty() else "\n".join(bonuses)
+	_bonuses.text = "Asleep: its bonuses wake with its second socket" if bracer.is_asleep() and not bracer.full.is_empty() else "No bonuses" if bonuses.is_empty() else "\n".join(bonuses)
 	for tile: ItemTile in _socket_tiles:
 		tile.closed = tile.index >= bracer.socket_count
 		_put(tile, null if tile.closed else bracer.sockets[tile.index])
@@ -531,8 +531,12 @@ func _draw_captions() -> void:
 		if tile.closed:
 			if not told_closed:
 				told_closed = true
-				_caption("Not cut yet", y + 22, 15, Palette.DIMMED)
-				_caption("Sindri's Awl cuts more sockets, and the grade rises", y + 42, 13, Palette.DIMMED)
+				if bracer.is_asleep():
+					_caption("Your bracer sleeps", y + 22, 15, Color(Awakening.COLOR, 0.8))
+					_caption("The first boss to fall wakes it: a socket, a support, its bonuses", y + 42, 13, Palette.DIMMED)
+				else:
+					_caption("Not open yet", y + 22, 15, Palette.DIMMED)
+					_caption("A support rune you lack opens the next: from a room of runes, or a boss's luck", y + 42, 13, Palette.DIMMED)
 			continue
 		if tile.item == null:
 			_caption("Empty socket", y + 35, 15, Palette.DIMMED)

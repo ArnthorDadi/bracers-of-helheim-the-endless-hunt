@@ -5,8 +5,9 @@ extends RefCounted
 enum Danger { SWARM, GRAVES, TOUGH, HASTE, WRATH }
 ## SOULS and RENOWN are kept through a fall: they are what the next hunt is built from.
 enum Prize { FORTUNE, SOULS, RUNES, RENOWN }
-## What clearing the room gives for certain. It is why he picks one door over another.
-enum Reward { NONE, RUNES, FORGE, ARTIFACTS, GOLD, ORBS, REST }
+## What the room's boss gives when he falls. It is the kind of room it is, and why he picks one door over
+## another: a room of runes is the one sure way to a support rune, and so to a socket, after the first.
+enum Reward { NONE, RUNES, ARTIFACTS, GOLD, ORBS, REST }
 
 ## By the number of dangers. The biome gives the rest of the name.
 const MOODS: Array[String] = ["Quiet", "Restless", "Cursed"]
@@ -20,22 +21,23 @@ const DANGERS: Array[String] = [
 const PRIZES: Array[String] = [
 	"Twice the odds of an artifact",
 	"The boss yields 2 more souls",
-	"The boss drops 3 more runes",
+	"The boss offers a support rune for certain",
 	"2 renown for clearing it"]
 const REWARDS: Array[String] = [
 	"",
-	"2 new runes",
-	"A bracer socket",
-	"2 artifacts in the boss's three",
+	"One of 3 support runes",
+	"One of 3 artifacts",
 	"A hoard of gold",
-	"4 embers, 1 awl",
+	"5 embers",
 	"Half your health back"]
 ## A word for each on the map's legend.
-const REWARD_NAMES: Array[String] = ["", "Runes", "Socket", "Artifacts", "Gold", "Embers", "Rest"]
-const REWARD_COLORS: Array[Color] = [Color.WHITE, Color(0.5, 0.75, 1.0), Color(1.0, 0.6, 0.25), Color(0.8, 0.85, 0.9), Color(1.0, 0.8, 0.4), Color(0.75, 0.6, 1.0), Color(0.5, 0.9, 0.55)]
-const REWARD_RUNES := 2
-const REWARD_ARTIFACTS := 2
-const REWARD_ORBS := 4
+const REWARD_NAMES: Array[String] = ["", "Runes", "Artifacts", "Gold", "Embers", "Rest"]
+const REWARD_COLORS: Array[Color] = [Color.WHITE, Color(0.5, 0.75, 1.0), Color(0.8, 0.85, 0.9), Color(1.0, 0.8, 0.4), Color(0.75, 0.6, 1.0), Color(0.5, 0.9, 0.55)]
+const REWARD_ARTIFACTS := 3
+const REWARD_ORBS := 5
+## How often any room's boss also offers a support rune he lacks. In a room whose prize is a choice it
+## takes the place of one of the three; in any other he takes the room's prize or the rune, not both.
+const SUPPORT_ODDS := 0.2
 ## The share of his health a room of rest gives back. Wounds are carried from room to room.
 const REWARD_REST := 0.5
 ## Gold for a room of gold on the first stage, and how much more on each deeper one.
@@ -47,7 +49,6 @@ const FASTER := 1.2
 const WRATH := 1.6
 const EXTRA_SOULS := 2
 const EXTRA_RENOWN := 2
-const EXTRA_RUNES := 3
 ## Gifts behind a door with two dangers.
 const CURSED_GIFTS := 2
 ## Behind a cursed door every blow lands harder: two gifts were worth more than two dangers cost.
@@ -59,6 +60,8 @@ const SITE_ODDS := 0.35
 const SITE_COLOR := Color(0.5, 0.9, 0.55)
 ## The share of his health resting at one gives back.
 const SITE_HEAL := 0.3
+## Embers for working at one instead.
+const SITE_EMBERS := 4
 ## The stages a rest site may stand on: never the first two, never the camp before the end boss nor his own stage.
 const SITE_FIRST := 3
 const SITE_LAST := Run.LENGTH - 2
@@ -82,8 +85,8 @@ const OMEN_ODDS := 0.25
 const OMEN_COLOR := Color(0.45, 0.9, 0.85)
 const OMENS := 3
 var omen := false
-## An elite hunt: a fight where every pack past the first is led by ELITE_EACH named dead, and the boss's three
-## prizes are all artifacts. On stages SITE_FIRST to SITE_LAST, on a door with a fight and no one waiting.
+## An elite hunt: a fight where every pack past the first is led by ELITE_EACH named dead, and the boss gives
+## a choice of ELITE_ARTIFACTS artifacts on top of what the room promised. On stages SITE_FIRST to SITE_LAST, on a door with a fight and no one waiting.
 const ELITE_ODDS := 0.3
 const ELITE_COLOR := Color(1.0, 0.42, 0.55)
 const ELITE_EACH := 2
@@ -186,7 +189,7 @@ var cairn_gift := -1
 var cairn_by := ""
 ## A shrine of Hel stands on this road: health now, more souls when the boss falls.
 var shrine := false
-## Brokk waits on this road: he hands over an orb of each kind.
+## Brokk waits on this road: he hands over embers (Inventory.SMITH_EMBERS).
 var smith := false
 
 
@@ -200,7 +203,7 @@ static func doors(stage: int, rng: RandomNumberGenerator) -> Array[MapOffer]:
 	if stage == 1:
 		for offer: MapOffer in offers:
 			if offer.reward == Reward.REST:
-				for kind: int in range(1, Reward.REST):
+				for kind: int in range(Reward.RUNES, Reward.REST):
 					if offers.all(func(other: MapOffer) -> bool: return other.reward != kind):
 						offer.reward = kind as Reward
 						break
@@ -214,6 +217,8 @@ static func doors(stage: int, rng: RandomNumberGenerator) -> Array[MapOffer]:
 			offers[i].ender = (first + i) % Level.BOSSES.size()
 			# The hunt ends with him: a prize for after it would be a promise of nothing.
 			offers[i].reward = Reward.NONE
+	for offer: MapOffer in offers:
+		offer.keep_word()
 	return offers
 
 
@@ -242,14 +247,38 @@ static func three(rng: RandomNumberGenerator) -> Array[MapOffer]:
 	return offers
 
 
-## A door's prize in words. With every socket cut, a socket or an awl would be a promise of nothing:
-## the door says what it will really give then.
-static func reward_words(prize: Reward, sockets_full := false) -> String:
-	if sockets_full and prize == Reward.FORGE:
-		return "%d embers" % REWARD_ORBS
-	if sockets_full and prize == Reward.ORBS:
-		return "%d embers" % (REWARD_ORBS + 1)
+## A door's prize in words. With the stage it is won on, a hoard of gold says how much.
+static func reward_words(prize: Reward, depth := 0) -> String:
+	if prize == Reward.GOLD and depth > 0:
+		return "%d gold" % reward_gold(depth)
 	return REWARDS[prize]
+
+
+static func reward_gold(depth: int) -> int:
+	return REWARD_GOLD + REWARD_GOLD_GROWTH * (depth - 1)
+
+
+## A support rune for certain is no bonus where the room gives three of them, or where the hunt ends:
+## such a door promises the first bonus it does not have yet in its place.
+func keep_word() -> void:
+	var at := prizes.find(Prize.RUNES)
+	if at < 0 or (reward != Reward.RUNES and reward != Reward.NONE):
+		return
+	prizes.remove_at(at)
+	for other: Prize in [Prize.SOULS, Prize.FORTUNE, Prize.RENOWN]:
+		if not prizes.has(other):
+			prizes.insert(at, other)
+			return
+
+
+## Whether its prize is a choice the boss lays out, not something given outright.
+func is_choice() -> bool:
+	return reward == Reward.RUNES or reward == Reward.ARTIFACTS
+
+
+## How often its boss also offers a support rune he lacks.
+func support_odds() -> float:
+	return 1.0 if prizes.has(Prize.RUNES) else SUPPORT_ODDS
 
 
 func title() -> String:
@@ -265,43 +294,14 @@ func times(danger: Danger, amount: float) -> float:
 	return (amount if dangers.has(danger) else 1.0) * (amount if sworn.has(danger) else 1.0)
 
 
-## What lies where the boss fell, for clearing the room. A socket is not loot: Main gives it.
-func reward_loot(rng: RandomNumberGenerator, owned: Array[StringName], depth: int) -> Array[Loot]:
+## What lies where the boss fell, for a room whose prize is given outright: gold or embers. Rest is no
+## loot and Main gives it; runes and artifacts are a choice (Level.room_prizes).
+func reward_loot(depth: int) -> Array[Loot]:
 	var drops: Array[Loot] = []
 	match reward:
-		Reward.RUNES:
-			var missing := RuneLibrary.pool().filter(func(rune: Rune) -> bool: return not owned.has(rune.id))
-			for i: int in REWARD_RUNES:
-				var pool: Array[Rune] = RuneLibrary.pool() if missing.is_empty() else missing
-				var rune := pool[rng.randi() % pool.size()]
-				missing.erase(rune)
-				drops.append(Loot.of_rune(rune))
-		Reward.ARTIFACTS:
-			# Not on the ground: an artifact is only ever taken from a pick (promised_artifacts).
-			pass
 		Reward.GOLD:
-			drops.append(Loot.of_gold(REWARD_GOLD + REWARD_GOLD_GROWTH * (depth - 1)))
+			drops.append(Loot.of_gold(reward_gold(depth)))
 		Reward.ORBS:
 			for i: int in REWARD_ORBS:
 				drops.append(Loot.of(Loot.Kind.EMBER))
-			# With every socket cut an awl is dead weight: a fifth ember lies there instead.
-			drops.append(Loot.of(Loot.Kind.EMBER if Loot.sockets_full else Loot.Kind.AWL))
-	return drops
-
-
-## The promised artifacts of such a room: they take the place of two of the three in the boss's hoard.
-func promised_artifacts(rng: RandomNumberGenerator, depth: int) -> Array[Loot]:
-	var pieces: Array[Loot] = []
-	for i: int in ELITE_ARTIFACTS if elite else REWARD_ARTIFACTS if reward == Reward.ARTIFACTS else 0:
-		pieces.append(Loot.of_artifact(Artifacts.roll(rng)))
-	return pieces
-
-
-## What the boss drops on top of his own loot.
-func boss_loot(rng: RandomNumberGenerator) -> Array[Loot]:
-	var drops: Array[Loot] = []
-	if prizes.has(Prize.RUNES):
-		var runes := RuneLibrary.pool()
-		for i: int in EXTRA_RUNES:
-			drops.append(Loot.of_rune(runes[rng.randi() % runes.size()]))
 	return drops

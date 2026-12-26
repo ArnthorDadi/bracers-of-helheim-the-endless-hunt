@@ -10,8 +10,8 @@ const GRADE_COLORS: Array[Color] = [Color("c8ccd4"), Color("7ddc8a"), Color("7d9
 const GRADE_SHARES: Array[Vector2] = [Vector2(0.3, 0.45), Vector2(0.45, 0.6), Vector2(0.6, 0.75), Vector2(0.75, 0.9), Vector2(0.9, 1.0)]
 ## The grade after so many steps up from two sockets and one link.
 const GRADE_OF_STEPS: Array[int] = [0, 1, 1, 2, 3, 3, 4]
-## Until it has this many, loot leans towards the orb for more sockets (Loot.wants_sockets).
-const ENOUGH_SOCKETS := 3
+## A hunt begins with this many: the skill rune's own. The bracer sleeps until it has one more.
+const ASLEEP_SOCKETS := 1
 ## Bonuses that count things.
 const WHOLE: Array[StringName] = [&"max_health", &"life_on_kill", &"chains", &"projectiles", &"dodges", &"warn"]
 
@@ -44,10 +44,16 @@ func first_empty() -> int:
 	return -1
 
 
-## How far it has grown: 0 for D up to 4 for S, or -1 for a bracer without a grade. Every socket past
-## the second and every link past the first is a step; all five sockets linked is S.
+## With one socket it sleeps: it holds his skill rune and gives nothing of its own. The first boss to fall
+## wakes it (Main._wake_bracer).
+func is_asleep() -> bool:
+	return socket_count <= ASLEEP_SOCKETS
+
+
+## How far it has grown: 0 for D up to 4 for S, or -1 for a bracer without a grade, and for one that
+## sleeps. Every socket past the second and every link past the first is a step; all five sockets linked is S.
 func grade() -> int:
-	if full.is_empty():
+	if full.is_empty() or is_asleep():
 		return -1
 	return GRADE_OF_STEPS[clampi(socket_count - 2 + links.size() - 1, 0, GRADE_OF_STEPS.size() - 1)]
 
@@ -58,6 +64,8 @@ func grade_letter() -> String:
 
 ## Its name with its grade, where there is room for both.
 func graded_title() -> String:
+	if is_asleep() and not full.is_empty():
+		return "%s  ·  asleep" % title
 	return title if grade() < 0 else "%s  ·  grade %s" % [title, grade_letter()]
 
 
@@ -65,8 +73,11 @@ func graded_title() -> String:
 func regrade() -> void:
 	if full.is_empty():
 		return
-	var span: Vector2 = GRADE_SHARES[grade()]
 	mods.clear()
+	# Asleep, its bonuses wait: they come at grade D with its second socket.
+	if is_asleep():
+		return
+	var span: Vector2 = GRADE_SHARES[grade()]
 	for i: int in full.size():
 		var value := full[i].value * lerpf(span.x, span.y, rolls[i])
 		if WHOLE.has(full[i].stat):

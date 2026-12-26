@@ -50,6 +50,9 @@ func _initialize() -> void:
 		_part = args[0]
 	if args.size() > 1:
 		_out = args[1]
+	# A hunt's bracer sleeps until its first boss falls. The checks stand on one that is awake: only the
+	# hunts of "climb" and the check of the waking itself begin as a hunt does.
+	Inventory.awake_start = not _part.begins_with("climb")
 	seed(1)
 	Settings.path = ""
 	_run.call_deferred()
@@ -314,11 +317,6 @@ func _climb(map_seed: int) -> void:
 		# How the stage hurt him: [hits, shares of his health lost, the largest, his lowest health, who hit hardest].
 		var wounds: Array = [0, 0.0, 0.0, 1.0, ""]
 		# What the boss's own fight took, and how much of that came from others than the boss.
-		# No bracer is found any more: like a player between stages, he spends his orbs on the one he wears.
-		var crafter := _main.player.inventory
-		for orb_kind: Orb.Kind in [Orb.Kind.AWL, Orb.Kind.THREAD]:
-			while crafter.use_orb(orb_kind, crafter.bracer, stage):
-				pass
 		var boss_wounds: Array = [0.0, 0.0]
 		var hunted := _main.player
 		# Every blow of the stage as [frame, share of his health], to tell how fast a death came.
@@ -1606,8 +1604,8 @@ func _check_smith() -> void:
 		await process_frame
 		await process_frame
 	var anvil_now: Array = anvil_count_of.call()
-	_expect("through the smith's door he has one more orb of each kind, %s to %s" % [anvil_was, anvil_now],
-		Orb.USED.all(func(kind: Orb.Kind) -> bool: return anvil_now[kind] == anvil_was[kind] + 1) and anvil_now[Orb.Kind.THREAD] == 0)
+	_expect("through the smith's door he has embers more, %s to %s" % [anvil_was, anvil_now],
+		anvil_now[Orb.Kind.EMBER] == anvil_was[Orb.Kind.EMBER] + Inventory.SMITH_EMBERS and anvil_now[Orb.Kind.THREAD] == 0 and anvil_now[Orb.Kind.AWL] == 0)
 	_main.smith_odds = MapOffer.SMITH_ODDS
 	_main.luck_odds = Blessings.LUCK_ODDS
 	await _close()
@@ -2202,8 +2200,8 @@ func _check_boss_moments() -> void:
 	var spilled: int = drops.call(false)
 	_expect("the boss's gold waits for the burst: %d drops" % spilled, card.is_shown() and spilled >= 1 and drops.call(true) == 0)
 	await wait.call(150)
-	# Without the ceremony he is handed the best of the three, as one more drop.
-	_expect("then all of it comes out, and one prize with it", drops.call(true) == spilled + 1 and drops.call(false) == spilled + 1 and Sound.play_counts.has(&"boss_fall"))
+	# A room with no prize of its own: his gold and blood are all there is.
+	_expect("then all of it comes out, and nothing more where the room promised nothing", drops.call(true) == spilled and drops.call(false) == spilled and Sound.play_counts.has(&"boss_fall"))
 	level.build(1, 11)
 	player.place(level.map.constrain(level.boss.ground + Vector2(-400, 0), 14.0))
 	level.wake(level.boss)
@@ -3083,6 +3081,8 @@ func _check_home() -> void:
 
 	level.wake(level.boss)
 	player._grace_left = 100.0
+	# No prize of the room's own here: a rune or an artifact handed to him would change the numbers checked below.
+	level.offer.reward = MapOffer.Reward.NONE
 	level.boss.take_hit({&"physical": 1e9}, Vector2.ZERO)
 	level.portal._age = Portal.DELAY
 	await _enter_portal()
@@ -3169,14 +3169,12 @@ func _check_home() -> void:
 	await _press(&"use")
 	await _screenshot("home_forge")
 	_expect("the forge breaks nothing down, for there is no bag of spare gear: it opens on Done", not _has_button("Break down") and (root.gui_get_focus_owner() as Button).text == "Done")
-	await _choose("Add a socket")
-	_expect("it adds a linked socket", bag.bracer.socket_count == 3 and bag.bracer.links.has(Vector2i(1, 2)) and _orbs(Orb.Kind.EMBER) == 1)
-	_expect("what he can't pay for is greyed out", _button("Add a socket").disabled)
+	_expect("the forge sells no socket: a socket opens with the support rune that fills it", not _has_button("Add a socket") and not _has_button("Buy an awl") and bag.bracer.socket_count == 2)
 	var forge_purse := bag.gold
 	bag.gold = 0
 	(_main._views[Station.Kind.FORGE] as ForgeView)._refresh()
 	await process_frame
-	_expect("without gold there is nothing to buy", _button("Buy an ember").disabled and _button("Buy an awl").disabled and _main._views[Station.Kind.FORGE].find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return button.text.contains("thread")).is_empty())
+	_expect("without gold there is nothing to buy", _button("Buy an ember").disabled and _main._views[Station.Kind.FORGE].find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return button.text.contains("thread")).is_empty())
 	bag.gold = Inventory.ORB_PRICES[Orb.Kind.EMBER]
 	(_main._views[Station.Kind.FORGE] as ForgeView)._refresh()
 	await process_frame
@@ -3599,7 +3597,7 @@ func _check_offers() -> void:
 		var draugr := level.enemies.filter(func(enemy: Draugr) -> bool: return enemy != level.boss and enemy.elite_name == "")
 		return {"draugr": draugr.size(), "ambushes": level.ambushes.size(), "health": draugr[0].max_health,
 			"speed": draugr.reduce(func(most: float, enemy: Draugr) -> float: return maxf(most, enemy._speed), 0.0), "boss": level.boss.max_health,
-			"souls": offer.souls(), "renown": offer.renown(), "loot": offer.boss_loot(level.rng).size()}
+			"souls": offer.souls(), "renown": offer.renown()}
 	var plain: Dictionary = measure.call(MapOffer.new())
 	for case: Array in [[MapOffer.Danger.SWARM, "draugr", 1.3], [MapOffer.Danger.GRAVES, "ambushes", 1.7], [MapOffer.Danger.TOUGH, "health", 1.39],
 			[MapOffer.Danger.HASTE, "speed", 1.15], [MapOffer.Danger.WRATH, "boss", 1.59]]:
@@ -3607,7 +3605,7 @@ func _check_offers() -> void:
 		offer.dangers.append(case[0])
 		var got: Dictionary = measure.call(offer)
 		_expect("%s: %s from %s to %s" % [MapOffer.DANGERS[case[0]], case[1], plain[case[1]], got[case[1]]], got[case[1]] >= plain[case[1]] * case[2])
-	for case: Array in [[MapOffer.Prize.SOULS, "souls", 2], [MapOffer.Prize.RUNES, "loot", 3], [MapOffer.Prize.RENOWN, "renown", 2]]:
+	for case: Array in [[MapOffer.Prize.SOULS, "souls", 2], [MapOffer.Prize.RENOWN, "renown", 2]]:
 		var offer := MapOffer.new()
 		offer.prizes.append(case[0])
 		var got: Dictionary = measure.call(offer)
@@ -3729,13 +3727,13 @@ func _check_screen() -> void:
 	await _hover(screen._socket_tiles[0])
 	_expect("hover opens a card clear of the arm", screen._card.visible and screen._card.position.x > screen._socket_tiles[0].get_rect().end.x + 300.0)
 	# Real mouse events, so clicks and drags go through the tiles themselves.
-	bag.add_orbs(Orb.Kind.AWL, 1)
+	bag.add_orbs(Orb.Kind.EMBER, 1)
 	bag.changed.emit()
 	await process_frame
-	await _hover(tiles[Orb.Kind.AWL])
-	_expect("hover on an orb opens its card right of the counters, clear of them and of the arm's words", screen._card.visible and screen._card.position.x > tiles[Orb.Kind.AWL].get_rect().end.x and screen._card.get_rect().end.x <= screen.size.x)
-	await _drag(tiles[Orb.Kind.AWL], tiles[Orb.Kind.THREAD])
-	_expect("an orb's counter is not dragged anywhere", not root.gui_is_dragging() and tiles[Orb.Kind.AWL].item == bag.find_orb(Orb.Kind.AWL) and tiles[Orb.Kind.THREAD].item != bag.find_orb(Orb.Kind.AWL))
+	await _hover(tiles[Orb.Kind.EMBER])
+	_expect("hover on an orb opens its card right of the counters, clear of them and of the arm's words", screen._card.visible and screen._card.position.x > tiles[Orb.Kind.EMBER].get_rect().end.x and screen._card.get_rect().end.x <= screen.size.x)
+	await _drag(tiles[Orb.Kind.EMBER], tiles[Orb.Kind.AWL])
+	_expect("an orb's counter is not dragged anywhere", not root.gui_is_dragging() and tiles[Orb.Kind.EMBER].item == bag.find_orb(Orb.Kind.EMBER) and tiles[Orb.Kind.AWL].item != bag.find_orb(Orb.Kind.EMBER))
 	await _click(screen._socket_tiles[1])
 	_expect("a click takes no rune out, for there is no bag, and says what can be done: %s" % screen._note.text, bag.bracer.sockets[1] != null and screen._note.text == BracerScreen.NO_BAG_RUNE)
 	await _drag(screen._socket_tiles[1], tiles[Orb.Kind.THREAD])
@@ -3770,9 +3768,7 @@ func _check_screen() -> void:
 func _check_orbs(screen: BracerScreen) -> void:
 	var bag := _main.player.inventory
 	var tiles := screen._bag_tiles
-	bag.add_orbs(Orb.Kind.EMBER, 1)
 	bag.add_orbs(Orb.Kind.EMBER, 3)
-	bag.add_orbs(Orb.Kind.THREAD, 1)
 	bag.changed.emit()
 	for i: int in 60:
 		await process_frame
@@ -3780,7 +3776,6 @@ func _check_orbs(screen: BracerScreen) -> void:
 	await _click(ember, MOUSE_BUTTON_RIGHT)
 	_expect("right click takes an orb", screen._held != null and _orbs(Orb.Kind.EMBER) == 4)
 	await _screenshot("screen_orb")
-	await _click(tiles[Orb.Kind.AWL])
 	await _click(tiles[Orb.Kind.THREAD])
 	_expect("a wrong target spends nothing and keeps the orb", screen._held != null and _orbs(Orb.Kind.EMBER) == 4 and bag.bracer.rarity == Bracer.Rarity.RARE)
 	await _press(&"ui_cancel")
@@ -3802,15 +3797,6 @@ func _check_orbs(screen: BracerScreen) -> void:
 	root.push_input(up, true)
 	await process_frame
 	_expect("letting go of Shift puts it back", screen._held == null)
-	await _click(tiles[Orb.Kind.AWL], MOUSE_BUTTON_RIGHT)
-	var runes := bag.bracer.sockets.duplicate()
-	var sockets_were := bag.bracer.socket_count
-	var awls_were := _orbs(Orb.Kind.AWL)
-	await _click(screen._socket_tiles[0])
-	_expect("an awl works on the sockets, gives more, links them all and leaves the runes: %d to %d" % [sockets_were, bag.bracer.socket_count],
-		_orbs(Orb.Kind.AWL) == awls_were - 1 and bag.bracer.sockets == runes and bag.bracer.socket_count > sockets_were and bag.bracer.links.size() == bag.bracer.socket_count - 1)
-	_expect("the links light up, each once", screen._effects._flows.size() == bag.bracer.links.size())
-	_expect("the orb leaves the mouse once used", screen._held == null)
 	var link := screen._link_views.any(func(view: LinkView) -> bool: return view.visible and view.is_live())
 	_expect("a link that helps shows it", link == not bag.bracer.flows().is_empty())
 
@@ -5650,16 +5636,26 @@ func _check_chest_pick() -> void:
 	await _close()
 
 
-## A fallen boss scatters no gear: he leaves a choice of three under his own name, one of them rare gear or better.
+## A fallen boss scatters no gear. What he leaves is what the room promised: a choice of three under his own
+## name in a room of runes or artifacts, and by luck a support rune beside any room's prize.
 func _check_boss_pick() -> void:
 	await _open()
-	_main.start_map(2, 11)
+	var rune_room := MapOffer.new()
+	rune_room.reward = MapOffer.Reward.RUNES
+	_main.start_map(2, 11, rune_room)
 	await process_frame
 	var level := _main.level
 	var player := _main.player
 	var view := _main.hoard_view
 	_main.ceremonies = true
 	player._grace_left = 100000.0
+	# As a hunt begins: asleep, with a name and the bonuses that wait in it.
+	var woken := player.inventory.bracer
+	woken.socket_count = Bracer.ASLEEP_SOCKETS
+	woken.pack_links()
+	BracerForge.name_it(woken, 0, player.inventory.rng)
+	player.inventory.changed.emit()
+	_expect("a hunt's bracer begins asleep: one socket and none of its bonuses: %s" % woken.graded_title(), woken.is_asleep() and woken.mods.is_empty() and woken.graded_title().ends_with("asleep"))
 	var fallen := level.boss.short_name
 	player.place(level.map.start_at())
 	level.boss.take_hit({&"physical": 1e9}, Vector2.RIGHT)
@@ -5670,51 +5666,99 @@ func _check_boss_pick() -> void:
 	while not view.visible and frames < 900:
 		await process_frame
 		frames += 1
-	_expect("then his spoils open under his name, with three to take one of: %s after %d frames" % [view.words, frames],
-		view.visible and paused and view.words == "%s's spoils" % fallen and view._prizes.size() == 3 and gear_drops.call() == 0)
-	_expect("one of the three is an artifact, and none is a bracer", view._prizes.any(func(prize: Loot) -> bool: return prize.kind == Loot.Kind.ARTIFACT) and not view._prizes.any(func(prize: Loot) -> bool: return prize.kind == Loot.Kind.BRACER))
+	# A hunt's bracer sleeps until the first boss falls: it wakes before the spoils are shown.
+	_expect("first his bracer wakes: a second socket, grade D and its bonuses, and three supports for his skill to take one of: %s after %d frames, %d sockets, %s" % [view.words, frames, woken.socket_count, woken.graded_title()],
+		view.visible and paused and view.wakes and view.is_boss() and view.words.begins_with("Your bracer wakes") and not woken.is_asleep() and woken.socket_count == 2
+		and woken.grade_letter() == "D" and not woken.mods.is_empty() and view._prizes.size() == Loot.RUNE_CHOICES
+		and view._prizes.all(func(prize: Loot) -> bool: return prize.kind == Loot.Kind.RUNE and not prize.rune.is_skill() and prize.rune.supports(woken.main_rune())))
+	_expect("the waking was shown on him, the room's own choice waits for his, and the way on waits for both", level._boss_pick_in <= 0.0 and _main._waking and level.open_pick == Level.Pick.WAKE and level.picks_wait())
+	view._age = view.shown_after()
+	var fed := view._prizes[0].rune
+	view.take(0)
+	await process_frame
+	_expect("the one he takes goes into the new socket and feeds his skill: %s" % fed.title, not view.visible and not paused and woken.sockets[1] == fed and woken.supports() == ([fed] as Array[Rune]))
+	frames = 0
+	while not view.visible and frames < 900:
+		await process_frame
+		frames += 1
+	var bag_now := player.inventory
+	_expect("then the room of runes keeps its word under the boss's name: three supports he lacks that feed his skill, each of which would open a socket: %s after %d frames" % [view.words, frames],
+		view.visible and paused and not view.wakes and not _main._waking and view.words == "%s's spoils" % fallen and view._prizes.size() == 3 and gear_drops.call() == 0
+		and view._prizes.all(func(prize: Loot) -> bool: return prize.kind == Loot.Kind.RUNE and not prize.rune.is_skill() and prize.rune != fed and prize.rune.supports(woken.main_rune()) and bag_now.opens_socket(prize.rune) and bag_now.rune_fate(prize.rune).begins_with("Opens a new socket")))
 	var his_bracer := HoardView.bracer_lines(view.inventory.bracer)
 	var his_stats := HoardView.stat_lines(view.player)
 	_expect("a boss's prize has its own look, with no chest, and beside the three stand his bracer, main rune first, and his numbers: %s; %s" % [his_bracer.map(func(line: Array) -> String: return line[1]), his_stats.map(func(line: Array) -> String: return "%s %s" % line)],
 		view.is_boss() and view.player == _main.player and his_bracer.size() == view.inventory.bracer.socket_count and his_bracer[0][0] == view.inventory.bracer.main_rune()
-		and String(his_bracer[0][1]).begins_with("Main rune") and his_bracer.any(func(line: Array) -> bool: return line[0] == null and line[1] == "Empty socket")
+		and String(his_bracer[0][1]).begins_with("Main rune")
 		and his_stats.size() == 7 and his_stats[0] == ["Health", "%d / %d" % [ceili(_main.player.health), roundi(_main.player.max_health())]]
 		and his_stats[1] == ["Attack power", "%d" % roundi(view.inventory.bracer.power())])
 	view._age = view.shown_after()
-	view.leave()
+	var third := view._prizes[1].rune
+	var grade_before := woken.grade()
+	view.take(1)
 	await process_frame
-	_expect("left or taken, the hunt goes on and the way on is open", not view.visible and not paused and level.portal != null)
+	_expect("the support he takes opens its own socket on his arm, in light, and the bracer's grade rises with it: %d sockets, %s" % [woken.socket_count, woken.graded_title()],
+		not view.visible and not paused and woken.socket_count == 3 and woken.sockets[2] == third and woken.links.size() == 2 and woken.grade() > grade_before
+		and level.actors.get_children().any(func(node: Node) -> bool: return node is Awakening) and _main.hud._card.is_shown())
+	_expect("taken, the hunt goes on and the way on is open, with no choice left to come", level.portal != null and level.open_pick < 0 and level._boss_pick_in <= 0.0 and not level.picks_wait())
 	_main.start_map(3, 11)
 	await process_frame
 	_expect("a new map forgets a hoard that was still to come", _main.level._boss_pick_in <= 0.0)
-	# A plain room: with a socket empty the boss's three hold a rune for it, every time.
-	var hungry := _main.player.inventory.bracer
-	var holds_rune := func(prizes: Array[Loot]) -> bool: return prizes.any(func(prize: Loot) -> bool: return prize.kind == Loot.Kind.RUNE)
-	var sure := 0
-	for spot: int in 12:
-		sure += int(holds_rune.call(_main.level.boss_prizes(Vector2(40 + spot * 10, 40))))
-	_expect("with an empty socket a boss's three always hold a rune: %d of 12, empty socket %d" % [sure, hungry.first_empty()], hungry.first_empty() >= 0 and sure == 12)
-	var kept: Array[Rune] = hungry.sockets.duplicate()
-	for socket: int in hungry.socket_count:
-		if hungry.sockets[socket] == null:
-			hungry.sockets[socket] = RuneLibrary.pool()[0]
-	var by_chance := 0
-	for spot: int in 12:
-		by_chance += int(holds_rune.call(_main.level.boss_prizes(Vector2(40 + spot * 10, 40))))
-	_expect("with every socket filled it is the dice's business again: %d of 12" % by_chance, hungry.first_empty() < 0 and by_chance < 12)
-	hungry.sockets = kept
-	var most_orbs := 0
-	for spot: int in 40:
-		most_orbs = maxi(most_orbs, _main.level.boss_prizes(Vector2(40 + spot * 10, 90)).filter(func(prize: Loot) -> bool: return Loot.ORBS.has(prize.kind)).size())
-	_expect("a boss's three never hold more than one orb: %d at most over 40 bosses" % most_orbs, most_orbs <= 1)
+	# A room that gives its prize outright, whose boss offers a support beside it: one of the two.
+	for taken: int in 2:
+		var gold_room := MapOffer.new()
+		gold_room.reward = MapOffer.Reward.GOLD
+		gold_room.prizes = [MapOffer.Prize.RUNES] as Array[MapOffer.Prize]
+		_main.start_map(3, 11, gold_room)
+		await process_frame
+		level = _main.level
+		player.place(level.map.start_at())
+		var room_gold := func() -> int: return level.actors.get_children().filter(func(node: Node) -> bool: return node is Drop and (node as Drop).loot.kind == Loot.Kind.GOLD and (node as Drop).loot.amount == MapOffer.reward_gold(3)).size()
+		var sockets_were := woken.socket_count
+		var gold_were := player.inventory.gold
+		level.boss.take_hit({&"physical": 1e9}, Vector2.RIGHT)
+		frames = 0
+		while not view.visible and frames < 900:
+			await process_frame
+			frames += 1
+		_expect("a room of gold whose boss offers a support holds its gold back and lays out the two: %s" % [view._prizes.map(func(prize: Loot) -> String: return prize.title())],
+			view.visible and view._prizes.size() == 2 and view._prizes[0].kind == Loot.Kind.ROOM and view._prizes[0].title() == "%d gold" % MapOffer.reward_gold(3)
+			and view._prizes[1].kind == Loot.Kind.RUNE and not view._prizes[1].rune.is_skill() and level.reward_held and room_gold.call() == 0)
+		view._age = view.shown_after()
+		view.take(taken)
+		for frame: int in 30:
+			await process_frame
+		if taken == 0:
+			_expect("the room's card taken, its gold is his at once and no socket opens", room_gold.call() == 0 and player.inventory.gold >= gold_were + MapOffer.reward_gold(3) and woken.socket_count == sockets_were and not level.reward_held)
+		else:
+			_expect("the support taken, the gold is forgone and a socket opens: %d" % woken.socket_count, room_gold.call() == 0 and player.inventory.gold < gold_were + MapOffer.reward_gold(3) and woken.socket_count == sockets_were + 1 and not level.reward_held)
+	_main.start_map(3, 11)
+	await process_frame
+	level = _main.level
+	var lucky := 0
+	var sure_luck := 0
+	for map_seed: int in 200:
+		level.map_seed_used = map_seed
+		level.offer.reward = MapOffer.Reward.GOLD
+		level.offer.prizes.clear()
+		lucky += int(level.offers_support())
+		level.offer.prizes = [MapOffer.Prize.RUNES] as Array[MapOffer.Prize]
+		sure_luck += int(level.offers_support())
+	level.offer.prizes.clear()
+	level.offer.reward = MapOffer.Reward.NONE
+	level.map_seed_used = 11
+	_expect("any room's boss offers a support about one time in five, and every time where the door says so: %d and %d of 200" % [lucky, sure_luck], lucky > 20 and lucky < 65 and sure_luck == 200)
+	_expect("a room with no prize lays out nothing", level.room_prizes().is_empty())
 	var armory := MapOffer.new()
 	armory.reward = MapOffer.Reward.ARTIFACTS
 	_main.start_map(3, 11, armory)
 	await process_frame
-	var promised := _main.level.boss_prizes(Vector2(40, 40))
-	_expect("a room of artifacts keeps its word in the boss's three: two artifacts, not the same, and one more: %s" % [promised.map(func(prize: Loot) -> String: return prize.title())],
-		promised.size() == 3 and promised[0].kind == Loot.Kind.ARTIFACT and promised[1].kind == Loot.Kind.ARTIFACT and promised[0].artifact != promised[1].artifact
-		and MapOffer.REWARDS[MapOffer.Reward.ARTIFACTS].contains("artifacts in the boss's three"))
+	var room_three := _main.level.room_prizes()
+	var promised := room_three.filter(func(prize: Loot) -> bool: return prize.kind == Loot.Kind.ARTIFACT)
+	var lucky_rune := room_three.filter(func(prize: Loot) -> bool: return prize.kind == Loot.Kind.RUNE and not prize.rune.is_skill())
+	_expect("a room of artifacts keeps its word: three to take one of, artifacts that are not the same, one of them a support rune only when luck has it: %s" % [room_three.map(func(prize: Loot) -> String: return prize.title())],
+		room_three.size() == 3 and promised.size() + lucky_rune.size() == 3 and lucky_rune.size() == int(_main.level.offers_support()) and promised[0].artifact != promised[1].artifact
+		and MapOffer.REWARDS[MapOffer.Reward.ARTIFACTS] == "One of 3 artifacts")
 	# Taken from a pick it is his at once, replaces nothing, and is not offered again.
 	var bag := _main.player.inventory
 	var bracer_before := bag.bracer
@@ -5726,7 +5770,7 @@ func _check_boss_pick() -> void:
 	_main.hoard_view.chosen.emit(promised[0])
 	_main.hoard_view.hide()
 	await process_frame
-	var again := _main.level.boss_prizes(Vector2(40, 40))
+	var again := _main.level.room_prizes()
 	_main.toggle_stats()
 	for frame: int in 12:
 		await process_frame
@@ -5936,9 +5980,10 @@ func _check_rest_site() -> void:
 	_main._choose(site)
 	await process_frame
 	view._opened_at -= 1000
+	var embers_before_work := _orbs(Orb.Kind.EMBER)
 	view.take(SiteView.WORK)
 	await process_frame
-	_expect("or he works, and his bracer has a socket more: %d" % player.inventory.bracer.socket_count, player.inventory.bracer.socket_count == sockets_before + 1 or Loot.sockets_full)
+	_expect("or he works, for embers, and no socket: %d" % _orbs(Orb.Kind.EMBER), player.inventory.bracer.socket_count == sockets_before and _orbs(Orb.Kind.EMBER) == embers_before_work + MapOffer.SITE_EMBERS)
 	table.close()
 	# A treasure room: a chest and no fight. He takes one of three and the way goes on.
 	_main.site_odds = 0.0
@@ -6109,10 +6154,14 @@ func _check_rune_pick() -> void:
 	_expect("a skill rune taken takes the place of the one he cast, which is destroyed, the pick names supports that will not feed it, and a rune he has would grow: %s / %s" % [idle_words, bag.rune_fate(support)],
 		idle_right and not support.supports(skill) and bag.bracer.main_rune() == skill and not bag.slots.has(skill) and bag.find_rune(cast_before.id) == null and player.skills.size() == 1 and player.skills[0].rune == skill
 		and again_words.contains("it becomes level %d" % (level_before + second[2].rune.level)))
-	# No socket is empty: a support he does not have must take the place of one he has.
+	# Every socket is open and filled: a support he does not have must take the place of one he has.
 	var reach := RuneLibrary.find(&"reach")
 	var haste := RuneLibrary.find(&"haste")
-	bag.bracer.sockets[bag.bracer.sockets.find(null)] = reach
+	while bag.grant_socket():
+		pass
+	for filler: Rune in [reach, RuneLibrary.find(&"ember"), RuneLibrary.find(&"weight")]:
+		if bag.bracer.first_empty() >= 0:
+			bag.bracer.sockets[bag.bracer.first_empty()] = filler
 	bag.changed.emit()
 	var third: Array[Loot] = [Loot.of(Loot.Kind.EMBER), Loot.of(Loot.Kind.THREAD), Loot.of_rune(haste)]
 	_main._open_hoard(third, 0, player.ground, false)
@@ -6121,7 +6170,7 @@ func _check_rune_pick() -> void:
 	var fate := bag.rune_fate(haste)
 	view.take(view._prizes.find(third[2]))
 	await process_frame
-	var asked := view.visible and view.is_swapping() and paused and bag.find_rune(&"haste") == null and view.swap_choices() == bag.bracer.supports() and view.swap_choices().size() == 2
+	var asked := view.visible and view.is_swapping() and paused and bag.find_rune(&"haste") == null and view.swap_choices() == bag.bracer.supports() and view.swap_choices().size() == Bracer.MOST_SUPPORTS
 	var sockets_then := bag.bracer.sockets.duplicate()
 	var plain := HoardView.stat_lines(player)
 	var swapped := HoardView.stat_lines_with(player, third[2], view.swap_choices()[0])
@@ -6240,8 +6289,7 @@ func _check_orb_counters() -> void:
 	var seen := counters.filter(func(tile: ItemTile) -> bool: return tile.visible).size()
 	var counts := counters.map(func(tile: ItemTile) -> int: return (tile.item as Orb).count)
 	var dimmed := counters.map(func(tile: ItemTile) -> bool: return tile.idle)
-	await _click(counters[Orb.Kind.AWL], MOUSE_BUTTON_RIGHT)
-	var none_said: bool = screen._held == null and screen._note.text.contains("You have no")
+	var none_said: bool = screen._held == null
 	var free := bag.bracer.first_empty()
 	bag.bracer.sockets[free] = RuneLibrary.find(&"reach")
 	bag.changed.emit()
@@ -6252,8 +6300,8 @@ func _check_orb_counters() -> void:
 	await _click(screen._socket_tiles[free], MOUSE_BUTTON_RIGHT, true)
 	_expect("a support is destroyed from its socket, and the skill he casts is not: %s" % screen._note.text,
 		cast_stays and bag.bracer.sockets[free] == null and bag.find_rune(&"reach") == null and screen._note.text.contains("destroyed"))
-	_expect("orbs stand as two counters, none for links, each kind in its own place, and one he has none of is dimmed and says so: %s %s" % [counts, dimmed],
-		seen == 2 and not counters[Orb.Kind.THREAD].visible and plain and counts == [0, 2, 0] and dimmed == [true, false, true] and none_said)
+	_expect("orbs stand as one counter, none for links or for sockets: %s %s" % [counts, dimmed],
+		seen == 1 and not counters[Orb.Kind.THREAD].visible and not counters[Orb.Kind.AWL].visible and plain and counts == [0, 2, 0] and dimmed == [true, false, true] and none_said)
 	_main.toggle_bracer()
 	await _close()
 
@@ -6439,9 +6487,9 @@ func _check_elite_hunt() -> void:
 	_main.start_map(3, 41, door)
 	await process_frame
 	var named := level.enemies.filter(func(enemy: Draugr) -> bool: return enemy.elite_name != "").size()
-	var prizes := level.boss_prizes(_main.player.ground)
+	var prizes := level.elite_prizes()
 	var relics := prizes.filter(func(prize: Loot) -> bool: return prize.kind == Loot.Kind.ARTIFACT).size()
-	_expect("an elite hunt holds more named dead than the same map without it (%d against %d), and its boss's three are all artifacts: %d, others %d against %d" % [named, plain_named, relics, level.enemies.size() - named, plain_all - plain_named],
+	_expect("an elite hunt holds more named dead than the same map without it (%d against %d), and its boss gives a choice of three artifacts of his own: %d, others %d against %d" % [named, plain_named, relics, level.enemies.size() - named, plain_all - plain_named],
 		named >= plain_named + 4 and level.enemies.size() - named == plain_all - plain_named and relics == 3)
 	await _close()
 
