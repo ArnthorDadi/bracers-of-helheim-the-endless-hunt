@@ -217,7 +217,7 @@ func _draw() -> void:
 		if selling:
 			ItemArt.draw_rune(self, picture, ware.rune as Rune)
 			# The rune's picture has no fade of its own: the panel's colour over it dims it with its row.
-			draw_rect(picture, Color(LevelView.PANEL, 1.0 - fade * dim))
+			draw_rect(picture, Color(Palette.PANEL, 1.0 - fade * dim))
 		else:
 			draw_texture_rect(RuneArt.picture(ware.picture, color), picture, false, Color(1, 1, 1, fade * dim))
 		var price := "Sold" if ware.sold else "+ %d gold" % int(ware.price) if selling else "%d gold" % int(ware.price)
@@ -239,5 +239,5 @@ func _draw() -> void:
 
 func _draw_frame(rect: Rect2, color: Color, dim: float, marked: bool, fade: float) -> void:
 	Paper.sheet(self, rect, fade)
-	draw_rect(rect, Color(LevelView.PANEL, fade))
+	draw_rect(rect, Color(Palette.PANEL, fade))
 	draw_rect(rect, Color(color, fade * dim * (1.0 if marked else 0.55)), false, 4.0 if marked else 2.0)

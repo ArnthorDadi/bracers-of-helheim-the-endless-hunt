@@ -37,7 +37,8 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_move(delta)
-	visible = not level.is_home
+	# A screen over the game puts the HUD away, and this must not bring itself back.
+	visible = not level.is_home and not ScreenFrame.any_open()
 	if level.map == null or level.is_home:
 		return
 	if level.map != _map:

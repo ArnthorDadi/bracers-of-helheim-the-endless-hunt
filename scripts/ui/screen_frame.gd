@@ -69,6 +69,10 @@ func _init() -> void:
 	content.name = "Content"
 	add_child(content)
 	resized.connect(_lay_out)
+	# Hidden by other code than close(): the game must still go on.
+	visibility_changed.connect(func() -> void:
+		if not visible and _open.has(self):
+			_release())
 
 
 func _ready() -> void:
@@ -108,6 +112,11 @@ func close() -> void:
 	if not visible:
 		return
 	visible = false
+	if _open.has(self):
+		_release()
+
+
+func _release() -> void:
 	_open.erase(self)
 	if _open.is_empty():
 		get_tree().paused = _was_paused

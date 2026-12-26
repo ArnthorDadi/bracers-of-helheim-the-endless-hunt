@@ -209,12 +209,10 @@ func _ready() -> void:
 	merchant_view.left.connect(_after_room)
 	$Interface.add_child(omen_view)
 	omen_view.chosen.connect(_heed)
-	level_view.chosen.connect(func(rise: int) -> void:
+	level_view.rise_chosen.connect(func(rise: int) -> void:
 		_rise(rise)
 		if player.inventory.growth.waiting > 0:
-			level_view.open(player.inventory.growth)
-		else:
-			get_tree().paused = false)
+			level_view.open_for(player.inventory.growth))
 	level.leveled.connect(_level_up)
 	level.message.connect(hud.show_message)
 	level.deeds = player.inventory.deeds
@@ -432,8 +430,8 @@ func _level_up() -> void:
 		while growth.waiting > 0:
 			_rise(growth.offer()[0])
 		return
-	get_tree().paused = true
-	level_view.open(growth)
+	# The screen stops the fight itself, and lets it go on when it closes.
+	level_view.open_for(growth)
 
 
 func _rise(rise: int) -> void:
@@ -472,11 +470,6 @@ func _input(event: InputEvent) -> void:
 		return
 	if omen_view.visible:
 		omen_view.handle(event)
-		get_viewport().set_input_as_handled()
-		return
-	if level_view.visible:
-		# It takes every key and the mouse, and none reaches the game behind it.
-		level_view.handle(event)
 		get_viewport().set_input_as_handled()
 		return
 	if hoard_view.visible:
