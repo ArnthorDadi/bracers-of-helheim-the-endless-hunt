@@ -55,7 +55,9 @@ func _refresh() -> void:
 	add_child(_menu)
 	var cost := inventory.socket_cost()
 	var embers := inventory.find_orb(Orb.Kind.EMBER)
-	if cost == 0:
+	if inventory.bracer.is_asleep():
+		_menu.add_heading("Your bracer sleeps: the first boss to fall wakes it.", 20)
+	elif cost == 0:
 		_menu.add_heading("Your bracer has every socket.", 20)
 	else:
 		_add_choice("Add a socket to your bracer:  %d embers" % cost, embers != null and embers.count >= cost, _add_socket)

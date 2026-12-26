@@ -50,6 +50,9 @@ func _initialize() -> void:
 		_part = args[0]
 	if args.size() > 1:
 		_out = args[1]
+	# A hunt's bracer sleeps until its first boss falls. The checks stand on one that is awake: only the
+	# hunts of "climb" and the check of the waking itself begin as a hunt does.
+	Inventory.awake_start = not _part.begins_with("climb")
 	seed(1)
 	Settings.path = ""
 	_run.call_deferred()
@@ -5660,6 +5663,13 @@ func _check_boss_pick() -> void:
 	var view := _main.hoard_view
 	_main.ceremonies = true
 	player._grace_left = 100000.0
+	# As a hunt begins: asleep, with a name and the bonuses that wait in it.
+	var woken := player.inventory.bracer
+	woken.socket_count = Bracer.ASLEEP_SOCKETS
+	woken.pack_links()
+	BracerForge.name_it(woken, 0, player.inventory.rng)
+	player.inventory.changed.emit()
+	_expect("a hunt's bracer begins asleep: one socket and none of its bonuses: %s" % woken.graded_title(), woken.is_asleep() and woken.mods.is_empty() and woken.graded_title().ends_with("asleep"))
 	var fallen := level.boss.short_name
 	player.place(level.map.start_at())
 	level.boss.take_hit({&"physical": 1e9}, Vector2.RIGHT)
@@ -5670,8 +5680,26 @@ func _check_boss_pick() -> void:
 	while not view.visible and frames < 900:
 		await process_frame
 		frames += 1
+	# A hunt's bracer sleeps until the first boss falls: it wakes before the spoils are shown.
+	_expect("first his bracer wakes: a second socket, grade D and its bonuses, and three supports for his skill to take one of: %s after %d frames, %d sockets, %s" % [view.words, frames, woken.socket_count, woken.graded_title()],
+		view.visible and paused and view.wakes and view.is_boss() and view.words.begins_with("Your bracer wakes") and not woken.is_asleep() and woken.socket_count == 2
+		and woken.grade_letter() == "D" and not woken.mods.is_empty() and view._prizes.size() == Loot.WAKING_CHOICES
+		and view._prizes.all(func(prize: Loot) -> bool: return prize.kind == Loot.Kind.RUNE and not prize.rune.is_skill() and prize.rune.supports(woken.main_rune())))
+	_expect("the waking was shown on him, and the spoils wait for his choice", level._boss_pick_in <= 0.0 and _main._waking)
+	view._age = view.shown_after()
+	var fed := view._prizes[0].rune
+	view.take(0)
+	await process_frame
+	_expect("the one he takes goes into the new socket and feeds his skill: %s" % fed.title, not view.visible and not paused and woken.sockets[1] == fed and woken.supports() == ([fed] as Array[Rune]))
+	# The checks below are of a boss's spoils with a socket still empty.
+	woken.sockets[1] = null
+	player.inventory.changed.emit()
+	frames = 0
+	while not view.visible and frames < 900:
+		await process_frame
+		frames += 1
 	_expect("then his spoils open under his name, with three to take one of: %s after %d frames" % [view.words, frames],
-		view.visible and paused and view.words == "%s's spoils" % fallen and view._prizes.size() == 3 and gear_drops.call() == 0)
+		view.visible and paused and not view.wakes and not _main._waking and view.words == "%s's spoils" % fallen and view._prizes.size() == 3 and gear_drops.call() == 0)
 	_expect("one of the three is an artifact, and none is a bracer", view._prizes.any(func(prize: Loot) -> bool: return prize.kind == Loot.Kind.ARTIFACT) and not view._prizes.any(func(prize: Loot) -> bool: return prize.kind == Loot.Kind.BRACER))
 	var his_bracer := HoardView.bracer_lines(view.inventory.bracer)
 	var his_stats := HoardView.stat_lines(view.player)

@@ -285,7 +285,7 @@ func reward_loot(rng: RandomNumberGenerator, owned: Array[StringName], depth: in
 			for i: int in REWARD_ORBS:
 				drops.append(Loot.of(Loot.Kind.EMBER))
 			# With every socket cut an awl is dead weight: a fifth ember lies there instead.
-			drops.append(Loot.of(Loot.Kind.EMBER if Loot.sockets_full else Loot.Kind.AWL))
+			drops.append(Loot.socket_orb())
 	return drops
 
 

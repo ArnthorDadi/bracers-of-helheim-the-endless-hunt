@@ -50,6 +50,8 @@ func problem(gear: Gear) -> String:
 		return "It has every socket." if (gear as Bracer).socket_count >= Bracer.MAX_SOCKETS else ""
 	if kind == Kind.THREAD:
 		return "Every socket is linked."
+	if kind == Kind.EMBER and (gear as Bracer).is_asleep():
+		return "It sleeps: it has no bonuses to reroll yet."
 	if kind == Kind.EMBER and gear.rarity == Gear.Rarity.NORMAL:
 		return "It has no bonuses to reroll."
 	if kind == Kind.EMBER and gear.rarity == Gear.Rarity.MYTHIC:

@@ -18,6 +18,8 @@ var levels := true
 ## Whoever hears it answers with take_prize for the one prize he takes.
 ## `title` names whose it is when it is not a chest's: "Hrodvar's spoils".
 signal hoard_opened(prizes: Array[Loot], tier: int, at: Vector2, golden: bool, title: String)
+## The boss fell while his bracer slept. The spoils wait for resume_boss_pick.
+signal bracer_wakes
 ## Big words across the screen, about something at `at` on the screen plane.
 ## A few words about a kind of enemy the player meets for the first time.
 signal tip(title: String, text: String)
@@ -309,6 +311,7 @@ func _clear(p_depth: int, map_seed: int) -> void:
 	stations.clear()
 	hit_stop.cancel()
 	_boss_pick_in = 0.0
+	_wakes = false
 	_end_streak()
 	player.camera.stop_look()
 	rng.seed = map_seed
@@ -462,7 +465,9 @@ func open_hoard(at: Vector2, forced := -1, golden := true) -> void:
 
 ## Says to the loot rolls whether his bracer still has too few sockets.
 func _tell_loot() -> void:
-	Loot.wants_sockets = player != null and player.inventory.bracer.socket_count < Bracer.ENOUGH_SOCKETS
+	Loot.asleep = player != null and player.inventory.bracer.is_asleep()
+	# Asleep, its second socket is the first boss's to give: nothing leans towards an orb for it.
+	Loot.wants_sockets = player != null and not Loot.asleep and player.inventory.bracer.socket_count < Bracer.ENOUGH_SOCKETS
 	Loot.sockets_full = player != null and player.inventory.bracer.socket_count >= Bracer.MAX_SOCKETS
 
 
@@ -480,8 +485,7 @@ func _offer_sockets(prizes: Array[Loot], place: int) -> void:
 func _offer_rune(prizes: Array[Loot], place: int, dice: RandomNumberGenerator) -> void:
 	if player.inventory.bracer.first_empty() < 0 or prizes.any(func(prize: Loot) -> bool: return prize.kind == Loot.Kind.RUNE):
 		return
-	var runes := RuneLibrary.pool()
-	prizes[place] = Loot.of_rune(runes[dice.randi() % runes.size()])
+	prizes[place] = Loot.found_rune(dice)
 
 
 ## What a fallen boss leaves. His gold and blood, and what the map promised, burst out of him as before.
@@ -490,6 +494,8 @@ const BOSS_PICK_WAIT := 0.9
 var _boss_pick_in := 0.0
 var _boss_pick_at := Vector2.ZERO
 var _boss_pick_title := ""
+## The boss fell while his bracer slept: it wakes before the spoils are shown.
+var _wakes := false
 
 
 func _boss_loot(fallen: Draugr) -> void:
@@ -506,6 +512,7 @@ func _boss_loot(fallen: Draugr) -> void:
 	_scatter(spilled, at, LastLight.GATHER, rng)
 	_boss_pick_in = BOSS_PICK_WAIT
 	_boss_pick_at = at
+	_wakes = player.inventory.bracer.is_asleep()
 	_boss_pick_title = "%s's spoils" % (fallen as Boss).short_name if fallen is Boss else "Spoils"
 
 
@@ -534,7 +541,17 @@ func _tick_boss_pick(delta: float) -> void:
 		return
 	_boss_pick_in -= delta
 	if _boss_pick_in <= 0.0 and not player.is_dead():
+		if _wakes:
+			# Whoever wakes it says when the spoils may follow (resume_boss_pick).
+			_wakes = false
+			bracer_wakes.emit()
+			return
 		hoard_opened.emit(boss_prizes(_boss_pick_at), Chest.Tier.RICH, _boss_pick_at, true, _boss_pick_title)
+
+
+## The bracer has woken and he has chosen what feeds his skill: now the boss's spoils.
+func resume_boss_pick() -> void:
+	_boss_pick_in = BOSS_PICK_WAIT
 
 
 ## The one prize he took from the hoard jumps out of it.

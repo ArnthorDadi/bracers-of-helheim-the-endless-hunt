@@ -81,6 +81,10 @@ var elite_odds := MapOffer.ELITE_ODDS
 var _omen := {}
 ## A treasure room's chest stands open: when he has taken from it, the way goes on.
 var _trove_open := false
+## The hoard shown is what his waking bracer offers. The boss's spoils follow it.
+var _waking := false
+## Real seconds until that offer is shown: the waking has its moment first. Negative when none waits.
+var _wake_in := -1.0
 ## Whether he stops to make ready before each stage of a hunt. The scripted hunts switch it off.
 var ready_stop := true
 ## True while the Gear page is open for making ready: the door is chosen, the stage not yet begun.
@@ -146,7 +150,11 @@ func _ready() -> void:
 		if _trove_open:
 			_trove_open = false
 			_log_room("Treasure room", "nothing" if prize == null else prize.title())
-			_after_room())
+			_after_room()
+		if _waking:
+			# He has chosen what feeds his skill: now the boss's spoils.
+			_waking = false
+			level.resume_boss_pick())
 	hoard_view.chosen.connect(func(prize: Loot) -> void:
 		get_tree().paused = false
 		if prize == null:
@@ -179,6 +187,7 @@ func _ready() -> void:
 		else:
 			level.take_prize(prize, _hoard_at))
 	level.hoard_opened.connect(_open_hoard)
+	level.bracer_wakes.connect(_wake_bracer)
 	$Interface.add_child(level_view)
 	$Interface.add_child(site_view)
 	site_view.chosen.connect(_rest_at_site)
@@ -252,6 +261,10 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not _stage.is_empty() and not get_tree().paused:
 		_stage_seconds += delta
+	if _wake_in >= 0.0 and not get_tree().paused:
+		_wake_in -= level.hit_stop.real_delta
+		if _wake_in < 0.0:
+			_offer_waking()
 	if _gold_age >= 0.0:
 		_gold_age += delta
 		if _gold_age > GOLD_SAVE_TIME:
@@ -277,7 +290,56 @@ func _open_hoard(prizes: Array[Loot], tier: int, at: Vector2, golden := true, ti
 	hoard_view.player = player
 	hoard_view.plain = not golden
 	hoard_view.words = title
+	hoard_view.wakes = _waking
 	hoard_view.open(prizes, tier)
+
+
+## The first boss has fallen and his bracer slept until now: it wakes. A second socket, its own bonuses at
+## grade D, and a choice of three supports to put in the socket. Then the boss's spoils, as ever.
+const WAKE_COLOR := Awakening.COLOR
+## Real seconds from the first crack to the offer.
+const WAKE_WAIT := 1.5
+const WAKE_FREEZE := 0.1
+const WAKE_SLOW := 1.2
+
+
+func _wake_bracer() -> void:
+	if sparring != null or not player.inventory.bracer.is_asleep() or not player.inventory.grant_socket():
+		level.resume_boss_pick()
+		return
+	var bracer := player.inventory.bracer
+	player.inventory.bless()
+	level.hit_stop.strike(WAKE_FREEZE, WAKE_SLOW)
+	level.add_effect(Awakening.create(level))
+	Sound.play(&"anvil")
+	Sound.play(&"power_up", 0.0, 0.8)
+	Sound.play(&"norns")
+	hud.announce("Your bracer wakes", "A second socket opens", WAKE_COLOR, player.position + Vector2.DOWN)
+	var bonuses: PackedStringArray = []
+	for mod: StatMod in bracer.mods:
+		bonuses.append(mod.describe())
+	if not bonuses.is_empty():
+		hud.show_message("%s: %s" % [bracer.graded_title(), ",  ".join(bonuses)], bracer.color())
+	_wake_in = WAKE_WAIT if ceremonies else 0.0
+
+
+## What the woken bracer offers for its new socket. Without the ceremony he is handed one of them.
+func _offer_waking() -> void:
+	_wake_in = -1.0
+	if is_queued_for_deletion() or player.is_dead() or level.is_home:
+		return
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash([player.inventory.hunt_seed, level.map_seed_used, "wake"])
+	var prizes := Loot.waking(player.inventory.bracer.main_rune(), player.inventory.owned_runes(), dice)
+	if prizes.is_empty():
+		level.resume_boss_pick()
+		return
+	_waking = true
+	_open_hoard(prizes, Chest.Tier.RICH, player.ground, true, "Your bracer wakes: choose what feeds %s" % player.inventory.bracer.main_rune().title)
+	# Without the ceremony one of them was taken at once.
+	if not hoard_view.visible:
+		_waking = false
+		level.resume_boss_pick()
 
 
 ## A chest or a boss's spoils opened: a side weapon that is ripe for it evolves.

@@ -33,12 +33,17 @@ const ARTIFACT_MOST := 0.9
 
 ## How often what would be an artifact or an orb is the orb for more sockets, while his bracer has too few.
 const SOCKET_HUNGER := 0.75
+## How many supports a waking bracer lets him choose from.
+const WAKING_CHOICES := 3
 ## Set by the level before it rolls: his bracer has fewer than Bracer.ENOUGH_SOCKETS, and until it has them
 ## every chest and boss holds an orb for more, and the picks offer it far more often.
 static var wants_sockets := false
 ## Set by the level before it rolls: his bracer has every socket, so the orb for more would be a prize he
 ## cannot use. An ember lies in its place.
 static var sockets_full := false
+## Set by the level before it rolls: his bracer sleeps still. Its second socket is the first boss's to
+## give, so no orb for more is found before that, and no support he would have no socket for.
+static var asleep := false
 
 var kind: Kind
 var rune: Rune
@@ -72,6 +77,35 @@ static func of_artifact(id: StringName) -> Loot:
 	var loot := of(Kind.ARTIFACT)
 	loot.artifact = id
 	return loot
+
+
+## The orb that betters his bracer's sockets, or an ember when it can't have more of them yet.
+static func socket_orb() -> Loot:
+	return of(Kind.EMBER if sockets_full or asleep else Kind.AWL)
+
+
+## A rune of those a hunt turns up. While his bracer sleeps only his skill rune, which grows: a support
+## would lie there with no socket to take it.
+static func found_rune(rng: RandomNumberGenerator) -> Loot:
+	var runes := RuneLibrary.pool()
+	var rune: Rune = runes[rng.randi() % runes.size()]
+	if asleep and not rune.is_skill():
+		var skills := runes.filter(func(other: Rune) -> bool: return other.is_skill())
+		if not skills.is_empty():
+			rune = skills[0]
+	return of_rune(rune)
+
+
+## What the bracer offers as it wakes: up to three supports that feed his skill, none of them his already.
+static func waking(skill: Rune, owned: Array[StringName], rng: RandomNumberGenerator) -> Array[Loot]:
+	var fits := RuneLibrary.pool().filter(func(rune: Rune) -> bool:
+		return not rune.is_skill() and not owned.has(rune.id) and (skill == null or rune.supports(skill)))
+	var prizes: Array[Loot] = []
+	while prizes.size() < WAKING_CHOICES and not fits.is_empty():
+		var at := rng.randi() % fits.size()
+		prizes.append(of_rune(fits[at]))
+		fits.remove_at(at)
+	return prizes
 
 
 static func of_gold(p_amount: int) -> Loot:
@@ -122,8 +156,7 @@ static func prize(depth: int, find: float, rng: RandomNumberGenerator) -> Loot:
 	if at < 0.4:
 		return of(Kind.EMBER)
 	if at < 0.6:
-		var runes := RuneLibrary.pool()
-		return of_rune(runes[rng.randi() % runes.size()])
+		return found_rune(rng)
 	return _keepsake(find, rng)
 
 
@@ -133,10 +166,9 @@ static func choice(depth: int, find: float, rng: RandomNumberGenerator) -> Loot:
 	if at < 0.26:
 		return of(Kind.EMBER)
 	if at < 0.34:
-		return of(Kind.EMBER if sockets_full else Kind.AWL)
+		return socket_orb()
 	if at < 0.55:
-		var runes := RuneLibrary.pool()
-		return of_rune(runes[rng.randi() % runes.size()])
+		return found_rune(rng)
 	return _keepsake(find, rng)
 
 
@@ -162,8 +194,7 @@ static func one_orb(prizes: Array[Loot], rng: RandomNumberGenerator) -> void:
 		if prizes.any(func(prize: Loot) -> bool: return prize.kind == Kind.RUNE):
 			prizes[i] = of_artifact(Artifacts.roll(rng))
 		else:
-			var runes := RuneLibrary.pool()
-			prizes[i] = of_rune(runes[rng.randi() % runes.size()])
+			prizes[i] = found_rune(rng)
 
 
 ## What a king's hoard and a fallen boss hold: always an artifact.
@@ -237,8 +268,7 @@ static func _roll_one(source: Source, depth: int, find: float, rng: RandomNumber
 	if at < 0.47:
 		return of(Kind.EMBER)
 	if at < 0.64:
-		var runes := RuneLibrary.pool()
-		return of_rune(runes[rng.randi() % runes.size()])
+		return found_rune(rng)
 	return _keepsake(find, rng)
 
 
@@ -253,7 +283,7 @@ static func _keepsake(find: float, rng: RandomNumberGenerator) -> Loot:
 
 
 static func _for_the_bracer(_rng: RandomNumberGenerator) -> Loot:
-	return of(Kind.EMBER if sockets_full else Kind.AWL)
+	return socket_orb()
 
 
 static func _fitting_support(skill: StringName, rng: RandomNumberGenerator) -> Rune:

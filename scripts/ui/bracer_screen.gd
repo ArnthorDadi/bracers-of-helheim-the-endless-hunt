@@ -389,7 +389,7 @@ func _refresh() -> void:
 	var bonuses: PackedStringArray = []
 	for mod: StatMod in bracer.mods:
 		bonuses.append(mod.describe())
-	_bonuses.text = "No bonuses" if bonuses.is_empty() else "\n".join(bonuses)
+	_bonuses.text = "Asleep: its bonuses wake with its second socket" if bracer.is_asleep() and not bracer.full.is_empty() else "No bonuses" if bonuses.is_empty() else "\n".join(bonuses)
 	for tile: ItemTile in _socket_tiles:
 		tile.closed = tile.index >= bracer.socket_count
 		_put(tile, null if tile.closed else bracer.sockets[tile.index])
@@ -531,8 +531,12 @@ func _draw_captions() -> void:
 		if tile.closed:
 			if not told_closed:
 				told_closed = true
-				_caption("Not cut yet", y + 22, 15, Color(ItemTile.QUIET, 0.6))
-				_caption("Sindri's Awl cuts more sockets, and the grade rises", y + 42, 13, Color(ItemTile.QUIET, 0.6))
+				if bracer.is_asleep():
+					_caption("Your bracer sleeps", y + 22, 15, Color(Awakening.COLOR, 0.8))
+					_caption("The first boss to fall wakes it: a socket, a support, its bonuses", y + 42, 13, Color(ItemTile.QUIET, 0.6))
+				else:
+					_caption("Not cut yet", y + 22, 15, Color(ItemTile.QUIET, 0.6))
+					_caption("Sindri's Awl cuts more sockets, and the grade rises", y + 42, 13, Color(ItemTile.QUIET, 0.6))
 			continue
 		if tile.item == null:
 			_caption("Empty socket", y + 35, 15, Color(ItemTile.QUIET, 0.6))

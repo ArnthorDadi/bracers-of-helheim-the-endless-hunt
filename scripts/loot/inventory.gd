@@ -82,6 +82,9 @@ var renown := 0
 ## The checks' switch, like Menace.calm(): a hunt then begins with the plain bracer, so what a skill
 ## does is measured without a named bracer's bonuses on top.
 static var plain_start := false
+## Another switch of the checks: a hunt then begins with its bracer awake, two sockets and one link, as
+## before it slept. Most checks are about a fight or a screen, not about how a hunt begins.
+static var awake_start := false
 var known: Array[StringName] = RuneLibrary.STARTING.duplicate()
 ## The skill rune every hunt begins with, chosen at the rune stone. It outlasts every hunt too.
 var main_rune: StringName = &"mjolnir"
@@ -91,8 +94,9 @@ var rng := RandomNumberGenerator.new()
 func _init() -> void:
 	slots.resize(SLOTS)
 	rng.randomize()
-	bracer.socket_count = 2
-	bracer.links = [Vector2i(0, 1)]
+	# Asleep: one socket, for the skill rune. The first boss to fall wakes it.
+	bracer.socket_count = 2 if awake_start else Bracer.ASLEEP_SOCKETS
+	bracer.pack_links()
 	bracer.sockets[0] = RuneLibrary.find(&"mjolnir")
 
 

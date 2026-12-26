@@ -661,6 +661,13 @@ func _test_reading() -> void:
 	_check("a plain bracer's title stands alone", hunt_bag.bracer.graded_title(), hunt_bag.bracer.title)
 	hunt_bag.name_bracer()
 	var named_arm := hunt_bag.bracer
+	_check("the hunt's bracer begins asleep: one socket, no link, no grade, none of its bonuses, and its name says so",
+		[named_arm.is_asleep(), named_arm.socket_count, named_arm.links.size(), named_arm.grade(), named_arm.mods.size(), named_arm.graded_title()],
+		[true, 1, 0, -1, 0, "%s  ·  asleep" % named_arm.title])
+	hunt_bag.add_orbs(Orb.Kind.EMBER, 1)
+	_check("an ember has nothing to reroll on it yet", [hunt_bag.use_orb(Orb.Kind.EMBER, named_arm, 1), hunt_bag.find_orb(Orb.Kind.EMBER).count], [false, 1])
+	hunt_bag.slots[hunt_bag.slots.find(hunt_bag.find_orb(Orb.Kind.EMBER))] = null
+	_check("a socket given wakes it", [hunt_bag.grant_socket(), named_arm.is_asleep()], [true, false])
 	_check("a named one says its grade beside its name", named_arm.graded_title(), "%s  ·  grade D" % named_arm.title)
 	var grade_plate := ItemArt.grade_rect(Rect2(100, 50, 100, 100))
 	_check("its grade stands in the top right corner of its picture", [grade_plate.end.x, grade_plate.position.y, grade_plate.size], [200.0, 50.0, Vector2(30, 30)])
@@ -684,7 +691,7 @@ func _test_reading() -> void:
 	_check("one to something below and left stands on the bottom edge", Hud.edge_point(Vector2(640 - 320, 360 + 3200), Vector2(640, 360), Rect2(40, 40, 1200, 640)), Vector2(640 - 32, 680))
 	_check("a frame that ends higher holds the arrow higher", Hud.edge_point(Vector2(640, 5000), Vector2(640, 360), Rect2(40, 64, 1200, 552)), Vector2(640, 616))
 	_check("something on the screen is pointed at where it is", Hud.edge_point(Vector2(700, 300), Vector2(640, 360), Rect2(40, 40, 1200, 640)), Vector2(700, 300))
-	_check("the hunt's bracer takes a name and starts at grade D, with what it held", [named_arm.title, named_arm.grade_letter(), named_arm.socket_count, named_arm.links.size(), named_arm.main_rune().id, named_arm.mods.size()],
+	_check("woken, the hunt's bracer is at grade D with what it held", [named_arm.title, named_arm.grade_letter(), named_arm.socket_count, named_arm.links.size(), named_arm.main_rune().id, named_arm.mods.size()],
 		[BracerForge.MYTHICS[0][0], "D", 2, 1, &"mjolnir", (BracerForge.MYTHICS[0][2] as Array).size()])
 	_check("at grade D a bonus is 30 to 45% of its fullest, and one that counts things never falls under one",
 		[named_arm.mods[0].value, named_arm.mods[1].value >= 0.09 and named_arm.mods[1].value <= 0.14], [1.0, true])
@@ -718,9 +725,43 @@ func _test_reading() -> void:
 		range(3).all(func(at: int) -> bool: return absf(named_arm.mods[at].value) >= absf(named_arm.full[at].value) * 0.89)], [true, true, "S", 3, true])
 	hunt_bag.records["runs"] = 3
 	var next_hunt := hunt_bag.after_run()
-	_check("the next hunt begins with the next name in turn, back at two sockets, one link and grade D",
-		[next_hunt.bracer.title, next_hunt.bracer.grade_letter(), next_hunt.bracer.socket_count, hunt_bag.after_run().bracer.title == next_hunt.bracer.title],
-		[BracerForge.MYTHICS[3][0], "D", 2, true])
+	_check("the next hunt begins with the next name in turn, asleep again with its one socket",
+		[next_hunt.bracer.title, next_hunt.bracer.is_asleep(), next_hunt.bracer.socket_count, next_hunt.bracer.mods.size(), hunt_bag.after_run().bracer.title == next_hunt.bracer.title],
+		[BracerForge.MYTHICS[3][0], true, 1, 0, true])
+	# What is found while it sleeps, and what it offers as it wakes.
+	var known_before := RuneLibrary.known
+	var main_before := RuneLibrary.main
+	RuneLibrary.known = [] as Array[StringName]
+	RuneLibrary.main = &""
+	var sleep_dice := RandomNumberGenerator.new()
+	sleep_dice.seed = 21
+	Loot.sockets_full = false
+	Loot.wants_sockets = false
+	Loot.asleep = true
+	var slept: Array[Loot] = []
+	for i: int in 300:
+		slept.append(Loot.choice(1, 0.0, sleep_dice))
+		slept.append(Loot.found_rune(sleep_dice))
+	slept.append(Loot.socket_orb())
+	_check("while his bracer sleeps no orb for more sockets is found, and no support he would have no socket for",
+		[slept.any(func(loot: Loot) -> bool: return loot.kind == Loot.Kind.AWL), slept.any(func(loot: Loot) -> bool: return loot.kind == Loot.Kind.RUNE and not loot.rune.is_skill())], [false, false])
+	Loot.asleep = false
+	_check("awake, the orb for more sockets is found again", Loot.socket_orb().kind, Loot.Kind.AWL)
+	var hammer := RuneLibrary.find(&"mjolnir")
+	var offered := Loot.waking(hammer, [&"mjolnir"] as Array[StringName], sleep_dice)
+	var offered_ids: Array[StringName] = []
+	for loot: Loot in offered:
+		if not offered_ids.has(loot.rune.id):
+			offered_ids.append(loot.rune.id)
+	_check("a waking bracer offers three supports, each another, each one that feeds his skill",
+		[offered.size(), offered_ids.size(), offered.all(func(loot: Loot) -> bool: return not loot.rune.is_skill() and loot.rune.supports(hammer))], [Loot.WAKING_CHOICES, Loot.WAKING_CHOICES, true])
+	var all_supports: Array[StringName] = []
+	for rune: Rune in RuneLibrary.all():
+		if not rune.is_skill():
+			all_supports.append(rune.id)
+	_check("none that he has already: with every support his, it offers nothing", Loot.waking(hammer, all_supports, sleep_dice).size(), 0)
+	RuneLibrary.known = known_before
+	RuneLibrary.main = main_before
 	var prize_dice := RandomNumberGenerator.new()
 	prize_dice.seed = 4
 	var bracer_prizes := 0
@@ -1736,11 +1777,13 @@ func _test_home() -> void:
 	var sockets_given := 0
 	while socketed.grant_socket():
 		sockets_given += 1
-	_check("sockets are given until the bracer has them all, each linked", [socketed.bracer.socket_count, sockets_given, socketed.bracer.links.size()], [Bracer.MAX_SOCKETS, Bracer.MAX_SOCKETS - 2, Bracer.MAX_SOCKETS - 1])
+	_check("sockets are given until the bracer has them all, each linked", [socketed.bracer.socket_count, sockets_given, socketed.bracer.links.size()], [Bracer.MAX_SOCKETS, Bracer.MAX_SOCKETS - 1, Bracer.MAX_SOCKETS - 1])
 
 	var bag := Inventory.new()
 	_check("no socket without embers", bag.add_socket(), false)
 	bag.add_orbs(Orb.Kind.EMBER, 95)
+	_check("a sleeping bracer's second socket is not for sale: the first boss gives it", [bag.socket_cost(), bag.add_socket()], [0, false])
+	bag.grant_socket()
 	_check("sockets up to five", [bag.add_socket(), bag.add_socket(), bag.add_socket(), bag.add_socket()], [true, true, true, false])
 	_check("all paid, all linked", [bag.find_orb(Orb.Kind.EMBER), bag.bracer.linked_sockets()], [null, 5])
 
@@ -1851,7 +1894,7 @@ func _test_stash() -> void:
 	_check("a fall at stage 4 counts three stages cleared", hunter.records, {"kills": 20, "streak": 6, "time": 100, "runs": 1, "wins": 0, "deepest": 3})
 	_check("what he carries is still his until he stands up", [hunter.gold, hunter.owned_runes().size()], [90, 2])
 	var risen := hunter.after_run()
-	_check("the next hunter has his start and his memory, nothing more", [risen.gold, risen.owned_runes().size(), risen.slots.count(null), risen.bracer.socket_count, risen.met, risen.records["runs"], risen.deeds.active.size()], [0, 1, Inventory.SLOTS, 2, ["Wolves"], 1, 3])
+	_check("the next hunter has his start and his memory, nothing more", [risen.gold, risen.owned_runes().size(), risen.slots.count(null), risen.bracer.socket_count, risen.met, risen.records["runs"], risen.deeds.active.size()], [0, 1, Inventory.SLOTS, 1, ["Wolves"], 1, 3])
 	hunter.new_run()
 	_check("nothing survives a hunt", [hunter.gold, hunter.owned_runes().size(), hunter.slots.count(null), hunter.met, hunter.deeds.active.size()], [0, 1, Inventory.SLOTS, ["Wolves"], 3])
 	_check("bosses take turns on the way, and the map picks who ends the hunt", [range(1, 7).map(func(stage: int) -> int: return Level.boss_of(stage, 77)), range(4).map(func(end_seed: int) -> int: return Level.boss_of(Run.LENGTH, end_seed)), Level.boss_of(Run.LENGTH, -1)], [[0, 1, 2, 0, 1, 2], [0, 1, 2, 0], 2])
