@@ -267,7 +267,7 @@ func _test_loot() -> void:
 	for i: int in 400:
 		for loot: Loot in Loot.roll(Loot.Source.ELITE, 1, 0.0, [], rng):
 			kinds[loot.kind] = kinds.get(loot.kind, 0) + 1
-	_check("artifacts and orbs for the bracer are both rolled often, bracers and armor never", [kinds.get(Loot.Kind.ARTIFACT, 0) > 60 and kinds.get(Loot.Kind.AWL, 0) > 60 and kinds.get(Loot.Kind.THREAD, 0) == 0, kinds.get(Loot.Kind.BRACER, 0), kinds.get(Loot.Kind.ARMOR, 0)], [true, 0, 0])
+	_check("artifacts and embers for the bracer are both rolled often, an orb for more sockets, bracers and armor never", [kinds.get(Loot.Kind.ARTIFACT, 0) > 60 and kinds.get(Loot.Kind.EMBER, 0) > 60 and kinds.get(Loot.Kind.THREAD, 0) == 0 and kinds.get(Loot.Kind.AWL, 0) == 0, kinds.get(Loot.Kind.BRACER, 0), kinds.get(Loot.Kind.ARMOR, 0)], [true, 0, 0])
 	_check("the boss's roll holds an artifact", Loot.roll(Loot.Source.BOSS, 1, 0.0, [], rng).any(func(loot: Loot) -> bool: return loot.kind == Loot.Kind.ARTIFACT), true)
 	var plain := _count_top_rolls(0.0)
 	_check("his bonus to better loot makes more of what he finds an artifact", _count_top_rolls(0.5) > plain * 1.2, true)
@@ -325,8 +325,8 @@ func _test_inventory() -> void:
 		awls_used += 1
 	var awls_left: int = awl_bag.find_orb(Orb.Kind.AWL).count
 	var awl_runes: int = awl_target.sockets.filter(func(rune: Rune) -> bool: return rune != null).size()
-	_check("an awl gives a bracer more sockets each time, never fewer, and links every one; its runes stay; with every socket there it is refused and not spent",
-		[awl_ok, awls_used >= 1 and awls_used <= 3, awl_runes, awl_bag.use_orb(Orb.Kind.AWL, awl_target, 3), awl_bag.find_orb(Orb.Kind.AWL).count == awls_left, awls_left == 30 - awls_used],
+	_check("an awl cuts one more socket each time and links it; its runes stay; with every socket there it is refused and not spent",
+		[awl_ok, awls_used == 3, awl_runes, awl_bag.use_orb(Orb.Kind.AWL, awl_target, 3), awl_bag.find_orb(Orb.Kind.AWL).count == awls_left, awls_left == 30 - awls_used],
 		[true, true, 5, false, true, true])
 	var squeeze: Array[Rune] = [RuneLibrary.find(&"splinter"), RuneLibrary.find(&"reach"), null, RuneLibrary.find(&"mjolnir"), RuneLibrary.find(&"ember")]
 	var squeezed := Inventory._squeezed(squeeze, 2)
@@ -374,15 +374,20 @@ func _test_inventory() -> void:
 		[picked, bagless.bracer.sockets[1].id, bagless.slots.count(null)], [[true, "", ""], &"splinter", Inventory.SLOTS])
 	var awl_mythic := _bracer(ALL, [])
 	awl_mythic.rarity = Gear.Rarity.MYTHIC
-	_check("an awl is refused by mythic bracers, and is loot a chest can offer", [Orb.create(Orb.Kind.AWL).problem(awl_mythic) != "",
+	_check("an awl is refused by mythic bracers, and is loot a room can promise", [Orb.create(Orb.Kind.AWL).problem(awl_mythic) != "",
 		Loot.of(Loot.Kind.AWL).title(), Loot.of(Loot.Kind.AWL).says(), Orb.Kind.size() == Orb.TITLES.size() and Orb.Kind.size() == Orb.PICTURES.size() and Orb.Kind.size() == Inventory.ORB_PRICES.size() and RuneArt.PICTURES.has(&"awl")],
-		[true, "Sindri's Awl", "More sockets for a bracer", true])
+		[true, "Sindri's Awl", "One more socket for a bracer", true])
 	var awl_dice := RandomNumberGenerator.new()
 	awl_dice.seed = 11
 	var awl_seen := 0
 	for turn: int in 400:
 		awl_seen += int(Loot.choice(3, 0.0, awl_dice).kind == Loot.Kind.AWL)
-	_check("about one chest prize in three is an awl, the one orb for the bracer's sockets: %d of 400" % awl_seen, awl_seen > 100 and awl_seen < 170, true)
+	_check("no chest prize is ever an awl: a socket is chosen a road for, not found", awl_seen, 0)
+	var sleeper := Inventory.new()
+	sleeper.add_orbs(Orb.Kind.AWL, 1)
+	_check("nor does an awl cut a sleeping bracer: the first boss wakes it", [sleeper.use_orb(Orb.Kind.AWL, sleeper.bracer, 1), sleeper.bracer.socket_count, sleeper.find_orb(Orb.Kind.AWL).count], [false, 1, 1])
+	_check("one who chose no road for a socket has three once the third boss has fallen and four once the sixth has, and the fifth is only chosen",
+		[Run.socket_floor(1), Run.socket_floor(2), Run.socket_floor(3), Run.socket_floor(5), Run.socket_floor(6), Run.socket_floor(Run.LENGTH)], [0, 0, 3, 3, 4, 4])
 	small.mods = [StatMod.make(&"max_health", StatMod.Kind.FLAT, -40.0)]
 	_check("mythic drawback lowers health", bag.stat(&"max_health", 100.0), 60.0)
 	var mythic_dice := RandomNumberGenerator.new()
@@ -736,7 +741,6 @@ func _test_reading() -> void:
 	var sleep_dice := RandomNumberGenerator.new()
 	sleep_dice.seed = 21
 	Loot.sockets_full = false
-	Loot.wants_sockets = false
 	Loot.asleep = true
 	var slept: Array[Loot] = []
 	for i: int in 300:
@@ -775,11 +779,8 @@ func _test_reading() -> void:
 	var fed := 0
 	var hungry := 0
 	for i: int in 400:
-		Loot.wants_sockets = false
 		fed += int(Loot.choice(2, 0.0, hungry_dice).kind == Loot.Kind.AWL)
-		Loot.wants_sockets = true
-		hungry += int(Loot.choice(2, 0.0, hungry_dice).kind == Loot.Kind.AWL)
-	Loot.wants_sockets = false
+		hungry += int(Loot.roll(Loot.Source.BOSS, 2, 0.0, [&"mjolnir"] as Array[StringName], hungry_dice).any(func(loot: Loot) -> bool: return loot.kind == Loot.Kind.AWL))
 	var useless := 0
 	var embers := 0
 	Loot.sockets_full = true
@@ -789,7 +790,10 @@ func _test_reading() -> void:
 		embers += int(full_prize.kind == Loot.Kind.EMBER)
 	Loot.sockets_full = false
 	_check("with every socket cut, no prize is the orb for more: an ember lies in its place (%d embers of 400)" % embers, [useless, embers > 110], [0, true])
-	_check("while his bracer has too few sockets, a chest's prize is the orb for more far more often: %d against %d of 400" % [hungry, fed], hungry > fed * 1.25 and hungry > 150, true)
+	_check("however few his sockets, no chest's prize and no boss's roll leans towards the orb for more", [fed, hungry], [0, 0])
+	var boss_fresh := Loot.fresh_support(RuneLibrary.find(&"mjolnir"), [&"mjolnir", &"splinter"] as Array[StringName], hungry_dice)
+	_check("what a boss's three always hold is a support he lacks that feeds his skill: %s" % boss_fresh.rune.title,
+		[boss_fresh.rune.is_skill(), boss_fresh.rune.id != &"splinter", boss_fresh.rune.supports(RuneLibrary.find(&"mjolnir"))], [false, true, true])
 	var orb_dice := RandomNumberGenerator.new()
 	orb_dice.seed = 31
 	var is_orb := func(prize: Loot) -> bool: return Loot.ORBS.has(prize.kind)
@@ -803,14 +807,12 @@ func _test_reading() -> void:
 	var all_orbs: Array[Loot] = [Loot.of(Loot.Kind.EMBER), Loot.of(Loot.Kind.AWL), Loot.of(Loot.Kind.THREAD)]
 	Loot.one_orb(all_orbs, orb_dice)
 	var few_orbs: Array[Loot] = [Loot.of(Loot.Kind.EMBER), Loot.of(Loot.Kind.THREAD), Loot.of(Loot.Kind.AWL)]
-	Loot.wants_sockets = true
 	Loot.one_orb(few_orbs, orb_dice)
-	Loot.wants_sockets = false
 	var lone: Array[Loot] = [Loot.of(Loot.Kind.EMBER), Loot.of_artifact(&"pelt"), Loot.of_artifact(&"whetstone")]
 	Loot.one_orb(lone, orb_dice)
-	_check("a pick of three holds at most one orb (the dice alone gave up to %d): the first stays, or the orb for more sockets while they are few; a rune and an artifact lie where the others were" % most_before,
+	_check("a pick of three holds at most one orb (the dice alone gave up to %d): the first stays, whichever it is; a rune and an artifact lie where the others were" % most_before,
 		[most_orbs, most_before, all_orbs.map(func(prize: Loot) -> Loot.Kind: return prize.kind), few_orbs.map(func(prize: Loot) -> Loot.Kind: return prize.kind), lone[0].kind],
-		[1, 3, [Loot.Kind.EMBER, Loot.Kind.RUNE, Loot.Kind.ARTIFACT], [Loot.Kind.RUNE, Loot.Kind.ARTIFACT, Loot.Kind.AWL], Loot.Kind.EMBER])
+		[1, 3, [Loot.Kind.EMBER, Loot.Kind.RUNE, Loot.Kind.ARTIFACT], [Loot.Kind.EMBER, Loot.Kind.RUNE, Loot.Kind.ARTIFACT], Loot.Kind.EMBER])
 
 	var one_held := Artifacts.new()
 	var grown: Array = []
@@ -2562,7 +2564,7 @@ func _test_stash() -> void:
 	_check("most hoards are plain, about one in four is rich and one in twelve a king's; a chest holds three prizes, a hoard's never blood, and the best lands last",
 		[Chest.tier_of(0.0), Chest.tier_of(0.079), Chest.tier_of(0.2), Chest.tier_of(0.36), [Chest.PRIZES, hoard_kinds.has(Loot.Kind.BLOOD), hoard_kinds.size()], hoard_tiers[0] > 1200, hoard_tiers[1] > 440 and hoard_tiers[1] < 640, hoard_tiers[2] > 110 and hoard_tiers[2] < 210,
 			hoard_crown.kind == Loot.Kind.ARTIFACT, hoard_row.map(func(prize: Loot) -> Loot.Kind: return prize.kind).slice(0, 4), hoard_row[4] == hoard_crown],
-		[Chest.Tier.KINGLY, Chest.Tier.KINGLY, Chest.Tier.RICH, Chest.Tier.PLAIN, [[3, 3, 3], false, 5], true, true, true, true, [Loot.Kind.GOLD, Loot.Kind.BLOOD, Loot.Kind.EMBER, Loot.Kind.RUNE], true])
+		[Chest.Tier.KINGLY, Chest.Tier.KINGLY, Chest.Tier.RICH, Chest.Tier.PLAIN, [[3, 3, 3], false, 4], true, true, true, true, [Loot.Kind.GOLD, Loot.Kind.BLOOD, Loot.Kind.EMBER, Loot.Kind.RUNE], true])
 	var rot_bag := Inventory.new()
 	var rot_plain := [rot_bag.stat(&"explode", 0.0), rot_bag.stat(&"fire_trail", 0.0)]
 	rot_bag.take_blessing(24)

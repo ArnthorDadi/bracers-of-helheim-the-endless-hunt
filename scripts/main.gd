@@ -85,6 +85,8 @@ var _trove_open := false
 var _waking := false
 ## Real seconds until that offer is shown: the waking has its moment first. Negative when none waits.
 var _wake_in := -1.0
+## The room promised a socket and his bracer slept still: cut once it has woken.
+var _socket_owed := false
 ## Whether he stops to make ready before each stage of a hunt. The scripted hunts switch it off.
 var ready_stop := true
 ## True while the Gear page is open for making ready: the door is chosen, the stage not yet begun.
@@ -305,9 +307,14 @@ const WAKE_SLOW := 1.2
 
 func _wake_bracer() -> void:
 	if sparring != null or not player.inventory.bracer.is_asleep() or not player.inventory.grant_socket():
+		_socket_owed = false
 		level.resume_boss_pick()
 		return
 	var bracer := player.inventory.bracer
+	if _socket_owed:
+		_socket_owed = false
+		if player.inventory.grant_socket():
+			hud.show_message("And the room's work: a third socket", MapOffer.REWARD_COLORS[MapOffer.Reward.FORGE])
 	player.inventory.bless()
 	level.hit_stop.strike(WAKE_FREEZE, WAKE_SLOW)
 	level.add_effect(Awakening.create(level))
@@ -734,7 +741,10 @@ func _give_reward() -> void:
 			color = MapOffer.REWARD_COLORS[MapOffer.Reward.REST]
 		MapOffer.Reward.FORGE:
 			color = MapOffer.REWARD_COLORS[MapOffer.Reward.FORGE]
-			if player.inventory.grant_socket():
+			if player.inventory.bracer.is_asleep():
+				# Its waking comes first, in a moment (_wake_bracer): the room's socket is cut after it.
+				_socket_owed = true
+			elif player.inventory.grant_socket():
 				words = "Your bracer has a new socket    " + words
 			else:
 				# Every socket is there already.
@@ -742,6 +752,13 @@ func _give_reward() -> void:
 				words = "+ %d Dwarven Embers    %s" % [MapOffer.REWARD_ORBS, words]
 	Sound.play(&"equip")
 	hud.show_message(words, color)
+	# One who chose no road for a socket is not left behind for good. A sleeping bracer is woken, not cut.
+	var bracer := player.inventory.bracer
+	if not bracer.is_asleep() and bracer.socket_count < Run.socket_floor(level.depth) and player.inventory.grant_socket():
+		player.inventory.bless()
+		level.add_effect(Burst.create(player.ground, RISE_LIGHT, WAKE_COLOR))
+		Sound.play(&"anvil")
+		hud.show_message("The boss's fall cuts a socket in your bracer: %s" % bracer.graded_title(), WAKE_COLOR)
 
 
 ## What he chose at a rest site: to rest, or to work on his bracer. Then the way on, from the stage after it.

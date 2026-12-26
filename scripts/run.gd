@@ -17,6 +17,20 @@ const LATE_DAMAGE := 1.03
 const LATE_HASTE := 1.025
 
 
+## Sockets are his to choose a road for. One who never does is not left behind for good: the boss of
+## these stages cuts one when his bracer has fewer than this. The fifth is only ever chosen.
+const SOCKET_FLOORS := {3: 3, 6: 4}
+
+
+## The fewest sockets his bracer has once this stage's boss has fallen. 0 where no floor stands yet.
+static func socket_floor(stage: int) -> int:
+	var floor := 0
+	for from: int in SOCKET_FLOORS:
+		if stage >= from:
+			floor = maxi(floor, SOCKET_FLOORS[from])
+	return floor
+
+
 ## How much more health enemies have on this stage for the gifts he holds by now. 1 on the early stages.
 static func late_health(stage: int) -> float:
 	return pow(LATE_HEALTH, maxi(0, stage - EARLY))

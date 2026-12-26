@@ -738,12 +738,12 @@ func use_orb(kind: Orb.Kind, target: Gear, depth: int) -> bool:
 	return true
 
 
-## An awl's work: more sockets, at least one more than it had and at most all there are. Its runes and
-## its links stay as they were. False when it has every socket already.
+## An awl's work: one more socket, linked to the rest. Its runes stay as they were. False when it has
+## every socket already.
 func _reroll_sockets(target: Bracer) -> bool:
 	if target.socket_count >= Bracer.MAX_SOCKETS:
 		return false
-	target.socket_count = rng.randi_range(target.socket_count + 1, Bracer.MAX_SOCKETS)
+	target.socket_count += 1
 	target.pack_links()
 	target.regrade()
 	return true

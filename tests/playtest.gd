@@ -5729,7 +5729,11 @@ func _check_boss_pick() -> void:
 	var by_chance := 0
 	for spot: int in 12:
 		by_chance += int(holds_rune.call(_main.level.boss_prizes(Vector2(40 + spot * 10, 40))))
-	_expect("with every socket filled it is the dice's business again: %d of 12" % by_chance, hungry.first_empty() < 0 and by_chance < 12)
+	var no_awl := true
+	for spot: int in 40:
+		no_awl = no_awl and not _main.level.boss_prizes(Vector2(40 + spot * 10, 60)).any(func(prize: Loot) -> bool: return prize.kind == Loot.Kind.AWL)
+	_expect("with every socket filled they hold one still, to take the place of a support he has: %d of 12; and never an orb for more sockets, however few he has" % by_chance,
+		hungry.first_empty() < 0 and by_chance == 12 and no_awl and hungry.socket_count < Bracer.MAX_SOCKETS)
 	hungry.sockets = kept
 	var most_orbs := 0
 	for spot: int in 40:

@@ -10,8 +10,6 @@ const GRADE_COLORS: Array[Color] = [Color("c8ccd4"), Color("7ddc8a"), Color("7d9
 const GRADE_SHARES: Array[Vector2] = [Vector2(0.3, 0.45), Vector2(0.45, 0.6), Vector2(0.6, 0.75), Vector2(0.75, 0.9), Vector2(0.9, 1.0)]
 ## The grade after so many steps up from two sockets and one link.
 const GRADE_OF_STEPS: Array[int] = [0, 1, 1, 2, 3, 3, 4]
-## Until it has this many, loot leans towards the orb for more sockets (Loot.wants_sockets).
-const ENOUGH_SOCKETS := 3
 ## A hunt begins with this many: the skill rune's own. The bracer sleeps until it has one more.
 const ASLEEP_SOCKETS := 1
 ## Bonuses that count things.

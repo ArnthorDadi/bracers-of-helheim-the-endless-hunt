@@ -457,7 +457,6 @@ func open_hoard(at: Vector2, forced := -1, golden := true) -> void:
 	for i: int in Chest.PRIZES[tier]:
 		prizes.append(Loot.treasure(depth, dice) if tier == Chest.Tier.KINGLY else Loot.choice(depth, find, dice))
 	if tier != Chest.Tier.KINGLY:
-		_offer_sockets(prizes, 0)
 		Loot.one_orb(prizes, dice)
 	player.inventory.fresh_artifacts(prizes, dice)
 	hoard_opened.emit(prizes, tier, at, golden, "")
@@ -466,26 +465,16 @@ func open_hoard(at: Vector2, forced := -1, golden := true) -> void:
 ## Says to the loot rolls whether his bracer still has too few sockets.
 func _tell_loot() -> void:
 	Loot.asleep = player != null and player.inventory.bracer.is_asleep()
-	# Asleep, its second socket is the first boss's to give: nothing leans towards an orb for it.
-	Loot.wants_sockets = player != null and not Loot.asleep and player.inventory.bracer.socket_count < Bracer.ENOUGH_SOCKETS
 	Loot.sockets_full = player != null and player.inventory.bracer.socket_count >= Bracer.MAX_SOCKETS
 
 
-## While his bracer has too few sockets, a pick always holds the orb for more: it takes this place
-## unless one is among them already.
-func _offer_sockets(prizes: Array[Loot], place: int) -> void:
-	_tell_loot()
-	if Loot.wants_sockets and not prizes.any(func(prize: Loot) -> bool: return prize.kind == Loot.Kind.AWL):
-		prizes[place] = Loot.of(Loot.Kind.AWL)
-
-
-## While his bracer has an empty socket, a boss's pick always holds a rune to put in it: it takes this
-## place unless one is among them already. How strong he is by the middle of a hunt must not hang on
-## whether the dice ever showed him a rune.
+## A boss's pick always holds a support he lacks: for a socket that stands empty, or to take the place of
+## one he has. It takes this place unless a support is among them already. Sockets are his to choose a
+## road for; what goes in them is a boss's to give, and no hunt hangs on whether the dice showed a rune.
 func _offer_rune(prizes: Array[Loot], place: int, dice: RandomNumberGenerator) -> void:
-	if player.inventory.bracer.first_empty() < 0 or prizes.any(func(prize: Loot) -> bool: return prize.kind == Loot.Kind.RUNE):
+	if prizes.any(func(prize: Loot) -> bool: return prize.kind == Loot.Kind.RUNE and not prize.rune.is_skill()):
 		return
-	prizes[place] = Loot.found_rune(dice)
+	prizes[place] = Loot.fresh_support(player.inventory.bracer.main_rune(), player.inventory.owned_runes(), dice)
 
 
 ## What a fallen boss leaves. His gold and blood, and what the map promised, burst out of him as before.
@@ -528,9 +517,7 @@ func boss_prizes(at: Vector2) -> Array[Loot]:
 		prizes[i] = promised[i]
 	# A room that promised two artifacts keeps its word before anything else.
 	if promised.size() < 2:
-		_offer_sockets(prizes, 1)
-		if promised.is_empty():
-			_offer_rune(prizes, 0, dice)
+		_offer_rune(prizes, promised.size(), dice)
 	Loot.one_orb(prizes, dice)
 	player.inventory.fresh_artifacts(prizes, dice)
 	return prizes

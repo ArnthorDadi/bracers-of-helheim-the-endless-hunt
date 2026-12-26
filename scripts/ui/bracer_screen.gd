@@ -536,7 +536,7 @@ func _draw_captions() -> void:
 					_caption("The first boss to fall wakes it: a socket, a support, its bonuses", y + 42, 13, Color(ItemTile.QUIET, 0.6))
 				else:
 					_caption("Not cut yet", y + 22, 15, Color(ItemTile.QUIET, 0.6))
-					_caption("Sindri's Awl cuts more sockets, and the grade rises", y + 42, 13, Color(ItemTile.QUIET, 0.6))
+					_caption("Choose a road that cuts one: a forge room, a rest site's work, an awl", y + 42, 13, Color(ItemTile.QUIET, 0.6))
 			continue
 		if tile.item == null:
 			_caption("Empty socket", y + 35, 15, Color(ItemTile.QUIET, 0.6))
