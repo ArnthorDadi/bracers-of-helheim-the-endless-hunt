@@ -531,17 +531,12 @@ func _draw_captions() -> void:
 		if tile.closed:
 			if not told_closed:
 				told_closed = true
-<<<<<<< HEAD
 				if bracer.is_asleep():
 					_caption("Your bracer sleeps", y + 22, 15, Color(Awakening.COLOR, 0.8))
-					_caption("The first boss to fall wakes it: a socket, a support, its bonuses", y + 42, 13, Color(ItemTile.QUIET, 0.6))
+					_caption("The first boss to fall wakes it: a socket, a support, its bonuses", y + 42, 13, Palette.DIMMED)
 				else:
-					_caption("Not open yet", y + 22, 15, Color(ItemTile.QUIET, 0.6))
-					_caption("A support rune you lack opens the next: from a room of runes, or a boss's luck", y + 42, 13, Color(ItemTile.QUIET, 0.6))
-=======
-				_caption("Not cut yet", y + 22, 15, Palette.DIMMED)
-				_caption("Sindri's Awl cuts more sockets, and the grade rises", y + 42, 13, Palette.DIMMED)
->>>>>>> origin/main
+					_caption("Not open yet", y + 22, 15, Palette.DIMMED)
+					_caption("A support rune you lack opens the next: from a room of runes, or a boss's luck", y + 42, 13, Palette.DIMMED)
 			continue
 		if tile.item == null:
 			_caption("Empty socket", y + 35, 15, Palette.DIMMED)
