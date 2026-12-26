@@ -76,7 +76,7 @@ func _home() -> void:
 		elif kind == Station.Kind.FORGE:
 			_main.forge_view.close()
 		else:
-			(_main._views[kind] as StationView).close()
+			_main.map_view.close()
 		await _frames(4)
 	_main.pause_menu.open(false)
 	paused = true
@@ -126,6 +126,12 @@ func _hunt() -> void:
 	# Its cards come up by the clock on the wall, not by frames.
 	await _seconds(2.0)
 	await _shot("32_level_up")
+	# Esc over a choice he must make: the pause menu, without the way out that would lose the choice.
+	_main.pause_menu.open(true, false)
+	await _frames(40)
+	await _shot("42_pause_over_choice")
+	_main.pause_menu.back()
+	await _frames(4)
 	_main.level_view.close()
 	bag.growth.waiting = 0
 	paused = false

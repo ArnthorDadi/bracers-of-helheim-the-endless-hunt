@@ -35,8 +35,7 @@ var sparring: Sparring
 @onready var bracer_screen: BracerScreen = $Interface/BracerScreen
 @onready var pause_menu: PauseMenu = $Interface/PauseMenu
 @onready var _travel_view: TravelView = $Interface/TravelView
-@onready var _views: Dictionary[Station.Kind, StationView] = {
-	Station.Kind.MAPS: MapTableView.new()}
+@onready var map_view := MapTableView.new()
 ## The first station on the new frame, which stops the game itself.
 @onready var well_view := WellView.new()
 @onready var rune_view := RuneStoneView.new()
@@ -131,11 +130,13 @@ func _ready() -> void:
 		if ScreenFrame.any_open():
 			ScreenFrame.top().resumed())
 	pause_menu.left.connect(leave)
+	# Under the pause menu the map table hears no keys, wheel or drag of its own.
+	pause_menu.visibility_changed.connect(func() -> void: map_view.set_process_input(not pause_menu.visible))
 	pause_menu.gave_up.connect(_give_up)
 	stats_view.player = player
 	blessing_view.inventory = player.inventory
 	$Interface.add_child(blessing_view)
-	for view: StationView in _views.values() + [stats_view]:
+	for view: StationView in [stats_view]:
 		view.inventory = player.inventory
 		view.closed.connect(func() -> void: get_tree().paused = false)
 		$Interface.add_child(view)
@@ -144,6 +145,8 @@ func _ready() -> void:
 	rune_view.inventory = player.inventory
 	$Interface.add_child(rune_view)
 	forge_view.inventory = player.inventory
+	map_view.inventory = player.inventory
+	$Interface.add_child(map_view)
 	$Interface.add_child(forge_view)
 	# Over both screens it belongs to.
 	$Interface.add_child(menu_tabs)
@@ -154,7 +157,7 @@ func _ready() -> void:
 	hoard_view.visibility_changed.connect(_show_game_screen)
 	menu_tabs.chosen.connect(go_to_tab)
 	menu_tabs.stepped.connect(_step_tab)
-	(_views[Station.Kind.MAPS] as MapTableView).chosen.connect(_choose)
+	map_view.chosen.connect(_choose)
 	bracer_screen.ready_done.connect(_ready_done)
 	# However the Stats page is left while he makes ready, the way back is the Gear page: only Continue goes on.
 	stats_view.closed.connect(_back_to_ready.call_deferred)
@@ -233,7 +236,7 @@ func _ready() -> void:
 			hud.show_clear())
 	level.swept.connect(_sweep)
 	level.cleared.connect(_give_reward)
-	_views[Station.Kind.MAPS].closed.connect(_keep_choosing.call_deferred)
+	map_view.closed.connect(_keep_choosing.call_deferred)
 	player.inventory.deeds.done.connect(_reward)
 	level.announced.connect(hud.announce)
 	level.tip.connect(hud.show_tip)
@@ -627,8 +630,8 @@ func go_home(depth: int) -> void:
 
 func open_station(kind: Station.Kind) -> void:
 	if kind == Station.Kind.MAPS:
-		(_views[kind] as MapTableView).set_map(hunt_map() if roads and level.depth <= Run.LENGTH else null, _path_to(level.depth))
-		(_views[kind] as MapTableView).set_offers(_offers, level.depth)
+		map_view.set_map(hunt_map() if roads and level.depth <= Run.LENGTH else null, _path_to(level.depth))
+		map_view.set_offers(_offers, level.depth)
 	Sound.play(&"open")
 	if kind == Station.Kind.WELL:
 		well_view.open()
@@ -639,8 +642,7 @@ func open_station(kind: Station.Kind) -> void:
 	if kind == Station.Kind.FORGE:
 		forge_view.open()
 		return
-	get_tree().paused = true
-	_views[kind].open()
+	map_view.open()
 
 
 func _arrive() -> void:
@@ -650,7 +652,7 @@ func _arrive() -> void:
 
 
 func _open_view() -> StationView:
-	for view: StationView in _views.values() + [stats_view]:
+	for view: StationView in [stats_view]:
 		if view.visible:
 			return view
 	return null
@@ -729,10 +731,9 @@ func _choose_next(stage: int) -> void:
 	_offers = _way_offers(stage, rng)
 	# On the hunt's map the smith, the shrines and the cairns stand where they were set when it was drawn.
 	if roads and stage <= Run.LENGTH:
-		(_views[Station.Kind.MAPS] as MapTableView).set_map(hunt_map(), _path_to(stage))
-		(_views[Station.Kind.MAPS] as MapTableView).set_offers(_offers, stage, true)
-		get_tree().paused = true
-		_views[Station.Kind.MAPS].open()
+		map_view.set_map(hunt_map(), _path_to(stage))
+		map_view.set_offers(_offers, stage, true)
+		map_view.open()
 		return
 	# Off the map the dice below are thrown anew each time the way on is shown.
 	for door: MapOffer in _offers:
@@ -761,17 +762,15 @@ func _choose_next(stage: int) -> void:
 			if own:
 				mound.cairn_gift = player.inventory.grave_gift
 				mound.cairn_by = player.inventory.grave_by
-	(_views[Station.Kind.MAPS] as MapTableView).set_map(hunt_map() if roads and stage <= Run.LENGTH else null, _path_to(stage))
-	(_views[Station.Kind.MAPS] as MapTableView).set_offers(_offers, stage, true)
-	get_tree().paused = true
-	_views[Station.Kind.MAPS].open()
+	map_view.set_map(hunt_map() if roads and stage <= Run.LENGTH else null, _path_to(stage))
+	map_view.set_offers(_offers, stage, true)
+	map_view.open()
 
 
 ## Esc closes any station, but here it would leave him nowhere.
 func _keep_choosing() -> void:
 	if _next_stage > 0 and not is_queued_for_deletion():
-		get_tree().paused = true
-		_views[Station.Kind.MAPS].open()
+		map_view.open()
 
 
 ## The room's own reward, when it is not something that lies on the ground.
@@ -1306,13 +1305,17 @@ func _travel() -> void:
 
 func _give_up() -> void:
 	pause_menu.visible = false
-	# A choice left open goes with the hunt.
+	# A choice left open goes with the hunt, and the way on is not asked again.
+	var choosing := ScreenFrame.any_open()
+	_next_stage = 0
 	ScreenFrame.close_all()
 	get_tree().paused = false
 	if sparring != null:
 		sparring.again()
 		return
-	if _next_depth() > level.depth:
+	# Given up over a choice, the stage behind him is counted already: travelling again would count it twice
+	# and ask the way on anew.
+	if not choosing and _next_depth() > level.depth:
 		# The portal already had him: the map counts.
 		_travel()
 		return

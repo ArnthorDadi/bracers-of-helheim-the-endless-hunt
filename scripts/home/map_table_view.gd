@@ -1,8 +1,18 @@
 class_name MapTableView
-extends StationView
+extends ScreenFrame
 ## Three maps side by side: what each one costs, what it pays, and what the place looks like.
 
 signal chosen(offer: MapOffer)
+
+const PANEL := Palette.PANEL
+const QUIET := Palette.QUIET
+const GOLD := Palette.GOLD
+
+var inventory: Inventory
+## Everything of the table's own stands on this: the 1280 by 720 box, wherever the window puts it.
+var _board := Control.new()
+## A line at the bottom left: what the oath or the door under the mark means.
+var _says := ""
 
 const CARD := Vector2(352, 460)
 ## The picture of the place, along the foot of a card.
@@ -72,7 +82,7 @@ func can_drag(at: Vector2) -> bool:
 	if not CHART.has_point(at):
 		return false
 	for node: Button in _nodes:
-		if is_instance_valid(node) and node.get_global_rect().has_point(get_global_transform() * at):
+		if is_instance_valid(node) and node.get_global_rect().has_point(_board.get_global_transform() * at):
 			return false
 	return true
 
@@ -87,15 +97,19 @@ func _scroll_to(y: float) -> void:
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or _map == null or _sheet == null:
 		return
+	# A menu opened over the table has the keys.
+	var holder := get_viewport().gui_get_focus_owner()
+	if holder != null and not is_ancestor_of(holder):
+		return
 	# The map is dragged by its empty ground, as a sheet of paper is: a press on a stage is that stage's.
 	if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-		_dragging = (event as InputEventMouseButton).pressed and can_drag(get_local_mouse_position())
+		_dragging = (event as InputEventMouseButton).pressed and can_drag(_board.get_local_mouse_position())
 	elif event is InputEventMouseMotion and _dragging:
 		_scroll_to(-_sheet.position.y - (event as InputEventMouseMotion).relative.y)
 		get_viewport().set_input_as_handled()
 		return
 	var way := 0.0
-	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and CHART.has_point(get_local_mouse_position()):
+	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and CHART.has_point(_board.get_local_mouse_position()):
 		way = -1.0 if (event as InputEventMouseButton).button_index == MOUSE_BUTTON_WHEEL_UP else (1.0 if (event as InputEventMouseButton).button_index == MOUSE_BUTTON_WHEEL_DOWN else 0.0)
 	elif event.is_action_pressed(&"ui_up", true):
 		way = -1.0
@@ -110,13 +124,16 @@ func _input(event: InputEvent) -> void:
 func set_offers(offers: Array[MapOffer], depth: int, on_the_way := false) -> void:
 	_depth = depth
 	_on_the_way = on_the_way
-	_title = "The way on" if on_the_way else "Map table"
-	_footer = "Choose where the hunt goes next" if on_the_way else "Esc: back"
+	heading = "The way on" if on_the_way else "Map table"
+	# On the way a door must be taken: Esc pauses over the doors and never leaves them.
+	hint = BACK_HINT
+	closable = not on_the_way
+	_says = "Choose where the hunt goes next" if on_the_way else ""
 	var swears := not on_the_way and depth == 1
-	_line = "%s. %s" % [Run.title(depth), "The last of this hunt." if Run.is_last(depth) else ("Swear an oath: a harder hunt, more renown." if swears else "Harder maps pay better.")]
+	line = "%s. %s" % [Run.title(depth), "The last of this hunt." if Run.is_last(depth) else ("Swear an oath: a harder hunt, more renown." if swears else "Harder maps pay better.")]
 	# On the way the oaths stand: a reminder of what he swore.
 	if on_the_way and not inventory.oaths.is_empty():
-		_line = "%s. Sworn: %s." % [Run.title(depth), Oaths.names(inventory.oaths)]
+		line = "%s. Sworn: %s." % [Run.title(depth), Oaths.names(inventory.oaths)]
 	for card: Button in _cards:
 		card.queue_free()
 	_cards.clear()
@@ -128,14 +145,14 @@ func set_offers(offers: Array[MapOffer], depth: int, on_the_way := false) -> voi
 		# How the one behind this door fights, under the cards while it is pointed at. In the hall the footer says how to leave.
 		if on_the_way and Level.way_of(who) != "":
 			var says := func() -> void:
-				_footer = "%s: %s" % [who.get_slice(",", 0), Level.way_of(who)]
+				_says = "%s: %s" % [who.get_slice(",", 0), Level.way_of(who)]
 				queue_redraw()
 			card.focus_entered.connect(says)
 			card.mouse_entered.connect(says)
 		_cards.append(card)
 	_build_nodes()
 	if _map != null and on_the_way:
-		_footer = "Choose a stage your road leads to"
+		_says = "Choose a stage your road leads to"
 	for button: Button in _oaths:
 		button.queue_free()
 	_oaths.clear()
@@ -147,6 +164,22 @@ func set_offers(offers: Array[MapOffer], depth: int, on_the_way := false) -> voi
 
 func _draw() -> void:
 	super()
+	if inventory == null:
+		return
+	# The table's own drawing is laid out in the box, as its controls are.
+	draw_set_transform(box().position)
+	_draw_board()
+	draw_set_transform(Vector2.ZERO)
+
+
+func _lay_out() -> void:
+	super()
+	_board.position = box().position
+	_board.size = BOX
+
+
+func _draw_board() -> void:
+	TitleCard.draw_text(self, _says, Vector2(SIDE, BOX.y - BOTTOM), TypeScale.SMALL, QUIET, TypeScale.outline_of(TypeScale.SMALL))
 	# What he has set out to do, beside the title: a reason to pick one map over another.
 	# All three rows end above the oaths' row (y 131), which the third once ran into.
 	TitleCard.draw_text(self, "Deeds", Vector2(700, DEEDS_AT - 23.0), 18, GOLD, 4)
@@ -159,7 +192,7 @@ func _draw() -> void:
 		row += 1
 	if _map != null:
 		# A darker ground under the map: the game's own words behind it would read as part of it.
-		draw_rect(Rect2(0.0, CHART.position.y - 6.0, size.x, CHART.size.y + 24.0), Color(0.015, 0.02, 0.035, 0.6))
+		draw_rect(Rect2(0.0, CHART.position.y - 6.0, BOX.x, CHART.size.y + 24.0), Color(0.015, 0.02, 0.035, 0.6))
 		_draw_legend()
 	else:
 		_draw_track()
@@ -169,7 +202,7 @@ func _draw() -> void:
 func _draw_track() -> void:
 	_draw_met_legend()
 	var marks := track(_depth, inventory.records["wins"] >= 1)
-	var step := (size.x - 160.0) / marks.size()
+	var step := (BOX.x - 160.0) / marks.size()
 	for i: int in marks.size():
 		var mark: Array = marks[i]
 		var state: int = mark[1]
@@ -229,7 +262,7 @@ func _draw_met_legend() -> void:
 	var met := 0
 	for seen: int in inventory.road.values():
 		met |= seen
-	var at := size.x - 80.0
+	var at := BOX.x - 80.0
 	if cairn_stage(inventory, _depth) > 0:
 		var kept := cairn_words(inventory)
 		at -= ThemeDB.fallback_font.get_string_size(kept, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
@@ -264,13 +297,42 @@ static func track(stage: int, knows_below: bool) -> Array[Array]:
 	return marks
 
 
+func _init() -> void:
+	super()
+	_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_board)
+
+
 func open() -> void:
 	super()
+	_mark()
+
+
+## The pause menu was opened over the doors and has closed: the mark comes back.
+func resumed() -> void:
+	_mark.call_deferred()
+
+
+## The mark starts on the first stage he may take, or the first door.
+func _mark() -> void:
+	if not visible:
+		return
 	var first := _open_nodes()
-	if first.is_empty():
-		_cards[0].grab_focus()
-	else:
+	if not first.is_empty():
 		first[0].grab_focus()
+	elif not _cards.is_empty():
+		_cards[0].grab_focus()
+
+
+## The frame every card wears: the palette's edge, and the lit edge under the mouse or the mark.
+static func _frame_button(button: Button, edge: Color, lit_edge: Color, ground: Color, wide: int) -> void:
+	for state: String in ["normal", "hover", "focus", "pressed", "disabled"]:
+		var box := StyleBoxFlat.new()
+		var lit := state in ["hover", "focus", "pressed"]
+		box.bg_color = ground.lerp(Palette.LIT, 0.06) if lit else ground
+		box.border_color = lit_edge if lit else edge
+		box.set_border_width_all(wide)
+		button.add_theme_stylebox_override(state, box)
 
 
 ## The stages he may take now, left to right.
@@ -300,7 +362,7 @@ func _build_nodes() -> void:
 		_chart.size = CHART.size
 		_chart.clip_contents = true
 		_chart.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(_chart)
+		_board.add_child(_chart)
 		_sheet = Control.new()
 		_sheet.size = Vector2(CHART.size.x, SHEET_HEIGHT)
 		_sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -419,13 +481,13 @@ static func meetings(offer: MapOffer) -> Array[int]:
 
 ## Under the map: what the marks on its stages mean, and how far the window stands down the sheet.
 func _draw_legend() -> void:
-	var at := Vector2(CHART.position.x + 300.0, size.y - 32.0)
+	var at := Vector2(CHART.position.x + 300.0, BOX.y - 32.0)
 	for meeting: Array in MEETINGS:
 		draw_texture_rect(RuneArt.picture(meeting[0], meeting[1]), Rect2(at.x, at.y - 15.0, 18, 18), false)
 		TitleCard.draw_text(self, meeting[2], at + Vector2(24, 0), 15, Color(meeting[1], 0.95), 4)
 		at.x += 34.0 + TitleCard.width_of(meeting[2], 15)
 	# Above them, what the map's own marks mean: a stage's picture is its prize, its colour its danger.
-	at = Vector2(CHART.position.x, size.y - 58.0)
+	at = Vector2(CHART.position.x, BOX.y - 58.0)
 	for prize: int in range(1, MapOffer.Reward.size()):
 		draw_texture_rect(RuneArt.picture(PRIZE_PICTURES[prize], MapOffer.REWARD_COLORS[prize]), Rect2(at.x, at.y - 15.0, 18, 18), false)
 		TitleCard.draw_text(self, MapOffer.REWARD_NAMES[prize], at + Vector2(23, 0), 14, Color(MapOffer.REWARD_COLORS[prize], 0.95), 4)
@@ -526,24 +588,24 @@ func _add_oath(oath: int, at: Vector2) -> Button:
 	button.size = Vector2(OATH_WIDTH, 22)
 	button.clip_text = true
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.add_theme_font_size_override("font_size", 13)
+	button.add_theme_font_size_override("font_size", TypeScale.SMALL)
 	var show_it := func() -> void:
 		var sworn := inventory.oaths.has(oath)
 		button.text = " " + Oaths.line(oath, sworn)
-		color_card(button, OATH if sworn else QUIET)
+		_frame_button(button, OATH if sworn else Palette.BORDER, OATH if sworn else Palette.LIT, PANEL, 2)
 		for state: String in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color"]:
 			button.add_theme_color_override(state, OATH if sworn else QUIET)
 	show_it.call()
 	button.mouse_entered.connect(button.grab_focus)
 	button.focus_entered.connect(func() -> void:
-		Sound.play(&"ui_move")
-		_footer = Oaths.told(oath)
+		UiSound.move()
+		_says = Oaths.told(oath)
 		queue_redraw())
 	button.pressed.connect(func() -> void:
-		Sound.play(&"ui_press")
+		UiSound.accept()
 		inventory.swear(oath)
 		show_it.call())
-	add_child(button)
+	_board.add_child(button)
 	return button
 
 
@@ -551,19 +613,22 @@ func _add_card(offer: MapOffer, at: Vector2, on_the_way := false, waits := "") -
 	var card := Button.new()
 	card.position = at
 	card.size = CARD
-	style_card(card, offer.color())
+	_frame_button(card, Palette.BORDER, Palette.LIT, PANEL.lerp(offer.color(), 0.05), 3)
+	card.mouse_entered.connect(card.grab_focus)
+	card.focus_entered.connect(UiSound.move)
 	card.pressed.connect(func() -> void:
-		Sound.play(&"ui_press")
+		UiSound.accept()
 		close()
 		chosen.emit(offer))
-	add_child(card)
+	_board.add_child(card)
 	var text := RichTextLabel.new()
 	text.bbcode_enabled = true
 	text.scroll_active = false
 	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	text.position = Vector2(24, 22)
 	text.size = CARD - Vector2(48, 44)
-	text.add_theme_font_size_override("normal_font_size", 19)
+	text.add_theme_font_size_override("normal_font_size", TypeScale.LIST)
+	text.add_theme_color_override("default_color", Palette.TEXT)
 	text.text = _describe(offer, on_the_way)
 	card.add_child(text)
 	var picture := BiomePicture.create(Biome.of(offer.biome), offer.color())
@@ -647,7 +712,7 @@ func _tag(words: String, color: Color) -> Label:
 	var tag := Label.new()
 	tag.text = words
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tag.add_theme_font_size_override("font_size", 15)
+	tag.add_theme_font_size_override("font_size", TypeScale.SMALL)
 	tag.add_theme_color_override("font_color", color)
 	var back := StyleBoxFlat.new()
 	back.bg_color = Color(0.02, 0.03, 0.05, 0.85)
@@ -656,9 +721,9 @@ func _tag(words: String, color: Color) -> Label:
 
 
 static func _describe(offer: MapOffer, on_the_way := false) -> String:
-	var lines: PackedStringArray = ["[font_size=28][color=#%s]%s[/color][/font_size]" % [offer.color().to_html(false), offer.title()]]
+	var lines: PackedStringArray = ["[font_size=%d][color=#%s]%s[/color][/font_size]" % [TypeScale.BUTTON, offer.color().to_html(false), offer.title()]]
 	if offer.omen:
-		lines.append("[font_size=20][color=#%s]No fight here[/color][/font_size]" % offer.color().to_html(false))
+		lines.append("[font_size=18][color=#%s]No fight here[/color][/font_size]" % offer.color().to_html(false))
 		lines.append("")
 		lines.append("Something waits by the road.")
 		lines.append("%s A choice, and each choice a trade: blood, gold or luck" % RuneArt.inline(&"eye", MapOffer.OMEN_COLOR, 16))
@@ -666,7 +731,7 @@ static func _describe(offer: MapOffer, on_the_way := false) -> String:
 		lines.append("No gift of the gods, no boss, no souls.")
 		return "\n".join(lines)
 	if offer.shop:
-		lines.append("[font_size=20][color=#%s]No fight here[/color][/font_size]" % offer.color().to_html(false))
+		lines.append("[font_size=18][color=#%s]No fight here[/color][/font_size]" % offer.color().to_html(false))
 		lines.append("")
 		lines.append("A merchant has laid out his wares.")
 		lines.append("%s Artifacts: %d gold each" % [RuneArt.inline(&"relic_claw", MapOffer.REWARD_COLORS[MapOffer.Reward.ARTIFACTS], 16), MapOffer.SHOP_ARTIFACT_PRICE])
@@ -676,7 +741,7 @@ static func _describe(offer: MapOffer, on_the_way := false) -> String:
 		lines.append("No gift of the gods, no boss, no souls.")
 		return "\n".join(lines)
 	if offer.trove:
-		lines.append("[font_size=20][color=#%s]No fight here[/color][/font_size]" % offer.color().to_html(false))
+		lines.append("[font_size=18][color=#%s]No fight here[/color][/font_size]" % offer.color().to_html(false))
 		lines.append("")
 		lines.append("A chest stands unguarded.")
 		lines.append("%s Take one of its three prizes" % RuneArt.inline(&"coin", MapOffer.TROVE_COLOR, 16))
@@ -684,7 +749,7 @@ static func _describe(offer: MapOffer, on_the_way := false) -> String:
 		lines.append("No gift of the gods, no boss, no souls.")
 		return "\n".join(lines)
 	if offer.site:
-		lines.append("[font_size=20][color=#%s]No fight here[/color][/font_size]" % offer.color().to_html(false))
+		lines.append("[font_size=18][color=#%s]No fight here[/color][/font_size]" % offer.color().to_html(false))
 		lines.append("")
 		lines.append("Choose one by the fire:")
 		lines.append("%s Rest: %d%% of your health back" % [RuneArt.inline(&"rest", MapOffer.SITE_COLOR, 16), roundi(MapOffer.SITE_HEAL * 100.0)])
@@ -696,12 +761,12 @@ static func _describe(offer: MapOffer, on_the_way := false) -> String:
 	var prize_color := MapOffer.REWARD_COLORS[offer.reward]
 	var prize_picture := PRIZE_PICTURES[offer.reward]
 	if offer.ender >= 0:
-		lines.append("[font_size=20][color=#%s]The end of the hunt[/color][/font_size]" % BOSS_NODE.lightened(0.25).to_html(false))
+		lines.append("[font_size=18][color=#%s]The end of the hunt[/color][/font_size]" % BOSS_NODE.lightened(0.25).to_html(false))
 	else:
-		lines.append("" if offer.reward == MapOffer.Reward.NONE else "[font_size=20][color=#%s]%s Prize: %s[/color][/font_size]" % [
+		lines.append("" if offer.reward == MapOffer.Reward.NONE else "[font_size=18][color=#%s]%s Prize: %s[/color][/font_size]" % [
 		prize_color.to_html(false), RuneArt.inline(prize_picture, prize_color, 20), MapOffer.reward_words(offer.reward)])
 	if on_the_way and offer.gifts() > 1:
-		lines.append("[font_size=20][color=#%s]The gods give twice[/color][/font_size]" % GOLD.to_html(false))
+		lines.append("[font_size=18][color=#%s]The gods give twice[/color][/font_size]" % GOLD.to_html(false))
 	else:
 		lines.append("")
 	if offer.dangers.is_empty():
