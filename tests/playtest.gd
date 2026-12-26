@@ -2255,7 +2255,7 @@ func _check_packs() -> void:
 		_expect("small packs on map %d: %d of %d" % [depth, small.size(), packs.size()], small.size() == (Level.FIRST_PACKS if depth == 1 else 0))
 		_expect("without an elite", not small.any(func(pack: Array) -> bool: return pack.any(func(enemy: Draugr) -> bool: return enemy.elite_name != "")))
 	_expect("the start is safe, nearest enemy at %d" % nearest, nearest > Level.WAKE_RANGE + 150.0)
-	_expect("every map has a crowd: %d or more" % fewest, fewest > 55)
+	_expect("every map has a crowd: %d or more" % fewest, fewest > 40)
 	_expect("every map has ambushes: %d or more" % hidden, hidden >= 3)
 	await _close()
 
@@ -5365,11 +5365,18 @@ func _check_swarm_stage() -> void:
 			level.enemies.erase(enemy)
 			enemy.queue_free()
 	level.awake.clear()
+	# A stage starts thin: a quarter of its floor at first, all of it once the clock has run its ramp.
+	level.swarm.time = 0.0
+	var floor_first := level.swarm.floor_now()
+	level.swarm.time = Swarm.FLOOR_RAMP / 2.0
+	var floor_midway := level.swarm.floor_now()
+	level.swarm.time = Swarm.FLOOR_RAMP
 	var floor_here := level.swarm.floor_now()
 	for frame: int in 480:
 		await process_frame
 	_expect("the swarm fills the screen back up to its floor: %d awake, floor %d" % [level.awake.size(), floor_here],
-		floor_here == Swarm.FLOOR + Swarm.FLOOR_GROWS * 2 and level.awake.size() >= floor_here and level.awake.size() <= Swarm.MOST)
+		floor_here == Swarm.FLOOR + Swarm.FLOOR_GROWS * 2 and level.awake.size() >= floor_here and level.awake.size() <= Swarm.MOST
+		and floor_first == int(floor_here * Swarm.FLOOR_START) and floor_midway > floor_first and floor_midway < floor_here)
 	var plain := level.spawn(Level.DRAUGR, player.ground + Vector2(260, 0))
 	var weak: Array[Draugr] = level.awake.filter(func(enemy: Draugr) -> bool: return enemy.is_fodder and enemy.elite_name == "")
 	_expect("the many are weak: %.0f health against %.0f" % [weak[0].max_health if not weak.is_empty() else -1.0, plain.max_health],

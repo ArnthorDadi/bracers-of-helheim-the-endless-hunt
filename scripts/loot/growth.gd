@@ -24,8 +24,8 @@ const SIDE_BASE := 100
 const SIDE_CAP := 2
 const SIDE_MOST := 5
 ## The share of its power it fires with at level 1, and what each level adds: its full power at the highest.
-const SIDE_SHARE := 0.4
-const SIDE_STEP := 0.15
+const SIDE_SHARE := 0.25
+const SIDE_STEP := 0.1
 ## How often the last of the three is a side weapon when one can be offered. The first level always offers one.
 const SIDE_CHANCE := 0.5
 ## How rare an offered rise is: its name, how many times a plain rise it is worth, and its colour. Rolled anew for
@@ -48,7 +48,7 @@ const EVOLVED: Array[Array] = [
 	["Odin's Oath", 1, "An enemy it leaves under 15% health is slain. Not bosses.", &"cull", 0.15],
 ]
 ## An evolved side weapon fires with this share of its rune's power, and waits this share of its time between.
-const EVOLVED_POWER := 1.6
+const EVOLVED_POWER := 1.2
 const EVOLVED_WAIT := 0.7
 ## A level he let pass with no rise: kept among what he took, so his level still counts it.
 const SKIP := 999

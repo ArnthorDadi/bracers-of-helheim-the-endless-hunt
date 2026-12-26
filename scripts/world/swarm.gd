@@ -12,22 +12,26 @@ const GAP := 7.0
 const LEAST_GAP := 3.0
 const GAP_SHRINKS := 45.0
 ## Enemies in a group at the start, and the seconds on the map that add one.
-const SIZE := 4
+const SIZE := 3
 const GROWS := 30.0
 ## No more groups while this many are awake.
 ## (Measured 2026-12-25: about 17 ms a frame with 125 awake around a hunter who stands still, 37 ms with 236.)
-const MOST := 120
+const MOST := 90
 ## The floor: while fewer than this are awake a group comes every FILL_GAP seconds, whatever the clock says.
 ## It is why the screen stays full: the faster he kills, the faster they come. Each stage has more, up to FLOOR_MOST.
-const FLOOR := 22
-const FLOOR_GROWS := 6
-const FLOOR_MOST := 90
+const FLOOR := 16
+const FLOOR_GROWS := 4
+const FLOOR_MOST := 56
+## A stage starts thin and fills as its clock runs, as the swarms of the survivor games do: the floor begins at
+## FLOOR_START of itself and reaches all of it FLOOR_RAMP seconds in (half of a five-minute stage).
+const FLOOR_START := 0.25
+const FLOOR_RAMP := 150.0
 const FILL_GAP := 0.7
 ## Every so many seconds the dead rush in from every side at once: a ring of the weak ones, larger each stage.
 ## With Menace.hunted, the least seconds between two of the map's packs being called to him.
 const CALL_EACH := 8.0
 const RUSH_EACH := 60.0
-const RUSH_SIZE := 14
+const RUSH_SIZE := 10
 const RUSH_GROWS := 2
 ## How far from him, to the side and up or down, is past the edge of the screen.
 const EDGE := Vector2(690.0, 790.0)
@@ -105,6 +109,11 @@ func standing_back() -> int:
 func floor_now() -> int:
 	if is_boss_fight():
 		return 0
+	return int(full_floor() * lerpf(FLOOR_START, 1.0, clampf(time / FLOOR_RAMP, 0.0, 1.0)))
+
+
+## The floor a stage reaches once its clock has run FLOOR_RAMP seconds.
+func full_floor() -> int:
 	return int(minf(FLOOR + FLOOR_GROWS * (_level.depth - 1), FLOOR_MOST) * Menace.crowd)
 
 
