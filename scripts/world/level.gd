@@ -57,7 +57,7 @@ const MASS_KILL := 4
 const TALL_WALL := 74.0
 ## Cells between two torches, at least.
 const TORCH_GAP := 7.0
-const PACKS := 6
+const PACKS := 6 * DungeonMap.AREA
 ## Draugr in a pack and in an ambush on the first map. Each map adds GROWTH more, up to a limit.
 const PACK_SIZE := 8
 const PACK_SPREAD := 200.0
@@ -89,7 +89,7 @@ const HEXERS_EACH := 2
 const FIRST_PACKS := 3
 const FIRST_PACK_SHARE := 0.5
 ## Places where draugr climb out of the ground around the player.
-const AMBUSHES := 4
+const AMBUSHES := 4 * DungeonMap.AREA
 const AMBUSH_SIZE := 5
 ## Seconds a map must stay empty before it counts as swept.
 const SWEEP_WAIT := 0.6
@@ -98,6 +98,7 @@ const MOST_GROWTH := 10
 const AMBUSH_RANGE := 230.0
 ## Cells between an ambush and a pack.
 const AMBUSH_GAP := 6.0
+## As many as on a small map: a wide one rewards the walk, not the size.
 const CHESTS := 3
 ## Cells between two packs.
 const PACK_GAP := 10.0
@@ -111,10 +112,10 @@ const HALL_PORTAL := Vector2(42, 42)
 const PROPPED := 0.16
 const PROP_FREE := 3.0
 ## Patches of mud on a stage, the cells from his start that stay dry, and the cells between two patches.
-const MIRES := 7
+const MIRES := 7 * DungeonMap.AREA
 const MIRE_FREE := 7.0
 const MIRE_APART := 12.0
-const MIRE_TRIES := 400
+const MIRE_TRIES := 400 * DungeonMap.AREA
 ## The same for the hall, which is small and lived in, and how much room a station keeps to itself, in cells.
 const FURNISHED := 0.4
 const STATION_ROOM := 2.2
@@ -256,6 +257,9 @@ func _lay_floor() -> void:
 	noise.frequency = 0.16
 	for x: int in range(0, DungeonMap.SIZE, FloorTiles.CELLS):
 		for y: int in range(0, DungeonMap.SIZE, FloorTiles.CELLS):
+			# Most of the grid is solid rock, and a square of it has nothing to draw.
+			if not _has_floor(Rect2i(x, y, FloorTiles.CELLS, FloorTiles.CELLS)):
+				continue
 			var tiles := FloorTiles.create(map, Vector2i(x, y), noise, is_home, biome)
 			_floor.append(tiles)
 			add_child(tiles)
@@ -1037,6 +1041,14 @@ func _open_side(cell: Vector2i) -> float:
 	if map.is_floor(cell + Vector2i(0, 1)):
 		return -1.0
 	return 1.0 if map.is_floor(cell + Vector2i(1, 0)) else 0.0
+
+
+func _has_floor(area: Rect2i) -> bool:
+	for x: int in range(area.position.x, area.end.x):
+		for y: int in range(area.position.y, area.end.y):
+			if map.is_floor(Vector2i(x, y)):
+				return true
+	return false
 
 
 func _touches_floor(cell: Vector2i) -> bool:

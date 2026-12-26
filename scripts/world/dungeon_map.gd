@@ -3,7 +3,7 @@ extends RefCounted
 ## A generated map: one wide space from the start to the boss, on a grid of cells.
 ## The same seed always gives the same dungeon.
 
-const SIZE := 92
+const SIZE := BLOCKS * BLOCK
 ## Half the diagonal of a cell on the ground.
 const HALF := 44.0
 ## Length of a cell's side on the ground.
@@ -12,14 +12,19 @@ const UNREACHED := -1
 
 ## Shapes are laid out in blocks of 2x2 cells, so nothing is ever too thin to walk through.
 const BLOCK := 2
-const BLOCKS := SIZE / BLOCK
+## The shapes below are drawn on a grid of DRAWN blocks and laid out WIDER times as large, for AREA times
+## the floor. Paths and their widths grow; the arena, rocks, nooks and the ragged edge keep their size.
+const DRAWN := 46
+const AREA := 5
+const WIDER := sqrt(AREA)
+const BLOCKS := roundi(DRAWN * WIDER)
 ## Blocks around the edge that always stay solid.
 const RIM := 2
 ## Radius of the boss's arena, and of the solid ring around it. In blocks, like all sizes below.
 const ARENA := 5.4
 const ARENA_WALL := 2.0
-const ROCKS := 18
-## How much of the grid a map spans, from its middle. A room of a hunt is a minute or two, not a whole map.
+const ROCKS := 18 * AREA
+## How much of the drawn grid a shape spans, from its middle.
 const SPAN := 0.68
 ## Instead of a seed: the hall he calls home. Always the same.
 const HALL := -1
@@ -123,7 +128,7 @@ func gates() -> Array[Vector2i]:
 func spread_spots(count: int, gap: float, from_start: float, rng: RandomNumberGenerator) -> Array[Vector2i]:
 	var from_arena := (ARENA + ARENA_WALL) * BLOCK + 2.0
 	var spots: Array[Vector2i] = []
-	for attempt: int in 900:
+	for attempt: int in 900 * AREA:
 		if spots.size() >= count:
 			break
 		var cell := Vector2i(rng.randi_range(0, SIZE - 1), rng.randi_range(0, SIZE - 1))
@@ -243,16 +248,16 @@ func _lay_hall() -> void:
 ## Points in blocks from the start to the boss.
 func _lay_path(rng: RandomNumberGenerator) -> PackedVector2Array:
 	var path: PackedVector2Array = []
-	var middle := Vector2(BLOCKS, BLOCKS) / 2.0
+	var middle := Vector2(DRAWN, DRAWN) / 2.0
 	match shape:
 		Shape.WINDING:
 			var side := 1.0 if rng.randf() < 0.5 else -1.0
 			for i: int in 5:
-				path.append(Vector2(lerpf(6.0, BLOCKS - 8.5, i / 4.0), middle.y + side * rng.randf_range(10.0, 14.0)))
+				path.append(Vector2(lerpf(6.0, DRAWN - 8.5, i / 4.0), middle.y + side * rng.randf_range(10.0, 14.0)))
 				side = -side
 		Shape.STRAND:
 			for i: int in 6:
-				var along := lerpf(6.0, BLOCKS - 8.5, i / 5.0)
+				var along := lerpf(6.0, DRAWN - 8.5, i / 5.0)
 				path.append(Vector2(along, along + (rng.randf_range(-6.0, 6.0) if i in range(1, 5) else 0.0)))
 		Shape.RING:
 			for i: int in 5:
@@ -261,7 +266,7 @@ func _lay_path(rng: RandomNumberGenerator) -> PackedVector2Array:
 	var turn := (rng.randi() % 4) * PI / 2.0
 	var flip := Vector2(1.0, 1.0 if rng.randf() < 0.5 else -1.0)
 	for i: int in path.size():
-		path[i] = middle + ((path[i] - middle) * flip * SPAN).rotated(turn)
+		path[i] = Vector2(BLOCKS, BLOCKS) / 2.0 + ((path[i] - middle) * flip * SPAN * WIDER).rotated(turn)
 	start = Vector2i(path[0].round()) * BLOCK
 	arena = Vector2i(path[-1].round()) * BLOCK
 	return path
@@ -282,7 +287,7 @@ func _open_ground(path: PackedVector2Array, rng: RandomNumberGenerator) -> void:
 			legs.append([middle + (path[i] - middle).reflect(across), middle + (path[i + 1] - middle).reflect(across)])
 	var widths: PackedFloat32Array = []
 	for leg: PackedVector2Array in legs:
-		widths.append(rng.randf_range(4.4, 6.4) if shape == Shape.STRAND else rng.randf_range(3.4, 4.8))
+		widths.append((rng.randf_range(4.4, 6.4) if shape == Shape.STRAND else rng.randf_range(3.4, 4.8)) * WIDER)
 	for x: int in range(RIM, BLOCKS - RIM):
 		for y: int in range(RIM, BLOCKS - RIM):
 			var at := Vector2(x, y)
@@ -338,7 +343,9 @@ func _is_thin(block: Vector2i, value: int) -> bool:
 
 ## Looks for solid places next to open ground.
 func _add_nooks(rng: RandomNumberGenerator) -> void:
-	for attempt: int in 200:
+	# Ground that cannot be walked to is filled in later, and a nook that hangs on it would go with it.
+	var reached := distance_field(start)
+	for attempt: int in 200 * AREA:
 		if nooks.size() >= 2:
 			return
 		var at := Vector2i(rng.randi_range(RIM + 2, BLOCKS - RIM - 3), rng.randi_range(RIM + 2, BLOCKS - RIM - 3))
@@ -348,7 +355,9 @@ func _add_nooks(rng: RandomNumberGenerator) -> void:
 		var way := Vector2i.ZERO
 		for side: Vector2i in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]:
 			for length: int in range(4, 7):
-				if way == Vector2i.ZERO and _is_all(Rect2i(at + side * length, Vector2i(2, 2)), 1) and not in_arena((at + side * length) * BLOCK):
+				var onto := (at + side * length) * BLOCK
+				if way == Vector2i.ZERO and _is_all(Rect2i(at + side * length, Vector2i(2, 2)), 1) and not in_arena(onto) \
+						and reached[onto.y * SIZE + onto.x] != UNREACHED:
 					way = side * length
 		if way == Vector2i.ZERO:
 			continue
@@ -360,7 +369,7 @@ func _add_nooks(rng: RandomNumberGenerator) -> void:
 ## Rocks to fight around. At least a gate's width stays open on every side.
 func _add_rocks(rng: RandomNumberGenerator) -> void:
 	var placed := 0
-	for attempt: int in 500:
+	for attempt: int in 500 * AREA:
 		if placed >= ROCKS:
 			return
 		var size := Vector2i(1, 1) if rng.randf() < 0.6 else [Vector2i(2, 1), Vector2i(1, 2), Vector2i(2, 2)][rng.randi() % 3] as Vector2i
