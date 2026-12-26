@@ -898,6 +898,23 @@ func _test_home() -> void:
 	_check("a rest site's work raises a rune in his bracer by a level, never one that is not there; a side weapon he holds by a level up to its highest, never one he lacks",
 		[worker.raise_rune(worked_rune), worked_rune.level, worker.raise_rune(loose), worker.raise_rune(null), not_his, raised, worker.growth.held(worker_side), worker.growth.level() - growth_level],
 		[true, worked_level + 1, false, false, false, [true, true, true, true, false], Growth.SIDE_MOST, Growth.SIDE_MOST - 1])
+	var seller := Inventory.new()
+	seller.take_rune(Loot.of_rune(RuneLibrary.find(&"splinter")))
+	seller.take_rune(Loot.of_rune(RuneLibrary.find(&"reach")))
+	seller.bracer.sockets[1].level = 3
+	seller.growth.main = seller.bracer.main_rune().id
+	var seller_side: int = seller.growth.side_offers()[0]
+	seller.growth.waiting = 1
+	seller.take_rise(seller_side)
+	seller.raise_side(seller_side)
+	var seller_level := seller.growth.level()
+	var skill_sold := seller.sell_support(0)
+	var support_sold := seller.sell_support(1)
+	var again_sold := seller.sell_support(1)
+	var side_sold := seller.sell_side(seller_side)
+	_check("a merchant pays for a support rune and for a side weapon, more for each level, never for the skill he casts or an empty socket; the socket stays open and his level is as it was",
+		[skill_sold, support_sold, again_sold, side_sold, seller.sell_side(seller_side), seller.gold, seller.bracer.socket_count, seller.bracer.first_empty(), seller.bracer.supports().size(), seller.growth.held(seller_side), seller.growth.level() - seller_level, seller.growth.side_offers().has(seller_side)],
+		[0, Inventory.SELL_SUPPORT + 2 * Inventory.SELL_SUPPORT_LEVEL, 0, Inventory.SELL_SIDE + Inventory.SELL_SIDE_LEVEL, 0, Inventory.SELL_SUPPORT + 2 * Inventory.SELL_SUPPORT_LEVEL + Inventory.SELL_SIDE + Inventory.SELL_SIDE_LEVEL, 3, 1, 1, 0, 0, true])
 	var room_card := Loot.of_room(MapOffer.Reward.GOLD, 4)
 	_check("a room's prize can stand as a card beside a support rune, in its own words and colour",
 		[room_card.kind, room_card.title(), room_card.says(), room_card.color(), room_card.gear(), HoardView.tag(room_card)],
