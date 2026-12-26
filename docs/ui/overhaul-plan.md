@@ -58,7 +58,7 @@ Every task that changes a screen is done when:
   - content sits in a centred 1280×720 box (today station screens are pinned top-left on wide windows);
   - long text clips or wraps, one rule;
   - smallest text 18 px at 1080p, contrast at least 4.5:1.
-- [ ] 3. **Style extraction** from the title screen: palette, type sizes, spacing, motion numbers and the focus mark, as a named list. Sources: `title_gate.gd` (the main title rows), `menu_list.gd`, `title.gd`, `rune_title.gd`, `shaders/title_gate.gdshader`. The title has two focus marks today, an underline on the main rows and a band with a diamond on sub-pages; pick one as the standard. No code.
+- [x] 3. **Style extraction** from the title screen, in [style.md](style.md): palette, type sizes, spacing, motion numbers and the focus mark, as a named list. Sources: `title_gate.gd` (the main title rows), `menu_list.gd`, `title.gd`, `rune_title.gd`, `shaders/title_gate.gdshader`. The title has two focus marks today, an underline on the main rows and a band with a diamond on sub-pages; pick one as the standard. No code.
 - [ ] 4. **`Palette` and `TypeScale` scripts** built from that list. Nothing reads them yet. No pixel change.
 - [ ] 5. **Point constants at `Palette`** where the value is already identical. Pure rename; tests that read view constants are updated. No pixel change: compare playtest screenshots before and after.
 - [ ] 6. **Collapse near-duplicate colours**, one family per PR, with before and after screenshots:
