@@ -133,7 +133,7 @@ func _draw() -> void:
 	if is_visible_in_tree() and rect.has_point(get_local_mouse_position()):
 		draw_rect(rect, Color(1, 1, 1, 0.12))
 	if has_focus():
-		draw_rect(rect.grow(2.0), Color.WHITE, false, 2.0)
+		draw_rect(rect.grow(2.0), Palette.LIT, false, 2.0)
 
 
 ## A word or two along the bottom.
@@ -149,7 +149,7 @@ func _draw_tag() -> void:
 	else:
 		text = "same" if change == 0 else "%+d%%" % change
 		color = QUIET if change == 0 else (BETTER if change > 0 else WORSE)
-	TitleCard.draw_text(self, text, Vector2((size.x - TitleCard.width_of(text, 13)) / 2.0, size.y - 9.0), 13, color, 3)
+	TitleCard.draw_text(self, text, Vector2((size.x - TitleCard.width_of(text, 13)) / 2.0, size.y - 9.0), 13, color, TypeScale.outline_of(13))
 
 
 ## A steel lid with a rivet in each corner.
