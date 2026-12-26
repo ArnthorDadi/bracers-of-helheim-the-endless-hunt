@@ -12,6 +12,8 @@ signal refused
 
 ## Room for a name and two lines under it. A card never grows to fit its words: they are cut with "…".
 const SIZE := Vector2(800, 88)
+## How high a low card is.
+const LOW := 44.0
 const EDGE := 3.0
 ## How far the name steps out when the card is marked, and how fast it follows.
 const STEP := 14.0
@@ -42,6 +44,13 @@ var note := "":
 		note = value
 		queue_redraw()
 var note_color := Palette.QUIET
+## A low card says it all in one line: the name at the left, the body at the right. For a screen with more
+## choices than whole cards fit.
+var low := false:
+	set(value):
+		low = value
+		custom_minimum_size.y = LOW if low else SIZE.y
+		queue_redraw()
 ## The colour of the thing it shows.
 var color := Palette.TEXT:
 	set(value):
@@ -159,6 +168,9 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if low:
+		_draw_low()
+		return
 	var font := ThemeDB.fallback_font
 	# Fast, then slowing, as every row arrives.
 	draw_set_transform(Vector2(GLIDE * pow(1.0 - reveal, 3.0), 0.0))
@@ -228,6 +240,37 @@ func _draw() -> void:
 	if note != "" and (end if end < right else right) - body_left >= BODY_LEAST:
 		var note_shown := fit(note, TypeScale.SMALL, lines.width)
 		_words(font, note_shown, Vector2(body_left, NAME_AT + 9.0 + 38.0), TypeScale.SMALL, note_color if open else Palette.DIMMED)
+
+
+func _draw_low() -> void:
+	var font := ThemeDB.fallback_font
+	draw_set_transform(Vector2(GLIDE * pow(1.0 - reveal, 3.0), 0.0))
+	var whole := Rect2(Vector2.ZERO, size)
+	var marked := has_focus()
+	var open := is_open()
+	var thing := color if open else Palette.DIMMED
+	draw_rect(whole, Palette.PANEL)
+	var square := Rect2(Vector2.ZERO, Vector2(size.y, size.y))
+	draw_rect(square, Color(thing, 0.16))
+	if picture != null:
+		var side := size.y - 12.0
+		draw_texture_rect(picture, Rect2(square.get_center() - Vector2(side, side) / 2.0, Vector2(side, side)), false, Color(1, 1, 1, 1.0 if open else 0.45))
+	elif draw_picture.is_valid():
+		draw_picture.call(self, square.get_center(), thing)
+	var left := square.end.x + 16.0 + STEP * _step
+	var edge := Palette.BORDER
+	var baseline := size.y / 2.0 + TypeScale.LIST * 0.36
+	if marked:
+		edge = Palette.LIT if open else Palette.DIMMED
+		left += CarvedButton.DIAMOND_GAP + 4.0
+		CarvedButton.draw_mark(self, edge, lerpf(CarvedButton.GLOW * _step, 1.0 / 2.2, _flash), left, TypeScale.LIST * 0.7)
+	draw_rect(whole.grow(-EDGE / 2.0), edge, false, EDGE)
+	var right := size.x - 16.0
+	var said := locked if locked != "" else body
+	var name_shown := fit(title, TypeScale.LIST, (right - left) * 0.5)
+	_words(font, name_shown, Vector2(left, baseline), TypeScale.LIST, thing)
+	var said_shown := fit(said, TypeScale.SMALL, right - left - _wide(font, name_shown, TypeScale.LIST) - 20.0)
+	_words(font, said_shown, Vector2(right - _wide(font, said_shown, TypeScale.SMALL), baseline - 1.0), TypeScale.SMALL, Palette.TEXT if open else Palette.DIMMED)
 
 
 ## `words` cut to fit `room` at `font_size`, ending in "…" when cut.

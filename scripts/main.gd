@@ -465,16 +465,8 @@ func _input(event: InputEvent) -> void:
 				pause_menu.open(not level.is_home, false)
 			get_viewport().set_input_as_handled()
 		return
-	if site_view.visible:
-		site_view.handle(event)
-		get_viewport().set_input_as_handled()
-		return
 	if merchant_view.visible:
 		merchant_view.handle(event)
-		get_viewport().set_input_as_handled()
-		return
-	if omen_view.visible:
-		omen_view.handle(event)
 		get_viewport().set_input_as_handled()
 		return
 	if hoard_view.visible:
@@ -867,8 +859,7 @@ func _open_omen(stage: int) -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = hash([player.inventory.hunt_seed, stage, "omen"])
 	_omen = omen(dice.randi() % MapOffer.OMENS, dice)
-	get_tree().paused = true
-	omen_view.open(_omen)
+	omen_view.open_for(_omen)
 
 
 func _heed(card: int) -> void:
@@ -1114,8 +1105,7 @@ func _choose(offer: MapOffer) -> void:
 		if not ceremonies:
 			_rest_at_site(SiteView.REST)
 			return
-		get_tree().paused = true
-		site_view.open(player)
+		site_view.open_for(player)
 		return
 	if _next_stage > 0:
 		# Before the door opens, the gods give him something for the road.
