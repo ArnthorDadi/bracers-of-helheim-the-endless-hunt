@@ -34,6 +34,7 @@ func _initialize() -> void:
 	_test_draugr_poses()
 	_test_health_bar()
 	_test_life_bar()
+	_test_carved_button()
 	_test_palette()
 	_test_carved_letters()
 	print("%d passed, %d failed" % [_passed, _failed])
@@ -2826,3 +2827,36 @@ func _test_carved_letters() -> void:
 			lost.append(str(kind[0]))
 	_check("no carved label in the scripts loses a character", lost, [])
 	_check("and the search finds the labels", seen >= 30, true)
+
+
+func _test_carved_button() -> void:
+	var box := VBoxContainer.new()
+	root.add_child(box)
+	var buy := CarvedButton.new("Buy an ember")
+	var done := CarvedButton.new("Done")
+	box.add_child(buy)
+	box.add_child(done)
+	var said: Array[String] = []
+	buy.chosen.connect(said.append.bind("chosen"))
+	buy.refused.connect(said.append.bind("refused"))
+	var letters := RuneTitle.width_of("BUY AN EMBER", TypeScale.CARVED_BUTTON)
+	_check("a carved button is as wide as its letters, its margins and its step out", buy.get_combined_minimum_size().x, CarvedButton.MARGIN * 2.0 + CarvedButton.STEP + 2.0 + letters)
+	var plain := buy.get_combined_minimum_size().x
+	buy.trailing = "60 gold"
+	_check("and wider for a price at its end", buy.get_combined_minimum_size().x > plain + 40.0, true)
+	UiSound.heard.clear()
+	buy.pressed.emit()
+	buy.locked = "Need 20 more gold"
+	_check("a locked one still takes the keys, so he can read why", [buy.disabled, buy.focus_mode == Control.FOCUS_ALL, buy.is_locked()], [false, true, true])
+	buy.pressed.emit()
+	buy.locked = ""
+	buy.pressed.emit()
+	_check("pressed, it is chosen; locked, it refuses; unlocked, it is chosen again", said, ["chosen", "refused", "chosen"])
+	_check("and each sounds its part", UiSound.heard, [&"accept", &"deny", &"accept"] as Array[StringName])
+	UiSound.heard.clear()
+	done.mark_quietly()
+	_check("marked quietly, it takes the focus without a sound", [done.has_focus(), UiSound.heard.size()], [true, 0])
+	buy.grab_focus()
+	_check("marked by a move, it sounds, and quiet was for that once only", [buy.has_focus(), UiSound.heard], [true, [&"move"] as Array[StringName]])
+	_check("it moves while the game is paused", buy.process_mode, Node.PROCESS_MODE_ALWAYS)
+	box.queue_free()
