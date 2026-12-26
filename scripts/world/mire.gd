@@ -22,7 +22,20 @@ const RIM := Color(0.08, 0.055, 0.035, 0.9)
 const POINTS := 22
 const POOLS := 4
 
+## Lightning that strikes one of the dead in water runs through the pool: every other one standing in it takes
+## this share of the blow's lightning, and he himself a small share if he stands in it, never more than ARC_CAP of
+## his health. A pool carries one such charge every ARC_WAIT seconds.
+const ARC_SHARE := 0.6
+const ARC_HIM := 0.15
+const ARC_CAP := 0.06
+const ARC_WAIT := 0.8
+const ARC_FLASH := 0.3
+const ARC_COLOR := Color(1.0, 0.95, 0.55)
+
 var kind := Kind.MUD
+## Seconds until it carries lightning again.
+var _arc_left := 0.0
+var _bolts: Array[PackedVector2Array] = []
 var ground := Vector2.ZERO
 var reach := REACH
 var _edge: PackedFloat32Array = []
@@ -65,6 +78,38 @@ func splash() -> Color:
 	return Color(WATER_LIGHT, 0.8) if kind == Kind.WATER else Color(WET, 0.9)
 
 
+func carries() -> bool:
+	return kind == Kind.WATER and _arc_left <= 0.0
+
+
+## Lightning runs through it now: it flashes, and carries no more for a while.
+func charge() -> void:
+	_arc_left = ARC_WAIT
+	_bolts.clear()
+	var dice := RandomNumberGenerator.new()
+	dice.randomize()
+	for i: int in 5:
+		var bolt: PackedVector2Array = []
+		var at := Vector2.from_angle(dice.randf() * TAU) * reach * 0.8
+		var to := Vector2.from_angle(dice.randf() * TAU) * reach * 0.8
+		for step: int in 6:
+			bolt.append(Iso.to_screen(at.lerp(to, step / 5.0) + Vector2(dice.randf_range(-14.0, 14.0), dice.randf_range(-14.0, 14.0))))
+		_bolts.append(bolt)
+	set_process(true)
+	queue_redraw()
+
+
+func _ready() -> void:
+	set_process(false)
+
+
+func _process(delta: float) -> void:
+	_arc_left -= delta
+	queue_redraw()
+	if _arc_left <= 0.0:
+		set_process(false)
+
+
 func holds(at: Vector2) -> bool:
 	return ground.distance_squared_to(at) <= reach * reach
 
@@ -83,3 +128,8 @@ func _draw() -> void:
 	draw_colored_polygon(_ring(1.0), WATER if water else MUD)
 	for pool: Vector3 in _pools:
 		draw_colored_polygon(_ring(1.0, Vector2(pool.x, pool.y), pool.z), WATER_LIGHT if water else WET)
+	var flash := clampf((_arc_left - (ARC_WAIT - ARC_FLASH)) / ARC_FLASH, 0.0, 1.0)
+	if flash > 0.0:
+		draw_colored_polygon(_ring(1.0), Color(ARC_COLOR, 0.35 * flash))
+		for bolt: PackedVector2Array in _bolts:
+			draw_polyline(bolt, Color(ARC_COLOR, flash), 2.0)
