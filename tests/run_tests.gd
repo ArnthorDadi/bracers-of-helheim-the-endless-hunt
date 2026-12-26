@@ -38,6 +38,7 @@ func _initialize() -> void:
 	_test_screen_frame()
 	_test_choice_card()
 	_test_choice_screen()
+	_test_hover_card()
 	_test_palette()
 	_test_carved_letters()
 	print("%d passed, %d failed" % [_passed, _failed])
@@ -3044,3 +3045,55 @@ func _test_choice_screen() -> void:
 	screen.close()
 	screen.queue_free()
 	paused = before
+
+
+func _test_hover_card() -> void:
+	var holder := Control.new()
+	holder.size = Vector2(1280, 720)
+	root.add_child(holder)
+	var card := HoverCard.new()
+	var rune := Button.new()
+	var bare := Button.new()
+	var other := Button.new()
+	rune.position = Vector2(100, 300)
+	rune.size = Vector2(60, 60)
+	bare.position = Vector2(100, 400)
+	other.position = Vector2(100, 500)
+	for node: Control in [rune, bare, other, card]:
+		holder.add_child(node)
+	var asked: Array[int] = []
+	var tell := func() -> Dictionary:
+		asked.append(1)
+		return {"title": "Mjolnir's Call", "color": Palette.ICE, "text": "22 damage"}
+	card.watch(rune, tell)
+	card.watch(rune, tell)
+	card.watch(bare, func() -> Dictionary: return {})
+	card.watch(other, func() -> Dictionary: return {"text": "No name given"})
+	_check("a card starts put away", card.visible, false)
+	rune.grab_focus()
+	_check("the mark on a thing opens its card; watching it twice asks once", [card.visible, card._title.text, asked.size()], [true, "Mjolnir's Call", 1])
+	_check("it stands right of the thing, a gap away", card.position.x, rune.position.x + rune.size.x + HoverCard.GAP)
+	rune.mouse_entered.emit()
+	rune.mouse_exited.emit()
+	_check("the mouse leaving does not close it while the mark stays", card.visible, true)
+	rune.mouse_entered.emit()
+	bare.grab_focus()
+	_check("nor the mark leaving while the mouse stays", card.visible, true)
+	rune.mouse_exited.emit()
+	_check("with both gone it is put away", card.visible, false)
+	rune.grab_focus()
+	bare.grab_focus()
+	_check("the mark moving to a thing with nothing to tell puts it away", card.visible, false)
+	other.grab_focus()
+	_check("a thing that gives no name still opens a card, and nothing breaks", [card.visible, card._title.text, card._text.text], [true, "", "No name given"])
+	rune.grab_focus()
+	other.mouse_exited.emit()
+	_check("the one he left saying so does not close the card of the one he is on", [card.visible, card._title.text], [true, "Mjolnir's Call"])
+	rune.visible = false
+	_check("a thing hidden under its card takes the card with it", card.visible, false)
+	rune.visible = true
+	rune.grab_focus()
+	rune.free()
+	_check("and so does one that is freed", card.visible, false)
+	_check("its edge is the palette's, its name wears the thing's colour, its words are body size", [card._style.border_color, card._title.get_theme_color(&"font_color"), card._text.get_theme_font_size(&"normal_font_size")], [Palette.BORDER, Palette.ICE, TypeScale.BODY])
+	holder.queue_free()
