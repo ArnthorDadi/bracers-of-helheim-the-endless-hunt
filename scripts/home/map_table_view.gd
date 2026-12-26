@@ -182,13 +182,13 @@ func _draw_board() -> void:
 	TitleCard.draw_text(self, _says, Vector2(SIDE, BOX.y - BOTTOM), TypeScale.SMALL, QUIET, TypeScale.outline_of(TypeScale.SMALL))
 	# What he has set out to do, beside the title: a reason to pick one map over another.
 	# All three rows end above the oaths' row (y 131), which the third once ran into.
-	TitleCard.draw_text(self, "Deeds", Vector2(700, DEEDS_AT - 23.0), 18, GOLD, 4)
+	TitleCard.draw_text(self, "Deeds", Vector2(700, DEEDS_AT - 23.0), TypeScale.LIST, GOLD, TypeScale.outline_of(TypeScale.LIST))
 	var row := 0
 	for deed: Deeds.Deed in inventory.deeds.active:
 		var at := Vector2(700, DEEDS_AT + row * DEED_HEIGHT)
-		TitleCard.draw_text(self, deed.text(), at, 17, Palette.TEXT, 4)
-		TitleCard.draw_text(self, deed.progress(), at + Vector2(300, 0), 17, QUIET, 4)
-		RuneArt.draw_count(self, &"renown", "%d renown" % deed.renown, at + Vector2(400, 0), 17, Station.RUNE, 4)
+		TitleCard.draw_text(self, deed.text(), at, TypeScale.BODY, Palette.TEXT, TypeScale.outline_of(TypeScale.BODY))
+		TitleCard.draw_text(self, deed.progress(), at + Vector2(300, 0), TypeScale.BODY, QUIET, TypeScale.outline_of(TypeScale.BODY))
+		RuneArt.draw_count(self, &"renown", "%d renown" % deed.renown, at + Vector2(400, 0), TypeScale.BODY, Station.RUNE, TypeScale.outline_of(TypeScale.BODY))
 		row += 1
 	if _map != null:
 		# A darker ground under the map: the game's own words behind it would read as part of it.
@@ -207,10 +207,10 @@ func _draw_track() -> void:
 		var mark: Array = marks[i]
 		var state: int = mark[1]
 		var at := Vector2(80.0 + step * (i + 0.5), 638.0)
-		var color: Color = [Color(0.45, 0.48, 0.55), GOLD, Palette.TEXT][state]
+		var color: Color = [Palette.DIMMED, GOLD, Palette.TEXT][state]
 		var reach := 9.0 if state == TRACK_NOW else 6.0
 		if i > 0:
-			draw_line(at - Vector2(step - 14.0, 0), at - Vector2(14.0, 0), Color(0.45, 0.48, 0.55, 0.6), 2.0)
+			draw_line(at - Vector2(step - 14.0, 0), at - Vector2(14.0, 0), Color(Palette.DIMMED, 0.6), 2.0)
 		var diamond: PackedVector2Array = [at + Vector2(0, -reach), at + Vector2(reach, 0), at + Vector2(0, reach), at + Vector2(-reach, 0)]
 		if state == TRACK_AHEAD:
 			draw_polyline(diamond + PackedVector2Array([diamond[0]]), color, 2.0)
@@ -225,7 +225,7 @@ func _draw_track() -> void:
 			_draw_cairn(at + Vector2(0, -19.0))
 		var words: String = mark[0]
 		var wide := ThemeDB.fallback_font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-		TitleCard.draw_text(self, words, at + Vector2(-wide / 2.0, 26.0), 14, color, 3)
+		TitleCard.draw_text(self, words, at + Vector2(-wide / 2.0, 26.0), TypeScale.SMALL, color, TypeScale.outline_of(TypeScale.SMALL))
 
 
 ## The stage his own cairn waits on, when the doors have not led past it; 0 when none stands.
@@ -266,7 +266,7 @@ func _draw_met_legend() -> void:
 	if cairn_stage(inventory, _depth) > 0:
 		var kept := cairn_words(inventory)
 		at -= ThemeDB.fallback_font.get_string_size(kept, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-		TitleCard.draw_text(self, kept, Vector2(at, 688.0), 14, MapOffer.CAIRN_COLOR, 3)
+		TitleCard.draw_text(self, kept, Vector2(at, 688.0), TypeScale.SMALL, MapOffer.CAIRN_COLOR, TypeScale.outline_of(TypeScale.SMALL))
 		_draw_cairn(Vector2(at - 13.0, 683.0))
 		at -= 40.0
 	for who: Array in [[MapOffer.MET_CAIRN, "Cairn", MapOffer.CAIRN_COLOR], [MapOffer.MET_SHRINE, "Hel's shrine", MapOffer.SHRINE_COLOR], [MapOffer.MET_SMITH, "Brokk", MapOffer.SMITH_COLOR]]:
@@ -274,7 +274,7 @@ func _draw_met_legend() -> void:
 			continue
 		var words: String = who[1]
 		at -= ThemeDB.fallback_font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-		TitleCard.draw_text(self, words, Vector2(at, 688.0), 14, Palette.QUIET, 3)
+		TitleCard.draw_text(self, words, Vector2(at, 688.0), TypeScale.SMALL, Palette.QUIET, TypeScale.outline_of(TypeScale.SMALL))
 		draw_circle(Vector2(at - 9.0, 683.0), 4.0, who[2])
 		at -= 30.0
 
@@ -389,7 +389,7 @@ func _build_nodes() -> void:
 				box.bg_color = Color((BOSS_NODE if is_boss else offer.color()).darkened(0.0 if lit else 0.18), strength)
 				box.set_corner_radius_all(int(side / 2.0))
 				box.set_border_width_all(3 if card >= 0 or walked else 0)
-				box.border_color = GOLD if walked else (Color.WHITE if lit else Color(1, 1, 1, 0.55))
+				box.border_color = GOLD if walked else (Palette.LIT if lit else Color(Palette.TEXT, 0.55))
 				if is_boss and card < 0 and not walked:
 					# Seen from the first stage on: where the hunt ends.
 					box.set_border_width_all(3)
@@ -412,7 +412,7 @@ func _build_nodes() -> void:
 			if card >= 0:
 				node.mouse_entered.connect(node.grab_focus)
 				node.focus_entered.connect(point)
-				node.focus_entered.connect(func() -> void: Sound.play(&"ui_move"))
+				node.focus_entered.connect(UiSound.move)
 				node.pressed.connect(func() -> void: _cards[card].pressed.emit())
 			_sheet.add_child(node)
 			_nodes.append(node)
@@ -484,30 +484,30 @@ func _draw_legend() -> void:
 	var at := Vector2(CHART.position.x + 300.0, BOX.y - 32.0)
 	for meeting: Array in MEETINGS:
 		draw_texture_rect(RuneArt.picture(meeting[0], meeting[1]), Rect2(at.x, at.y - 15.0, 18, 18), false)
-		TitleCard.draw_text(self, meeting[2], at + Vector2(24, 0), 15, Color(meeting[1], 0.95), 4)
-		at.x += 34.0 + TitleCard.width_of(meeting[2], 15)
+		TitleCard.draw_text(self, meeting[2], at + Vector2(24, 0), TypeScale.SMALL, Color(meeting[1], 0.95), TypeScale.outline_of(TypeScale.SMALL))
+		at.x += 34.0 + TitleCard.width_of(meeting[2], TypeScale.SMALL)
 	# Above them, what the map's own marks mean: a stage's picture is its prize, its colour its danger.
 	at = Vector2(CHART.position.x, BOX.y - 58.0)
 	for prize: int in range(1, MapOffer.Reward.size()):
 		draw_texture_rect(RuneArt.picture(PRIZE_PICTURES[prize], MapOffer.REWARD_COLORS[prize]), Rect2(at.x, at.y - 15.0, 18, 18), false)
-		TitleCard.draw_text(self, MapOffer.REWARD_NAMES[prize], at + Vector2(23, 0), 14, Color(MapOffer.REWARD_COLORS[prize], 0.95), 4)
-		at.x += 37.0 + TitleCard.width_of(MapOffer.REWARD_NAMES[prize], 14)
+		TitleCard.draw_text(self, MapOffer.REWARD_NAMES[prize], at + Vector2(23, 0), TypeScale.SMALL, Color(MapOffer.REWARD_COLORS[prize], 0.95), TypeScale.outline_of(TypeScale.SMALL))
+		at.x += 37.0 + TitleCard.width_of(MapOffer.REWARD_NAMES[prize], TypeScale.SMALL)
 	at.x += 14.0
 	for mood: int in MapOffer.MOODS.size():
 		draw_circle(at + Vector2(7, -6), 7.0, MapOffer.COLORS[mood])
-		TitleCard.draw_text(self, MapOffer.MOODS[mood], at + Vector2(20, 0), 14, Color(MapOffer.COLORS[mood], 0.95), 4)
-		at.x += 34.0 + TitleCard.width_of(MapOffer.MOODS[mood], 14)
+		TitleCard.draw_text(self, MapOffer.MOODS[mood], at + Vector2(20, 0), TypeScale.SMALL, Color(MapOffer.COLORS[mood], 0.95), TypeScale.outline_of(TypeScale.SMALL))
+		at.x += 34.0 + TitleCard.width_of(MapOffer.MOODS[mood], TypeScale.SMALL)
 	draw_circle(at + Vector2(7, -6), 7.0, MapOffer.SITE_COLOR)
-	TitleCard.draw_text(self, "Rest site", at + Vector2(20, 0), 14, Color(MapOffer.SITE_COLOR, 0.95), 4)
-	at.x += 34.0 + TitleCard.width_of("Rest site", 14)
+	TitleCard.draw_text(self, "Rest site", at + Vector2(20, 0), TypeScale.SMALL, Color(MapOffer.SITE_COLOR, 0.95), TypeScale.outline_of(TypeScale.SMALL))
+	at.x += 34.0 + TitleCard.width_of("Rest site", TypeScale.SMALL)
 	draw_circle(at + Vector2(7, -6), 7.0, MapOffer.TROVE_COLOR)
-	TitleCard.draw_text(self, "Treasure", at + Vector2(20, 0), 14, Color(MapOffer.TROVE_COLOR, 0.95), 4)
-	at.x += 34.0 + TitleCard.width_of("Treasure", 14)
+	TitleCard.draw_text(self, "Treasure", at + Vector2(20, 0), TypeScale.SMALL, Color(MapOffer.TROVE_COLOR, 0.95), TypeScale.outline_of(TypeScale.SMALL))
+	at.x += 34.0 + TitleCard.width_of("Treasure", TypeScale.SMALL)
 	draw_circle(at + Vector2(7, -6), 7.0, MapOffer.SHOP_COLOR)
-	TitleCard.draw_text(self, "Merchant", at + Vector2(20, 0), 14, Color(MapOffer.SHOP_COLOR, 0.95), 4)
-	at.x += 34.0 + TitleCard.width_of("Merchant", 14)
+	TitleCard.draw_text(self, "Merchant", at + Vector2(20, 0), TypeScale.SMALL, Color(MapOffer.SHOP_COLOR, 0.95), TypeScale.outline_of(TypeScale.SMALL))
+	at.x += 34.0 + TitleCard.width_of("Merchant", TypeScale.SMALL)
 	draw_circle(at + Vector2(7, -6), 7.0, MapOffer.OMEN_COLOR)
-	TitleCard.draw_text(self, "Omen", at + Vector2(20, 0), 14, Color(MapOffer.OMEN_COLOR, 0.95), 4)
+	TitleCard.draw_text(self, "Omen", at + Vector2(20, 0), TypeScale.SMALL, Color(MapOffer.OMEN_COLOR, 0.95), TypeScale.outline_of(TypeScale.SMALL))
 	# A slim bar at the window's edge: where on the sheet he looks.
 	var track := Rect2(CHART.end.x + 4.0, CHART.position.y, 3.0, CHART.size.y)
 	draw_rect(track, Color(1, 1, 1, 0.08))
@@ -555,7 +555,7 @@ func _draw_roads() -> void:
 		# Who waits at the end of each stage, along the left edge.
 		var who := Level.waits(row + 1, _map.rows[row][0]).get_slice(",", 0)
 		var now := row == _path.size()
-		TitleCard.draw_text(_sheet, "%d  %s" % [row + 1, who], Vector2(4, node_at(row + 1, 0, 3).y + 5.0), 14, GOLD if now else Color(grey, 0.9 if row > _path.size() else 0.5), 3)
+		TitleCard.draw_text(_sheet, "%d  %s" % [row + 1, who], Vector2(4, node_at(row + 1, 0, 3).y + 5.0), TypeScale.SMALL, GOLD if now else Color(grey, 0.9 if row > _path.size() else 0.5), TypeScale.outline_of(TypeScale.SMALL))
 	# Where he stands: a gold ring around his stage and the words under it.
 	var stands := here(_path)
 	if stands.x >= 0 and stands.x < _map.rows.size():
@@ -565,7 +565,7 @@ func _draw_roads() -> void:
 		_sheet.draw_arc(spot, reach + 11.0, 0.0, TAU, 40, Color(GOLD, 0.35), 1.0, true)
 		var font := ThemeDB.fallback_font
 		var wide := font.get_string_size("You are here", HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-		TitleCard.draw_text(_sheet, "You are here", spot + Vector2(-wide / 2.0, reach + 25.0), 13, GOLD, 3)
+		TitleCard.draw_text(_sheet, "You are here", spot + Vector2(-wide / 2.0, reach + 25.0), TypeScale.SMALL, GOLD, TypeScale.outline_of(TypeScale.SMALL))
 	if _pointed.x >= 0:
 		var side := (TOP_NODE if _map.rows[_pointed.x].size() == 1 else NODE) / 2.0 + 5.0
 		_sheet.draw_arc(node_at(_pointed.x + 1, _pointed.y, _map.rows[_pointed.x].size()), side, 0.0, TAU, 32, Color(1, 1, 1, 0.9), 2.0, true)

@@ -65,6 +65,15 @@ func _home() -> void:
 	bag.souls = 60
 	bag.renown = 40
 	bag.add_orbs(Orb.Kind.EMBER, 3)
+	# The hunt's map, as the shipped game shows it at the table.
+	var roads_were := _main.roads
+	_main.roads = true
+	_main.open_station(Station.Kind.MAPS)
+	await _frames(50)
+	await _shot("18_station_hunt_map")
+	_main.map_view.close()
+	_main.roads = roads_were
+	await _frames(4)
 	for kind: Station.Kind in [Station.Kind.MAPS, Station.Kind.FORGE, Station.Kind.RUNES, Station.Kind.WELL]:
 		_main.open_station(kind)
 		await _frames(50)
