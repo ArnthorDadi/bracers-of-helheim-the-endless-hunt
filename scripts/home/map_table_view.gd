@@ -454,20 +454,56 @@ func _draw_legend() -> void:
 		draw_rect(Rect2(track.position.x, track.position.y + (-_sheet.position.y / SHEET_HEIGHT) * track.size.y, 3.0, track.size.y * share), Color(1, 1, 1, 0.45))
 
 
+## The map's sheet: an old hide, darker at its edge, with ink the colour of bone.
+const HIDE := Color(0.17, 0.135, 0.1, 0.96)
+const HIDE_EDGE := Color(0.42, 0.33, 0.22, 0.9)
+const HIDE_STAIN := Color(0.0, 0.0, 0.0, 0.16)
+const INK := Color(0.82, 0.74, 0.6)
+## A road not yet his is a broken line of ink: so long a stroke, so long a gap.
+const ROAD_DASH := 9.0
+
+
+## The stage he stands on: row and column, or (-1, -1) before the hunt's first step.
+static func here(path: Array[int]) -> Vector2i:
+	return Vector2i(path.size() - 1, path[-1]) if not path.is_empty() else Vector2i(-1, -1)
+
+
 func _draw_roads() -> void:
-	var grey := Color(0.5, 0.54, 0.62)
+	var grey := INK
+	# The hide itself, under everything on it: its edge inked twice, and a darker band for every second stage.
+	var hide := Rect2(Vector2.ZERO, _sheet.size)
+	_sheet.draw_rect(hide, HIDE)
+	for row: int in _map.rows.size():
+		if row % 2 == 1:
+			_sheet.draw_rect(Rect2(0.0, node_at(row + 1, 0, 3).y - MAP_STEP.y / 2.0, hide.size.x, MAP_STEP.y), HIDE_STAIN)
+	_sheet.draw_rect(hide.grow(-3.0), HIDE_EDGE, false, 2.0)
+	_sheet.draw_rect(hide.grow(-8.0), Color(HIDE_EDGE, 0.35), false, 1.0)
 	for row: int in _map.links.size():
 		for column: int in _map.links[row].size():
 			var from := node_at(row + 1, column, _map.rows[row].size())
 			for to: int in _map.links[row][column]:
 				var walked := row + 1 < _path.size() and _path[row] == column and _path[row + 1] == to
 				var open := row == _path.size() - 1 and _path[row] == column
-				_sheet.draw_line(from, node_at(row + 2, to, _map.rows[row + 1].size()), GOLD if walked else (Color(1, 1, 1, 0.85) if open else Color(grey, 0.4)), 3.0 if walked or open else 2.0, true)
+				var end := node_at(row + 2, to, _map.rows[row + 1].size())
+				if walked or open:
+					_sheet.draw_line(from, end, GOLD if walked else Color(1, 1, 1, 0.9), 3.0, true)
+				else:
+					_sheet.draw_dashed_line(from, end, Color(grey, 0.5), 2.0, ROAD_DASH, true, true)
 	for row: int in _map.rows.size():
 		# Who waits at the end of each stage, along the left edge.
 		var who := Level.waits(row + 1, _map.rows[row][0]).get_slice(",", 0)
 		var now := row == _path.size()
 		TitleCard.draw_text(_sheet, "%d  %s" % [row + 1, who], Vector2(4, node_at(row + 1, 0, 3).y + 5.0), 14, GOLD if now else Color(grey, 0.9 if row > _path.size() else 0.5), 3)
+	# Where he stands: a gold ring around his stage and the words under it.
+	var stands := here(_path)
+	if stands.x >= 0 and stands.x < _map.rows.size():
+		var spot := node_at(stands.x + 1, stands.y, _map.rows[stands.x].size())
+		var reach := (TOP_NODE if _map.rows[stands.x].size() == 1 else NODE) / 2.0
+		_sheet.draw_arc(spot, reach + 7.0, 0.0, TAU, 40, GOLD, 2.0, true)
+		_sheet.draw_arc(spot, reach + 11.0, 0.0, TAU, 40, Color(GOLD, 0.35), 1.0, true)
+		var font := ThemeDB.fallback_font
+		var wide := font.get_string_size("You are here", HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		TitleCard.draw_text(_sheet, "You are here", spot + Vector2(-wide / 2.0, reach + 25.0), 13, GOLD, 3)
 	if _pointed.x >= 0:
 		var side := (TOP_NODE if _map.rows[_pointed.x].size() == 1 else NODE) / 2.0 + 5.0
 		_sheet.draw_arc(node_at(_pointed.x + 1, _pointed.y, _map.rows[_pointed.x].size()), side, 0.0, TAU, 32, Color(1, 1, 1, 0.9), 2.0, true)
