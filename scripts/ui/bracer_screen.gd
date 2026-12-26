@@ -232,22 +232,6 @@ func _build() -> void:
 	add_child(_cursor)
 
 
-func _add_button(button: Button, place: Rect2, action: Callable) -> void:
-	button.position = place.position
-	button.size = place.size
-	button.add_theme_font_size_override("font_size", 14)
-	for state: String in ["normal", "hover", "pressed", "disabled"]:
-		var box := StyleBoxFlat.new()
-		box.bg_color = StationView.PANEL.lightened(0.08 if state == "hover" else 0.0)
-		box.border_color = Palette.LIT if state == "hover" else StationView.BORDER
-		box.set_border_width_all(2)
-		button.add_theme_stylebox_override(state, box)
-	# So Space and Enter never press it by surprise.
-	button.focus_mode = Control.FOCUS_NONE
-	button.pressed.connect(action)
-	add_child(button)
-
-
 func _show_gold() -> void:
 	_gold.text = "%d gold" % player.inventory.gold
 

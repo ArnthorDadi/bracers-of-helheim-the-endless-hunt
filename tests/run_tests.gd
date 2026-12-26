@@ -47,6 +47,10 @@ func _initialize() -> void:
 	quit(1 if _failed > 0 else 0)
 
 
+## How many colours each folder of menu scripts still writes out itself. Lower it when one moves to Palette; never raise it.
+const COLORS_WRITTEN := {"ui": 164, "home": 110, "menu": 21}
+
+
 func _check(label: String, actual: Variant, expected: Variant) -> void:
 	var same: bool = is_equal_approx(actual, expected) if expected is float else actual == expected
 	if same:
@@ -2877,6 +2881,20 @@ func _test_palette() -> void:
 					if int(found.get_string(1)) < 12:
 						tiny.append("%s: %s" % [file, found.get_string(1)])
 	_check("no words are written smaller than 18 px on a 1080 screen", [tiny, TypeScale.PLAIN.min() >= 12], [PackedStringArray(), true])
+	# The colours still written out in the menus' own scripts, by folder. The number only goes down: a new
+	# colour belongs in Palette, and one moved there lowers its folder's number here.
+	var written := {}
+	for folder: String in ["ui", "home", "menu"]:
+		var count := 0
+		for file: String in DirAccess.get_files_at("res://scripts/%s" % folder):
+			if not file.ends_with(".gd") or file == "palette.gd":
+				continue
+			for line: String in FileAccess.get_file_as_string("res://scripts/%s/%s" % [folder, file]).split("\n"):
+				if not line.strip_edges().begins_with("#"):
+					count += line.count("Color(")
+		written[folder] = count
+	_check("no new colour is written outside Palette: ui %d, home %d, menu %d" % [written["ui"], written["home"], written["menu"]],
+		[written["ui"] <= COLORS_WRITTEN["ui"], written["home"] <= COLORS_WRITTEN["home"], written["menu"] <= COLORS_WRITTEN["menu"]], [true, true, true])
 	var loud: PackedStringArray = []
 	for folder: String in ["res://scripts", "res://scripts/ui", "res://scripts/home", "res://scripts/menu"]:
 		for file: String in DirAccess.get_files_at(folder):
