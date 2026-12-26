@@ -146,12 +146,13 @@ func _fit() -> void:
 
 ## The mark of the chosen row in a column, on any canvas item of `size`: a band of light that fades to the right,
 ## a cut diamond before the words and a line under them. `glow` is the band's strength, 0 to 1 / 2.2.
-static func draw_mark(canvas: Control, color: Color, glow: float, words_at: float, letters: float) -> void:
+## The diamond stands at half the height, or at `diamond_at` for words that are not in the middle.
+static func draw_mark(canvas: Control, color: Color, glow: float, words_at: float, letters: float, diamond_at := -1.0) -> void:
 	var box := canvas.size
 	var near := Color(color, minf(1.0, glow * 2.2))
 	var far := Color(color, 0.0)
 	canvas.draw_polygon([Vector2.ZERO, Vector2(box.x, 0), box, Vector2(0, box.y)], [near, far, far, near])
-	var middle := Vector2(words_at - DIAMOND_GAP, box.y / 2.0)
+	var middle := Vector2(words_at - DIAMOND_GAP, box.y / 2.0 if diamond_at < 0.0 else diamond_at)
 	var reach := letters * 0.3
 	var diamond: PackedVector2Array = [middle + Vector2(0, -reach), middle + Vector2(reach, 0), middle + Vector2(0, reach), middle + Vector2(-reach, 0), middle + Vector2(0, -reach)]
 	RuneTitle.stroke_on(canvas, diamond, letters * 0.16 + 3.0, Palette.outline())
