@@ -60,8 +60,6 @@ const SITE_ODDS := 0.35
 const SITE_COLOR := Color(0.5, 0.9, 0.55)
 ## The share of his health resting at one gives back.
 const SITE_HEAL := 0.3
-## Embers for working at one instead.
-const SITE_EMBERS := 4
 ## The stages a rest site may stand on: never the first two, never the camp before the end boss nor his own stage.
 const SITE_FIRST := 3
 const SITE_LAST := Run.LENGTH - 2

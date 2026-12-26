@@ -688,7 +688,7 @@ static func _describe(offer: MapOffer, on_the_way := false) -> String:
 		lines.append("")
 		lines.append("Choose one by the fire:")
 		lines.append("%s Rest: %d%% of your health back" % [RuneArt.inline(&"rest", MapOffer.SITE_COLOR, 16), roundi(MapOffer.SITE_HEAL * 100.0)])
-		lines.append("%s Work: %d embers" % [RuneArt.inline(&"ember", MapOffer.REWARD_COLORS[MapOffer.Reward.ORBS], 16), MapOffer.SITE_EMBERS])
+		lines.append("%s Work: one rune or side weapon gains a level" % RuneArt.inline(&"renown", SiteView.WORK_COLOR, 16))
 		lines.append("")
 		lines.append("No gift of the gods, no boss, no souls.")
 		return "\n".join(lines)

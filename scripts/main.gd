@@ -792,13 +792,23 @@ func _give_reward() -> void:
 	hud.show_message(words, color)
 
 
-## What he chose at a rest site: to rest, or to work on his bracer. Then the way on, from the stage after it.
+## What he chose at a rest site: to rest, or to work on one rune or side weapon, which gains a level.
+## Then the way on, from the stage after it.
 func _rest_at_site(choice: int) -> void:
-	_log_room("Rest site", "work" if choice == SiteView.WORK else "rest")
-	if choice == SiteView.WORK:
-		player.inventory.add_orbs(Orb.Kind.EMBER, MapOffer.SITE_EMBERS)
-		hud.show_message("You worked by the fire: + %d Dwarven Embers" % MapOffer.SITE_EMBERS, MapOffer.REWARD_COLORS[MapOffer.Reward.ORBS])
-		Sound.play(&"equip")
+	var said := site_view.choice(choice)
+	var kind: int = said.get("kind", SiteView.Kind.REST)
+	var worked := false
+	if kind == SiteView.Kind.RUNE:
+		worked = player.inventory.raise_rune(said["rune"] as Rune)
+		if worked:
+			hud.show_message("You worked by the fire: %s is now level %d" % [(said["rune"] as Rune).title, (said["rune"] as Rune).level], said["color"])
+	elif kind == SiteView.Kind.SIDE:
+		worked = player.inventory.raise_side(said["rise"])
+		if worked:
+			hud.show_message("You worked by the fire: %s is now level %d" % [player.inventory.growth.side_title(said["rise"]), player.inventory.growth.held(said["rise"])], said["color"])
+	_log_room("Rest site", "work" if worked else "rest")
+	if worked:
+		Sound.play(&"power_up")
 	else:
 		var wounded := player.health
 		player.heal(player.max_health() * MapOffer.SITE_HEAL)

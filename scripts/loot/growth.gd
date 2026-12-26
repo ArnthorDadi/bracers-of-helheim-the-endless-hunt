@@ -220,6 +220,15 @@ func take(rise: int) -> void:
 		taken.append(rise)
 
 
+## A side weapon he holds gains a level without a level of his own being spent on it: a rest site's work.
+## It counts among what he took, as any level of it does. False when it is not his, or at its highest.
+func raise(rise: int) -> bool:
+	if not is_side(rise) or held(rise) == 0 or held(rise) >= SIDE_MOST:
+		return false
+	taken.append(rise)
+	return true
+
+
 static func is_side(rise: int) -> bool:
 	return rise >= SIDE_BASE and rise < SIDE_BASE + SIDE.size()
 

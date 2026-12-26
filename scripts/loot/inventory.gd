@@ -310,6 +310,25 @@ func take_blessing(blessing: int) -> void:
 	changed.emit()
 
 
+## A rest site's work on a rune in his bracer: one level more.
+func raise_rune(rune: Rune) -> bool:
+	if rune == null or not bracer.sockets.slice(0, bracer.socket_count).has(rune):
+		return false
+	rune.level += 1
+	bless()
+	changed.emit()
+	return true
+
+
+## A rest site's work on a side weapon he holds: one level more. False at its highest.
+func raise_side(rise: int) -> bool:
+	if not growth.raise(rise):
+		return false
+	bless()
+	changed.emit()
+	return true
+
+
 ## He chooses a rise for a level he reached.
 func take_rise(rise: int) -> void:
 	growth.take(rise)

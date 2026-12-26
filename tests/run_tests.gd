@@ -878,6 +878,22 @@ func _test_home() -> void:
 			worded = worded and not (door.prizes.has(MapOffer.Prize.RUNES) and (door.reward == MapOffer.Reward.RUNES or door.reward == MapOffer.Reward.NONE))
 	_check("no door promises a support for certain where the room gives three of them or the hunt ends: another bonus stands there",
 		[twice.prizes, sure_room.prizes, worded], [[MapOffer.Prize.FORTUNE, MapOffer.Prize.SOULS] as Array[MapOffer.Prize], [MapOffer.Prize.RUNES] as Array[MapOffer.Prize], true])
+	var worker := Inventory.new()
+	var worked_rune := worker.bracer.main_rune()
+	var worked_level := worked_rune.level
+	var loose := RuneLibrary.find(&"reach")
+	worker.growth.main = worked_rune.id
+	var worker_side: int = worker.growth.side_offers()[0]
+	var not_his := worker.raise_side(worker_side)
+	worker.growth.waiting = 1
+	worker.take_rise(worker_side)
+	var growth_level := worker.growth.level()
+	var raised: Array[bool] = []
+	for i: int in Growth.SIDE_MOST:
+		raised.append(worker.raise_side(worker_side))
+	_check("a rest site's work raises a rune in his bracer by a level, never one that is not there; a side weapon he holds by a level up to its highest, never one he lacks",
+		[worker.raise_rune(worked_rune), worked_rune.level, worker.raise_rune(loose), worker.raise_rune(null), not_his, raised, worker.growth.held(worker_side), worker.growth.level() - growth_level],
+		[true, worked_level + 1, false, false, false, [true, true, true, true, false], Growth.SIDE_MOST, Growth.SIDE_MOST - 1])
 	var room_card := Loot.of_room(MapOffer.Reward.GOLD, 4)
 	_check("a room's prize can stand as a card beside a support rune, in its own words and colour",
 		[room_card.kind, room_card.title(), room_card.says(), room_card.color(), room_card.gear(), HoardView.tag(room_card)],
