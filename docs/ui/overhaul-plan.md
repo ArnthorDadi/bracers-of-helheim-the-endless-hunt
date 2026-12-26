@@ -93,8 +93,8 @@ Each carries its own motion and sound, so screens cannot differ.
 
 Settings and Controls are carved when opened from the title and plain when opened from pause. One look for both.
 
-- [ ] 16. Pause menu and its "Give up the hunt?" confirm (`pause_menu.gd`); title's "Start over?" confirm
-- [ ] 17. Settings, Controls and sparring picker: same look from title and from pause
+- [x] 16. Pause menu and its "Give up the hunt?" confirm (`pause_menu.gd`); title's "Start over?" confirm
+- [x] 17. Settings, Controls and sparring picker: same look from title and from pause
 
 ### Rollout: card screens
 
