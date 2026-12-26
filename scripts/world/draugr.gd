@@ -351,6 +351,9 @@ func take_hit(parts: Dictionary, knockback: Vector2, fling := knockback, crit :=
 	level.sound(&"hit", ground)
 	_show_hit(dealt, fling, Chanter.COLOR if ward_left > 0.0 else _strongest_color(parts), crit)
 	_lose_health(dealt, fling)
+	# Lightning that finds him in water runs on through the pool.
+	if parts.get(&"lightning", 0.0) > 0.0:
+		level.arc(self, parts[&"lightning"])
 
 
 ## Slain outright when he has this share of his health or less. Returns whether he was.

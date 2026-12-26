@@ -988,6 +988,24 @@ func slow_at(at: Vector2) -> float:
 	return mire.slow() if mire != null else 1.0
 
 
+## Lightning struck `struck`. If he stands in water that can carry it, it runs through the pool: to every other
+## one of the dead in it, and a little of it to him if he wades there. Returns how many it reached.
+func arc(struck: Draugr, lightning: float) -> int:
+	var pool := mire_at(struck.ground)
+	if pool == null or not pool.carries() or lightning <= 0.0:
+		return 0
+	pool.charge()
+	var reached := 0
+	for enemy: Draugr in enemies.duplicate():
+		if enemy != struck and enemy.health > 0.0 and pool.holds(enemy.ground):
+			enemy.take_hit({&"lightning": lightning * Mire.ARC_SHARE}, Vector2.ZERO)
+			reached += 1
+	if pool.holds(player.ground) and not player.is_dead():
+		player.take_damage(minf(lightning * Mire.ARC_HIM, player.max_health() * Mire.ARC_CAP), false, "Lightning in the water")
+	sound(&"hit", pool.ground)
+	return reached
+
+
 ## The mud or water that lies here. Null on dry ground.
 func mire_at(at: Vector2) -> Mire:
 	for mire: Mire in mires:
