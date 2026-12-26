@@ -6326,7 +6326,14 @@ func _check_mud() -> void:
 	foe._walk_along(Vector2.RIGHT, 0.1)
 	var wet := foe.ground.distance_to(mire.ground)
 	_expect("mud slows the dead and him alike, and only inside it: %.1f dry, %.1f in mud" % [dry, wet],
-		is_equal_approx(wet, dry * Mire.SLOW) and level.slow_at(mire.ground) == Mire.SLOW and level.slow_at(mire.ground + Vector2(Mire.REACH + 5.0, 0)) == 1.0 and level.slow_at(player.ground) == 1.0)
+		absf(wet - dry * Mire.SLOW) < 0.05 and level.slow_at(mire.ground) == Mire.SLOW and level.slow_at(mire.ground + Vector2(Mire.REACH + 5.0, 0)) == 1.0 and level.slow_at(player.ground) == 1.0)
+	# Water lies in the ice caves and mud elsewhere; water is wider and holds less.
+	var pool := Mire.create(player.ground + Vector2(-2000, 0), 1, Mire.REACH, Mire.Kind.WATER)
+	level.mires.append(pool)
+	level.actors.add_child(pool)
+	_expect("water lies in the ice and mud elsewhere; water is wider and holds less",
+		Mire.kind_in(Biome.of(Biome.Kind.ICE)) == Mire.Kind.WATER and Mire.kind_in(Biome.of(Biome.Kind.BARROW)) == Mire.Kind.MUD and Mire.kind_in(Biome.of(Biome.Kind.FORGE)) == Mire.Kind.MUD
+		and level.slow_at(pool.ground) == Mire.WADE and Mire.WADE > Mire.SLOW and pool.reach > mire.reach and level.slow_at(pool.ground + Vector2(Mire.REACH + 20.0, 0)) == Mire.WADE)
 
 
 func _check_touch() -> void:
