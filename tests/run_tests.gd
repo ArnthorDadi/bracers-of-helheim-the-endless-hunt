@@ -252,18 +252,15 @@ func _test_bracer_rolls() -> void:
 func _test_loot() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4
-	var owned: Array[StringName] = [&"mjolnir", &"jotunn"]
-	var repeats := 0
+	var boss_runes := 0
+	var early_runes := 0
 	for i: int in 50:
-		repeats += int(owned.has(Loot.roll(Loot.Source.BOSS, 1, 0.0, owned, rng)[0].rune.id))
-	_check("boss gives a rune you lack", repeats, 0)
+		boss_runes += Loot.roll(Loot.Source.BOSS, 1, 0.0, [&"mjolnir"], rng).filter(func(loot: Loot) -> bool: return loot.kind == Loot.Kind.RUNE and loot.rune.id != &"mjolnir" and not Loot.held.is_empty()).size()
+		early_runes += Loot.roll(Loot.Source.DRAUGR, 1, 0.0, [&"mjolnir"], rng).filter(func(loot: Loot) -> bool: return loot.kind == Loot.Kind.RUNE).size()
+	_check("no boss's own roll and no early kill is sure of a rune he lacks: a support is a boss's offer, not what lies about", early_runes < 10, true)
 	var chest := Loot.roll(Loot.Source.CHEST, 1, 0.0, [&"mjolnir", &"leap"], rng)
 	_check("the first chest has a second skill", chest.any(func(loot: Loot) -> bool: return loot.rune != null and loot.rune.is_skill() and loot.rune.id != &"mjolnir"), true)
-	var early := []
-	for i: int in 40:
-		early.append_array(Loot.roll(Loot.Source.DRAUGR, 1, 0.0, [&"mjolnir"], rng))
 	var hammer := RuneLibrary.find(&"mjolnir")
-	_check("early kills give a support for the hammer", early.any(func(loot: Loot) -> bool: return loot.rune != null and loot.rune.supports(hammer)), true)
 	var kinds := {}
 	for i: int in 400:
 		for loot: Loot in Loot.roll(Loot.Source.ELITE, 1, 0.0, [], rng):
@@ -302,33 +299,13 @@ func _test_inventory() -> void:
 		[true, true, &"mjolnir", [&"mjolnir"] as Array[StringName]])
 
 	var target := BracerForge.roll(Bracer.Rarity.RARE, 5, bag.rng)
-	_check("there is no orb for links any more: a thread found or held is the orb for sockets, and none can be used as a thread",
-		[bag.find_orb(Orb.Kind.THREAD), bag.find_orb(Orb.Kind.AWL).count, Orb.create(Orb.Kind.THREAD).problem(target) != "", bag.buy_orb(Orb.Kind.THREAD)], [null, 2, true, false])
+	_check("there is no orb for links or for sockets any more: a thread or an awl found or held is an ember, and none can be used or bought",
+		[bag.find_orb(Orb.Kind.THREAD), bag.find_orb(Orb.Kind.AWL), bag.find_orb(Orb.Kind.EMBER).count, Orb.create(Orb.Kind.THREAD).problem(target) != "", Orb.create(Orb.Kind.AWL).problem(target) != "", bag.buy_orb(Orb.Kind.THREAD), bag.buy_orb(Orb.Kind.AWL)], [null, null, 5, true, true, false, false])
 	_check("embers need a bracer with bonuses", bag.use_orb(Orb.Kind.EMBER, small, 5), false)
 	var tight := Bracer.new()
 	tight.socket_count = 2
 	var mods := target.mods.duplicate()
-	_check("an ember rerolls bonuses", bag.use_orb(Orb.Kind.EMBER, target, 5) and target.mods != mods and bag.find_orb(Orb.Kind.EMBER).count == 2, true)
-	var awl_bag := Inventory.new()
-	awl_bag.rng.seed = 5
-	awl_bag.add_orbs(Orb.Kind.AWL, 30)
-	var awl_target := _bracer(ALL, [&"mjolnir", &"splinter", &"leap", &"reach", &"ember"])
-	awl_target.rarity = Gear.Rarity.RARE
-	# The test's link lists are constants, which cannot be changed in place.
-	awl_target.links = ALL.duplicate()
-	awl_target.socket_count = 2
-	awl_target.links.assign([Vector2i(0, 1)])
-	var awl_ok := true
-	var awls_used := 0
-	while awl_target.socket_count < Bracer.MAX_SOCKETS:
-		var awl_before := awl_target.socket_count
-		awl_ok = awl_bag.use_orb(Orb.Kind.AWL, awl_target, 3) and awl_target.socket_count > awl_before and awl_target.links.size() == awl_target.socket_count - 1 and awl_ok
-		awls_used += 1
-	var awls_left: int = awl_bag.find_orb(Orb.Kind.AWL).count
-	var awl_runes: int = awl_target.sockets.filter(func(rune: Rune) -> bool: return rune != null).size()
-	_check("an awl cuts one more socket each time and links it; its runes stay; with every socket there it is refused and not spent",
-		[awl_ok, awls_used == 3, awl_runes, awl_bag.use_orb(Orb.Kind.AWL, awl_target, 3), awl_bag.find_orb(Orb.Kind.AWL).count == awls_left, awls_left == 30 - awls_used],
-		[true, true, 5, false, true, true])
+	_check("an ember rerolls bonuses", bag.use_orb(Orb.Kind.EMBER, target, 5) and target.mods != mods and bag.find_orb(Orb.Kind.EMBER).count == 4, true)
 	var squeeze: Array[Rune] = [RuneLibrary.find(&"splinter"), RuneLibrary.find(&"reach"), null, RuneLibrary.find(&"mjolnir"), RuneLibrary.find(&"ember")]
 	var squeezed := Inventory._squeezed(squeeze, 2)
 	_check("squeezed into two sockets the skill rune takes the last support's place and the rest is left out",
@@ -371,24 +348,9 @@ func _test_inventory() -> void:
 		rolled.append(Loot.prize(3, 0.0, relic_dice))
 	_check("no pick rolls armor any more, and artifacts are rolled in its place",
 		[rolled.any(func(one: Loot) -> bool: return one.kind == Loot.Kind.ARMOR), rolled.any(func(one: Loot) -> bool: return one.kind == Loot.Kind.ARTIFACT)], [false, true])
-	_check("picked up, a rune goes into the bracer, and a rune he owns or a worse bracer is not taken: nothing is laid in a bag",
-		[picked, bagless.bracer.sockets[1].id, bagless.slots.count(null)], [[true, "", ""], &"splinter", Inventory.SLOTS])
-	var awl_mythic := _bracer(ALL, [])
-	awl_mythic.rarity = Gear.Rarity.MYTHIC
-	_check("an awl is refused by mythic bracers, and is loot a room can promise", [Orb.create(Orb.Kind.AWL).problem(awl_mythic) != "",
-		Loot.of(Loot.Kind.AWL).title(), Loot.of(Loot.Kind.AWL).says(), Orb.Kind.size() == Orb.TITLES.size() and Orb.Kind.size() == Orb.PICTURES.size() and Orb.Kind.size() == Inventory.ORB_PRICES.size() and RuneArt.PICTURES.has(&"awl")],
-		[true, "Sindri's Awl", "One more socket for a bracer", true])
-	var awl_dice := RandomNumberGenerator.new()
-	awl_dice.seed = 11
-	var awl_seen := 0
-	for turn: int in 400:
-		awl_seen += int(Loot.choice(3, 0.0, awl_dice).kind == Loot.Kind.AWL)
-	_check("no chest prize is ever an awl: a socket is chosen a road for, not found", awl_seen, 0)
-	var sleeper := Inventory.new()
-	sleeper.add_orbs(Orb.Kind.AWL, 1)
-	_check("nor does an awl cut a sleeping bracer: the first boss wakes it", [sleeper.use_orb(Orb.Kind.AWL, sleeper.bracer, 1), sleeper.bracer.socket_count, sleeper.find_orb(Orb.Kind.AWL).count], [false, 1, 1])
-	_check("one who chose no road for a socket has three once the third boss has fallen and four once the sixth has, and the fifth is only chosen",
-		[Run.socket_floor(1), Run.socket_floor(2), Run.socket_floor(3), Run.socket_floor(5), Run.socket_floor(6), Run.socket_floor(Run.LENGTH)], [0, 0, 3, 3, 4, 4])
+	_check("picked up, a rune goes into the bracer, a second opens a socket of its own, and a worse bracer is not taken: nothing is laid in a bag",
+		[picked, bagless.bracer.sockets[1].id, bagless.bracer.socket_count, bagless.slots.count(null)], [[true, "A socket opens for Ymir's Reach", ""], &"splinter", 3, Inventory.SLOTS])
+	_check("the awl is no loot any more, though its number stays for old saves", [Orb.USED, Orb.Kind.size() == Orb.TITLES.size() and Orb.Kind.size() == Orb.PICTURES.size() and Orb.Kind.size() == Inventory.ORB_PRICES.size()], [[Orb.Kind.EMBER] as Array[Orb.Kind], true])
 	small.mods = [StatMod.make(&"max_health", StatMod.Kind.FLAT, -40.0)]
 	_check("mythic drawback lowers health", bag.stat(&"max_health", 100.0), 60.0)
 	var mythic_dice := RandomNumberGenerator.new()
@@ -436,7 +398,7 @@ func _test_old_save() -> void:
 	_check("an old save loads", [loaded["result"], loaded["depth"]], [SaveFile.Result.LOADED, 6])
 	_check("the runes in its bracer keep their levels; the one that lay loose is left behind", [bag.find_rune(&"mjolnir").level, bag.find_rune(&"leap"), bag.owned_runes().size()], [3, null, 2])
 	_check("its loose bracers are left behind", bag.slots.filter(func(item: RefCounted) -> bool: return item is Bracer).size(), 0)
-	_check("its orbs are kept, its threads as awls", [bag.find_orb(Orb.Kind.THREAD), bag.find_orb(Orb.Kind.AWL).count, bag.find_orb(Orb.Kind.EMBER).count], [null, 4, 7])
+	_check("its orbs are kept, its threads as embers", [bag.find_orb(Orb.Kind.THREAD), bag.find_orb(Orb.Kind.AWL), bag.find_orb(Orb.Kind.EMBER).count], [null, null, 11])
 	SaveFile.write(path, bag, 6)
 	var again := Inventory.new()
 	SaveFile.read(path, again)
@@ -703,15 +665,13 @@ func _test_reading() -> void:
 		[named_arm.mods[0].value, named_arm.mods[1].value >= 0.09 and named_arm.mods[1].value <= 0.14], [1.0, true])
 	var grades_seen: Array[String] = []
 	var never_weaker := true
-	hunt_bag.add_orbs(Orb.Kind.AWL, 9)
-	hunt_bag.add_orbs(Orb.Kind.THREAD, 9)
-	while named_arm.socket_count < Bracer.MAX_SOCKETS or named_arm.links.size() < Bracer.MAX_SOCKETS - 1:
+	while named_arm.socket_count < Bracer.MAX_SOCKETS:
 		var was := named_arm.mods[1].value
 		var was_grade := named_arm.grade()
-		hunt_bag.use_orb(Orb.Kind.AWL if named_arm.socket_count < Bracer.MAX_SOCKETS else Orb.Kind.THREAD, named_arm, 1)
+		hunt_bag.grant_socket()
 		never_weaker = never_weaker and named_arm.mods[1].value >= was and named_arm.grade() >= was_grade
 		grades_seen.append(named_arm.grade_letter())
-	_check("each socket or link added never lowers the grade or a bonus, and with all five linked it is grade S at 90% or more",
+	_check("each socket opened never lowers the grade or a bonus, and with all five linked it is grade S at 90% or more",
 		[never_weaker, grades_seen[-1], named_arm.mods[0].value, named_arm.mods[1].value >= 0.27 and named_arm.mods[1].value <= 0.3], [true, "S", 2.0, true])
 	var steps_arm := Bracer.new()
 	steps_arm.full.append(StatMod.make(&"damage", StatMod.Kind.INCREASED, 1.0))
@@ -741,30 +701,34 @@ func _test_reading() -> void:
 	RuneLibrary.main = &""
 	var sleep_dice := RandomNumberGenerator.new()
 	sleep_dice.seed = 21
-	Loot.sockets_full = false
-	Loot.asleep = true
+	Loot.held = [&"mjolnir", &"splinter"] as Array[StringName]
 	var slept: Array[Loot] = []
 	for i: int in 300:
 		slept.append(Loot.choice(1, 0.0, sleep_dice))
 		slept.append(Loot.found_rune(sleep_dice))
-	slept.append(Loot.socket_orb())
-	_check("while his bracer sleeps no orb for more sockets is found, and no support he would have no socket for",
-		[slept.any(func(loot: Loot) -> bool: return loot.kind == Loot.Kind.AWL), slept.any(func(loot: Loot) -> bool: return loot.kind == Loot.Kind.RUNE and not loot.rune.is_skill())], [false, false])
-	Loot.asleep = false
-	_check("awake, the orb for more sockets is found again", Loot.socket_orb().kind, Loot.Kind.AWL)
+		slept.append_array(Loot.roll(Loot.Source.CHEST, 1, 0.0, Loot.held, sleep_dice))
+	_check("no chest and no hoard turns up a rune he lacks, nor an orb for sockets: only his own, which grow",
+		[slept.any(func(loot: Loot) -> bool: return loot.kind == Loot.Kind.AWL), slept.any(func(loot: Loot) -> bool: return loot.kind == Loot.Kind.RUNE and not loot.rune.is_skill() and not Loot.held.has(loot.rune.id)), slept.any(func(loot: Loot) -> bool: return loot.kind == Loot.Kind.RUNE and loot.rune.id == &"splinter")], [false, false, true])
+	Loot.held = [] as Array[StringName]
 	var hammer := RuneLibrary.find(&"mjolnir")
-	var offered := Loot.waking(hammer, [&"mjolnir"] as Array[StringName], sleep_dice)
+	var offered := Loot.rune_choices(hammer, [&"mjolnir"] as Array[StringName], sleep_dice)
 	var offered_ids: Array[StringName] = []
 	for loot: Loot in offered:
 		if not offered_ids.has(loot.rune.id):
 			offered_ids.append(loot.rune.id)
-	_check("a waking bracer offers three supports, each another, each one that feeds his skill",
-		[offered.size(), offered_ids.size(), offered.all(func(loot: Loot) -> bool: return not loot.rune.is_skill() and loot.rune.supports(hammer))], [Loot.WAKING_CHOICES, Loot.WAKING_CHOICES, true])
+	_check("a waking bracer and a room of runes offer three supports, each another, each one that feeds his skill",
+		[offered.size(), offered_ids.size(), offered.all(func(loot: Loot) -> bool: return not loot.rune.is_skill() and loot.rune.supports(hammer))], [Loot.RUNE_CHOICES, Loot.RUNE_CHOICES, true])
 	var all_supports: Array[StringName] = []
 	for rune: Rune in RuneLibrary.all():
 		if not rune.is_skill():
 			all_supports.append(rune.id)
-	_check("none that he has already: with every support his, it offers nothing", Loot.waking(hammer, all_supports, sleep_dice).size(), 0)
+	var all_runes := all_supports.duplicate()
+	all_runes.append(&"mjolnir")
+	var few := all_supports.slice(2)
+	few.append(&"mjolnir")
+	var few_offered := Loot.rune_choices(hammer, few, sleep_dice)
+	_check("where fewer than three are left to find, runes he holds stand beside them to grow; with every rune his, all three are his own",
+		[few_offered.size(), few_offered.filter(func(loot: Loot) -> bool: return not few.has(loot.rune.id)).size() <= 2, Loot.rune_choices(hammer, all_runes, sleep_dice).all(func(loot: Loot) -> bool: return all_runes.has(loot.rune.id))], [3, true, true])
 	RuneLibrary.known = known_before
 	RuneLibrary.main = main_before
 	var prize_dice := RandomNumberGenerator.new()
@@ -777,23 +741,8 @@ func _test_reading() -> void:
 	_check("no chest, boss, hoard or elite ever gives a bracer", bracer_prizes, 0)
 	var hungry_dice := RandomNumberGenerator.new()
 	hungry_dice.seed = 9
-	var fed := 0
-	var hungry := 0
-	for i: int in 400:
-		fed += int(Loot.choice(2, 0.0, hungry_dice).kind == Loot.Kind.AWL)
-		hungry += int(Loot.roll(Loot.Source.BOSS, 2, 0.0, [&"mjolnir"] as Array[StringName], hungry_dice).any(func(loot: Loot) -> bool: return loot.kind == Loot.Kind.AWL))
-	var useless := 0
-	var embers := 0
-	Loot.sockets_full = true
-	for i: int in 400:
-		var full_prize := Loot.choice(2, 0.0, hungry_dice)
-		useless += int(full_prize.kind == Loot.Kind.AWL)
-		embers += int(full_prize.kind == Loot.Kind.EMBER)
-	Loot.sockets_full = false
-	_check("with every socket cut, no prize is the orb for more: an ember lies in its place (%d embers of 400)" % embers, [useless, embers > 110], [0, true])
-	_check("however few his sockets, no chest's prize and no boss's roll leans towards the orb for more", [fed, hungry], [0, 0])
 	var boss_fresh := Loot.fresh_support(RuneLibrary.find(&"mjolnir"), [&"mjolnir", &"splinter"] as Array[StringName], hungry_dice)
-	_check("what a boss's three always hold is a support he lacks that feeds his skill: %s" % boss_fresh.rune.title,
+	_check("the support a boss offers by luck is one he lacks that feeds his skill: %s" % boss_fresh.rune.title,
 		[boss_fresh.rune.is_skill(), boss_fresh.rune.id != &"splinter", boss_fresh.rune.supports(RuneLibrary.find(&"mjolnir"))], [false, true, true])
 	var orb_dice := RandomNumberGenerator.new()
 	orb_dice.seed = 31
@@ -898,25 +847,39 @@ func _test_home() -> void:
 	_check("a map is named for its dangers and its biome", [MapOffer.new().title(), cold.title()], ["Quiet barrow", "Restless ice cave"])
 	_check("every danger and prize turns up", [dangers.size(), prizes.size()], [MapOffer.Danger.size(), MapOffer.Prize.size()])
 	_check("every danger and prize has words", [MapOffer.DANGERS.size(), MapOffer.PRIZES.size()], [MapOffer.Danger.size(), MapOffer.Prize.size()])
-	_check("a plain map drops nothing extra", MapOffer.new().boss_loot(rng).size(), 0)
-	_check("and has no prize", MapOffer.new().reward_loot(rng, [], 3).size(), 0)
+	_check("a plain map has no prize", MapOffer.new().reward_loot(3).size(), 0)
 	var doors := MapOffer.three(rng)
 	var door_prizes := doors.map(func(door: MapOffer) -> int: return door.reward)
 	_check("three doors have three different prizes", [door_prizes.has(MapOffer.Reward.NONE), door_prizes[0] != door_prizes[1], door_prizes[1] != door_prizes[2], door_prizes[0] != door_prizes[2]], [false, true, true, true])
 	var prize_room := MapOffer.new()
 	prize_room.reward = MapOffer.Reward.RUNES
-	var prize_runes := prize_room.reward_loot(rng, [&"mjolnir"], 3)
-	_check("a room of runes gives two he does not have, and not the same twice", [prize_runes.size(), prize_runes.all(func(loot: Loot) -> bool: return loot.rune != null and loot.rune.id != &"mjolnir"), prize_runes[0].rune.id != prize_runes[1].rune.id], [2, true, true])
+	_check("a room of runes and a room of artifacts lay nothing on the ground: their prize is a choice", [prize_room.reward_loot(3).size(), prize_room.is_choice()], [0, true])
 	prize_room.reward = MapOffer.Reward.ARTIFACTS
-	_check("a room of artifacts gives two", prize_room.promised_artifacts(rng, 3).map(func(loot: Loot) -> int: return loot.kind), [Loot.Kind.ARTIFACT, Loot.Kind.ARTIFACT])
-	_check("which do not lie on the ground: they are in the boss's three", prize_room.reward_loot(rng, [], 3).size(), 0)
-	_check("and no other room has them", MapOffer.new().promised_artifacts(rng, 3).size(), 0)
+	_check("which a room of gold, embers or rest is not", [prize_room.reward_loot(3).size(), prize_room.is_choice(), MapOffer.new().is_choice()], [0, true, false])
 	prize_room.reward = MapOffer.Reward.GOLD
-	_check("a room of gold pays more deeper down", [prize_room.reward_loot(rng, [], 1)[0].amount, prize_room.reward_loot(rng, [], 4)[0].amount], [MapOffer.REWARD_GOLD, MapOffer.REWARD_GOLD + 3 * MapOffer.REWARD_GOLD_GROWTH])
+	_check("a room of gold pays more deeper down, and says how much", [prize_room.reward_loot(1)[0].amount, prize_room.reward_loot(4)[0].amount, MapOffer.reward_words(MapOffer.Reward.GOLD, 4), prize_room.is_choice()],
+		[MapOffer.REWARD_GOLD, MapOffer.REWARD_GOLD + 3 * MapOffer.REWARD_GOLD_GROWTH, "%d gold" % (MapOffer.REWARD_GOLD + 3 * MapOffer.REWARD_GOLD_GROWTH), false])
 	prize_room.reward = MapOffer.Reward.ORBS
-	_check("a room of orbs gives four embers and an awl", prize_room.reward_loot(rng, [], 1).map(func(loot: Loot) -> Loot.Kind: return loot.kind), [Loot.Kind.EMBER, Loot.Kind.EMBER, Loot.Kind.EMBER, Loot.Kind.EMBER, Loot.Kind.AWL])
-	_check("the forge says what a socket still takes, or what it does", [ForgeView.socket_hint(4, 10), ForgeView.socket_hint(10, 10)],
-		["You hold 4 of the 10 embers it takes.", "The new socket is linked to the one above it."])
+	_check("a room of orbs gives five embers", prize_room.reward_loot(1).map(func(loot: Loot) -> Loot.Kind: return loot.kind), [Loot.Kind.EMBER, Loot.Kind.EMBER, Loot.Kind.EMBER, Loot.Kind.EMBER, Loot.Kind.EMBER])
+	var sure_room := MapOffer.new()
+	sure_room.prizes = [MapOffer.Prize.RUNES] as Array[MapOffer.Prize]
+	_check("any room's boss offers a support rune one time in five, and for certain where the door says so", [prize_room.support_odds(), sure_room.support_odds()], [MapOffer.SUPPORT_ODDS, 1.0])
+	var twice := MapOffer.new()
+	twice.reward = MapOffer.Reward.RUNES
+	twice.prizes = [MapOffer.Prize.RUNES, MapOffer.Prize.SOULS] as Array[MapOffer.Prize]
+	twice.keep_word()
+	sure_room.reward = MapOffer.Reward.GOLD
+	sure_room.keep_word()
+	var worded := true
+	for stage: int in range(1, Run.LENGTH + 1):
+		for door: MapOffer in MapOffer.doors(stage, rng):
+			worded = worded and not (door.prizes.has(MapOffer.Prize.RUNES) and (door.reward == MapOffer.Reward.RUNES or door.reward == MapOffer.Reward.NONE))
+	_check("no door promises a support for certain where the room gives three of them or the hunt ends: another bonus stands there",
+		[twice.prizes, sure_room.prizes, worded], [[MapOffer.Prize.FORTUNE, MapOffer.Prize.SOULS] as Array[MapOffer.Prize], [MapOffer.Prize.RUNES] as Array[MapOffer.Prize], true])
+	var room_card := Loot.of_room(MapOffer.Reward.GOLD, 4)
+	_check("a room's prize can stand as a card beside a support rune, in its own words and colour",
+		[room_card.kind, room_card.title(), room_card.says(), room_card.color(), room_card.gear(), HoardView.tag(room_card)],
+		[Loot.Kind.ROOM, "%d gold" % MapOffer.reward_gold(4), "What this room promised", MapOffer.REWARD_COLORS[MapOffer.Reward.GOLD], null, "This room's prize"])
 	_check("an enemy drawn over the hunter hides him: just in front, not behind, beside or far in front",
 		[Draugr.covers(Vector2(10, 30), Vector2.ZERO), Draugr.covers(Vector2(10, -30), Vector2.ZERO), Draugr.covers(Vector2(80, 30), Vector2.ZERO), Draugr.covers(Vector2(0, 200), Vector2.ZERO)],
 		[true, false, false, false])
@@ -1585,9 +1548,9 @@ func _test_home() -> void:
 			elites_wrong += int(here > 1)
 	var plain_room := MapOffer.new()
 	var count_dice := RandomNumberGenerator.new()
-	_check("elite hunts stand on the hunt's map on doors with a fight and no one waiting, one a row at most, never on the first two stages nor the last two, and change no other room; their boss's three are all artifacts: %d on 200 maps" % elites,
-		[elites > 100, elites_wrong, elite_rest_same, elite_seen.promised_artifacts(count_dice, 3).size(), plain_room.promised_artifacts(count_dice, 3).size(), MapTableView.MEETINGS[3][2]],
-		[true, 0, true, MapOffer.ELITE_ARTIFACTS, 0, "Elite hunt"])
+	_check("elite hunts stand on the hunt's map on doors with a fight and no one waiting, one a row at most, never on the first two stages nor the last two, and change no other room; their boss gives a choice of artifacts of his own: %d on 200 maps" % elites,
+		[elites > 100, elites_wrong, elite_rest_same, elite_seen.elite, plain_room.elite, MapTableView.MEETINGS[3][2]],
+		[true, 0, true, true, false, "Elite hunt"])
 	var slots := Growth.new()
 	slots.hunt = 5
 	slots.main = &"mjolnir"
@@ -1780,16 +1743,8 @@ func _test_home() -> void:
 		[true, true, true, true, true, 36])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
 		["+1 projectile", "+2 projectiles", "+1 projectile jump"])
-	Loot.sockets_full = true
-	_check("and five embers once his bracer has every socket", prize_room.reward_loot(rng, [], 1).map(func(loot: Loot) -> Loot.Kind: return loot.kind), [Loot.Kind.EMBER, Loot.Kind.EMBER, Loot.Kind.EMBER, Loot.Kind.EMBER, Loot.Kind.EMBER])
-	Loot.sockets_full = false
-	_check("and the doors say so: a socket and an awl are named only while one can be cut",
-		[MapOffer.reward_words(MapOffer.Reward.ORBS), MapOffer.reward_words(MapOffer.Reward.ORBS, true), MapOffer.reward_words(MapOffer.Reward.FORGE), MapOffer.reward_words(MapOffer.Reward.FORGE, true)],
-		["4 embers, 1 awl", "5 embers", "A bracer socket", "4 embers"])
-	prize_room.reward = MapOffer.Reward.FORGE
-	_check("a socket does not lie on the ground", prize_room.reward_loot(rng, [], 1).size(), 0)
 	prize_room.reward = MapOffer.Reward.REST
-	_check("nor does rest", prize_room.reward_loot(rng, [], 1).size(), 0)
+	_check("rest does not lie on the ground", prize_room.reward_loot(1).size(), 0)
 	_check("every prize has its words and its color", [MapOffer.REWARDS.size(), MapOffer.REWARD_COLORS.size()], [MapOffer.Reward.size(), MapOffer.Reward.size()])
 	var socketed := Inventory.new()
 	var sockets_given := 0
@@ -1798,12 +1753,22 @@ func _test_home() -> void:
 	_check("sockets are given until the bracer has them all, each linked", [socketed.bracer.socket_count, sockets_given, socketed.bracer.links.size()], [Bracer.MAX_SOCKETS, Bracer.MAX_SOCKETS - 1, Bracer.MAX_SOCKETS - 1])
 
 	var bag := Inventory.new()
-	_check("no socket without embers", bag.add_socket(), false)
-	bag.add_orbs(Orb.Kind.EMBER, 95)
-	_check("a sleeping bracer's second socket is not for sale: the first boss gives it", [bag.socket_cost(), bag.add_socket()], [0, false])
-	bag.grant_socket()
-	_check("sockets up to five", [bag.add_socket(), bag.add_socket(), bag.add_socket(), bag.add_socket()], [true, true, true, false])
-	_check("all paid, all linked", [bag.find_orb(Orb.Kind.EMBER), bag.bracer.linked_sockets()], [null, 5])
+	var first := RuneLibrary.find(&"splinter")
+	_check("a sleeping bracer has no socket for a support he finds: the rune would open it", [bag.open_socket_for(first), bag.opens_socket(first)], [1, true])
+	var opened: Array[int] = []
+	var said: Array[bool] = []
+	for id: StringName in [&"splinter", &"reach", &"ember", &"weight"]:
+		var support := Loot.of_rune(RuneLibrary.find(id))
+		said.append(bag.opens_socket(support.rune) and bag.rune_fate(support.rune).begins_with("Opens a new socket"))
+		bag.take_rune(support)
+		opened.append(bag.bracer.socket_count)
+	_check("each support he lacks opens its own socket, linked, and says so before he takes it: up to five",
+		[opened, said, bag.bracer.linked_sockets(), bag.bracer.supports().size()], [[2, 3, 4, 5], [true, true, true, true], 5, 4])
+	var fifth := RuneLibrary.find(&"haste")
+	_check("a fifth support opens nothing: it takes the place of one he has", [bag.opens_socket(fifth), bag.open_socket_for(fifth), bag.swap_choices(fifth).size()], [false, -1, 4])
+	bag.destroy_support(2)
+	_check("a socket once open stays open: the next support fills it, and opens none", [bag.bracer.socket_count, bag.bracer.first_empty(), bag.opens_socket(fifth), bag.open_socket_for(fifth)], [5, 2, false, 2])
+	_check("nor does one he has: it grows", bag.opens_socket(RuneLibrary.find(&"reach")), false)
 
 
 func _test_armor() -> void:
@@ -1832,10 +1797,10 @@ func _test_stash() -> void:
 	bag.slots[3] = Bracer.new()
 	bag.add_orbs(Orb.Kind.EMBER, 5)
 	var buyer := Inventory.new()
-	buyer.gold = Inventory.ORB_PRICES[Orb.Kind.AWL] - 1
-	_check("an orb must be paid for", [buyer.buy_orb(Orb.Kind.AWL), buyer.find_orb(Orb.Kind.AWL) == null, buyer.gold], [false, true, Inventory.ORB_PRICES[Orb.Kind.AWL] - 1])
-	buyer.gold = Inventory.ORB_PRICES[Orb.Kind.AWL] + Inventory.ORB_PRICES[Orb.Kind.EMBER] * 2 + 5
-	_check("gold buys awls and embers, one at a time", [buyer.buy_orb(Orb.Kind.AWL), buyer.buy_orb(Orb.Kind.EMBER), buyer.buy_orb(Orb.Kind.EMBER), buyer.find_orb(Orb.Kind.AWL).count, buyer.find_orb(Orb.Kind.EMBER).count, buyer.gold], [true, true, true, 1, 2, 5])
+	buyer.gold = Inventory.ORB_PRICES[Orb.Kind.EMBER] - 1
+	_check("an orb must be paid for", [buyer.buy_orb(Orb.Kind.EMBER), buyer.find_orb(Orb.Kind.EMBER) == null, buyer.gold], [false, true, Inventory.ORB_PRICES[Orb.Kind.EMBER] - 1])
+	buyer.gold = Inventory.ORB_PRICES[Orb.Kind.EMBER] * 2 + 5
+	_check("gold buys embers, one at a time, and no orb for sockets", [buyer.buy_orb(Orb.Kind.AWL), buyer.buy_orb(Orb.Kind.EMBER), buyer.buy_orb(Orb.Kind.EMBER), buyer.find_orb(Orb.Kind.AWL), buyer.find_orb(Orb.Kind.EMBER).count, buyer.gold], [false, true, true, null, 2, 5])
 	var full := Inventory.new()
 	for i: int in Inventory.SLOTS:
 		if full.slots[i] == null:
@@ -2042,9 +2007,9 @@ func _test_stash() -> void:
 	var anvil := Inventory.new()
 	anvil.add_orbs(Orb.Kind.EMBER, 2)
 	var anvil_done := anvil.smith_work()
-	_check("the smith on the road hands over an orb of each kind, on top of what he has",
-		[anvil_done, Orb.USED.map(func(kind: Orb.Kind) -> int: return anvil.find_orb(kind).count), anvil.find_orb(Orb.Kind.THREAD)],
-		[true, [3, 1], null])
+	_check("the smith on the road hands over embers, on top of what he has",
+		[anvil_done, anvil.find_orb(Orb.Kind.EMBER).count, anvil.find_orb(Orb.Kind.THREAD)],
+		[true, 2 + Inventory.SMITH_EMBERS, null])
 	var altar := MapOffer.new()
 	var altar_plain := altar.souls()
 	altar.shrine = true
@@ -2310,7 +2275,7 @@ func _test_stash() -> void:
 	_check("on the way every door leads to the same boss, and none below the last map", [early_doors.map(func(door: MapOffer) -> int: return door.ender), Level.waits(2, early_doors[0]), Level.waits(Run.LENGTH + 1, early_doors[0])], [[-1, -1, -1], "Gullveig, the Bone Seer", ""])
 	var paying := MapOffer.new()
 	paying.prizes = [MapOffer.Prize.SOULS, MapOffer.Prize.RENOWN] as Array[MapOffer.Prize]
-	_check("a door can pay in souls and renown, which a fall does not take", [paying.souls(), paying.renown(), MapOffer.new().souls(), MapOffer.new().renown(), paying.boss_loot(RandomNumberGenerator.new()).size()], [2, 2, 0, 0, 0])
+	_check("a door can pay in souls and renown, which a fall does not take", [paying.souls(), paying.renown(), MapOffer.new().souls(), MapOffer.new().renown()], [2, 2, 0, 0])
 	var roads := MapOffer.three(RandomNumberGenerator.new())
 	_check("only the road with two dangers is watched by the gods twice", roads.map(func(road: MapOffer) -> int: return road.gifts()), [1, 1, 2])
 	_check("and its card says so, on the way only", [MapTableView._describe(roads[2], true).contains("The gods give twice"), MapTableView._describe(roads[2]).contains("give twice"), MapTableView._describe(roads[1], true).contains("give twice")], [true, false, false])

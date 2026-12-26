@@ -163,7 +163,7 @@ func setup(p_level: Level, at: Vector2) -> void:
 	ground = at
 	position = Iso.to_screen(at)
 	kind_name = Lore.folk(level.biome.kind)
-	max_health = FIRST_HEALTH * pow(1.27, level.depth - 1) * Run.late_health(level.depth) * level.offer.times(MapOffer.Danger.TOUGH, MapOffer.TOUGHER) * Menace.eased(Menace.health, level.depth)
+	max_health = FIRST_HEALTH * pow(1.27, level.depth - 1) * Run.first_ease(level.depth) * Run.late_health(level.depth) * level.offer.times(MapOffer.Danger.TOUGH, MapOffer.TOUGHER) * Menace.eased(Menace.health, level.depth)
 	health = max_health
 	damage = 5.0 * pow(1.12, level.depth - 1) * Run.late_damage(level.depth) * Menace.eased(Menace.damage, level.depth)
 	_speed = randf_range(150.0, 205.0) * level.offer.times(MapOffer.Danger.HASTE, MapOffer.FASTER) * Run.late_haste(level.depth) * Menace.eased(Menace.speed, level.depth)

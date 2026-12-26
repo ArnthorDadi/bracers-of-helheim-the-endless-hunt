@@ -3,9 +3,9 @@ extends RefCounted
 ## A stack of crafting items. Used on a bracer, one is spent each time.
 
 enum Kind { THREAD, EMBER, AWL }
-## The orbs there are. The thread is kept in the list above only for the numbers older saves hold:
-## the awl links the sockets it gives, so nothing is left for a thread to do.
-const USED: Array[Kind] = [Kind.EMBER, Kind.AWL]
+## The orbs there are. The thread and the awl are kept in the list above only for the numbers older saves
+## hold: a socket opens with the support that fills it, linked, so nothing is left for either to do.
+const USED: Array[Kind] = [Kind.EMBER]
 
 const TITLES: Array[String] = ["Norn's Thread", "Dwarven Ember", "Sindri's Awl"]
 const SHORTS: Array[String] = ["More links", "New bonuses", "One more socket"]
@@ -47,9 +47,7 @@ func problem(gear: Gear) -> String:
 	if kind == Kind.AWL:
 		if gear.rarity == Gear.Rarity.MYTHIC:
 			return "Mythic sockets never change."
-		if (gear as Bracer).is_asleep():
-			return "It sleeps: the first boss to fall wakes it."
-		return "It has every socket." if (gear as Bracer).socket_count >= Bracer.MAX_SOCKETS else ""
+		return "A socket opens with the support rune that fills it."
 	if kind == Kind.THREAD:
 		return "Every socket is linked."
 	if kind == Kind.EMBER and (gear as Bracer).is_asleep():

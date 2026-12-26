@@ -15,12 +15,19 @@ const BITS: Array[Color] = [Color(0.55, 0.85, 1.0), Color(0.85, 0.96, 1.0), Colo
 var _level: Level
 var _age := 0.0
 var _burst := false
+## How long until the burst, and how large it all is: a socket that opens later is the same light, smaller.
+var _crack := CRACK
+var _size := 1.0
 
 
-static func create(level: Level) -> Awakening:
+## `small` for a socket that opens for a new support: quicker and smaller than the waking itself.
+static func create(level: Level, small := false) -> Awakening:
 	var waking := Awakening.new()
 	waking._level = level
 	waking.material = Iso.glow()
+	if small:
+		waking._crack = CRACK * 0.6
+		waking._size = 0.6
 	return waking
 
 
@@ -28,23 +35,23 @@ func _process(_delta: float) -> void:
 	_age += _level.hit_stop.real_delta
 	# It is on his arm, and he may walk.
 	position = Iso.to_screen(_level.player.ground)
-	if not _burst and _age >= CRACK:
+	if not _burst and _age >= _crack:
 		_burst = true
-		_level.add_effect(Burst.create(_level.player.ground, 210.0, COLOR))
-		_level.add_effect(Burst.create(_level.player.ground, 120.0, Color.WHITE))
-		_level.add_effect(Shards.create(_level.player.ground, 26, BITS, Vector2.ZERO, HEIGHT))
-		_level.player.camera.shake(9.0)
-	if _age >= CRACK + FADE:
+		_level.add_effect(Burst.create(_level.player.ground, 210.0 * _size, COLOR))
+		_level.add_effect(Burst.create(_level.player.ground, 120.0 * _size, Color.WHITE))
+		_level.add_effect(Shards.create(_level.player.ground, roundi(26 * _size), BITS, Vector2.ZERO, HEIGHT))
+		_level.player.camera.shake(9.0 * _size)
+	if _age >= _crack + FADE:
 		queue_free()
 	queue_redraw()
 
 
 func _draw() -> void:
-	var grown := minf(1.0, _age / CRACK)
-	var left := 1.0 - clampf((_age - CRACK) / FADE, 0.0, 1.0)
+	var grown := minf(1.0, _age / _crack)
+	var left := 1.0 - clampf((_age - _crack) / FADE, 0.0, 1.0)
 	# The pillar: thin while it cracks, wide at the burst, then gone.
-	var wide := lerpf(4.0, 44.0, grown * grown) * left
-	var top := -PILLAR * grown
+	var wide := lerpf(4.0, 44.0, grown * grown) * left * _size
+	var top := -PILLAR * grown * _size
 	var bright := Color(COLOR, 0.6 * left)
 	var clear := Color(COLOR, 0.0)
 	# A sliver has no area to fill.
@@ -54,11 +61,11 @@ func _draw() -> void:
 	# A ring on the ground closes in on him while it cracks.
 	draw_set_transform(Vector2.ZERO, 0.0, Iso.SQUASH)
 	if grown < 1.0:
-		draw_arc(Vector2.ZERO, lerpf(190.0, 26.0, grown), 0.0, TAU, 48, Color(COLOR, 0.75 * grown), 3.0)
+		draw_arc(Vector2.ZERO, lerpf(190.0 * _size, 26.0, grown), 0.0, TAU, 48, Color(COLOR, 0.75 * grown), 3.0)
 	draw_set_transform(Vector2(0.0, -HEIGHT))
 	for i: int in CRACKS:
 		# One crack after the other runs out from the plate, each with a kink in it.
-		var length := clampf(grown * 1.7 - 0.7 * i / CRACKS, 0.0, 1.0) * (64.0 + 44.0 * (i * 3 % 5) / 5.0)
+		var length := clampf(grown * 1.7 - 0.7 * i / CRACKS, 0.0, 1.0) * (64.0 + 44.0 * (i * 3 % 5) / 5.0) * _size
 		if length <= 0.0:
 			continue
 		var angle := TAU * (i * 4 % CRACKS) / CRACKS + 0.4

@@ -4,7 +4,9 @@ extends RefCounted
 
 ## New kinds go last so the numbers of the older kinds stay what they were. ARMOR is no longer rolled:
 ## an artifact stands where armor stood.
-enum Kind { BLOOD, THREAD, EMBER, RUNE, BRACER, ARMOR, GOLD, AWL, ARTIFACT }
+## AWL is no longer rolled either: a socket opens with the support that fills it. ROOM is a room's own
+## prize as a card beside a support, where he takes one of the two (Level.room_prizes).
+enum Kind { BLOOD, THREAD, EMBER, RUNE, BRACER, ARMOR, GOLD, AWL, ARTIFACT, ROOM }
 ## The orb each kind of loot is, for those that are orbs.
 const ORBS := {Kind.THREAD: Orb.Kind.THREAD, Kind.EMBER: Orb.Kind.EMBER, Kind.AWL: Orb.Kind.AWL}
 enum Source { DRAUGR, ELITE, CHEST, BOSS }
@@ -20,8 +22,6 @@ const GOLD := {
 }
 ## More on each deeper map.
 const GOLD_GROWTH := 0.12
-## For each draugr while he has only the rune he started with, so the empty socket fills soon.
-const FIRST_RUNE_CHANCE := 0.4
 ## For each draugr. Low, because they come in swarms.
 const DRAUGR_CHANCE := 0.08
 ## Of what is rolled as gear, the share that is an artifact: the rest are bracers.
@@ -31,22 +31,22 @@ const HOARD_GOLD := 2.0
 ## The most his bonus to better loot can make of that share.
 const ARTIFACT_MOST := 0.9
 
-## How many supports a waking bracer lets him choose from.
-const WAKING_CHOICES := 3
-## Set by the level before it rolls: his bracer has every socket, so the orb for more would be a prize he
-## cannot use. An ember lies in its place.
-static var sockets_full := false
-## Set by the level before it rolls: his bracer sleeps still. Its second socket is the first boss's to
-## give, so no orb for more is found before that, and no support he would have no socket for.
-static var asleep := false
+## How many runes a waking bracer, and a room of runes, lets him choose from.
+const RUNE_CHOICES := 3
+## Set by the level before it rolls: the runes he holds. A chest only ever turns up one of these, which
+## grows. A support he lacks opens a socket, and that is a boss's to give: the first to fall, a room of
+## runes, or the luck of any room (MapOffer.support_odds). Empty where no one has said: any rune then.
+static var held: Array[StringName] = []
 
 var kind: Kind
 var rune: Rune
 var bracer: Bracer
 ## Only for an artifact: its id in Artifacts.
 var artifact: StringName
-## Only for gold.
+## For gold. For a room's prize, the stage it was won on: its gold grows with it.
 var amount := 0
+## Only for a room's prize: which MapOffer.Reward it is.
+var reward := 0
 
 
 static func of(p_kind: Kind) -> Loot:
@@ -74,43 +74,51 @@ static func of_artifact(id: StringName) -> Loot:
 	return loot
 
 
-## The orb that cuts a socket, or an ember when his bracer can't have one more yet. Never rolled by
-## chance: a socket is something he chooses a road for (a room that promises it, the smith's road).
-static func socket_orb() -> Loot:
-	return of(Kind.EMBER if sockets_full or asleep else Kind.AWL)
+## A room's own prize as a card: taken, the room pays as it promised.
+static func of_room(p_reward: int, depth: int) -> Loot:
+	var loot := of(Kind.ROOM)
+	loot.reward = p_reward
+	loot.amount = depth
+	return loot
 
 
-## A rune of those a hunt turns up. While his bracer sleeps only his skill rune, which grows: a support
-## would lie there with no socket to take it.
+## A rune a chest turns up: one of those he holds, which grows. Never a support he lacks.
 static func found_rune(rng: RandomNumberGenerator) -> Loot:
 	var runes := RuneLibrary.pool()
-	var rune: Rune = runes[rng.randi() % runes.size()]
-	if asleep and not rune.is_skill():
-		var skills := runes.filter(func(other: Rune) -> bool: return other.is_skill())
-		if not skills.is_empty():
-			rune = skills[0]
-	return of_rune(rune)
+	var his := runes.filter(func(rune: Rune) -> bool: return held.has(rune.id))
+	var from: Array[Rune] = runes if his.is_empty() else his
+	return of_rune(from[rng.randi() % from.size()])
 
 
-## A support he lacks that feeds his skill: what a boss's three always hold, to fill a socket or to take
-## the place of one he has. Any rune a hunt turns up once he has them all.
-static func fresh_support(skill: Rune, owned: Array[StringName], rng: RandomNumberGenerator) -> Loot:
-	var fits := RuneLibrary.pool().filter(func(rune: Rune) -> bool:
+## The supports he lacks that feed his skill.
+static func fresh(skill: Rune, owned: Array[StringName]) -> Array[Rune]:
+	return RuneLibrary.pool().filter(func(rune: Rune) -> bool:
 		return not rune.is_skill() and not owned.has(rune.id) and (skill == null or rune.supports(skill)))
-	if fits.is_empty() or asleep:
+
+
+## A support he lacks that feeds his skill: it opens a socket, or takes the place of a support when he
+## has every socket. One of his own runes, to grow, once he has them all.
+static func fresh_support(skill: Rune, owned: Array[StringName], rng: RandomNumberGenerator) -> Loot:
+	var fits := fresh(skill, owned)
+	if fits.is_empty():
 		return found_rune(rng)
 	return of_rune(fits[rng.randi() % fits.size()])
 
 
-## What the bracer offers as it wakes: up to three supports that feed his skill, none of them his already.
-static func waking(skill: Rune, owned: Array[StringName], rng: RandomNumberGenerator) -> Array[Loot]:
-	var fits := RuneLibrary.pool().filter(func(rune: Rune) -> bool:
-		return not rune.is_skill() and not owned.has(rune.id) and (skill == null or rune.supports(skill)))
+## What a waking bracer and a room of runes offer: up to three supports he lacks that feed his skill, each
+## another. Where fewer are left to find, runes he holds stand beside them, each another too: those grow.
+static func rune_choices(skill: Rune, owned: Array[StringName], rng: RandomNumberGenerator) -> Array[Loot]:
+	var fits := fresh(skill, owned)
 	var prizes: Array[Loot] = []
-	while prizes.size() < WAKING_CHOICES and not fits.is_empty():
+	while prizes.size() < RUNE_CHOICES and not fits.is_empty():
 		var at := rng.randi() % fits.size()
 		prizes.append(of_rune(fits[at]))
 		fits.remove_at(at)
+	var his := RuneLibrary.pool().filter(func(rune: Rune) -> bool: return owned.has(rune.id))
+	while prizes.size() < RUNE_CHOICES and not his.is_empty():
+		var at := rng.randi() % his.size()
+		prizes.append(of_rune(his[at]))
+		his.remove_at(at)
 	return prizes
 
 
@@ -125,9 +133,7 @@ static func roll(source: Source, depth: int, find: float, owned: Array[StringNam
 	var drops: Array[Loot] = []
 	match source:
 		Source.DRAUGR:
-			if owned.size() == 1 and rng.randf() < FIRST_RUNE_CHANCE:
-				drops.append(of_rune(_fitting_support(owned[0], rng)))
-			elif rng.randf() < DRAUGR_CHANCE * luck:
+			if rng.randf() < DRAUGR_CHANCE * luck:
 				drops.append(_roll_one(source, depth, find, rng))
 		Source.ELITE:
 			for i: int in 3:
@@ -142,7 +148,6 @@ static func roll(source: Source, depth: int, find: float, owned: Array[StringNam
 			for i: int in 3:
 				drops.append(_roll_one(source, depth, find, rng))
 		Source.BOSS:
-			drops.append(of_rune(_new_rune(owned, rng)))
 			drops.append(_keepsake(find, rng))
 			drops.append(of_artifact(Artifacts.roll(rng)))
 			for i: int in 5:
@@ -206,6 +211,8 @@ func title() -> String:
 			return "Blood"
 		Kind.GOLD:
 			return "%d gold" % amount
+		Kind.ROOM:
+			return MapOffer.reward_words(reward as MapOffer.Reward, amount)
 		Kind.THREAD, Kind.EMBER, Kind.AWL:
 			return Orb.TITLES[ORBS[kind]]
 		Kind.RUNE:
@@ -220,6 +227,8 @@ func says() -> String:
 	match kind:
 		Kind.GOLD, Kind.BLOOD:
 			return ""
+		Kind.ROOM:
+			return "What this room promised"
 		Kind.THREAD, Kind.EMBER, Kind.AWL:
 			return Orb.SHORTS[ORBS[kind]] + " for a bracer"
 		Kind.RUNE:
@@ -240,6 +249,8 @@ func color() -> Color:
 			return Color(0.95, 0.25, 0.3)
 		Kind.GOLD:
 			return GOLD_COLOR
+		Kind.ROOM:
+			return MapOffer.REWARD_COLORS[reward]
 		Kind.THREAD, Kind.EMBER, Kind.AWL:
 			return Orb.COLORS[ORBS[kind]]
 		Kind.RUNE:
@@ -276,16 +287,3 @@ static func _keepsake(find: float, rng: RandomNumberGenerator) -> Loot:
 	if rng.randf() < minf(ARTIFACT_MOST, ARTIFACT_SHARE * (1.0 + find)):
 		return of_artifact(Artifacts.roll(rng))
 	return of(Kind.EMBER)
-
-
-static func _fitting_support(skill: StringName, rng: RandomNumberGenerator) -> Rune:
-	var fits := RuneLibrary.pool().filter(func(rune: Rune) -> bool: return rune.supports(RuneLibrary.find(skill)))
-	return fits[rng.randi() % fits.size()]
-
-
-## A rune the player lacks, or any rune once they have them all.
-static func _new_rune(owned: Array[StringName], rng: RandomNumberGenerator) -> Rune:
-	var runes := RuneLibrary.pool()
-	var missing := runes.filter(func(rune: Rune) -> bool: return not owned.has(rune.id))
-	var pool: Array[Rune] = runes if missing.is_empty() else missing
-	return pool[rng.randi() % pool.size()]

@@ -46,7 +46,7 @@ var _sheet: Control
 ## What stands on a stage for its prize, by MapOffer.Reward.
 ## A bonus's picture, by MapOffer.Prize: an artifact, souls, a rune, renown.
 const BONUS_PICTURES: Array[StringName] = [&"relic_claw", &"soul", &"mjolnir", &"renown"]
-const PRIZE_PICTURES: Array[StringName] = [&"", &"renown", &"awl", &"relic_claw", &"coin", &"ember", &"rest"]
+const PRIZE_PICTURES: Array[StringName] = [&"", &"renown", &"relic_claw", &"coin", &"ember", &"rest"]
 
 
 ## Lays the hunt's map under the doors. Before set_offers. Null takes it away.
@@ -400,7 +400,7 @@ static func peek_words(stage: int, now: int) -> String:
 
 
 ## Who stands on the map's stages, by MapOffer's flags: the picture, its colour and the name the legend gives it.
-const MEETINGS: Array[Array] = [[&"awl", MapOffer.SMITH_COLOR, "Brokk the smith"], [&"soul", MapOffer.SHRINE_COLOR, "Hel's shrine"], [&"renown", MapOffer.CAIRN_COLOR, "A cairn"], [&"relic_mask", MapOffer.ELITE_COLOR, "Elite hunt"]]
+const MEETINGS: Array[Array] = [[&"ember", MapOffer.SMITH_COLOR, "Brokk the smith"], [&"soul", MapOffer.SHRINE_COLOR, "Hel's shrine"], [&"renown", MapOffer.CAIRN_COLOR, "A cairn"], [&"relic_mask", MapOffer.ELITE_COLOR, "Elite hunt"]]
 
 
 ## Which of them stand on a door: indices into MEETINGS.
@@ -564,7 +564,7 @@ func _add_card(offer: MapOffer, at: Vector2, on_the_way := false, waits := "") -
 	text.position = Vector2(24, 22)
 	text.size = CARD - Vector2(48, 44)
 	text.add_theme_font_size_override("normal_font_size", 19)
-	text.text = _describe(offer, on_the_way, inventory.bracer.socket_count >= Bracer.MAX_SOCKETS)
+	text.text = _describe(offer, on_the_way)
 	card.add_child(text)
 	var picture := BiomePicture.create(Biome.of(offer.biome), offer.color())
 	picture.position = Vector2(24, CARD.y - PICTURE - 20)
@@ -590,7 +590,7 @@ func _add_card(offer: MapOffer, at: Vector2, on_the_way := false, waits := "") -
 			card.add_child(trophy)
 	if offer.smith:
 		# Never on an end boss's door, so the second row of the picture is free.
-		var smith := _tag(" Brokk the smith: an orb of each kind ", MapOffer.SMITH_COLOR)
+		var smith := _tag(" Brokk the smith: %d embers " % Inventory.SMITH_EMBERS, MapOffer.SMITH_COLOR)
 		smith.name = "SmithTag"
 		smith.position = picture.position + Vector2(6, 30)
 		Flourish.glint(smith, MapOffer.SMITH_COLOR.lightened(0.5))
@@ -617,7 +617,7 @@ func _add_card(offer: MapOffer, at: Vector2, on_the_way := false, waits := "") -
 		Flourish.glint(elite, MapOffer.ELITE_COLOR.lightened(0.5))
 		card.add_child(elite)
 		# What it pays, on the row under it: the card's own words have no line to spare.
-		var pays := _tag(" The boss's three are all artifacts ", MapOffer.ELITE_COLOR)
+		var pays := _tag(" And a choice of %d artifacts " % MapOffer.ELITE_ARTIFACTS, MapOffer.ELITE_COLOR)
 		pays.name = "ElitePrizeTag"
 		pays.position = picture.position + Vector2(6, 51)
 		card.add_child(pays)
@@ -655,7 +655,7 @@ func _tag(words: String, color: Color) -> Label:
 	return tag
 
 
-static func _describe(offer: MapOffer, on_the_way := false, sockets_full := false) -> String:
+static func _describe(offer: MapOffer, on_the_way := false) -> String:
 	var lines: PackedStringArray = ["[font_size=28][color=#%s]%s[/color][/font_size]" % [offer.color().to_html(false), offer.title()]]
 	if offer.omen:
 		lines.append("[font_size=20][color=#%s]No fight here[/color][/font_size]" % offer.color().to_html(false))
@@ -688,19 +688,18 @@ static func _describe(offer: MapOffer, on_the_way := false, sockets_full := fals
 		lines.append("")
 		lines.append("Choose one by the fire:")
 		lines.append("%s Rest: %d%% of your health back" % [RuneArt.inline(&"rest", MapOffer.SITE_COLOR, 16), roundi(MapOffer.SITE_HEAL * 100.0)])
-		lines.append("%s Work: %s" % [RuneArt.inline(&"awl", MapOffer.REWARD_COLORS[MapOffer.Reward.FORGE], 16), ("%d embers" % MapOffer.REWARD_ORBS) if sockets_full else "a new bracer socket"])
+		lines.append("%s Work: %d embers" % [RuneArt.inline(&"ember", MapOffer.REWARD_COLORS[MapOffer.Reward.ORBS], 16), MapOffer.SITE_EMBERS])
 		lines.append("")
 		lines.append("No gift of the gods, no boss, no souls.")
 		return "\n".join(lines)
 	# Right under the name: it is what the door is picked for.
 	var prize_color := MapOffer.REWARD_COLORS[offer.reward]
-	# With all sockets cut, a socket's prize is paid in embers: the picture follows the words.
-	var prize_picture := &"ember" if sockets_full and offer.reward == MapOffer.Reward.FORGE else PRIZE_PICTURES[offer.reward]
+	var prize_picture := PRIZE_PICTURES[offer.reward]
 	if offer.ender >= 0:
 		lines.append("[font_size=20][color=#%s]The end of the hunt[/color][/font_size]" % BOSS_NODE.lightened(0.25).to_html(false))
 	else:
 		lines.append("" if offer.reward == MapOffer.Reward.NONE else "[font_size=20][color=#%s]%s Prize: %s[/color][/font_size]" % [
-		prize_color.to_html(false), RuneArt.inline(prize_picture, prize_color, 20), MapOffer.reward_words(offer.reward, sockets_full)])
+		prize_color.to_html(false), RuneArt.inline(prize_picture, prize_color, 20), MapOffer.reward_words(offer.reward)])
 	if on_the_way and offer.gifts() > 1:
 		lines.append("[font_size=20][color=#%s]The gods give twice[/color][/font_size]" % GOLD.to_html(false))
 	else:

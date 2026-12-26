@@ -120,8 +120,8 @@ func _build() -> void:
 	for kind: int in Orb.Kind.size():
 		_no_orbs.append(Orb.create(kind as Orb.Kind, 0))
 		_bag_tiles.append(_add_tile(ItemTile.Place.BAG, kind, BAG_AT + Vector2(BAG_STEP.x * maxi(0, kind - 1), 0), ItemTile.BAG_SIZE))
-		# There is no orb for links any more: its counter is kept for the order of the others, and never shown.
-		_bag_tiles[-1].visible = kind != Orb.Kind.THREAD
+		# There is no orb for links or for sockets any more: their counters are kept for the order, and never shown.
+		_bag_tiles[-1].visible = Orb.USED.has(kind as Orb.Kind)
 
 	for i: int in Bracer.MAX_SOCKETS - 1:
 		var link := Vector2i(i, i + 1)
@@ -535,8 +535,8 @@ func _draw_captions() -> void:
 					_caption("Your bracer sleeps", y + 22, 15, Color(Awakening.COLOR, 0.8))
 					_caption("The first boss to fall wakes it: a socket, a support, its bonuses", y + 42, 13, Color(ItemTile.QUIET, 0.6))
 				else:
-					_caption("Not cut yet", y + 22, 15, Color(ItemTile.QUIET, 0.6))
-					_caption("Choose a road that cuts one: a forge room, a rest site's work, an awl", y + 42, 13, Color(ItemTile.QUIET, 0.6))
+					_caption("Not open yet", y + 22, 15, Color(ItemTile.QUIET, 0.6))
+					_caption("A support rune you lack opens the next: from a room of runes, or a boss's luck", y + 42, 13, Color(ItemTile.QUIET, 0.6))
 			continue
 		if tile.item == null:
 			_caption("Empty socket", y + 35, 15, Color(ItemTile.QUIET, 0.6))

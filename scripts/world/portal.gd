@@ -46,7 +46,8 @@ func _process(delta: float) -> void:
 	var inside := ground.distance_to(_level.player.ground) < REACH
 	if not inside:
 		_armed = true
-	elif _armed and _age > _delay and not _level.player.is_dead():
+	# Not while the boss still has something to lay out for him: a new map would forget it.
+	elif _armed and _age > _delay and not _level.player.is_dead() and not _level.picks_wait():
 		_taking = 0.0
 		_from = _level.player.ground
 		# Now, not next frame, or an enemy could still strike him down on his way.

@@ -177,9 +177,21 @@ static func stat_lines_with(p_player: Player, prize: Loot, replaced: Rune = null
 			return grown
 		var socket := bag.open_socket_for(prize.rune)
 		if socket >= 0 and not prize.rune.is_skill():
+			# A support he lacks may open its own socket: the numbers are those of the bracer with it open.
+			var opens := socket >= bag.bracer.socket_count
+			var links_were := bag.bracer.links.duplicate()
+			# Nothing is told of it (no signal): this runs each frame the card is looked at.
+			if opens:
+				bag.bracer.socket_count += 1
+				bag.bracer.pack_links()
+				bag.bracer.regrade()
 			bag.bracer.sockets[socket] = prize.rune
 			var fed := stat_lines(p_player)
 			bag.bracer.sockets[socket] = null
+			if opens:
+				bag.bracer.socket_count -= 1
+				bag.bracer.links = links_were
+				bag.bracer.regrade()
 			return fed
 		var given_up := bag.bracer.sockets.find(replaced) if replaced != null and bag.swap_choices(prize.rune).has(replaced) else -1
 		if given_up >= 0:
@@ -321,6 +333,8 @@ static func worth(loot: Loot) -> int:
 			return 1
 		Loot.Kind.THREAD, Loot.Kind.EMBER, Loot.Kind.AWL:
 			return 2
+		Loot.Kind.ROOM:
+			return 4
 		Loot.Kind.RUNE:
 			return 5
 		Loot.Kind.ARTIFACT:
@@ -803,6 +817,8 @@ static func tag(prize: Loot) -> String:
 			return "Bracer"
 		Loot.Kind.GOLD:
 			return "Gold"
+		Loot.Kind.ROOM:
+			return "This room's prize"
 		Loot.Kind.THREAD, Loot.Kind.EMBER, Loot.Kind.AWL:
 			return "Orb"
 	return ""
@@ -838,5 +854,7 @@ func _draw_prize(canvas: CanvasItem, prize: Loot, rect: Rect2, moved := Vector2.
 			ItemArt.draw_bracer(canvas, rect, prize.bracer)
 		Loot.Kind.ARTIFACT:
 			ItemArt.draw_artifact(canvas, rect, prize.artifact)
+		Loot.Kind.ROOM:
+			ItemArt.draw_picture(canvas, rect, RuneArt.picture(MapTableView.PRIZE_PICTURES[prize.reward], prize.color()), 0.8)
 		Loot.Kind.THREAD, Loot.Kind.EMBER, Loot.Kind.AWL:
 			ItemArt.draw_orb(canvas, rect, Orb.create(Loot.ORBS[prize.kind]))

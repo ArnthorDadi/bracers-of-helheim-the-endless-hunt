@@ -1,6 +1,6 @@
 class_name ForgeView
 extends StationView
-## Turns spare gear and gold into orbs, and embers into sockets.
+## Sells embers for gold. No socket is sold: one opens with each support rune he takes.
 
 const ART := Rect2(910, 190, 260, 260)
 
@@ -53,20 +53,9 @@ func _refresh() -> void:
 	_menu = MenuList.new()
 	_menu.position = Vector2(80, 222)
 	add_child(_menu)
-	var cost := inventory.socket_cost()
-	var embers := inventory.find_orb(Orb.Kind.EMBER)
-	if inventory.bracer.is_asleep():
-		_menu.add_heading("Your bracer sleeps: the first boss to fall wakes it.", 20)
-	elif cost == 0:
-		_menu.add_heading("Your bracer has every socket.", 20)
-	else:
-		_add_choice("Add a socket to your bracer:  %d embers" % cost, embers != null and embers.count >= cost, _add_socket)
-		# Under its own choice, in its quiet colour: what it does, or what it still takes.
-		var held := 0 if embers == null else embers.count
-		var hint := _menu.add_heading("   " + socket_hint(held, cost), 16)
-		hint.self_modulate = QUIET
+	_menu.add_heading("Your bracer sleeps: the first boss to fall wakes it." if inventory.bracer.is_asleep() else "Your bracer has every socket." if inventory.bracer.socket_count >= Bracer.MAX_SOCKETS else "A socket opens for a support rune you lack.", 20)
 	for kind: int in Orb.USED:
-		_add_choice("Buy %s:  %d gold" % [["a thread", "an ember", "an awl"][kind], Inventory.ORB_PRICES[kind]], inventory.gold >= Inventory.ORB_PRICES[kind], _buy.bind(kind))
+		_add_choice("Buy an ember:  %d gold" % Inventory.ORB_PRICES[kind], inventory.gold >= Inventory.ORB_PRICES[kind], _buy.bind(kind))
 	var done := _menu.add_item("Done", close)
 	if focused >= 0 and focused < _menu.get_child_count() and _menu.get_child(focused) is Button and not (_menu.get_child(focused) as Button).disabled:
 		(_menu.get_child(focused) as Button).grab_focus()
@@ -74,12 +63,6 @@ func _refresh() -> void:
 		# Never on another choice, or a second press would buy more than he asked for.
 		done.grab_focus()
 	queue_redraw()
-
-
-static func socket_hint(held: int, cost: int) -> String:
-	if held >= cost:
-		return "The new socket is linked to the one above it."
-	return "You hold %d of the %d embers it takes." % [held, cost]
 
 
 func _add_choice(text: String, possible: bool, action: Callable) -> void:
@@ -95,12 +78,6 @@ func _add_choice(text: String, possible: bool, action: Callable) -> void:
 
 func _buy(kind: Orb.Kind) -> void:
 	if inventory.buy_orb(kind):
-		Sound.play(&"equip")
-	_refresh()
-
-
-func _add_socket() -> void:
-	if inventory.add_socket():
 		Sound.play(&"equip")
 	_refresh()
 

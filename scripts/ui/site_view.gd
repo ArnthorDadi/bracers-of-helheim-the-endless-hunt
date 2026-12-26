@@ -1,7 +1,7 @@
 class_name SiteView
 extends Control
 ## A rest site on the hunt's map: no fight. He chooses one of two things by the fire and goes on:
-## to rest, which closes wounds, or to work, which cuts a socket in his bracer. Cards as at a level reached.
+## to rest, which closes wounds, or to work, which smelts embers for his bracer. Cards as at a level reached.
 
 signal chosen(choice: int)
 
@@ -81,9 +81,7 @@ static func words(card: int, player: Player) -> Array[String]:
 	if card == REST:
 		var gain := minf(player.max_health() - player.health, player.max_health() * MapOffer.SITE_HEAL)
 		return ["Rest", "Sleep by the fire: %d%% of your health back (+%d now)." % [roundi(MapOffer.SITE_HEAL * 100.0), roundi(gain)]]
-	if Loot.sockets_full:
-		return ["Work", "Every socket is cut: smelt %d Dwarven Embers instead." % MapOffer.REWARD_ORBS]
-	return ["Work", "Cut a new socket in your bracer, for one more support rune."]
+	return ["Work", "Smelt %d Dwarven Embers, for new bonuses on your bracer." % MapOffer.SITE_EMBERS]
 
 
 func _draw() -> void:
@@ -99,7 +97,7 @@ func _draw() -> void:
 	draw_string(font, Vector2((size.x - line_width) / 2.0, size.y * 0.24 + 42.0), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(LevelView.QUIET, fade))
 	for card: int in 2:
 		var rect := card_rect(card)
-		var color := MapOffer.SITE_COLOR if card == REST else MapOffer.REWARD_COLORS[MapOffer.Reward.FORGE]
+		var color := MapOffer.SITE_COLOR if card == REST else MapOffer.REWARD_COLORS[MapOffer.Reward.ORBS]
 		var marked := card == _cursor and is_listening()
 		Paper.sheet(self, rect, fade)
 		draw_rect(rect, Color(LevelView.PANEL, fade))
@@ -108,7 +106,7 @@ func _draw() -> void:
 			draw_rect(rect.grow(7.0), Color(1, 1, 1, 0.8), false, 2.0)
 		var mark := Rect2(rect.position, Vector2(CARD.y, CARD.y))
 		draw_rect(mark, Color(color, fade * 0.16))
-		draw_texture_rect(RuneArt.picture(&"rest" if card == REST else &"awl", color), Rect2(mark.get_center() - Vector2(24, 24), Vector2(48, 48)), false, Color(1, 1, 1, fade))
+		draw_texture_rect(RuneArt.picture(&"rest" if card == REST else &"ember", color), Rect2(mark.get_center() - Vector2(24, 24), Vector2(48, 48)), false, Color(1, 1, 1, fade))
 		var said := words(card, _player)
 		draw_string(font, Vector2(mark.end.x + 20.0, rect.position.y + 33.0), said[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(color, fade))
 		draw_string(font, Vector2(mark.end.x + 20.0, rect.position.y + 62.0), said[1], HORIZONTAL_ALIGNMENT_LEFT, rect.end.x - mark.end.x - 36.0, 16, Color(1, 1, 1, fade))
