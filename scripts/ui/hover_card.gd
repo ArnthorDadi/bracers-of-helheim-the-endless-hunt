@@ -1,6 +1,10 @@
 class_name HoverCard
 extends PanelContainer
-## A solid card beside whatever the mouse is on. It never covers the place it is given.
+## A solid card beside whatever the mouse or the mark is on, telling more of it. It never covers the place it
+## is given. One look for every screen: the palette's panel and edge, the thing's own colour on its name.
+##
+## A screen makes one, and calls `watch` for each control that has more to tell. The card then shows on hover
+## and on focus alike, so the keys reach what the mouse reaches.
 
 const WIDTH := 330.0
 const GAP := 14.0
@@ -11,6 +15,10 @@ var _text := RichTextLabel.new()
 var _style := StyleBoxFlat.new()
 var _beside := Rect2()
 var _hung := false
+## What the card is showing for now, so that leaving another control does not hide it.
+var _told_of: Control
+## Every control it watches, and whether the mouse is on it now.
+var _watched: Dictionary[Control, bool] = {}
 
 
 func _init() -> void:
@@ -19,6 +27,7 @@ func _init() -> void:
 	# Over everything else on the screen, also runes that drop in.
 	z_index = 5
 	_style.bg_color = Palette.PANEL
+	_style.border_color = Palette.BORDER
 	_style.set_border_width_all(2)
 	_style.set_content_margin_all(16)
 	add_theme_stylebox_override("panel", _style)
@@ -34,14 +43,17 @@ func _init() -> void:
 	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	head.add_child(_picture)
-	_title.add_theme_font_size_override("font_size", 22)
+	_title.add_theme_font_size_override("font_size", TypeScale.LEAD)
+	_title.add_theme_constant_override("outline_size", TypeScale.outline_of(TypeScale.LEAD))
+	_title.add_theme_color_override("font_outline_color", Palette.outline())
 	head.add_child(_title)
 	_text.bbcode_enabled = true
 	_text.fit_content = true
 	_text.scroll_active = false
 	_text.custom_minimum_size.x = WIDTH
 	_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_text.add_theme_font_size_override("normal_font_size", 17)
+	_text.add_theme_font_size_override("normal_font_size", TypeScale.BODY)
+	_text.add_theme_color_override("default_color", Palette.TEXT)
 	column.add_child(_text)
 	# The height is known only after the text has been laid out.
 	resized.connect(_place)
@@ -56,15 +68,73 @@ func show_card(beside: Rect2, title: String, color: Color, text: String, picture
 	_picture.visible = picture != null
 	_title.text = title
 	_title.add_theme_color_override("font_color", color)
-	_style.border_color = color
 	_text.text = text
 	visible = true
 	reset_size()
 	_place()
 
 
+## From now on the card tells of `control` while the mouse or the mark is on it. `tell` is asked each time and
+## answers {"title", "color", "text"} and maybe "picture" and "hung"; an empty answer shows no card.
+## The card shows where the control stood when it was asked; a control that moves under it must ask again.
+func watch(control: Control, tell: Callable) -> void:
+	if _watched.has(control):
+		return
+	_watched[control] = false
+	# Methods of the card, not lambdas: the engine drops them when either side is freed.
+	control.mouse_entered.connect(_on_reached.bind(control, tell, true))
+	control.focus_entered.connect(_on_reached.bind(control, tell, false))
+	control.mouse_exited.connect(_on_left.bind(control, true))
+	control.focus_exited.connect(_on_left.bind(control, false))
+	control.visibility_changed.connect(_on_gone.bind(control, false))
+	control.tree_exiting.connect(_on_gone.bind(control, true))
+
+
+func put_away() -> void:
+	visible = false
+	_told_of = null
+
+
+func _on_reached(control: Control, tell: Callable, by_mouse: bool) -> void:
+	if by_mouse:
+		_watched[control] = true
+	var told: Dictionary = tell.call()
+	if told.is_empty():
+		# Nothing to tell of this one. The card of another he has left goes.
+		if _told_of != null and _told_of != control and not _told_of.has_focus() and not _watched.get(_told_of, false):
+			put_away()
+		return
+	_told_of = control
+	# The card and the control may hang from different parents.
+	var beside := control.get_global_rect()
+	if get_parent_control() != null:
+		beside = get_parent_control().get_global_transform().affine_inverse() * beside
+	show_card(beside, str(told.get("title", "")), told.get("color", Palette.TEXT), str(told.get("text", "")), told.get("picture"), told.get("hung", false))
+
+
+## The mouse left it, or the mark did. The card stays while the other is still on it.
+func _on_left(control: Control, by_mouse: bool) -> void:
+	if by_mouse:
+		_watched[control] = false
+	if _told_of == control and not control.has_focus() and not _watched[control]:
+		put_away()
+
+
+## It was hidden, or taken out of the tree: no exit will come.
+func _on_gone(control: Control, freed: bool) -> void:
+	if freed:
+		_watched.erase(control)
+	elif control.is_visible_in_tree():
+		return
+	else:
+		_watched[control] = false
+	if _told_of == control:
+		put_away()
+
+
 func _place() -> void:
-	position = place_beside(_beside, size, get_parent_area_size(), _hung)
+	if is_inside_tree():
+		position = place_beside(_beside, size, get_parent_area_size(), _hung)
 
 
 ## Where a card of `card` size goes: right of what it tells of, or left when the right has no room.

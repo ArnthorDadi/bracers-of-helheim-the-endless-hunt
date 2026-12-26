@@ -31,7 +31,7 @@ Technical choices (mine, change them if they prove wrong):
 
 Settled inside a task:
 
-- Input model for choice screens (task 11).
+- Input model for choice screens (task 11): **settled.** Real controls with Godot's focus; `ChoiceScreen` owns the list.
 - Whether carved letters read at small sizes (task 7).
 
 ## Done when
@@ -77,8 +77,8 @@ Each carries its own motion and sound, so screens cannot differ.
 - [x] 8. **Carved button** (`CarvedButton`, `UiSound`): one piece any screen can use, with the focus mark chosen in task 3, its move, accept and deny sounds, and a disabled state.
 - [x] 9. **Screen frame** (`ScreenFrame`): new, beside `StationView`. Backdrop, carved heading, sub-line, currency readout, footer hint, open and close motion, the centred 1280×720 box. Pauses the game and hides the HUD.
 - [x] 10. **Choice card** (`ChoiceCard`): one control drawn from `Palette`. Slots: picture, name, body, cost, rarity tag and frame, right-aligned "held" line, mark (bargain, lucky), states (focused, cannot pay, sold).
-- [ ] 11. **Choice screen base:** lays out N cards; owns up, down, accept, back, the listen delay and focus on open; emits `chosen`. Replaces the per-screen input chain in `main.gd`. Decide the input model here: real Controls with Godot focus (my pick, cheaper controller support later) or the hand-kept cursor. Exposes a public surface for tests (`cursor`, `card_rect(i)`, `press(i)`, `is_listening()`); playtests stop reaching into private members.
-- [ ] 12. **Hover card:** one style and one placement rule for every hover card, shown on focus as well as on hover. Today bracer, stats and rune stone use `HoverCard` and the hoard builds its own text. Not a glossary of terms.
+- [x] 11. **Choice screen base** (`ChoiceScreen`): lays out N cards; owns up, down, accept, back, the listen delay and focus on open; emits `chosen`. Replaces the per-screen input chain in `main.gd`. Decide the input model here: real Controls with Godot focus (my pick, cheaper controller support later) or the hand-kept cursor. Exposes a public surface for tests (`cursor`, `card_rect(i)`, `press(i)`, `is_listening()`); playtests stop reaching into private members.
+- [x] 12. **Hover card** (`HoverCard.watch`; each screen moves to it in its own task): one style and one placement rule for every hover card, shown on focus as well as on hover. Today bracer, stats and rune stone use `HoverCard` and the hoard builds its own text. Not a glossary of terms.
 
 ### Reference screens
 
