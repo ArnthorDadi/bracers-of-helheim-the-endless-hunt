@@ -11,6 +11,8 @@ var _spots: PackedVector2Array = []
 var _drifts: PackedVector2Array = []
 var _sizes: PackedFloat32Array = []
 var _age := 0.0
+## What it is a puff of: dust, or what he kicks up from mud or water.
+var color := COLOR
 
 
 ## `push` is the ground speed the puff starts with.
@@ -37,4 +39,4 @@ func _draw() -> void:
 	var travelled := (1.0 - (1.0 - progress) * (1.0 - progress)) * LIFE * 0.5
 	for i: int in _spots.size():
 		var at := Iso.to_screen(_spots[i] + _drifts[i] * travelled) - Vector2(0, 3.0 + progress * 9.0)
-		draw_circle(at, _sizes[i] * (0.7 + progress), Color(COLOR, 0.5 * (1.0 - progress)))
+		draw_circle(at, _sizes[i] * (0.7 + progress), Color(color, 0.5 * (1.0 - progress)))

@@ -6090,6 +6090,8 @@ func _check_rest_site() -> void:
 	await _close()
 	await _check_run_log()
 	await _check_touch()
+	await _check_mud()
+	await _check_arc()
 	await _check_elite_hunt()
 
 
@@ -6326,6 +6328,93 @@ func _check_run_log() -> void:
 
 
 ## An enemy's body on his hurts, once a second for each enemy; one that sleeps or stands apart does not.
+func _check_mud() -> void:
+	await _open()
+	var player: Player = _main.player
+	var level: Level = _main.level
+	# As shipped a stage has mud, away from his start and out of the boss's arena; the same map is the same without it.
+	Menace.mire = 1.0
+	_main.start_map(1, 5)
+	for i: int in 10:
+		await process_frame
+	var laid := level.mires.size()
+	var far := level.mires.all(func(mire: Mire) -> bool: return Vector2(DungeonMap.to_cell(mire.ground) - level.map.start).length() >= Level.MIRE_FREE and not level.map.in_arena(DungeonMap.to_cell(mire.ground)))
+	var first_pack: Vector2 = level.enemies[0].ground
+	var others := level.enemies.size()
+	Menace.mire = 0.0
+	_main.start_map(1, 5)
+	for i: int in 10:
+		await process_frame
+	_expect("a stage has mud, never at his start nor in the boss's arena, and none when it is turned off; the dead stand where they stood: %d patches" % laid,
+		laid >= 3 and laid <= Level.MIRES and far and level.mires.is_empty() and level.enemies[0].ground == first_pack and level.enemies.size() == others)
+	# In it he and the dead walk at a little over half their speed; out of it as ever.
+	var mire := Mire.create(player.ground + Vector2(2000, 0), 1)
+	level.mires.append(mire)
+	level.actors.add_child(mire)
+	var foe := level.spawn(Level.DRAUGR, player.ground + Vector2(400, 0))
+	var dry_from := foe.ground
+	foe._walk_along(Vector2.RIGHT, 0.1)
+	var dry := foe.ground.distance_to(dry_from)
+	foe.ground = mire.ground
+	foe._walk_along(Vector2.RIGHT, 0.1)
+	var wet := foe.ground.distance_to(mire.ground)
+	_expect("mud slows the dead and him alike, and only inside it: %.1f dry, %.1f in mud" % [dry, wet],
+		absf(wet - dry * Mire.SLOW) < 0.05 and level.slow_at(mire.ground) == Mire.SLOW and level.slow_at(mire.ground + Vector2(Mire.REACH + 5.0, 0)) == 1.0 and level.slow_at(player.ground) == 1.0)
+	# Water lies in the ice caves and mud elsewhere; water is wider and holds less.
+	var pool := Mire.create(player.ground + Vector2(-2000, 0), 1, Mire.REACH, Mire.Kind.WATER)
+	level.mires.append(pool)
+	level.actors.add_child(pool)
+	_expect("water lies in the ice and mud elsewhere; water is wider and holds less",
+		Mire.kind_in(Biome.of(Biome.Kind.ICE)) == Mire.Kind.WATER and Mire.kind_in(Biome.of(Biome.Kind.BARROW)) == Mire.Kind.MUD and Mire.kind_in(Biome.of(Biome.Kind.FORGE)) == Mire.Kind.MUD
+		and level.slow_at(pool.ground) == Mire.WADE and Mire.WADE > Mire.SLOW and pool.reach > mire.reach and level.slow_at(pool.ground + Vector2(Mire.REACH + 20.0, 0)) == Mire.WADE)
+
+
+func _check_arc() -> void:
+	await _open()
+	var player: Player = _main.player
+	var level: Level = _main.level
+	_main.start_map(1, 5)
+	for i: int in 10:
+		await process_frame
+	var pool := Mire.create(player.ground + Vector2(600, 0), 1, Mire.REACH, Mire.Kind.WATER)
+	var bog := Mire.create(player.ground + Vector2(-600, 0), 1)
+	for mire: Mire in [pool, bog]:
+		level.mires.append(mire)
+		level.actors.add_child(mire)
+	var foes: Array[Draugr] = []
+	# Two in the pool, one beside it, two in the mud.
+	for at: Vector2 in [pool.ground, pool.ground + Vector2(40, 0), pool.ground + Vector2(pool.reach + 60.0, 0), bog.ground, bog.ground + Vector2(40, 0)]:
+		var foe := level.spawn(Level.DRAUGR, at)
+		foe.set_process(false)
+		# Where the check wants him, whatever floor a spawn would look for.
+		foe.ground = at
+		foe.max_health = 1000.0
+		foe.health = 1000.0
+		foes.append(foe)
+	foes[0].take_hit({&"physical": 50.0}, Vector2.ZERO)
+	var after_steel := foes[1].health
+	foes[0].take_hit({&"lightning": 50.0}, Vector2.ZERO)
+	var after_bolt := foes[1].health
+	foes[0].take_hit({&"lightning": 50.0}, Vector2.ZERO)
+	var after_second := foes[1].health
+	foes[3].take_hit({&"lightning": 50.0}, Vector2.ZERO)
+	_expect("lightning that strikes one of the dead in water runs to the others in the pool, 60%% of it, once a while; steel does not, nor does mud carry it: %d, %d, %d" % [roundi(after_steel), roundi(after_bolt), roundi(after_second)],
+		after_steel == 1000.0 and absf(after_bolt - (1000.0 - 50.0 * Mire.ARC_SHARE)) < 0.5 and after_second == after_bolt and foes[2].health == 1000.0 and foes[4].health == 1000.0 and foes[1].ailments.shock > 0.0)
+	# He takes a little of it if he wades there, never more than a cap of his health; nothing on dry ground.
+	pool._arc_left = 0.0
+	player._grace_left = 0.0
+	var whole := player.health
+	foes[0].take_hit({&"lightning": 50.0}, Vector2.ZERO)
+	var dry_loss := whole - player.health
+	pool._arc_left = 0.0
+	player.place(pool.ground + Vector2(0, 40))
+	player._grace_left = 0.0
+	foes[0].take_hit({&"lightning": 5000.0}, Vector2.ZERO)
+	var wet_loss := whole - player.health
+	_expect("it reaches him too if he stands in the pool, capped: %.1f lost of %d" % [wet_loss, roundi(player.max_health())],
+		dry_loss == 0.0 and wet_loss > 0.0 and wet_loss <= player.max_health() * Mire.ARC_CAP * player.damage_taken() * level.offer.harm() + 0.01)
+
+
 func _check_touch() -> void:
 	await _open()
 	var player: Player = _main.player

@@ -1,0 +1,138 @@
+# UI overhaul plan
+
+Goal: every menu looks and behaves like it belongs with the title screen. The title screen is the approved look.
+
+Background and sources: [../research/game-ui-overhaul-process.md](../research/game-ui-overhaul-process.md).
+
+Each checkbox is one small PR. Tick it when merged.
+
+Reviewed against the code by a second reader on 2026-12-26; this version has the fixes.
+
+## Decisions
+
+- **Upgrades between runs stay** (2026-12-26). A run pays out currencies; they are spent at home on upgrades that make the next run easier, as in Vampire Survivors, Megabonk and Hades. What he carries is lost on death; what he bought at home is not.
+  - **Well:** souls for permanent boons. Fits as it is. UI rework only.
+  - **Rune stone:** permanent rune unlocks and the starting skill. Fits as it is. UI rework only.
+  - **Forge:** sells three orbs for gold and adds a socket for embers. It takes in no gear, so losing gear does not break it. Orbs bought there last for the next run only.
+- **Controller: maybe later, not in the MVP** (2026-12-25). Every screen must work with keys alone and show focus, so a controller can be added without rebuilding. No joypad bindings or glyphs now.
+- **Hoard chest: the floating cards and the spin stay** (2026-12-26). The picture on each card still runs through prizes before it lands.
+- **Carved lettering on every button's label** (2026-12-26). The label is the few words that name the button. Numbers, prices and sentences stay in plain letters beside it, as the title already does.
+- **Gold is kept between runs; orbs are not** (2026-12-26). Orbs belong to the run and are deleted when it ends.
+- **Playtests are the owner's own** (2026-12-26). No outside tester.
+- **World-space text is out of scope** (task 1, 2026-12-26; proposed, not yet confirmed by the owner): damage numbers, enemy health bars and name tags, station labels, drop labels. They belong to the fight. They only take their colours from `Palette`, in task 28.
+- **Hero screen: level up** (2026-12-25). It is the reference for card screens only. The well is the second reference, for station screens.
+
+Technical choices (mine, change them if they prove wrong):
+
+- **Colours and type sizes live in a plain script, not a Godot Theme.** `Palette` and `TypeScale` classes with constants. Reason: 79 colour constants and about 420 inline `Color(...)` calls sit in code that a Theme lookup cannot serve: constant arrays, static functions, thirteen `RefCounted` drawing helpers, and tests that read `HoardView.GOLD` and the like. A Theme can be added later for the few real `Button` and `Label` nodes.
+- **New frame is built beside `StationView`**, and screens move to it one at a time. Restyling `StationView` in place would change seven screens at once before the look is judged.
+
+## Open
+
+Settled inside a task:
+
+- Input model for choice screens (task 11).
+- Whether carved letters read at small sizes (task 7).
+
+## Done when
+
+Every task that changes a screen is done when:
+
+- its part of the playtest passes,
+- its screenshot in the [inventory page](inventory.md) is replaced (`tools/ui_shots.gd` makes them all again),
+- the touched files have no colour or type-size constant of their own left.
+
+## Tasks
+
+### Foundations
+
+- [x] 1. **Inventory page** in `docs/ui/`: one screenshot per menu and one board of every distinct piece (headings, rows, cards, panels, tooltips, footers). No code. Then check this task list against it. Known gaps the list below already covers: pause menu, confirms, sparring picker. Decide here whether world-space text is in scope: damage numbers, enemy health bars and name tags, station labels, drop labels.
+- [x] 2. **UX rules**, one page: [ux-rules.md](ux-rules.md). No code. It must state:
+  - keys for confirm, back and switch tab, the same everywhere;
+  - where the title, hint line and currency sit;
+  - how many choices a screen may show;
+  - one delay before a choice screen listens (today 0.3 to 0.6 s, five values);
+  - lists wrap or stop at the ends (today menus wrap, choice screens stop);
+  - what Esc does on a screen with no way out;
+  - the game pauses and the HUD hides behind a full screen;
+  - content sits in a centred 1280×720 box (today station screens are pinned top-left on wide windows);
+  - long text clips or wraps, one rule;
+  - smallest text 18 px at 1080p, contrast at least 4.5:1.
+- [x] 3. **Style extraction** from the title screen, in [style.md](style.md): palette, type sizes, spacing, motion numbers and the focus mark, as a named list. Sources: `title_gate.gd` (the main title rows), `menu_list.gd`, `title.gd`, `rune_title.gd`, `shaders/title_gate.gdshader`. The title has two focus marks today, an underline on the main rows and a band with a diamond on sub-pages; pick one as the standard. No code.
+- [x] 4. **`Palette` and `TypeScale` scripts** (`scripts/ui/palette.gd`, `type_scale.gd`) built from that list. Nothing reads them yet. No pixel change.
+- [ ] 5. **Point constants at `Palette`** where the value is already identical. Pure rename; tests that read view constants are updated. No pixel change: compare playtest screenshots before and after.
+- [ ] 6. **Collapse near-duplicate colours**, one family per PR, with before and after screenshots:
+  - [ ] quiet blues
+  - [ ] golds
+  - [ ] panels
+  - [ ] reds
+
+  Type sizes are not collapsed here. Widths are measured from them, so each screen moves to the scale in its own rollout task.
+
+### Shared pieces
+
+Each carries its own motion and sound, so screens cannot differ.
+
+- [ ] 7. **Carved letter set:** add 0 to 9 and `' . , % + / ( ) ?`. An unknown character draws a visible mark. A test checks that every carved string in the game loses no character. Try carved text at 15 px and record whether it reads.
+- [ ] 8. **Carved button:** one piece any screen can use, with the focus mark chosen in task 3, its move, accept and deny sounds, and a disabled state.
+- [ ] 9. **Screen frame:** new, beside `StationView`. Backdrop, carved heading, sub-line, currency readout, footer hint, open and close motion, the centred 1280×720 box. Pauses the game and hides the HUD.
+- [ ] 10. **Choice card:** one control drawn from `Palette`. Slots: picture, name, body, cost, rarity tag and frame, right-aligned "held" line, mark (bargain, lucky), states (focused, cannot pay, sold).
+- [ ] 11. **Choice screen base:** lays out N cards; owns up, down, accept, back, the listen delay and focus on open; emits `chosen`. Replaces the per-screen input chain in `main.gd`. Decide the input model here: real Controls with Godot focus (my pick, cheaper controller support later) or the hand-kept cursor. Exposes a public surface for tests (`cursor`, `card_rect(i)`, `press(i)`, `is_listening()`); playtests stop reaching into private members.
+- [ ] 12. **Hover card:** one style and one placement rule for every hover card, shown on focus as well as on hover. Today bracer, stats and rune stone use `HoverCard` and the hoard builds its own text. Not a glossary of terms.
+
+### Reference screens
+
+- [ ] 13. **Level up** (`level_view.gd`) on 8, 10 and 11, taken to finished quality: follows every rule in task 2, nothing drawn outside the shared pieces except its two small buttons.
+- [ ] 14. **Well** (`well_view.gd`, 64 lines) on 8 and 9: the reference for station screens. It has the frame, a currency, rows that are priced, owned or out of reach, and a Done button.
+- [ ] 15. **Playtest** both: the owner plays a hunt, plus a blur test and a keys-only run. Fix what it finds before rollout.
+
+### Rollout: title flow and pause
+
+Settings and Controls are carved when opened from the title and plain when opened from pause. One look for both.
+
+- [ ] 16. Pause menu and its "Give up the hunt?" confirm (`pause_menu.gd`); title's "Start over?" confirm
+- [ ] 17. Settings, Controls and sparring picker: same look from title and from pause
+
+### Rollout: card screens
+
+- [ ] 18. Blessing (`blessing_view.gd`). Moves family: from `StationView` with buttons to the choice base.
+- [ ] 19. Omen (`omen_view.gd`) and rest site (`site_view.gd`)
+- [ ] 20. Merchant (`merchant_view.gd`): choice base plus prices and the "cannot pay" and "sold" states
+- [ ] 21. Hoard chest (`hoard_view.gd`, 835 lines), two PRs:
+  - [ ] colours, type and card frame
+  - [ ] move onto the choice base, spin kept
+
+### Rollout: station screens
+
+- [ ] 22. Rune stone (`rune_stone_view.gd`). First screen with a hover card: check task 12 here.
+- [ ] 23. Forge (`forge_view.gd`)
+- [ ] 24. Map table (`map_table_view.gd`, 691 lines), two PRs:
+  - [ ] door cards and oath buttons
+  - [ ] the hunt map sheet and `biome_picture.gd`
+- [ ] 25. Stats sheet (`stats_view.gd`) and tab bar (`menu_tabs.gd`) as carved tabs. The "Gear" tab is renamed: the screen behind it shows the bracer, runes, orbs and artifacts, no gear. The bare Q and E key boxes at the ends of the bar get a word or an arrow.
+- [ ] 26. Bracer screen (`bracer_screen.gd`, 639 lines), three PRs.
+  - [ ] layout on the frame
+  - [ ] tiles, links, forge effects, power number
+  - [ ] keys-only: move between sockets and bag, hover card on focus. Today it is mouse only.
+
+### Rollout: end of run and HUD
+
+- [ ] 27. Fall and win summary (`fall_view.gd`), and the death and ending prompts. It is a helper drawn on the HUD's canvas with its input in `main.gd`; it becomes a screen of its own on the frame.
+- [ ] 28. HUD, three PRs:
+  - [ ] `Palette` values only: `hud.gd`, life bar, trail bar, skill bar, streak, title card, clear tally, sparring line, messages
+  - [ ] layout pass
+  - [ ] minimap, pointer, danger and travel overlays
+
+### Finishing
+
+Audits with a checklist, not new building: the shared pieces already carry motion, sound and focus.
+
+- [ ] 29. Motion and sound audit: every screen opens, closes, moves and accepts through the shared pieces; no screen plays a UI sound itself
+- [ ] 30. Keys-only audit: every screen can be finished without the mouse; focus is always visible; lists follow the task 2 rule
+- [ ] 31. Readability audit: smallest text 18 px at 1080p, contrast 4.5:1, a wide and a narrow window; fixed by changing `Palette` and `TypeScale`
+- [ ] 32. Cleanup: delete `StationView` and unused constants. A test fails if a file under `scripts/ui`, `scripts/home` or `scripts/menu` holds a `Color(` or a literal font size outside `Palette` and `TypeScale`.
+
+## After the MVP
+
+- Controller: joypad bindings, button glyphs, rebind screen support.
+- A Godot Theme fed from `Palette`, if real `Button` and `Label` nodes grow in number.

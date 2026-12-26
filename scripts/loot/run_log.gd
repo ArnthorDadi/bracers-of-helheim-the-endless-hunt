@@ -118,6 +118,60 @@ static func stages(rows: Array[Dictionary]) -> Array[Dictionary]:
 	return out
 
 
+## A new hunt begun within this many seconds of the last one's end is "at once": he wanted another.
+const AGAIN := 600.0
+## A death on this stage or before it is an early one.
+const EARLY := 2
+
+
+## How he took his hunts, from their ends alone: how often he went again at once after falling, how often he gave
+## one up, how early he fell, and whether he gets further than he did. `says` is one word for it:
+## "frustrated" (gives up a quarter of them, or seldom goes again after a fall), "breezing" (wins 6 in 10),
+## "engaged" (goes again at once after 6 falls in 10), else "mixed"; "too few" under FEW hunts.
+static func mood(rows: Array[Dictionary]) -> Dictionary:
+	var hunts: Array[Dictionary] = []
+	for row: Dictionary in rows:
+		if row["kind"] == "hunt":
+			hunts.append(row)
+	var won := 0
+	var died := 0
+	var abandoned := 0
+	var early := 0
+	var falls_followed := 0
+	var again := 0
+	var pauses: Array[float] = []
+	var first_half: Array[float] = []
+	var second_half: Array[float] = []
+	for i: int in hunts.size():
+		var hunt := hunts[i]
+		var outcome := String(hunt.get("outcome", "died"))
+		won += int(outcome == "won")
+		died += int(outcome == "died")
+		abandoned += int(outcome == "abandoned")
+		early += int(outcome == "died" and int(hunt.get("stage", 1)) <= EARLY)
+		(first_half if i < hunts.size() / 2 else second_half).append(float(hunt.get("stage", 1)))
+		if i + 1 < hunts.size():
+			# The next hunt began about when it ended, less the time he fought in it.
+			var pause := maxf(0.0, float(hunts[i + 1].get("at", 0)) - float(hunts[i + 1].get("seconds", 0.0)) - float(hunt.get("at", 0)))
+			pauses.append(pause)
+			if outcome == "died":
+				falls_followed += 1
+				again += int(pause <= AGAIN)
+	var count := hunts.size()
+	var again_share := float(again) / falls_followed if falls_followed > 0 else 0.0
+	var says := "mixed"
+	if count < FEW:
+		says = "too few"
+	elif float(abandoned) / count >= 0.25 or (falls_followed >= 3 and again_share < 0.4):
+		says = "frustrated"
+	elif float(won) / count >= 0.6:
+		says = "breezing"
+	elif falls_followed >= 3 and again_share >= 0.6:
+		says = "engaged"
+	return {"hunts": count, "won": won, "died": died, "abandoned": abandoned, "early": early, "falls_followed": falls_followed, "again": again,
+		"pause": median(pauses), "reached_before": median(first_half), "reached_lately": median(second_half), "says": says}
+
+
 ## The same, and the hunts' ends, as words for a terminal.
 static func table(rows: Array[Dictionary]) -> String:
 	var lines: PackedStringArray = []
@@ -128,6 +182,9 @@ static func table(rows: Array[Dictionary]) -> String:
 			ends[row.get("outcome", "died")] = int(ends.get(row.get("outcome", "died"), 0)) + 1
 			reached.append(float(row.get("stage", 1)))
 	lines.append("Hunts ended: %d (won %d, died %d, abandoned %d), middle one ended on stage %d" % [reached.size(), ends["won"], ends["died"], ends["abandoned"], roundi(median(reached))])
+	var took := mood(rows)
+	lines.append("He seems: %s. After a fall he went again within %d minutes %d times of %d; gave up %d hunts; fell on stage %d or before %d times." % [took["says"], roundi(AGAIN / 60.0), took["again"], took["falls_followed"], took["abandoned"], EARLY, took["early"]])
+	lines.append("Middle pause between hunts %ds. Middle stage reached: %d in the older half of his hunts, %d in the newer." % [roundi(took["pause"]), roundi(took["reached_before"]), roundi(took["reached_lately"])])
 	lines.append("")
 	lines.append("stage  tries  boss fell  died  left  boss in  lowest health  hits  says     most deaths to")
 	for one: Dictionary in stages(rows):
@@ -136,4 +193,6 @@ static func table(rows: Array[Dictionary]) -> String:
 	lines.append("")
 	lines.append("easy: the boss fell 9 times in 10 and his health seldom dropped under 60%. hard: the boss fell less than half the time.")
 	lines.append("tight: he wins, with health under 25%% on the way. Nothing is said of a stage with fewer than %d tries." % FEW)
+	lines.append("frustrated: he gives up a quarter of his hunts, or goes again at once after fewer than 4 falls in 10. breezing: he wins 6 in 10.")
+	lines.append("engaged: he goes again at once after 6 falls in 10. The pause is counted from a hunt's end to about the next one's start.")
 	return "\n".join(lines)

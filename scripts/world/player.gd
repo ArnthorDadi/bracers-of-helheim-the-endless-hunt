@@ -20,6 +20,9 @@ const SPRINT_BUILD := 0.35
 ## How fast he slides to a stop. Higher is shorter.
 const GRIP := 15.0
 const DODGE_SPEED := 1250.0
+## Seconds between two splashes while he wades through mud or water.
+const SPLASH_EACH := 0.16
+var _splash_left := 0.0
 const DODGE_TIME := 0.17
 const DODGES := 1
 const DODGE_RECHARGE := 4.0
@@ -451,7 +454,15 @@ func fall_now(cause: String) -> void:
 ## At full speed at once, but he slides a little before he stands still.
 func _run(move: Vector2, delta: float) -> void:
 	if move != Vector2.ZERO:
-		_velocity = move * run_speed() * (1.0 + SPRINT * sprint())
+		var mire := level.mire_at(ground)
+		_velocity = move * run_speed() * (1.0 + SPRINT * sprint()) * (mire.slow() if mire != null else 1.0)
+		# What holds him shows at his feet: he kicks it up as he wades.
+		_splash_left -= delta
+		if mire != null and _splash_left <= 0.0:
+			_splash_left = SPLASH_EACH
+			var splash := Dust.create(ground, 4, move * -40.0)
+			splash.color = mire.splash()
+			level.add_effect(splash)
 	else:
 		if sprint() > 0.5:
 			# Skids out of a sprint.

@@ -34,6 +34,7 @@ func _initialize() -> void:
 	_test_draugr_poses()
 	_test_health_bar()
 	_test_life_bar()
+	_test_palette()
 	print("%d passed, %d failed" % [_passed, _failed])
 	quit(1 if _failed > 0 else 0)
 
@@ -1608,6 +1609,21 @@ func _test_home() -> void:
 	var no_steps: Array[int] = []
 	var two_steps: Array[int] = [1, 2]
 	_check("the map marks where he stands: nowhere before his first step, then the last stage of his road", [MapTableView.here(no_steps), MapTableView.here(two_steps)], [Vector2i(-1, -1), Vector2i(1, 2)])
+	# Hunts as the log holds them: [outcome, stage, seconds of fighting, seconds since the last one ended].
+	var keen: Array[Dictionary] = []
+	var sour: Array[Dictionary] = []
+	var smooth: Array[Dictionary] = []
+	var clock := 1000.0
+	for n: int in 8:
+		clock += 300.0 + 60.0
+		keen.append({"kind": "hunt", "outcome": "died", "stage": 2 + n, "seconds": 300.0, "at": clock})
+		sour.append({"kind": "hunt", "outcome": "abandoned" if n % 2 == 0 else "died", "stage": 1, "seconds": 300.0, "at": clock + n * 5000.0})
+		smooth.append({"kind": "hunt", "outcome": "won" if n < 6 else "died", "stage": 10, "seconds": 300.0, "at": clock})
+	var keen_mood := RunLog.mood(keen)
+	_check("the log says how he took his hunts: engaged when he goes again at once after a fall and gets further, frustrated when he gives them up, breezing when he mostly wins, nothing on too few",
+		[keen_mood["says"], keen_mood["again"], keen_mood["falls_followed"], is_equal_approx(keen_mood["pause"], 60.0), keen_mood["reached_lately"] > keen_mood["reached_before"], keen_mood["early"],
+			RunLog.mood(sour)["says"], RunLog.mood(sour)["abandoned"], RunLog.mood(smooth)["says"], RunLog.mood(keen.slice(0, 3))["says"], RunLog.table(keen).contains("He seems: engaged.")],
+		["engaged", 7, 7, true, true, 1, "frustrated", 4, "breezing", "too few", true])
 	var chooser := Inventory.new()
 	var before_known := RuneLibrary.known
 	var before_main := RuneLibrary.main
@@ -2806,3 +2822,20 @@ func _is_cut_off(boss: Boss) -> bool:
 			if (x % size == 0 or x % size == size - 1 or y % size == 0) and frames.get_pixel(x, y).a > 0.0:
 				return true
 	return false
+
+
+func _test_palette() -> void:
+	# Words must be readable on a card and on the game dimmed behind a screen, at its brightest: a white frame.
+	var dimmed_game := Color.WHITE.lerp(Palette.DARK, Palette.DIM_ALPHA)
+	var least := 21.0
+	for color: Color in Palette.WORDS:
+		least = minf(least, minf(Palette.contrast(color, Palette.PANEL), Palette.contrast(color, dimmed_game)))
+	_check("every word colour reads on a panel and on the brightest dimmed game", least >= Palette.LEAST_CONTRAST, true)
+	_check("black on white is the widest contrast", Palette.contrast(Color.BLACK, Color.WHITE), 21.0)
+	_check("a card's edge shows on its fill, and is too dim for words", [Palette.contrast(Palette.BORDER, Palette.PANEL) > 3.0, Palette.contrast(Palette.BORDER, Palette.PANEL) < Palette.LEAST_CONTRAST], [true, true])
+	_check("the marked choice is lighter or darker than money by a clear step", Palette.contrast(Palette.LIT, Palette.GOLD) > 1.25, true)
+	_check("the dim and the outline leave a little through", [snappedf(Palette.dim().a, 0.01), snappedf(Palette.outline().a, 0.01), snappedf(Palette.SHADE.a, 0.01)], [0.88, 0.9, 0.78])
+	_check("the plain sizes, largest first", [TypeScale.PLAIN, TypeScale.PLAIN.min() >= 12], [[46, 30, 26, 22, 18, 16, 14], true])
+	_check("each carved height has its weight", TypeScale.WEIGHTS, {50.0: 7.5, 36.0: 5.6, 24.0: 3.8, 21.0: 3.4, 15.0: 2.4})
+	_check("a height between them gets a weight in step", TypeScale.weight_of(20.0), 3.2)
+	_check("the outline thins under a card's name", [TypeScale.outline_of(TypeScale.LEAD), TypeScale.outline_of(TypeScale.LIST)], [6, 5])

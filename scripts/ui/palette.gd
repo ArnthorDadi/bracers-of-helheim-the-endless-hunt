@@ -1,0 +1,58 @@
+class_name Palette
+extends RefCounted
+## The colours every menu is built from. What each is for, and where it comes from, is in docs/ui/style.md.
+## A thing in the world keeps its own colour (a rune, a blessing, a rarity): these are for the frame around it.
+
+## The outline behind every letter, and the dim behind a screen.
+const DARK := Color(0.01, 0.02, 0.05)
+const OUTLINE_ALPHA := 0.9
+const DIM_ALPHA := 0.88
+## A band behind numbers that lie over the game.
+const SHADE := Color(0.0, 0.0, 0.0, 0.78)
+## The fill of a card or box, and its edge at rest. The edge is never text: too dim on the fill.
+const PANEL := Color(0.055, 0.075, 0.11)
+const BORDER := Color(0.33, 0.42, 0.53)
+const ICE := Color(0.78, 0.94, 1.0)
+const TEXT := Color(0.9, 0.92, 0.95)
+## A button's label at rest.
+const IDLE := Color(0.7, 0.8, 0.88)
+const QUIET := Color(0.62, 0.72, 0.8)
+## A choice he cannot take. Always with a word that says why.
+const DIMMED := Color(0.5, 0.57, 0.65)
+## The marked choice, and only that.
+const LIT := Color(1.0, 0.76, 0.4)
+## Money, and "the best yet".
+const GOLD := Color(1.0, 0.9, 0.45)
+const DANGER := Color(1.0, 0.42, 0.36)
+const BETTER := Color(0.55, 0.94, 0.55)
+const WORSE := Color(1.0, 0.54, 0.45)
+const SOUL := Color(0.55, 0.95, 0.85)
+const RENOWN := Color(0.35, 0.85, 1.0)
+
+## Every colour words are written in. Each must be readable on a panel and on the dimmed game.
+const WORDS: Array[Color] = [ICE, TEXT, IDLE, QUIET, DIMMED, LIT, GOLD, DANGER, BETTER, WORSE, SOUL, RENOWN]
+## The least that text must stand out from what is behind it, as WCAG counts it.
+const LEAST_CONTRAST := 4.5
+
+
+static func outline() -> Color:
+	return Color(DARK, OUTLINE_ALPHA)
+
+
+## What lies over the game behind a full screen.
+static func dim() -> Color:
+	return Color(DARK, DIM_ALPHA)
+
+
+## How far two colours stand apart, 1 to 21, as WCAG counts it. Both are taken as solid: lay a see-through one
+## over what is behind it first.
+static func contrast(one: Color, other: Color) -> float:
+	var lights := Vector2(_light(one), _light(other))
+	return (maxf(lights.x, lights.y) + 0.05) / (minf(lights.x, lights.y) + 0.05)
+
+
+static func _light(color: Color) -> float:
+	var parts: Array[float] = []
+	for part: float in [color.r, color.g, color.b]:
+		parts.append(part / 12.92 if part <= 0.03928 else pow((part + 0.055) / 1.055, 2.4))
+	return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2]
