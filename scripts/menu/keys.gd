@@ -86,6 +86,42 @@ static func _give(action: StringName, coded: String) -> void:
 	InputMap.action_add_event(action, event)
 
 
+## The keys he walks with walk every menu too, beside the arrows: [walking action, menu action].
+const WALKS: Array[Array] = [[&"move_up", &"ui_up"], [&"move_down", &"ui_down"], [&"move_left", &"ui_left"], [&"move_right", &"ui_right"]]
+## What was last lent to the menu actions, to take back when a walking key changes.
+static var _lent: Array[Array] = []
+
+
+## Lends the walking keys to the menus' own actions, so W A S D move the mark wherever the arrows do.
+static func share_walks() -> void:
+	for lent: Array in _lent:
+		if InputMap.has_action(lent[0]):
+			InputMap.action_erase_event(lent[0], lent[1])
+	_lent.clear()
+	for walk: Array in WALKS:
+		if not InputMap.has_action(walk[0]) or not InputMap.has_action(walk[1]):
+			continue
+		for event: InputEvent in InputMap.action_get_events(walk[0]):
+			# A walking key that is already a menu's key (Enter, Space, an arrow) stays the menu's own:
+			# one press must not choose and move, or move two ways.
+			if event is InputEventKey and not _is_menu_key(event):
+				InputMap.action_add_event(walk[1], event)
+				_lent.append([walk[1], event])
+
+
+static func _is_menu_key(event: InputEvent) -> bool:
+	# By the key's number: the menus' keys are written by what is on the key, his own by where it lies.
+	var wanted := code(event)
+	for action: StringName in InputMap.get_actions():
+		if not String(action).begins_with("ui_"):
+			continue
+		for other: InputEvent in InputMap.action_get_events(action):
+			# A key held with Ctrl or Cmd (close, select all) is another key than the bare one.
+			if other is InputEventKey and (other as InputEventKey).get_modifiers_mask() == 0 and code(other) == wanted:
+				return true
+	return false
+
+
 ## Gives an action a new key. If another action had that key, the two change places, so nothing is left
 ## without one: that other action is returned, or &"" when none was touched.
 static func bind(action: StringName, event: InputEvent) -> StringName:
@@ -101,6 +137,7 @@ static func bind(action: StringName, event: InputEvent) -> StringName:
 	_give(action, wanted)
 	if other != &"":
 		_give(other, before)
+	share_walks()
 	return other
 
 
@@ -109,6 +146,7 @@ static func reset() -> void:
 	_remember()
 	for action: StringName in _shipped:
 		_give(action, _shipped[action])
+	share_walks()
 
 
 ## True when every action has the key it shipped with.
@@ -132,6 +170,7 @@ static func apply(own: Dictionary) -> void:
 	for action: String in own:
 		if _shipped.has(StringName(action)):
 			_give(StringName(action), String(own[action]))
+	share_walks()
 
 
 ## What is written on the key of an action: "Q", "Space", "Left click". `short` for the small labels: "LMB".

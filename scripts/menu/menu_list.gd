@@ -136,6 +136,10 @@ func add_item(text: String, action: Callable = Callable()) -> Button:
 	if action.is_valid():
 		button.pressed.connect(action)
 	_style(button)
+	# A list is walked up and down. Left and right stay on the row: the engine's own search would
+	# find a stop of the screen behind the menu, and Enter would then press that.
+	button.focus_neighbor_left = NodePath(".")
+	button.focus_neighbor_right = NodePath(".")
 	add_child(button)
 	button.modulate.a = 0.0
 	_place(button)

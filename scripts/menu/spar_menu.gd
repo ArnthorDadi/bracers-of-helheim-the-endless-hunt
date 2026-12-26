@@ -26,6 +26,7 @@ func _ready() -> void:
 
 ## Starts on the kind fought last.
 func focus_first() -> void:
+	wrap_ends()
 	_quiet = true
 	(get_child(1 + last) as Button).grab_focus()
 	_quiet = false

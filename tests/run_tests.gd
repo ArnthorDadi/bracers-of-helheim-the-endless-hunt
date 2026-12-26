@@ -2528,6 +2528,22 @@ func _test_stash() -> void:
 	var rebind_again := Keys.bind(&"dodge", q_key)
 	Keys.bind(&"map", rebind_side)
 	var rebind_kept := Keys.chosen()
+	var w_key := InputEventKey.new()
+	w_key.physical_keycode = KEY_W
+	var p_key := InputEventKey.new()
+	p_key.physical_keycode = KEY_P
+	Keys.reset()
+	var walks_shipped := [InputMap.action_has_event(&"ui_up", w_key), InputMap.action_has_event(&"ui_up", p_key)]
+	Keys.bind(&"move_up", p_key)
+	var walks_own := [InputMap.action_has_event(&"ui_up", w_key), InputMap.action_has_event(&"ui_up", p_key)]
+	var enter_key := InputEventKey.new()
+	enter_key.physical_keycode = KEY_ENTER
+	enter_key.keycode = KEY_ENTER
+	Keys.bind(&"move_up", enter_key)
+	var walks_enter: bool = InputMap.action_has_event(&"ui_up", enter_key)
+	Keys.reset()
+	_check("the keys he walks with walk the menus too, a key of his own takes the shipped one's place there, and a menu's own key is not lent",
+		[walks_shipped, walks_own, walks_enter, InputMap.action_has_event(&"ui_up", w_key), InputMap.action_has_event(&"ui_up", p_key)], [[true, false], [false, true], false, true, false])
 	Keys.reset()
 	var rebind_back := [Keys.code_of(&"dodge") == shipped_dodge, Keys.is_default()]
 	rebind_kept["no_such_action"] = "k:65"
