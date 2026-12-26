@@ -34,7 +34,7 @@ const CARD_SHIFT := 110.0
 ## A support he may give up, and what lies between two of them.
 const SWAP_LINE := 38.0
 const SWAP_GAP := 10.0
-const PANEL := Color(0.05, 0.06, 0.1)
+const PANEL := Palette.PANEL
 ## Pixels of one block of the chest.
 const BLOCK := 7.0
 ## Golden, as it stands on the map.
@@ -45,8 +45,8 @@ const METAL := Chest.HOARD_METAL
 const BOSS_COLOR := Color(1.0, 0.45, 0.4)
 const BOSS_TITLE := Color(1.0, 0.8, 0.72)
 ## Left of the cards in both menus: the bracer he wears and what he is worth, so the choice is an informed one.
-const MORE := Color(0.55, 0.95, 0.6)
-const LESS := Color(1.0, 0.5, 0.45)
+const MORE := Palette.BETTER
+const LESS := Palette.WORSE
 const HIS_AT := Vector2(18.0, 176.0)
 const HIS_WIDE := 196.0
 const HIS_STEP := 24.0
@@ -615,7 +615,7 @@ func _place(reel: int) -> float:
 
 func _draw() -> void:
 	var fade := minf(1.0, _age / 0.2)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.0, 0.02, 0.84 * fade) if is_boss() else Color(0.01, 0.01, 0.03, 0.8 * fade))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.0, 0.02, 0.84 * fade) if is_boss() else Color(Palette.DARK, Palette.DIM_ALPHA * fade))
 	var chest_at := Vector2(size.x / 2.0 - CARD_SHIFT, size.y * 0.88)
 	var since := _age - SHAKE
 	if _opened:

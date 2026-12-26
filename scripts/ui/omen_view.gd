@@ -83,7 +83,7 @@ func card_rect(card: int) -> Rect2:
 func _draw() -> void:
 	var age := (Time.get_ticks_msec() - _opened_at) / 1000.0
 	var fade := minf(1.0, age / 0.15)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.01, 0.03, 0.78 * fade))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(Palette.DARK, Palette.DIM_ALPHA * fade))
 	var font := get_theme_default_font()
 	var width := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x
 	draw_string(font, Vector2((size.x - width) / 2.0, size.y * 0.22), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 48, Color(MapOffer.OMEN_COLOR, fade))

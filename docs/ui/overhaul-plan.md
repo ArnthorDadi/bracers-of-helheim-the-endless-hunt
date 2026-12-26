@@ -61,11 +61,11 @@ Every task that changes a screen is done when:
 - [x] 3. **Style extraction** from the title screen, in [style.md](style.md): palette, type sizes, spacing, motion numbers and the focus mark, as a named list. Sources: `title_gate.gd` (the main title rows), `menu_list.gd`, `title.gd`, `rune_title.gd`, `shaders/title_gate.gdshader`. The title has two focus marks today, an underline on the main rows and a band with a diamond on sub-pages; pick one as the standard. No code.
 - [x] 4. **`Palette` and `TypeScale` scripts** (`scripts/ui/palette.gd`, `type_scale.gd`) built from that list. Nothing reads them yet. No pixel change.
 - [x] 5. **Point constants at `Palette`** where the value is already identical. Pure rename; tests that read view constants are updated. No pixel change: compare playtest screenshots before and after.
-- [ ] 6. **Collapse near-duplicate colours**, one family per PR, with before and after screenshots:
+- [x] 6. **Collapse near-duplicate colours**, one family per PR, with before and after screenshots:
   - [x] quiet blues, and the dimmed colour for what he cannot take
   - [x] golds: one gold; the tab he is on and a hovered box are lit
-  - [ ] panels
-  - [ ] reds
+  - [x] panels, and one dim behind every full screen
+  - [x] reds, and the greens and reds of a number that rose or fell
 
   Type sizes are not collapsed here. Widths are measured from them, so each screen moves to the scale in its own rollout task.
 
