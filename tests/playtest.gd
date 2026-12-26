@@ -5964,14 +5964,24 @@ func _check_rest_site() -> void:
 	var view := _main.site_view
 	var shown := view.visible and paused and not _main.blessing_view.visible
 	view._opened_at -= 1000
-	var said := SiteView.words(SiteView.REST, player)[1]
+	var said: String = view.choice(SiteView.REST)["says"]
+	var cards := view._choices.size()
+	var on_rest := view._cursor == SiteView.REST
 	view.take(SiteView.REST)
 	await process_frame
 	var table: MapTableView = _main._views[Station.Kind.MAPS]
-	_expect("a rest site has no fight and no gift: he rests, %s, and the way on opens for the stage after it" % said,
-		at >= 0 and shown and not view.visible and absf(player.health - player.max_health() * (0.4 + MapOffer.SITE_HEAL)) < 1.5 and player.inventory.blessings.taken.size() == gifts_before
+	_expect("a rest site has no fight and no gift: hurt, the cursor stands on rest, he rests, %s, and the way on opens for the stage after it" % said,
+		at >= 0 and shown and on_rest and cards >= 2 and not view.visible and absf(player.health - player.max_health() * (0.4 + MapOffer.SITE_HEAL)) < 1.5 and player.inventory.blessings.taken.size() == gifts_before
 		and _main._next_stage == 4 and table.visible and player.inventory.hunt_path == ([0, from, at] as Array[int]) and _main._next_depth() == 4)
-	# The other choice, on a second hunt's site: work cuts a socket.
+	# The other choice, on a second hunt's site: work, and one rune or side weapon gains a level.
+	var bag_at_site := player.inventory
+	if bag_at_site.bracer.first_empty() >= 0:
+		bag_at_site.bracer.sockets[bag_at_site.bracer.first_empty()] = RuneLibrary.find(&"reach")
+	bag_at_site.growth.main = bag_at_site.bracer.main_rune().id
+	var side_rise: int = bag_at_site.growth.side_offers()[0]
+	bag_at_site.growth.waiting = 1
+	bag_at_site.take_rise(side_rise)
+	player.health = player.max_health()
 	table.close()
 	player.inventory.hunt_path.assign([0, from])
 	_main._site_after = 0
@@ -5980,10 +5990,38 @@ func _check_rest_site() -> void:
 	_main._choose(site)
 	await process_frame
 	view._opened_at -= 1000
-	var embers_before_work := _orbs(Orb.Kind.EMBER)
-	view.take(SiteView.WORK)
+	var kinds: Array = view._choices.map(func(card: Dictionary) -> int: return card["kind"])
+	var in_sockets := bag_at_site.bracer.sockets.slice(0, bag_at_site.bracer.socket_count).filter(func(rune: Rune) -> bool: return rune != null)
+	# A rune that does nothing where it sits gets no card: a level for it would be a level for nothing.
+	var runes_held := in_sockets.filter(func(rune: Rune) -> bool: return not bag_at_site.misfit(rune) and not bag_at_site.bracer.is_idle(bag_at_site.bracer.sockets.find(rune)))
+	var skill_card := kinds.find(SiteView.Kind.RUNE)
+	var skill_rune: Rune = view.choice(skill_card)["rune"]
+	var skill_level := skill_rune.level
+	var health_was := player.health
+	_expect("whole, the cursor stands on work: a card for rest, one for each rune in his bracer that works (%d of %d) and one for each side weapon below its highest: %s" % [runes_held.size(), in_sockets.size(), view._choices.map(func(card: Dictionary) -> String: return card["title"])],
+		view._cursor == 1 and kinds[0] == SiteView.Kind.REST and kinds.count(SiteView.Kind.RUNE) == runes_held.size() and runes_held.size() >= 1 and kinds.count(SiteView.Kind.SIDE) == 1
+		and view.choice(kinds.find(SiteView.Kind.SIDE))["rise"] == side_rise and view.card_rect(kinds.size() - 1).end.y <= view.size.y)
+	await _screenshot("rest_site")
+	view.take(skill_card)
 	await process_frame
-	_expect("or he works, for embers, and no socket: %d" % _orbs(Orb.Kind.EMBER), player.inventory.bracer.socket_count == sockets_before and _orbs(Orb.Kind.EMBER) == embers_before_work + MapOffer.SITE_EMBERS)
+	_expect("he works on a rune: it gains a level, no socket opens and he is not healed: %s level %d" % [skill_rune.title, skill_rune.level],
+		not view.visible and skill_rune.level == skill_level + 1 and bag_at_site.bracer.socket_count == sockets_before and player.health == health_was and _main._next_stage == 4 and table.visible)
+	table.close()
+	player.inventory.hunt_path.assign([0, from])
+	_main._site_after = 0
+	_main._choose_next(3)
+	await process_frame
+	_main._choose(site)
+	await process_frame
+	view._opened_at -= 1000
+	var side_card: int = view._choices.map(func(card: Dictionary) -> int: return card["kind"]).find(SiteView.Kind.SIDE)
+	var said_side: String = view.choice(side_card)["says"]
+	view.take(side_card)
+	await process_frame
+	_expect("or on a side weapon: it gains a level and fires harder: %s" % said_side, bag_at_site.growth.held(side_rise) == 2 and said_side.contains("level 1 to 2") and said_side.contains("%d%%" % roundi(Growth.side_power(2) * 100.0)))
+	while bag_at_site.raise_side(side_rise):
+		pass
+	_expect("one at its highest level is no card any more", bag_at_site.growth.held(side_rise) == Growth.SIDE_MOST and not SiteView.choices(player).any(func(card: Dictionary) -> bool: return card["kind"] == SiteView.Kind.SIDE))
 	table.close()
 	# A treasure room: a chest and no fight. He takes one of three and the way goes on.
 	_main.site_odds = 0.0
