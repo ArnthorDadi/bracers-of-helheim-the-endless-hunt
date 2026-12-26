@@ -71,6 +71,8 @@ func _home() -> void:
 		await _shot("1%d_station_%s" % [kind + 1, Station.NAMES[kind].to_snake_case().replace("'", "")])
 		if kind == Station.Kind.WELL:
 			_main.well_view.close()
+		elif kind == Station.Kind.RUNES:
+			_main.rune_view.close()
 		else:
 			(_main._views[kind] as StationView).close()
 		await _frames(4)

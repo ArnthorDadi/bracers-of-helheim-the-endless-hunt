@@ -36,9 +36,10 @@ var sparring: Sparring
 @onready var pause_menu: PauseMenu = $Interface/PauseMenu
 @onready var _travel_view: TravelView = $Interface/TravelView
 @onready var _views: Dictionary[Station.Kind, StationView] = {
-	Station.Kind.MAPS: MapTableView.new(), Station.Kind.FORGE: ForgeView.new(), Station.Kind.RUNES: RuneStoneView.new()}
+	Station.Kind.MAPS: MapTableView.new(), Station.Kind.FORGE: ForgeView.new()}
 ## The first station on the new frame, which stops the game itself.
 @onready var well_view := WellView.new()
+@onready var rune_view := RuneStoneView.new()
 @onready var stats_view := StatsView.new()
 @onready var blessing_view := BlessingView.new()
 @onready var hoard_view := HoardView.new()
@@ -139,6 +140,8 @@ func _ready() -> void:
 		$Interface.add_child(view)
 	well_view.inventory = player.inventory
 	$Interface.add_child(well_view)
+	rune_view.inventory = player.inventory
+	$Interface.add_child(rune_view)
 	# Over both screens it belongs to.
 	$Interface.add_child(menu_tabs)
 	for screen: Control in [bracer_screen, stats_view]:
@@ -626,6 +629,9 @@ func open_station(kind: Station.Kind) -> void:
 	Sound.play(&"open")
 	if kind == Station.Kind.WELL:
 		well_view.open()
+		return
+	if kind == Station.Kind.RUNES:
+		rune_view.open()
 		return
 	get_tree().paused = true
 	_views[kind].open()

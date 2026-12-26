@@ -1,5 +1,5 @@
 class_name RuneStoneView
-extends StationView
+extends ScreenFrame
 ## Carves runes he does not know yet, and is where he chooses the skill rune his hunts begin with.
 ## A hunt turns up only that rune and the known supports that feed it.
 
@@ -14,6 +14,7 @@ const WIDE := 780.0
 ## No row stands lower than its words, however low it is asked to be.
 const LEAST_ROW := 24.0
 
+var inventory: Inventory
 var _menu: MenuList
 ## The second column, when one would have to scroll. Null when one holds them all.
 var _menu2: MenuList
@@ -32,49 +33,66 @@ var _shown: Dictionary[Button, Rune] = {}
 var _mains: HBoxContainer
 ## The rune each of them is.
 var _main_of: Dictionary[Button, Rune] = {}
-## Where that row begins, and how large a rune stands in it.
-const MAINS_AT := Vector2(880, 150)
+## How large a rune stands in that row, and where the list begins under it.
 const MAIN_SIZE := 38.0
+const LIST_AT := 48.0
+## Every rune's row in the order it stands, both columns as one.
+var _rows: Array[Button] = []
 
 
 func _init() -> void:
 	super()
-	_title = "Rune stone"
-	_line = "Renown carves new runes. Choose your main rune: a hunt turns up only the supports you know that feed it."
+	heading = "Rune stone"
+	line = "Renown carves new runes. Choose your main rune: a hunt turns up only the supports you know that feed it."
 	add_child(_card)
+
+
+func open() -> void:
+	super()
+	_refresh()
 
 
 func _draw() -> void:
 	super()
-	RuneArt.draw_count(self, &"renown", "%d renown" % inventory.renown, Vector2(80, 172), 26, Station.RUNE, 5)
+	if inventory == null:
+		return
+	var from := content.position
+	var chosen := RuneLibrary.find(inventory.main_rune)
+	TitleCard.draw_text(self, main_words(), from + Vector2(0, 26), TypeScale.LIST, chosen.color, TypeScale.outline_of(TypeScale.LIST))
 	var known := "You know %d of %d runes" % [inventory.known.size(), RuneLibrary.all().size()]
-	TitleCard.draw_text(self, known, Vector2(320, 172), 18, QUIET, 4)
+	TitleCard.draw_text(self, known, from + Vector2(content.size.x - TitleCard.width_of(known, TypeScale.BODY), 26), TypeScale.BODY, Palette.QUIET, TypeScale.outline_of(TypeScale.BODY))
 	if _scroll != null and _done != null:
 		var words := more_words(_scroll.scroll_vertical, _menu.size.y - _scroll.size.y)
 		if words != "":
-			TitleCard.draw_text(self, words, Vector2(470, _done.position.y + 17.0), 15, QUIET, 4)
-	var chosen := RuneLibrary.find(inventory.main_rune)
-	TitleCard.draw_text(self, "Main rune: %s" % chosen.title, Vector2(600, 172), 18, chosen.color, 4)
+			TitleCard.draw_text(self, words, from + Vector2(390, _done.position.y + 17.0), TypeScale.SMALL, Palette.QUIET, TypeScale.outline_of(TypeScale.SMALL))
 	if _mains != null:
 		for button: Button in _mains.get_children():
-			var frame := Rect2(_mains.position + button.position, button.size).grow(2.0)
+			var frame := Rect2(from + _mains.position + button.position, button.size).grow(2.0)
 			if _main_of[button].id == inventory.main_rune:
-				draw_rect(frame, Station.RUNE, false, 2.0)
+				draw_rect(frame, Palette.LIT, false, 2.0)
 			elif button.has_focus():
-				draw_rect(frame, Color(QUIET, 0.9), false, 1.0)
+				draw_rect(frame, Palette.QUIET, false, 1.0)
+
+
+## The words the row of skill runes follows.
+func main_words() -> String:
+	return "Main rune: %s" % RuneLibrary.find(inventory.main_rune).title
 
 
 func _refresh() -> void:
-	var focused := _menu.get_children().find(get_viewport().gui_get_focus_owner()) if _menu != null else -1
+	clear_purse()
+	add_purse(&"renown", "%d renown" % inventory.renown, Station.RUNE)
+	var owner_now := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	var focused := _rows.find(owner_now)
 	if _scroll != null:
 		_scroll.queue_free()
 		_done.queue_free()
 	_scroll = ScrollContainer.new()
-	_scroll.position = Vector2(80, 196)
+	_scroll.position = Vector2(0, LIST_AT)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
 	_scroll.get_v_scroll_bar().value_changed.connect(func(_to: float) -> void: queue_redraw())
-	add_child(_scroll)
+	content.add_child(_scroll)
 	var unknown := in_order(RuneLibrary.all().filter(func(rune: Rune) -> bool: return not inventory.known.has(rune.id)))
 	var two := columns(unknown.size()) == 2
 	# With two columns the first holds the larger half, and the rows are counted as one column's.
@@ -100,15 +118,16 @@ func _refresh() -> void:
 		list.row_height = fit.x
 		list.font_size = fit.y
 	_shown.clear()
-	_card.visible = false
-	var main_focused := _mains.get_children().find(get_viewport().gui_get_focus_owner()) if _mains != null else -1
+	_rows.clear()
+	_card.put_away()
+	var main_focused := _mains.get_children().find(owner_now) if _mains != null else -1
 	if _mains != null:
 		_mains.queue_free()
 	_main_of.clear()
 	_mains = HBoxContainer.new()
-	_mains.position = MAINS_AT
+	_mains.position = Vector2(TitleCard.width_of(main_words(), TypeScale.LIST) + 18.0, 0.0)
 	_mains.add_theme_constant_override("separation", 8)
-	add_child(_mains)
+	content.add_child(_mains)
 	for skill: Rune in RuneLibrary.known_skills(inventory.known):
 		var pick := Button.new()
 		pick.flat = true
@@ -119,19 +138,19 @@ func _refresh() -> void:
 		pick.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		pick.pressed.connect(_choose.bind(skill.id))
 		_main_of[pick] = skill
-		pick.mouse_entered.connect(_point_at.bind(pick))
-		pick.focus_entered.connect(_point_at.bind(pick))
-		pick.mouse_exited.connect(_point_away.bind(pick))
-		pick.focus_exited.connect(_point_away.bind(pick))
+		pick.mouse_entered.connect(pick.grab_focus)
+		pick.focus_entered.connect(UiSound.move)
+		_card.watch(pick, tell.bind(pick))
 		pick.focus_entered.connect(queue_redraw)
 		pick.focus_exited.connect(queue_redraw)
 		_mains.add_child(pick)
 	_scroll.size = Vector2(WIDE, list_room(fit.x, gap_fit(rows)))
 	_done = MenuList.new()
+	_done.carved = true
 	_done.add_theme_constant_override("separation", int(gap_fit(rows)))
 	_done.row_height = fit.x
 	_done.font_size = fit.y
-	add_child(_done)
+	content.add_child(_done)
 	if unknown.is_empty():
 		_menu.add_heading("Every rune is carved.", 20)
 	for at: int in unknown.size():
@@ -145,49 +164,70 @@ func _refresh() -> void:
 		button.add_theme_constant_override("h_separation", 10)
 		RuneArt.price_tag(button, &"renown", inventory.renown < Inventory.rune_price(rune))
 		_shown[button] = rune
-		button.mouse_entered.connect(_point_at.bind(button))
-		button.focus_entered.connect(_point_at.bind(button))
-		button.mouse_exited.connect(_point_away.bind(button))
-		button.focus_exited.connect(_point_away.bind(button))
-		if inventory.renown < Inventory.rune_price(rune):
-			button.disabled = true
-			button.focus_mode = Control.FOCUS_NONE
-			button.mouse_entered.disconnect(button.grab_focus)
-			button.mouse_default_cursor_shape = Control.CURSOR_ARROW
-			button.add_theme_color_override("font_disabled_color", Palette.DIMMED)
+		_rows.append(button)
+		_card.watch(button, tell.bind(button))
+		if locked(button):
+			# Out of reach, and still a stop: the mark reads what it does, and a press is refused.
+			(_menu if at < first else _menu2).tint(button, Palette.DIMMED, Palette.QUIET)
 	var done := _done.add_item("Done", close)
 	_menu.resized.connect(_place_done)
 	_place_done()
 	_link_done.call_deferred(done)
+	# After the rows have been laid out, so the card of the one marked stands beside it.
+	var marked: Button = done
 	if main_focused >= 0 and main_focused < _mains.get_child_count():
-		(_mains.get_child(main_focused) as Button).grab_focus()
-	elif not two and focused >= 0 and focused < _menu.get_child_count() and _menu.get_child(focused) is Button and not (_menu.get_child(focused) as Button).disabled:
-		(_menu.get_child(focused) as Button).grab_focus()
-	else:
-		done.grab_focus()
+		marked = _mains.get_child(main_focused)
+	elif focused >= 0 and not _rows.is_empty():
+		marked = _rows[mini(focused, _rows.size() - 1)]
+	_mark.call_deferred(marked)
 	move_child(_card, -1)
 	queue_redraw()
 
 
-func _point_at(button: Button) -> void:
+func _mark(button: Button) -> void:
+	if not is_instance_valid(button) or not visible or ScreenFrame.top() != self:
+		return
+	# Never from a menu opened over the stone in the meantime.
+	var holder := get_viewport().gui_get_focus_owner()
+	if holder == null or is_ancestor_of(holder):
+		button.grab_focus()
+
+
+## The pause menu was opened over the stone and has closed: the mark comes back, on "Done".
+func resumed() -> void:
+	if _done != null and not _done.stops().is_empty():
+		_mark.call_deferred(_done.stops()[0])
+
+
+## True for a rune he has not the renown to carve.
+func locked(button: Button) -> bool:
+	return _shown.has(button) and inventory.renown < Inventory.rune_price(_shown[button])
+
+
+## What the card says of the rune on this row, or of this skill rune in the row he chooses his main rune from.
+func tell(button: Button) -> Dictionary:
+	var here := get_global_transform().affine_inverse()
 	if _main_of.has(button):
 		var skill := _main_of[button]
 		# Under the row, so the card covers neither the row nor the name of the rune he has chosen.
-		_card.show_card(Rect2(_mains.position + Vector2(-HoverCard.GAP, MAIN_SIZE + 10.0), Vector2.ZERO), skill.title, skill.color,
-			BuildText.rune(skill, -1, inventory.bracer, main_line(skill.id == inventory.main_rune)), RuneArt.texture(skill), true)
-		return
+		var row := here * _mains.get_global_rect()
+		return {"title": skill.title, "color": skill.color, "picture": RuneArt.texture(skill), "hung": true,
+			"text": BuildText.rune(skill, -1, inventory.bracer, main_line(skill.id == inventory.main_rune)),
+			"beside": Rect2(row.position + Vector2(-HoverCard.GAP, MAIN_SIZE + 10.0), Vector2.ZERO)}
 	var rune := _shown[button]
-	# Beside the whole list when it has two columns, so the card of a rune on the left never lies over the right.
-	var beside := Rect2(button.global_position - global_position, button.size)
+	var told := {"title": rune.title, "color": rune.color, "picture": RuneArt.texture(rune),
+		"text": BuildText.rune(rune, -1, inventory.bracer, price_line(rune, inventory.renown))}
 	if _menu2 != null:
-		beside = Rect2(_scroll.position.x, beside.position.y, COLUMN * 2.0, beside.size.y)
-	_card.show_card(beside, rune.title, rune.color,
-		BuildText.rune(rune, -1, inventory.bracer, price_line(rune, inventory.renown)), RuneArt.texture(rune))
+		# Beside the whole list when it has two columns, so the card of a rune on the left never lies over the right.
+		var beside := here * button.get_global_rect()
+		var list := here * _scroll.get_global_rect()
+		told["beside"] = Rect2(list.position.x, beside.position.y, COLUMN * 2.0, beside.size.y)
+	return told
 
 
 ## "Done" right under the last row, or under the list's window when the rows run past it.
 func _place_done() -> void:
-	_done.position = Vector2(_scroll.position.x, _scroll.position.y + minf(_menu.size.y, _scroll.size.y) + gap_fit(_menu.get_child_count() + 1))
+	_done.position = Vector2(0.0, _scroll.position.y + minf(_menu.size.y, _scroll.size.y) + gap_fit(_menu.get_child_count() + 1))
 	queue_redraw()
 
 
@@ -264,11 +304,6 @@ static func beside_row(row: Control, others: Array) -> Control:
 	return best
 
 
-func _point_away(button: Button) -> void:
-	if not button.has_focus() and not button.is_hovered():
-		_card.visible = false
-
-
 ## How high a row is and how large its words, so that many rows, "Done" among them, all stand on the screen:
 ## full height while they fit, closer as he has more runes left to carve.
 static func row_fit(rows: int) -> Vector2i:
@@ -335,6 +370,9 @@ func _choose(id: StringName) -> void:
 
 
 func _carve(id: StringName) -> void:
+	if inventory.renown < Inventory.rune_price(RuneLibrary.find(id)):
+		UiSound.deny()
+		return
 	if inventory.learn_rune(id):
 		Sound.play(&"power_up")
 	_refresh()

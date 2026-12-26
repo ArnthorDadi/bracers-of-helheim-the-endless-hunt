@@ -1803,16 +1803,25 @@ func _check_stone_teasers() -> void:
 	carver.renown = 8
 	_main.open_station(Station.Kind.RUNES)
 	await process_frame
-	var stone: RuneStoneView = _main._views[Station.Kind.RUNES]
-	var locked_rows := stone._shown.keys().filter(func(row: Button) -> bool: return row.disabled)
-	var open_rows := stone._shown.keys().filter(func(row: Button) -> bool: return not row.disabled)
+	var stone: RuneStoneView = _main.rune_view
+	await process_frame
+	var locked_rows := stone._shown.keys().filter(func(row: Button) -> bool: return stone.locked(row))
+	var open_rows := stone._shown.keys().filter(func(row: Button) -> bool: return not stone.locked(row))
 	_expect("with 8 renown skills are out of reach and supports are not: %d and %d" % [locked_rows.size(), open_rows.size()], locked_rows.size() > 0 and open_rows.size() > 0)
-	stone._point_at(locked_rows[0])
-	_expect("a rune out of reach still says what it does, and how far off it is", stone._card.visible and stone._card._text.text.contains("4 more renown carves it") and stone._card._text.text.contains("damage"))
-	stone._point_at(open_rows[0])
-	_expect("one within reach says what it costs", stone._card._text.text.contains("Click to carve it for 6 renown"))
-	stone._point_away(open_rows[0])
-	_expect("the card goes when he looks away", not stone._card.visible)
+	# The mark reaches a rune out of reach as it does any other, and the card tells of it: the keys read what the mouse reads.
+	(locked_rows[0] as Button).grab_focus()
+	await process_frame
+	var known_before := carver.known.size()
+	(locked_rows[0] as Button).pressed.emit()
+	_expect("a rune out of reach still says what it does, and how far off it is, and a press carves nothing",
+		stone._card.visible and stone._card._text.text.contains("4 more renown carves it") and stone._card._text.text.contains("damage") and carver.known.size() == known_before and carver.renown == 8)
+	(open_rows[0] as Button).grab_focus()
+	await process_frame
+	_expect("one within reach says what it costs, and its card stands clear of the list",
+		stone._card._text.text.contains("Click to carve it for 6 renown") and not stone._card.get_global_rect().intersects(stone._scroll.get_global_rect()))
+	stone._done.stops()[0].grab_focus()
+	await process_frame
+	_expect("the card goes when he looks away, and the game is stopped with the HUD away", not stone._card.visible and paused and not _main.hud.visible)
 	stone.close()
 	await process_frame
 	# Mimir's well, on the shared screen: keys alone buy a boon and leave.
@@ -3224,10 +3233,10 @@ func _check_home() -> void:
 	bag.find_rune(&"leap").level = 3
 	await _go_to(Station.Kind.RUNES)
 	await _press(&"use")
-	var stone: RuneStoneView = _main._views[Station.Kind.RUNES]
+	var stone: RuneStoneView = _main.rune_view
 	_expect("the stone lists the runes he does not know, ", stone.visible and paused and bag.known.size() == RuneLibrary.STARTING.size()
 		and stone._shown.size() == RuneLibrary.all().size() - RuneLibrary.STARTING.size()
-		and stone._done.stops().size() == 1 and stone._done.position.y + stone._done.size.y < stone.size.y - 40.0)
+		and stone._done.stops().size() == 1 and stone.content.get_global_rect().encloses(stone._done.get_global_rect()))
 	bag.renown = Inventory.SKILL_PRICE
 	stone._refresh()
 	await process_frame
@@ -3249,7 +3258,8 @@ func _check_home() -> void:
 		bag.known.has(&"nifl") and bag.renown == 0 and stone._main_of.values().any(func(rune: Rune) -> bool: return rune.id == &"nifl")
 		and not pool_ids.call().has(&"nifl") and not pool_ids.call().has(&"oath"))
 	var frost_pick: Button = stone._main_of.keys().filter(func(pick: Button) -> bool: return stone._main_of[pick].id == &"nifl")[0]
-	stone._point_at(frost_pick)
+	frost_pick.grab_focus()
+	await process_frame
 	var frost_says: String = stone._card._text.text
 	frost_pick.pressed.emit()
 	await process_frame
@@ -3262,7 +3272,7 @@ func _check_home() -> void:
 	stone._refresh()
 	await process_frame
 	await _press(&"ui_cancel")
-	_expect("Esc leaves the stone", _main._open_view() == null and not paused)
+	_expect("Esc leaves the stone", not stone.visible and not ScreenFrame.any_open() and not paused)
 	await _close()
 
 

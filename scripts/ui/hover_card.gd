@@ -76,6 +76,7 @@ func show_card(beside: Rect2, title: String, color: Color, text: String, picture
 
 ## From now on the card tells of `control` while the mouse or the mark is on it. `tell` is asked each time and
 ## answers {"title", "color", "text"} and maybe "picture" and "hung"; an empty answer shows no card.
+## "beside", a place in the card's own space, stands in for the control's place when the card must keep clear of more.
 ## The card shows where the control stood when it was asked; a control that moves under it must ask again.
 func watch(control: Control, tell: Callable) -> void:
 	if _watched.has(control):
@@ -109,14 +110,14 @@ func _on_reached(control: Control, tell: Callable, by_mouse: bool) -> void:
 	var beside := control.get_global_rect()
 	if get_parent_control() != null:
 		beside = get_parent_control().get_global_transform().affine_inverse() * beside
-	show_card(beside, str(told.get("title", "")), told.get("color", Palette.TEXT), str(told.get("text", "")), told.get("picture"), told.get("hung", false))
+	show_card(told.get("beside", beside), str(told.get("title", "")), told.get("color", Palette.TEXT), str(told.get("text", "")), told.get("picture"), told.get("hung", false))
 
 
 ## The mouse left it, or the mark did. The card stays while the other is still on it.
 func _on_left(control: Control, by_mouse: bool) -> void:
 	if by_mouse:
 		_watched[control] = false
-	if _told_of == control and not control.has_focus() and not _watched[control]:
+	if _told_of == control and not control.has_focus() and not _watched.get(control, false):
 		put_away()
 
 
