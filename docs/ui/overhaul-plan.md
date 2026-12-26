@@ -122,7 +122,7 @@ Settings and Controls are carved when opened from the title and plain when opene
 
 - [x] 27. Fall and win summary (`fall_view.gd`), and the death and ending prompts. It is a helper drawn on the HUD's canvas with its input in `main.gd`; it becomes a screen of its own on the frame. **Done as `FallScreen`, a screen of its own but not a `ScreenFrame`:** the fight goes on around the body, and the frame stops the game. A fall has carved buttons for its two ways on, deaf for 0.8 s; a won hunt keeps "any key". The summary's own sizes and colours are left for tasks 31 and 32.
 - [ ] 28. HUD, three PRs:
-  - [ ] `Palette` values only: `hud.gd`, life bar, trail bar, skill bar, streak, title card, clear tally, sparring line, messages
+  - [x] `Palette` values only: `hud.gd`, life bar, trail bar, skill bar, streak, title card, clear tally, sparring line, messages. Words, their outline and the dark behind them are the palette's. **Left:** the colours that are a gauge's own meaning (health from red to green, a dodge's blue, the boss's red, a rune's own colour, flashes of white): task 32's test must let named gauge colours be, or they move to `Palette` there.
   - [ ] layout pass
   - [ ] minimap, pointer, danger and travel overlays
 

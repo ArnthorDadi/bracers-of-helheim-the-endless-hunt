@@ -88,12 +88,12 @@ func draw(canvas: CanvasItem, bar: Rect2) -> void:
 	var font := ThemeDB.fallback_font
 	if _shake_left > 0.0:
 		bar.position += Vector2(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * SHAKE * Settings.screen_effects
-	_write(canvas, "HP", bar.position + Vector2(1, -8), 15, Color(1, 1, 1, 0.8))
+	_write(canvas, "HP", bar.position + Vector2(1, -8), 15, Palette.QUIET)
 	var count := "%d / %d" % [ceili(_health), int(_maximum)]
 	var width := font.get_string_size(count, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
-	_write(canvas, count, bar.position + Vector2(bar.size.x - width - 1, -8), 17, Color.WHITE if color == COLORS[-1][1] else color.lightened(0.2))
+	_write(canvas, count, bar.position + Vector2(bar.size.x - width - 1, -8), 17, Palette.TEXT if color == COLORS[-1][1] else color.lightened(0.2))
 	bar = bar.grow_side(SIDE_TOP, bar.size.y * _swell / 2.0).grow_side(SIDE_BOTTOM, bar.size.y * _swell / 2.0)
-	canvas.draw_rect(bar, Color(0.04, 0.05, 0.08, 0.85))
+	canvas.draw_rect(bar, Color(Palette.DARK, 0.85))
 	var inner := bar.grow(-2.0)
 	canvas.draw_rect(Rect2(inner.position, Vector2(inner.size.x * _chunk, inner.size.y)), CHUNK)
 	var filled := Rect2(inner.position, Vector2(inner.size.x * _shown, inner.size.y))
@@ -103,7 +103,7 @@ func draw(canvas: CanvasItem, bar: Rect2) -> void:
 		var x := inner.position.x + inner.size.x * i / PARTS
 		canvas.draw_line(Vector2(x, inner.position.y), Vector2(x, inner.end.y), Color(0, 0, 0, 0.25), 1.0)
 	canvas.draw_rect(filled, Color(1, 1, 1, _flash))
-	canvas.draw_rect(bar, Color(0.75, 0.78, 0.82), false, 2.0)
+	canvas.draw_rect(bar, Palette.IDLE, false, 2.0)
 	for one: Array in _sparks:
 		var at: Vector2 = Vector2(inner.position.x + inner.size.x * one[2], inner.get_center().y) + one[0] + one[1] * one[3]
 		canvas.draw_rect(Rect2(at - Vector2(1.5, 1.5), Vector2(3, 3)), Color(0.85, 1.0, 0.8, 1.0 - one[3] / SPARK_TIME))
@@ -142,5 +142,5 @@ func _spring(delta: float) -> void:
 
 
 func _write(canvas: CanvasItem, text: String, at: Vector2, size: int, color: Color) -> void:
-	canvas.draw_string_outline(ThemeDB.fallback_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 5, Color(0, 0, 0, 0.8 * color.a))
+	canvas.draw_string_outline(ThemeDB.fallback_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 5, Color(Palette.DARK, Palette.OUTLINE_ALPHA * color.a))
 	canvas.draw_string(ThemeDB.fallback_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
