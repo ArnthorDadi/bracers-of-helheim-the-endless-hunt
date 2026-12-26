@@ -102,7 +102,8 @@ func _init() -> void:
 	_compare.fit_content = true
 	_compare.scroll_active = false
 	_compare.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_compare.add_theme_font_size_override(&"normal_font_size", 15)
+	_compare.add_theme_font_size_override(&"normal_font_size", TypeScale.BODY)
+	_compare.add_theme_color_override(&"default_color", Palette.TEXT)
 	add_child(_compare)
 	hide()
 
@@ -227,8 +228,8 @@ func _draw_his(font: Font) -> void:
 	var would: Array[Array] = stat_lines_with(player, prize, given_up()) if player != null and prize != null else stats
 	panel.size.y = 30.0 + lines.size() * 40.0 + (34.0 + stats.size() * HIS_STEP if not stats.is_empty() else 0.0) + 8.0
 	draw_rect(panel, Color(PANEL, 0.82))
-	draw_rect(panel, Color(QUIET, 0.35), false, 2.0)
-	draw_string(font, at, "Your bracer", HORIZONTAL_ALIGNMENT_LEFT, HIS_WIDE, 16, GOLD)
+	draw_rect(panel, Palette.BORDER, false, 2.0)
+	draw_string(font, at, "Your bracer", HORIZONTAL_ALIGNMENT_LEFT, HIS_WIDE, TypeScale.BODY, GOLD)
 	at.y += 12.0
 	for line: Array in lines:
 		var rune: Rune = line[0]
@@ -237,24 +238,24 @@ func _draw_his(font: Font) -> void:
 		draw_rect(tile, Color(rune.color if rune != null else QUIET, 0.7), false, 2.0)
 		if rune != null:
 			draw_texture_rect(RuneArt.texture(rune), tile.grow(-3.0), false)
-			draw_string(font, at + Vector2(38, 13), rune.title, HORIZONTAL_ALIGNMENT_LEFT, HIS_WIDE - 40.0, 14, rune.color)
-		draw_string(font, at + Vector2(38, 13 if rune == null else 28), line[1], HORIZONTAL_ALIGNMENT_LEFT, HIS_WIDE - 40.0, 12, QUIET)
+			draw_string(font, at + Vector2(38, 13), rune.title, HORIZONTAL_ALIGNMENT_LEFT, HIS_WIDE - 40.0, TypeScale.SMALL, rune.color)
+		draw_string(font, at + Vector2(38, 13 if rune == null else 28), line[1], HORIZONTAL_ALIGNMENT_LEFT, HIS_WIDE - 40.0, 12, Palette.TEXT)
 		at.y += 40.0
 	if stats.is_empty():
 		return
 	at.y += 22.0
-	draw_string(font, at, "You", HORIZONTAL_ALIGNMENT_LEFT, HIS_WIDE, 16, GOLD)
+	draw_string(font, at, "You", HORIZONTAL_ALIGNMENT_LEFT, HIS_WIDE, TypeScale.BODY, GOLD)
 	for i: int in stats.size():
 		var stat := stats[i]
 		at.y += HIS_STEP
-		draw_string(font, at, stat[0], HORIZONTAL_ALIGNMENT_LEFT, HIS_WIDE, 14, QUIET)
+		draw_string(font, at, stat[0], HORIZONTAL_ALIGNMENT_LEFT, HIS_WIDE, TypeScale.SMALL, QUIET)
 		# What the prize under the cursor would make of a number stands in its place: green and up for more,
 		# red and down for less. Every number here is one he wants more of.
 		if would[i][1] != stat[1]:
 			var more := way(stat[1], would[i][1]) > 0
-			draw_string(font, at, "%s %s" % ["↑" if more else "↓", would[i][1]], HORIZONTAL_ALIGNMENT_RIGHT, HIS_WIDE - 6.0, 14, MORE if more else LESS)
+			draw_string(font, at, "%s %s" % ["↑" if more else "↓", would[i][1]], HORIZONTAL_ALIGNMENT_RIGHT, HIS_WIDE - 6.0, TypeScale.SMALL, MORE if more else LESS)
 		else:
-			draw_string(font, at, stat[1], HORIZONTAL_ALIGNMENT_RIGHT, HIS_WIDE - 6.0, 14, Color.WHITE)
+			draw_string(font, at, stat[1], HORIZONTAL_ALIGNMENT_RIGHT, HIS_WIDE - 6.0, TypeScale.SMALL, Palette.TEXT)
 
 
 ## Where the chest stood, a fallen boss leaves his crown in a red light.
@@ -359,12 +360,8 @@ static func best(prizes: Array[Loot]) -> Loot:
 
 ## The row of his supports, one of which the rune he took replaces, and the way back.
 func _draw_swap(font: Font) -> void:
-	var title := "Replace which?"
-	var width := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x
-	draw_string(font, Vector2((size.x - width) / 2.0, size.y * 0.13 + 15.0), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 44, GOLD)
-	var line := "%s takes its socket. The one you choose is destroyed." % _swap.rune.title
-	var line_width := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
-	draw_string(font, Vector2((size.x - line_width) / 2.0, size.y * 0.13 + 52.0), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, QUIET)
+	_title("Replace which?", GOLD)
+	_say(font, Vector2(0, size.y * 0.13 + 52.0), "%s takes its socket. The one you choose is destroyed." % _swap.rune.title, TypeScale.LEAD, QUIET, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	var choices := swap_choices()
 	for choice: int in choices.size():
 		var rune := choices[choice]
@@ -372,16 +369,11 @@ func _draw_swap(font: Font) -> void:
 		var on := choice == _cursor
 		Paper.sheet(self, card)
 		draw_rect(card, PANEL)
-		draw_rect(card, Color.WHITE if on else Color(rune.color, 0.8), false, 3.0 if on else 2.0)
+		_frame(card, on)
 		var base := card.position.y + card.size.y / 2.0 + 6.0
-		draw_string(font, Vector2(card.position.x + 14.0, base), rune.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, rune.color)
-		draw_string(font, Vector2(card.position.x + 14.0, base), "Level %d   %s" % [rune.level, rune.short], HORIZONTAL_ALIGNMENT_RIGHT, card.size.x - 28.0, 15, Color.WHITE)
-	var back := leave_rect()
-	var on_back := _cursor >= choices.size()
-	Paper.sheet(self, back)
-	draw_rect(back, Color(PANEL, 0.9))
-	draw_rect(back, Color(1, 1, 1, 0.85) if on_back else Color(QUIET, 0.6), false, 3.0 if on_back else 2.0)
-	draw_string(font, Vector2(back.position.x, back.position.y + 24.0), "Keep them", HORIZONTAL_ALIGNMENT_CENTER, back.size.x, 17, Color.WHITE if on_back else QUIET)
+		_say(font, Vector2(card.position.x + 14.0, base), rune.title, TypeScale.LIST, rune.color)
+		_say(font, Vector2(card.position.x + 14.0, base), "Level %d   %s" % [rune.level, rune.short], TypeScale.SMALL, Palette.TEXT, HORIZONTAL_ALIGNMENT_RIGHT, card.size.x - 28.0)
+	_button(leave_rect(), "Keep them", _cursor >= choices.size())
 
 
 ## How many reels show their prize.
@@ -663,18 +655,46 @@ func _draw() -> void:
 	if known >= 0.0:
 		var pop := 1.0 + 0.35 * maxf(0.0, 1.0 - known / 0.18)
 		var words := self.words if self.words != "" else "A chest" if plain else TITLES[tier]
-		var title_size := roundi(44 * pop)
-		var width := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x
-		draw_string(font, Vector2((size.x - width) / 2.0, size.y * 0.13 + title_size * 0.35), words, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, (Awakening.COLOR.lightened(0.5) if wakes else BOSS_TITLE) if is_boss() else TITLE_COLORS[tier])
-		var line := "Take one."
-		var leave := leave_rect()
-		var on_leave := _cursor == _prizes.size()
-		Paper.sheet(self, leave)
-		draw_rect(leave, Color(PANEL, 0.9))
-		draw_rect(leave, Color(1, 1, 1, 0.85) if on_leave else Color(QUIET, 0.6), false, 3.0 if on_leave else 2.0)
-		draw_string(font, Vector2(leave.position.x, leave.position.y + 24.0), "Leave them all", HORIZONTAL_ALIGNMENT_CENTER, leave.size.x, 17, Color.WHITE if on_leave else QUIET)
-		var line_width := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
-		draw_string(font, Vector2((size.x - line_width) / 2.0, size.y * 0.13 + 52.0), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, QUIET)
+		_title(words, (Awakening.COLOR.lightened(0.5) if wakes else BOSS_TITLE) if is_boss() else TITLE_COLORS[tier], pop)
+		_say(font, Vector2(0, size.y * 0.13 + 52.0), "Take one.", TypeScale.LEAD, QUIET, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		_button(leave_rect(), "Leave them all", _cursor == _prizes.size())
+
+
+## The screen's name over the cards, cut in the title's letters where they have every one of its signs.
+func _title(words: String, color: Color, pop := 1.0) -> void:
+	var middle := Vector2(size.x / 2.0, size.y * 0.13)
+	if RuneTitle.missing(words.to_upper()) != "":
+		_say(get_theme_default_font(), Vector2(0, middle.y + 15.0), words, TypeScale.BANNER, color, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		return
+	var height := TypeScale.CARVED_BANNER * pop
+	RuneTitle.carve(self, words.to_upper(), Vector2(middle.x - RuneTitle.width_of(words.to_upper(), height) / 2.0, middle.y - height / 2.0), height, TypeScale.weight_of(TypeScale.CARVED_BANNER) * pop, color)
+
+
+## Plain words with the outline every screen's words have.
+func _say(font: Font, at: Vector2, said: String, font_size: int, color: Color, align := HORIZONTAL_ALIGNMENT_LEFT, wide := -1.0) -> void:
+	draw_string_outline(font, at, said, align, wide, font_size, TypeScale.outline_of(font_size), Palette.outline())
+	draw_string(font, at, said, align, wide, font_size, color)
+
+
+## The way out under the cards: carved words, lit and underlined when the mark is on them.
+func _button(rect: Rect2, label: String, marked: bool) -> void:
+	var height := float(TypeScale.CARVED_LIST)
+	var wide := RuneTitle.width_of(label.to_upper(), height)
+	var at := Vector2(rect.get_center().x - wide / 2.0, rect.get_center().y - height / 2.0)
+	var color := Palette.LIT if marked else Palette.IDLE
+	if marked:
+		draw_rect(rect, Color(Palette.LIT, CarvedButton.GLOW))
+		draw_rect(Rect2(rect.position.x, rect.end.y - 2.0, rect.size.x, 2.0), Palette.LIT)
+	RuneTitle.carve(self, label.to_upper(), at, height, TypeScale.weight_of(TypeScale.CARVED_LIST), color)
+
+
+## The frame of a card: the palette's edge, or the lit edge and a band of light on the one he is about to take.
+func _frame(rect: Rect2, marked: bool, edge := Palette.BORDER) -> void:
+	if marked:
+		var near := Color(Palette.LIT, CarvedButton.GLOW * 2.2)
+		var far := Color(Palette.LIT, 0.0)
+		draw_polygon([rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)], [near, far, far, near])
+	draw_rect(rect.grow(-1.5), Palette.LIT if marked else edge, false, 3.0)
 
 
 func _draw_rays(at: Vector2, since: float) -> void:
@@ -756,9 +776,11 @@ func _draw_reels(font: Font) -> void:
 			# A support that would not feed his skill says so on the card itself, in the Gear screen's own words and colour.
 			# So does a rune he has already, and a skill rune that would take the place of the skill he casts.
 			var corner := corner_of(prize)
-			draw_string(font, Vector2(left, card.position.y + 31.0), prize.title(), HORIZONTAL_ALIGNMENT_LEFT, wide - TAG_ROOM, 21, color)
-			draw_string(font, Vector2(card.end.x - 16.0 - TAG_ROOM, card.position.y + 28.0), corner[0], HORIZONTAL_ALIGNMENT_RIGHT, TAG_ROOM, 14, corner[1])
-			draw_multiline_string(font, Vector2(left, card.position.y + 56.0), card_words(prize), HORIZONTAL_ALIGNMENT_LEFT, wide, 15, 2, Palette.TEXT)
+			draw_rect(window, Color(color, 0.16))
+			_say(font, Vector2(left, card.position.y + 32.0), prize.title(), TypeScale.LEAD, color, HORIZONTAL_ALIGNMENT_LEFT, wide - TAG_ROOM)
+			_say(font, Vector2(card.end.x - 16.0 - TAG_ROOM, card.position.y + 28.0), corner[0], TypeScale.SMALL, corner[1], HORIZONTAL_ALIGNMENT_RIGHT, TAG_ROOM)
+			draw_multiline_string_outline(font, Vector2(left, card.position.y + 57.0), card_words(prize), HORIZONTAL_ALIGNMENT_LEFT, wide, TypeScale.BODY, 2, TypeScale.outline_of(TypeScale.BODY), Palette.outline())
+			draw_multiline_string(font, Vector2(left, card.position.y + 57.0), card_words(prize), HORIZONTAL_ALIGNMENT_LEFT, wide, TypeScale.BODY, 2, Palette.TEXT)
 		elif reel == 2 and not _lit:
 			# Dark, and shut. While the others spin it flickers: it may yet light.
 			var teasing := _age >= LANDS[1] and _age < TEASE_ENDS
@@ -767,15 +789,16 @@ func _draw_reels(font: Font) -> void:
 			color = GOLD.darkened(0.3).lerp(GOLD, flicker) if teasing else Color(0.3, 0.3, 0.36)
 			for bar: int in 3:
 				draw_rect(Rect2(window.position + Vector2(REEL * (0.25 + 0.25 * bar) - 3.0, 10.0), Vector2(6.0, REEL - 20.0)), Color(color, 0.5))
-		draw_rect(window, color, false, 3.0)
-		draw_rect(card, color, false, 4.0 if done else 3.0)
-		if has and is_choosing():
-			if reel == _cursor and _cursor < _prizes.size():
-				# The one he is about to take stands out; the others step back a little, still readable.
-				var beat := 0.5 + 0.5 * sin(_age * 6.0)
-				draw_rect(card.grow(6.0 + 3.0 * beat), Color(1, 1, 1, 0.85), false, 3.0)
-			else:
-				draw_rect(card, Color(0.0, 0.0, 0.0, 0.28))
+		var marked := has and is_choosing() and reel == _cursor and _cursor < _prizes.size()
+		if done:
+			# Landed, it wears the frame every card wears: the thing's colour stays on its name and its square.
+			_frame(card, marked)
+		else:
+			draw_rect(window, color, false, 3.0)
+			draw_rect(card, color, false, 3.0)
+		if has and is_choosing() and not marked:
+			# The others step back a little, still readable.
+			draw_rect(card, Color(0.0, 0.0, 0.0, 0.28))
 
 
 ## Room in a card's corner for its tag: the longest is the one below.
