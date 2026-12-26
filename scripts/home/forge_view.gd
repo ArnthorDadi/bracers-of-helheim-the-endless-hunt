@@ -39,7 +39,7 @@ func _draw_grades(bracer: Bracer, y: float) -> void:
 	var from := ART.get_center().x - step * (Bracer.GRADES.size() - 1) / 2.0
 	for i: int in Bracer.GRADES.size():
 		var lit := i == bracer.grade()
-		var color := Bracer.GRADE_COLORS[i] if lit else Color(QUIET, 0.45)
+		var color := Bracer.GRADE_COLORS[i] if lit else Palette.DIMMED
 		var at := Vector2(from + step * i, y)
 		if lit:
 			draw_rect(Rect2(at - Vector2(15, 21), Vector2(30, 30)), color, false, 2.0)
@@ -88,7 +88,7 @@ func _add_choice(text: String, possible: bool, action: Callable) -> void:
 		button.focus_mode = Control.FOCUS_NONE
 		button.mouse_entered.disconnect(button.grab_focus)
 		button.mouse_default_cursor_shape = Control.CURSOR_ARROW
-		button.add_theme_color_override("font_disabled_color", Color(QUIET, 0.45))
+		button.add_theme_color_override("font_disabled_color", Palette.DIMMED)
 
 
 func _buy(kind: Orb.Kind) -> void:

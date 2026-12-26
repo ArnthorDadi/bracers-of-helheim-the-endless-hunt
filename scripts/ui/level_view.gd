@@ -7,7 +7,7 @@ extends Control
 signal chosen(rise: int)
 
 const GOLD := Color(1.0, 0.85, 0.4)
-const QUIET := Color(0.62, 0.69, 0.77)
+const QUIET := Palette.QUIET
 const PANEL := Color(0.05, 0.07, 0.11)
 const CARD := Vector2(600, 88)
 const GAP := 12.0
@@ -206,6 +206,6 @@ func _draw() -> void:
 		draw_rect(rect, Color(QUIET, shown * (1.0 if marked else 0.55)), false, 3.0 if marked else 2.0)
 		if marked:
 			draw_rect(rect.grow(5.0), Color(1, 1, 1, 0.8), false, 2.0)
-		draw_string(font, rect.position + Vector2(16.0, 29.0), "Reroll" if button == REROLL else "Skip", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, shown))
+		draw_string(font, rect.position + Vector2(16.0, 29.0), "Reroll" if button == REROLL else "Skip", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(Color.WHITE if open else Palette.DIMMED, fade))
 		var says := ("%d left this hunt" % _growth.rerolls_left()) if button == REROLL else ("+%d exp, no rise" % _growth.skip_xp())
-		draw_string(font, Vector2(rect.end.x - 196.0, rect.position.y + 28.0), says, HORIZONTAL_ALIGNMENT_RIGHT, 180.0, 14, Color(QUIET, shown))
+		draw_string(font, Vector2(rect.end.x - 196.0, rect.position.y + 28.0), says, HORIZONTAL_ALIGNMENT_RIGHT, 180.0, 14, Color(QUIET if open else Palette.DIMMED, fade))

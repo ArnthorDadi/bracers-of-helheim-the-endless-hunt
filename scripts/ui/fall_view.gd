@@ -329,7 +329,7 @@ func draw(canvas: CanvasItem, size: Vector2) -> void:
 	var notes_in := smoothstep(0.0, 0.4, _age - _row_start(_rows.size()))
 	for i: int in notes.size():
 		var gift_line := i >= soft_from
-		var tint := MapOffer.CAIRN_COLOR if _cairn != "" and i == notes.size() - 1 else Color(0.8, 0.86, 0.95) if gift_line else NEXT
+		var tint := MapOffer.CAIRN_COLOR if _cairn != "" and i == notes.size() - 1 else Palette.TEXT if gift_line else NEXT
 		_centered(canvas, notes[i], closing_at - 12.0 - (notes.size() - i) * NOTE_HEIGHT, 17, Color(tint, notes_in))
 	_centered(canvas, _closing, closing_at, 18, words)
 	canvas.draw_set_transform(Vector2.ZERO)
