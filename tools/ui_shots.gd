@@ -69,7 +69,10 @@ func _home() -> void:
 		_main.open_station(kind)
 		await _frames(50)
 		await _shot("1%d_station_%s" % [kind + 1, Station.NAMES[kind].to_snake_case().replace("'", "")])
-		(_main._views[kind] as StationView).close()
+		if kind == Station.Kind.WELL:
+			_main.well_view.close()
+		else:
+			(_main._views[kind] as StationView).close()
 		await _frames(4)
 	_main.pause_menu.open(false)
 	paused = true

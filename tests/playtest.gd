@@ -1811,6 +1811,31 @@ func _check_stone_teasers() -> void:
 	stone._point_away(open_rows[0])
 	_expect("the card goes when he looks away", not stone._card.visible)
 	stone.close()
+	await process_frame
+	# Mimir's well, on the shared screen: keys alone buy a boon and leave.
+	var well := _main.well_view
+	carver.souls = carver.boons.cost(0) + 1
+	_main.open_station(Station.Kind.WELL)
+	await process_frame
+	await process_frame
+	var press := func(action: StringName) -> void:
+		for down: bool in [true, false]:
+			var key := InputEventAction.new()
+			key.action = action
+			key.pressed = down
+			Input.parse_input_event(key)
+			await process_frame
+			await process_frame
+	_expect("the well opens with the game stopped, the HUD away and the mark on Done", well.visible and paused and not _main.hud.visible and well.cursor == Boons.COUNT)
+	await press.call(&"ui_down")
+	var wrapped := well.cursor
+	await press.call(&"ui_accept")
+	_expect("down from Done wraps to the first boon, and accept buys a rank: %d souls left" % carver.souls, wrapped == 0 and carver.boons.ranks[0] == 1 and carver.souls == 1 and well.visible and well.cursor == 0)
+	UiSound.heard.clear()
+	await press.call(&"ui_accept")
+	_expect("one he cannot pay for refuses, with a sound and the reason on its row", carver.boons.ranks[0] == 1 and carver.souls == 1 and UiSound.heard == ([&"deny"] as Array[StringName]) and well.cursor == 0 and well._rows[0].is_locked() and well._rows[0].locked == well.locked_text(0) and well.locked_text(0).contains("need"))
+	await press.call(&"ui_cancel")
+	_expect("Esc leaves the well and the game goes on", not well.visible and not paused and not _main.pause_menu.visible and _main.hud.visible)
 	await _close()
 
 

@@ -42,6 +42,20 @@ var trailing := "":
 		_fit()
 		queue_redraw()
 var trailing_color := Palette.TEXT
+## Plain words in a column of their own, `note_at` from the left: what the row gives. With a note, the reason it
+## is locked stands at the right end, where the price was.
+var note := "":
+	set(value):
+		note = value
+		_fit()
+		queue_redraw()
+var note_at := 0.0:
+	set(value):
+		note_at = value
+		_fit()
+		queue_redraw()
+## The colour of a locked row. One he owns in full is locked too, and keeps its own colour.
+var locked_color := Palette.DIMMED
 ## False for one that takes focus by itself, as the first of a list does when a screen opens.
 var sounds := true
 
@@ -111,21 +125,29 @@ func _draw() -> void:
 	var weight := TypeScale.weight_of(height)
 	var at := Vector2(MARGIN + STEP * _step + 2.0, (size.y - height) / 2.0)
 	var marked := has_focus()
-	var color := Palette.DIMMED if is_locked() else lit_color if marked else idle_color
+	var color := locked_color if is_locked() else lit_color if marked else idle_color
 	if marked:
-		draw_mark(self, Palette.DIMMED if is_locked() else lit_color, lerpf(GLOW * _step, 1.0 / 2.2, _flash), at.x, height)
+		draw_mark(self, locked_color if is_locked() else lit_color, lerpf(GLOW * _step, 1.0 / 2.2, _flash), at.x, height)
 	RuneTitle.carve(self, text.to_upper(), at, height, weight, color)
 	var font := ThemeDB.fallback_font
 	var words_size := TypeScale.BODY
 	var baseline := size.y / 2.0 + words_size * 0.36
-	if is_locked():
+	var at_end := trailing
+	var end_color := locked_color if is_locked() else trailing_color
+	if note != "":
+		var place := Vector2(maxf(note_at, at.x + RuneTitle.width_of(text.to_upper(), height) + 16.0), baseline)
+		draw_string_outline(font, place, note, HORIZONTAL_ALIGNMENT_LEFT, -1, words_size, TypeScale.outline_of(words_size), Palette.outline())
+		draw_string(font, place, note, HORIZONTAL_ALIGNMENT_LEFT, -1, words_size, locked_color if is_locked() else Palette.TEXT if marked else Palette.QUIET)
+		if is_locked():
+			at_end = locked
+	elif is_locked():
 		draw_string_outline(font, Vector2(at.x + RuneTitle.width_of(text.to_upper(), height) + 16.0, baseline), locked, HORIZONTAL_ALIGNMENT_LEFT, -1, words_size, TypeScale.outline_of(words_size), Palette.outline())
-		draw_string(font, Vector2(at.x + RuneTitle.width_of(text.to_upper(), height) + 16.0, baseline), locked, HORIZONTAL_ALIGNMENT_LEFT, -1, words_size, Palette.DIMMED)
-	if trailing != "":
-		var wide := font.get_string_size(trailing, HORIZONTAL_ALIGNMENT_LEFT, -1, words_size).x
+		draw_string(font, Vector2(at.x + RuneTitle.width_of(text.to_upper(), height) + 16.0, baseline), locked, HORIZONTAL_ALIGNMENT_LEFT, -1, words_size, locked_color)
+	if at_end != "":
+		var wide := font.get_string_size(at_end, HORIZONTAL_ALIGNMENT_LEFT, -1, words_size).x
 		var place := Vector2(size.x - wide - MARGIN, baseline)
-		draw_string_outline(font, place, trailing, HORIZONTAL_ALIGNMENT_LEFT, -1, words_size, TypeScale.outline_of(words_size), Palette.outline())
-		draw_string(font, place, trailing, HORIZONTAL_ALIGNMENT_LEFT, -1, words_size, Palette.DIMMED if is_locked() else trailing_color)
+		draw_string_outline(font, place, at_end, HORIZONTAL_ALIGNMENT_LEFT, -1, words_size, TypeScale.outline_of(words_size), Palette.outline())
+		draw_string(font, place, at_end, HORIZONTAL_ALIGNMENT_LEFT, -1, words_size, end_color)
 
 
 ## Its words, changed after it was made. Setting `text` itself leaves the row as wide as it was.
@@ -138,9 +160,17 @@ func set_label(label: String) -> void:
 ## Makes the row at least as large as all it shows needs. It never shrinks: a screen may have set it wider.
 func _fit() -> void:
 	var wide := MARGIN + STEP + 2.0 + RuneTitle.width_of(text.to_upper(), height) + MARGIN
-	for words: String in [locked, trailing]:
-		if words != "":
-			wide += 16.0 + ThemeDB.fallback_font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.BODY).x
+	var font := ThemeDB.fallback_font
+	if note != "":
+		# The note has its own column, and only one of the two others is shown at the end.
+		wide = maxf(note_at, wide - MARGIN + 16.0) + font.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.BODY).x + MARGIN
+		var at_end := locked if is_locked() else trailing
+		if at_end != "":
+			wide += 16.0 + font.get_string_size(at_end, HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.BODY).x
+	else:
+		for words: String in [locked, trailing]:
+			if words != "":
+				wide += 16.0 + font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.BODY).x
 	custom_minimum_size = Vector2(maxf(custom_minimum_size.x, wide), maxf(custom_minimum_size.y, height + 25.0))
 
 
