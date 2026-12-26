@@ -51,14 +51,14 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var font := ThemeDB.fallback_font
-	draw_string(font, Vector2(0, 14), "Attack power", HORIZONTAL_ALIGNMENT_RIGHT, size.x, 15, Color(1, 1, 1, 0.6))
+	draw_string(font, Vector2(0, 14), "Attack power", HORIZONTAL_ALIGNMENT_RIGHT, size.x, TypeScale.SMALL, Palette.QUIET)
 	var tint := BETTER if _change > 0 else WORSE
 	var fresh := clampf(1.0 - _age / COUNT_TIME, 0.0, 1.0)
 	# Grows from its right end, which stays in line with the caption.
 	var swell := 1.0 + 0.25 * fresh * (1.0 if _change > 0 else 0.0)
 	draw_set_transform(Vector2(size.x, 50), 0.0, Vector2.ONE * swell)
-	draw_string(font, Vector2(-size.x, 0), str(roundi(_shown)), HORIZONTAL_ALIGNMENT_RIGHT, size.x, 34, Color.WHITE.lerp(tint, fresh))
+	draw_string(font, Vector2(-size.x, 0), str(roundi(_shown)), HORIZONTAL_ALIGNMENT_RIGHT, size.x, TypeScale.HEADING, Palette.TEXT.lerp(tint, fresh))
 	draw_set_transform(Vector2.ZERO)
 	if _age < GAIN_TIME:
 		var alpha := clampf((GAIN_TIME - _age) / 0.5, 0.0, 1.0)
-		draw_string(font, Vector2(0, 75 - 6.0 * fresh), "%+d" % _change, HORIZONTAL_ALIGNMENT_RIGHT, size.x, 18, Color(tint, alpha))
+		draw_string(font, Vector2(0, 75 - 6.0 * fresh), "%+d" % _change, HORIZONTAL_ALIGNMENT_RIGHT, size.x, TypeScale.LIST, Color(tint, alpha))

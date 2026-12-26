@@ -32,7 +32,7 @@ var _ready_line := Label.new()
 var _ready_sub := Label.new()
 var _ready_names := Label.new()
 var _ready_values := Label.new()
-var _continue := Button.new()
+var _continue := CarvedButton.new("Continue")
 var _bonuses := Label.new()
 var _note := Label.new()
 var _noting: Tween
@@ -137,34 +137,33 @@ func _build() -> void:
 	_captions.draw.connect(_draw_captions)
 	add_child(_captions)
 
-	_add_label(_title, Vector2(BAG_AT.x, 54), 28)
-	_add_label(_bonuses, Vector2(BAG_AT.x, 94), 16)
+	_add_label(_title, Vector2(BAG_AT.x, 54), TypeScale.HEADING)
+	_add_label(_bonuses, Vector2(BAG_AT.x, 96), TypeScale.BODY)
 	_bag_label.text = "Orbs"
-	_add_label(_bag_label, Vector2(BAG_AT.x, 198), 18)
-	_add_label(_note, Vector2(BAG_AT.x + 60, 200), 16)
-	_hint.text = "Esc: close"
-	_hint.modulate.a = 0.6
-	_add_label(_hint, Vector2(BAG_AT.x, 688), 15)
+	_add_label(_bag_label, Vector2(BAG_AT.x, 198), TypeScale.LIST)
+	_add_label(_note, Vector2(BAG_AT.x + 60, 200), TypeScale.BODY)
+	# The keys, bottom right, where every screen has them.
+	_hint.text = ScreenFrame.BACK_HINT
+	_hint.add_theme_color_override("font_color", Palette.QUIET)
+	_add_label(_hint, Vector2(ScreenFrame.BOX.x - ScreenFrame.SIDE - TitleCard.width_of(ScreenFrame.BACK_HINT, TypeScale.SMALL), 668), TypeScale.SMALL)
 	_ready_line.add_theme_color_override("font_color", Palette.GOLD)
 	# Over the bracer, where the page is bare: what this stop is, and why the orbs are for now.
-	_add_label(_ready_line, Vector2(60, 56), 26)
+	_add_label(_ready_line, Vector2(60, 56), TypeScale.BUTTON)
 	_ready_sub.text = READY_HINT
 	_ready_sub.modulate.a = 0.75
-	_add_label(_ready_sub, Vector2(60, 94), 15)
+	_add_label(_ready_sub, Vector2(60, 94), TypeScale.SMALL)
 	# Under his attack power, the numbers an orb is weighed by. The Stats page holds the rest.
 	_ready_names.modulate.a = 0.75
-	_add_label(_ready_names, Vector2(1010, 140), 15)
+	_add_label(_ready_names, Vector2(1010, 140), TypeScale.SMALL)
 	_ready_values.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_ready_values.custom_minimum_size.x = 90
-	_add_label(_ready_values, Vector2(1130, 140), 15)
+	_add_label(_ready_values, Vector2(1130, 140), TypeScale.SMALL)
 	for label: Label in [_ready_line, _ready_sub, _ready_names, _ready_values]:
 		label.visible = false
-	_continue.text = "Continue"
-	_continue.position = Vector2(1000, 668)
-	_continue.custom_minimum_size = Vector2(200, 40)
-	_continue.add_theme_font_size_override("font_size", 20)
+	_continue.position = Vector2(940, 652)
+	_continue.custom_minimum_size.x = 260
 	_continue.visible = false
-	_continue.pressed.connect(func() -> void: ready_done.emit())
+	_continue.chosen.connect(func() -> void: ready_done.emit())
 	add_child(_continue)
 	# Beside the heading, over the counters: an orb's card opens to their right and would hide it there.
 	var coin := TextureRect.new()
@@ -175,8 +174,8 @@ func _build() -> void:
 	coin.size = Vector2(21, 21)
 	coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(coin)
-	_add_label(_gold, Vector2(BAG_AT.x + 96 + RuneArt.count_room(18), 198), 18)
-	_gold.modulate = Loot.GOLD_COLOR
+	_add_label(_gold, Vector2(BAG_AT.x + 96 + RuneArt.count_room(TypeScale.LIST), 198), TypeScale.LIST)
+	_gold.modulate = Palette.GOLD
 
 	_power.position = Vector2(1020, 58)
 	_power.size = Vector2(200, 80)
@@ -215,6 +214,10 @@ func _show_gold() -> void:
 func _add_label(label: Label, at: Vector2, font_size: int) -> void:
 	label.position = at
 	label.add_theme_font_size_override("font_size", font_size)
+	if not label.has_theme_color_override("font_color"):
+		label.add_theme_color_override("font_color", Palette.TEXT)
+	label.add_theme_color_override("font_outline_color", Palette.outline())
+	label.add_theme_constant_override("outline_size", TypeScale.outline_of(font_size))
 	add_child(label)
 
 
@@ -504,7 +507,7 @@ func _draw_artifacts() -> void:
 	var held := player.inventory.artifacts.held
 	if held.is_empty():
 		return
-	TitleCard.draw_text(_captions, "Artifacts", Vector2(BAG_AT.x, 372.0), 18, Color.WHITE, 4)
+	TitleCard.draw_text(_captions, "Artifacts", Vector2(BAG_AT.x, 372.0), TypeScale.LIST, Palette.TEXT, TypeScale.outline_of(TypeScale.LIST))
 	var close := artifact_rows(held.size()) > 7
 	for i: int in held.size():
 		var at := artifact_at(i, mini(held.size(), ARTIFACT_ROOM))
@@ -555,7 +558,7 @@ func _draw_captions() -> void:
 		else:
 			var helped := bracer.resolve().filter(func(spec: SkillSpec) -> bool: return spec.supports.has(rune))
 			second = "Helps " + (helped[0] as SkillSpec).rune.title if helped.size() == 1 else "Helps %d skills" % helped.size()
-		_caption(rune.title, y + 12, 15, Color.WHITE)
+		_caption(rune.title, y + 12, 15, Palette.TEXT)
 		_caption(first, y + 35, 20, rune.color)
 		_caption(second, y + 56, 15, color)
 	_caption("Your bracer", _worn_tile.position.y + 24, 15, ItemTile.QUIET)

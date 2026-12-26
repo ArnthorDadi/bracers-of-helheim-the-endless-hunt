@@ -114,8 +114,8 @@ Settings and Controls are carved when opened from the title and plain when opene
   - [x] the hunt map sheet and `biome_picture.gd`: sizes from the type scale, the lit edge on the stage under the mark, shared sounds. The hide, the roads and the biome pictures keep their own colours: they are pictures of things, not chrome.
 - [x] 25. Stats sheet (`stats_view.gd`) and tab bar (`menu_tabs.gd`) as carved tabs. The "Gear" tab is renamed: the screen behind it shows the bracer, runes, orbs and artifacts, no gear. The bare Q and E key boxes at the ends of the bar get a word or an arrow.
 - [ ] 26. Bracer screen (`bracer_screen.gd`, 639 lines), three PRs.
-  - [ ] layout on the frame
-  - [ ] tiles, links, forge effects, power number
+  - [x] layout on the frame: the keys bottom right, Continue carved, sizes from the type scale. **Not centred in a wide window:** the arm, its sockets and links are placed from the window's corner in many places; left for the cleanup.
+  - [x] tiles, links, forge effects, power number: the lit edge on the tile under the mouse, the power number from the type scale. The iron of the links and the forge's sparks keep their own colours: pictures of things. Artifact names keep 12 and 13 px where fourteen of them share the column; task 31 looks at that.
   - [ ] keys-only: move between sockets and bag, hover card on focus. Today it is mouse only.
 
 ### Rollout: end of run and HUD
