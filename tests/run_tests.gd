@@ -2850,6 +2850,16 @@ func _test_palette() -> void:
 	_check("every word colour reads on a panel and on the brightest dimmed game", least >= Palette.LEAST_CONTRAST, true)
 	_check("black on white is the widest contrast", Palette.contrast(Color.BLACK, Color.WHITE), 21.0)
 	_check("a card's edge shows on its fill, and is too dim for words", [Palette.contrast(Palette.BORDER, Palette.PANEL) > 3.0, Palette.contrast(Palette.BORDER, Palette.PANEL) < Palette.LEAST_CONTRAST], [true, true])
+	var loud: PackedStringArray = []
+	for folder: String in ["res://scripts", "res://scripts/ui", "res://scripts/home", "res://scripts/menu"]:
+		for file: String in DirAccess.get_files_at(folder):
+			if not file.ends_with(".gd") or file == "ui_sound.gd":
+				continue
+			for line: String in FileAccess.get_file_as_string(folder.path_join(file)).split("\n"):
+				# The hoard's reels tick with the move sound at their own pitch: a toy's sound, not a menu's.
+				if line.contains("Sound.play(&\"ui_") and not line.contains("_turned(reel)"):
+					loud.append(file)
+	_check("no screen plays a menu sound itself: a move, a choice, a step back and a refusal come from UiSound", loud, PackedStringArray())
 	_check("the marked choice is lighter or darker than money by a clear step", Palette.contrast(Palette.LIT, Palette.GOLD) > 1.25, true)
 	_check("the dim and the outline leave a little through", [snappedf(Palette.dim().a, 0.01), snappedf(Palette.outline().a, 0.01), snappedf(Palette.SHADE.a, 0.01)], [0.88, 0.9, 0.78])
 	_check("the plain sizes, largest first", [TypeScale.PLAIN, TypeScale.PLAIN.min() >= 12], [[46, 30, 26, 22, 18, 16, 14], true])

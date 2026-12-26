@@ -50,7 +50,7 @@ static func style_card(button: Button, color: Color) -> void:
 	color_card(button, color)
 	# One highlight for mouse and keys.
 	button.mouse_entered.connect(button.grab_focus)
-	button.focus_entered.connect(func() -> void: Sound.play(&"ui_move"))
+	button.focus_entered.connect(func() -> void: UiSound.move())
 
 
 ## Only the colors, so it can be called again.
