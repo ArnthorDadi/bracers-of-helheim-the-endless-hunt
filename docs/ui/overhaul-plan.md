@@ -112,7 +112,7 @@ Settings and Controls are carved when opened from the title and plain when opene
 - [ ] 24. Map table (`map_table_view.gd`, 691 lines), two PRs:
   - [x] door cards and oath buttons, and the table itself onto the shared frame
   - [x] the hunt map sheet and `biome_picture.gd`: sizes from the type scale, the lit edge on the stage under the mark, shared sounds. The hide, the roads and the biome pictures keep their own colours: they are pictures of things, not chrome.
-- [ ] 25. Stats sheet (`stats_view.gd`) and tab bar (`menu_tabs.gd`) as carved tabs. The "Gear" tab is renamed: the screen behind it shows the bracer, runes, orbs and artifacts, no gear. The bare Q and E key boxes at the ends of the bar get a word or an arrow.
+- [x] 25. Stats sheet (`stats_view.gd`) and tab bar (`menu_tabs.gd`) as carved tabs. The "Gear" tab is renamed: the screen behind it shows the bracer, runes, orbs and artifacts, no gear. The bare Q and E key boxes at the ends of the bar get a word or an arrow.
 - [ ] 26. Bracer screen (`bracer_screen.gd`, 639 lines), three PRs.
   - [ ] layout on the frame
   - [ ] tiles, links, forge effects, power number
