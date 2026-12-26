@@ -59,7 +59,7 @@ const TALL_WALL := 74.0
 const TORCH_GAP := 7.0
 const PACKS := 6
 ## Draugr in a pack and in an ambush on the first map. Each map adds GROWTH more, up to a limit.
-const PACK_SIZE := 11
+const PACK_SIZE := 8
 const PACK_SPREAD := 200.0
 ## The first map teaches claws alone. From here on, some of each pack are archers.
 const ARCHERS_FROM := 2

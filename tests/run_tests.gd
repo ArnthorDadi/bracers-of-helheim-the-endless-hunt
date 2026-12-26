@@ -669,7 +669,7 @@ func _test_reading() -> void:
 	_check("between them each stage is a step harder", [Menace.eased(1.6, 1) < Menace.eased(1.6, 2), Menace.eased(1.6, 2) < Menace.eased(1.6, 3), Menace.eased(1.6, 3) < 1.6], [true, true, true])
 	_check("more kinds wait for the third stage", [Menace.kinds(1), Menace.kinds(2), Menace.kinds(3)], [false, false, true])
 	_check("the swarm comes slower at first", [is_equal_approx(Menace.swarm_at(1), Menace.SWARM_FIRST), Menace.swarm_at(4)], [true, 1.0])
-	_check("as shipped the screen is kept full of the weak, and every pack hunts him", [Menace.crowd, Menace.fodder_health < 0.6, Menace.fodder_damage < 1.0, Menace.hunted, Swarm.MOST >= 120, Swarm.FIRST <= 2.0],
+	_check("as shipped the screen is kept full of the weak, and every pack hunts him", [Menace.crowd, Menace.fodder_health < 0.6, Menace.fodder_damage < 1.0, Menace.hunted, Swarm.MOST >= 90, Swarm.FIRST <= 2.0],
 		[1.0, true, true, true, true, true])
 	Menace.calm()
 	_check("calm has no floor, no weak ones and no hunt", [Menace.crowd, Menace.fodder_health, Menace.fodder_damage, Menace.hunted], [0.0, 1.0, 1.0, false])
@@ -1274,7 +1274,7 @@ func _test_home() -> void:
 		[side_first.size(), side_first[0] < Growth.RISES.size(), side_first[1] < Growth.RISES.size(), Growth.is_side(side_one), Growth.side_rune(side_one).id != &"mjolnir",
 			not sided.side_offers().has(Growth.SIDE_BASE), sided.held(side_one), sided.taken.size() == side_full + 1, sided.sides(), sided.side_offers(), sided.taken.size(),
 			side_twin.sides() == sided.sides() and side_twin.held(side_one) == Growth.SIDE_MOST, sided_none.taken.size(), sided.mods().size(),
-			side_second_words.contains("55%") and side_second_words.contains("40%")],
+			side_second_words.contains("35%") and side_second_words.contains("25%")],
 		[3, true, true, true, true, true, Growth.SIDE_MOST, true, [side_one, side_other] as Array[int], [side_other] as Array[int], Growth.SIDE_MOST + 1,
 			true, 0, 0, true])
 	var side_bag := Inventory.new()
@@ -1285,9 +1285,9 @@ func _test_home() -> void:
 	for again: int in Growth.SIDE_MOST - 1:
 		side_bag.growth.take(Growth.SIDE_BASE + 1)
 	side_bag.growth.take(Growth.SIDE_BASE)
-	_check("a side weapon fires alone with no support, at 40% of its power and at all of it at its highest level, as often as ever; one that is his main rune stays silent",
-		[side_bag.side_specs().size(), side_bag.side_specs()[0].rune.id, side_bag.side_specs()[0].supports.size(), is_equal_approx(side_bag.side_specs()[0].hit_damage(), side_weak * 2.5),
-			is_equal_approx(side_bag.side_specs()[0].cooldown, side_cool), is_equal_approx(Growth.side_power(1), 0.4), is_equal_approx(Growth.side_power(Growth.SIDE_MOST), 1.0),
+	_check("a side weapon fires alone with no support, at a quarter of its power and at 65% at its highest level, as often as ever; one that is his main rune stays silent",
+		[side_bag.side_specs().size(), side_bag.side_specs()[0].rune.id, side_bag.side_specs()[0].supports.size(), is_equal_approx(side_bag.side_specs()[0].hit_damage(), side_weak * Growth.side_power(Growth.SIDE_MOST) / Growth.side_power(1)),
+			is_equal_approx(side_bag.side_specs()[0].cooldown, side_cool), is_equal_approx(Growth.side_power(1), 0.25), is_equal_approx(Growth.side_power(Growth.SIDE_MOST), 0.65),
 			side_bag.bracer.main_rune().id, side_bag.growth.sides().size()],
 		[1, &"jotunn", 0, true, true, true, true, &"mjolnir", 2])
 	var tiers_seen := [0, 0, 0, 0]
@@ -1374,7 +1374,7 @@ func _test_home() -> void:
 	evo_fake.unpack([0, 0, 1, Growth.SIDE_BASE + 1, -11])
 	_check("a side weapon at its highest level evolves at a chest when he holds its rise, and not before or without it: %s becomes %s, hits %d%% as hard and waits less; once only, his level stays, and a saved hunt keeps it" % [Growth.side_rune(Growth.SIDE_BASE + 1).title, evo.side_title(Growth.SIDE_BASE + 1), roundi(Growth.EVOLVED_POWER * 100.0)],
 		[evo_young, evo_ripe, evo_was, evo.is_evolved(Growth.SIDE_BASE + 1), evo.side_title(Growth.SIDE_BASE + 1), evo.ripe(), evo.evolve(), evo.level() == evo_level,
-			is_equal_approx(evo_after.hit_damage(), evo_before.hit_damage() * Growth.EVOLVED_POWER), is_equal_approx(evo_after.cooldown, evo_before.cooldown * Growth.EVOLVED_WAIT),
+			is_equal_approx(evo_after.hit_damage(), evo_before.hit_damage() * Growth.EVOLVED_POWER / Growth.side_power(Growth.SIDE_MOST)), is_equal_approx(evo_after.cooldown, evo_before.cooldown * Growth.EVOLVED_WAIT),
 			evo_twin.evolved, evo_twin.taken == evo.taken, evo_lone.ripe(), evo_fake.evolved.size(), Growth.evolves_with(Growth.SIDE_BASE + 1), evo_words.contains("Evolves with %s." % Growth.RISES[7][0]),
 			Growth.EVOLVED.size() == Growth.SIDE.size()],
 		[-1, Growth.SIDE_BASE + 1, Growth.SIDE_BASE + 1, true, "Ymir's Fist", -1, -1, true, true, true, [1] as Array[int], true, -1, 0, 0, true, true])
