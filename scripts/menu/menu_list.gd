@@ -93,18 +93,9 @@ func _carve_label(label: Label, height: float, color: Callable) -> void:
 	label.custom_minimum_size.x = maxf(label.custom_minimum_size.x, RuneTitle.width_of(label.text.to_upper(), height) + 8.0)
 
 
-## The chosen row: a band of light that fades to the right, a cut diamond before the words and a line under them.
+## The chosen row, marked as every carved button is.
 func _mark(button: Button, color: Color, glow: float, words_at: float, height: float) -> void:
-	var size := button.size
-	var near := Color(color, minf(1.0, glow * 2.2))
-	var far := Color(color, 0.0)
-	button.draw_polygon([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)], [near, far, far, near])
-	var middle := Vector2(words_at - 18.0, size.y / 2.0)
-	var reach := height * 0.3
-	var diamond: PackedVector2Array = [middle + Vector2(0, -reach), middle + Vector2(reach, 0), middle + Vector2(0, reach), middle + Vector2(-reach, 0), middle + Vector2(0, -reach)]
-	RuneTitle.stroke_on(button, diamond, height * 0.16 + 3.0, Color(0.01, 0.03, 0.06, 0.9))
-	RuneTitle.stroke_on(button, diamond, height * 0.14, color)
-	button.draw_polygon([Vector2(0, size.y - 2.0), Vector2(size.x, size.y - 2.0), size, Vector2(0, size.y)], [color, far, far, color])
+	CarvedButton.draw_mark(button, color, glow, words_at, height)
 
 
 ## Gives a row colours of its own, as for one that destroys something.
