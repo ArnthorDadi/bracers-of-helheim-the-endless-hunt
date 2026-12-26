@@ -462,6 +462,8 @@ func _look(delta: float) -> void:
 
 
 func _walk_along(way: Vector2, delta: float) -> void:
+	# Mud holds the dead as it holds him.
+	delta *= level.slow_at(ground)
 	ground += way * _speed * delta
 	_walk += TAU * _speed * delta / (STRIDE * _full_scale.x)
 

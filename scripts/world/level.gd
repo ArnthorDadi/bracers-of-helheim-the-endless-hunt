@@ -110,6 +110,11 @@ const HALL_PORTAL := Vector2(42, 42)
 ## Share of the cells in front of a wall where something stands, and how far from the start the first may be.
 const PROPPED := 0.16
 const PROP_FREE := 3.0
+## Patches of mud on a stage, the cells from his start that stay dry, and the cells between two patches.
+const MIRES := 7
+const MIRE_FREE := 7.0
+const MIRE_APART := 12.0
+const MIRE_TRIES := 400
 ## The same for the hall, which is small and lived in, and how much room a station keeps to itself, in cells.
 const FURNISHED := 0.4
 const STATION_ROOM := 2.2
@@ -162,6 +167,8 @@ var best_streak := 0
 var torches: Array[Torch] = []
 ## Only to look at.
 var props: Array[Prop] = []
+## The mud that lies on this stage.
+var mires: Array[Mire] = []
 ## Steps to the player from nearby cells. Enemies follow it around corners.
 var player_field: PackedInt32Array = []
 var rng := RandomNumberGenerator.new()
@@ -341,6 +348,7 @@ func _clear(p_depth: int, map_seed: int) -> void:
 	_build_walls()
 	_lay_floor()
 	_stand_props()
+	_lay_mires()
 
 
 func spawn(scene: PackedScene, at: Vector2) -> Draugr:
@@ -940,6 +948,46 @@ func _stand_props() -> void:
 			var prop := Prop.create(kind, DungeonMap.to_ground(Vector2(cell) + back * 0.22), biome, dice.randi())
 			props.append(prop)
 			actors.add_child(prop)
+
+
+## Mud, here and there on a stage's floor: never at his start, in the boss's arena, at home, or against a wall.
+## Its own dice, so the map is built the same with or without it.
+func _lay_mires() -> void:
+	for old: Mire in mires:
+		old.queue_free()
+	mires.clear()
+	if is_home or Menace.mire <= 0.0:
+		return
+	var dice := RandomNumberGenerator.new()
+	dice.seed = rng.seed * 31 + 977
+	var wanted := roundi(MIRES * Menace.mire)
+	var cells: Array[Vector2i] = []
+	for attempt: int in MIRE_TRIES:
+		if cells.size() >= wanted:
+			break
+		var cell := Vector2i(dice.randi() % DungeonMap.SIZE, dice.randi() % DungeonMap.SIZE)
+		if Vector2(cell - map.start).length() < MIRE_FREE or cells.any(func(other: Vector2i) -> bool: return Vector2(other - cell).length() < MIRE_APART):
+			continue
+		var open := true
+		for x: int in range(-1, 2):
+			for y: int in range(-1, 2):
+				var near := cell + Vector2i(x, y)
+				if not map.is_floor(near) or map.in_arena(near):
+					open = false
+		if not open:
+			continue
+		cells.append(cell)
+		var mire := Mire.create(DungeonMap.to_ground(Vector2(cell)), dice.randi())
+		mires.append(mire)
+		actors.add_child(mire)
+
+
+## The share of his speed whoever stands here keeps: less in mud.
+func slow_at(at: Vector2) -> float:
+	for mire: Mire in mires:
+		if mire.holds(at):
+			return Mire.SLOW
+	return 1.0
 
 
 ## `tall` has a wall for each cell. The boss's arena chooses first, so it always gets its own.

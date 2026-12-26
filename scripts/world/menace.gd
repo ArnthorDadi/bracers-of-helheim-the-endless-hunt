@@ -40,6 +40,8 @@ static var hunted := true
 ## The swarm does not end with the boss: it comes on in waves, each harder than the last, and the clock runs on.
 ## He may leave by the portal or stay for the experience. Off, the map falls quiet at the boss's fall as it did.
 static var endless := true
+## How much mud lies on a stage: a share of Level.MIRES. 0 is none.
+static var mire := 1.0
 
 
 ## How far a stage is on the way to FULL_FROM: 0 on the first, 1 from there.
@@ -97,3 +99,4 @@ static func calm() -> void:
 	fodder_damage = 1.0
 	hunted = false
 	endless = false
+	mire = 0.0
