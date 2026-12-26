@@ -61,7 +61,7 @@ const MASS_KILL := 4
 const TALL_WALL := 74.0
 ## Cells between two torches, at least.
 const TORCH_GAP := 7.0
-const PACKS := 6
+const PACKS := 6 * DungeonMap.AREA
 ## Draugr in a pack and in an ambush on the first map. Each map adds GROWTH more, up to a limit.
 const PACK_SIZE := 8
 const PACK_SPREAD := 200.0
@@ -93,7 +93,7 @@ const HEXERS_EACH := 2
 const FIRST_PACKS := 3
 const FIRST_PACK_SHARE := 0.5
 ## Places where draugr climb out of the ground around the player.
-const AMBUSHES := 4
+const AMBUSHES := 4 * DungeonMap.AREA
 const AMBUSH_SIZE := 5
 ## Seconds a map must stay empty before it counts as swept.
 const SWEEP_WAIT := 0.6
@@ -102,6 +102,7 @@ const MOST_GROWTH := 10
 const AMBUSH_RANGE := 230.0
 ## Cells between an ambush and a pack.
 const AMBUSH_GAP := 6.0
+## As many as on a small map: a wide one rewards the walk, not the size.
 const CHESTS := 3
 ## Cells between two packs.
 const PACK_GAP := 10.0
@@ -115,10 +116,10 @@ const HALL_PORTAL := Vector2(42, 42)
 const PROPPED := 0.16
 const PROP_FREE := 3.0
 ## Patches of mud on a stage, the cells from his start that stay dry, and the cells between two patches.
-const MIRES := 7
+const MIRES := 7 * DungeonMap.AREA
 const MIRE_FREE := 7.0
 const MIRE_APART := 12.0
-const MIRE_TRIES := 400
+const MIRE_TRIES := 400 * DungeonMap.AREA
 ## The same for the hall, which is small and lived in, and how much room a station keeps to itself, in cells.
 const FURNISHED := 0.4
 const STATION_ROOM := 2.2
@@ -144,6 +145,10 @@ var map_seed_used := 0
 ## Everything alive, including sleepers.
 var enemies: Array[Draugr] = []
 var awake: Array[Draugr] = []
+## Times how often a kill leaves its shard. Checks that count shards set it high, so every kill leaves one.
+var shard_luck := 1.0
+## Their own dice, so a map is the same whatever was killed on it.
+var _shard_dice := RandomNumberGenerator.new()
 var ambushes: Array[Vector2] = []
 ## Graves that have not let their draugr out yet.
 var graves := 0
@@ -260,6 +265,9 @@ func _lay_floor() -> void:
 	noise.frequency = 0.16
 	for x: int in range(0, DungeonMap.SIZE, FloorTiles.CELLS):
 		for y: int in range(0, DungeonMap.SIZE, FloorTiles.CELLS):
+			# Most of the grid is solid rock, and a square of it has nothing to draw.
+			if not _has_floor(Rect2i(x, y, FloorTiles.CELLS, FloorTiles.CELLS)):
+				continue
 			var tiles := FloorTiles.create(map, Vector2i(x, y), noise, is_home, biome)
 			_floor.append(tiles)
 			add_child(tiles)
@@ -328,6 +336,7 @@ func _clear(p_depth: int, map_seed: int) -> void:
 	rng.seed = map_seed
 	map_seed_used = map_seed
 	swarm = Swarm.new(self, map_seed)
+	_shard_dice.seed = map_seed * 43 + 389
 	time_left = stage_time()
 	map = DungeonMap.new(map_seed)
 	for child: Node in actors.get_children():
@@ -649,10 +658,11 @@ func on_enemy_died(enemy: Draugr) -> void:
 	sound(&"draugr_die", enemy.ground)
 	player.heal(player.inventory.stat(&"life_on_kill", 0.0))
 	if levels and not is_home and deeds != null:
-		# Nothing is handed over at the kill. It lies where the enemy fell, a little to one side so two do
-		# not hide each other, and a boss's comes to him.
-		var worth := Growth.BOSS if enemy == boss else Growth.ELITE if enemy.elite_name != "" else Growth.KILL
-		add_effect(ExpShard.create(self, map.constrain(enemy.ground + Vector2.from_angle(kills * 2.4) * 10.0, 10.0), worth, enemy == boss))
+		# Nothing is handed over at the kill, and most of the many leave nothing at all. What is left lies
+		# where the enemy fell, a little to one side so two do not hide each other, and a boss's comes to him.
+		var worth := Growth.BOSS if enemy == boss else enemy.shard_worth
+		if _shard_dice.randf() < Growth.odds(worth) * shard_luck:
+			add_effect(ExpShard.create(self, map.constrain(enemy.ground + Vector2.from_angle(kills * 2.4) * 10.0, 10.0), worth, enemy == boss))
 	# Loot is a boss's and a chest's. A kill leaves none: no gear, no rune, no orb, no gold, no blood.
 	if enemy.loot_source == Loot.Source.BOSS:
 		_boss_loot(enemy)
@@ -1112,6 +1122,14 @@ func _open_side(cell: Vector2i) -> float:
 	if map.is_floor(cell + Vector2i(0, 1)):
 		return -1.0
 	return 1.0 if map.is_floor(cell + Vector2i(1, 0)) else 0.0
+
+
+func _has_floor(area: Rect2i) -> bool:
+	for x: int in range(area.position.x, area.end.x):
+		for y: int in range(area.position.y, area.end.y):
+			if map.is_floor(Vector2i(x, y)):
+				return true
+	return false
 
 
 func _touches_floor(cell: Vector2i) -> bool:

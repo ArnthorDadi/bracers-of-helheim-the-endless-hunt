@@ -106,6 +106,8 @@ var tip_title := ""
 static var tips_heard: Dictionary[String, String] = {}
 var tip := ""
 var elite_name := ""
+## What the shard he may leave is worth.
+var shard_worth := Growth.KILL
 ## How far his name stands above its own place, clear of another elite's name.
 var _name_lift := 0.0
 var _name_tag: Node2D
@@ -200,6 +202,7 @@ func _light_rim() -> void:
 func make_elite(index: int) -> void:
 	var elite: Array = ELITES[index]
 	elite_name = "%s %s" % [elite[0], kind_name]
+	shard_worth = Growth.ELITE
 	elite_color = elite[1]
 	_light_rim()
 	elite_trait = elite[6]

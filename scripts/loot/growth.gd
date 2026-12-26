@@ -61,10 +61,14 @@ const OFFERED := 3
 ## Kills the second level takes, and how many more each level after it.
 const FIRST := 30
 const STEP := 6
-## What a kill is worth.
+## What a shard is worth: of the many, of the few kinds that stand among them, of a named one, of a boss.
 const KILL := 1
+const RARE := 2
 const ELITE := 3
 const BOSS := 10
+## How often a kill leaves its shard. A named one and a boss always do. A map holds far more of the dead
+## than he needs to rise, so most of them leave nothing and the rarer ones are worth going after.
+const ODDS := {KILL: 0.2, RARE: 0.35}
 
 ## Towards the next level.
 var xp := 0
@@ -95,7 +99,11 @@ func level() -> int:
 	return 1 + taken.size() + waiting
 
 
-## Kills it takes to leave this level.
+static func odds(worth: int) -> float:
+	return ODDS.get(worth, 1.0)
+
+
+## Points it takes to leave this level.
 static func need(p_level: int) -> int:
 	return FIRST + STEP * (p_level - 1)
 

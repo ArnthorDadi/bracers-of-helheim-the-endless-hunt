@@ -2845,14 +2845,18 @@ func _check_torches() -> void:
 	_expect("every boss room has cold fire", cold_everywhere)
 	var most := 0
 	var lit_beside := true
+	# A map is wide: out in the open no torch is in view, and none has to shine.
+	var beside := 0
 	for spot: Vector2i in level.map.spread_spots(10, 10.0, 0, RandomNumberGenerator.new()):
 		_main.player.place(DungeonMap.to_ground(Vector2(spot)))
 		_main.player._grace_left = 100.0
 		for i: int in 45:
 			await process_frame
 		most = maxi(most, level.torches.filter(func(torch: Torch) -> bool: return torch._light.enabled).size())
-		lit_beside = lit_beside and level.torches.any(func(torch: Torch) -> bool: return torch._strength == 1.0 and torch.visible)
-	_expect("torches near the player shine: %d at most" % most, lit_beside and most <= 15)
+		var in_view := level.torches.filter(func(torch: Torch) -> bool: return torch.visible)
+		beside += int(not in_view.is_empty())
+		lit_beside = lit_beside and (in_view.is_empty() or in_view.any(func(torch: Torch) -> bool: return torch._strength == 1.0))
+	_expect("torches near the player shine: %d at most, at %d spots" % [most, beside], lit_beside and beside > 0 and most <= 15)
 	var mist: ColorRect = _main.get_node("Level/Ambience")._mist
 	var covered := true
 	var before := root.size
@@ -4545,7 +4549,7 @@ func _check_chanter() -> void:
 	_main.start_map(5, 11)
 	await process_frame
 	var chanters := level.enemies.filter(func(enemy: Draugr) -> bool: return enemy is Chanter)
-	_expect("later some packs have one: %d" % chanters.size(), chanters.size() >= 3 and chanters.size() <= 6
+	_expect("later some packs have one: %d" % chanters.size(), chanters.size() >= Level.PACKS / 3 and chanters.size() <= Level.PACKS
 		and chanters.all(func(enemy: Draugr) -> bool: return enemy.pack.filter(func(other: Draugr) -> bool: return other is Chanter).size() == 1 and not enemy.pack[0] is Wolf))
 	for enemy: Draugr in level.enemies.duplicate():
 		level.enemies.erase(enemy)
@@ -4595,7 +4599,7 @@ func _check_wolves() -> void:
 	var mixed := packs.keys().filter(func(pack: Array) -> bool:
 		return pack.any(func(enemy: Draugr) -> bool: return enemy is Wolf) and not pack.all(func(enemy: Draugr) -> bool: return enemy is Wolf))
 	var wolf_packs := packs.keys().filter(func(pack: Array) -> bool: return pack[0] is Wolf)
-	_expect("later some packs are wolves only: %d of %d" % [wolf_packs.size(), packs.size()], mixed.is_empty() and wolf_packs.size() >= 2 and wolf_packs.size() <= 4)
+	_expect("later some packs are wolves only: %d of %d" % [wolf_packs.size(), packs.size()], mixed.is_empty() and wolf_packs.size() >= packs.size() / 5 and wolf_packs.size() <= packs.size() / 3)
 	var elite := level.enemies.filter(func(enemy: Draugr) -> bool: return enemy is Wolf and enemy.elite_name != "")
 	_expect("their leader is a wolf too", elite.is_empty() or (elite[0] as Draugr).elite_name.ends_with(Lore.WOLF))
 	for enemy: Draugr in level.enemies.duplicate():
@@ -4849,6 +4853,7 @@ func _check_levels() -> void:
 	for frame: int in 30:
 		await process_frame
 	level.levels = true
+	level.shard_luck = 100.0
 	_main.ceremonies = true
 	for foe: Draugr in level.enemies.duplicate():
 		foe.process_mode = Node.PROCESS_MODE_DISABLED
@@ -4924,6 +4929,7 @@ func _check_levels() -> void:
 	growth.taken.append(0)
 	_main.ceremonies = false
 	level.levels = true
+	level.shard_luck = 100.0
 	growth.xp = Growth.need(growth.level()) - 1
 	var rises_before := growth.taken.size()
 	kill.call()
@@ -5351,6 +5357,7 @@ func _check_exp_shards() -> void:
 	var player := _main.player
 	var growth := player.inventory.growth
 	level.levels = true
+	level.shard_luck = 100.0
 	_main.ceremonies = false
 	for enemy: Draugr in level.enemies.duplicate():
 		if enemy != level.boss:
@@ -5397,6 +5404,23 @@ func _check_exp_shards() -> void:
 	for frame: int in 240:
 		await process_frame
 	_expect("and is his", of_kind.call(ExpShard).is_empty() and growth.taken.size() * 1000 + growth.xp + growth.level() * 100000 != taken_before)
+	# Left to its own luck, most of the many leave nothing, and the rarer kinds leave more, in a color of their own.
+	level.shard_luck = 1.0
+	var many := 300
+	for kill: int in many:
+		level.spawn(Level.DRAUGR, player.ground + Vector2(400, 0)).take_hit({&"physical": 1e9}, Vector2.ZERO, Vector2.RIGHT)
+	var left: int = of_kind.call(ExpShard).size()
+	var named := level.spawn(Level.DRAUGR, player.ground + Vector2(400, 40))
+	named.make_elite(0)
+	named.take_hit({&"physical": 1e9}, Vector2.ZERO, Vector2.RIGHT)
+	level.shard_luck = 100.0
+	level.spawn(Level.CHANTER, player.ground + Vector2(400, 80)).take_hit({&"physical": 1e9}, Vector2.ZERO, Vector2.RIGHT)
+	var worths := {}
+	for shard: ExpShard in of_kind.call(ExpShard):
+		worths[shard.worth] = shard.color()
+	_expect("one kill in five leaves a shard, a named one always, and each worth has its color: %d of %d, %s" % [left, many, worths.keys()],
+		left > many * Growth.odds(Growth.KILL) * 0.6 and left < many * Growth.odds(Growth.KILL) * 1.4 and of_kind.call(ExpShard).size() == left + 2
+		and worths.keys() == [Growth.KILL, Growth.ELITE, Growth.RARE] and worths.values().all(func(color: Color) -> bool: return worths.values().count(color) == 1))
 	await _close()
 
 

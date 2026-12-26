@@ -25,6 +25,7 @@ func setup(p_level: Level, at: Vector2) -> void:
 	tip_title = "Chanters"
 	tip = "They shield the draugr inside their ring. Kill them first."
 	kind_name = "Chanter"
+	shard_worth = Growth.RARE
 	max_health *= FRAILER
 	health = max_health
 	_ring.z_index = -1

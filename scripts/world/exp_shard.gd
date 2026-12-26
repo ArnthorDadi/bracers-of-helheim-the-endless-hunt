@@ -1,7 +1,8 @@
 class_name ExpShard
 extends Node2D
-## What a kill leaves behind instead of handing it over: a shard of pale gold on the ground. It is his
-## when he walks to it. Near him it flies the rest of the way. It lies there until the map is left.
+## What some kills leave behind instead of handing it over: a shard on the ground, pale gold from the many,
+## and of another color the more it is worth. It is his when he walks to it. Near him it flies the rest
+## of the way. It lies there until the map is left.
 
 ## From this far it comes to him. A longer reach on his gear reaches further.
 const PULL := 90.0
@@ -9,6 +10,8 @@ const TAKE := 14.0
 const START_SPEED := 120.0
 const PULL_GAIN := 900.0
 const COLOR := Color(1.0, 0.85, 0.4)
+## By what a shard is worth. Any other worth is pale gold.
+const COLORS := {Growth.RARE: Color(0.4, 0.78, 1.0), Growth.ELITE: Color(0.82, 0.5, 1.0), Growth.BOSS: Color(1.0, 0.42, 0.32)}
 
 var ground: Vector2
 var worth := 1
@@ -27,7 +30,7 @@ static func create(level: Level, at: Vector2, p_worth: int, flying := false) -> 
 	shard._pulled = flying
 	shard.position = Iso.to_screen(at)
 	shard.material = Iso.glow()
-	var halo := Glow.halo(COLOR, 13.0 + 2.0 * sqrt(float(p_worth)), 0.55)
+	var halo := Glow.halo(shard.color(), 13.0 + 2.0 * sqrt(float(p_worth)), 0.55)
 	halo.position = Vector2(0, -8)
 	shard.add_child(halo)
 	return shard
@@ -50,6 +53,10 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+func color() -> Color:
+	return COLORS.get(worth, COLOR)
+
+
 func take() -> void:
 	Sound.play(&"pickup", -12.0, 1.5)
 	var bag := _level.player.inventory
@@ -64,5 +71,5 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Iso.SQUASH)
 	draw_circle(Vector2.ZERO, size * 1.1, Color(0, 0, 0, 0.25))
 	draw_set_transform(Vector2.ZERO)
-	draw_colored_polygon(PackedVector2Array([lift + Vector2(0, -size * 1.5), lift + Vector2(size, 0), lift + Vector2(0, size * 1.5), lift + Vector2(-size, 0)]), COLOR)
-	draw_colored_polygon(PackedVector2Array([lift + Vector2(0, -size * 1.5), lift + Vector2(size, 0), lift]), Color(1.0, 0.98, 0.88))
+	draw_colored_polygon(PackedVector2Array([lift + Vector2(0, -size * 1.5), lift + Vector2(size, 0), lift + Vector2(0, size * 1.5), lift + Vector2(-size, 0)]), color())
+	draw_colored_polygon(PackedVector2Array([lift + Vector2(0, -size * 1.5), lift + Vector2(size, 0), lift]), color().lerp(Color.WHITE, 0.8))

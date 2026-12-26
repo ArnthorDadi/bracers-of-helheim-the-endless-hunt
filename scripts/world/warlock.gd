@@ -39,6 +39,7 @@ func setup(p_level: Level, at: Vector2) -> void:
 	tip_title = "Seidkonur"
 	tip = "They mend the others and cast at you. Kill them first."
 	kind_name = "Seidkona"
+	shard_worth = Growth.RARE
 	max_health *= FRAILER
 	health = max_health
 	damage *= HARDER
