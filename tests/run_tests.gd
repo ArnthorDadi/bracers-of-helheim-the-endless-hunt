@@ -3151,6 +3151,10 @@ func _test_low_cards() -> void:
 	_check("as many whole cards as a rest site shows fit the screen, and twice as many low ones",
 		[SiteView.WHOLE_CARDS * (ChoiceCard.SIZE.y + ChoiceScreen.GAP) <= room + ChoiceScreen.GAP, 2 * SiteView.WHOLE_CARDS * (ChoiceCard.LOW + ChoiceScreen.GAP) <= room + ChoiceScreen.GAP], [true, true])
 	_check("a rest site never has more choices than fit as low cards: rest, every socket, every side weapon", 1 + Bracer.MAX_SOCKETS + Growth.SIDE_CAP <= 2 * SiteView.WHOLE_CARDS, true)
+	var button_high := TypeScale.CARVED_BUTTON + 25.0 + ChoiceScreen.GAP
+	_check("the merchant's wares fit as whole cards over two buttons, and all he could ever sell as low cards over one",
+		[MapOffer.SHOP_ARTIFACTS + 2 <= MerchantView.WHOLE_CARDS, MerchantView.WHOLE_CARDS * (ChoiceCard.SIZE.y + ChoiceScreen.GAP) + 2.0 * button_high <= room + ChoiceScreen.GAP,
+			(Bracer.MAX_SOCKETS + Growth.SIDE_CAP) * (ChoiceCard.LOW + ChoiceScreen.GAP) + button_high <= room + ChoiceScreen.GAP], [true, true, true])
 	card.low = false
 	_check("and stands whole again", card.custom_minimum_size.y, ChoiceCard.SIZE.y)
 	card.free()

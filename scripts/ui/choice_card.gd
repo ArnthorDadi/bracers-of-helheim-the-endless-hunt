@@ -266,7 +266,14 @@ func _draw_low() -> void:
 		CarvedButton.draw_mark(self, edge, lerpf(CarvedButton.GLOW * _step, 1.0 / 2.2, _flash), left, TypeScale.LIST * 0.7)
 	draw_rect(whole.grow(-EDGE / 2.0), edge, false, EDGE)
 	var right := size.x - 16.0
-	var said := locked if locked != "" else body
+	# At the very end its cost, or that it is taken; red where he cannot pay it.
+	var last := sold_word if sold else cost
+	if last != "":
+		right -= _wide(font, last, TypeScale.BODY)
+		_words(font, last, Vector2(right, baseline), TypeScale.BODY, Palette.DIMMED if sold else Palette.WORSE if locked != "" else cost_color)
+		right -= 16.0
+	# A cost in red says why by itself; without one, the reason stands where the body would.
+	var said := locked if locked != "" and last == "" else body
 	var name_shown := fit(title, TypeScale.LIST, (right - left) * 0.5)
 	_words(font, name_shown, Vector2(left, baseline), TypeScale.LIST, thing)
 	var said_shown := fit(said, TypeScale.SMALL, right - left - _wide(font, name_shown, TypeScale.LIST) - 20.0)
