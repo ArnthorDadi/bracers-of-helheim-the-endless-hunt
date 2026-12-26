@@ -20,7 +20,7 @@ Names say what a colour is for.
 | `text` | 0.9, 0.92, 0.95 | Body text, numbers | Notes on "Start over?" |
 | `idle` | 0.7, 0.8, 0.88 | A button's label at rest | `MenuList.IDLE` |
 | `quiet` | 0.62, 0.72, 0.8 | Sub-lines, hints, what matters less | `MenuList.NOTE`; `QUIET` 0.62, 0.69, 0.77 in three files; `Station.QUIET` 0.75, 0.8, 0.88 at alpha 0.75 |
-| `dimmed` | 0.45, 0.52, 0.6 | A choice he cannot take. Always with a word that says why. | New. Today `QUIET` at alpha 0.45 or 0.5, which is under 4.5 to 1 on `panel`; this is 4.9. |
+| `dimmed` | 0.5, 0.57, 0.65 | A choice he cannot take. Always with a word that says why. | New. Today `QUIET` at alpha 0.45 or 0.5, which is under 4.5 to 1 on `panel`; this is 5.8, and 4.9 on the game at its brightest behind the dim. |
 | `lit` | 1.0, 0.76, 0.4 | The marked choice, and only that | `MenuList.LIT` |
 | `gold` | 1.0, 0.9, 0.45 | Money, and "the best yet" | New value. Today nine golds in six values, most often 1.0, 0.85, 0.4, which is too near `lit` to tell apart. |
 | `danger` | 1.0, 0.42, 0.36 | What destroys or costs blood; a fall | `Title.DANGER`, `FallView.RED` |
@@ -29,7 +29,7 @@ Names say what a colour is for.
 | `soul` | 0.55, 0.95, 0.85 | Souls | `Station.SOUL` |
 | `renown` | 0.35, 0.85, 1.0 | Renown | `Station.RUNE` |
 
-Every text colour here is at least 6.6 to 1 on `panel` and on the dimmed game, except `dimmed` at 4.9.
+Every text colour here is at least 4.5 to 1 on `panel` and on the dimmed game, even where the game behind is white. The lowest are `dimmed` at 4.9 and `danger` at 5.6. A test holds them to it.
 
 Not in the palette, on purpose:
 

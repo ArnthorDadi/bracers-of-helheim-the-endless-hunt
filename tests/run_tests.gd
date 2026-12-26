@@ -34,6 +34,7 @@ func _initialize() -> void:
 	_test_draugr_poses()
 	_test_health_bar()
 	_test_life_bar()
+	_test_palette()
 	print("%d passed, %d failed" % [_passed, _failed])
 	quit(1 if _failed > 0 else 0)
 
@@ -2776,3 +2777,20 @@ func _is_cut_off(boss: Boss) -> bool:
 			if (x % size == 0 or x % size == size - 1 or y % size == 0) and frames.get_pixel(x, y).a > 0.0:
 				return true
 	return false
+
+
+func _test_palette() -> void:
+	# Words must be readable on a card and on the game dimmed behind a screen, at its brightest: a white frame.
+	var dimmed_game := Color.WHITE.lerp(Palette.DARK, Palette.DIM_ALPHA)
+	var least := 21.0
+	for color: Color in Palette.WORDS:
+		least = minf(least, minf(Palette.contrast(color, Palette.PANEL), Palette.contrast(color, dimmed_game)))
+	_check("every word colour reads on a panel and on the brightest dimmed game", least >= Palette.LEAST_CONTRAST, true)
+	_check("black on white is the widest contrast", Palette.contrast(Color.BLACK, Color.WHITE), 21.0)
+	_check("a card's edge shows on its fill, and is too dim for words", [Palette.contrast(Palette.BORDER, Palette.PANEL) > 3.0, Palette.contrast(Palette.BORDER, Palette.PANEL) < Palette.LEAST_CONTRAST], [true, true])
+	_check("the marked choice is lighter or darker than money by a clear step", Palette.contrast(Palette.LIT, Palette.GOLD) > 1.25, true)
+	_check("the dim and the outline leave a little through", [snappedf(Palette.dim().a, 0.01), snappedf(Palette.outline().a, 0.01), snappedf(Palette.SHADE.a, 0.01)], [0.88, 0.9, 0.78])
+	_check("the plain sizes, largest first", [TypeScale.PLAIN, TypeScale.PLAIN.min() >= 12], [[46, 30, 26, 22, 18, 16, 14], true])
+	_check("each carved height has its weight", TypeScale.WEIGHTS, {50.0: 7.5, 36.0: 5.6, 24.0: 3.8, 21.0: 3.4, 15.0: 2.4})
+	_check("a height between them gets a weight in step", TypeScale.weight_of(20.0), 3.2)
+	_check("the outline thins under a card's name", [TypeScale.outline_of(TypeScale.LEAD), TypeScale.outline_of(TypeScale.LIST)], [6, 5])
