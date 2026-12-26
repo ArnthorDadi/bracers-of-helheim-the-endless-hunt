@@ -310,6 +310,51 @@ func take_blessing(blessing: int) -> void:
 	changed.emit()
 
 
+## What a merchant pays for a support rune out of his bracer, and for a side weapon: more for each level.
+const SELL_SUPPORT := 40
+const SELL_SUPPORT_LEVEL := 15
+const SELL_SIDE := 30
+const SELL_SIDE_LEVEL := 20
+const SELL_EVOLVED := 50
+
+
+func support_worth(rune: Rune) -> int:
+	return SELL_SUPPORT + SELL_SUPPORT_LEVEL * (rune.level - 1)
+
+
+func side_worth(rise: int) -> int:
+	return SELL_SIDE + SELL_SIDE_LEVEL * (growth.held(rise) - 1) + (SELL_EVOLVED if growth.is_evolved(rise) else 0)
+
+
+## Sells the support rune in a socket: it is gone, its socket stays open for the next, and he is paid.
+## Returns the gold, or 0 for an empty socket and for a skill rune.
+func sell_support(socket: int) -> int:
+	var rune := bracer.sockets[socket] if socket >= 0 and socket < bracer.socket_count else null
+	if rune == null or rune.is_skill():
+		return 0
+	var gold_for_it := support_worth(rune)
+	if not destroy_support(socket):
+		return 0
+	add_gold(gold_for_it)
+	# Once more, with the gold his: what is saved on a change holds both sides of the trade.
+	changed.emit()
+	return gold_for_it
+
+
+## Sells a side weapon he holds, whatever its level: it fires no more, and one more can be taken in its place.
+## Returns the gold, or 0 when it is not his.
+func sell_side(rise: int) -> int:
+	if growth.held(rise) == 0 or not Growth.is_side(rise):
+		return 0
+	var gold_for_it := side_worth(rise)
+	if not growth.drop(rise):
+		return 0
+	add_gold(gold_for_it)
+	bless()
+	changed.emit()
+	return gold_for_it
+
+
 ## A rest site's work on a rune in his bracer: one level more.
 func raise_rune(rune: Rune) -> bool:
 	if rune == null or not bracer.sockets.slice(0, bracer.socket_count).has(rune):

@@ -201,6 +201,7 @@ func _ready() -> void:
 	$Interface.add_child(merchant_view)
 	merchant_view.left.connect(func() -> void:
 		var bought := merchant_view.wares.filter(func(ware: Dictionary) -> bool: return ware.sold).map(func(ware: Dictionary) -> String: return ware.title)
+		bought.append_array(merchant_view.sales.filter(func(sale: Dictionary) -> bool: return sale.sold).map(func(sale: Dictionary) -> String: return "sold %s" % sale.title))
 		_log_room("Merchant", ", ".join(PackedStringArray(bought)) if not bought.is_empty() else "nothing"))
 	merchant_view.left.connect(_after_room)
 	$Interface.add_child(omen_view)
@@ -949,14 +950,44 @@ func omen(kind: int, dice: RandomNumberGenerator) -> Dictionary:
 		walk]}
 
 
-## A merchant: artifacts he lacks, mead and an ember, each once and for gold. By dice of the hunt's seed and the stage.
+## A merchant: artifacts he lacks, mead and an ember, each once and for gold, and gold for what he sells.
+## By dice of the hunt's seed and the stage.
 func _open_shop(stage: int) -> void:
 	# Without the ceremony no one stops to trade.
 	if not ceremonies:
 		_after_room()
 		return
 	get_tree().paused = true
-	merchant_view.open(player.inventory, shop_wares(stage))
+	merchant_view.open(player.inventory, shop_wares(stage), shop_sales())
+
+
+## What the merchant buys of him: each support rune in his bracer and each side weapon, for gold. Sold, it
+## is gone: the one way to be rid of a support or a side weapon and have something for it.
+func shop_sales() -> Array[Dictionary]:
+	var bag := player.inventory
+	var sales: Array[Dictionary] = []
+	for socket: int in bag.bracer.socket_count:
+		var rune := bag.bracer.sockets[socket]
+		if rune == null or rune.is_skill():
+			continue
+		sales.append({title = rune.title, says = "Support rune, level %d" % rune.level, price = bag.support_worth(rune),
+			color = rune.color, rune = rune, sold = false,
+			sell = func() -> int:
+				var paid := bag.sell_support(bag.bracer.sockets.find(rune))
+				if paid > 0:
+					hud.show_message("Sold %s: + %d gold" % [rune.title, paid], Loot.GOLD_COLOR)
+				return paid})
+	var cast := bag.bracer.main_rune()
+	for rise: int in bag.growth.sides():
+		var named := bag.growth.side_title(rise)
+		sales.append({title = named, says = "Side weapon, level %d%s" % [bag.growth.held(rise), ", evolved" if bag.growth.is_evolved(rise) else ", silent: it is the skill you cast" if cast != null and cast.id == Growth.SIDE[rise - Growth.SIDE_BASE] else ""], price = bag.side_worth(rise),
+			color = Growth.color(rise), rune = Growth.side_rune(rise), sold = false,
+			sell = func() -> int:
+				var paid := bag.sell_side(rise)
+				if paid > 0:
+					hud.show_message("Sold %s: + %d gold" % [named, paid], Loot.GOLD_COLOR)
+				return paid})
+	return sales
 
 
 func shop_wares(stage: int) -> Array[Dictionary]:

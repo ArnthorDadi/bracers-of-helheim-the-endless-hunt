@@ -229,6 +229,18 @@ func raise(rise: int) -> bool:
 	return true
 
 
+## A side weapon he holds is given up: sold to a merchant. Its levels stay counted as levels he let pass,
+## so his own level, and what the next one costs, are as they were. One more can be taken in its place.
+func drop(rise: int) -> bool:
+	if not is_side(rise) or held(rise) == 0:
+		return false
+	for i: int in taken.size():
+		if taken[i] == rise:
+			taken[i] = SKIP
+	evolved.erase(rise - SIDE_BASE)
+	return true
+
+
 static func is_side(rise: int) -> bool:
 	return rise >= SIDE_BASE and rise < SIDE_BASE + SIDE.size()
 
