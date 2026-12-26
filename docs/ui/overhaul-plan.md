@@ -47,7 +47,7 @@ Every task that changes a screen is done when:
 ### Foundations
 
 - [x] 1. **Inventory page** in `docs/ui/`: one screenshot per menu and one board of every distinct piece (headings, rows, cards, panels, tooltips, footers). No code. Then check this task list against it. Known gaps the list below already covers: pause menu, confirms, sparring picker. Decide here whether world-space text is in scope: damage numbers, enemy health bars and name tags, station labels, drop labels.
-- [ ] 2. **UX rules**, one page. No code. It must state:
+- [x] 2. **UX rules**, one page: [ux-rules.md](ux-rules.md). No code. It must state:
   - keys for confirm, back and switch tab, the same everywhere;
   - where the title, hint line and currency sit;
   - how many choices a screen may show;
