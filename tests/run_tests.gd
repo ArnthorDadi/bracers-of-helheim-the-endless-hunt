@@ -39,6 +39,7 @@ func _initialize() -> void:
 	_test_choice_card()
 	_test_choice_screen()
 	_test_hover_card()
+	_test_button_note()
 	_test_palette()
 	_test_carved_letters()
 	print("%d passed, %d failed" % [_passed, _failed])
@@ -2494,11 +2495,15 @@ func _test_stash() -> void:
 	well_bag.boons.ranks[7] = 1
 	var well_rows := WellView.new()
 	well_rows.inventory = well_bag
-	_check("a row of the well says what he has of a boon once it is more than one rank",
-		[well_rows.text_of(0), well_rows.text_of(1), well_rows.text_of(6), well_rows.text_of(7), well_rows.text_of(8)],
-		["Vigor  2 of 5:  +15 max health, you have +30  -  %d" % well_bag.boons.cost(0), "Mending  5 of 5:  +0.4 health a second, you have +2  -  full",
-			"Piercing  2 of 2:  Thrown things pass through 1 more, you have 2  -  full", "Second wind  1 of 1:  +1 dodge  -  full",
-			"Keen eye  0 of 5:  +3%% chance of a critical hit  -  %d" % well_bag.boons.cost(8)])
+	_check("a row of the well says how far a boon is and what he has of it once that is more than one rank",
+		[well_rows.gives_text(0), well_rows.gives_text(1), well_rows.gives_text(6), well_rows.gives_text(7), well_rows.gives_text(8)],
+		["2 of 5   +15 max health, you have +30", "5 of 5   +0.4 health a second, you have +2",
+			"2 of 2   Thrown things pass through 1 more, you have 2", "1 of 1   +1 dodge", "0 of 5   +3% chance of a critical hit"])
+	well_bag.souls = 0
+	_check("and at its end why he cannot have the next rank: he has it in full, or is short of souls",
+		[well_rows.locked_text(1), well_rows.locked_text(0), well_rows.locked_text(8)], ["Full", "%d, need %d more" % [well_bag.boons.cost(0), well_bag.boons.cost(0)], "%d, need %d more" % [well_bag.boons.cost(8), well_bag.boons.cost(8)]])
+	well_bag.souls = 100
+	_check("with the souls for it, nothing stands in his way", well_rows.locked_text(0), "")
 	well_rows.free()
 	_check("every place has its dead and its line, and a name gets the right article",
 		[Lore.FOLK.size(), Lore.LINES.size(), Biome.Kind.size(), Lore.a("Eldthrall"), Lore.a("Hrimthrall Archer"), Lore.a(Lore.WOLF),
@@ -3114,3 +3119,16 @@ func _test_hover_card() -> void:
 	_check("and so does one that is freed", card.visible, false)
 	_check("its edge is the palette's, its name wears the thing's colour, its words are body size", [card._style.border_color, card._title.get_theme_color(&"font_color"), card._text.get_theme_font_size(&"normal_font_size")], [Palette.BORDER, Palette.ICE, TypeScale.BODY])
 	holder.queue_free()
+
+
+func _test_button_note() -> void:
+	var row := CarvedButton.new("Piercing")
+	root.add_child(row)
+	row.note_at = 250.0
+	row.note = "2 of 2   Thrown things pass through 1 more, you have 2"
+	row.locked = "12, need 11 more"
+	var font := ThemeDB.fallback_font
+	var needs := 250.0 + font.get_string_size(row.note, HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.BODY).x + 16.0 + font.get_string_size(row.locked, HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.BODY).x + CarvedButton.MARGIN
+	_check("a row with a note is wide enough that the note never runs under the words at its end", row.custom_minimum_size.x >= needs, true)
+	_check("the well's longest row fits the well", needs <= WellView.WIDTH, true)
+	row.free()

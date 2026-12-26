@@ -83,7 +83,7 @@ Each carries its own motion and sound, so screens cannot differ.
 ### Reference screens
 
 - [x] 13. **Level up** (`level_view.gd`) on 8, 10 and 11, taken to finished quality: follows every rule in task 2, nothing drawn outside the shared pieces except its two small buttons.
-- [ ] 14. **Well** (`well_view.gd`, 64 lines) on 8 and 9: the reference for station screens. It has the frame, a currency, rows that are priced, owned or out of reach, and a Done button.
+- [x] 14. **Well** (`well_view.gd`, 64 lines) on 8 and 9: the reference for station screens. It has the frame, a currency, rows that are priced, owned or out of reach, and a Done button.
 - [ ] 15. **Playtest** both: the owner plays a hunt, plus a blur test and a keys-only run. Fix what it finds before rollout.
 
 ### Rollout: title flow and pause
