@@ -10,7 +10,7 @@ const LEVEL_FILL_SPEED := 0.5
 const TIP_TIME := 6.0
 ## With this many enemies or fewer on the map, their number is shown.
 const FEW_LEFT := 20
-const TIP_COLOR := Color(1.0, 0.85, 0.55)
+const TIP_COLOR := Palette.LIT
 const DODGE_READY := Color(0.32, 0.81, 1.0)
 const DODGE_FILLING := Color(0.09, 0.25, 0.31)
 
@@ -172,7 +172,7 @@ func _draw() -> void:
 		_draw_boss_bar()
 	# The ending has the middle of the screen to itself.
 	if level.is_home and not _ending():
-		_centered("Choose your next map at the map table" if level.portal == null else "Walk into the portal", size.y - 116, 20, Color(1.0, 0.85, 0.55))
+		_centered("Choose your next map at the map table" if level.portal == null else "Walk into the portal", size.y - 116, 20, TIP_COLOR)
 	for i: int in _messages.size():
 		var message := _messages[_messages.size() - 1 - i]
 		_text(message[0], Vector2(24, size.y - 128 - i * 24), 17, Color(message[1], minf(1.0, message[2])))
@@ -198,10 +198,10 @@ func _draw_tip() -> void:
 	var left := (size.x - width) / 2.0
 	# Above the lines of messages on the left, which reach the middle when they are long.
 	var y := size.y - TIP_UP
-	draw_rect(Rect2(left - 18, y - 24, width + 36, 36), Color(0.04, 0.03, 0.05, 0.78 * alpha))
+	draw_rect(Rect2(left - 18, y - 24, width + 36, 36), Color(Palette.SHADE, Palette.SHADE.a * alpha))
 	draw_rect(Rect2(left - 18, y - 24, 4, 36), Color(TIP_COLOR, alpha))
 	_text(title, Vector2(left, y), 19, Color(TIP_COLOR, alpha))
-	_text(_tips[0][1], Vector2(left + title_width, y), 19, Color(1, 1, 1, alpha))
+	_text(_tips[0][1], Vector2(left + title_width, y), 19, Color(Palette.TEXT, alpha))
 
 
 ## What the clock shows, as minutes and seconds.
@@ -219,7 +219,7 @@ func is_clock_red() -> bool:
 func _draw_clock() -> void:
 	var y := CLOCK_Y
 	if not is_clock_red():
-		_centered(clock_words(), y, 24, Color(0.95, 0.9, 0.8))
+		_centered(clock_words(), y, 24, Palette.TEXT)
 		return
 	var beat := 1.0 - fposmod(level.time_left, 1.0)
 	_centered(clock_words(), y + 4.0, roundi(30.0 + 8.0 * (1.0 - beat)), Color(1.0, 0.25 + 0.3 * beat, 0.2 + 0.25 * beat))
@@ -286,7 +286,7 @@ func _draw_pointers() -> void:
 		var edge: PackedVector2Array = []
 		for point: Vector2 in head:
 			edge.append(at + (point - at) * 1.35)
-		draw_colored_polygon(edge, Color(0.03, 0.03, 0.05, 0.85))
+		draw_colored_polygon(edge, Color(Palette.DARK, 0.85))
 		draw_colored_polygon(head, pointer["color"])
 
 
@@ -321,7 +321,7 @@ func _draw_level() -> void:
 	# Between "HP" and the count, over the health: beside the bar it sat under the dodge marks.
 	var words := "Level %d" % growth.level()
 	var width := ThemeDB.fallback_font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-	_text(words, Vector2(bar.get_center().x - width / 2.0, size.y - 58.0), 15, Palette.GOLD.lerp(Color.WHITE, _level_flash))
+	_text(words, Vector2(bar.get_center().x - width / 2.0, size.y - 58.0), 15, Palette.GOLD.lerp(Palette.TEXT, _level_flash))
 
 
 ## Slanted bars beside the health that fill as dodges come back.
@@ -359,7 +359,7 @@ func _draw_skills() -> void:
 	var growth := player.inventory.growth
 	for i: int in range(player.side_skills.size(), Growth.SIDE_CAP):
 		draw_rect(side_rect(i, size), Color(Palette.PANEL, 0.5))
-		draw_rect(side_rect(i, size), Color(1, 1, 1, 0.22), false, 1.0)
+		draw_rect(side_rect(i, size), Color(Palette.BORDER, 0.6), false, 1.0)
 	for i: int in player.side_skills.size():
 		var spec := player.side_skills[i]
 		# By its rune, not its place among those he took: one that is also his main rune is not fired and not shown.
@@ -390,24 +390,24 @@ static func sworn_line(oaths: Array[int]) -> String:
 
 func _draw_boss_bar() -> void:
 	if not _card.is_shown():
-		_centered(level.boss.title, 42 + BOSS_DOWN, 20, Color(1.0, 0.75, 0.6))
+		_centered(level.boss.title, 42 + BOSS_DOWN, 20, Palette.WORSE.lightened(0.2))
 		# How he fights, for the first seconds of the fight.
 		var fades := clampf(BOSS_WAY_TIME - _boss_met, 0.0, 1.0) * _boss_filled
 		if fades > 0.0:
-			_centered(Level.way_of(level.boss.title, true), 90 + BOSS_DOWN, 15, Color(0.9, 0.86, 0.8, fades))
+			_centered(Level.way_of(level.boss.title, true), 90 + BOSS_DOWN, 15, Color(Palette.TEXT, fades))
 			# And what he swore to fight under, while there is still time to remember it.
 			_centered(sworn_line(player.inventory.oaths), 112 + BOSS_DOWN, 15, Color(MapTableView.OATH, fades))
 	_boss_health.draw(self, Rect2(size.x / 2.0 - 240, 52 + BOSS_DOWN, 480, 16), Color(0.8, 0.18, 0.14), Color(0.75, 0.6, 0.45), _boss_filled)
 
 
-func _centered(text: String, y: float, font_size: int, color: Color = Color.WHITE) -> void:
+func _centered(text: String, y: float, font_size: int, color: Color = Palette.TEXT) -> void:
 	var width := ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 	_text(text, Vector2((size.x - width) / 2.0, y), font_size, color)
 
 
-func _text(text: String, at: Vector2, font_size: int, color: Color = Color.WHITE) -> void:
+func _text(text: String, at: Vector2, font_size: int, color: Color = Palette.TEXT) -> void:
 	var font := ThemeDB.fallback_font
-	draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 5, Color(0, 0, 0, 0.8 * color.a))
+	draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 5, Color(Palette.DARK, Palette.OUTLINE_ALPHA * color.a))
 	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
 
@@ -435,7 +435,7 @@ func _draw_artifact_words(id: StringName, index: int, count: int) -> void:
 	var font := ThemeDB.fallback_font
 	var top := artifact_rect(count - 1).end.y + 6.0
 	var wide := maxf(font.get_string_size(words[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x, font.get_string_size(words[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x)
-	draw_rect(Rect2(18.0, top, wide + 20.0, 50.0), Color(0.02, 0.03, 0.05, 0.85))
+	draw_rect(Rect2(18.0, top, wide + 20.0, 50.0), Color(Palette.DARK, 0.85))
 	draw_rect(artifact_rect(index).grow(1.0), Artifacts.COLOR, false, 2.0)
 	_text(words[0], Vector2(28.0, top + 21.0), 17, Artifacts.COLOR)
 	_text(words[1], Vector2(28.0, top + 41.0), 14)

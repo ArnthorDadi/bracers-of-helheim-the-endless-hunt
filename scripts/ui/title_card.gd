@@ -10,7 +10,7 @@ const LINE_SIZE := 18
 
 var _title := ""
 var _line := ""
-var _color := Color.WHITE
+var _color := Palette.TEXT
 var _age := TIME
 
 
@@ -46,7 +46,7 @@ func draw(canvas: CanvasItem, middle: Vector2) -> void:
 	var reach := (width / 2.0 + 40.0) * smoothstep(LAND, LAND + 0.35, _age)
 	canvas.draw_line(Vector2(-reach, 18), Vector2(reach, 18), Color(_color, 0.8 * alpha), 2.0)
 	var shown := smoothstep(LAND + 0.2, LAND + 0.5, _age)
-	draw_text(canvas, _line, Vector2(-width_of(_line, LINE_SIZE) / 2.0, 44), LINE_SIZE, Color(1, 1, 1, 0.85 * alpha * shown), 5)
+	draw_text(canvas, _line, Vector2(-width_of(_line, LINE_SIZE) / 2.0, 44), LINE_SIZE, Color(Palette.TEXT, alpha * shown), 5)
 	canvas.draw_set_transform(Vector2.ZERO)
 
 
@@ -56,5 +56,5 @@ static func width_of(text: String, font_size: int) -> float:
 
 static func draw_text(canvas: CanvasItem, text: String, at: Vector2, font_size: int, color: Color, outline: int) -> void:
 	var font := ThemeDB.fallback_font
-	canvas.draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, outline, Color(0, 0, 0, 0.8 * color.a))
+	canvas.draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, outline, Color(Palette.DARK, Palette.OUTLINE_ALPHA * color.a))
 	canvas.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)

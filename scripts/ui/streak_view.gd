@@ -67,6 +67,6 @@ static func _text(canvas: CanvasItem, text: String, end: Vector2, font_size: int
 	var font := ThemeDB.fallback_font
 	var at := Vector2(-font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x, 0)
 	canvas.draw_set_transform(end, 0.0, Vector2.ONE * scale)
-	canvas.draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 8, Color(0, 0, 0, 0.8 * color.a))
+	canvas.draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 8, Color(Palette.DARK, Palette.OUTLINE_ALPHA * color.a))
 	canvas.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 	canvas.draw_set_transform(Vector2.ZERO)
