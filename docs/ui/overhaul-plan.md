@@ -85,6 +85,9 @@ Each carries its own motion and sound, so screens cannot differ.
 - [x] 13. **Level up** (`level_view.gd`) on 8, 10 and 11, taken to finished quality: follows every rule in task 2, nothing drawn outside the shared pieces except its two small buttons.
 - [x] 14. **Well** (`well_view.gd`, 64 lines) on 8 and 9: the reference for station screens. It has the frame, a currency, rows that are priced, owned or out of reach, and a Done button.
 - [ ] 15. **Playtest** both: the owner plays a hunt, plus a blur test and a keys-only run. Fix what it finds before rollout.
+  - Blur test, done 2026-12-26 on both screenshots shrunk to 150 px and enlarged: on each the marked row is the first thing seen, then the heading, then the other rows as equal blocks; the purse reads as a separate mark top right. Nothing to fix.
+  - Keys-only run, done: `playtest.gd -- screen` walks, buys, refuses and leaves the well, and walks, pauses over, rerolls, skips and takes a level up with actions alone.
+  - **Still owed: the owner's own hunt.** Rollout went on without it; what it finds is fixed in the pieces, which every later screen shares.
 
 ### Rollout: title flow and pause
 
