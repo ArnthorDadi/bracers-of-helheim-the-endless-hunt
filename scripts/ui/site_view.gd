@@ -87,7 +87,7 @@ static func words(card: int, player: Player) -> Array[String]:
 func _draw() -> void:
 	var age := (Time.get_ticks_msec() - _opened_at) / 1000.0
 	var fade := minf(1.0, age / 0.15)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.01, 0.03, 0.78 * fade))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(Palette.DARK, Palette.DIM_ALPHA * fade))
 	var font := get_theme_default_font()
 	var title := "Rest site"
 	var width := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x

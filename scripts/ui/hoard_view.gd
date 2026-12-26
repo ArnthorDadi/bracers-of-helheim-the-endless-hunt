@@ -8,9 +8,9 @@ extends Control
 
 signal chosen(prize: Loot)
 
-const GOLD := Color(1.0, 0.85, 0.4)
+const GOLD := Palette.GOLD
 const TITLES: Array[String] = ["A hoard", "A rich hoard", "A king's hoard"]
-const TITLE_COLORS: Array[Color] = [Color(1.0, 0.85, 0.4), Color(1.0, 0.92, 0.6), Color(1.0, 0.97, 0.85)]
+const TITLE_COLORS: Array[Color] = [Palette.GOLD, Color(1.0, 0.92, 0.6), Color(1.0, 0.97, 0.85)]
 const REELS := 3
 ## The chest shakes this long before its lid flies and the reels start.
 const SHAKE := 0.45
@@ -20,7 +20,7 @@ const LANDS: Array[float] = [1.25, 1.95, 3.45]
 const TEASE_ENDS := 2.5
 ## Pictures that run past before a reel lands.
 const SPINS: Array[int] = [14, 20, 22]
-const QUIET := Color(0.62, 0.69, 0.77)
+const QUIET := Palette.QUIET
 ## No key closes it sooner than this, so the blow that opened the chest does not skip it.
 const DEAF := 0.3
 const RAYS: Array[int] = [8, 12, 18]
@@ -34,7 +34,7 @@ const CARD_SHIFT := 110.0
 ## A support he may give up, and what lies between two of them.
 const SWAP_LINE := 38.0
 const SWAP_GAP := 10.0
-const PANEL := Color(0.05, 0.06, 0.1)
+const PANEL := Palette.PANEL
 ## Pixels of one block of the chest.
 const BLOCK := 7.0
 ## Golden, as it stands on the map.
@@ -45,8 +45,8 @@ const METAL := Chest.HOARD_METAL
 const BOSS_COLOR := Color(1.0, 0.45, 0.4)
 const BOSS_TITLE := Color(1.0, 0.8, 0.72)
 ## Left of the cards in both menus: the bracer he wears and what he is worth, so the choice is an informed one.
-const MORE := Color(0.55, 0.95, 0.6)
-const LESS := Color(1.0, 0.5, 0.45)
+const MORE := Palette.BETTER
+const LESS := Palette.WORSE
 const HIS_AT := Vector2(18.0, 176.0)
 const HIS_WIDE := 196.0
 const HIS_STEP := 24.0
@@ -636,7 +636,7 @@ func _place(reel: int) -> float:
 
 func _draw() -> void:
 	var fade := minf(1.0, _age / 0.2)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.0, 0.03, 0.06, 0.84 * fade) if wakes else Color(0.05, 0.0, 0.02, 0.84 * fade) if is_boss() else Color(0.01, 0.01, 0.03, 0.8 * fade))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.0, 0.03, 0.06, 0.84 * fade) if wakes else Color(0.05, 0.0, 0.02, 0.84 * fade) if is_boss() else Color(Palette.DARK, Palette.DIM_ALPHA * fade))
 	var chest_at := Vector2(size.x / 2.0 - CARD_SHIFT, size.y * 0.88)
 	var since := _age - SHAKE
 	if _opened:
@@ -758,7 +758,7 @@ func _draw_reels(font: Font) -> void:
 			var corner := corner_of(prize)
 			draw_string(font, Vector2(left, card.position.y + 31.0), prize.title(), HORIZONTAL_ALIGNMENT_LEFT, wide - TAG_ROOM, 21, color)
 			draw_string(font, Vector2(card.end.x - 16.0 - TAG_ROOM, card.position.y + 28.0), corner[0], HORIZONTAL_ALIGNMENT_RIGHT, TAG_ROOM, 14, corner[1])
-			draw_multiline_string(font, Vector2(left, card.position.y + 56.0), card_words(prize), HORIZONTAL_ALIGNMENT_LEFT, wide, 15, 2, Color(0.92, 0.94, 0.98))
+			draw_multiline_string(font, Vector2(left, card.position.y + 56.0), card_words(prize), HORIZONTAL_ALIGNMENT_LEFT, wide, 15, 2, Palette.TEXT)
 		elif reel == 2 and not _lit:
 			# Dark, and shut. While the others spin it flickers: it may yet light.
 			var teasing := _age >= LANDS[1] and _age < TEASE_ENDS

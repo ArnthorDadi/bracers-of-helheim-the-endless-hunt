@@ -4,8 +4,8 @@ extends Control
 
 const COUNT_TIME := 0.55
 const GAIN_TIME := 1.6
-const BETTER := Color(0.55, 1.0, 0.55)
-const WORSE := Color(1.0, 0.5, 0.4)
+const BETTER := Palette.BETTER
+const WORSE := Palette.WORSE
 
 var _power := 0
 ## What the number reads right now.

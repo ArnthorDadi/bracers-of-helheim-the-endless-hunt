@@ -35,6 +35,7 @@ func _initialize() -> void:
 	_test_health_bar()
 	_test_life_bar()
 	_test_palette()
+	_test_carved_letters()
 	print("%d passed, %d failed" % [_passed, _failed])
 	quit(1 if _failed > 0 else 0)
 
@@ -2803,4 +2804,35 @@ func _test_palette() -> void:
 	_check("the plain sizes, largest first", [TypeScale.PLAIN, TypeScale.PLAIN.min() >= 12], [[46, 30, 26, 22, 18, 16, 14], true])
 	_check("each carved height has its weight", TypeScale.WEIGHTS, {50.0: 7.5, 36.0: 5.6, 24.0: 3.8, 21.0: 3.4, 15.0: 2.4})
 	_check("a height between them gets a weight in step", TypeScale.weight_of(20.0), 3.2)
+	_check("rich text's quiet is the palette's", BuildText.QUIET, Palette.QUIET.to_html(false))
 	_check("the outline thins under a card's name", [TypeScale.outline_of(TypeScale.LEAD), TypeScale.outline_of(TypeScale.LIST)], [6, 5])
+
+
+func _test_carved_letters() -> void:
+	_check("the set has every digit and the marks a price or a question needs", RuneTitle.missing("0123456789 ' . , ! ? % + / ( ) - : ABCDEFGHIJKLMNOPQRSTUVWXYZ"), "")
+	_check("what it lacks is named once", RuneTitle.missing("ab a ~"), "ab~")
+	_check("an unknown character still takes room, as a crossed box", RuneTitle.width_of("A~", 20.0) > RuneTitle.width_of("A", 20.0) + 5.0, true)
+	_check("a space draws nothing", RuneTitle.strokes_of(" ", Vector2.ZERO, 20.0).size(), 0)
+	# Every label written in the scripts that a menu may carve: buttons, rows, switches, sliders and short headings.
+	var asked := RegEx.create_from_string("\\badd_(item|row|switch|slider|heading)\\(\"([^\"]*)\"")
+	var lost: Array[String] = []
+	var seen := 0
+	for folder: String in ["res://scripts/menu", "res://scripts/home", "res://scripts/ui"]:
+		for file: String in DirAccess.get_files_at(folder):
+			if not file.ends_with(".gd"):
+				continue
+			for found: RegExMatch in asked.search_all(FileAccess.get_file_as_string(folder.path_join(file))):
+				var text := found.get_string(2)
+				if found.get_string(1) == "heading" and text.length() > MenuList.HEADING_WORDS:
+					continue
+				seen += 1
+				# A number or a name is filled in where the label has a %d or a %s.
+				var missing := RuneTitle.missing(text.replace("%d", "1").replace("%s", "A").to_upper())
+				if missing != "":
+					lost.append("%s: %s" % [text, missing])
+	# The sparring menu's rows are the kinds' names.
+	for kind: Array in Sparring.KINDS:
+		if RuneTitle.missing(str(kind[0]).to_upper()) != "":
+			lost.append(str(kind[0]))
+	_check("no carved label in the scripts loses a character", lost, [])
+	_check("and the search finds the labels", seen >= 30, true)

@@ -69,7 +69,7 @@ func _ready() -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.05, 0.93))
+	draw_rect(Rect2(Vector2.ZERO, size), Palette.dim())
 
 
 func _input(event: InputEvent) -> void:
@@ -145,7 +145,7 @@ func _build() -> void:
 	_hint.text = "Esc: close"
 	_hint.modulate.a = 0.6
 	_add_label(_hint, Vector2(BAG_AT.x, 688), 15)
-	_ready_line.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
+	_ready_line.add_theme_color_override("font_color", Palette.GOLD)
 	# Over the bracer, where the page is bare: what this stop is, and why the orbs are for now.
 	_add_label(_ready_line, Vector2(60, 56), 26)
 	_ready_sub.text = READY_HINT
@@ -199,7 +199,7 @@ func _add_button(button: Button, place: Rect2, action: Callable) -> void:
 	for state: String in ["normal", "hover", "pressed", "disabled"]:
 		var box := StyleBoxFlat.new()
 		box.bg_color = StationView.PANEL.lightened(0.08 if state == "hover" else 0.0)
-		box.border_color = StationView.GOLD if state == "hover" else StationView.BORDER
+		box.border_color = Palette.LIT if state == "hover" else StationView.BORDER
 		box.set_border_width_all(2)
 		button.add_theme_stylebox_override(state, box)
 	# So Space and Enter never press it by surprise.
@@ -531,15 +531,20 @@ func _draw_captions() -> void:
 		if tile.closed:
 			if not told_closed:
 				told_closed = true
+<<<<<<< HEAD
 				if bracer.is_asleep():
 					_caption("Your bracer sleeps", y + 22, 15, Color(Awakening.COLOR, 0.8))
 					_caption("The first boss to fall wakes it: a socket, a support, its bonuses", y + 42, 13, Color(ItemTile.QUIET, 0.6))
 				else:
 					_caption("Not open yet", y + 22, 15, Color(ItemTile.QUIET, 0.6))
 					_caption("A support rune you lack opens the next: from a room of runes, or a boss's luck", y + 42, 13, Color(ItemTile.QUIET, 0.6))
+=======
+				_caption("Not cut yet", y + 22, 15, Palette.DIMMED)
+				_caption("Sindri's Awl cuts more sockets, and the grade rises", y + 42, 13, Palette.DIMMED)
+>>>>>>> origin/main
 			continue
 		if tile.item == null:
-			_caption("Empty socket", y + 35, 15, Color(ItemTile.QUIET, 0.6))
+			_caption("Empty socket", y + 35, 15, Palette.DIMMED)
 			continue
 		var rune := tile.item as Rune
 		var first := rune.short
@@ -597,7 +602,7 @@ func _update_card() -> void:
 			text = BuildText.worn_bracer(bracer)
 		_card.show_card(_clear_of(tile), bracer.title, bracer.color(), text, RuneArt.picture(&"cuff", bracer.color()))
 	elif _hovered is LinkView and _hovered.visible:
-		_card.show_card(_clear_of(_hovered), "Link", Color(0.75, 0.8, 0.88), BuildText.link((_hovered as LinkView).link, inventory.bracer))
+		_card.show_card(_clear_of(_hovered), "Link", Palette.IDLE, BuildText.link((_hovered as LinkView).link, inventory.bracer))
 	else:
 		_card.visible = false
 

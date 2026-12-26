@@ -154,7 +154,7 @@ func _refresh() -> void:
 			button.focus_mode = Control.FOCUS_NONE
 			button.mouse_entered.disconnect(button.grab_focus)
 			button.mouse_default_cursor_shape = Control.CURSOR_ARROW
-			button.add_theme_color_override("font_disabled_color", Color(QUIET, 0.5))
+			button.add_theme_color_override("font_disabled_color", Palette.DIMMED)
 	var done := _done.add_item("Done", close)
 	_menu.resized.connect(_place_done)
 	_place_done()

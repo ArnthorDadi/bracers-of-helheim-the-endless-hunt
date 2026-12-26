@@ -2,9 +2,9 @@ class_name MenuList
 extends VBoxContainer
 ## Column of text buttons. Works with the mouse, or arrow keys and Enter.
 
-const IDLE := Color(0.7, 0.8, 0.88)
-const LIT := Color(1.0, 0.76, 0.4)
-const NOTE := Color(0.62, 0.72, 0.8)
+const IDLE := Palette.IDLE
+const LIT := Palette.LIT
+const NOTE := Palette.QUIET
 ## The longest heading, in characters, that is drawn in cut letters.
 const HEADING_WORDS := 20
 ## Rows fade in one after another, and buttons also glide in from the right. They can be used from the start.
@@ -75,7 +75,7 @@ func add_heading(text: String, font_size: int = 30) -> Label:
 	label.text = text
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_constant_override("outline_size", 6)
-	label.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.05, 0.9))
+	label.add_theme_color_override("font_outline_color", Palette.outline())
 	# A sentence stays in the plain letters: the cut ones are for a few words.
 	if carved and text.length() <= HEADING_WORDS:
 		_carve_label(label, font_size * 0.8, func() -> Color: return Color.WHITE)
@@ -125,7 +125,7 @@ func add_note(text: String, color: Color = NOTE) -> Label:
 	label.add_theme_font_size_override("font_size", 15)
 	label.add_theme_color_override("font_color", color)
 	label.add_theme_constant_override("outline_size", 5)
-	label.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.05, 0.9))
+	label.add_theme_color_override("font_outline_color", Palette.outline())
 	var inset := StyleBoxEmpty.new()
 	inset.content_margin_left = MARGIN + STEP
 	label.add_theme_stylebox_override("normal", inset)
@@ -172,7 +172,7 @@ func add_slider(text: String, value: float, action: Callable) -> HSlider:
 	label.custom_minimum_size = Vector2(260 if carved else 190, 0)
 	label.add_theme_font_size_override("font_size", 24)
 	label.add_theme_constant_override("outline_size", 6)
-	label.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.05, 0.9))
+	label.add_theme_color_override("font_outline_color", Palette.outline())
 	label.add_theme_color_override("font_color", IDLE)
 	var inset := Control.new()
 	inset.custom_minimum_size = Vector2(10, 0)
@@ -188,7 +188,7 @@ func add_slider(text: String, value: float, action: Callable) -> HSlider:
 	amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	amount.add_theme_font_size_override("font_size", 20)
 	amount.add_theme_constant_override("outline_size", 5)
-	amount.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.05, 0.9))
+	amount.add_theme_color_override("font_outline_color", Palette.outline())
 	amount.add_theme_color_override("font_color", IDLE)
 	var tell := func(now: float) -> void: amount.text = "%d%%" % roundi(now * 100.0)
 	tell.call(value)
@@ -257,7 +257,7 @@ func _tick() -> void:
 func _style(button: Button) -> void:
 	button.add_theme_font_size_override("font_size", font_size)
 	button.add_theme_constant_override("outline_size", 6)
-	button.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.05, 0.9))
+	button.add_theme_color_override("font_outline_color", Palette.outline())
 	for state: String in ["font_color", "font_pressed_color"]:
 		button.add_theme_color_override(state, IDLE)
 	for state: String in ["font_hover_color", "font_focus_color", "font_hover_pressed_color"]:

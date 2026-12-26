@@ -42,7 +42,7 @@ class Row extends Control:
 		if detail != "":
 			TitleCard.draw_text(self, detail, Vector2(x, base + 11.0), 14, StationView.QUIET, 0)
 			base -= 8.0
-		TitleCard.draw_text(self, label, Vector2(x, base), 17, Color(0.85, 0.89, 0.95), 0)
+		TitleCard.draw_text(self, label, Vector2(x, base), 17, Palette.TEXT, 0)
 		TitleCard.draw_text(self, value, Vector2(size.x - 8.0 - TitleCard.width_of(value, 17), size.y / 2.0 + 6.0), 17, color, 0)
 
 var player: Player

@@ -106,7 +106,7 @@ func _ready() -> void:
 	_after.draw.connect(_draw_after)
 	_note.add_theme_font_size_override("font_size", 15)
 	_note.add_theme_constant_override("outline_size", 5)
-	_note.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.05, 0.9))
+	_note.add_theme_color_override("font_outline_color", Palette.outline())
 	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_over.add_child(_note)

@@ -331,14 +331,14 @@ func _draw_level() -> void:
 	draw_rect(bar, Color(0.0, 0.0, 0.0, 0.55))
 	# What the last kills gave is white, until the gold has caught up.
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * growth.share(), bar.size.y)), Color(1.0, 0.98, 0.9))
-	draw_rect(Rect2(bar.position, Vector2(bar.size.x * minf(_level_shown, growth.share()), bar.size.y)), Color(1.0, 0.85, 0.4))
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * minf(_level_shown, growth.share()), bar.size.y)), Palette.GOLD)
 	if _level_flash > 0.0:
 		# The whole bar, as it was the moment it filled, swelling and fading.
 		draw_rect(bar.grow(4.0 * _level_flash), Color(1.0, 0.95, 0.75, _level_flash))
 	# Between "HP" and the count, over the health: beside the bar it sat under the dodge marks.
 	var words := "Level %d" % growth.level()
 	var width := ThemeDB.fallback_font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-	_text(words, Vector2(bar.get_center().x - width / 2.0, size.y - 58.0), 15, Color(1.0, 0.85, 0.4).lerp(Color.WHITE, _level_flash))
+	_text(words, Vector2(bar.get_center().x - width / 2.0, size.y - 58.0), 15, Palette.GOLD.lerp(Color.WHITE, _level_flash))
 
 
 ## Slanted bars beside the health that fill as dodges come back.
@@ -370,29 +370,29 @@ func _draw_last_stand() -> void:
 func _draw_skills() -> void:
 	_skills.draw(self, size, player.skills, player.cooldowns)
 	if player.skills.is_empty():
-		_centered("No skill rune! Press I.", size.y - 50, 18, Color(1, 0.5, 0.4))
+		_centered("No skill rune! Press I.", size.y - 50, 18, Palette.DANGER)
 	# His side weapons stand small beside it: the rune, its level, and dark from below while it is not ready.
 	# Every place he has for one is shown, the empty ones as frames: a level of a weapon takes no place.
 	var growth := player.inventory.growth
 	for i: int in range(player.side_skills.size(), Growth.SIDE_CAP):
-		draw_rect(side_rect(i, size), Color(0.05, 0.07, 0.11, 0.5))
+		draw_rect(side_rect(i, size), Color(Palette.PANEL, 0.5))
 		draw_rect(side_rect(i, size), Color(1, 1, 1, 0.22), false, 1.0)
 	for i: int in player.side_skills.size():
 		var spec := player.side_skills[i]
 		# By its rune, not its place among those he took: one that is also his main rune is not fired and not shown.
 		var rise := Growth.SIDE_BASE + Growth.SIDE.find(spec.rune.id)
 		var rect := side_rect(i, size)
-		draw_rect(rect, Color(0.05, 0.07, 0.11, 0.85))
+		draw_rect(rect, Color(Palette.PANEL, 0.85))
 		draw_texture_rect(RuneArt.texture(spec.rune), rect.grow(-3.0), false)
 		var wait := clampf(player.side_cooldowns[i] / maxf(spec.cooldown, 0.01), 0.0, 1.0)
 		draw_rect(Rect2(rect.position.x, rect.end.y - rect.size.y * wait, rect.size.x, rect.size.y * wait), Color(0, 0, 0, 0.55))
 		# An evolved one wears gold and no number.
 		if growth.is_evolved(rise):
-			draw_rect(rect, Color(1.0, 0.85, 0.4), false, 3.0)
-			draw_rect(rect.grow(3.0), Color(1.0, 0.85, 0.4, 0.45), false, 1.0)
+			draw_rect(rect, Palette.GOLD, false, 3.0)
+			draw_rect(rect.grow(3.0), Color(Palette.GOLD, 0.45), false, 1.0)
 		else:
 			draw_rect(rect, Color(spec.rune.color, 0.8), false, 2.0)
-			_text("%d" % growth.held(rise), rect.end - Vector2(9, 2), 13, Color(1.0, 0.85, 0.4))
+			_text("%d" % growth.held(rise), rect.end - Vector2(9, 2), 13, Palette.GOLD)
 
 
 ## Where the side weapon he took as number `index` stands: right of his skill, at the foot of the screen.

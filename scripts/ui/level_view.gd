@@ -6,9 +6,9 @@ extends Control
 
 signal chosen(rise: int)
 
-const GOLD := Color(1.0, 0.85, 0.4)
-const QUIET := Color(0.62, 0.69, 0.77)
-const PANEL := Color(0.05, 0.07, 0.11)
+const GOLD := Palette.GOLD
+const QUIET := Palette.QUIET
+const PANEL := Palette.PANEL
 const CARD := Vector2(600, 88)
 const GAP := 12.0
 ## No key or click chooses sooner than this, in real seconds: he was in the middle of a fight, hammering.
@@ -148,7 +148,7 @@ static func held_text(rise: int, held: int, worth := -1.0) -> String:
 
 func _draw() -> void:
 	var fade := minf(1.0, _age / 0.15)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.01, 0.03, 0.78 * fade))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(Palette.DARK, Palette.DIM_ALPHA * fade))
 	var font := get_theme_default_font()
 	# A ring of light that runs out from the middle, once.
 	var ring := minf(1.0, _age / 0.5)
@@ -206,6 +206,6 @@ func _draw() -> void:
 		draw_rect(rect, Color(QUIET, shown * (1.0 if marked else 0.55)), false, 3.0 if marked else 2.0)
 		if marked:
 			draw_rect(rect.grow(5.0), Color(1, 1, 1, 0.8), false, 2.0)
-		draw_string(font, rect.position + Vector2(16.0, 29.0), "Reroll" if button == REROLL else "Skip", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, shown))
+		draw_string(font, rect.position + Vector2(16.0, 29.0), "Reroll" if button == REROLL else "Skip", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(Color.WHITE if open else Palette.DIMMED, fade))
 		var says := ("%d left this hunt" % _growth.rerolls_left()) if button == REROLL else ("+%d exp, no rise" % _growth.skip_xp())
-		draw_string(font, Vector2(rect.end.x - 196.0, rect.position.y + 28.0), says, HORIZONTAL_ALIGNMENT_RIGHT, 180.0, 14, Color(QUIET, shown))
+		draw_string(font, Vector2(rect.end.x - 196.0, rect.position.y + 28.0), says, HORIZONTAL_ALIGNMENT_RIGHT, 180.0, 14, Color(QUIET if open else Palette.DIMMED, fade))

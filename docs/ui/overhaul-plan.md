@@ -60,12 +60,12 @@ Every task that changes a screen is done when:
   - smallest text 18 px at 1080p, contrast at least 4.5:1.
 - [x] 3. **Style extraction** from the title screen, in [style.md](style.md): palette, type sizes, spacing, motion numbers and the focus mark, as a named list. Sources: `title_gate.gd` (the main title rows), `menu_list.gd`, `title.gd`, `rune_title.gd`, `shaders/title_gate.gdshader`. The title has two focus marks today, an underline on the main rows and a band with a diamond on sub-pages; pick one as the standard. No code.
 - [x] 4. **`Palette` and `TypeScale` scripts** (`scripts/ui/palette.gd`, `type_scale.gd`) built from that list. Nothing reads them yet. No pixel change.
-- [ ] 5. **Point constants at `Palette`** where the value is already identical. Pure rename; tests that read view constants are updated. No pixel change: compare playtest screenshots before and after.
-- [ ] 6. **Collapse near-duplicate colours**, one family per PR, with before and after screenshots:
-  - [ ] quiet blues
-  - [ ] golds
-  - [ ] panels
-  - [ ] reds
+- [x] 5. **Point constants at `Palette`** where the value is already identical. Pure rename; tests that read view constants are updated. No pixel change: compare playtest screenshots before and after.
+- [x] 6. **Collapse near-duplicate colours**, one family per PR, with before and after screenshots:
+  - [x] quiet blues, and the dimmed colour for what he cannot take
+  - [x] golds: one gold; the tab he is on and a hovered box are lit
+  - [x] panels, and one dim behind every full screen
+  - [x] reds, and the greens and reds of a number that rose or fell
 
   Type sizes are not collapsed here. Widths are measured from them, so each screen moves to the scale in its own rollout task.
 
@@ -73,7 +73,7 @@ Every task that changes a screen is done when:
 
 Each carries its own motion and sound, so screens cannot differ.
 
-- [ ] 7. **Carved letter set:** add 0 to 9 and `' . , % + / ( ) ?`. An unknown character draws a visible mark. A test checks that every carved string in the game loses no character. Try carved text at 15 px and record whether it reads.
+- [x] 7. **Carved letter set:** add 0 to 9 and `' . , % + / ( ) ?`. An unknown character draws a visible mark. A test checks that every carved string in the game loses no character. Try carved text at 15 px and record whether it reads.
 - [ ] 8. **Carved button:** one piece any screen can use, with the focus mark chosen in task 3, its move, accept and deny sounds, and a disabled state.
 - [ ] 9. **Screen frame:** new, beside `StationView`. Backdrop, carved heading, sub-line, currency readout, footer hint, open and close motion, the centred 1280×720 box. Pauses the game and hides the HUD.
 - [ ] 10. **Choice card:** one control drawn from `Palette`. Slots: picture, name, body, cost, rarity tag and frame, right-aligned "held" line, mark (bargain, lucky), states (focused, cannot pay, sold).

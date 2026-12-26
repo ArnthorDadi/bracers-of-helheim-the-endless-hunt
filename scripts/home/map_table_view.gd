@@ -153,7 +153,7 @@ func _draw() -> void:
 	var row := 0
 	for deed: Deeds.Deed in inventory.deeds.active:
 		var at := Vector2(700, DEEDS_AT + row * DEED_HEIGHT)
-		TitleCard.draw_text(self, deed.text(), at, 17, Color(0.9, 0.92, 0.95), 4)
+		TitleCard.draw_text(self, deed.text(), at, 17, Palette.TEXT, 4)
 		TitleCard.draw_text(self, deed.progress(), at + Vector2(300, 0), 17, QUIET, 4)
 		RuneArt.draw_count(self, &"renown", "%d renown" % deed.renown, at + Vector2(400, 0), 17, Station.RUNE, 4)
 		row += 1
@@ -174,7 +174,7 @@ func _draw_track() -> void:
 		var mark: Array = marks[i]
 		var state: int = mark[1]
 		var at := Vector2(80.0 + step * (i + 0.5), 638.0)
-		var color: Color = [Color(0.45, 0.48, 0.55), GOLD, Color(0.8, 0.83, 0.88)][state]
+		var color: Color = [Color(0.45, 0.48, 0.55), GOLD, Palette.TEXT][state]
 		var reach := 9.0 if state == TRACK_NOW else 6.0
 		if i > 0:
 			draw_line(at - Vector2(step - 14.0, 0), at - Vector2(14.0, 0), Color(0.45, 0.48, 0.55, 0.6), 2.0)
@@ -241,7 +241,7 @@ func _draw_met_legend() -> void:
 			continue
 		var words: String = who[1]
 		at -= ThemeDB.fallback_font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-		TitleCard.draw_text(self, words, Vector2(at, 688.0), 14, Color(0.7, 0.74, 0.8), 3)
+		TitleCard.draw_text(self, words, Vector2(at, 688.0), 14, Palette.QUIET, 3)
 		draw_circle(Vector2(at - 9.0, 683.0), 4.0, who[2])
 		at -= 30.0
 
@@ -713,14 +713,14 @@ static func _describe(offer: MapOffer, on_the_way := false) -> String:
 		lines.append("No bonus.")
 	else:
 		var danger_head := "[font_size=18]Cursed: blows land %d%% harder[/font_size]" % roundi((MapOffer.CURSE_HARM - 1.0) * 100.0) if offer.is_cursed() else "Danger"
-		lines.append("[color=#%s]%s[/color]" % [Color(1.0, 0.45, 0.35).to_html(false), danger_head])
+		lines.append("[color=#%s]%s[/color]" % [Palette.DANGER.to_html(false), danger_head])
 		for danger: MapOffer.Danger in offer.dangers:
 			lines.append(MapOffer.DANGERS[danger])
 		# A door where the gods give twice has one line more: its bonus follows its dangers at once, or a long prize pushes it off the card.
 		if not (on_the_way and offer.gifts() > 1):
 			lines.append("")
-		lines.append("[color=#%s]Bonus[/color]" % Color(0.55, 0.94, 0.55).to_html(false))
+		lines.append("[color=#%s]Bonus[/color]" % Palette.BETTER.to_html(false))
 		for prize: MapOffer.Prize in offer.prizes:
 			var bonus := BONUS_PICTURES[prize]
-			lines.append("%s %s" % [RuneArt.inline(bonus, RuneArt.RESOURCE_COLORS.get(bonus, Color(0.8, 0.85, 0.9)), 16), MapOffer.PRIZES[prize]])
+			lines.append("%s %s" % [RuneArt.inline(bonus, RuneArt.RESOURCE_COLORS.get(bonus, Palette.TEXT), 16), MapOffer.PRIZES[prize]])
 	return "\n".join(lines)

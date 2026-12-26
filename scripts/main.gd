@@ -259,7 +259,7 @@ func _ready() -> void:
 		player.inventory.name_bracer()
 	go_home(loaded["depth"])
 	if loaded["result"] == SaveFile.Result.BROKEN:
-		hud.show_message("Save could not be read. It was set aside and a new game started.", Color(1.0, 0.5, 0.4))
+		hud.show_message("Save could not be read. It was set aside and a new game started.", Palette.DANGER)
 	if spar != "":
 		start_sparring(spar)
 
@@ -917,7 +917,7 @@ func omen(kind: int, dice: RandomNumberGenerator) -> Dictionary:
 			can = player.inventory.gold >= BONES_STAKE, take = func() -> String:
 				player.inventory.spend_gold(BONES_STAKE)
 				if not lucky:
-					return tell.call("The bones fall badly: %d gold lost" % BONES_STAKE, Color(1.0, 0.45, 0.4))
+					return tell.call("The bones fall badly: %d gold lost" % BONES_STAKE, Palette.WORSE)
 				player.inventory.add_gold(BONES_WIN)
 				Sound.play(&"equip")
 				return tell.call("The bones fall well: +%d gold" % BONES_WIN, gold_color)},
@@ -925,7 +925,7 @@ func omen(kind: int, dice: RandomNumberGenerator) -> Dictionary:
 			can = blood.call(BONES_BLOOD), take = func() -> String:
 				_bleed(BONES_BLOOD)
 				if not lucky:
-					return tell.call("The bones fall badly: your blood for nothing", Color(1.0, 0.45, 0.4))
+					return tell.call("The bones fall badly: your blood for nothing", Palette.DANGER)
 				Sound.play(&"equip")
 				return tell.call(_omen_artifact(dice), relic_color)},
 		walk]}
@@ -1245,7 +1245,7 @@ func _travel() -> void:
 				var road := player.inventory.road.duplicate()
 				var reached := player.inventory.growth.level()
 				var relics := player.inventory.artifacts.held.duplicate()
-				_begin_anew("Hel has fallen" if below else "The hunt is won", HEL_COLOR if below else Color(1.0, 0.85, 0.45))
+				_begin_anew("Hel has fallen" if below else "The hunt is won", HEL_COLOR if below else Palette.GOLD)
 				hud.show_ending(below, not below and not won_before, gifts, road, reached, relics)
 				return
 			_choose_next(_next_depth())
@@ -1385,4 +1385,4 @@ func _save() -> void:
 	# After a fall the file already holds the next hunt, whatever he still carries on screen.
 	var kept := player.inventory.after_run() if _run_over else player.inventory
 	if sparring == null and save_path != "" and not SaveFile.write(save_path, kept, 1 if _run_over else _next_depth()):
-		hud.show_message("Could not save the game!", Color(1.0, 0.5, 0.4))
+		hud.show_message("Could not save the game!", Palette.DANGER)

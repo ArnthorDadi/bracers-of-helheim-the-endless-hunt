@@ -4,10 +4,10 @@ extends Control
 
 signal closed
 
-const PANEL := Color(0.055, 0.075, 0.11)
-const BORDER := Color(0.33, 0.42, 0.53)
+const PANEL := Palette.PANEL
+const BORDER := Palette.BORDER
 const QUIET := ItemTile.QUIET
-const GOLD := Color(1.0, 0.8, 0.45)
+const GOLD := Palette.GOLD
 
 var inventory: Inventory
 var _title := ""
@@ -37,10 +37,10 @@ func _refresh() -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.05, 0.96))
+	draw_rect(Rect2(Vector2.ZERO, size), Palette.dim())
 	TitleCard.draw_text(self, _title, Vector2(80, 88), 38, GOLD, 6)
 	TitleCard.draw_text(self, _line, Vector2(80, 122), 18, QUIET, 4)
-	TitleCard.draw_text(self, _footer, Vector2(80, size.y - 32), 15, Color(QUIET, 0.8), 4)
+	TitleCard.draw_text(self, _footer, Vector2(80, size.y - 32), 15, QUIET, 4)
 
 
 ## A box that lights up under the mouse or the keys.

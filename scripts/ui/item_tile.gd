@@ -7,9 +7,9 @@ signal item_dropped(from: ItemTile, to: ItemTile)
 
 enum Place { SOCKET, WORN, BAG }
 
-const BETTER := Color(0.55, 0.94, 0.55)
-const WORSE := Color(1.0, 0.54, 0.45)
-const QUIET := Color(0.62, 0.69, 0.77)
+const BETTER := Palette.BETTER
+const WORSE := Palette.WORSE
+const QUIET := Palette.QUIET
 const BAG_SIZE := Vector2(92, 104)
 const PICTURE := 72.0
 
