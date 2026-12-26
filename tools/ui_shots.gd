@@ -73,6 +73,8 @@ func _home() -> void:
 			_main.well_view.close()
 		elif kind == Station.Kind.RUNES:
 			_main.rune_view.close()
+		elif kind == Station.Kind.FORGE:
+			_main.forge_view.close()
 		else:
 			(_main._views[kind] as StationView).close()
 		await _frames(4)

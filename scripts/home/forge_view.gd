@@ -1,79 +1,76 @@
 class_name ForgeView
-extends StationView
+extends ChoiceScreen
 ## Sells embers for gold. No socket is sold: one opens with each support rune he takes.
+## Beside the rows stands the bracer he wears, its sockets and its grade.
 
-const ART := Rect2(910, 190, 260, 260)
+const WIDTH := 620.0
+## The bracer's picture, in the content box, and the frame around it.
+const ART := Rect2(820, 24, 220, 220)
+const ART_EDGE := 20.0
+## From one grade's letter to the next.
+const GRADE_STEP := 40.0
 
-var _menu: MenuList
+var inventory: Inventory
+## A row for each orb the forge sells, in Orb.USED's order.
+var _rows: Array[CarvedButton] = []
+var _done := CarvedButton.new("Done")
 
 
 func _init() -> void:
 	super()
-	_title = "Forge"
-	_line = "Buy what you lack, and make what you wear better."
+	heading = "Forge"
+	# He walked up and asked: nothing to guard against.
+	deaf = 0.0
+	for kind: Orb.Kind in Orb.USED:
+		var row := CarvedButton.new(buy_words(kind))
+		row.custom_minimum_size.x = WIDTH
+		row.trailing_color = Palette.GOLD
+		row.chosen.connect(_buy.bind(kind))
+		_rows.append(row)
+		add_button(row)
+	_done.chosen.connect(close)
+	add_button(_done)
+	start = Orb.USED.size()
 
 
-func _draw() -> void:
+## What the row that sells this orb says.
+static func buy_words(kind: Orb.Kind) -> String:
+	return "Buy an ember" if kind == Orb.Kind.EMBER else "Buy %s" % Orb.PLURALS[kind]
+
+
+## Opens on Done, as every station does: Enter held from the walk buys nothing.
+func open() -> void:
+	_refresh()
 	super()
-	var bracer := inventory.bracer
-	draw_rect(ART.grow(24.0), PANEL)
-	draw_rect(ART.grow(24.0), bracer.color().darkened(0.25), false, 3.0)
-	ItemArt.draw_bracer(self, ART, bracer)
-	_centered(bracer.title, ART.end.y + 58.0, 22, bracer.color())
-	_centered("%d of %d sockets" % [bracer.socket_count, Bracer.MAX_SOCKETS], ART.end.y + 86.0, 17, QUIET)
-	_draw_grades(bracer, ART.end.y + 122.0)
-	for i: int in Orb.USED.size():
-		var kind := Orb.USED[i]
-		var orb := inventory.find_orb(kind)
-		var place := Rect2(80 + i * 190, 150, 44, 44)
-		ItemArt.draw_picture(self, place, RuneArt.picture(Orb.PICTURES[kind], Orb.COLORS[kind]), 0.9)
-		TitleCard.draw_text(self, "%d %s" % [0 if orb == null else orb.count, Orb.PLURALS[kind]], place.position + Vector2(54, 30), 20, Orb.COLORS[kind], 4)
-	RuneArt.draw_count(self, &"coin", "%d gold" % inventory.gold, Vector2(80 + Orb.USED.size() * 190 + 54, 180), 20, GOLD, 4)
 
 
-## Every grade in a row, the one it has lit: what more sockets are for.
-func _draw_grades(bracer: Bracer, y: float) -> void:
-	if bracer.grade() < 0:
-		return
-	var step := 40.0
-	var from := ART.get_center().x - step * (Bracer.GRADES.size() - 1) / 2.0
-	for i: int in Bracer.GRADES.size():
-		var lit := i == bracer.grade()
-		var color := Bracer.GRADE_COLORS[i] if lit else Palette.DIMMED
-		var at := Vector2(from + step * i, y)
-		if lit:
-			draw_rect(Rect2(at - Vector2(15, 21), Vector2(30, 30)), color, false, 2.0)
-		TitleCard.draw_text(self, Bracer.GRADES[i], at - Vector2(7, 0), 20 if lit else 17, color, 4)
-
-
+## Makes the rows and the purse say what the inventory holds now.
 func _refresh() -> void:
-	var focused := _menu.get_children().find(get_viewport().gui_get_focus_owner()) if _menu != null else -1
-	if _menu != null:
-		_menu.queue_free()
-	_menu = MenuList.new()
-	_menu.position = Vector2(80, 222)
-	add_child(_menu)
-	_menu.add_heading("Your bracer sleeps: the first boss to fall wakes it." if inventory.bracer.is_asleep() else "Your bracer has every socket." if inventory.bracer.socket_count >= Bracer.MAX_SOCKETS else "A socket opens for a support rune you lack.", 20)
-	for kind: int in Orb.USED:
-		_add_choice("Buy an ember:  %d gold" % Inventory.ORB_PRICES[kind], inventory.gold >= Inventory.ORB_PRICES[kind], _buy.bind(kind))
-	var done := _menu.add_item("Done", close)
-	if focused >= 0 and focused < _menu.get_child_count() and _menu.get_child(focused) is Button and not (_menu.get_child(focused) as Button).disabled:
-		(_menu.get_child(focused) as Button).grab_focus()
-	else:
-		# Never on another choice, or a second press would buy more than he asked for.
-		done.grab_focus()
+	line = line_words(inventory.bracer)
+	clear_purse()
+	for kind: Orb.Kind in Orb.USED:
+		var orb := inventory.find_orb(kind)
+		add_purse(Orb.PICTURES[kind], "%d %s" % [0 if orb == null else orb.count, Orb.PLURALS[kind]], Orb.COLORS[kind])
+	add_purse(&"coin", "%d gold" % inventory.gold, Palette.GOLD)
+	for i: int in Orb.USED.size():
+		var price: int = Inventory.ORB_PRICES[Orb.USED[i]]
+		_rows[i].trailing = "%d gold" % price
+		_rows[i].locked = locked_text(price, inventory.gold)
 	queue_redraw()
 
 
-func _add_choice(text: String, possible: bool, action: Callable) -> void:
-	var button := _menu.add_item(text, action)
-	button.custom_minimum_size.x = 660
-	button.disabled = not possible
-	if not possible:
-		button.focus_mode = Control.FOCUS_NONE
-		button.mouse_entered.disconnect(button.grab_focus)
-		button.mouse_default_cursor_shape = Control.CURSOR_ARROW
-		button.add_theme_color_override("font_disabled_color", Palette.DIMMED)
+## What the forge says of the bracer he wears.
+static func line_words(bracer: Bracer) -> String:
+	if bracer.is_asleep():
+		return "Your bracer sleeps: the first boss to fall wakes it."
+	if bracer.socket_count >= Bracer.MAX_SOCKETS:
+		return "Your bracer has every socket."
+	return "A socket opens with each support rune you take on a hunt."
+
+
+## Why he cannot buy, or nothing when he can.
+static func locked_text(price: int, gold: int) -> String:
+	return "%d, need %d more" % [price, price - gold] if gold < price else ""
 
 
 func _buy(kind: Orb.Kind) -> void:
@@ -82,5 +79,34 @@ func _buy(kind: Orb.Kind) -> void:
 	_refresh()
 
 
-func _centered(text: String, y: float, font_size: int, color: Color) -> void:
-	TitleCard.draw_text(self, text, Vector2(ART.get_center().x - TitleCard.width_of(text, font_size) / 2.0, y), font_size, color, 4)
+func _draw() -> void:
+	super()
+	if inventory == null:
+		return
+	var bracer := inventory.bracer
+	var art := Rect2(content.position + ART.position, ART.size)
+	draw_rect(art.grow(ART_EDGE), Palette.PANEL)
+	draw_rect(art.grow(ART_EDGE), Palette.BORDER, false, 3.0)
+	ItemArt.draw_bracer(self, art, bracer)
+	_centered(art, bracer.title, art.end.y + ART_EDGE + 36.0, TypeScale.LEAD, bracer.color())
+	_centered(art, "%d of %d sockets" % [bracer.socket_count, Bracer.MAX_SOCKETS], art.end.y + ART_EDGE + 64.0, TypeScale.BODY, Palette.QUIET)
+	_draw_grades(art, bracer, art.end.y + ART_EDGE + 102.0)
+
+
+## Every grade in a row, the one it has lit: what more sockets are for.
+func _draw_grades(art: Rect2, bracer: Bracer, y: float) -> void:
+	if bracer.grade() < 0:
+		return
+	var from := art.get_center().x - GRADE_STEP * (Bracer.GRADES.size() - 1) / 2.0
+	for i: int in Bracer.GRADES.size():
+		var lit := i == bracer.grade()
+		var color := Bracer.GRADE_COLORS[i] if lit else Palette.DIMMED
+		var at := Vector2(from + GRADE_STEP * i, y)
+		var font_size := TypeScale.LEAD if lit else TypeScale.LIST
+		if lit:
+			draw_rect(Rect2(at - Vector2(15, 22), Vector2(30, 30)), color, false, 2.0)
+		TitleCard.draw_text(self, Bracer.GRADES[i], at - Vector2(TitleCard.width_of(Bracer.GRADES[i], font_size) / 2.0, 0), font_size, color, TypeScale.outline_of(font_size))
+
+
+func _centered(art: Rect2, text: String, y: float, font_size: int, color: Color) -> void:
+	TitleCard.draw_text(self, text, Vector2(art.get_center().x - TitleCard.width_of(text, font_size) / 2.0, y), font_size, color, TypeScale.outline_of(font_size))

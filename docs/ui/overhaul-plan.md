@@ -108,7 +108,7 @@ Settings and Controls are carved when opened from the title and plain when opene
 ### Rollout: station screens
 
 - [x] 22. Rune stone (`rune_stone_view.gd`). First screen with a hover card: check task 12 here.
-- [ ] 23. Forge (`forge_view.gd`)
+- [x] 23. Forge (`forge_view.gd`)
 - [ ] 24. Map table (`map_table_view.gd`, 691 lines), two PRs:
   - [ ] door cards and oath buttons
   - [ ] the hunt map sheet and `biome_picture.gd`
