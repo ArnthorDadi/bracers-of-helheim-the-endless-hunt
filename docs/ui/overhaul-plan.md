@@ -75,8 +75,8 @@ Each carries its own motion and sound, so screens cannot differ.
 
 - [x] 7. **Carved letter set:** add 0 to 9 and `' . , % + / ( ) ?`. An unknown character draws a visible mark. A test checks that every carved string in the game loses no character. Try carved text at 15 px and record whether it reads.
 - [x] 8. **Carved button** (`CarvedButton`, `UiSound`): one piece any screen can use, with the focus mark chosen in task 3, its move, accept and deny sounds, and a disabled state.
-- [ ] 9. **Screen frame:** new, beside `StationView`. Backdrop, carved heading, sub-line, currency readout, footer hint, open and close motion, the centred 1280×720 box. Pauses the game and hides the HUD.
-- [ ] 10. **Choice card:** one control drawn from `Palette`. Slots: picture, name, body, cost, rarity tag and frame, right-aligned "held" line, mark (bargain, lucky), states (focused, cannot pay, sold).
+- [x] 9. **Screen frame** (`ScreenFrame`): new, beside `StationView`. Backdrop, carved heading, sub-line, currency readout, footer hint, open and close motion, the centred 1280×720 box. Pauses the game and hides the HUD.
+- [x] 10. **Choice card** (`ChoiceCard`): one control drawn from `Palette`. Slots: picture, name, body, cost, rarity tag and frame, right-aligned "held" line, mark (bargain, lucky), states (focused, cannot pay, sold).
 - [ ] 11. **Choice screen base:** lays out N cards; owns up, down, accept, back, the listen delay and focus on open; emits `chosen`. Replaces the per-screen input chain in `main.gd`. Decide the input model here: real Controls with Godot focus (my pick, cheaper controller support later) or the hand-kept cursor. Exposes a public surface for tests (`cursor`, `card_rect(i)`, `press(i)`, `is_listening()`); playtests stop reaching into private members.
 - [ ] 12. **Hover card:** one style and one placement rule for every hover card, shown on focus as well as on hover. Today bracer, stats and rune stone use `HoverCard` and the hoard builds its own text. Not a glossary of terms.
 

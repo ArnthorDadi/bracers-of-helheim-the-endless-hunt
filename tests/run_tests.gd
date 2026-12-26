@@ -35,6 +35,8 @@ func _initialize() -> void:
 	_test_health_bar()
 	_test_life_bar()
 	_test_carved_button()
+	_test_screen_frame()
+	_test_choice_card()
 	_test_palette()
 	_test_carved_letters()
 	print("%d passed, %d failed" % [_passed, _failed])
@@ -2886,3 +2888,92 @@ func _test_carved_button() -> void:
 	_check("marked by a move, it sounds, and quiet was for that once only", [buy.has_focus(), UiSound.heard], [true, [&"move"] as Array[StringName]])
 	_check("it moves while the game is paused", buy.process_mode, Node.PROCESS_MODE_ALWAYS)
 	box.queue_free()
+
+
+func _test_screen_frame() -> void:
+	var before := paused
+	var hud := Control.new()
+	hud.add_to_group(ScreenFrame.HUD_GROUP)
+	var unseen := Control.new()
+	unseen.add_to_group(ScreenFrame.HUD_GROUP)
+	unseen.visible = false
+	var frame := ScreenFrame.new()
+	var over := ScreenFrame.new()
+	for node: Node in [hud, unseen, frame, over]:
+		root.add_child(node)
+	frame.size = Vector2(1920, 1000)
+	frame.heading = "Mimir's well"
+	frame.add_purse(&"soul", "60 souls", Palette.SOUL)
+	var said: Array[String] = []
+	frame.opened.connect(said.append.bind("opened"))
+	frame.closed.connect(said.append.bind("closed"))
+	_check("a screen's box is 1280 by 720 in the middle of any window", frame.box(), Rect2(320, 140, 1280, 720))
+	_check("its content sits inside the margins, under the heading", [frame.content.position, frame.content.size.x], [Vector2(400, 280), 1120.0])
+	_check("the content ends above the line of keys", frame.content.position.y + frame.content.size.y, frame.box().end.y - ScreenFrame.BOTTOM - ScreenFrame.HINT_ROOM)
+	_check("the heading loses no letter", RuneTitle.missing(frame.heading.to_upper()), "")
+	paused = false
+	frame.open()
+	_check("open, it pauses the game and hides the HUD", [frame.visible, paused, hud.visible, ScreenFrame.top() == frame], [true, true, false, true])
+	var back := InputEventAction.new()
+	back.action = &"ui_cancel"
+	back.pressed = true
+	UiSound.heard.clear()
+	_check("Esc steps back out of it", frame.back(), true)
+	_check("with the sound of a step back, and the game and the HUD return", [frame.visible, paused, hud.visible, unseen.visible, UiSound.heard, ScreenFrame.any_open()], [false, false, true, false, [&"back"] as Array[StringName], false])
+	frame.closable = false
+	_check("a choice he must make does not offer a way back", frame.hint, "")
+	frame.open()
+	_check("nor take one", [frame.back(), frame.visible], [false, true])
+	over.open()
+	frame.close()
+	_check("with two open, closing the lower one leaves the game paused and the HUD away", [paused, hud.visible, ScreenFrame.top() == over], [true, false, true])
+	over.close()
+	_check("and closing the last brings them back", [paused, hud.visible], [false, true])
+	paused = true
+	frame.open()
+	frame.close()
+	_check("closed over a game that was paused already, it leaves it paused", paused, true)
+	paused = false
+	over.open()
+	over.free()
+	_check("freed while open, it lets the game go on and the HUD back", [paused, hud.visible, ScreenFrame.any_open()], [false, true, false])
+	_check("it says when it opens and closes", said, ["opened", "closed", "opened", "closed", "opened", "closed"])
+	for node: Node in [hud, unseen, frame]:
+		node.queue_free()
+	paused = before
+
+
+func _test_choice_card() -> void:
+	var card := ChoiceCard.new()
+	root.add_child(card)
+	card.title = "Megingjord"
+	card.cost = "100 gold"
+	var said: Array[String] = []
+	card.chosen.connect(said.append.bind("chosen"))
+	card.refused.connect(said.append.bind("refused"))
+	_check("a card has room for a name and two lines, and its name is in the tree for a reader", [card.get_combined_minimum_size(), card.text], [ChoiceCard.SIZE, "Megingjord"])
+	card.title = "A name far too long for any card, written out to the very end and then some more beyond it"
+	_check("a long name does not widen the card", card.get_combined_minimum_size(), ChoiceCard.SIZE)
+	var cut := ChoiceCard.fit(card.title, TypeScale.LEAD, 300.0)
+	_check("it is cut to its room and says so", [cut.ends_with("…"), TitleCard.width_of(cut, TypeScale.LEAD) <= 300.0, cut.length() > 10], [true, true, true])
+	_check("a name that fits is left whole", ChoiceCard.fit("Grit", TypeScale.LEAD, 300.0), "Grit")
+	card.reveal = 0.5
+	_check("arriving, it is half seen", card.modulate.a, 0.5)
+	card.reveal = 1.0
+	UiSound.heard.clear()
+	card.pressed.emit()
+	card.locked = "Need 40 more gold"
+	_check("one he cannot pay for is not open, yet takes the keys", [card.is_open(), card.disabled, card.focus_mode == Control.FOCUS_ALL], [false, false, true])
+	card.pressed.emit()
+	card.locked = ""
+	card.sold = true
+	_check("nor is one sold", card.is_open(), false)
+	card.pressed.emit()
+	card.sold = false
+	card.pressed.emit()
+	_check("taken, it is chosen; locked or sold, it refuses", said, ["chosen", "refused", "refused", "chosen"])
+	_check("and each sounds its part", UiSound.heard, [&"accept", &"deny", &"deny", &"accept"] as Array[StringName])
+	UiSound.heard.clear()
+	card.mark_quietly()
+	_check("marked quietly, it takes the focus without a sound", [card.has_focus(), UiSound.heard.size(), card.process_mode], [true, 0, Node.PROCESS_MODE_ALWAYS])
+	card.queue_free()

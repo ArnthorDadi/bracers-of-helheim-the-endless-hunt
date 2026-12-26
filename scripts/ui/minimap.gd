@@ -31,6 +31,7 @@ var _sight := SIGHT
 
 
 func _ready() -> void:
+	add_to_group(ScreenFrame.HUD_GROUP)
 	_corner = Rect2(offset_left, offset_top, offset_right - offset_left, offset_bottom - offset_top)
 
 
