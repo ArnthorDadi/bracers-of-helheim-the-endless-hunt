@@ -15,6 +15,7 @@ const NUMBERS: Dictionary[StringName, String] = {
 	&"shock": "The most health lightning takes from you when you strike an enemy in the same water you stand in. A weak hit takes less. You are soaked there, so what that adds comes on top.",
 	&"length": "How many stages you must clear to win. Past the third, places and bosses come around again, with new kinds of enemies.",
 	&"patches": "How many patches lie on the floor of each stage. Mud and some water in barrows, mud in forges, ice and some water in the ice. On ice you slide straight on and cannot turn until you are off it or hit a wall. Water slows to 75%, carries lightning and soaks you and enemies. 0 is none.",
+	&"monuments": "In how many rooms of a stage a great monument stands, like a skull, a tree or a statue. They are only to look at and to know a room by, but nobody walks through one. The first room has none. 0 is none.",
 	&"plates": "How many spike plates lie on the floor of a barrow. They hurt whoever steps on them, enemies most. 0 is none.",
 	&"mud_speed": "How much of your speed you keep in mud. 55 is a little over half. Enemies in mud keep the same share of theirs.",
 	&"mud_dodge": "How far a dash goes with mud on your boots. 50 is half as far. It lasts as long, so nothing hurts you for just as long. A dash begun before the mud is not shortened.",
@@ -162,6 +163,8 @@ static func number_now(main: Main, id: StringName) -> String:
 			return "It takes %s of your %d health." % [_amount(hurt(main, float(Bare.number(id)) * (Bare.soaked(&"lightning") if id == &"shock" else 1.0))), roundi(player.max_health())]
 		&"length":
 			return "You are on stage %d of %d." % [level.depth, Bare.length]
+		&"monuments":
+			return "On this stage: %d." % level.landmarks.size()
 		&"patches", &"plates":
 			var lie := func(kind: Mire.Kind) -> int: return level.mires.filter(func(one: Mire) -> bool: return one.kind == kind).size()
 			return "On this stage: %d of mud, %d of ice, %d of water, and %d spike plates." % [lie.call(Mire.Kind.MUD), lie.call(Mire.Kind.ICE), lie.call(Mire.Kind.WATER), level.plates.size()]

@@ -540,7 +540,8 @@ func _check_bare_rooms() -> void:
 	kinds.sort()
 	var twice := range(1, kinds.size()).any(func(i: int) -> bool: return kinds[i] == kinds[i - 1])
 	var sides := plan.of_kind(RoomPlan.Kind.SIDE).size()
-	_expect("%d rooms: each to be known by something of its own" % plan.rooms.size(), kinds.size() == plan.rooms.size() - sides - 1 and not twice)
+	_expect("%d rooms: a monument in %d of them, no two the same" % [plan.rooms.size(), kinds.size()], kinds.size() == Bare.monuments and kinds.size() < plan.of_kind(RoomPlan.Kind.FIGHT).size() and not twice
+		and level.landmarks.all(func(mark: Landmark) -> bool: return level.map.room_at(DungeonMap.to_cell(mark.ground)).kind == RoomPlan.Kind.FIGHT))
 	_expect("every side room holds something, with a light before it, and both gates are lit", level.springs.size() == sides and level.doorlights.size() == sides + 2
 		and level.doorlights.all(func(light: Doorlight) -> bool: return light.is_lit() and level.map.is_floor(DungeonMap.to_cell(light.ground))))
 	await process_frame

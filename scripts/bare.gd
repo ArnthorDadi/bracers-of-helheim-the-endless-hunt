@@ -30,6 +30,8 @@ static var shock := 3.0
 ## How many patches of mud, ice and water lie on a stage, and how many spike plates in a barrow.
 static var patches := 6
 static var plates := 4
+## In how many rooms of a stage a monument stands.
+static var monuments := 2
 ## What mud does to him: the share of his speed and of a dodge's length he keeps, in percent, and the seconds both
 ## last after he has left it. The dead keep the same share of their speed, but only while they stand in it.
 static var mud_speed := 55.0
@@ -66,6 +68,7 @@ const NUMBERS: Array[Array] = [
 	[&"spikes", "Stages", "Spike damage", 0.0, 100.0, 0.5],
 	[&"shock", "Stages", "Water shock damage", 0.0, 100.0, 0.5],
 	[&"plates", "Stages", "Spike plates *", 0, 20, 1],
+	[&"monuments", "Stages", "Monuments *", 0, 5, 1],
 	[&"patches", "Stages", "Mud, ice, water *", 0, 20, 1],
 	[&"mud_speed", "Stages", "Speed in mud (%)", 10.0, 100.0, 5.0],
 	[&"mud_dodge", "Stages", "Dash in mud (%)", 0.0, 100.0, 5.0],

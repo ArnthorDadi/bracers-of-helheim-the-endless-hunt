@@ -1165,8 +1165,8 @@ func _build_walls() -> void:
 	_hang_torches(tall)
 
 
-## What makes a map of rooms easy to read: each room has a thing of its own to know it by, every side room holds
-## something, and a light in the way there says what. The boss's gates burn red from the start.
+## What makes a map of rooms easy to read: a few of the rooms have a thing of their own to know them by (Bare.monuments;
+## in every room they would be nothing to look at), every side room holds something, and a light in the way there says what. The boss's gates burn red from the start.
 func _dress_rooms() -> void:
 	landmarks.clear()
 	springs.clear()
@@ -1175,10 +1175,10 @@ func _dress_rooms() -> void:
 		return
 	var dice := RandomNumberGenerator.new()
 	dice.seed = rng.seed * 41 + 577
-	var known := map.plan.rooms.filter(func(room: RoomPlan.Room) -> bool: return room.kind == RoomPlan.Kind.START or room.kind == RoomPlan.Kind.FIGHT)
+	var known := _rooms_apart(Bare.monuments, dice)
 	var kinds := Landmark.pick(known.size(), biome.kind, dice)
 	for i: int in known.size():
-		var mark := Landmark.create(kinds[i], DungeonMap.to_ground((known[i] as RoomPlan.Room).far_corner()), biome)
+		var mark := Landmark.create(kinds[i], DungeonMap.to_ground(known[i].far_corner()), biome)
 		landmarks.append(mark)
 		map.props.append(mark.ground)
 		actors.add_child(mark)
@@ -1197,6 +1197,21 @@ func _dress_rooms() -> void:
 				toward = Vector2(signf(toward.x), 0) if absf(toward.x) > absf(toward.y) else Vector2(0, signf(toward.y))
 				var gate := Vector2(map.arena) + Vector2(0.5, 0.5) + toward * (DungeonMap.ARENA + DungeonMap.ARENA_WALL) * DungeonMap.BLOCK
 				_light_way(gate, Vector2(map.arena), Seal.COLOR, func() -> bool: return boss != null and not sealed)
+
+
+## Up to `count` rooms of the way, no two of them next to each other while there are others.
+func _rooms_apart(count: int, dice: RandomNumberGenerator) -> Array[RoomPlan.Room]:
+	var left := map.plan.of_kind(RoomPlan.Kind.FIGHT)
+	var chosen: Array[RoomPlan.Room] = []
+	while chosen.size() < count and not left.is_empty():
+		var apart := left.filter(func(room: RoomPlan.Room) -> bool: return not map.plan.ways.any(func(way: Vector2i) -> bool:
+			var ends := [map.plan.rooms[way.x], map.plan.rooms[way.y]]
+			return ends.has(room) and chosen.any(func(other: RoomPlan.Room) -> bool: return ends.has(other))))
+		var from := left if apart.is_empty() else apart
+		var room: RoomPlan.Room = from[dice.randi() % from.size()]
+		left.erase(room)
+		chosen.append(room)
+	return chosen
 
 
 ## A light across a way at `at`, a place on the grid. The way leads to `to`.

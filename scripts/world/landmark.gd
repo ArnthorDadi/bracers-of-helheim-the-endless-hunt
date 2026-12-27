@@ -1,6 +1,6 @@
 class_name Landmark
 extends Node2D
-## The one great thing a room is known by, so he can tell where he is and where he has been. No two on a map are
+## A great thing that a few rooms are known by, so he can tell where he is and where he has been. No two on a map are
 ## the same. It stands before the room's far corner, where it hides nothing, and nobody walks through it.
 
 enum Kind { SKULL, PROW, SWORD, TREE, STATUE, RIBS, FURNACE, STONES }
@@ -14,7 +14,7 @@ const IRON := Color(0.44, 0.47, 0.54)
 const HOLLOW := Color(0.07, 0.05, 0.07)
 const RUNE := Color(0.45, 0.9, 0.85)
 const FIRE := Color(1.0, 0.5, 0.16)
-## The one that belongs to a place always stands somewhere in it.
+## The one that belongs to a place stands there more often than the others.
 const OWN: Dictionary[Biome.Kind, Kind] = {Biome.Kind.BARROW: Kind.SKULL, Biome.Kind.FORGE: Kind.FURNACE, Biome.Kind.ICE: Kind.PROW}
 
 var kind: Kind
@@ -41,19 +41,15 @@ static func create(p_kind: Kind, at: Vector2, biome: Biome) -> Landmark:
 	return mark
 
 
-## `count` kinds for a map's rooms, no two the same, with the place's own among them.
+## `count` kinds for a map's rooms, no two the same. The place's own is as likely as three others together.
 static func pick(count: int, place: Biome.Kind, dice: RandomNumberGenerator) -> Array[Kind]:
 	var rest: Array[Kind] = []
-	for one: Kind in Kind.values():
-		if one != OWN[place]:
-			rest.append(one)
-	var picked: Array[Kind] = [OWN[place]]
+	rest.assign(Kind.values() + [OWN[place], OWN[place]])
+	var picked: Array[Kind] = []
 	while picked.size() < mini(count, Kind.size()):
-		picked.append(rest.pop_at(dice.randi() % rest.size()))
-	# Its own is not always in the first room.
-	var other := dice.randi() % picked.size()
-	picked[0] = picked[other]
-	picked[other] = OWN[place]
+		var one := rest[dice.randi() % rest.size()]
+		rest.assign(rest.filter(func(other: Kind) -> bool: return other != one))
+		picked.append(one)
 	return picked
 
 
