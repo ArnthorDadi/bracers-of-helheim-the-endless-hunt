@@ -285,11 +285,11 @@ static func crit_parts(parts: Dictionary) -> Dictionary:
 
 
 func max_health() -> float:
-	return maxf(1.0, inventory.stat(&"max_health", BASE_HEALTH))
+	return maxf(1.0, inventory.stat(&"max_health", Bare.health if Bare.on else BASE_HEALTH))
 
 
 func max_dodges() -> int:
-	return int(inventory.stat(&"dodges", DODGES))
+	return int(inventory.stat(&"dodges", Bare.dodges if Bare.on else DODGES))
 
 
 ## Share of a hit that gets through what shields him.
@@ -299,12 +299,12 @@ func damage_taken() -> float:
 
 ## On the ground, a second, before any sprint.
 func run_speed() -> float:
-	return inventory.stat(&"move_speed", SPEED)
+	return inventory.stat(&"move_speed", Bare.run_speed if Bare.on else SPEED)
 
 
 ## Seconds until a used dodge is back.
 func dodge_refill() -> float:
-	return DODGE_RECHARGE / inventory.stat(&"dodge_recharge", 1.0)
+	return (Bare.dodge_wait if Bare.on else DODGE_RECHARGE) / inventory.stat(&"dodge_recharge", 1.0)
 
 
 func dodge_time() -> float:
@@ -404,7 +404,7 @@ func _make_last_stand() -> void:
 
 ## `heavy` hits freeze time for a moment. Only elites and the boss land them.
 func take_damage(amount: float, heavy := false, attacker := "") -> void:
-	if is_dead() or _taken or _grace_left > 0.0 or _stand_left > 0.0 or is_dodging():
+	if is_dead() or _taken or _grace_left > 0.0 or _stand_left > 0.0 or is_dodging() or (Bare.on and Bare.deathless):
 		return
 	_grace_left = HIT_GRACE
 	last_hit_by = attacker
@@ -437,7 +437,7 @@ func take_damage(amount: float, heavy := false, attacker := "") -> void:
 
 ## Nothing saves him from this: no grace, no dodge, no last stand.
 func fall_now(cause: String) -> void:
-	if is_dead():
+	if is_dead() or (Bare.on and Bare.deathless):
 		return
 	last_hit_by = cause
 	health = 0.0

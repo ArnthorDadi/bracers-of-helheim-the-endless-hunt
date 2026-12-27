@@ -12,7 +12,8 @@ static var last := 0
 func _ready() -> void:
 	row_height = 34.0
 	font_size = 20
-	add_note("Bare run: one skill, three stages, no upgrades. Nothing is saved.")
+	Bare.load_once()
+	add_note("Your changes from the dev menu are on: %d numbers." % Bare.changed().size() if Bare.is_tuned() else "Bare run: one skill, three stages, no upgrades. Nothing is saved.")
 	for i: int in Bare.SKILLS.size():
 		var id: StringName = Bare.SKILLS[i][0]
 		add_item("%s:  %s" % [Bare.SKILLS[i][1], Bare.SKILLS[i][2]], func() -> void:

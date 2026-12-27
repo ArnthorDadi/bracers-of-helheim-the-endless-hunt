@@ -116,7 +116,7 @@ func show_bare_win(level: Level, seconds: float) -> void:
 	_title = "The run is won"
 	_killer = "%d:%02d of fighting" % [int(seconds) / 60, int(seconds) % 60]
 	_story = []
-	_rows = [["Stages cleared", Bare.LENGTH, "", Color.WHITE], ["Lowest health on the last", ceili(level.player.lowest * 100.0), "%", Color.WHITE]]
+	_rows = [["Stages cleared", Bare.length, "", Color.WHITE], ["Lowest health on the last", ceili(level.player.lowest * 100.0), "%", Color.WHITE]]
 	_clear_notes()
 	_closing = "Press any key to fight again"
 

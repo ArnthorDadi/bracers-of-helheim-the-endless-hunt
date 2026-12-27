@@ -245,6 +245,8 @@ func is_endless() -> bool:
 
 ## How long a stage's clock runs: longer with what he holds for it.
 func stage_time() -> float:
+	if Bare.on:
+		return Bare.minutes * 60.0
 	return STAGE_TIME + (player.inventory.stat(&"stage_time", 0.0) if player != null else 0.0)
 
 
@@ -664,7 +666,7 @@ func on_enemy_died(enemy: Draugr) -> void:
 	_mark_big_kills(enemy)
 	sound(&"draugr_die", enemy.ground)
 	player.heal(player.inventory.stat(&"life_on_kill", 0.0))
-	if levels and not is_home and deeds != null:
+	if levels and not is_home and (deeds != null or Bare.on):
 		# Nothing is handed over at the kill, and most of the many leave nothing at all. What is left lies
 		# where the enemy fell, a little to one side so two do not hide each other, and a boss's comes to him.
 		var worth := Growth.BOSS if enemy == boss else enemy.shard_worth
@@ -955,7 +957,7 @@ func _populate() -> void:
 	for spot: Vector2i in packs:
 		var pack_at := DungeonMap.to_ground(Vector2(spot))
 		var pack: Array[Draugr] = []
-		var size := (PACK_SIZE + rng.randi_range(0, 4) + _growth()) * offer.times(MapOffer.Danger.SWARM, MapOffer.LARGER) * Menace.eased(Menace.pack, 1 if Bare.on else depth)
+		var size := (PACK_SIZE + rng.randi_range(0, 4) + _growth()) * offer.times(MapOffer.Danger.SWARM, MapOffer.LARGER) * Menace.eased(Menace.pack, 1 if Bare.on else depth) * (Bare.pack if Bare.on else 1.0)
 		var wolves := has_wolves(packs.find(spot))
 		for i: int in roundi(size * (WOLF_PACK_SHARE if wolves else FIRST_PACK_SHARE if first.has(spot) else 1.0)):
 			pack.append(spawn(WOLF if wolves else _kind(i), pack_at + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(10.0, PACK_SPREAD)))
@@ -1046,17 +1048,22 @@ func _stand_props() -> void:
 			actors.add_child(prop)
 
 
+## How much mud and how many spike plates lie on the floor, as a share of the most.
+func _litter() -> float:
+	return Menace.mire * (Bare.mud if Bare.on else 1.0)
+
+
 ## Mud, here and there on a stage's floor: never at his start, in the boss's arena, at home, or against a wall.
 ## Its own dice, so the map is built the same with or without it.
 func _lay_mires() -> void:
 	for old: Mire in mires:
 		old.queue_free()
 	mires.clear()
-	if is_home or Menace.mire <= 0.0:
+	if is_home or _litter() <= 0.0:
 		return
 	var dice := RandomNumberGenerator.new()
 	dice.seed = rng.seed * 31 + 977
-	var wanted := roundi(MIRES * Menace.mire)
+	var wanted := roundi(MIRES * _litter())
 	var cells: Array[Vector2i] = []
 	for attempt: int in MIRE_TRIES:
 		if cells.size() >= wanted:
@@ -1084,11 +1091,11 @@ func _lay_plates() -> void:
 	for old: SpikePlate in plates:
 		old.queue_free()
 	plates.clear()
-	if is_home or Menace.mire <= 0.0 or biome.kind != Biome.Kind.BARROW:
+	if is_home or _litter() <= 0.0 or biome.kind != Biome.Kind.BARROW:
 		return
 	var dice := RandomNumberGenerator.new()
 	dice.seed = rng.seed * 37 + 1231
-	var wanted := roundi(PLATES * Menace.mire)
+	var wanted := roundi(PLATES * _litter())
 	var cells: Array[Vector2i] = []
 	for mire: Mire in mires:
 		cells.append(DungeonMap.to_cell(mire.ground))

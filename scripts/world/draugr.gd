@@ -169,8 +169,20 @@ func setup(p_level: Level, at: Vector2) -> void:
 	health = max_health
 	damage = 5.0 * pow(1.12, level.depth - 1) * Run.late_damage(level.depth) * Menace.eased(Menace.damage, level.depth)
 	_speed = randf_range(150.0, 205.0) * level.offer.times(MapOffer.Danger.HASTE, MapOffer.FASTER) * Run.late_haste(level.depth) * Menace.eased(Menace.speed, level.depth)
+	if Bare.on:
+		# Their health is eased in Run.first_ease already.
+		damage *= Bare.foe_damage
+		_speed *= Bare.foe_speed
 	_fan = randf_range(-1.0, 1.0)
 	_walk = randf() * TAU
+
+
+## The dev menu made the dead this many times as strong as they were: health, blow and pace.
+func rescale(times: Vector3) -> void:
+	max_health *= times.x
+	health *= times.x
+	damage *= times.y
+	_speed *= times.z
 
 
 ## One of the many: weaker, so that there can be many of them.

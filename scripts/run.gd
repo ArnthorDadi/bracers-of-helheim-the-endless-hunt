@@ -53,5 +53,5 @@ static func is_depths(stage: int) -> bool:
 static func title(stage: int) -> String:
 	if is_depths(stage):
 		return "Helheim"
-	var length := Bare.LENGTH if Bare.on else LENGTH
+	var length := Bare.length if Bare.on else LENGTH
 	return "Stage %d of %d" % [mini(stage, length), length]

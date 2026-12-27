@@ -30,6 +30,8 @@ var spar := ""
 var bare: StringName = &""
 ## The fighting of the bare run so far, in seconds.
 var _bare_seconds := 0.0
+## Turns the numbers of a bare run. Null in a hunt.
+var dev_menu: DevMenu
 ## Not null while sparring. Then nothing is saved.
 var sparring: Sparring
 
@@ -119,6 +121,8 @@ var _site_after := 0
 
 func _ready() -> void:
 	Bare.on = bare != &""
+	if Bare.on:
+		Bare.load_once()
 	Settings.load_once()
 	# From here on, a hunt only turns up the runes this player knows.
 	RuneLibrary.known = player.inventory.known
@@ -136,6 +140,7 @@ func _ready() -> void:
 		if ScreenFrame.any_open():
 			ScreenFrame.top().resumed())
 	pause_menu.left.connect(leave)
+	pause_menu.dev_wanted.connect(open_dev)
 	# Under the pause menu the map table hears no keys, wheel or drag of its own.
 	pause_menu.visibility_changed.connect(func() -> void: map_view.set_process_input(not pause_menu.visible))
 	pause_menu.gave_up.connect(_give_up)
@@ -283,6 +288,9 @@ func _ready() -> void:
 		Sound.play(&"norns"))
 	if Bare.on:
 		run_log_path = ""
+		dev_menu = DevMenu.new()
+		dev_menu.main = self
+		$Interface.add_child(dev_menu)
 		_start_bare()
 		return
 	if run_log_path == "auto":
@@ -309,9 +317,17 @@ func _start_bare() -> void:
 	player.harm.clear()
 	player.inventory.main_rune = bare
 	player.inventory.new_run()
-	level.levels = false
+	Bare.dress(player.inventory, bare)
+	level.levels = Bare.level_ups
 	level.deeds = null
 	_start_bare_stage(1)
+
+
+## Over the stopped fight. What he changes there holds at once.
+func open_dev() -> void:
+	pause_menu.visible = false
+	get_tree().paused = true
+	dev_menu.open()
 
 
 ## Every stage begins at full health: there is nothing on the way that heals.
@@ -508,6 +524,17 @@ func _rise(rise: int) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if dev_menu != null:
+		if dev_menu.visible:
+			# Its own fields take every other key.
+			if DevMenu.is_key(event) or event.is_action_pressed(&"ui_cancel"):
+				dev_menu.close()
+				get_viewport().set_input_as_handled()
+			return
+		if DevMenu.is_key(event) and not get_tree().paused and not player.is_dead() and not fall_screen.is_ending():
+			open_dev()
+			get_viewport().set_input_as_handled()
+			return
 	if ScreenFrame.any_open() and not pause_menu.visible:
 		# Its own controls take the keys. Nothing behind it does. Esc steps back, or pauses over a choice he must make.
 		if event.is_action_pressed(&"ui_cancel"):

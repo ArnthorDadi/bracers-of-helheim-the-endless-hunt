@@ -8,7 +8,7 @@ extends RefCounted
 static var on := false
 
 ## Three stages: every boss once, every place once.
-const LENGTH := 3
+static var length := 3
 const BIOMES: Array[Biome.Kind] = [Biome.Kind.BARROW, Biome.Kind.FORGE, Biome.Kind.ICE]
 ## What stands in for all the upgrades he does not have: the share of a blow he takes, and the share of their
 ## health the dead and their bosses have. Turn these to make the whole run harder or easier.
@@ -24,7 +24,67 @@ static var crowd := 0.75
 ## harder, so the same time in the fight does the same harm: fewer blows, and every one is felt.
 static var wait := 0.55
 ## Enemies more that a throw passes through: one weak body would waste most of a blow this heavy.
-const THROUGH := 1
+static var through := 1
+## He himself: his health, how fast he runs, his dodges and the seconds until one is back.
+static var health := 100.0
+static var run_speed := 235.0
+static var dodges := 1
+static var dodge_wait := 4.0
+## Of his skill: times its damage and its reach, how many more are thrown, and the chance of a critical hit.
+static var skill_damage := 1.0
+static var area := 1.0
+static var thrown := 0
+static var crit := 0.0
+## Of the dead, on top of all that the stage does: times their blow, their pace, and how many stand in a pack.
+static var foe_damage := 1.0
+static var foe_speed := 1.0
+static var pack := 1.0
+## Of the bosses, on top of what the dead have.
+static var boss_health := 1.0
+static var boss_damage := 1.0
+## Times the mud, water and spike plates on the floor, and the minutes a stage lasts.
+static var mud := 1.0
+static var minutes := 5.0
+## Nothing hurts him. Never saved.
+static var deathless := false
+## The dead leave experience and he chooses a rise at each level, as in a hunt.
+static var level_ups := false
+
+## What the dev menu turns: [name here, group, words, least, most, step]. What each is worth at first is what it says above.
+const NUMBERS: Array[Array] = [
+	[&"skill_damage", "Skill", "Damage", 0.1, 10.0, 0.05],
+	[&"wait", "Skill", "Wait added (s)", -0.4, 3.0, 0.05],
+	[&"area", "Skill", "Area", 0.3, 4.0, 0.05],
+	[&"thrown", "Skill", "Extra thrown", 0, 10, 1],
+	[&"through", "Skill", "Extra pierce", 0, 10, 1],
+	[&"crit", "Skill", "Crit chance", 0.0, 1.0, 0.01],
+	[&"health", "Player", "Health", 10, 2000, 5],
+	[&"harm", "Player", "Damage taken", 0.0, 5.0, 0.05],
+	[&"run_speed", "Player", "Run speed", 80, 600, 5],
+	[&"dodges", "Player", "Dodges", 0, 6, 1],
+	[&"dodge_wait", "Player", "Dodge refill (s)", 0.2, 15.0, 0.1],
+	[&"foe_health", "Enemies", "Health", 0.05, 10.0, 0.05],
+	[&"foe_damage", "Enemies", "Damage", 0.0, 10.0, 0.05],
+	[&"foe_speed", "Enemies", "Speed", 0.1, 3.0, 0.05],
+	[&"crowd", "Enemies", "Crowd size", 0.0, 3.0, 0.05],
+	[&"pack", "Enemies", "Pack size *", 0.2, 4.0, 0.1],
+	[&"boss_health", "Enemies", "Boss health", 0.05, 10.0, 0.05],
+	[&"boss_damage", "Enemies", "Boss damage", 0.0, 10.0, 0.05],
+	[&"length", "Stages", "Stages in a run", 1, 10, 1],
+	[&"foe_health_step", "Stages", "Enemy health / stage", 0.3, 2.0, 0.05],
+	[&"harm_step", "Stages", "Damage taken / stage", 0.3, 2.0, 0.05],
+	[&"mud", "Stages", "Mud and spikes *", 0.0, 3.0, 0.1],
+	[&"minutes", "Stages", "Minutes *", 1.0, 30.0, 0.5],
+]
+const MOST_LEVEL := 50
+## The support runes he begins with, empty for none, and the level of his skill rune and then of each of them.
+static var supports: Array[StringName] = [&"", &"", &"", &""]
+static var levels: Array[int] = [1, 1, 1, 1, 1]
+## Where all of it is kept between games. Empty in the checks, which must not see it.
+static var path := "user://dev.cfg"
+static var _shipped: Dictionary[StringName, Variant] = {}
+static var _loaded := false
+
 ## The skill he fights with, its name in the letters the menu can cut, and what it does here, where hits leave
 ## no burn, chill or shock behind.
 const SKILLS: Array[Array] = [
@@ -57,13 +117,136 @@ static func harm_on(stage: int) -> float:
 
 ## The skill at the pace of a bare run.
 static func pace(spec: SkillSpec) -> void:
-	var slower := (spec.cooldown + wait) / spec.cooldown
+	var slower := maxf(0.05, spec.cooldown + wait) / spec.cooldown
 	spec.cooldown *= slower
 	for element: StringName in spec.parts:
-		spec.parts[element] = float(spec.parts[element]) * slower
+		spec.parts[element] = float(spec.parts[element]) * slower * skill_damage
+	spec.radius *= area
+	spec.crit_chance += crit
 	if spec.rune.shape == Rune.Shape.PROJECTILE:
-		spec.pierces += THROUGH
+		spec.pierces += through
+		spec.projectiles += thrown
 
 
 static func is_last(stage: int) -> bool:
-	return stage >= LENGTH
+	return stage >= length
+
+
+## The share of an enemy's health, blow and pace that these numbers make, on a stage: x, y and z.
+static func strength(stage: int, is_boss: bool) -> Vector3:
+	return Vector3(ease_of(stage) * (boss_health if is_boss else 1.0), foe_damage * (boss_damage if is_boss else 1.0), foe_speed)
+
+
+static func number(id: StringName) -> Variant:
+	return _self().get(id)
+
+
+static func set_number(id: StringName, value: float) -> void:
+	_remember()
+	_self().set(id, roundi(value) if _shipped[id] is int else value)
+
+
+static func shipped(id: StringName) -> Variant:
+	_remember()
+	return _shipped[id]
+
+
+## The numbers that are not what they were at first.
+static func changed() -> Array[StringName]:
+	var found: Array[StringName] = []
+	for row: Array in NUMBERS:
+		if not is_equal_approx(float(number(row[0])), float(shipped(row[0]))):
+			found.append(row[0])
+	return found
+
+
+## True when a run is not what the game ships: a number, a support rune, a level or the rises.
+static func is_tuned() -> bool:
+	return not changed().is_empty() or level_ups or supports.any(func(id: StringName) -> bool: return id != &"") or levels.any(func(level: int) -> bool: return level != 1)
+
+
+static func reset() -> void:
+	for row: Array in NUMBERS:
+		set_number(row[0], float(shipped(row[0])))
+	supports.assign([&"", &"", &"", &""])
+	levels.assign([1, 1, 1, 1, 1])
+	level_ups = false
+	deathless = false
+
+
+## His skill rune and the supports that fit it, in a bracer of their own. Its grade gives nothing.
+static func dress(inventory: Inventory, main: StringName) -> void:
+	inventory.main_rune = main
+	RuneLibrary.main = main
+	var bracer := inventory.bracer
+	bracer.sockets.fill(null)
+	bracer.sockets[0] = RuneLibrary.find(main)
+	bracer.sockets[0].level = levels[0]
+	bracer.socket_count = 1
+	for i: int in supports.size():
+		var rune := RuneLibrary.find(supports[i]) if supports[i] != &"" else null
+		if rune != null and rune.supports(bracer.sockets[0]):
+			rune.level = levels[i + 1]
+			bracer.sockets[bracer.socket_count] = rune
+			bracer.socket_count += 1
+	bracer.pack_links()
+	inventory.changed.emit()
+
+
+## All that differs from the shipped game, in words to send to someone.
+static func told(main: StringName) -> String:
+	var lines: PackedStringArray = ["skill = %s, level %d" % [main, levels[0]]]
+	for i: int in supports.size():
+		if supports[i] != &"":
+			lines.append("support = %s, level %d" % [supports[i], levels[i + 1]])
+	if level_ups:
+		lines.append("level_ups = on")
+	for id: StringName in changed():
+		lines.append("%s = %s (was %s)" % [id, str(snappedf(float(number(id)), 0.001)), str(snappedf(float(shipped(id)), 0.001))])
+	return "\n".join(lines)
+
+
+static func save() -> void:
+	if path == "":
+		return
+	var file := ConfigFile.new()
+	# Only what was changed, so that a number the game ships later is not held back by an old file.
+	for id: StringName in changed():
+		file.set_value("numbers", id, number(id))
+	file.set_value("build", "supports", supports)
+	file.set_value("build", "levels", levels)
+	file.set_value("build", "level_ups", level_ups)
+	file.save(path)
+
+
+static func load_once() -> void:
+	if _loaded or path == "":
+		return
+	_loaded = true
+	_remember()
+	var file := ConfigFile.new()
+	if file.load(path) != OK:
+		return
+	for row: Array in NUMBERS:
+		var value: Variant = file.get_value("numbers", row[0], shipped(row[0]))
+		if value is float or value is int:
+			set_number(row[0], clampf(float(value), row[3], row[4]))
+	var held: Variant = file.get_value("build", "supports", [])
+	var grown: Variant = file.get_value("build", "levels", [])
+	if held is Array and held.size() == supports.size():
+		for i: int in supports.size():
+			supports[i] = StringName(str(held[i]))
+	if grown is Array and grown.size() == levels.size():
+		for i: int in levels.size():
+			levels[i] = clampi(int(grown[i]), 1, MOST_LEVEL)
+	level_ups = file.get_value("build", "level_ups", false) == true
+
+
+static func _self() -> Script:
+	return load("res://scripts/bare.gd") as Script
+
+
+static func _remember() -> void:
+	if _shipped.is_empty():
+		for row: Array in NUMBERS:
+			_shipped[row[0]] = number(row[0])

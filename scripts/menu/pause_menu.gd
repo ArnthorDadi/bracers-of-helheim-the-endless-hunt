@@ -6,6 +6,8 @@ signal resumed
 signal left
 signal gave_up
 signal settings_changed
+## In a bare run: the page that turns its numbers.
+signal dev_wanted
 
 var _page: MenuList
 var _in_settings := false
@@ -47,6 +49,8 @@ func _show_list() -> void:
 	menu.carved = true
 	menu.add_heading("Paused")
 	menu.add_item("Continue", back)
+	if Bare.on:
+		menu.add_item("Dev menu", dev_wanted.emit)
 	menu.add_item("Settings", _show_settings)
 	if _on_map and not Bare.on:
 		menu.add_item("Give up the hunt", _ask_give_up)

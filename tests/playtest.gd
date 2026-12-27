@@ -55,6 +55,7 @@ func _initialize() -> void:
 	Inventory.awake_start = not _part.begins_with("climb")
 	seed(1)
 	Settings.path = ""
+	Bare.path = ""
 	_run.call_deferred()
 
 
@@ -154,6 +155,8 @@ func _run() -> void:
 		# Late, so the dice it rolls shift few checks: a check earlier in the list changed how a wolf leapt.
 		await _check_side_weapons()
 		await _check_orb_counters()
+	if _part == "dev":
+		await _check_dev()
 	if _part == "mud":
 		await _check_mud()
 		await _check_arc()
@@ -429,7 +432,7 @@ func _bare_run(map_seed: int) -> void:
 			took[1] += share
 			if _main.level.boss != null and _main.level.awake.has(_main.level.boss):
 				took[2] += share)
-		for stage: int in range(1, Bare.LENGTH + 1):
+		for stage: int in range(1, Bare.length + 1):
 			took.assign([0, 0.0, 0.0])
 			var time := await _play_map(false)
 			var won := _main.fall_screen.is_ending()
@@ -465,7 +468,7 @@ func _check_bare() -> void:
 	_expect("there is no gear to look at", not _main.bracer_screen.visible and not paused)
 	var places: Array = [level.biome.kind]
 	var bosses: Array = [level.boss_kind]
-	for stage: int in range(1, Bare.LENGTH + 1):
+	for stage: int in range(1, Bare.length + 1):
 		player.health = 20.0
 		level.boss.take_hit({&"physical": 1000000.0}, Vector2.ZERO)
 		for i: int in 240:
@@ -482,7 +485,7 @@ func _check_bare() -> void:
 			await process_frame
 			if level.depth > stage or _main.fall_screen.is_ending():
 				break
-		if stage < Bare.LENGTH:
+		if stage < Bare.length:
 			_expect("the next stage follows at once, at full health", level.depth == stage + 1 and player.health > player.max_health() * 0.9 and not paused)
 			places.append(level.biome.kind)
 			bosses.append(level.boss_kind)
@@ -507,6 +510,114 @@ func _check_bare() -> void:
 	await _open()
 	_expect("the whole game is as it was after a bare run", not Bare.on and _main.level.is_home and Run.title(1) == "Stage 1 of 10")
 	await _close()
+
+
+## The dev menu: what is turned there holds at once, is kept, and goes back.
+func _check_dev() -> void:
+	Bare.path = "user://playtest_dev_%d.cfg" % OS.get_process_id()
+	DirAccess.remove_absolute(Bare.path)
+	await _open("", &"mjolnir")
+	var menu: DevMenu = _main.dev_menu
+	var player := _main.player
+	var level := _main.level
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_P
+	key.pressed = true
+	Input.parse_input_event(key)
+	await process_frame
+	await process_frame
+	_expect("P opens it over the stopped fight", menu.visible and paused)
+	await _screenshot("dev_menu")
+	_expect("nothing is changed at first", not Bare.is_tuned())
+	# Every number of the table can be turned and is what it was turned to.
+	var stuck: Array = Bare.NUMBERS.filter(func(row: Array) -> bool:
+		var goal: float = row[3] + row[5] * 2.0
+		Bare.set_number(row[0], goal)
+		var took := is_equal_approx(float(Bare.number(row[0])), goal)
+		Bare.set_number(row[0], float(Bare.shipped(row[0])))
+		return not took)
+	_expect("each number turns: %s" % [stuck], stuck.is_empty() and Bare.changed().is_empty())
+	var foe: Draugr = level.enemies.filter(func(one: Draugr) -> bool: return not one is Boss)[0]
+	var was := [foe.max_health, foe.damage, level.boss.max_health, level.boss.damage, player.skills[0].hit_damage(), player.skills[0].cooldown]
+	player.health = player.max_health() * 0.5
+	menu.turn(&"foe_health", Bare.foe_health * 2.0)
+	menu.turn(&"foe_damage", 3.0)
+	menu.turn(&"boss_health", 2.0)
+	menu.turn(&"health", 300.0)
+	menu.turn(&"skill_damage", 2.0)
+	menu.turn(&"thrown", 2.0)
+	_expect("the dead who stand there follow, and the boss", is_equal_approx(foe.max_health, was[0] * 2.0) and is_equal_approx(foe.health, foe.max_health) and is_equal_approx(foe.damage, was[1] * 3.0)
+		and is_equal_approx(level.boss.max_health, was[2] * 4.0) and is_equal_approx(level.boss.damage, was[3] * 3.0))
+	_expect("so does he: %d of %d" % [player.health, player.max_health()], is_equal_approx(player.max_health(), 300.0) and is_equal_approx(player.health, 150.0)
+		and is_equal_approx(player.skills[0].hit_damage(), was[4] * 2.0) and is_equal_approx(player.skills[0].cooldown, was[5]) and player.skills[0].projectiles == 3)
+	# A new one is as strong as those who were turned.
+	seed(4)
+	var late := level.spawn(Level.DRAUGR, foe.ground)
+	_expect("whoever comes later is as strong", is_equal_approx(late.max_health, foe.max_health / (Menace.fodder_health if foe.is_fodder else 1.0)))
+	Bare.supports[0] = &"splinter"
+	Bare.levels[0] = 5
+	Bare.levels[1] = 3
+	menu._dress()
+	_expect("a support rune and levels change his skill", player.skills[0].projectiles == 5 and player.inventory.bracer.supports().size() == 1 and player.inventory.bracer.supports()[0].level == 3 and player.inventory.bracer.main_rune().level == 5 and player.inventory.bracer.mods.is_empty())
+	menu._fill()
+	await process_frame
+	await _screenshot("dev_menu_changed")
+	Bare.deathless = true
+	player.take_damage(1000.0)
+	_expect("he can be kept from harm", is_equal_approx(player.health, 150.0))
+	Bare.deathless = false
+	var told := Bare.told(_main.bare)
+	_expect("it says what was changed", told.contains("support = splinter, level 3") and told.contains("health = 300.0 (was 100.0)") and not told.contains("run_speed"))
+	Input.parse_input_event(key)
+	await process_frame
+	await process_frame
+	_expect("P goes back to the fight", not menu.visible and not paused)
+	# As if the game was started again.
+	Bare.reset()
+	_expect("a reset is the shipped game", not Bare.is_tuned())
+	Bare._loaded = false
+	Bare.load_once()
+	_expect("all of it is kept", is_equal_approx(Bare.health, 300.0) and is_equal_approx(Bare.foe_damage, 3.0) and Bare.supports[0] == &"splinter" and Bare.levels[0] == 5)
+	menu.go_to_stage(3)
+	await process_frame
+	_expect("it goes to a stage, with the build", level.depth == 3 and not paused and player.skills[0].projectiles == 5)
+	_main.bare = &"jotunn"
+	_main._start_bare()
+	await process_frame
+	_expect("a support that does not fit the skill is left out", player.skills[0].rune.id == &"jotunn" and player.inventory.bracer.supports().is_empty())
+	menu.open()
+	menu.reset()
+	menu.close()
+	_expect("reset, he and the dead are as shipped", not Bare.is_tuned() and is_equal_approx(player.max_health(), 100.0) and player.skills[0].rune.id == &"jotunn")
+	# Rises, as in a hunt: a level gained offers a choice, and what he takes is his.
+	Bare.level_ups = true
+	_main._start_bare()
+	_main.ceremonies = true
+	level.shard_luck = 100.0
+	var growth := player.inventory.growth
+	for kills: int in Growth.FIRST:
+		var foe_near := level.spawn(Level.DRAUGR, player.ground + Vector2(260, 0))
+		foe_near.take_hit({&"physical": 100000.0}, Vector2.ZERO, Vector2.RIGHT)
+		for node: Node in level.actors.get_children():
+			if node is ExpShard and not node.is_queued_for_deletion():
+				(node as ExpShard).take()
+	await process_frame
+	await process_frame
+	_expect("with level ups on, kills bring a level and its choice", growth.level() == 2 and _main.level_view.visible and paused)
+	_main.level_view.rise_chosen.emit(_main.level_view.offers()[0])
+	_main.level_view.close()
+	paused = false
+	_expect("what he takes is his", growth.taken.size() == 1)
+	Bare.reset()
+	_main._start_bare()
+	_expect("a new run starts without it", player.inventory.growth.taken.is_empty() and not level.levels)
+	level.shard_luck = 1.0
+	var stood := level.enemies.size()
+	var felled := menu.kill(false)
+	_expect("it fells all but the boss: %d of %d" % [felled, stood], felled >= stood - 1 and level.boss != null and level.boss.health > 0.0)
+	await _close()
+	DirAccess.remove_absolute(Bare.path)
+	Bare.path = ""
 
 
 ## Plays until the map is finished, the player dies, or time runs out.

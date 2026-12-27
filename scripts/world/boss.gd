@@ -64,6 +64,10 @@ func _set_strength(first_health: float, first_damage: float) -> void:
 	max_health = first_health * sturdy(level.depth) * pow(1.32, level.depth - 1) * Run.first_ease(level.depth) * Run.late_health(level.depth) * level.offer.times(MapOffer.Danger.WRATH, MapOffer.WRATH) * Menace.eased(Menace.boss_health, level.depth)
 	health = max_health
 	damage = first_damage * pow(1.12, level.depth - 1) * Run.late_damage(level.depth) * Menace.eased(Menace.boss_damage, level.depth)
+	if Bare.on:
+		max_health *= Bare.boss_health
+		health = max_health
+		damage *= Bare.foe_damage * Bare.boss_damage
 	# Under the Oath of Fury he rages from the start, without the turn that marks it at 40%.
 	if level.oaths.has(Oaths.FURY):
 		is_raging = true
