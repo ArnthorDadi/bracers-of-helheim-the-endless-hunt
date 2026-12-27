@@ -348,7 +348,8 @@ func take_hit(parts: Dictionary, knockback: Vector2, fling := knockback, crit :=
 	dealt *= ailments.damage_taken()
 	if ward_left > 0.0:
 		dealt *= Chanter.WARD
-	ailments.apply_hit(parts, max_health)
+	if not Bare.on:
+		ailments.apply_hit(parts, max_health)
 	_knockback += knockback * knockback_taken
 	_flash = hit_flash
 	level.sound(&"hit", ground)

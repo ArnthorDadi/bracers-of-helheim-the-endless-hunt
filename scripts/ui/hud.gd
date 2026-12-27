@@ -148,7 +148,8 @@ func _draw() -> void:
 			# Only near the end, when it is a reason to stay and not a chore.
 			var ambushes := "" if level.hidden() == 0 else "%s%d ambush%s" % ["" if level.left() == 0 else "  +  ", level.hidden(), "" if level.hidden() == 1 else "es"]
 			_text("%s%s" % ["" if level.left() == 0 else "%d left" % level.left(), ambushes], Vector2(EDGE, 88), TypeScale.LIST, TIP_COLOR)
-		RuneArt.draw_count(self, &"coin", "%d gold" % player.inventory.gold, Vector2(EDGE, 62), TypeScale.LIST, Palette.GOLD, TypeScale.outline_of(TypeScale.LIST))
+		if not Bare.on:
+			RuneArt.draw_count(self, &"coin", "%d gold" % player.inventory.gold, Vector2(EDGE, 62), TypeScale.LIST, Palette.GOLD, TypeScale.outline_of(TypeScale.LIST))
 		# The artifacts he holds, small, in the order he took them. The one under the pointer says what it is.
 		var held := player.inventory.artifacts.held
 		for i: int in held.size():
@@ -159,7 +160,7 @@ func _draw() -> void:
 	# A fallen hunter has no bars: the ways on from his fall stand where they were.
 	if not player.is_dead():
 		_health.draw(self, Rect2(EDGE, size.y - 50, 280, 24))
-	if not level.is_home and not player.is_dead():
+	if not level.is_home and not player.is_dead() and not Bare.on:
 		_draw_level()
 	# A fall and an ending have the screen to themselves: the clock and the boss's bar lay over their words.
 	var over := player.is_dead() or _ending()
@@ -169,7 +170,8 @@ func _draw() -> void:
 		_draw_pointers()
 	if not player.is_dead():
 		_draw_dodges()
-		_draw_last_stand()
+		if not Bare.on:
+			_draw_last_stand()
 		_draw_skills()
 	if _boss_awake() and not over:
 		_draw_boss_bar()
@@ -359,6 +361,8 @@ func _draw_skills() -> void:
 		_centered("No skill rune! Press I.", size.y - 50, TypeScale.LIST, Palette.DANGER)
 	# His side weapons stand small beside it: the rune, its level, and dark from below while it is not ready.
 	# Every place he has for one is shown, the empty ones as frames: a level of a weapon takes no place.
+	if Bare.on:
+		return
 	var growth := player.inventory.growth
 	for i: int in range(player.side_skills.size(), Growth.SIDE_CAP):
 		draw_rect(side_rect(i, size), Color(Palette.PANEL, 0.5))

@@ -85,6 +85,10 @@ func show(level: Level, killer: String) -> void:
 	if not Run.is_depths(level.depth):
 		_stages_row = _rows.size()
 		_rows.append(["Stages cleared", level.depth - 1, "", Color.WHITE])
+	if Bare.on:
+		_clear_notes()
+		_closing = ""
+		return
 	_add_kept(level.player.inventory)
 	if not level.player.inventory.oaths.is_empty():
 		_rows.append(broken_row(level.player.inventory))
@@ -92,6 +96,29 @@ func show(level: Level, killer: String) -> void:
 	_relics = artifacts_text("Artifacts lost", level.player.inventory.artifacts.held)
 	_met = met_text(level.player.inventory.road)
 	_cairn = cairn_text(level.player.inventory, level.depth)
+
+
+## A bare run has nothing to keep or lose, so nothing is said of it.
+func _clear_notes() -> void:
+	_stages_row = -1
+	_next = []
+	_gifts = ""
+	_relics = ""
+	_met = ""
+	_cairn = ""
+
+
+## The last boss of a bare run is down. `seconds` is the whole run's fighting.
+func show_bare_win(level: Level, seconds: float) -> void:
+	_age = 0.0
+	_rows_heard = 0
+	_color = GOLD
+	_title = "The run is won"
+	_killer = "%d:%02d of fighting" % [int(seconds) / 60, int(seconds) % 60]
+	_story = []
+	_rows = [["Stages cleared", Bare.LENGTH, "", Color.WHITE], ["Lowest health on the last", ceili(level.player.lowest * 100.0), "%", Color.WHITE]]
+	_clear_notes()
+	_closing = "Press any key to fight again"
 
 
 ## What his fall leaves for the hunts to come: "Your cairn on stage 4 keeps Tyr's Edge for you". "" when he held no plain gift.

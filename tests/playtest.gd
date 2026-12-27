@@ -63,6 +63,10 @@ func _run() -> void:
 		await _one_map(BUILDS[_part])
 	if _part.begins_with("climb"):
 		await _climb(int(_part.trim_prefix("climb")))
+	if _part == "bare":
+		await _check_bare()
+	elif _part.begins_with("bare"):
+		await _bare_run(int(_part.trim_prefix("bare")))
 	if _part == "screen":
 		await _check_screen()
 		await _check_hit_stops()
@@ -174,9 +178,10 @@ func _run() -> void:
 
 
 ## Saving is off by default, so tests never touch the real save.
-func _open(save_path: String = "") -> void:
+func _open(save_path: String = "", bare: StringName = &"") -> void:
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_main.save_path = save_path
+	_main.bare = bare
 	root.add_child(_main)
 	await process_frame
 	_main.player.use_mouse = false
@@ -395,6 +400,108 @@ func _climb(map_seed: int) -> void:
 	await _close()
 
 
+## "bare" and a number: the bot plays the bare run, as hard as it ships, with each skill in turn. For weighing, not a check.
+func _bare_run(map_seed: int) -> void:
+	Menace.wild()
+	Menace.mire = 1.0
+	# BARE=0.4,0.65,0.8,0.8 tries those of Bare.harm, foe_health, harm_step and foe_health_step; BARE_SKILLS=mjolnir,storm only those skills.
+	var knobs := OS.get_environment("BARE").split_floats(",", false)
+	if knobs.size() == 4:
+		Bare.harm = knobs[0]
+		Bare.foe_health = knobs[1]
+		Bare.harm_step = knobs[2]
+		Bare.foe_health_step = knobs[3]
+	var only := OS.get_environment("BARE_SKILLS").split(",", false)
+	for skill: Array in Bare.SKILLS:
+		if not only.is_empty() and not only.has(String(skill[0])):
+			continue
+		seed(map_seed)
+		await _open("", skill[0])
+		_main.level.locks = true
+		# How much of his health each stage took, in how many hits, and how much of it once its boss was up.
+		var took: Array = [0, 0.0, 0.0]
+		_main.player.hurt.connect(func(share: float) -> void:
+			took[0] += 1
+			took[1] += share
+			if _main.level.boss != null and _main.level.awake.has(_main.level.boss):
+				took[2] += share)
+		for stage: int in range(1, Bare.LENGTH + 1):
+			took.assign([0, 0.0, 0.0])
+			var time := await _play_map(false)
+			var won := _main.fall_screen.is_ending()
+			print("bare %s stage %d: %s after %.0fs, lowest %.0f%%, killer %s, boss %s, %d kills" % [skill[0], stage,
+				"won" if won else "cleared" if _main.level.depth > stage else "died" if _main.player.is_dead() else "out of time", time,
+				_main.player.lowest * 100.0, _main.player.last_hit_by if _main.player.is_dead() else "-",
+				"%d%%" % roundi(100.0 * _main.level.boss.health / _main.level.boss.max_health) if _main.level.boss != null else "down", _main.level.kills])
+			print("    %d hits took %.0f%%, %.0f%% of it with the boss up; so far %s" % [took[0], took[1] * 100.0, took[2] * 100.0, _main.player.harm])
+			if won or _main.level.depth == stage:
+				break
+		await _close()
+
+
+## The bare run: a skill and the fight. Three stages in a row, nothing to pick up or choose, and a fall or a win starts it over.
+func _check_bare() -> void:
+	await _open("", &"jotunn")
+	var level := _main.level
+	var player := _main.player
+	var chests := func() -> int: return level.actors.get_children().filter(func(node: Node) -> bool: return node is Chest).size()
+	_expect("a bare run begins in the fight, with the skill he chose", Bare.on and not level.is_home and level.depth == 1 and player.skills.size() == 1 and player.skills[0].rune.id == &"jotunn")
+	_expect("it says how long it is", Run.title(1) == "Stage 1 of 3")
+	_expect("no bonus, no gift, no side weapon and no last stand", player.inventory.bracer.boons.is_empty() and player.side_skills.is_empty() and not player.has_last_stand)
+	_expect("no chest stands on the map, and the bosses and the dead do", chests.call() == 0 and level.boss != null and level.enemies.size() > 10)
+	var foe: Draugr = level.enemies[0]
+	foe.max_health = 1000.0
+	foe.health = 1000.0
+	foe.take_hit({&"ice": 5.0, &"fire": 5.0, &"lightning": 5.0}, Vector2.ZERO)
+	_expect("no hit burns, chills or shocks", foe.ailments.burn_stacks() == 0 and not foe.ailments.is_chilled() and foe.ailments.shock == 0.0)
+	await _press(&"bracer")
+	_expect("there is no gear to look at", not _main.bracer_screen.visible and not paused)
+	var places: Array = [level.biome.kind]
+	var bosses: Array = [level.boss_kind]
+	for stage: int in range(1, Bare.LENGTH + 1):
+		player.health = 20.0
+		level.boss.take_hit({&"physical": 1000000.0}, Vector2.ZERO)
+		for i: int in 240:
+			await process_frame
+			# Whoever is still up does not decide this check.
+			player.health = 20.0
+		_expect("stage %d: its boss leaves the way on and no choice" % stage, level.portal != null and not _main.hoard_view.visible and not level.picks_wait() and level.streak.count == 0)
+		_expect("stage %d: he earns nothing" % stage, player.inventory.gold == 0 and player.inventory.souls == 0 and player.inventory.growth.taken.is_empty())
+		player.ground = level.portal.ground + Vector2(200.0, 0.0)
+		await process_frame
+		await process_frame
+		player.ground = level.portal.ground
+		for i: int in 200:
+			await process_frame
+			if level.depth > stage or _main.fall_screen.is_ending():
+				break
+		if stage < Bare.LENGTH:
+			_expect("the next stage follows at once, at full health", level.depth == stage + 1 and player.health > player.max_health() * 0.9 and not paused)
+			places.append(level.biome.kind)
+			bosses.append(level.boss_kind)
+	places.sort()
+	bosses.sort()
+	_expect("each place and each boss once: %s %s" % [places, bosses], places == [0, 1, 2] and bosses == [0, 1, 2])
+	_expect("the last boss wins the run", _main.fall_screen.is_ending())
+	for i: int in 90:
+		await process_frame
+	await _press(&"use")
+	await process_frame
+	_expect("a key fights it again from the first stage", level.depth == 1 and not level.is_home and not _main.fall_screen.is_ending() and _main._bare_seconds < 1.0)
+	player.take_damage(1000000.0)
+	player.take_damage(1000000.0)
+	player.fall_now("a check")
+	await process_frame
+	_expect("a fall is a fall", player.is_dead() and _main.fall_screen.buttons().size() == 2)
+	await _press(&"use")
+	await process_frame
+	_expect("and he fights again at once", level.depth == 1 and not player.is_dead() and not level.is_home and player.skills[0].rune.id == &"jotunn")
+	await _close()
+	await _open()
+	_expect("the whole game is as it was after a bare run", not Bare.on and _main.level.is_home and Run.title(1) == "Stage 1 of 10")
+	await _close()
+
+
 ## Plays until the map is finished, the player dies, or time runs out.
 func _play_map(still: bool) -> float:
 	var level := _main.level
@@ -402,7 +509,7 @@ func _play_map(still: bool) -> float:
 	var time := 0.0
 	# Out of the portal he stands before three doors, on the same map still.
 	var wins_at_start: int = _main.player.inventory.records["wins"]
-	while level.depth == depth and _main._next_stage == 0 and _main.player.inventory.records["wins"] == wins_at_start and not _main.player.is_dead() and time < _map_limit():
+	while level.depth == depth and _main._next_stage == 0 and _main.player.inventory.records["wins"] == wins_at_start and not _main.player.is_dead() and not _main.fall_screen.is_ending() and time < _map_limit():
 		if level.portal != null:
 			_bodies = maxi(_bodies, level.actors.get_children().filter(func(node: Node) -> bool: return node is Corpse).size())
 		if still:

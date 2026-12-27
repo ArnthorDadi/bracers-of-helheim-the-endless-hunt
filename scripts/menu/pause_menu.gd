@@ -48,13 +48,13 @@ func _show_list() -> void:
 	menu.add_heading("Paused")
 	menu.add_item("Continue", back)
 	menu.add_item("Settings", _show_settings)
-	if _on_map:
+	if _on_map and not Bare.on:
 		menu.add_item("Give up the hunt", _ask_give_up)
 	if _can_leave:
-		menu.add_item("Save and leave", left.emit)
+		menu.add_item("Back to the title" if Bare.on else "Save and leave", left.emit)
 	else:
 		menu.add_heading("Choose first, then you can save and leave.", 16)
-	if _on_map:
+	if _on_map and not Bare.on:
 		menu.add_heading("Giving up ends the hunt: all you carry is lost. Leaving keeps it, and you come back to the hall.", 16)
 	_swap(menu)
 

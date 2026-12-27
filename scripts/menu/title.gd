@@ -17,6 +17,8 @@ static var _sparred := false
 
 ## Set when Sparring is chosen from the menu.
 var _spar_chosen := ""
+## The skill chosen for a bare run. Empty when it is not that.
+var _bare_chosen: StringName = &""
 var _page: MenuList
 var _leaving := false
 var _art := TitleGate.new()
@@ -111,6 +113,7 @@ func show_menu() -> void:
 			color = (saved["color"] as Color).lerp(MenuList.NOTE, 0.25)
 		_art.add_row("Continue", play, TitleGate.Mood.READY, note, color)
 	_art.add_row("New game", play if depth == 0 else ask_new_game.bind(saved), TitleGate.Mood.READY, "Start at stage 1" if depth == 0 else "Start again at stage 1")
+	_art.add_row("Bare run", show_bare, TitleGate.Mood.READY, "One skill, three stages, no upgrades. Nothing is saved")
 	_art.add_row("Sparring", show_sparring, TitleGate.Mood.SPAR, "Fight one kind of enemy")
 	_art.add_row("Settings", show_settings, TitleGate.Mood.MARKS, "Sound, screen and controls")
 	_art.add_row("Quit", get_tree().quit, TitleGate.Mood.LEAVE, "They will wait", MenuList.NOTE, DANGER)
@@ -164,6 +167,20 @@ func show_sparring() -> void:
 	_open(menu)
 
 
+## The fight alone, with this skill. His save is neither read nor written.
+func fight_bare(rune: StringName) -> void:
+	_bare_chosen = rune
+	play()
+
+
+func show_bare() -> void:
+	var menu := BareMenu.new()
+	menu.carved = true
+	menu.closed.connect(show_menu)
+	menu.chosen.connect(fight_bare)
+	_open(menu)
+
+
 ## Loads the save if there is one, else starts at depth 1. First he walks through the gate.
 func play() -> void:
 	if _leaving:
@@ -174,12 +191,13 @@ func play() -> void:
 		_page = null
 	var depth: int = SaveFile.peek(save_path).get("depth", 0)
 	_art.entered.connect(_start, CONNECT_ONE_SHOT)
-	_art.enter("Sparring" if _spar_chosen != "" else "Stage %s" % TitleGate.roman(maxi(depth, 1)))
+	_art.enter("Bare run" if _bare_chosen != &"" else "Sparring" if _spar_chosen != "" else "Stage %s" % TitleGate.roman(maxi(depth, 1)))
 
 
 func _start() -> void:
 	var main: Main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	main.save_path = save_path
+	main.bare = _bare_chosen
 	main.spar = _spar_chosen if _spar_chosen != "" else _spar_request()
 	_sparred = _sparred or main.spar != ""
 	get_tree().root.add_child(main)

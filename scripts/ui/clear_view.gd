@@ -33,12 +33,13 @@ func show(level: Level, seconds: float, gold: int, beaten: Array[String] = []) -
 	if level.best_streak >= StreakView.LEAST:
 		_rows.append(["Longest streak", level.best_streak, KillStreak.color_of(level.best_streak), false, beaten.has("streak")])
 	_rows.append(["Time", maxi(1, int(seconds)), Palette.TEXT, true, beaten.has("time")])
-	_rows.append(["Gold found", gold, Loot.GOLD_COLOR, false, false])
+	if not Bare.on:
+		_rows.append(["Gold found", gold, Loot.GOLD_COLOR, false, false])
 
 
 ## The boss drops gold too, and he picks it up after the count began.
 func found(gold: int) -> void:
-	if is_shown():
+	if is_shown() and not Bare.on:
 		_rows[-1][1] = gold
 
 

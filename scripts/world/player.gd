@@ -325,7 +325,7 @@ func place(at: Vector2) -> void:
 	ground = at
 	position = Iso.to_screen(at)
 	health = max_health()
-	has_last_stand = true
+	has_last_stand = not Bare.on
 	_stand_left = 0.0
 	_taken = false
 	_arrive_left = 0.0
@@ -408,7 +408,7 @@ func take_damage(amount: float, heavy := false, attacker := "") -> void:
 		return
 	_grace_left = HIT_GRACE
 	last_hit_by = attacker
-	amount = minf(amount * damage_taken() * level.offer.harm(), max_health() * HARDEST_BLOW)
+	amount = minf(amount * damage_taken() * level.offer.harm() * (Bare.harm_on(level.depth) if Bare.on else 1.0), max_health() * HARDEST_BLOW)
 	health = maxf(0.0, health - amount)
 	lowest = minf(lowest, health / max_health())
 	if is_dead() and has_last_stand:

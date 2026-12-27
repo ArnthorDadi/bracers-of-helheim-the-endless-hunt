@@ -26,6 +26,10 @@ var _stage_seconds := 0.0
 var _hunt_seconds := 0.0
 ## Set before the scene enters the tree to spar against that kind of enemy instead of playing.
 var spar := ""
+## Set before the scene enters the tree to play a bare run (Bare) with this skill instead of a hunt.
+var bare: StringName = &""
+## The fighting of the bare run so far, in seconds.
+var _bare_seconds := 0.0
 ## Not null while sparring. Then nothing is saved.
 var sparring: Sparring
 
@@ -114,6 +118,7 @@ var _site_after := 0
 
 
 func _ready() -> void:
+	Bare.on = bare != &""
 	Settings.load_once()
 	# From here on, a hunt only turns up the runes this player knows.
 	RuneLibrary.known = player.inventory.known
@@ -242,7 +247,8 @@ func _ready() -> void:
 	level.deeds = player.inventory.deeds
 	level.cleared.connect(func() -> void:
 		if sparring == null:
-			_pay_for_boss()
+			if not Bare.on:
+				_pay_for_boss()
 			hud.show_clear())
 	level.swept.connect(_sweep)
 	level.cleared.connect(_give_reward)
@@ -275,6 +281,10 @@ func _ready() -> void:
 	player.inventory.gift_found.connect(func(gift: int) -> void:
 		hud.show_message(Blessings.found_words(gift, player.inventory.found.size()), Color(1.0, 0.84, 0.42))
 		Sound.play(&"norns"))
+	if Bare.on:
+		run_log_path = ""
+		_start_bare()
+		return
 	if run_log_path == "auto":
 		run_log_path = RunLog.beside(save_path)
 	var loaded := {"result": SaveFile.Result.MISSING, "depth": 1}
@@ -291,7 +301,28 @@ func _ready() -> void:
 		start_sparring(spar)
 
 
+## A bare run from its first stage: his skill, and nothing else.
+func _start_bare() -> void:
+	_run_over = false
+	_stage = {}
+	_bare_seconds = 0.0
+	player.harm.clear()
+	player.inventory.main_rune = bare
+	player.inventory.new_run()
+	level.levels = false
+	level.deeds = null
+	_start_bare_stage(1)
+
+
+## Every stage begins at full health: there is nothing on the way that heals.
+func _start_bare_stage(stage: int) -> void:
+	start_map(stage, randi(), Bare.offer(stage))
+	hud.announce(Run.title(stage), player.inventory.bracer.main_rune().title if stage == 1 else "Your wounds are healed", Palette.GOLD, player.position + Vector2.DOWN)
+
+
 func _process(delta: float) -> void:
+	if Bare.on and not get_tree().paused and not player.is_dead() and not fall_screen.is_ending():
+		_bare_seconds += delta
 	if not _stage.is_empty() and not get_tree().paused:
 		_stage_seconds += delta
 	if _wake_in >= 0.0 and not get_tree().paused:
@@ -493,6 +524,8 @@ func _input(event: InputEvent) -> void:
 		# Not at once, so the key that was held when the hunt ended does not skip it.
 		if event.is_pressed() and not event.is_echo() and fall_screen.ending_age() > ENDING_WAIT:
 			fall_screen.close_ending()
+			if Bare.on:
+				_start_bare()
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed(&"ui_cancel"):
@@ -504,6 +537,9 @@ func _input(event: InputEvent) -> void:
 		_menu_input(event)
 	elif _open_view() != null:
 		return
+	elif Bare.on and (event.is_action_pressed(&"bracer") or event.is_action_pressed(&"stats")):
+		# He carries nothing to look at.
+		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"bracer"):
 		toggle_bracer()
 		get_viewport().set_input_as_handled()
@@ -786,7 +822,7 @@ func _keep_choosing() -> void:
 
 ## The room's own reward, when it is not something that lies on the ground.
 func _give_reward() -> void:
-	if sparring != null:
+	if sparring != null or Bare.on:
 		return
 	# A map won from the edge of death pays a soul of its own: the close call is remembered as a win, not a fright.
 	var thread := Player.thread_words(player.lowest)
@@ -1282,6 +1318,13 @@ func _travel() -> void:
 	if sparring != null:
 		sparring.again()
 		return
+	if Bare.on:
+		if Bare.is_last(level.depth):
+			Sound.play(&"victory")
+			fall_screen.show_bare_ending(level, _bare_seconds)
+		else:
+			_start_bare_stage(level.depth + 1)
+		return
 	# A point below the player puts the words above him.
 	if level.is_home:
 		start_map(level.depth, randi(), _chosen)
@@ -1373,6 +1416,9 @@ func leave() -> void:
 
 ## Death costs the map, never the loot.
 func restart() -> void:
+	if Bare.on:
+		leave()
+		return
 	if sparring != null:
 		sparring.again()
 		return
@@ -1391,6 +1437,9 @@ func _descend() -> void:
 
 ## From a fall straight into the next hunt: no walk through the hall. He takes the quiet door, under the oaths he had sworn.
 func hunt_again() -> void:
+	if Bare.on:
+		_start_bare()
+		return
 	_begin_anew("A new hunt", Color(1.0, 0.8, 0.45))
 	var sworn := player.inventory.oaths
 	_chosen = _offers[0]
@@ -1449,6 +1498,8 @@ func _next_depth() -> int:
 func _save() -> void:
 	_gold_age = -1.0
 	# After a fall the file already holds the next hunt, whatever he still carries on screen.
+	if Bare.on:
+		return
 	var kept := player.inventory.after_run() if _run_over else player.inventory
 	if sparring == null and save_path != "" and not SaveFile.write(save_path, kept, 1 if _run_over else _next_depth()):
 		hud.show_message("Could not save the game!", Palette.DANGER)

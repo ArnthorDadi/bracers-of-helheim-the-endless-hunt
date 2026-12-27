@@ -95,12 +95,17 @@ func _harden(enemy: Draugr) -> void:
 		enemy.harden(1.0 + WAVE_HEALTH * number, 1.0 + WAVE_DAMAGE * number)
 
 
+## The stage the crowd is sized for. A bare hunter never grows, so for him it does not either: only who comes changes.
+func _stage() -> int:
+	return 1 if Bare.on else _level.depth
+
+
 func gap() -> float:
 	return maxf(LEAST_GAP, GAP - time / GAP_SHRINKS)
 
 
 func size() -> int:
-	return SIZE + int(time / GROWS) + _level.depth / 3
+	return SIZE + int(time / GROWS) + _stage() / 3
 
 
 func is_boss_fight() -> bool:
@@ -121,7 +126,7 @@ func floor_now() -> int:
 
 ## The floor a stage reaches once its clock has run FLOOR_RAMP seconds.
 func full_floor() -> int:
-	return int(minf(FLOOR + FLOOR_GROWS * (_level.depth - 1), FLOOR_MOST) * Menace.crowd)
+	return int(minf(FLOOR + FLOOR_GROWS * (_stage() - 1), FLOOR_MOST) * Menace.crowd * (Bare.crowd if Bare.on else 1.0))
 
 
 func tick(delta: float) -> void:
@@ -134,7 +139,7 @@ func tick(delta: float) -> void:
 			_wave_told = wave()
 			if _wave_told > 1:
 				_level.message.emit("Wave %d: the dead grow stronger." % _wave_told, Color(1.0, 0.6, 0.45))
-	_left -= delta * Menace.swarm_at(_level.depth)
+	_left -= delta * Menace.swarm_at(_stage())
 	_fill -= delta
 	_call -= delta
 	_regroup -= delta
@@ -159,7 +164,7 @@ func tick(delta: float) -> void:
 
 
 func rush_size() -> int:
-	return RUSH_SIZE + RUSH_GROWS * _level.depth
+	return RUSH_SIZE + RUSH_GROWS * _stage()
 
 
 ## A ring of the weak ones around him, past the edge of the screen. Returns who came.

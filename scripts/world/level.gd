@@ -240,7 +240,7 @@ func is_timed() -> bool:
 
 ## The boss of this map has fallen and the dead keep coming.
 func is_endless() -> bool:
-	return boss_fell and Menace.endless and Menace.swarm > 0.0 and not is_home
+	return boss_fell and not Bare.on and Menace.endless and Menace.swarm > 0.0 and not is_home
 
 
 ## How long a stage's clock runs: longer with what he holds for it.
@@ -508,6 +508,8 @@ var reward_held := false
 
 
 func _boss_loot(fallen: Draugr) -> void:
+	if Bare.on:
+		return
 	var at := fallen.ground
 	var find := player.inventory.stat(&"find", 1.0) - 1.0
 	if offer.prizes.has(MapOffer.Prize.FORTUNE):
@@ -654,7 +656,7 @@ func on_enemy_died(enemy: Draugr) -> void:
 	kills += 1
 	if deeds != null:
 		deeds.killed()
-	if streak.add():
+	if not Bare.on and streak.add():
 		# Higher with every tier.
 		Sound.play(&"streak", 0.0, pow(2.0, KillStreak.tier_of(streak.count) * 3.0 / 12.0))
 		player.queue_redraw()
@@ -693,7 +695,7 @@ func on_enemy_died(enemy: Draugr) -> void:
 		Sound.play(&"portal")
 		Sound.play(&"victory")
 		Sound.play_music(&"dungeon")
-		message.emit("The way home is open", Color(0.5, 0.9, 1.0))
+		message.emit("The way on is open" if Bare.on else "The way home is open", Color(0.5, 0.9, 1.0))
 		if is_endless():
 			message.emit("The dead keep coming, stronger each wave. Leave, or stay and reap.", Color(1.0, 0.6, 0.45))
 		cleared.emit()
@@ -834,6 +836,8 @@ func archers_aiming() -> int:
 
 
 func _growth() -> int:
+	if Bare.on:
+		return 0
 	return mini((depth - 1) * GROWTH, MOST_GROWTH)
 
 
@@ -951,7 +955,7 @@ func _populate() -> void:
 	for spot: Vector2i in packs:
 		var pack_at := DungeonMap.to_ground(Vector2(spot))
 		var pack: Array[Draugr] = []
-		var size := (PACK_SIZE + rng.randi_range(0, 4) + _growth()) * offer.times(MapOffer.Danger.SWARM, MapOffer.LARGER) * Menace.eased(Menace.pack, depth)
+		var size := (PACK_SIZE + rng.randi_range(0, 4) + _growth()) * offer.times(MapOffer.Danger.SWARM, MapOffer.LARGER) * Menace.eased(Menace.pack, 1 if Bare.on else depth)
 		var wolves := has_wolves(packs.find(spot))
 		for i: int in roundi(size * (WOLF_PACK_SHARE if wolves else FIRST_PACK_SHARE if first.has(spot) else 1.0)):
 			pack.append(spawn(WOLF if wolves else _kind(i), pack_at + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(10.0, PACK_SPREAD)))
@@ -983,6 +987,8 @@ func _populate() -> void:
 	for spot: Vector2i in map.spread_spots(wanted * 4, AMBUSH_GAP * AMBUSHES / wanted, SAFE_CELLS, rng):
 		if ambushes.size() < wanted and not packs.any(func(other: Vector2i) -> bool: return Vector2(spot - other).length() < AMBUSH_GAP):
 			ambushes.append(DungeonMap.to_ground(Vector2(spot)))
+	if Bare.on:
+		return
 	# Side places always hold a chest, so they are worth the walk.
 	var chests := map.nooks.duplicate()
 	chests.append_array(map.spread_spots(CHESTS - chests.size(), PACK_GAP, SAFE_CELLS, rng))

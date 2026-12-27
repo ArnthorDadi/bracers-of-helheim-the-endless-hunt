@@ -45,6 +45,9 @@ func _ready() -> void:
 func fell(level: Level, killer: String, sparring: bool) -> void:
 	_ending = false
 	view.show(level, killer)
+	if Bare.on:
+		_offer([["Fight again", &"use", again], ["Back to the title", &"restart", home]])
+		return
 	_offer([["Again", &"restart", home]] if sparring else [["Back to the hall", &"restart", home], ["Hunt again at once", &"use", again]])
 
 
@@ -52,6 +55,13 @@ func fell(level: Level, killer: String, sparring: bool) -> void:
 func show_ending(below: bool, hint: bool, gifts: Array[int] = [], road: Dictionary[int, int] = {}, reached := 1, relics: Array[StringName] = []) -> void:
 	_ending = true
 	view.show_win(player.inventory, below, hint, gifts, road, reached, relics)
+	_offer([])
+
+
+## A bare run is won. Any key fights it again.
+func show_bare_ending(level: Level, seconds: float) -> void:
+	_ending = true
+	view.show_bare_win(level, seconds)
 	_offer([])
 
 
