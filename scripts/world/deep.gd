@@ -1,11 +1,10 @@
 class_name Deep
 extends CanvasLayer
-## The dark around the rooms of a map: it turns slowly in itself, and a few pairs of eyes in it watch the pointer.
+## What lies around the rooms of a map: dark paint stirred slowly round, and pairs of eyes in it that watch the pointer.
+## The paint stays still on the screen as he walks. The eyes belong to the rooms they lie beside.
 ## Behind everything, and only looks.
 
 const SHADER: Shader = preload("res://shaders/deep.gdshader")
-## It lies deeper than the floor, so it slides less than the floor does as he walks.
-const SLIDE := 0.45
 ## As many pairs at once as the shader draws.
 const MOST := 8
 ## A pair keeps this far from every floor, in blocks, so no wall stands over it, and is never further from one than this,
@@ -15,11 +14,11 @@ const NEAR := 3.2
 const APART := 2.3
 const SMALLEST := 11.0
 const BIGGEST := 21.0
-## The two colours it turns between, by place.
+## The two paints and the dark between them, by place.
 const COLORS: Dictionary[Biome.Kind, Array] = {
-	Biome.Kind.BARROW: [Color(0.13, 0.04, 0.24), Color(0.02, 0.2, 0.19)],
-	Biome.Kind.FORGE: [Color(0.24, 0.03, 0.12), Color(0.24, 0.11, 0.02)],
-	Biome.Kind.ICE: [Color(0.03, 0.09, 0.27), Color(0.17, 0.05, 0.25)],
+	Biome.Kind.BARROW: [Color(0.27, 0.08, 0.42), Color(0.03, 0.34, 0.31), Color(0.03, 0.025, 0.07)],
+	Biome.Kind.FORGE: [Color(0.42, 0.06, 0.1), Color(0.44, 0.2, 0.03), Color(0.06, 0.015, 0.03)],
+	Biome.Kind.ICE: [Color(0.06, 0.17, 0.46), Color(0.3, 0.1, 0.42), Color(0.02, 0.025, 0.08)],
 }
 
 var level: Level
@@ -108,13 +107,11 @@ func _process(delta: float) -> void:
 	shown.resize(MOST)
 	_look.set_shader_parameter(&"eyes", shown)
 	var view := get_viewport()
-	var camera := view.get_camera_2d()
 	_look.set_shader_parameter(&"screen", _sheet.size)
 	_look.set_shader_parameter(&"pointer", view.get_mouse_position())
-	if camera != null:
-		_look.set_shader_parameter(&"slid", camera.get_screen_center_position() * SLIDE)
 	_look.set_shader_parameter(&"pace", Settings.screen_effects)
 	if level.biome != null:
 		var colors: Array = COLORS.get(level.biome.kind, COLORS[Biome.Kind.BARROW])
 		_look.set_shader_parameter(&"low", colors[0])
 		_look.set_shader_parameter(&"high", colors[1])
+		_look.set_shader_parameter(&"dark", colors[2])
