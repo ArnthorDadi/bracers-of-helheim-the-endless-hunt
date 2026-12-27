@@ -826,6 +826,10 @@ func _check_bare_rooms() -> void:
 	var toward := Iso.to_screen(level.boss.ground - player.ground).normalized()
 	_expect("from the first step an arrow points to the boss", arrows.size() == 1 and (arrows[0]["way"] as Vector2).dot(toward) > 0.9)
 	_expect("the small map knows the rooms, and that he has not been there", _main.minimap._image.get_pixelv(level.map.arena).a > 0.0 and not _main.minimap.is_seen(level.boss.ground))
+	var deep: Deep = _main.get_children().filter(func(node: Node) -> bool: return node is Deep)[0]
+	_expect("eyes lie in the dark beside the rooms, none on a floor: %d pairs" % deep.pairs.size(), deep.pairs.size() > 10
+		and deep.pairs.all(func(pair: Array) -> bool: return not level.map.is_floor(DungeonMap.to_cell(pair[0]))))
+	_expect("they open, blink and go", Deep.lids(1.5) == 1.0 and Deep.lids(3.0) == 0.0 and Deep.lids(12.0) == 0.0)
 	var spring := Wellspring.create(level, Wellspring.Kind.MEND, player.ground + Vector2(30, 0))
 	level.add_effect(spring)
 	await process_frame

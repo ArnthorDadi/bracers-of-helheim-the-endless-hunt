@@ -493,10 +493,10 @@ static func _read(from: String) -> bool:
 ## What the floor and the side rooms had when it was kept as times something, made plain.
 static func _read_shares(file: ConfigFile) -> void:
 	for row: Array in [[&"patches", "mud", 6.0], [&"plates", "mud", 4.0], [&"spring_health", "spring_heal", 100.0], [&"stone_time", "spring_time", 1.0]]:
-		var value: Variant = file.get_value("numbers", row[1], null)
+		var value: Variant = file.get_value("numbers", row[1]) if file.has_section_key("numbers", row[1]) else null
 		if value is float or value is int:
 			set_number(row[0], float(value) * row[2])
-	var might: Variant = file.get_value("numbers", "spring_might", null)
+	var might: Variant = file.get_value("numbers", "spring_might") if file.has_section_key("numbers", "spring_might") else null
 	if might is float or might is int:
 		# Of a hit of 50, as most of his are.
 		set_number(&"stone_damage", roundf(maxf(0.0, float(might) - 1.0) * 50.0))

@@ -168,6 +168,7 @@ func _ready() -> void:
 	forge_view.inventory = player.inventory
 	map_view.inventory = player.inventory
 	$Interface.add_child(map_view)
+	add_child(Deep.create(level))
 	$Interface.add_child(forge_view)
 	# Over both screens it belongs to.
 	$Interface.add_child(menu_tabs)
