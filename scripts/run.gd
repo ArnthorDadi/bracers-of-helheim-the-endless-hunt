@@ -23,8 +23,6 @@ const FIRST_EASE := 0.75
 
 
 static func first_ease(stage: int) -> float:
-	if Bare.on:
-		return FIRST_EASE * Bare.ease_of(stage)
 	return FIRST_EASE if stage <= 1 else 1.0
 
 

@@ -10,42 +10,24 @@ static var on := false
 ## Three stages: every boss once, every place once.
 static var length := 3
 const BIOMES: Array[Biome.Kind] = [Biome.Kind.BARROW, Biome.Kind.FORGE, Biome.Kind.ICE]
-## What stands in for all the upgrades he does not have: the share of a blow he takes, and the share of their
-## health the dead and their bosses have. Turn these to make the whole run harder or easier.
-static var harm := 0.5
-static var foe_health := 0.65
-## And again for each stage after the first. They grow by about 1.3 to 1.4 a stage and he does not, so at 0.7 a stage
-## is harder only for who comes in it: archers, leapers, casters.
-static var harm_step := 0.7
-static var foe_health_step := 0.7
-## How full the screen is kept with the dead: a share of what the first stage has.
-static var crowd := 0.75
-## Seconds added between two blows of any skill. The quick ones slow down most, and each blow lands that much
-## harder, so the same time in the fight does the same harm: fewer blows, and every one is felt.
-static var wait := 0.55
-## Enemies more that a throw passes through: one weak body would waste most of a blow this heavy.
-static var through := 1
+## How many of the dead are kept awake around him once a stage has got going.
+static var crowd := 12
 ## He himself: his health, how fast he runs, his dodges and the seconds until one is back.
 static var health := 100.0
 static var run_speed := 235.0
 static var dodges := 1
 static var dodge_wait := 4.0
-## Of his skill: times its damage and its reach, how many more are thrown, and the chance of a critical hit.
-static var skill_damage := 1.0
-static var area := 1.0
-static var thrown := 0
+## The chance that a hit is critical. What else his skill does is in its rune (RUNES).
 static var crit := 0.0
 ## The most his support runes together can add to one hit, and his artifacts; and the most health one use can give back.
 static var support_gain := SkillSpec.SUPPORT_GAIN_MOST
 static var artifact_gain := SkillSpec.ARTIFACT_GAIN_MOST
 static var heal_most := SkillUse.MAX_HEALING
-## Of the dead, on top of all that the stage does: times their blow, their pace, and how many stand in a pack.
-static var foe_damage := 1.0
-static var foe_speed := 1.0
-static var pack := 1.0
-## Of the bosses, on top of what the dead have.
-static var boss_health := 1.0
-static var boss_damage := 1.0
+## How many stand in a pack at least: up to four more come with them.
+static var pack := 9
+## The health that spikes in the floor take from him, and lightning in the water he stands in, at most.
+static var spikes := 4.0
+static var shock := 3.0
 ## Times the mud, water and spike plates on the floor, and the minutes a stage lasts.
 static var mud := 1.0
 static var minutes := 5.0
@@ -60,30 +42,19 @@ static var level_ups := false
 
 ## What the dev menu turns: [name here, group, words, least, most, step]. What each is worth at first is what it says above.
 const NUMBERS: Array[Array] = [
-	[&"skill_damage", "Skill", "Damage", 0.1, 10.0, 0.05],
-	[&"wait", "Skill", "Wait added (s)", -0.4, 3.0, 0.05],
-	[&"area", "Skill", "Area", 0.3, 4.0, 0.05],
-	[&"thrown", "Skill", "Extra thrown", 0, 10, 1],
-	[&"through", "Skill", "Extra pierce", 0, 10, 1],
-	[&"crit", "Skill", "Crit chance", 0.0, 1.0, 0.01],
-	[&"support_gain", "Skill", "Most from supports", 0.0, 20.0, 0.05],
-	[&"artifact_gain", "Skill", "Most from artifacts", 0.0, 20.0, 0.05],
-	[&"heal_most", "Skill", "Most healed", 0.0, 100.0, 0.5],
 	[&"health", "Player", "Health", 10, 2000, 5],
-	[&"harm", "Player", "Damage taken", 0.0, 5.0, 0.05],
 	[&"run_speed", "Player", "Run speed", 80, 600, 5],
 	[&"dodges", "Player", "Dodges", 0, 6, 1],
 	[&"dodge_wait", "Player", "Dodge refill (s)", 0.2, 15.0, 0.1],
-	[&"foe_health", "Enemies", "Health", 0.05, 10.0, 0.05],
-	[&"foe_damage", "Enemies", "Damage", 0.0, 10.0, 0.05],
-	[&"foe_speed", "Enemies", "Speed", 0.1, 3.0, 0.05],
-	[&"crowd", "Enemies", "Crowd size", 0.0, 3.0, 0.05],
-	[&"pack", "Enemies", "Pack size *", 0.2, 4.0, 0.1],
-	[&"boss_health", "Enemies", "Boss health", 0.05, 10.0, 0.05],
-	[&"boss_damage", "Enemies", "Boss damage", 0.0, 10.0, 0.05],
+	[&"crit", "Player", "Crit chance", 0.0, 1.0, 0.01],
+	[&"support_gain", "Player", "Most from supports", 0.0, 20.0, 0.05],
+	[&"artifact_gain", "Player", "Most from artifacts", 0.0, 20.0, 0.05],
+	[&"heal_most", "Player", "Most healed", 0.0, 100.0, 0.5],
 	[&"length", "Stages", "Stages in a run", 1, 10, 1],
-	[&"foe_health_step", "Stages", "Enemy health / stage", 0.3, 2.0, 0.05],
-	[&"harm_step", "Stages", "Damage taken / stage", 0.3, 2.0, 0.05],
+	[&"crowd", "Stages", "Enemies around you", 0, 60, 1],
+	[&"pack", "Stages", "Enemies in a group *", 1, 40, 1],
+	[&"spikes", "Stages", "Spike damage", 0.0, 100.0, 0.5],
+	[&"shock", "Stages", "Water shock damage", 0.0, 100.0, 0.5],
 	[&"mud", "Stages", "Mud and spikes *", 0.0, 3.0, 0.1],
 	[&"minutes", "Stages", "Minutes *", 1.0, 30.0, 0.5],
 	[&"spring_heal", "Stages", "Spring heals", 0.0, 1.0, 0.05],
@@ -91,18 +62,34 @@ const NUMBERS: Array[Array] = [
 	[&"spring_time", "Stages", "Stone: seconds", 5, 180, 5],
 ]
 const MOST_LEVEL := 50
-## Who can be turned alone, on top of what all the dead have: [the name of their scene, words, the stage they first
-## come on]. 0 for those who have no such stage: they always come, or stand at the end of one.
+## The dead: [the name of their scene, words, the stage they first come on, health, damage, speed]. What stands here is
+## what they have, on every stage: nothing is multiplied on top. Their damage is what a blow takes from him.
+## A first stage of 0 is for those who have none: they always come, or stand at the end of one.
 const KINDS: Array[Array] = [
-	[&"draugr", "Draugr", 0], [&"archer", "Archer", 2], [&"leaper", "Leaper", 2], [&"bloated", "Bloated", 3],
-	[&"warlock", "Seidkona (mends, casts)", 3], [&"wolf", "Wolf", 4], [&"chanter", "Chanter (shields)", 5],
-	[&"shield_bearer", "Shield-bearer", 6], [&"hexer", "Hexer (curses)", 7],
-	[&"swarm", "All sent by the swarm", 0], [&"elite", "All elites", 0],
-	[&"jarl", "Boss: Hrodvar", 0], [&"seer", "Boss: Gullveig", 0], [&"garm", "Boss: Garm", 0],
+	[&"draugr", "Draugr", 0, 13.0, 3.0, 185.0], [&"archer", "Archer", 2, 9.0, 4.5, 190.0], [&"leaper", "Leaper", 2, 10.0, 4.0, 210.0],
+	[&"bloated", "Bloated", 3, 25.0, 7.5, 125.0], [&"warlock", "Seidkona (mends, casts)", 3, 9.0, 3.5, 195.0],
+	[&"wolf", "Wolf", 4, 9.0, 5.0, 315.0], [&"chanter", "Chanter (shields)", 5, 13.0, 3.0, 215.0],
+	[&"shield_bearer", "Shield-bearer", 6, 20.0, 3.0, 185.0], [&"hexer", "Hexer (curses)", 7, 13.0, 4.0, 225.0],
+	[&"swarm", "Sent by the swarm", 0, 6.0, 2.0, 0.0],
+	[&"swift", "Elite: Swift", 0, 61.0, 6.0, 260.0], [&"hulking", "Elite: Hulking", 0, 123.0, 10.0, 160.0], [&"ancient", "Elite: Ancient", 0, 92.0, 7.5, 205.0],
+	[&"volatile", "Elite: Volatile", 0, 70.0, 6.0, 195.0], [&"twin", "Elite: Twin-souled", 0, 70.0, 6.0, 185.0],
+	[&"jarl", "Boss: Hrodvar", 0, 1120.0, 11.0, 125.0], [&"seer", "Boss: Gullveig", 0, 1140.0, 8.0, 120.0], [&"garm", "Boss: Garm", 0, 1000.0, 7.0, 165.0],
 ]
+## Those of them that are elites, in the order of Draugr.ELITES.
+const ELITES: Array[StringName] = [&"swift", &"hulking", &"ancient", &"volatile", &"twin"]
+const BOSSES: Array[StringName] = [&"jarl", &"seer", &"garm"]
+## What the file calls each number of a kind, and how far it can go.
+const COLUMNS: Array[String] = ["health", "damage", "speed", "first_stage"]
+const MOST_OF: Array[float] = [20000.0, 500.0, 600.0, 11.0]
+## The skill runes as they are here: [damage of a hit, seconds between two, enemies a throw passes through]. The hunt's
+## own are quicker and lighter. Here each blow is heavier and there are fewer of them, and every one is felt.
+const RUNES: Dictionary[StringName, Array] = {
+	&"mjolnir": [49.0, 1.0, 1], &"jotunn": [59.0, 1.3, 0], &"nifl": [28.0, 1.95, 0], &"storm": [42.0, 1.45, 0],
+	&"surtr": [35.0, 1.3, 0], &"hrim": [50.0, 1.05, 1], &"lance": [61.0, 1.45, 4],
+}
 ## The first stage of one who never comes.
 const NEVER := 11
-## What was turned for a kind: times its health, blow and pace, and its first stage. Only those that were.
+## What was turned for a kind: its health, damage, speed and first stage. Only those that were.
 static var kinds: Dictionary[StringName, Array] = {}
 ## The artifacts he begins with.
 static var artifacts: Array[StringName] = []
@@ -120,7 +107,6 @@ static var old_path := "user://dev.cfg"
 static var unreadable := false
 ## What the file says, as last read or written here.
 static var _kept := ""
-const TRACE := 0.0001
 static var _shipped: Dictionary[StringName, Variant] = {}
 static var _loaded := false
 
@@ -144,65 +130,53 @@ static func offer(stage: int) -> MapOffer:
 	return plain
 
 
-## The share of their full health the dead and their bosses have on a stage.
-static func ease_of(stage: int) -> float:
-	return foe_health * pow(foe_health_step, stage - 1)
-
-
-## The share of a blow he takes on a stage.
-static func harm_on(stage: int) -> float:
-	return harm * pow(harm_step, stage - 1)
-
-
-## The skill at the pace of a bare run.
-static func pace(spec: SkillSpec) -> void:
-	# From the rune's own wait, so that a rune or artifact that makes him faster makes all of it faster.
-	var slower := maxf(0.05, spec.rune.cooldown + wait) / spec.rune.cooldown
-	spec.cooldown *= slower
-	for element: StringName in spec.parts:
-		spec.parts[element] = float(spec.parts[element]) * slower * skill_damage
-	spec.radius *= area
-	spec.crit_chance += crit
-	if spec.rune.shape == Rune.Shape.PROJECTILE:
-		spec.pierces += through
-		spec.projectiles += thrown
-
-
 static func is_last(stage: int) -> bool:
 	return stage >= length
 
 
-## What these numbers make of one who has just come, apart from the stage: times its health, blow and pace. Never
-## nothing, so that a blow turned down to nothing can be turned up again.
-static func strength(kind: StringName, is_boss: bool) -> Vector3:
-	return times_of(kind) * Vector3(boss_health if is_boss else 1.0, foe_damage * (boss_damage if is_boss else 1.0), foe_speed).maxf(TRACE)
-
-
-## All that these numbers make of one who stands there.
+## What one who stands there has: health, damage and speed. An elite has its name's numbers whatever it is an elite
+## of, and one of the swarm is as fast as its kind.
 static func strength_of(enemy: Draugr) -> Vector3:
-	var all := strength(enemy.kind, enemy is Boss)
-	all.x *= ease_of(enemy.level.depth)
-	if enemy.elite_name != "":
-		all *= times_of(&"elite")
+	if enemy.elite_at >= 0:
+		return numbers_of(ELITES[enemy.elite_at])
+	var own := numbers_of(enemy.kind)
 	if enemy.is_fodder:
-		all *= times_of(&"swarm")
-	return all
+		var sent := numbers_of(&"swarm")
+		return Vector3(sent.x, sent.y, own.z)
+	return own
 
 
-static func times_of(kind: StringName) -> Vector3:
+static func numbers_of(kind: StringName) -> Vector3:
 	var own := kind_row(kind)
-	return Vector3(own[0], own[1], own[2]).maxf(TRACE)
+	return Vector3(own[0], own[1], own[2] if kind != &"swarm" else kind_row(&"draugr")[2])
 
 
-## Times its health, blow and pace, and the stage it first comes on.
+## Its health, damage and speed, and the stage it first comes on.
 static func kind_row(kind: StringName) -> Array:
-	return kinds[kind] if kinds.has(kind) else [1.0, 1.0, 1.0, _first_stage(kind)]
+	return kinds[kind] if kinds.has(kind) else kind_shipped(kind)
+
+
+static func kind_shipped(kind: StringName) -> Array:
+	for row: Array in KINDS:
+		if row[0] == kind:
+			return [row[3], row[4], row[5], row[2]]
+	return [1.0, 0.0, 0.0, 0]
+
+
+## Which of the COLUMNS a kind has.
+static func columns(kind: StringName) -> Array[int]:
+	var has: Array[int] = [0, 1]
+	if kind != &"swarm":
+		has.append(2)
+	if _first_stage(kind) > 0:
+		has.append(3)
+	return has
 
 
 static func set_kind(kind: StringName, column: int, value: float) -> void:
 	var own := kind_row(kind).duplicate()
 	own[column] = roundi(value) if column == 3 else value
-	if own == [1.0, 1.0, 1.0, _first_stage(kind)]:
+	if own == kind_shipped(kind):
 		kinds.erase(kind)
 	else:
 		kinds[kind] = own
@@ -285,8 +259,10 @@ static func told(main: StringName) -> String:
 	if not artifacts.is_empty():
 		lines.append("artifacts = %s" % ", ".join(PackedStringArray(artifacts)))
 	for kind: StringName in kinds:
-		var own := kinds[kind]
-		lines.append("%s: health x%s, damage x%s, speed x%s%s" % [kind, own[0], own[1], own[2], ", from stage %d" % own[3] if own[3] > 0 else ""])
+		var was := kind_shipped(kind)
+		for column: int in columns(kind):
+			if not is_equal_approx(kinds[kind][column], was[column]):
+				lines.append("%s: %s = %s (was %s)" % [kind, COLUMNS[column], kinds[kind][column], was[column]])
 	if level_ups:
 		lines.append("level_ups = on")
 	for id: StringName in changed():
@@ -313,10 +289,10 @@ static func written() -> String:
 	lines.append("supports=%s" % _names(supports))
 	lines.append("artifacts=%s" % _names(artifacts))
 	lines.append("level_ups=%s" % level_ups)
-	lines.append_array(["", "[enemies]", "", "; Times its health, damage and speed, and the first stage it comes on (0: has none, %d: never)." % NEVER])
+	lines.append_array(["", "[enemies]", "", "; What each has, on every stage. Damage is what a hit takes from your health. First stage %d: never comes." % NEVER])
 	for row: Array in KINDS:
-		var own := kind_row(row[0])
-		lines.append("%s=[%s, %s, %s, %d]" % [row[0], _plain(float(own[0])), _plain(float(own[1])), _plain(float(own[2])), own[3]])
+		var parts := columns(row[0]).map(func(column: int) -> String: return "\"%s\": %s" % [COLUMNS[column], _plain(kind_row(row[0])[column])])
+		lines.append("%s={%s}" % [row[0], ", ".join(PackedStringArray(parts))])
 	lines.append_array(Tuning.written())
 	return "\n".join(lines) + "\n"
 
@@ -401,16 +377,64 @@ static func _read(from: String) -> bool:
 			var relic := StringName(str(id))
 			if not Artifacts.row(relic).is_empty() and not artifacts.has(relic):
 				artifacts.append(relic)
-	# The old file had all kinds in one value.
+	for row: Array in KINDS:
+		var own: Variant = file.get_value("enemies", row[0], {})
+		if own is Dictionary:
+			for column: int in columns(row[0]):
+				var value: Variant = own.get(COLUMNS[column])
+				if value is float or value is int:
+					set_kind(row[0], column, clampf(float(value), 1.0 if column == 0 or column == 3 else 0.0, MOST_OF[column]))
+	if _is_old(file):
+		_read_old(file)
+	return true
+
+
+## True for a file from when these numbers were kept as times something else.
+static func _is_old(file: ConfigFile) -> bool:
+	return file.has_section_key("build", "kinds") or ["harm", "wait", "foe_health", "skill_damage"].any(func(key: String) -> bool: return file.has_section_key("numbers", key))
+
+
+## Makes plain numbers of such a file, so that what was tuned is not lost: each is as many times what ships now as it
+## was then. What it had for the later stages is left out.
+static func _read_old(file: ConfigFile) -> void:
+	var old := func(key: String, first: float) -> float:
+		var value: Variant = file.get_value("numbers", key, first)
+		return float(value) if value is float or value is int else first
+	crowd = clampi(roundi(16.0 * old.call("crowd", 0.75)), 0, 60)
+	pack = clampi(roundi(9.0 * old.call("pack", 1.0)), 1, 40)
+	var harm: float = old.call("harm", 0.5) / 0.5
+	spikes = clampf(snappedf(4.0 * harm, 0.5), 0.0, 100.0)
+	shock = clampf(snappedf(3.0 * harm, 0.5), 0.0, 100.0)
+	var all := Vector3(old.call("foe_health", 0.65) / 0.65, old.call("foe_damage", 1.0) * harm, old.call("foe_speed", 1.0))
+	var bosses := Vector3(old.call("boss_health", 1.0), old.call("boss_damage", 1.0), 1.0)
 	var turned: Variant = file.get_value("build", "kinds", {})
 	for row: Array in KINDS:
-		var own: Variant = file.get_value("enemies", row[0], turned.get(row[0], []) if turned is Dictionary else [])
+		var kind: StringName = row[0]
+		var name: StringName = &"elite" if ELITES.has(kind) else kind
+		var own: Variant = file.get_value("enemies", name, turned.get(name, []) if turned is Dictionary else [])
+		var times := all * (bosses if BOSSES.has(kind) else Vector3.ONE)
 		if own is Array and own.size() == 4:
-			for column: int in 4:
-				# Those who always come have no first stage to turn.
-				if column < 3 or row[2] > 0:
-					set_kind(row[0], column, clampf(float(own[column]), 1.0 if column == 3 else 0.0, float(NEVER)))
-	return true
+			times *= Vector3(own[0], own[1], own[2])
+			if row[2] > 0:
+				set_kind(kind, 3, clampf(float(own[3]), 1.0, float(NEVER)))
+		for column: int in columns(kind):
+			if column < 3:
+				set_kind(kind, column, clampf(snappedf(row[3 + column] * times[column], [1.0, 0.1, 1.0][column]), 1.0 if column == 0 else 0.0, MOST_OF[column]))
+	for rune: Rune in RuneLibrary.shipped():
+		if not RUNES.has(rune.id):
+			continue
+		var held: Variant = file.get_value("runes", rune.id, {})
+		var its := func(part: String) -> float: return float(held.get(part, rune.get(part))) if held is Dictionary else float(rune.get(part))
+		var beat := maxf(0.05, its.call("cooldown") + old.call("wait", 0.55))
+		var now := {
+			&"damage": its.call("damage") * old.call("skill_damage", 1.0) * beat / its.call("cooldown"), &"cooldown": beat,
+			&"radius": its.call("radius") * old.call("area", 1.0),
+			&"projectiles": its.call("projectiles") + old.call("thrown", 0.0), &"pierces": its.call("pierces") + old.call("through", 1.0)}
+		for part: Array in Tuning.rows(Tuning.Of.RUNE, rune.id):
+			if now.has(part[0]):
+				# What only the rounding changed was not turned.
+				var near: bool = absf(now[part[0]] - part[6]) < (0.5 if part[0] == &"damage" else 0.001)
+				Tuning.turn(Tuning.Of.RUNE, rune.id, part, part[6] if near else snappedf(now[part[0]], 0.01))
 
 
 static func _self() -> Script:

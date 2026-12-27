@@ -96,7 +96,7 @@ func strike() -> int:
 			caught += 1
 	var player := _level.player
 	if holds(player.ground) and not player.is_dead():
-		player.take_damage(player.max_health() * HIM, false, "Spikes")
+		player.take_damage(Bare.spikes if Bare.on else player.max_health() * HIM, false, "Spikes")
 	_level.sound(&"hit", ground)
 	queue_redraw()
 	return caught

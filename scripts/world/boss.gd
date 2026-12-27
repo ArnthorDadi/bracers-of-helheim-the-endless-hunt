@@ -78,6 +78,8 @@ func crown() -> void:
 	max_health *= END_HEALTH
 	health = max_health
 	damage *= END_DAMAGE
+	if Bare.on:
+		take_numbers()
 	_calls = END_CALLS
 	_summons_left = END_CALLS
 	_full_scale *= END_SIZE

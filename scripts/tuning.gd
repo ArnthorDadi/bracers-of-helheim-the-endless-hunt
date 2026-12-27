@@ -106,12 +106,13 @@ static func _all() -> Array[Dictionary]:
 		if rune.is_skill():
 			var thrown := rune.shape == Rune.Shape.PROJECTILE
 			var bolt := rune.shape == Rune.Shape.BOLT
-			found.append([&"damage", "Damage", false, 1.0, 1000.0, 1.0, rune.damage])
-			found.append([&"cooldown", "Wait (s)", false, 0.05, 10.0, 0.05, rune.cooldown])
+			var here := Bare.RUNES[rune.id]
+			found.append([&"damage", "Damage", false, 1.0, 1000.0, 1.0, here[0]])
+			found.append([&"cooldown", "Wait (s)", false, 0.05, 10.0, 0.05, here[1]])
 			found.append([&"radius", "Jump range" if bolt else "Thickness" if thrown else "Reach", false, 4.0, 700.0, 1.0, rune.radius])
 			if thrown:
 				found.append([&"projectiles", "Thrown", false, 1.0, 20.0, 1.0, float(rune.projectiles)])
-				found.append([&"pierces", "Passes through", false, 0.0, 20.0, 1.0, float(rune.pierces)])
+				found.append([&"pierces", "Passes through", false, 0.0, 20.0, 1.0, float(here[2])])
 			if thrown or bolt:
 				found.append([&"chains", "Jumps", false, 0.0, 20.0, 1.0, float(rune.chains)])
 			if bolt:
@@ -157,12 +158,12 @@ static func restore(of: Of, id: StringName) -> void:
 	_turned[of].erase(id)
 
 
-## The runes as they were turned, their words too.
+## The runes as they are in a bare run (Bare.RUNES) and as they were turned, their words too.
 static func dress(runes: Array[Rune]) -> Array[Rune]:
-	if not Bare.on or _turned[Of.RUNE].is_empty():
+	if not Bare.on:
 		return runes
 	for rune: Rune in runes:
-		if not is_turned(Of.RUNE, rune.id):
+		if not rune.is_skill() and not is_turned(Of.RUNE, rune.id):
 			continue
 		var words := false
 		for mod: StatMod in rune.mods:
@@ -172,6 +173,10 @@ static func dress(runes: Array[Rune]) -> Array[Rune]:
 		rune.per_level = worth(Of.RUNE, rune.id, &"per_level", rune.per_level)
 		if rune.is_skill():
 			var before := [rune.chains, rune.falloff, rune.pierces]
+			var here := Bare.RUNES[rune.id]
+			rune.damage = here[0]
+			rune.cooldown = here[1]
+			rune.pierces = here[2]
 			for part: StringName in [&"damage", &"cooldown", &"radius", &"falloff"]:
 				rune.set(part, worth(Of.RUNE, rune.id, part, rune.get(part)))
 			for part: StringName in [&"projectiles", &"pierces", &"chains"]:

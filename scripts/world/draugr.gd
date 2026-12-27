@@ -79,8 +79,6 @@ var health := 1.0
 var max_health := 1.0
 ## The name of its scene, set as it comes: what the dev menu knows it by.
 var kind: StringName = &"draugr"
-## Made only to be read (Level.measure): its pace is the middle one, not a roll.
-var measured := false
 var damage := 8.0
 ## Touching him hurts: this share of his blow when their bodies overlap, and not again for TOUCH_WAIT seconds.
 ## The wound-up blow stays the hard one. A body is touched a little inside its rim, so brushing past is free.
@@ -117,6 +115,8 @@ var _name_lift := 0.0
 var _name_tag: Node2D
 var elite_color := Color.WHITE
 ## &"bursts", &"splits" or nothing.
+## Which of the ELITES he is, or -1.
+var elite_at := -1
 var elite_trait := &""
 var ailments := Ailments.new()
 ## Seconds a Chanter's ward still holds. While it does, blows do less.
@@ -138,6 +138,8 @@ var _odd := false
 var _state := State.CHASE
 var _timer := 0.0
 var _speed := 0.0
+## How fast he is among his kind: a little slower or faster than the most of them.
+var _own_pace := 1.0
 var _knockback := Vector2.ZERO
 var _walk := 0.0
 var _flash := 0.0
@@ -172,17 +174,20 @@ func setup(p_level: Level, at: Vector2) -> void:
 	max_health = FIRST_HEALTH * pow(1.27, level.depth - 1) * Run.first_ease(level.depth) * Run.late_health(level.depth) * level.offer.times(MapOffer.Danger.TOUGH, MapOffer.TOUGHER) * Menace.eased(Menace.health, level.depth)
 	health = max_health
 	damage = 5.0 * pow(1.12, level.depth - 1) * Run.late_damage(level.depth) * Menace.eased(Menace.damage, level.depth)
-	_speed = (177.5 if measured else randf_range(150.0, 205.0)) * level.offer.times(MapOffer.Danger.HASTE, MapOffer.FASTER) * Run.late_haste(level.depth) * Menace.eased(Menace.speed, level.depth)
+	_own_pace = randf_range(150.0, 205.0) / 177.5
+	_speed = 177.5 * _own_pace * level.offer.times(MapOffer.Danger.HASTE, MapOffer.FASTER) * Run.late_haste(level.depth) * Menace.eased(Menace.speed, level.depth)
 	_fan = randf_range(-1.0, 1.0)
 	_walk = randf() * TAU
 
 
-## The dev menu made the dead this many times as strong as they were: health, blow and pace.
-func rescale(times: Vector3) -> void:
-	max_health *= times.x
-	health *= times.x
-	damage *= times.y
-	_speed *= times.z
+## In a bare run he has the plain numbers of his kind (Bare.KINDS), whatever was worked out for him before. As hurt as
+## he was: the dev menu turns them while he stands there. Not all of a kind are as fast as each other, but bosses are.
+func take_numbers() -> void:
+	var has := Bare.strength_of(self)
+	health = has.x * (health / max_health)
+	max_health = has.x
+	damage = has.y
+	_speed = has.z * (1.0 if self is Boss else _own_pace)
 
 
 ## One of the many: weaker, so that there can be many of them.
@@ -199,7 +204,7 @@ func make_fodder() -> void:
 	health = max_health
 	damage *= Menace.fodder_damage
 	if Bare.on:
-		rescale(Bare.times_of(&"swarm"))
+		take_numbers()
 
 
 ## An elite's lit edge is its own colour, a boss's is gold: they are told from the crowd at a glance.
@@ -215,6 +220,7 @@ func _light_rim() -> void:
 
 func make_elite(index: int) -> void:
 	var elite: Array = ELITES[index]
+	elite_at = index
 	elite_name = "%s %s" % [elite[0], kind_name]
 	shard_worth = Growth.ELITE
 	elite_color = elite[1]
@@ -233,7 +239,7 @@ func make_elite(index: int) -> void:
 	_speed *= elite[4]
 	damage *= elite[5]
 	if Bare.on:
-		rescale(Bare.times_of(&"elite"))
+		take_numbers()
 	radius *= elite[2]
 	bar_height *= elite[2]
 	_place_bar()

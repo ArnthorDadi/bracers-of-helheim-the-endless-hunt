@@ -126,7 +126,7 @@ func floor_now() -> int:
 
 ## The floor a stage reaches once its clock has run FLOOR_RAMP seconds.
 func full_floor() -> int:
-	return int(minf(FLOOR + FLOOR_GROWS * (_stage() - 1), FLOOR_MOST) * Menace.crowd * (Bare.crowd if Bare.on else 1.0))
+	return int(Bare.crowd * Menace.crowd) if Bare.on else int(minf(FLOOR + FLOOR_GROWS * (_stage() - 1), FLOOR_MOST) * Menace.crowd)
 
 
 func tick(delta: float) -> void:

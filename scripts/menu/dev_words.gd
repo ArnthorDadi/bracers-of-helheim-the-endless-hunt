@@ -2,30 +2,19 @@ class_name DevWords
 ## What the dev menu says about each thing: what it does, and what it comes to in this run now.
 
 const NUMBERS: Dictionary[StringName, String] = {
-	&"skill_damage": "Multiplies the damage of every hit of your skill. 2 is twice as much.",
-	&"wait": "Seconds added between two attacks. Higher is slower, but each hit is made harder by as much, so your damage a second stays the same: few heavy hits or many light ones. 0 is the pace of the full game. Below 0 is faster than it.",
-	&"area": "Multiplies how far a smash or burst reaches, and how thick a thrown weapon is. For lightning it is how far it can jump. Bigger hits more enemies at once.",
-	&"thrown": "More hammers or spears with each throw, side by side. Each hits for full damage. Does nothing for smashes, bursts and lightning.",
-	&"through": "How many more enemies a thrown weapon goes through before it stops. Does nothing for smashes, bursts and lightning.",
 	&"crit": "Chance that a hit is critical and deals double damage. 0.25 is one hit in four.",
 	&"support_gain": "The most all your support runes together may add to one hit. 0.6 is 60% more. However strong you make their damage or added fire, ice and lightning, the hit stops here, so raise this when a support rune seems to do nothing more.",
 	&"artifact_gain": "The most all your artifacts together may add to one hit. 0.4 is 40% more. Raise it when a stronger artifact changes nothing.",
 	&"heal_most": "The most health one use of your skill can give back, however many enemies it hits. For runes and artifacts that heal on a hit.",
-	&"health": "Your full health. You start every stage with all of it, and nothing heals you on the way unless a rune or artifact does.",
-	&"harm": "Multiplies all damage you take, from everything. 0.5 is half. 0 is none. No single hit can take more than half of your full health, and after a hit nothing can hurt you for 0.4 seconds.",
+	&"health": "Your full health. An enemy's Damage is taken straight from it. No single hit can take more than half of it, and after a hit nothing can hurt you for 0.4 seconds. You start every stage with all of it, and nothing heals you on the way unless a rune or artifact does.",
 	&"run_speed": "How fast you run. When you run without attacking for a moment you build up a sprint, 38% faster.",
 	&"dodges": "How many dodges you can hold. A dodge is a quick dash, and nothing hurts you while it lasts.",
 	&"dodge_wait": "Seconds until a used dodge is back.",
-	&"foe_health": "Multiplies the health of every enemy, bosses too.",
-	&"foe_damage": "Multiplies the damage of every enemy, bosses too. Unlike Damage taken it leaves out spikes in the floor.",
-	&"foe_speed": "Multiplies how fast every enemy moves, bosses too. It does not make them attack more often.",
-	&"crowd": "How full the screen is kept. While fewer enemies than this are awake, new groups keep coming, so killing faster brings them faster. Groups also come by the clock, and once a minute a ring of weak ones rushes in.",
-	&"pack": "How many enemies stand in each group that waits on the map. More makes the map fuller from the start.",
-	&"boss_health": "Multiplies the health of bosses, on top of Health for all enemies.",
-	&"boss_damage": "Multiplies the damage of bosses, on top of Damage for all enemies.",
+	&"crowd": "How many enemies the swarm keeps awake around you. While there are fewer, new groups keep coming, so killing faster brings them faster. A stage starts with a quarter of it. Groups also come by the clock, and once a minute a ring of weak ones rushes in.",
+	&"pack": "How many enemies stand in each group that waits on the map. Up to four more stand with them, by chance. The first groups of a run are smaller.",
+	&"spikes": "How much health a spike plate in the floor takes from you. Plates lie in barrows. From enemies it takes about a third of their health.",
+	&"shock": "The most health lightning takes from you when you strike an enemy in the same water you stand in. A weak hit takes less.",
 	&"length": "How many stages you must clear to win. Past the third, places and bosses come around again, with new kinds of enemies.",
-	&"foe_health_step": "Multiplies enemy health once more for each stage after the first. Enemies grow by themselves too, by a third or so each stage. At 0.7 that is about cancelled out. At 1 they get tougher fast, while you do not.",
-	&"harm_step": "Multiplies the damage you take once more for each stage after the first. Enemies hit harder by themselves on later stages, and below 1 this holds that back.",
 	&"mud": "How many patches of mud or water and how many spike plates lie on the floor. Mud slows you and enemies to 55%, water to 75%. Spikes hurt whoever steps on them, enemies most. They lie in barrows only. 0 is none.",
 	&"minutes": "How long you have on each stage. When the time is up you die.",
 	&"spring_heal": "How much of your full health the Spring of Eir gives back. It stands in side rooms with a green light in the way there, and works once.",
@@ -49,7 +38,7 @@ const PARTS: Dictionary[StringName, String] = {
 	&"aftershock": "The same ground is hit again a moment later, for this share of the damage. 0 is no second hit.",
 	&"burning": "Fire is left on the ground, and burns whoever stands in it for this share of the damage. 0 is none.",
 	&"cull": "An enemy that a hit leaves with less health than this dies at once. Not bosses.",
-	&"life_on_hit": "Health you get back for each enemy hit. One use never gives more than Most healed on the Skill page.",
+	&"life_on_hit": "Health you get back for each enemy hit. One use never gives more than Most healed on the Player page.",
 	&"skill_crit": "Added chance that a hit of this skill is critical and deals double damage.",
 	&"crit_chance": "Added chance that a hit is critical and deals double damage.",
 	&"max_health": "Health added to your full health. Below 0 takes some away.",
@@ -94,11 +83,11 @@ const PARTS: Dictionary[StringName, String] = {
 }
 ## Those that say something else for a main rune, whose numbers are its own and not added to anything.
 const OWN_PARTS: Dictionary[StringName, String] = {
-	&"damage": "Damage of one hit at level 1, before the pace of this run: the time added between attacks (Wait added, on the Skill page) makes each hit harder by as much.",
-	&"cooldown": "Seconds between two attacks. Wait added on the Skill page comes on top of it. Your damage a second is Damage divided by this number, so a longer wait here makes you weaker.",
+	&"damage": "What one hit takes from an enemy's health, at level 1 and with nothing else on you.",
+	&"cooldown": "Seconds between two attacks. Your damage a second is Damage divided by this number, so a longer wait here makes you weaker.",
 	&"radius": "How far a smash or burst reaches, how thick a thrown weapon is, or how far lightning can jump.",
 	&"projectiles": "How many are thrown at once, before runes and artifacts.",
-	&"pierces": "How many enemies it goes through before it stops. Extra pierce on the Skill page comes on top.",
+	&"pierces": "How many enemies it goes through before it stops.",
 	&"chains": "How many enemies it jumps to after the first.",
 	&"falloff": "How much of its damage is lost with each jump. 0 hits all of them as hard, 100 leaves nothing after the first.",
 }
@@ -114,22 +103,27 @@ const RISES: Dictionary[StringName, String] = {
 	&"grit": "All damage you take is less.", &"breadth": "Smashes and bursts reach further, thrown weapons are thicker, lightning jumps further.",
 }
 const KIND_COLUMNS: Array[String] = [
-	"Multiplies the health of this kind alone.", "Multiplies the damage of this kind alone. 0 makes it harmless.",
-	"Multiplies how fast this kind moves. It does not make it attack more often.",
+	"Its health, on every stage. Your hits take their damage from it.",
+	"What one hit takes from your health. 0 makes it harmless.",
+	"How fast it moves. You run at %d. It does not make it attack more often.",
 	"The first stage this kind comes on. From there it comes on every stage. 1 is from the start, 11 is never.",
 ]
 const KINDS: Dictionary[StringName, String] = {
 	&"draugr": "The common dead. Walks up to you and claws. Most of what you fight.",
-	&"archer": "Keeps its distance and shoots where you are heading. A red line shows the shot: step off it. From stage 3 it shoots twice in a row. Less health than a Draugr, but hits harder.",
+	&"archer": "Keeps its distance and shoots where you are heading. A red line shows the shot: step off it. From stage 3 it shoots twice in a row. ",
 	&"leaper": "Crouches far away, then jumps to where you stood. A ring shows where it lands: step aside. Close up it claws.",
-	&"bloated": "Slow, with twice the health. Bursts a moment after it dies, or once it reaches you, and hurts everyone near, its own kind too.",
+	&"bloated": "Slow and tough. Bursts a moment after it dies, or once it reaches you, and hurts everyone near, its own kind too.",
 	&"warlock": "Stands back. Heals the two most wounded and those beside them for 30% of their health, and shoots a bolt along a line it shows first. Kill it first.",
 	&"wolf": "Fast and weak, comes in packs. Circles you, crouches, then leaps at where you are heading. Turn or stop when it crouches.",
-	&"chanter": "Never attacks. Enemies inside its ring take only 40% of your damage. Kill it first.",
+	&"chanter": "Never attacks, but it hurts to run into. Enemies inside its ring take only 40% of your damage. Kill it first.",
 	&"shield_bearer": "Its shield stops 88% of hits from the front. Hit it as it swings, or from the side or behind.",
 	&"hexer": "Stands back and lays a circle under you, again and again. It goes off a moment later: keep moving.",
-	&"swarm": "Every enemy that comes running from outside the screen, whatever its kind. They are weaker than the ones that wait on the map: 45% of the health and 60% of the damage. Changes here come on top of their own kind's row.",
-	&"elite": "The large, coloured enemies with a name over them. Some burst or split in two as they die. How much stronger they are differs a little by name. Changes here come on top of their own kind's row.",
+	&"swarm": "The weak ones that come running from outside the screen. Whatever kind they are, they have this health and damage, and the speed of their kind.",
+	&"swift": "Elite: a large, yellow enemy with a name over it, faster than you. Whatever kind it is, it has these numbers.",
+	&"hulking": "Elite: the largest and slowest, with the most health and the hardest hit. Whatever kind it is, it has these numbers.",
+	&"ancient": "Elite: large and violet, tough and a little fast. Whatever kind it is, it has these numbers.",
+	&"volatile": "Elite: large and orange. Bursts a moment after it dies: step back. Whatever kind it is, it has these numbers.",
+	&"twin": "Elite: large and green. Two common ones rise where it falls. Whatever kind it is, it has these numbers.",
 	&"jarl": "Boss of stages 1, 4, 7 and 10, in the barrow. Slams the ground around him, leaps at you, calls Draugr as he is hurt, then throws his axe.",
 	&"seer": "Boss of stages 2, 5 and 8, in the forge. Keeps away, throws a fan of bone spears, lays curses under you, and is suddenly elsewhere when you get close.",
 	&"garm": "Boss of stages 3, 6 and 9, in the ice. A huge hound. Charges the length of the arena along a strip he shows first, bites up close, and calls wolves.",
@@ -145,33 +139,25 @@ static func number(row: Array) -> String:
 static func number_now(main: Main, id: StringName) -> String:
 	var level := main.level
 	var player := main.player
-	var stage := level.depth
 	match id:
-		&"skill_damage", &"wait", &"area", &"thrown", &"through", &"crit", &"support_gain", &"artifact_gain", &"heal_most":
-			return skill(main) + "\n" + enemy(main, &"draugr", stage)
-		&"health", &"harm", &"foe_damage":
-			return "You have %d health.\n%s\n%s" % [roundi(player.max_health()), _hits_you(main, &"draugr", stage), _hits_you(main, _boss(main), stage)]
-		&"run_speed", &"foe_speed":
-			return "You run at %d, and at %d in a sprint.\nA Draugr moves at about %d on this stage, the boss at %d." % [roundi(player.run_speed()), roundi(player.run_speed() * (1.0 + Player.SPRINT)),
-				roundi(level.measure(&"draugr", stage).z), roundi(level.measure(_boss(main), stage).z)]
+		&"crit", &"support_gain", &"artifact_gain", &"heal_most":
+			return skill(main) + "\n" + enemy(main, &"draugr")
+		&"health":
+			return "You have %d health.\n%s\n%s" % [roundi(player.max_health()), _hits_you(main, &"draugr"), _hits_you(main, _boss(main))]
+		&"run_speed":
+			return "You run at %d, and at %d in a sprint.\nA Draugr moves at about %d, the boss at %d." % [roundi(player.run_speed()), roundi(player.run_speed() * (1.0 + Player.SPRINT)),
+				roundi(Bare.numbers_of(&"draugr").z), roundi(Bare.numbers_of(_boss(main)).z)]
 		&"dodges", &"dodge_wait":
 			return "You hold %d, and each is back after %.1f seconds." % [player.max_dodges(), player.dodge_refill()]
-		&"foe_health":
-			return "%s\n%s" % [enemy(main, &"draugr", stage), enemy(main, _boss(main), stage)]
-		&"boss_health", &"boss_damage":
-			return enemy(main, _boss(main), stage)
 		&"crowd":
 			var most := level.swarm.full_floor()
 			return "At the start of a stage at least %d are kept awake around you. It rises to %d after two and a half minutes." % [int(most * Swarm.FLOOR_START), most]
 		&"pack":
-			var times := Menace.eased(Menace.pack, 1) * Bare.pack
-			return "A group has %d to %d enemies.\n%d enemies are on the map now." % [roundi(Level.PACK_SIZE * times), roundi((Level.PACK_SIZE + 4) * times), level.enemies.size()]
+			return "A group has %d to %d enemies.\n%d enemies are on the map now." % [Bare.pack, Bare.pack + 4, level.enemies.size()]
+		&"spikes", &"shock":
+			return "It takes %s of your %d health." % [_amount(hurt(main, float(Bare.number(id)))), roundi(player.max_health())]
 		&"length":
-			return "You are on stage %d of %d." % [stage, Bare.length]
-		&"foe_health_step":
-			return "Health of a Draugr, stage by stage:\n%s" % _by_stage(func(at: int) -> float: return level.measure(&"draugr", at).x)
-		&"harm_step":
-			return "What a Draugr's hit takes from you, stage by stage:\n%s" % _by_stage(func(at: int) -> float: return hurt(main, level.measure(&"draugr", at).y, at))
+			return "You are on stage %d of %d." % [level.depth, Bare.length]
 		&"mud":
 			return "%d patches and %d spike plates lie on this stage." % [level.mires.size(), level.plates.size()]
 		&"minutes":
@@ -284,9 +270,9 @@ static func told(spec: SkillSpec) -> String:
 		more.append("slays below %d%% health" % roundi(spec.cull * 100.0))
 	words += " It " + ", ".join(more) + "."
 	if spec.supports_held_back:
-		words += " Support runes are at the most they may add to a hit (%d%%, set on the Skill page)." % roundi(Bare.support_gain * 100.0)
+		words += " Support runes are at the most they may add to a hit (%d%%, set on the Player page)." % roundi(Bare.support_gain * 100.0)
 	if spec.artifacts_held_back:
-		words += " Artifacts are at the most they may add to a hit (%d%%, set on the Skill page)." % roundi(Bare.artifact_gain * 100.0)
+		words += " Artifacts are at the most they may add to a hit (%d%%, set on the Player page)." % roundi(Bare.artifact_gain * 100.0)
 	return words
 
 
@@ -304,7 +290,7 @@ static func skill_with(main: Main, id: StringName, at: int, level := 0) -> Skill
 			rune.level = level if at == i and level > 0 else Bare.levels[i]
 			linked.append(rune)
 	var spec := SkillSpec.build(skill_rune, linked, main.player.inventory.bracer.skill_mods())
-	Bare.pace(spec)
+	spec.crit_chance += Bare.crit
 	return spec
 
 
@@ -315,7 +301,7 @@ static func rune(main: Main, id: StringName, at: int) -> Array:
 	var found := RuneLibrary.find(id)
 	var says := found.description + _ailments(found.description)
 	if at == 0:
-		says += "\nMain rune: your attack. Hold the attack button and aim with the mouse. By itself, at the pace of the full game: %d damage every %s seconds." % [roundi(found.damage), _short(found.cooldown)]
+		says += "\nMain rune: your attack. Hold the attack button and aim with the mouse. By itself: %d damage every %s seconds." % [roundi(found.damage), _short(found.cooldown)]
 	else:
 		says += "\nSupport rune: changes your main rune." + (" The same rune in two places counts twice." if Bare.supports.count(id) > 1 else "")
 	var worn: bool = id == (main.bare if at == 0 else Bare.supports[at - 1])
@@ -364,20 +350,27 @@ static func with_artifact(main: Main, id: StringName) -> String:
 
 
 ## The blow that reaches him, after all that shields him.
-static func hurt(main: Main, damage: float, stage: int) -> float:
-	var player := main.player
-	return minf(damage * player.damage_taken() * Bare.harm_on(stage), player.max_health() * Player.HARDEST_BLOW)
+static func hurt(main: Main, damage: float) -> float:
+	return minf(damage * main.player.damage_taken(), main.player.max_health() * Player.HARDEST_BLOW)
 
 
-static func enemy(main: Main, kind: StringName, stage: int) -> String:
-	var has := main.level.measure(kind, stage)
-	return "%s on stage %d: %s health, moves at about %d. %s\n%s" % [name_of(kind), stage, _amount(has.x), roundi(has.z), _falls(main, has.x), _hits_you(main, kind, stage)]
+## What a number of a kind does, and what it ships with.
+static func column(kind: StringName, at: int) -> String:
+	var says := KIND_COLUMNS[at]
+	if at == 2:
+		says = says % roundi(Bare.run_speed)
+	elif at == 1 and kind == &"chanter":
+		says = "It never attacks. Running into it takes half of this from your health."
+	return "%s\nIt ships with %s." % [says, _short(Bare.kind_shipped(kind)[at])]
 
 
-static func enemy_short(main: Main, kind: StringName, stage: int) -> String:
-	var has := main.level.measure(kind, stage)
-	var harm := "no attack" if kind == &"chanter" else "hits for %s" % _amount(hurt(main, has.y, stage))
-	return "%s health, %s, dies in %d" % [_amount(has.x), harm, _count(main, has.x)]
+static func enemy(main: Main, kind: StringName) -> String:
+	return "%s %s" % [_falls(main, Bare.numbers_of(kind).x), _hits_you(main, kind)]
+
+
+static func enemy_short(main: Main, kind: StringName) -> String:
+	var has := Bare.numbers_of(kind)
+	return "%s health, %s damage, dies in %d" % [_amount(has.x), _amount(has.y), _count(main, has.x)]
 
 
 static func row_name(kind: StringName) -> String:
@@ -388,18 +381,11 @@ static func row_name(kind: StringName) -> String:
 
 
 static func name_of(kind: StringName) -> String:
-	if kind == &"swarm":
-		return "A Draugr of the swarm"
-	if kind == &"elite":
-		return "A %s Draugr" % Draugr.ELITES[0][0]
-	for row: Array in Bare.KINDS:
-		if row[0] == kind:
-			return (row[1] as String).trim_prefix("Boss: ").get_slice(" (", 0)
-	return String(kind)
+	return "One of the swarm" if kind == &"swarm" else row_name(kind).trim_prefix("Elite: ").get_slice(" (", 0)
 
 
 static func _boss(main: Main) -> StringName:
-	return [&"jarl", &"seer", &"garm"][clampi(main.level.boss_kind, 0, 2)]
+	return Bare.BOSSES[clampi(main.level.boss_kind, 0, 2)]
 
 
 static func _count(main: Main, health: float) -> int:
@@ -411,10 +397,8 @@ static func _falls(main: Main, health: float) -> String:
 	return "Dies in %d of your hits." % hits if hits != 1 else "Dies in one hit."
 
 
-static func _hits_you(main: Main, kind: StringName, stage: int) -> String:
-	if kind == &"chanter":
-		return "It does not attack."
-	var harm := hurt(main, main.level.measure(kind, stage).y, stage)
+static func _hits_you(main: Main, kind: StringName) -> String:
+	var harm := hurt(main, Bare.numbers_of(kind).y * (Draugr.TOUCH_SHARE if kind == &"chanter" else 1.0))
 	if harm < 0.01:
 		return "%s cannot hurt you." % name_of(kind)
 	return "%s hits you for %s: %d hits kill you." % [name_of(kind), _amount(harm), ceili(main.player.max_health() / harm - 0.001)]
@@ -422,20 +406,14 @@ static func _hits_you(main: Main, kind: StringName, stage: int) -> String:
 
 static func _him(main: Main) -> String:
 	var player := main.player
-	return "%d health, %d%% damage taken\nRun speed %d, %d dodge%s, back in %.1fs" % [roundi(player.max_health()), roundi(player.damage_taken() * Bare.harm_on(main.level.depth) * 100.0),
+	var shield := roundi(player.damage_taken() * 100.0)
+	return "%d health%s\nRun speed %d, %d dodge%s, back in %.1fs" % [roundi(player.max_health()), "" if shield == 100 else ", %d%% damage taken" % shield,
 		roundi(player.run_speed()), player.max_dodges(), "" if player.max_dodges() == 1 else "s", player.dodge_refill()]
 
 
 static func _brief(spec: SkillSpec) -> String:
 	return "%s a hit, every %.2fs, %s a second" % [_amount(spec.hit_damage()), spec.cooldown, _amount(spec.hit_damage() / spec.cooldown)] \
 		+ (", throws %d" % spec.projectiles if spec.rune.shape == Rune.Shape.PROJECTILE else "") + (", %d%% critical" % roundi(spec.crit_chance * 100.0) if spec.crit_chance > 0.0 else "")
-
-
-static func _by_stage(of: Callable) -> String:
-	var words: PackedStringArray = []
-	for stage: int in range(1, Bare.length + 1):
-		words.append("%d: %s" % [stage, _amount(of.call(stage))])
-	return "    ".join(words)
 
 
 static func _ailments(text: String) -> String:
@@ -449,7 +427,7 @@ static func _amount(value: float) -> String:
 
 
 static func _short(value: Variant) -> String:
-	return String.num(float(value), 2)
+	return String.num(float(value), 2).trim_suffix(".0")
 
 
 static func _clock(seconds: float) -> String:

@@ -386,31 +386,10 @@ func spawn(scene: PackedScene, at: Vector2) -> Draugr:
 	enemy.setup(self, map.constrain(at, Draugr.RADIUS))
 	enemy.kind = scene.resource_path.get_file().get_basename()
 	if Bare.on:
-		# Its health is eased for the stage in Run.first_ease already.
-		enemy.rescale(Bare.strength(enemy.kind, enemy is Boss))
+		enemy.take_numbers()
 	enemies.append(enemy)
 	actors.add_child(enemy)
 	return enemy
-
-
-## What one of a kind (Bare.KINDS) has on a stage of a bare run: its health, blow and pace. For the dev menu.
-func measure(kind: StringName, stage: int) -> Vector3:
-	var scene := "draugr" if kind == &"swarm" or kind == &"elite" else String(kind)
-	var enemy: Draugr = (load("res://scenes/%s.tscn" % scene) as PackedScene).instantiate()
-	var here := depth
-	depth = stage
-	enemy.measured = true
-	enemy.setup(self, player.ground)
-	enemy.rescale(Bare.strength(StringName(scene), enemy is Boss))
-	if kind == &"swarm":
-		enemy.make_fodder()
-	depth = here
-	var found := Vector3(enemy.max_health, enemy.damage, enemy._speed)
-	enemy.free()
-	if kind == &"elite":
-		var elite: Array = Draugr.ELITES[0]
-		found *= Vector3(elite[3], elite[5], elite[4]) * Bare.times_of(&"elite")
-	return found
 
 
 ## A draugr that attacks at once.
@@ -999,7 +978,8 @@ func _populate() -> void:
 	for spot: Vector2i in packs:
 		var pack_at := DungeonMap.to_ground(Vector2(spot))
 		var pack: Array[Draugr] = []
-		var size := (PACK_SIZE + rng.randi_range(0, 4) + _growth()) * offer.times(MapOffer.Danger.SWARM, MapOffer.LARGER) * Menace.eased(Menace.pack, 1 if Bare.on else depth) * (Bare.pack if Bare.on else 1.0)
+		var more_of_them := rng.randi_range(0, 4)
+		var size := float(Bare.pack + more_of_them) if Bare.on else (PACK_SIZE + more_of_them + _growth()) * offer.times(MapOffer.Danger.SWARM, MapOffer.LARGER) * Menace.eased(Menace.pack, depth)
 		var wolves := has_wolves(packs.find(spot))
 		for i: int in roundi(size * (WOLF_PACK_SHARE if wolves else FIRST_PACK_SHARE if first.has(spot) else 1.0)):
 			pack.append(spawn(WOLF if wolves else _kind(i), pack_at + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(10.0, PACK_SPREAD)))
@@ -1230,7 +1210,7 @@ func arc(struck: Draugr, lightning: float) -> int:
 			enemy.take_hit({&"lightning": lightning * Mire.ARC_SHARE}, Vector2.ZERO)
 			reached += 1
 	if pool.holds(player.ground) and not player.is_dead():
-		player.take_damage(minf(lightning * Mire.ARC_HIM, player.max_health() * Mire.ARC_CAP), false, "Lightning in the water")
+		player.take_damage(minf(lightning * Mire.ARC_HIM, Bare.shock if Bare.on else player.max_health() * Mire.ARC_CAP), false, "Lightning in the water")
 	sound(&"hit", pool.ground)
 	return reached
 

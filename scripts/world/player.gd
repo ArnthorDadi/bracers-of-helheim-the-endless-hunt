@@ -423,7 +423,7 @@ func take_damage(amount: float, heavy := false, attacker := "") -> void:
 		return
 	_grace_left = HIT_GRACE
 	last_hit_by = attacker
-	amount = minf(amount * damage_taken() * level.offer.harm() * (Bare.harm_on(level.depth) if Bare.on else 1.0), max_health() * HARDEST_BLOW)
+	amount = minf(amount * damage_taken() * level.offer.harm(), max_health() * HARDEST_BLOW)
 	health = maxf(0.0, health - amount)
 	lowest = minf(lowest, health / max_health())
 	if is_dead() and has_last_stand:
@@ -746,7 +746,7 @@ func _refresh() -> void:
 	skills = inventory.bracer.resolve()
 	if Bare.on:
 		for spec: SkillSpec in skills:
-			Bare.pace(spec)
+			spec.crit_chance += Bare.crit
 			if might_left > 0.0:
 				for element: StringName in spec.parts:
 					spec.parts[element] *= Bare.spring_might

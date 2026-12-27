@@ -63,7 +63,8 @@ func _think(delta: float) -> void:
 func make_elite(index: int) -> void:
 	var burst := damage
 	super(index)
-	damage = burst
+	if not Bare.on:
+		damage = burst
 
 
 func _pose() -> Pose:

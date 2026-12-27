@@ -412,13 +412,12 @@ func _climb(map_seed: int) -> void:
 func _bare_run(map_seed: int) -> void:
 	Menace.wild()
 	Menace.mire = 1.0
-	# BARE=0.4,0.65,0.8,0.8 tries those of Bare.harm, foe_health, harm_step and foe_health_step; BARE_SKILLS=mjolnir,storm only those skills.
+	# BARE=1.2,0.8 tries the dead with 1.2 times their health and 0.8 times their damage; BARE_SKILLS=mjolnir,storm only those skills.
 	var knobs := OS.get_environment("BARE").split_floats(",", false)
-	if knobs.size() == 4:
-		Bare.harm = knobs[0]
-		Bare.foe_health = knobs[1]
-		Bare.harm_step = knobs[2]
-		Bare.foe_health_step = knobs[3]
+	if knobs.size() == 2:
+		for row: Array in Bare.KINDS:
+			for column: int in 2:
+				Bare.set_kind(row[0], column, row[3 + column] * knobs[column])
 	var only := OS.get_environment("BARE_SKILLS").split(",", false)
 	for skill: Array in Bare.SKILLS:
 		if not only.is_empty() and not only.has(String(skill[0])):
@@ -454,9 +453,19 @@ func _check_bare() -> void:
 	var player := _main.player
 	var chests := func() -> int: return level.actors.get_children().filter(func(node: Node) -> bool: return node is Chest).size()
 	_expect("a bare run begins in the fight, with the skill he chose", Bare.on and not level.is_home and level.depth == 1 and player.skills.size() == 1 and player.skills[0].rune.id == &"jotunn")
-	var smash := RuneLibrary.find(&"jotunn")
-	_expect("he strikes slower than in a hunt, and as much harder: every %.2fs for %d" % [player.skills[0].cooldown, roundi(player.skills[0].hit_damage())],
-		is_equal_approx(player.skills[0].cooldown, smash.cooldown + Bare.wait) and is_equal_approx(player.skills[0].hit_damage() / player.skills[0].cooldown, smash.damage / smash.cooldown))
+	_expect("he strikes as his rune says: every %.2fs for %d" % [player.skills[0].cooldown, roundi(player.skills[0].hit_damage())],
+		is_equal_approx(player.skills[0].cooldown, 1.3) and is_equal_approx(player.skills[0].hit_damage(), 59.0) and is_equal_approx(RuneLibrary.find(&"jotunn").damage, 59.0))
+	# A number of an enemy is the number: what it says is what he has, and what his blow takes.
+	var off: Array = level.enemies.filter(func(one: Draugr) -> bool:
+		var has := Bare.numbers_of(Bare.ELITES[one.elite_at] if one.elite_at >= 0 else one.kind)
+		return one.max_health != has.x or one.damage != has.y or absf(one._speed / has.z - 1.0) > 0.16)
+	_expect("each has the plain numbers of its kind: %s" % [off], off.is_empty())
+	var before_blow := player.health
+	player._grace_left = 0.0
+	player.take_damage(Bare.numbers_of(&"draugr").y)
+	_expect("a blow takes its number from him", is_equal_approx(before_blow - player.health, 3.0))
+	player.health = player.max_health()
+	player._grace_left = 0.0
 	_expect("it says how long it is", Run.title(1) == "Stage 1 of 3")
 	_expect("no bonus, no gift, no side weapon and no last stand", player.inventory.bracer.boons.is_empty() and player.side_skills.is_empty() and not player.has_last_stand)
 	_expect("no chest stands on the map, and the bosses and the dead do", chests.call() == 0 and level.boss != null and level.enemies.size() > 10)
@@ -573,7 +582,7 @@ func _check_dev() -> void:
 	_expect("nothing is changed at first", not Bare.is_tuned())
 	# Everything on the pages is explained, and asking changes nothing.
 	var silent: Array = Bare.NUMBERS.filter(func(row: Array) -> bool: return DevWords.number(row).length() < 40 or DevWords.number_now(_main, row[0]) == "")
-	silent.append_array(Bare.KINDS.filter(func(row: Array) -> bool: return DevWords.KINDS.get(row[0], "") == "" or DevWords.enemy(_main, row[0], 1) == ""))
+	silent.append_array(Bare.KINDS.filter(func(row: Array) -> bool: return DevWords.KINDS.get(row[0], "") == "" or DevWords.enemy(_main, row[0]) == "" or DevWords.enemy_short(_main, row[0]) == ""))
 	_expect("every number and every enemy is explained: %s" % [silent], silent.is_empty())
 	var asked_before := [player.skills[0].hit_damage(), player.max_health(), player.inventory.artifacts.held.size(), level.depth, level.enemies.size()]
 	for one: Array in Artifacts.ALL:
@@ -585,8 +594,8 @@ func _check_dev() -> void:
 	player.inventory.changed.emit()
 	_expect("asking changes nothing", asked_before == [player.skills[0].hit_damage(), player.max_health(), player.inventory.artifacts.held.size(), level.depth, level.enemies.size()])
 	var common: Draugr = level.enemies.filter(func(one: Draugr) -> bool: return one.kind == &"draugr" and one.elite_name == "")[0]
-	_expect("what it says of an enemy is what that enemy has, and of the boss", is_equal_approx(level.measure(&"draugr", 1).x, common.max_health) and is_equal_approx(level.measure(&"draugr", 1).y, common.damage)
-		and is_equal_approx(level.measure(&"jarl", 1).x, level.boss.max_health) and is_equal_approx(level.measure(&"jarl", 1).y, level.boss.damage) and is_equal_approx(level.measure(&"jarl", 1).z, level.boss._speed))
+	_expect("what it says of an enemy is what that enemy has, and of the boss", DevWords.enemy_short(_main, &"draugr").begins_with("%d health, %d damage" % [common.max_health, common.damage])
+		and DevWords.enemy_short(_main, &"jarl").begins_with("%d health, %d damage" % [level.boss.max_health, level.boss.damage]))
 	var quick := DevWords.skill_with(_main, &"haste", 1)
 	_expect("a rune that makes him faster does so at this pace too", is_equal_approx(quick.cooldown, player.skills[0].cooldown / 1.25) and quick.hit_damage() < player.skills[0].hit_damage())
 	# Q and E go around the pages, each with a list, pictures and words for every row.
@@ -602,7 +611,7 @@ func _check_dev() -> void:
 		_expect("every row of %s has a picture and words: %s" % [DevMenu.TITLES[menu._tab], mute], mute.is_empty() and menu._list.get_child(0).get_child_count() > 4)
 		await _press(&"skill_4")
 		await process_frame
-	_expect("E goes through all the pages and around: %s" % [seen], seen == ([0, 1, 2, 3, 4, 5, 6, 7] as Array[int]) and menu._tab == 0)
+	_expect("E goes through all the pages and around: %s" % [seen], seen == ([0, 1, 2, 3, 4, 5, 6] as Array[int]) and menu._tab == 0)
 	await _press(&"skill_3")
 	await process_frame
 	_expect("Q goes the other way, and a click on a tab opens it", menu._tab == DevMenu.Page.TOOLS)
@@ -653,29 +662,26 @@ func _check_dev() -> void:
 		Bare.set_number(row[0], float(Bare.shipped(row[0])))
 		return not took)
 	_expect("each number turns: %s" % [stuck], stuck.is_empty() and Bare.changed().is_empty())
-	var foe: Draugr = level.enemies.filter(func(one: Draugr) -> bool: return not one is Boss)[0]
+	var foe: Draugr = level.enemies.filter(func(one: Draugr) -> bool: return one.kind == &"draugr" and one.elite_name == "")[0]
 	var was := [foe.max_health, foe.damage, level.boss.max_health, level.boss.damage, player.skills[0].hit_damage(), player.skills[0].cooldown]
 	player.health = player.max_health() * 0.5
-	menu.turn(&"foe_health", Bare.foe_health * 2.0)
-	menu.turn(&"foe_damage", 3.0)
-	menu.turn(&"boss_health", 2.0)
+	foe.health = foe.max_health * 0.5
+	menu.turn_kind(foe.kind, 0, 26.0)
+	menu.turn_kind(foe.kind, 1, 9.0)
+	menu.turn_kind(level.boss.kind, 0, 2000.0)
 	menu.turn(&"health", 300.0)
-	menu.turn(&"skill_damage", 2.0)
-	menu.turn(&"thrown", 2.0)
-	_expect("the dead who stand there follow, and the boss", is_equal_approx(foe.max_health, was[0] * 2.0) and is_equal_approx(foe.health, foe.max_health) and is_equal_approx(foe.damage, was[1] * 3.0)
-		and is_equal_approx(level.boss.max_health, was[2] * 4.0) and is_equal_approx(level.boss.damage, was[3] * 3.0))
-	_expect("so does he: %d of %d" % [player.health, player.max_health()], is_equal_approx(player.max_health(), 300.0) and is_equal_approx(player.health, 150.0)
-		and is_equal_approx(player.skills[0].hit_damage(), was[4] * 2.0) and is_equal_approx(player.skills[0].cooldown, was[5]) and player.skills[0].projectiles == 3)
+	_expect("the dead who stand there follow, as hurt as they were, and the boss", foe.max_health == 26.0 and is_equal_approx(foe.health, 13.0) and foe.damage == 9.0 and level.boss.max_health == 2000.0 and level.boss.damage == was[3])
+	_expect("so does he: %d of %d" % [player.health, player.max_health()], is_equal_approx(player.max_health(), 300.0) and is_equal_approx(player.health, 150.0) and is_equal_approx(player.skills[0].hit_damage(), was[4]))
 	# A new one is as strong as those who were turned.
 	seed(4)
 	var late := level.spawn(Level.DRAUGR, foe.ground)
-	_expect("whoever comes later is as strong", is_equal_approx(late.max_health, foe.max_health / (Menace.fodder_health if foe.is_fodder else 1.0)))
+	_expect("whoever comes later is as strong", late.max_health == 26.0 and late.damage == 9.0)
 	Bare.supports[0] = &"splinter"
 	Bare.levels[0] = 5
 	Bare.levels[1] = 3
 	menu._dress()
-	_expect("a support rune and levels change his skill", player.skills[0].projectiles == 5 and player.inventory.bracer.supports().size() == 1 and player.inventory.bracer.supports()[0].level == 3 and player.inventory.bracer.main_rune().level == 5 and player.inventory.bracer.mods.is_empty())
-	for page: int in [DevMenu.Page.SKILL, DevMenu.Page.PLAYER, DevMenu.Page.STAGES, DevMenu.Page.TOOLS]:
+	_expect("a support rune and levels change his skill", player.skills[0].projectiles == 3 and player.inventory.bracer.supports().size() == 1 and player.inventory.bracer.supports()[0].level == 3 and player.inventory.bracer.main_rune().level == 5 and player.inventory.bracer.mods.is_empty())
+	for page: int in [DevMenu.Page.PLAYER, DevMenu.Page.STAGES, DevMenu.Page.TOOLS]:
 		menu.show_tab(page)
 		await _frames(3)
 		await _screenshot("dev_%s" % DevMenu.TITLES[page].to_lower())
@@ -690,16 +696,16 @@ func _check_dev() -> void:
 	await process_frame
 	_expect("P goes back to the fight", not menu.visible and not paused)
 	var text := FileAccess.get_file_as_string(Bare.path)
-	_expect("the file has every number, rune and enemy, a line each", text.contains("\nhealth=300.0\n") and text.contains("\nrun_speed=235.0\n") and text.contains("supports=[\"splinter\", ") and text.contains("\narcher=[1.0, 1.0, 1.0, 2]\n"))
+	_expect("the file has every number, rune and enemy, a line each", text.contains("\nhealth=300.0\n") and text.contains("\nrun_speed=235.0\n") and text.contains("supports=[\"splinter\", ") and text.contains("\narcher={\"health\": 9.0, \"damage\": 4.5, \"speed\": 190.0, \"first_stage\": 2}\n"))
 	# As if the game was started again.
 	Bare.reset()
 	_expect("a reset is the shipped game", not Bare.is_tuned())
 	Bare._loaded = false
 	Bare.load_once()
-	_expect("all of it is kept", is_equal_approx(Bare.health, 300.0) and is_equal_approx(Bare.foe_damage, 3.0) and Bare.supports[0] == &"splinter" and Bare.levels[0] == 5)
+	_expect("all of it is kept", is_equal_approx(Bare.health, 300.0) and Bare.numbers_of(&"draugr") == Vector3(26.0, 9.0, 185.0) and Bare.supports[0] == &"splinter" and Bare.levels[0] == 5)
 	menu.go_to_stage(3)
 	await process_frame
-	_expect("it goes to a stage, with the build", level.depth == 3 and not paused and player.skills[0].projectiles == 5)
+	_expect("it goes to a stage, with the build", level.depth == 3 and not paused and player.skills[0].projectiles == 3)
 	_main.bare = &"jotunn"
 	_main._start_bare()
 	await process_frame
@@ -716,28 +722,32 @@ func _check_dev() -> void:
 	var plain: Draugr = level.enemies.filter(func(one: Draugr) -> bool: return one.kind == &"draugr" and one.elite_name == "")[0]
 	var elite: Draugr = level.enemies.filter(func(one: Draugr) -> bool: return one.elite_name != "")[0]
 	var one_was := [archer.max_health, archer.damage, archer._speed, plain.max_health, elite.max_health, level.boss.max_health, level.boss._speed]
-	menu.turn_kind(&"archer", 0, 3.0)
+	menu.turn_kind(&"archer", 0, 30.0)
 	menu.turn_kind(&"archer", 1, 0.0)
-	menu.turn_kind(&"archer", 2, 0.5)
-	menu.turn_kind(&"elite", 0, 2.0)
-	menu.turn_kind(level.boss.kind, 0, 0.5)
-	menu.turn(&"foe_speed", 1.5)
-	_expect("one kind is turned and no other: archers, elites, this boss", is_equal_approx(archer.max_health, one_was[0] * 3.0) and archer.damage < 0.01 and is_equal_approx(archer._speed, one_was[2] * 0.75)
-		and is_equal_approx(plain.max_health, one_was[3]) and is_equal_approx(elite.max_health, one_was[4] * 2.0) and is_equal_approx(level.boss.max_health, one_was[5] * 0.5) and is_equal_approx(level.boss._speed, one_was[6] * 1.5))
-	menu.turn_kind(&"archer", 1, 1.0)
+	menu.turn_kind(&"archer", 2, 95.0)
+	menu.turn_kind(Bare.ELITES[elite.elite_at], 0, 200.0)
+	menu.turn_kind(level.boss.kind, 0, 500.0)
+	_expect("one kind is turned and no other: archers, elites, this boss", archer.max_health == 30.0 and archer.damage == 0.0 and is_equal_approx(archer._speed, one_was[2] * 0.5)
+		and plain.max_health == one_was[3] and elite.max_health == 200.0 and level.boss.max_health == 500.0 and level.boss._speed == one_was[6])
+	menu.turn_kind(&"archer", 1, 4.5)
 	_expect("a blow turned to nothing comes back", is_equal_approx(archer.damage, one_was[1]))
 	var fresh := level.spawn(Level.ARCHER, archer.ground)
 	var fresh_boss := level.spawn(Level.BOSSES[level.boss_kind], archer.ground)
 	_expect("who comes later is the same, a boss's pace too", is_equal_approx(fresh.max_health, archer.max_health) and is_equal_approx(fresh.damage, archer.damage) and is_equal_approx(fresh_boss._speed, level.boss._speed) and is_equal_approx(fresh_boss.max_health, level.boss.max_health))
-	menu._foe = &"all"
+	menu._foe = &"draugr"
 	menu._scrolled.clear()
 	menu.show_tab(DevMenu.Page.ENEMIES)
 	await _frames(4)
-	await _screenshot("dev_enemies_all")
-	await _click(menu._list.get_child(0).get_child(3) as Button)
+	await _screenshot("dev_enemies_first")
+	await _click(menu._list.get_child(0).get_child(1) as Button)
 	await _frames(2)
-	_expect("a click on an enemy brings its numbers", menu._foe == &"archer" and menu._title.text == "Archer" and menu._own.get_child_count() == 4 and is_equal_approx((menu._own.find_children("*", "SpinBox", true, false)[0] as SpinBox).value, 3.0))
+	_expect("a click on an enemy brings its numbers", menu._foe == &"archer" and menu._title.text == "Archer" and menu._own.get_child_count() == 4 and is_equal_approx((menu._own.find_children("*", "SpinBox", true, false)[0] as SpinBox).value, 30.0))
 	await _screenshot("dev_enemies")
+	menu._back.pressed.emit()
+	await _frames(2)
+	_expect("one enemy goes back to what it ships as, and no other", archer.max_health == 9.0 and not menu._back.visible and not Bare.kinds.has(&"archer") and level.boss.max_health == 500.0 and (menu._own.find_children("*", "SpinBox", true, false)[0] as SpinBox).value == 9.0)
+	menu._own.find_children("*", "SpinBox", true, false)[0].value = 30.0
+	_expect("a slider turns it", archer.max_health == 30.0 and menu._back.visible)
 	# Every kind has its usual first stage, and one can be let in early or kept out.
 	_expect("the first stages are those of a hunt", Bare._first_stage(&"archer") == Level.ARCHERS_FROM and Bare._first_stage(&"leaper") == Level.LEAPERS_FROM and Bare._first_stage(&"bloated") == Level.BLOATED_FROM and Bare._first_stage(&"warlock") == Level.WARLOCKS_FROM
 		and Bare._first_stage(&"wolf") == Level.WOLVES_FROM and Bare._first_stage(&"chanter") == Level.CHANTERS_FROM and Bare._first_stage(&"shield_bearer") == Level.SHIELDS_FROM and Bare._first_stage(&"hexer") == Level.HEXERS_FROM)
@@ -755,13 +765,13 @@ func _check_dev() -> void:
 	await _frames(2)
 	await _screenshot("dev_artifacts")
 	_expect("a long list scrolls", menu._list.get_v_scroll_bar().max_value > menu._list.size.y * 2.0)
-	_expect("all of it is told", Bare.told(_main.bare).contains("artifacts = megingjord, gungnir") and Bare.told(_main.bare).contains("hexer: health x1.0, damage x1.0, speed x1.0, from stage 1"))
+	_expect("all of it is told", Bare.told(_main.bare).contains("artifacts = megingjord, gungnir") and Bare.told(_main.bare).contains("hexer: first_stage = 1 (was 7)"))
 	menu.close()
 	Bare.reset()
 	Bare._loaded = false
 	Bare.load_once()
 	_main._start_bare()
-	_expect("and kept for the next run", player.inventory.artifacts.held.size() == 2 and Bare.kind_row(&"hexer")[3] == 1 and is_equal_approx(Bare.kind_row(&"archer")[0], 3.0))
+	_expect("and kept for the next run", player.inventory.artifacts.held.size() == 2 and Bare.kind_row(&"hexer")[3] == 1 and Bare.kind_row(&"archer")[0] == 30.0)
 	menu.hold(&"gungnir", false)
 	_expect("one can be put away", player.inventory.artifacts.held == ([&"megingjord"] as Array[StringName]))
 	menu.open()
@@ -804,12 +814,12 @@ func _check_dev() -> void:
 	_expect("a change is in the file at once, and the skill", now.contains("\nrun_speed=300.0\n") and now.contains("skill=\"storm\""))
 	menu.close()
 	_expect("and back when it closes", _main.hud.visible)
-	_write(Bare.path, now.replace("run_speed=300.0", "run_speed=320").replace("wolf=[1.0", "wolf=[2.5"))
+	_write(Bare.path, now.replace("run_speed=300.0", "run_speed=320").replace("wolf={\"health\": 9.0", "wolf={\"health\": 22"))
 	menu.open()
 	menu.close()
 	_expect("looking alone does not write over it", FileAccess.get_file_as_string(Bare.path).contains("run_speed=320"))
 	Bare.load_now()
-	_expect("a file changed elsewhere holds", is_equal_approx(Bare.run_speed, 320.0) and is_equal_approx(Bare.kind_row(&"wolf")[0], 2.5) and Bare.skill == &"storm")
+	_expect("a file changed elsewhere holds", is_equal_approx(Bare.run_speed, 320.0) and Bare.kind_row(&"wolf")[0] == 22.0 and Bare.skill == &"storm")
 	# A merge left unfinished is not written over.
 	var torn := "<<<<<<< HEAD\n[numbers]\nhealth=200.0\n=======\nhealth=300.0\n>>>>>>> other\n"
 	_write(Bare.path, torn)
@@ -821,10 +831,15 @@ func _check_dev() -> void:
 	Bare.old_path = Bare.path + ".before"
 	_write(Bare.old_path, "[numbers]\n\nhealth=250.0\n\n[build]\n\nsupports=Array[StringName]([&\"splinter\", &\"\", &\"\", &\"\"])\nlevels=Array[int]([3, 1, 1, 1, 1])\nlevel_ups=false\nartifacts=Array[StringName]([&\"pelt\"])\nkinds=Dictionary[StringName, Array]({\n&\"archer\": [3.0, 1.0, 1.0, 2]\n})\n")
 	Bare.load_now()
-	_expect("the old file is taken over", is_equal_approx(Bare.health, 250.0) and Bare.supports[0] == &"splinter" and Bare.levels[0] == 3 and Bare.artifacts == ([&"pelt"] as Array[StringName]) and is_equal_approx(Bare.kind_row(&"archer")[0], 3.0)
+	_expect("the old file is taken over, its times made plain numbers", is_equal_approx(Bare.health, 250.0) and Bare.supports[0] == &"splinter" and Bare.levels[0] == 3 and Bare.artifacts == ([&"pelt"] as Array[StringName]) and Bare.kind_row(&"archer")[0] == 27.0 and Tuning.count() == 0
 		and FileAccess.get_file_as_string(Bare.path).contains("health=250.0") and not FileAccess.file_exists(Bare.old_path))
 	DirAccess.remove_absolute(Bare.old_path + ".old")
 	Bare.old_path = ""
+	# So is one from when the repo had them as times something: harder, slower and with one enemy and one rune turned.
+	_write(Bare.path, "[numbers]\nharm=1.0\nfoe_health=1.3\nboss_health=0.5\nwait=1.05\nthrough=1\ncrowd=1.5\n\n[enemies]\nwolf=[2.0, 0.5, 1.0, 1]\nelite=[0.5, 1.0, 1.0, 0]\n\n[runes]\nmjolnir={\"damage\": 44.0, \"cooldown\": 0.45}\n")
+	Bare.load_now()
+	_expect("an older file of the repo is made plain", Bare.numbers_of(&"draugr") == Vector3(26.0, 6.0, 185.0) and Bare.numbers_of(&"wolf") == Vector3(36.0, 5.0, 315.0) and Bare.kind_row(&"wolf")[3] == 1 and Bare.numbers_of(&"swift").x == 61.0
+		and Bare.numbers_of(&"jarl") == Vector3(1120.0, 22.0, 125.0) and Bare.crowd == 24 and Bare.spikes == 8.0 and is_equal_approx(RuneLibrary.find(&"mjolnir").cooldown, 1.5) and absf(RuneLibrary.find(&"mjolnir").damage - 146.67) < 0.01 and RuneLibrary.find(&"mjolnir").pierces == 1)
 	# The one in the repo is whole.
 	DirAccess.remove_absolute(Bare.path)
 	var its := Bare.path
@@ -877,7 +892,7 @@ func _check_dev_parts(menu: DevMenu) -> void:
 	var turn := func(of: Tuning.Of, id: StringName, part: StringName, to: float) -> void: menu.turn_part(of, id, row_of.call(of, id, part), to)
 	var was: SkillSpec = player.skills[0]
 	var plain := [was.hit_damage(), was.projectiles, was.chains, was.radius]
-	turn.call(Tuning.Of.RUNE, &"mjolnir", &"damage", 44.0)
+	turn.call(Tuning.Of.RUNE, &"mjolnir", &"damage", 98.0)
 	turn.call(Tuning.Of.RUNE, &"mjolnir", &"projectiles", 3.0)
 	turn.call(Tuning.Of.RUNE, &"mjolnir", &"chains", 2.0)
 	turn.call(Tuning.Of.RUNE, &"mjolnir", &"radius", 32.0)
@@ -900,7 +915,7 @@ func _check_dev_parts(menu: DevMenu) -> void:
 	turn.call(Tuning.Of.UPGRADE, &"shards", &"pays", 4.0)
 	bag.growth.taken.assign([Growth.SIDE_BASE + 1])
 	menu._dress()
-	_expect("and levels, experience and side weapons", Growth.need(3) == 7 and Growth.pays(Growth.KILL) == 4 and Growth.pays(Growth.BOSS) == 10 and is_equal_approx(bag.side_specs()[0].hit_damage(), 34.0))
+	_expect("and levels, experience and side weapons", Growth.need(3) == 7 and Growth.pays(Growth.KILL) == 4 and Growth.pays(Growth.BOSS) == 10 and is_equal_approx(bag.side_specs()[0].hit_damage(), 59.0))
 	turn.call(Tuning.Of.RUNE, &"claim", &"cull", 0.5)
 	var held_back: float = player.skills[0].hit_damage()
 	turn.call(Tuning.Of.RUNE, &"splinter", &"damage", 8.0)
@@ -923,7 +938,7 @@ func _check_dev_parts(menu: DevMenu) -> void:
 			_expect("a slider turns it", is_equal_approx(RuneLibrary.find(&"mjolnir").damage, 30.0))
 			menu._back.pressed.emit()
 			await _frames(2)
-			_expect("one rune goes back to what it ships as, and no other", is_equal_approx(RuneLibrary.find(&"mjolnir").damage, 22.0) and not menu._back.visible and Tuning.is_turned(Tuning.Of.RUNE, &"splinter") and is_equal_approx((menu._own.find_children("*", "SpinBox", true, false)[1] as SpinBox).value, 22.0))
+			_expect("one rune goes back to what it ships as, and no other", is_equal_approx(RuneLibrary.find(&"mjolnir").damage, 49.0) and not menu._back.visible and Tuning.is_turned(Tuning.Of.RUNE, &"splinter") and is_equal_approx((menu._own.find_children("*", "SpinBox", true, false)[1] as SpinBox).value, 49.0))
 			menu._place = 1
 			menu._fill()
 			await _frames(3)

@@ -6,18 +6,17 @@ extends Control
 ## A change holds at once, for him and for the dead that stand there; the rows with a star wait for the next stage.
 ## All of it is written to balance.cfg in the project (Bare.save), and Copy puts it into words to send.
 
-enum Page { RUNES, ARTIFACTS, UPGRADES, SKILL, PLAYER, ENEMIES, STAGES, TOOLS }
+enum Page { RUNES, ARTIFACTS, UPGRADES, PLAYER, ENEMIES, STAGES, TOOLS }
 
 const KEYS: Array[Key] = [KEY_P, KEY_F1]
-const TITLES: Array[String] = ["Runes", "Artifacts", "Upgrades", "Skill", "Player", "Enemies", "Stages", "Tools"]
+const TITLES: Array[String] = ["Runes", "Artifacts", "Upgrades", "Player", "Enemies", "Stages", "Tools"]
 const LINES: Array[String] = [
 	"Choose a place on the left, then the rune that goes in it. Every number of the rune is on the right.",
 	"Click to hold one, click again to put it away. Its numbers are on the right. A star: needs level ups. Dim: nothing for your main rune.",
 	"What you gain at each level, and how levels, rarity and side weapons work.",
-	"Your attack, whichever main rune you use.",
-	"You yourself.",
-	"Choose an enemy, then turn its numbers on the right.",
-	"How long a run is, and how much harder each stage gets.",
+	"You yourself. What your attack does is on the Runes page, in your main rune.",
+	"Choose an enemy, then turn its numbers on the right. It has them on every stage.",
+	"How long a run is, how many enemies there are, and what lies on the floor.",
 	"Things to do in the run you are in.",
 ]
 const HINT := "Q  E  page      Esc  back      Gold: changed      *  from the next stage or restart"
@@ -48,24 +47,20 @@ const BAR := 14.0
 const SAVE_EACH := 0.5
 ## Artifacts about experience and finds: a bare run has none of that unless its levels are on.
 const NEEDS_LEVELS: Array[StringName] = [&"mead", &"bargain", &"draupnir", &"ring"]
-## Those of the numbers for all enemies that are about bosses alone.
-const OF_BOSSES: Array[StringName] = [&"boss_health", &"boss_damage"]
 const HEALTH_COLOR := Palette.DANGER
 const FOE_COLOR := Palette.BETTER
 const STEEL := Palette.ICE
 ## A picture for each number and each thing to do: one of RuneArt's, and its colour.
 const PICTURES: Dictionary[StringName, Array] = {
-	&"skill_damage": [&"mjolnir", Palette.LIT], &"wait": [&"relic_hourglass", Palette.GOLD], &"area": [&"reach", Palette.RENOWN],
-	&"thrown": [&"splinter", STEEL], &"through": [&"awl", STEEL], &"crit": [&"eye", Palette.GOLD],
+	&"crit": [&"eye", Palette.GOLD],
 	&"support_gain": [&"weight", Palette.RENOWN], &"artifact_gain": [&"weight", Palette.GOLD], &"heal_most": [&"mercy", HEALTH_COLOR],
 	&"levels": [&"relic_mead", Palette.RENOWN], &"shards": [&"soul", Palette.RENOWN], &"rarity": [&"renown", Palette.GOLD], &"side": [&"volley", STEEL],
 	&"might": [&"rage", Palette.DANGER], &"hide": [&"rest", HEALTH_COLOR], &"eye": [&"eye", Palette.GOLD], &"wind": [&"haste", STEEL],
 	&"stride": [&"relic_horseshoe", STEEL], &"blood": [&"mercy", HEALTH_COLOR], &"grit": [&"relic_hide", Palette.LIT], &"breadth": [&"reach", Palette.RENOWN],
-	&"health": [&"rest", HEALTH_COLOR], &"harm": [&"relic_hide", Palette.LIT], &"run_speed": [&"relic_horseshoe", STEEL],
+	&"health": [&"rest", HEALTH_COLOR], &"run_speed": [&"relic_horseshoe", STEEL],
 	&"dodges": [&"relic_cloak", Palette.RENOWN], &"dodge_wait": [&"haste", Palette.RENOWN],
-	&"foe_health": [&"rest", FOE_COLOR], &"foe_damage": [&"relic_claw", FOE_COLOR], &"foe_speed": [&"haste", FOE_COLOR], &"crowd": [&"soul", FOE_COLOR], &"pack": [&"volley", FOE_COLOR],
-	&"boss_health": [&"rest", Palette.GOLD], &"boss_damage": [&"relic_fang", Palette.GOLD],
-	&"length": [&"relic_boot", Palette.LIT], &"foe_health_step": [&"rage", FOE_COLOR], &"harm_step": [&"rage", HEALTH_COLOR], &"mud": [&"tide", Palette.WORSE], &"minutes": [&"relic_hourglass", Palette.GOLD],
+	&"foe_health": [&"rest", FOE_COLOR], &"spikes": [&"awl", HEALTH_COLOR], &"shock": [&"tide", Palette.GOLD], &"foe_damage": [&"relic_claw", FOE_COLOR], &"foe_speed": [&"haste", FOE_COLOR], &"crowd": [&"soul", FOE_COLOR], &"pack": [&"volley", FOE_COLOR],
+	&"length": [&"relic_boot", Palette.LIT], &"mud": [&"tide", Palette.WORSE], &"minutes": [&"relic_hourglass", Palette.GOLD],
 	&"spring_heal": [&"mercy", Palette.BETTER], &"spring_might": [&"mjolnir", Palette.GOLD], &"spring_time": [&"relic_hourglass", Palette.LIT],
 	&"go": [&"relic_boot", Palette.LIT], &"deathless": [&"relic_brisingamen", Palette.GOLD], &"level_ups": [&"relic_mead", Palette.GOLD],
 	&"heal": [&"mercy", HEALTH_COLOR], &"kill_all": [&"claim", FOE_COLOR], &"kill_boss": [&"crown", Palette.GOLD], &"restart": [&"recall", STEEL], &"copy": [&"renown", STEEL], &"reset": [&"maw", Palette.DANGER],
@@ -117,8 +112,8 @@ var _rewrite: Array[Callable] = []
 var _save_in := SAVE_EACH
 ## The place a rune is chosen for: 0 for the main one, then the supports.
 var _place := 0
-## The enemy whose numbers stand in the panel: a kind, &"all" or &"bosses".
-var _foe: StringName = &"all"
+## The enemy whose numbers stand in the panel.
+var _foe: StringName = &"draugr"
 ## The list that scrolls, and how far down each page's was.
 var _list: ScrollContainer
 var _scrolled: Dictionary[int, int] = {}
@@ -562,13 +557,13 @@ func _enemy_icon(kind: StringName) -> Callable:
 
 
 func _stand(frame: Icon, kind: StringName, side: float) -> void:
-	var scene := "draugr" if [&"swarm", &"elite", &"all"].has(kind) else "jarl" if kind == &"bosses" else String(kind)
+	var scene := "draugr" if kind == &"swarm" or Bare.ELITES.has(kind) else String(kind)
 	var enemy: Draugr = (load("res://scenes/%s.tscn" % scene) as PackedScene).instantiate()
 	enemy.setup(main.level, main.player.ground)
 	enemy.process_mode = Node.PROCESS_MODE_DISABLED
 	frame.add_child(enemy)
-	if kind == &"elite":
-		enemy.make_elite(0)
+	if Bare.ELITES.has(kind):
+		enemy.make_elite(Bare.ELITES.find(kind))
 		enemy._body.modulate = enemy.elite_color
 	enemy._bar.visible = false
 	if enemy is ShieldBearer:
@@ -702,27 +697,21 @@ func choose_rune(at: int, id: StringName) -> void:
 	_dress()
 
 
-## Every enemy on the left, all of them together first. The numbers of the chosen one stand in the panel.
+## Every enemy on the left. The numbers of the chosen one stand in the panel.
 func _fill_enemies() -> void:
 	_add_panel(500.0)
 	var rows := _add_list(LEFT, 500.0 - GAP)
 	var chosen: Button
-	var kinds: Array[Array] = [[&"all", "All enemies", 0], [&"bosses", "All bosses", 0]]
-	kinds.append_array(Bare.KINDS)
-	for row: Array in kinds:
+	for row: Array in Bare.KINDS:
 		var kind: StringName = row[0]
-		var icon := _enemy_icon(kind)
-		var every := kind == &"all" or kind == &"bosses"
-		var entry := _entry(rows, icon, (row[1] as String).trim_prefix("Boss: "), "Numbers for every one of them" if every else "-", func() -> void: choose_foe(kind))
+		var entry := _entry(rows, _enemy_icon(kind), DevWords.row_name(kind), "-", func() -> void: choose_foe(kind))
 		entry.set_meta(&"kind", kind)
-		var mark := func() -> void: _mark(entry, Bare.kinds.has(kind) or (every and _of_all(kind).any(func(number: Array) -> bool: return Bare.changed().has(number[0]))))
-		mark.call()
-		_rewrite.append(mark)
-		if not every:
-			var has := entry.get_node(^"Line/Words").get_child(1) as Label
-			var write := func() -> void: has.text = DevWords.enemy_short(main, kind, main.level.depth)
-			write.call()
-			_rewrite.append(write)
+		var has := entry.get_node(^"Line/Words").get_child(1) as Label
+		var write := func() -> void:
+			_mark(entry, Bare.kinds.has(kind))
+			has.text = DevWords.enemy_short(main, kind)
+		write.call()
+		_rewrite.append(write)
 		# Not by pointing alone: on the way to the panel the mouse goes over others.
 		entry.focus_entered.connect(choose_foe.bind(kind))
 		if kind == _foe:
@@ -731,42 +720,33 @@ func _fill_enemies() -> void:
 	_focus.call_deferred(chosen)
 
 
-static func _of_all(kind: StringName) -> Array:
-	return Bare.NUMBERS.filter(func(number: Array) -> bool: return number[1] == "Enemies" and OF_BOSSES.has(number[0]) == (kind == &"bosses"))
-
-
 ## Its numbers in the panel, each with what it does.
-func choose_foe(kind: StringName) -> void:
+func choose_foe(kind: StringName, anew := false) -> void:
 	_foe = kind
 	var entry: Button
 	for one: Node in _list.get_child(0).get_children():
 		if one.get_meta(&"kind") == kind:
 			entry = one
-	if entry == _lit:
+	if entry == _lit and not anew:
 		return
-	var words := func() -> Array:
-		if kind == &"all":
-			return ["All enemies", "Holds for every enemy, bosses too. Numbers for one kind come on top of these.", DevWords.enemy(main, &"draugr", main.level.depth)]
-		if kind == &"bosses":
-			return ["All bosses", "Holds for every boss, on top of the numbers for all enemies.", DevWords.enemy(main, DevWords._boss(main), main.level.depth)]
-		return [DevWords.row_name(kind), DevWords.KINDS[kind], DevWords.enemy(main, kind, main.level.depth)]
+	if anew:
+		_lit = null
+	var words := func() -> Array: return [DevWords.row_name(kind), DevWords.KINDS[kind], DevWords.enemy(main, kind)]
 	_show(entry, _enemy_icon(kind), words)
-	if kind == &"all" or kind == &"bosses":
-		for number: Array in _of_all(kind):
-			var row := _add_number(_own, number)
-			_explain(row, func() -> void: _tell(func() -> Array: return [number[2], DevWords.number(number), DevWords.number_now(main, number[0])]))
-		return
-	for column: int in 4:
-		if column == 3 and Bare._first_stage(kind) == 0:
-			continue
-		var id: StringName = [&"foe_health", &"foe_damage", &"foe_speed", &"length"][column]
-		var row := _entry(_own, _drawn(id), ["Health x", "Damage x", "Speed x", "First stage *"][column], "")
-		var least := 1.0 if column == 3 else 0.0 if column == 1 else 0.05
-		_add_slider(row, least, float(Bare.NEVER) if column == 3 else 10.0, 1.0 if column == 3 else 0.05, Bare.kind_row(kind)[column], func(value: float) -> void: turn_kind(kind, column, value),
-			func() -> bool: return not is_equal_approx(float(Bare.kind_row(kind)[column]), float(Bare._first_stage(kind)) if column == 3 else 1.0))
+	var boss := Bare.BOSSES.has(kind)
+	for column: int in Bare.columns(kind):
+		var row := _entry(_own, _drawn([&"foe_health", &"foe_damage", &"foe_speed", &"length"][column]), ["Health", "Damage", "Speed", "First stage *"][column], "")
+		var least: float = [10.0 if boss else 1.0, 0.0, 0.0, 1.0][column]
+		var most: float = [5000.0 if boss else 500.0, 100.0, 600.0, float(Bare.NEVER)][column]
+		_add_slider(row, least, most, [10.0 if boss else 1.0, 0.5, 5.0, 1.0][column], Bare.kind_row(kind)[column], func(value: float) -> void: turn_kind(kind, column, value),
+			func() -> bool: return not is_equal_approx(Bare.kind_row(kind)[column], Bare.kind_shipped(kind)[column]))
 		_explain(row, func() -> void: _tell(func() -> Array:
 			var told: Array = words.call()
-			return [told[0], DevWords.KIND_COLUMNS[column], told[2]]))
+			return [told[0], DevWords.column(kind, column), told[2]]))
+	_back.visible = Bare.kinds.has(kind)
+	_undo = func() -> void:
+		_bring_in_line(func() -> void: Bare.kinds.erase(kind))
+		choose_foe(kind, true)
 
 
 ## A row that goes while its page stays.
@@ -819,7 +799,7 @@ func _fill_tools() -> void:
 		stage.apply()
 		go_to_stage(roundi(stage.value))))
 	_explain(go, func() -> void: _show(go, _drawn(&"go"), func() -> Array: return ["Go to stage", "Leaves this stage and starts the one you choose, at full health. If the run is shorter than that, it is made longer. Places and bosses take turns: barrow with Hrodvar, forge with Gullveig, ice with Garm, then again.",
-		DevWords.enemy(main, &"draugr", clampi(roundi(stage.value), 1, 10))]))
+		"You are on stage %d of %d." % [main.level.depth, Bare.length]]))
 	stage.value_changed.connect(func(_to: float) -> void: _write())
 	_add_switch(rows, &"deathless", "Can't be hurt", "Nothing takes health from you, and running out of time does not kill you. Good for looking at enemies in peace. It turns off when you close the game.", func() -> bool: return Bare.deathless, func(on: bool) -> void: Bare.deathless = on)
 	var actions: Array[Array] = [
@@ -843,7 +823,7 @@ func _fill_tools() -> void:
 	for action: Array in actions:
 		var icon := _drawn(action[0])
 		var row := _entry(rows, icon, action[1], "", action[3])
-		_explain(row, func() -> void: _show(row, icon, func() -> Array: return [action[1], action[2], "%d lines to copy." % Bare.told(main.bare).split("\n").size() if action[0] == &"copy" else "You have %d of %d health." % [ceili(main.player.health), roundi(main.player.max_health())] if action[0] == &"heal" else "%d numbers are changed." % (Bare.changed().size() + Tuning.count()) if action[0] == &"reset" else "You are on stage %d of %d. %d enemies are on the map." % [main.level.depth, Bare.length, main.level.enemies.size()]]))
+		_explain(row, func() -> void: _show(row, icon, func() -> Array: return [action[1], action[2], "%d lines to copy." % Bare.told(main.bare).split("\n").size() if action[0] == &"copy" else "You have %d of %d health." % [ceili(main.player.health), roundi(main.player.max_health())] if action[0] == &"heal" else "%d numbers are changed." % (Bare.changed().size() + Bare.kinds.size() + Tuning.count()) if action[0] == &"reset" else "You are on stage %d of %d. %d enemies are on the map." % [main.level.depth, Bare.length, main.level.enemies.size()]]))
 	_start(rows.get_child(1))
 
 
@@ -868,18 +848,19 @@ func turn(id: StringName, value: float) -> void:
 	_bring_in_line(Bare.set_number.bind(id, value))
 
 
-## Sets a number of one kind: its health, blow, pace or first stage.
+## Sets a number of one kind: its health, damage, speed or first stage.
 func turn_kind(kind: StringName, column: int, value: float) -> void:
 	_bring_in_line(Bare.set_kind.bind(kind, column, value))
+	if _tab == Page.ENEMIES and _foe == kind and visible:
+		_back.visible = Bare.kinds.has(kind)
 
 
 func _bring_in_line(change: Callable) -> void:
 	var player := main.player
 	var share := player.health / player.max_health()
-	var before: Array = main.level.enemies.map(Bare.strength_of)
 	change.call()
-	for i: int in main.level.enemies.size():
-		main.level.enemies[i].rescale(Bare.strength_of(main.level.enemies[i]) / before[i])
+	for enemy: Draugr in main.level.enemies:
+		enemy.take_numbers()
 	# The skill, his dodges and all else he has are worked out again.
 	player.inventory.changed.emit()
 	if not player.is_dead():
@@ -916,9 +897,6 @@ func kill(boss: bool) -> int:
 
 
 func reset() -> void:
-	# One by one, so that the dead who stand there follow.
-	for number: Array in Bare.NUMBERS:
-		turn(number[0], float(Bare.shipped(number[0])))
 	_bring_in_line(Bare.reset)
 	main.level.levels = false
 	_dress()
