@@ -386,6 +386,26 @@ func spawn(scene: PackedScene, at: Vector2) -> Draugr:
 	return enemy
 
 
+## What one of a kind (Bare.KINDS) has on a stage of a bare run: its health, blow and pace. For the dev menu.
+func measure(kind: StringName, stage: int) -> Vector3:
+	var scene := "draugr" if kind == &"swarm" or kind == &"elite" else String(kind)
+	var enemy: Draugr = (load("res://scenes/%s.tscn" % scene) as PackedScene).instantiate()
+	var here := depth
+	depth = stage
+	enemy.measured = true
+	enemy.setup(self, player.ground)
+	enemy.rescale(Bare.strength(StringName(scene), enemy is Boss))
+	if kind == &"swarm":
+		enemy.make_fodder()
+	depth = here
+	var found := Vector3(enemy.max_health, enemy.damage, enemy._speed)
+	enemy.free()
+	if kind == &"elite":
+		var elite: Array = Draugr.ELITES[0]
+		found *= Vector3(elite[3], elite[5], elite[4]) * Bare.times_of(&"elite")
+	return found
+
+
 ## A draugr that attacks at once.
 func raise_draugr(at: Vector2) -> void:
 	wake(spawn(DRAUGR, at))

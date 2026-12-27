@@ -133,7 +133,8 @@ static func harm_on(stage: int) -> float:
 
 ## The skill at the pace of a bare run.
 static func pace(spec: SkillSpec) -> void:
-	var slower := maxf(0.05, spec.cooldown + wait) / spec.cooldown
+	# From the rune's own wait, so that a rune or artifact that makes him faster makes all of it faster.
+	var slower := maxf(0.05, spec.rune.cooldown + wait) / spec.rune.cooldown
 	spec.cooldown *= slower
 	for element: StringName in spec.parts:
 		spec.parts[element] = float(spec.parts[element]) * slower * skill_damage

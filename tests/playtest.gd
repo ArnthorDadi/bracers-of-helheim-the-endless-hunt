@@ -529,6 +529,51 @@ func _check_dev() -> void:
 	_expect("P opens it over the stopped fight", menu.visible and paused)
 	await _screenshot("dev_menu")
 	_expect("nothing is changed at first", not Bare.is_tuned())
+	# Everything on the three pages is explained, and asking changes nothing.
+	var silent: Array = Bare.NUMBERS.filter(func(row: Array) -> bool: return DevWords.number(row).length() < 40 or DevWords.number_now(_main, row[0]) == "")
+	silent.append_array(Bare.KINDS.filter(func(row: Array) -> bool: return DevWords.KINDS.get(row[0], "") == "" or DevWords.enemy(_main, row[0], 1) == ""))
+	_expect("every number and every enemy is explained: %s" % [silent], silent.is_empty())
+	var asked_before := [player.skills[0].hit_damage(), player.max_health(), player.inventory.artifacts.held.size(), level.depth, level.enemies.size()]
+	for one: Array in Artifacts.ALL:
+		DevWords.artifact(_main, one[0], false)
+		DevWords.with_artifact(_main, one[0])
+	for rune: Rune in RuneLibrary.all():
+		if not rune.is_skill() and rune.supports(player.inventory.bracer.main_rune()):
+			DevWords.rune(_main, rune.id, 1)
+	player.inventory.changed.emit()
+	_expect("asking changes nothing", asked_before == [player.skills[0].hit_damage(), player.max_health(), player.inventory.artifacts.held.size(), level.depth, level.enemies.size()])
+	var common: Draugr = level.enemies.filter(func(one: Draugr) -> bool: return one.kind == &"draugr" and one.elite_name == "")[0]
+	_expect("what it says of an enemy is what that enemy has, and of the boss", is_equal_approx(level.measure(&"draugr", 1).x, common.max_health) and is_equal_approx(level.measure(&"draugr", 1).y, common.damage)
+		and is_equal_approx(level.measure(&"jarl", 1).x, level.boss.max_health) and is_equal_approx(level.measure(&"jarl", 1).y, level.boss.damage) and is_equal_approx(level.measure(&"jarl", 1).z, level.boss._speed))
+	var quick := DevWords.skill_with(_main, &"haste", 1)
+	_expect("a rune that makes him faster does so at this pace too", is_equal_approx(quick.cooldown, player.skills[0].cooldown / 1.25) and quick.hit_damage() < player.skills[0].hit_damage())
+	menu._tell(func() -> Array: return DevWords.rune(_main, &"haste", 1))
+	await process_frame
+	await _screenshot("dev_rune")
+	# Pressing a place shows the runes for it, pointing at one tells about it, and pressing it takes it.
+	menu._fill()
+	await process_frame
+	await process_frame
+	await _choose("None")
+	await process_frame
+	await process_frame
+	var tiles := menu._page.find_children("*", "Button", true, false).filter(func(one: Button) -> bool: return one.toggle_mode and one.text == "")
+	var over := InputEventMouseMotion.new()
+	over.position = (tiles[3] as Button).get_global_rect().get_center()
+	over.global_position = over.position
+	root.push_input(over)
+	await process_frame
+	var named := ((tiles[3] as Button).get_child(0).get_child(0) as Label).text
+	_expect("pointing at a rune tells about it before it is chosen: %s" % named, menu._choosing == 1 and tiles.size() > 15 and menu._title.text == named and menu._now.text.contains("Without") and Bare.supports[0] == &"")
+	await _screenshot("dev_choice")
+	(tiles[3] as Button).pressed.emit()
+	await process_frame
+	await process_frame
+	_expect("pressing it takes it, and the numbers are back", menu._choosing == -1 and RuneLibrary.find(Bare.supports[0]).title == named and player.inventory.bracer.supports().size() == 1)
+	menu._choosing = 0
+	menu._fill()
+	_expect("Esc goes back from the choice before it closes the menu", menu.back() and menu.visible and not menu.back())
+	menu.choose_rune(1, &"")
 	# Every number of the table can be turned and is what it was turned to.
 	var stuck: Array = Bare.NUMBERS.filter(func(row: Array) -> bool:
 		var goal: float = row[3] + row[5] * 2.0
@@ -613,6 +658,8 @@ func _check_dev() -> void:
 	menu.show_tab(1)
 	await process_frame
 	await process_frame
+	menu._tell(func() -> Array: return ["Archer", DevWords.KINDS[&"archer"], DevWords.enemy(_main, &"archer", 2)])
+	await process_frame
 	await _screenshot("dev_kinds")
 	# Every kind has its usual first stage, and one can be let in early or kept out.
 	_expect("the first stages are those of a hunt", Bare._first_stage(&"archer") == Level.ARCHERS_FROM and Bare._first_stage(&"leaper") == Level.LEAPERS_FROM and Bare._first_stage(&"bloated") == Level.BLOATED_FROM and Bare._first_stage(&"warlock") == Level.WARLOCKS_FROM
@@ -629,6 +676,8 @@ func _check_dev() -> void:
 	_expect("artifacts are his at once", is_equal_approx(player.max_health(), 120.0) and is_equal_approx(player.health, 120.0) and player.inventory.artifacts.held.size() == 2)
 	menu._fill()
 	await process_frame
+	await process_frame
+	menu._tell(func() -> Array: return ["Bjarki's Pelt", DevWords.artifact(_main, &"pelt", false), DevWords.with_artifact(_main, &"pelt")])
 	await process_frame
 	await _screenshot("dev_artifacts")
 	_expect("all of it is told", Bare.told(_main.bare).contains("artifacts = megingjord, gungnir") and Bare.told(_main.bare).contains("hexer: health x1.0, damage x1.0, speed x1.0, from stage 1"))
