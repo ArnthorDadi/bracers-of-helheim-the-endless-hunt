@@ -53,6 +53,11 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+## From wherever it lies.
+func come() -> void:
+	_pulled = true
+
+
 func color() -> Color:
 	return COLORS.get(worth, COLOR)
 

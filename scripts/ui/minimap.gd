@@ -15,6 +15,7 @@ const LARGE_ALPHA := 0.75
 ## The floor nearly vanishes on the large map, where lines show the walls.
 const LARGE_FLOOR := 0.3
 const WALL := Palette.ICE
+const FOE := Color(1.0, 0.55, 0.3)
 const ARENA_FLOOR := Color(0.65, 0.32, 0.3, 0.85)
 ## Seconds to move between the corner and the middle.
 const MOVE_TIME := 0.16
@@ -112,7 +113,11 @@ func _draw() -> void:
 		# The last ones show wherever they are, so nobody combs the whole map for one draugr.
 		for enemy: Draugr in level.enemies:
 			if enemy != level.boss:
-				_mark(center, enemy.ground, Color(1.0, 0.55, 0.3), 2.5)
+				_mark(center, enemy.ground, FOE, 2.5)
+	if level.shut_room != null:
+		var here := level.foes_in(level.shut_room)
+		for enemy: Draugr in here if here.size() <= LAST_FEW else []:
+			_mark(center, enemy.ground, FOE, 2.5)
 	for spring: Wellspring in level.springs:
 		if is_instance_valid(spring) and not spring.spent:
 			_mark(center, spring.ground, spring.color(), 3.5)

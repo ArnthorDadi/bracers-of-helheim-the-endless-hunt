@@ -144,7 +144,11 @@ func _draw() -> void:
 	# The summary after a fall has its own count, which no longer changes.
 	if not player.is_dead():
 		_text("Home" if level.is_home else top_line(Run.title(level.depth), level.kills, level.chests_opened, level.chests_here), Vector2(EDGE, 36), TypeScale.LEAD)
-		if not level.is_home and level.left() <= FEW_LEFT and (level.left() > 0 or level.hidden() > 0) and banner == "":
+		if level.shut_room != null:
+			var here := level.foes_in(level.shut_room).size()
+			if here > 0:
+				_text("%d left in this room" % here, Vector2(EDGE, 88), TypeScale.LIST, TIP_COLOR)
+		elif not level.is_home and level.left() <= FEW_LEFT and (level.left() > 0 or level.hidden() > 0) and banner == "":
 			# Only near the end, when it is a reason to stay and not a chore.
 			var ambushes := "" if level.hidden() == 0 else "%s%d ambush%s" % ["" if level.left() == 0 else "  +  ", level.hidden(), "" if level.hidden() == 1 else "es"]
 			_text("%s%s" % ["" if level.left() == 0 else "%d left" % level.left(), ambushes], Vector2(EDGE, 88), TypeScale.LIST, TIP_COLOR)

@@ -277,6 +277,11 @@ func wake() -> void:
 	set_process(true)
 
 
+## Heard a howl, and will be up in a moment.
+func is_called() -> bool:
+	return _called >= 0.0
+
+
 ## Another draugr howled, `distance` away.
 func call_over(distance: float) -> void:
 	_called = distance / CALL_SPEED + randf() * 0.2
@@ -302,6 +307,7 @@ func _process(delta: float) -> void:
 	_tick_burn(delta)
 	if health <= 0.0:
 		return
+	var from := ground
 	if _asleep:
 		if _called >= 0.0:
 			_called -= delta
@@ -315,7 +321,7 @@ func _process(delta: float) -> void:
 	ground += _knockback * delta
 	_knockback *= exp(-9.0 * delta)
 	_separate()
-	ground = level.map.constrain(ground, radius)
+	ground = level.kept_in(from, level.map.constrain(ground, radius))
 	position = Iso.to_screen(ground)
 	_touch(delta)
 	_flash = maxf(0.0, _flash - delta * 7.0)

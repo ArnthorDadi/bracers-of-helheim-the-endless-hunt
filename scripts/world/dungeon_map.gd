@@ -31,6 +31,8 @@ const HALL := -1
 const HALL_FLOOR := Rect2i(40, 40, 12, 11)
 ## How far things in the hall keep the player from their middle.
 const PROP_RADIUS := 40.0
+## Room for a walker beside one of them.
+const PROP_BERTH := 16.0
 
 enum Shape {
 	## Bends from side to side across the map.
@@ -49,6 +51,9 @@ var arena: Vector2i
 var nooks: Array[Vector2i] = []
 ## Round things that stand on the floor, by their middle on the ground.
 var props: PackedVector2Array = []
+## The cells whose middle nobody can stand on for one of them, and how many of them that was gathered from.
+var _propped := {}
+var _props_known := 0
 ## The rooms, on a map that has them. Null on one wide space.
 var plan: RoomPlan
 var _floor: PackedByteArray = []
@@ -197,7 +202,22 @@ func has_line(from: Vector2, to: Vector2) -> bool:
 	return false
 
 
-## Steps from every cell to `target`, as far out as `limit`.
+## Whether something round stands in the middle of this cell.
+func _is_propped(cell: Vector2i) -> bool:
+	if _props_known != props.size():
+		_props_known = props.size()
+		_propped.clear()
+		for prop: Vector2 in props:
+			var middle := to_cell(prop)
+			for dx: int in range(-1, 2):
+				for dy: int in range(-1, 2):
+					var near := middle + Vector2i(dx, dy)
+					if to_ground(Vector2(near)).distance_to(prop) < PROP_RADIUS + PROP_BERTH:
+						_propped[near] = true
+	return _propped.has(cell)
+
+
+## Steps from every cell to `target`, as far out as `limit`: around what stands on the floor wherever there is a way around.
 func distance_field(target: Vector2i, limit: int = 100000) -> PackedInt32Array:
 	var field: PackedInt32Array = []
 	field.resize(SIZE * SIZE)
@@ -206,8 +226,13 @@ func distance_field(target: Vector2i, limit: int = 100000) -> PackedInt32Array:
 		return field
 	field[target.y * SIZE + target.x] = 0
 	var queue: Array[Vector2i] = [target]
+	# Through these only once everything else is reached.
+	var last: Array[Vector2i] = []
 	var head := 0
-	while head < queue.size():
+	while head < queue.size() or not last.is_empty():
+		if head == queue.size():
+			queue.append_array(last)
+			last.clear()
 		var cell := queue[head]
 		head += 1
 		var next := field[cell.y * SIZE + cell.x] + 1
@@ -217,7 +242,10 @@ func distance_field(target: Vector2i, limit: int = 100000) -> PackedInt32Array:
 			var other := cell + side
 			if is_floor(other) and field[other.y * SIZE + other.x] == UNREACHED:
 				field[other.y * SIZE + other.x] = next
-				queue.append(other)
+				if _is_propped(other):
+					last.append(other)
+				else:
+					queue.append(other)
 	return field
 
 
@@ -228,6 +256,9 @@ func follow(field: PackedInt32Array, ground: Vector2) -> Vector2:
 		return Vector2.ZERO
 	var best := cell
 	var best_steps := field[cell.y * SIZE + cell.x]
+	# The best of those something stands in: only when there is no other.
+	var behind := cell
+	var behind_steps := best_steps
 	for dx: int in range(-1, 2):
 		for dy: int in range(-1, 2):
 			var other := cell + Vector2i(dx, dy)
@@ -235,10 +266,13 @@ func follow(field: PackedInt32Array, ground: Vector2) -> Vector2:
 			if not is_floor(other) or not is_floor(cell + Vector2i(dx, 0)) or not is_floor(cell + Vector2i(0, dy)):
 				continue
 			var steps := field[other.y * SIZE + other.x]
-			if steps != UNREACHED and steps < best_steps:
+			if steps > 0 and steps < behind_steps and _is_propped(other):
+				behind = other
+				behind_steps = steps
+			elif steps != UNREACHED and steps < best_steps and not (steps > 0 and _is_propped(other)):
 				best = other
 				best_steps = steps
-	return ground.direction_to(to_ground(Vector2(best)))
+	return ground.direction_to(to_ground(Vector2(best if best != cell else behind)))
 
 
 func _lay_hall() -> void:
@@ -286,14 +320,25 @@ func room_at(cell: Vector2i) -> RoomPlan.Room:
 	return null
 
 
-## Where the dead wait in each room: two groups in a room of the way, three in a great one, one beside what a side
-## room holds. None where he starts, nor in the arena.
+## The floor cells just outside a room that touch it: where the ways into it begin.
+func doors_of(room: RoomPlan.Room) -> Array[Vector2i]:
+	var found: Array[Vector2i] = []
+	var low := (room.at - room.half) * BLOCK - Vector2i.ONE
+	var high := (room.at + room.half + Vector2i.ONE) * BLOCK
+	for x: int in range(low.x, high.x + 1):
+		for y: int in range(low.y, high.y + 1):
+			var cell := Vector2i(x, y)
+			if is_floor(cell) and not room.has_block(cell / BLOCK) and [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN].any(func(side: Vector2i) -> bool: return is_floor(cell + side) and room.has_block((cell + side) / BLOCK)):
+				found.append(cell)
+	return found
+
+
+## Where the dead wait in each room: two groups in a room of the way, three in a great one. None where he
+## starts, nor in the arena, nor in a side room: what that holds is his for the walk.
 func room_spots(rng: RandomNumberGenerator) -> Array[Vector2i]:
 	var spots: Array[Vector2i] = []
 	for room: RoomPlan.Room in plan.rooms:
-		if room.kind == RoomPlan.Kind.SIDE:
-			spots.append(room.middle() + Vector2i(2, 2))
-		elif room.kind == RoomPlan.Kind.FIGHT:
+		if room.kind == RoomPlan.Kind.FIGHT:
 			var turn := rng.randf() * TAU
 			var count := 3 if room.half.x == 5 and room.half.y == 5 else 2
 			for i: int in count:

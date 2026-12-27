@@ -59,7 +59,7 @@ const PICTURES: Dictionary[StringName, Array] = {
 	&"stride": [&"relic_horseshoe", STEEL], &"blood": [&"mercy", HEALTH_COLOR], &"grit": [&"relic_hide", Palette.LIT], &"breadth": [&"reach", Palette.RENOWN],
 	&"health": [&"rest", HEALTH_COLOR], &"run_speed": [&"relic_horseshoe", STEEL],
 	&"dodges": [&"relic_cloak", Palette.RENOWN], &"dodge_wait": [&"haste", Palette.RENOWN],
-	&"foe_health": [&"rest", FOE_COLOR], &"spikes": [&"awl", HEALTH_COLOR], &"shock": [&"tide", Palette.GOLD], &"foe_damage": [&"relic_claw", FOE_COLOR], &"foe_speed": [&"haste", FOE_COLOR], &"crowd": [&"soul", FOE_COLOR], &"pack": [&"volley", FOE_COLOR],
+	&"foe_health": [&"rest", FOE_COLOR], &"spikes": [&"awl", HEALTH_COLOR], &"shock": [&"tide", Palette.GOLD], &"foe_damage": [&"relic_claw", FOE_COLOR], &"foe_speed": [&"haste", FOE_COLOR], &"pack": [&"volley", FOE_COLOR],
 	&"length": [&"relic_boot", Palette.LIT], &"patches": [&"tide", STEEL], &"plates": [&"awl", STEEL], &"mud_speed": [&"relic_boot", Palette.WORSE], &"mud_dodge": [&"relic_cloak", Palette.WORSE], &"mud_time": [&"relic_hourglass", Palette.WORSE], &"soak_time": [&"relic_hourglass", STEEL], &"soak_lightning": [&"tide", Palette.GOLD], &"soak_fire": [&"tide", Palette.DANGER], &"minutes": [&"relic_hourglass", Palette.GOLD],
 	&"spring_health": [&"mercy", Palette.BETTER], &"stone_damage": [&"mjolnir", Palette.GOLD], &"stone_time": [&"relic_hourglass", Palette.LIT],
 	&"go": [&"relic_boot", Palette.LIT], &"deathless": [&"relic_brisingamen", Palette.GOLD], &"level_ups": [&"relic_mead", Palette.GOLD],
@@ -557,7 +557,7 @@ func _enemy_icon(kind: StringName) -> Callable:
 
 
 func _stand(frame: Icon, kind: StringName, side: float) -> void:
-	var scene := "draugr" if kind == &"swarm" or Bare.ELITES.has(kind) else String(kind)
+	var scene := "draugr" if Bare.ELITES.has(kind) else String(kind)
 	var enemy: Draugr = (load("res://scenes/%s.tscn" % scene) as PackedScene).instantiate()
 	enemy.setup(main.level, main.player.ground)
 	enemy.process_mode = Node.PROCESS_MODE_DISABLED
@@ -572,7 +572,7 @@ func _stand(frame: Icon, kind: StringName, side: float) -> void:
 	var legs := enemy.get_node(^"Body/Legs") as Sprite2D
 	var tall := maxf(legs.texture.get_height() / float(legs.vframes), legs.texture.get_width() / float(legs.hframes)) * absf(enemy._body.scale.y)
 	enemy.position = Vector2(side * 0.5, side * 0.98)
-	enemy.scale = Vector2.ONE * side / tall * (0.8 if kind == &"swarm" else 1.15)
+	enemy.scale = Vector2.ONE * side / tall * 1.15
 
 
 ## The five places on the left, the runes that can go in the chosen one in the middle.
@@ -659,7 +659,7 @@ func _fill_artifacts() -> void:
 func _fill_upgrades() -> void:
 	_add_panel(600.0, true)
 	var rows := _add_list(LEFT, 600.0 - GAP)
-	_add_switch(rows, &"level_ups", "Level ups with choices", "Killed enemies leave experience, and each level offers three upgrades to choose from, as in the full game. What you take is lost when the run starts over. Off is the bare run: you never get stronger, and nothing else on this page matters.", func() -> bool: return Bare.level_ups, func(on: bool) -> void:
+	_add_switch(rows, &"level_ups", "Level ups with choices", "Killed enemies leave experience, and each level offers three upgrades to choose from, as in the full game. What you take is lost when the run starts over. Off, you never get stronger, and nothing else on this page matters.", func() -> bool: return Bare.level_ups, func(on: bool) -> void:
 		Bare.level_ups = on
 		main.level.levels = on)
 	for id: StringName in Tuning.ids(Tuning.Of.UPGRADE):
@@ -806,7 +806,7 @@ func _fill_tools() -> void:
 		[&"heal", "Heal", "Fills your health.", func() -> void:
 			main.player.health = main.player.max_health()
 			_said.text = "Healed."],
-		[&"kill_all", "Kill all but the boss", "Fells every enemy on the map except the boss. The swarm keeps sending more.", func() -> void:
+		[&"kill_all", "Kill all but the boss", "Fells every enemy on the map except the boss. A room that is shut opens.", func() -> void:
 			_said.text = "%d killed." % kill(false)],
 		[&"kill_boss", "Kill the boss", "Fells the boss of this stage, wherever it stands. That opens the portal to the next stage.", func() -> void:
 			_said.text = "The boss falls." if kill(true) > 0 else "No boss stands here."],
@@ -898,7 +898,7 @@ func kill(boss: bool) -> int:
 
 func reset() -> void:
 	_bring_in_line(Bare.reset)
-	main.level.levels = false
+	main.level.levels = Bare.level_ups
 	_dress()
 
 

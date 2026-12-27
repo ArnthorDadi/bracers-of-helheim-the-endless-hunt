@@ -10,8 +10,7 @@ const NUMBERS: Dictionary[StringName, String] = {
 	&"run_speed": "How fast you run. When you run without attacking for a moment you build up a sprint, 38% faster.",
 	&"dodges": "How many dodges you can hold. A dodge is a quick dash, and nothing hurts you while it lasts.",
 	&"dodge_wait": "Seconds until a used dodge is back.",
-	&"crowd": "How many enemies the swarm keeps awake around you. While there are fewer, new groups keep coming, so killing faster brings them faster. A stage starts with a quarter of it. Groups also come by the clock, and once a minute a ring of weak ones rushes in.",
-	&"pack": "How many enemies stand in each group that waits on the map. Up to four more stand with them, by chance. The first groups of a run are smaller.",
+	&"pack": "How many enemies stand in each group that waits on the map. Up to four more stand with them, by chance. The first groups of a run are smaller. A room of the way has two groups, a great one three, and a side room none. All of a room must fall before its doors open.",
 	&"spikes": "How much health a spike plate in the floor takes from you. Plates lie in barrows. From enemies it takes about a third of their health.",
 	&"shock": "The most health lightning takes from you when you strike an enemy in the same water you stand in. A weak hit takes less. You are soaked there, so what that adds comes on top.",
 	&"length": "How many stages you must clear to win. Past the third, places and bosses come around again, with new kinds of enemies.",
@@ -125,7 +124,6 @@ const KINDS: Dictionary[StringName, String] = {
 	&"chanter": "Never attacks, but it hurts to run into. Enemies inside its ring take only 40% of your damage. Kill it first.",
 	&"shield_bearer": "Its shield stops 88% of hits from the front. Hit it as it swings, or from the side or behind.",
 	&"hexer": "Stands back and lays a circle under you, again and again. It goes off a moment later: keep moving.",
-	&"swarm": "The weak ones that come running from outside the screen. Whatever kind they are, they have this health and damage, and the speed of their kind.",
 	&"swift": "Elite: a large, yellow enemy with a name over it, faster than you. Whatever kind it is, it has these numbers.",
 	&"hulking": "Elite: the largest and slowest, with the most health and the hardest hit. Whatever kind it is, it has these numbers.",
 	&"ancient": "Elite: large and violet, tough and a little fast. Whatever kind it is, it has these numbers.",
@@ -156,9 +154,6 @@ static func number_now(main: Main, id: StringName) -> String:
 				roundi(Bare.numbers_of(&"draugr").z), roundi(Bare.numbers_of(_boss(main)).z)]
 		&"dodges", &"dodge_wait":
 			return "You hold %d, and each is back after %.1f seconds." % [player.max_dodges(), player.dodge_refill()]
-		&"crowd":
-			var most := level.swarm.full_floor()
-			return "At the start of a stage at least %d are kept awake around you. It rises to %d after two and a half minutes." % [int(most * Swarm.FLOOR_START), most]
 		&"pack":
 			return "A group has %d to %d enemies.\n%d enemies are on the map now." % [Bare.pack, Bare.pack + 4, level.enemies.size()]
 		&"soak_time", &"soak_lightning", &"soak_fire":
@@ -394,7 +389,7 @@ static func row_name(kind: StringName) -> String:
 
 
 static func name_of(kind: StringName) -> String:
-	return "One of the swarm" if kind == &"swarm" else row_name(kind).trim_prefix("Elite: ").get_slice(" (", 0)
+	return row_name(kind).trim_prefix("Elite: ").get_slice(" (", 0)
 
 
 static func _boss(main: Main) -> StringName:

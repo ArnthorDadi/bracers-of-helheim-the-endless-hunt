@@ -292,7 +292,7 @@ func _test_rooms() -> void:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = map_seed
 		for spot: Vector2i in map.room_spots(rng):
-			bad_spots += int(not map.is_floor(spot) or map.room_at(spot) == null or map.room_at(spot).kind in [RoomPlan.Kind.START, RoomPlan.Kind.BOSS])
+			bad_spots += int(not map.is_floor(spot) or map.room_at(spot) == null or map.room_at(spot).kind in [RoomPlan.Kind.START, RoomPlan.Kind.SIDE, RoomPlan.Kind.BOSS])
 	_check("rooms: every floor cell can be reached", unreachable, 0)
 	_check("rooms: seven or eight of them, one or more to the side", odd_count, 0)
 	_check("rooms: two gates to the boss", bad_gates, 0)
@@ -301,7 +301,7 @@ func _test_rooms() -> void:
 	_check("rooms: a crowd fits through every way", narrow, 0)
 	_check("rooms: the light of a side room lies in the way to it", bad_doors, 0)
 	_check("rooms: what a room is known by stands on its floor", bad_marks, 0)
-	_check("rooms: the dead wait in rooms, and not where he starts", bad_spots, 0)
+	_check("rooms: the dead wait in rooms, and not where he starts nor in a side room", bad_spots, 0)
 	_check("rooms: all plans come up", layouts.size(), RoomPlan.Layout.size())
 	_check("rooms: same seed, same rooms", DungeonMap.new(9, true)._floor == DungeonMap.new(9, true)._floor, true)
 	_check("a map has no rooms unless asked", DungeonMap.new(9).plan == null, true)

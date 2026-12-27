@@ -67,6 +67,7 @@ func _run() -> void:
 		await _climb(int(_part.trim_prefix("climb")))
 	if _part == "bare":
 		await _check_bare()
+		await _check_shut_rooms()
 	elif _part.begins_with("bare"):
 		await _bare_run(int(_part.trim_prefix("bare")))
 	if _part == "screen":
@@ -156,6 +157,8 @@ func _run() -> void:
 		# Late, so the dice it rolls shift few checks: a check earlier in the list changed how a wolf leapt.
 		await _check_side_weapons()
 		await _check_orb_counters()
+	if _part == "rooms":
+		await _check_shut_rooms()
 	if _part == "dev":
 		await _check_dev()
 	if _part == "floor":
@@ -428,6 +431,7 @@ func _bare_run(map_seed: int) -> void:
 		seed(map_seed)
 		await _open("", skill[0])
 		_main.level.locks = true
+		_main.level.levels = Bare.level_ups
 		# How much of his health each stage took, in how many hits, and how much of it once its boss was up.
 		var took: Array = [0, 0.0, 0.0]
 		_main.player.hurt.connect(func(share: float) -> void:
@@ -443,6 +447,7 @@ func _bare_run(map_seed: int) -> void:
 				"won" if won else "cleared" if _main.level.depth > stage else "died" if _main.player.is_dead() else "out of time", time,
 				_main.player.lowest * 100.0, _main.player.last_hit_by if _main.player.is_dead() else "-",
 				"%d%%" % roundi(100.0 * _main.level.boss.health / _main.level.boss.max_health) if _main.level.boss != null else "down", _main.level.kills])
+			print("    level %d, %d of the dead left standing" % [_main.player.inventory.growth.level(), _main.level.left()])
 			print("    %d hits took %.0f%%, %.0f%% of it with the boss up; so far %s" % [took[0], took[1] * 100.0, took[2] * 100.0, _main.player.harm])
 			if won or _main.level.depth == stage:
 				break
@@ -565,6 +570,101 @@ func _check_bare_rooms() -> void:
 	spring.queue_free()
 	stone.queue_free()
 	player.health = player.max_health()
+
+
+## A room shuts behind him, everyone in it wakes, and it opens when they are slain. No one comes from outside.
+func _check_shut_rooms() -> void:
+	seed(11)
+	await _open("", &"mjolnir")
+	var level := _main.level
+	var player := _main.player
+	Bare.deathless = true
+	Settings.auto_fire = false
+	level.locks = true
+	level.levels = Bare.level_ups
+	var stood := level.enemies.size()
+	await _frames(400)
+	_expect("no swarm: nobody comes while he stands at the start: %d" % level.enemies.size(), level.enemies.size() == stood and level.awake.is_empty() and level.swarm.groups == 0 and level.shut_room == null)
+	var tight: Array = level.map.plan.rooms.filter(func(one: RoomPlan.Room) -> bool: return one.kind == RoomPlan.Kind.FIGHT)
+	var sides := level.map.plan.of_kind(RoomPlan.Kind.SIDE)
+	_expect("every room of the way has its dead: %s" % [tight.map(func(one: RoomPlan.Room) -> int: return level.foes_in(one).size())], tight.all(func(one: RoomPlan.Room) -> bool: return level.foes_in(one).size() >= 4))
+	_expect("a side room has none, and no ambush", not sides.is_empty() and sides.all(func(one: RoomPlan.Room) -> bool: return level.foes_in(one).is_empty() and level._ambushes_in(one).is_empty()))
+	_expect("and all of the dead stand in one", level.enemies.all(func(one: Draugr) -> bool: return one == level.boss or level.map.room_at(DungeonMap.to_cell(one.ground)) != null))
+	var room: RoomPlan.Room = tight[0]
+	var doors := level.map.doors_of(room)
+	# Whoever walks to the boss or to him goes around what stands on the floor, from wherever he begins.
+	var stuck := 0
+	for stage_map: int in 6:
+		var other := DungeonMap.new(300 + stage_map, true)
+		for one: RoomPlan.Room in other.plan.rooms:
+			if one.kind != RoomPlan.Kind.BOSS:
+				other.props.append(DungeonMap.to_ground(one.far_corner() if one.kind != RoomPlan.Kind.SIDE else Vector2(one.middle())))
+		var field := other.distance_field(DungeonMap.to_cell(other.boss_at()))
+		for prop: Vector2 in other.props:
+			for i: int in 8:
+				var at := other.constrain(prop + Vector2.from_angle(TAU * i / 8.0) * 75.0, Player.RADIUS)
+				var from := at
+				for frame: int in 90:
+					at = other.constrain(at + other.follow(field, at) * 4.0, Player.RADIUS)
+				stuck += int(at.distance_to(from) < 180.0)
+	_expect("nobody is held up by what stands on the floor: %d" % stuck, stuck == 0)
+	_expect("it has doors: %d cells" % doors.size(), doors.size() >= RoomPlan.WAY * DungeonMap.BLOCK)
+	player.ground = DungeonMap.to_ground(Vector2(doors[2]))
+	await _frames(40)
+	_expect("on its threshold it is open, and they sleep", level.shut_room == null and level.awake.is_empty())
+	level.ambushes.assign([DungeonMap.to_ground(Vector2(room.middle()))])
+	player.ground = level.map.constrain(DungeonMap.to_ground(Vector2(room.middle())) + Vector2(260, 0), Player.RADIUS)
+	await _frames(3)
+	_expect("inside, it shuts behind him: %d bars" % level.seals.size(), level.shut_room == room and level.seals.size() == doors.size())
+	await _frames(150)
+	_expect("and all of them wake: %d of %d" % [level.awake.size(), level.foes_in(room).size()], level.foes_in(room).all(func(one: Draugr) -> bool: return level.awake.has(one)))
+	await _screenshot("room_shut")
+	# Along every door, outwards: he stays in, and so do they.
+	var out := 0
+	for door: Vector2i in doors:
+		var way := Vector2.ZERO
+		for side: Vector2i in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]:
+			if level.map.is_floor(door + side) and room.has_block((door + side) / DungeonMap.BLOCK):
+				way = -Vector2(side)
+		player.ground = DungeonMap.to_ground(Vector2(door) - way)
+		for turn: float in [-0.7, 0.0, 0.7]:
+			player._step(DungeonMap.to_ground(way).rotated(turn) * 4.0)
+			out += int(level.map.room_at(DungeonMap.to_cell(player.ground)) != room)
+	_expect("no way out of it, straight or aslant: %d" % out, out == 0)
+	var edge := DungeonMap.to_ground(Vector2(doors[0]))
+	_expect("one of the dead cannot leave it either, but can come in", level.kept_in(DungeonMap.to_ground(Vector2(room.middle())), edge) != edge and level.kept_in(edge, DungeonMap.to_ground(Vector2(room.middle()))) != edge)
+	player.ground = level.map.constrain(DungeonMap.to_ground(Vector2(room.middle())) + Vector2(260, 0), Player.RADIUS)
+	await _frames(2)
+	var shards := func() -> int: return level.actors.get_children().filter(func(node: Node) -> bool: return node is ExpShard and not node.is_queued_for_deletion()).size()
+	var waves := 0
+	var fell := 0
+	for i: int in 900:
+		for foe: Draugr in level.foes_in(room):
+			fell += 1
+			foe.take_hit({&"physical": 1e6}, Vector2.ZERO)
+		await process_frame
+		waves += int(level.graves > 0)
+		if level.shut_room == null:
+			break
+	_expect("slain, all of them and those who rose after, it opens: %d" % fell, level.shut_room == null and level.seals.is_empty() and level.cleared_rooms.has(room) and level.foes_in(room).is_empty() and level.ambushes.is_empty())
+	await _frames(120)
+	var growth := player.inventory.growth
+	_expect("what they left comes to him, and brings a level: level %d, %d of %d, %d left, %s" % [growth.level(), growth.xp, Growth.need(growth.level()), shards.call(), level.levels], shards.call() == 0 and growth.level() >= 2)
+	player.ground = edge
+	await _frames(5)
+	var side_at := DungeonMap.to_ground(Vector2((sides[0] as RoomPlan.Room).middle() + Vector2i(2, 2)))
+	player.ground = side_at
+	await _frames(10)
+	_expect("a side room never shuts", level.shut_room == null and level.map.room_at(DungeonMap.to_cell(player.ground)) == sides[0])
+	player.ground = DungeonMap.to_ground(Vector2(room.middle()) + Vector2(2, 2))
+	level.spawn(Level.DRAUGR, player.ground + Vector2(100, 0))
+	await _frames(10)
+	_expect("it does not shut again", level.shut_room == null)
+	_main._start_bare_stage(2)
+	_expect("the next stage begins open", level.shut_room == null and level.cleared_rooms.is_empty())
+	Settings.auto_fire = true
+	Bare.deathless = false
+	await _close()
 
 
 ## The dev menu: what is turned there holds at once, is kept, and goes back.
@@ -783,12 +883,12 @@ func _check_dev() -> void:
 	menu.close()
 	_expect("a reset takes them all", not Bare.is_tuned() and player.inventory.artifacts.held.is_empty() and is_equal_approx(player.max_health(), 100.0))
 	# Rises, as in a hunt: a level gained offers a choice, and what he takes is his.
-	Bare.level_ups = true
+	_expect("levels are on as it ships", Bare.level_ups and level.levels)
 	_main._start_bare()
 	_main.ceremonies = true
 	level.shard_luck = 100.0
 	var growth := player.inventory.growth
-	for kills: int in Growth.FIRST:
+	for kills: int in Growth.need(1):
 		var foe_near := level.spawn(Level.DRAUGR, player.ground + Vector2(260, 0))
 		foe_near.take_hit({&"physical": 100000.0}, Vector2.ZERO, Vector2.RIGHT)
 		for node: Node in level.actors.get_children():
@@ -803,7 +903,7 @@ func _check_dev() -> void:
 	_expect("what he takes is his", growth.taken.size() == 1)
 	Bare.reset()
 	_main._start_bare()
-	_expect("a new run starts without it", player.inventory.growth.taken.is_empty() and not level.levels)
+	_expect("a new run starts without it", player.inventory.growth.taken.is_empty() and level.levels)
 	level.shard_luck = 1.0
 	var stood := level.enemies.size()
 	var felled := menu.kill(false)
@@ -842,7 +942,7 @@ func _check_dev() -> void:
 	_write(Bare.path, "[numbers]\nharm=1.0\nfoe_health=1.3\nboss_health=0.5\nwait=1.05\nthrough=1\ncrowd=1.5\n\n[enemies]\nwolf=[2.0, 0.5, 1.0, 1]\nelite=[0.5, 1.0, 1.0, 0]\n\n[runes]\nmjolnir={\"damage\": 44.0, \"cooldown\": 0.45}\n")
 	Bare.load_now()
 	_expect("an older file of the repo is made plain", Bare.numbers_of(&"draugr") == Vector3(26.0, 6.0, 185.0) and Bare.numbers_of(&"wolf") == Vector3(36.0, 5.0, 315.0) and Bare.kind_row(&"wolf")[3] == 1 and Bare.numbers_of(&"swift").x == 61.0
-		and Bare.patches == 6 and Bare.numbers_of(&"jarl") == Vector3(1120.0, 22.0, 125.0) and Bare.crowd == 24 and Bare.spikes == 8.0 and is_equal_approx(RuneLibrary.find(&"mjolnir").cooldown, 1.5) and absf(RuneLibrary.find(&"mjolnir").damage - 146.67) < 0.01 and RuneLibrary.find(&"mjolnir").pierces == 1)
+		and Bare.patches == 6 and Bare.numbers_of(&"jarl") == Vector3(1120.0, 22.0, 125.0) and Bare.spikes == 8.0 and is_equal_approx(RuneLibrary.find(&"mjolnir").cooldown, 1.5) and absf(RuneLibrary.find(&"mjolnir").damage - 146.67) < 0.01 and RuneLibrary.find(&"mjolnir").pierces == 1)
 	_write(Bare.path, "[numbers]\nmud=0.5\nspring_heal=0.3\nspring_might=2.0\nspring_time=20.0\n")
 	Bare.load_now()
 	_expect("so are the mud, the spring and the stone", Bare.patches == 3 and Bare.plates == 2 and Bare.spring_health == 30.0 and Bare.stone_damage == 50.0 and Bare.stone_time == 20.0)
@@ -1073,7 +1173,12 @@ func _steer() -> void:
 	Input.action_release(&"skill_1")
 	var goal := level.map.boss_at() if level.portal == null else level.portal.ground
 	var best := INF
-	for node: Node in level.actors.get_children():
+	# A room lets him go when it is cleared: to whoever is left in it, wherever they stand.
+	for foe: Draugr in level.foes_in(level.shut_room) if level.shut_room != null else []:
+		if foe.ground.distance_to(player.ground) < best:
+			best = foe.ground.distance_to(player.ground)
+			goal = foe.ground
+	for node: Node in level.actors.get_children() if level.shut_room == null else []:
 		var at := Vector2.INF
 		if node is Drop and (node as Drop)._wanted():
 			at = (node as Drop).ground
@@ -1102,7 +1207,7 @@ func _steer() -> void:
 ## Nothing while the boss is up, since then the fight is the goal.
 func _onward() -> Vector2:
 	var level := _main.level
-	if level.boss != null and level.awake.has(level.boss):
+	if level.shut_room != null or level.boss != null and level.awake.has(level.boss):
 		return Vector2.ZERO
 	var cell := DungeonMap.to_cell(level.map.boss_at() if level.portal == null else level.portal.ground)
 	if cell != _push_goal or level.map != _push_map:

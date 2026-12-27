@@ -72,6 +72,10 @@ const BOSS := 10
 ## than he needs to rise, so most of them leave nothing and the rarer ones are worth going after.
 const ODDS := {KILL: 0.2, RARE: 0.35}
 
+## What of these is otherwise in a bare run. No swarm comes there, so there are far fewer of the dead: each of them
+## leaves its shard, and the first room or two bring the first level.
+const BARE: Dictionary[StringName, float] = {&"first": 14.0, &"step": 5.0, &"odds": 1.0, &"odds_rare": 1.0}
+
 ## Towards the next level.
 var xp := 0
 ## The rises he chose, in order. One can be chosen many times.
@@ -121,9 +125,14 @@ static func shipped(part: StringName) -> float:
 	return TIERS[part.to_int()][1]
 
 
+## What it ships as in a bare run.
+static func shipped_bare(part: StringName) -> float:
+	return BARE.get(part, shipped(part))
+
+
 ## What it is in this run: a bare one can have it turned.
 static func number(group: StringName, part: StringName) -> float:
-	return Tuning.worth(Tuning.Of.UPGRADE, group, part, shipped(part))
+	return Tuning.worth(Tuning.Of.UPGRADE, group, part, shipped_bare(part) if Bare.on else shipped(part))
 
 
 func level() -> int:

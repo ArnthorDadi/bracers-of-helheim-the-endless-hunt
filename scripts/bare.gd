@@ -1,7 +1,8 @@
 class_name Bare
 extends RefCounted
 ## The bare run: is the fight fun on its own? One skill, the dead, their bosses and the places they stand in.
-## No upgrade of any kind, no loot, no doors, no hall, and nothing is saved. A fall starts it over.
+## A room shuts behind him until it is cleared, and what falls there leaves experience for his levels. No loot, no
+## hall, no other upgrade, and nothing is saved. A fall starts it over.
 ## The rest of the game is only switched off here, so a system comes back by taking its check of `on` away.
 
 ## True while a bare run is played. Main sets it as it starts.
@@ -10,8 +11,6 @@ static var on := false
 ## Three stages: every boss once, every place once.
 static var length := 3
 const BIOMES: Array[Biome.Kind] = [Biome.Kind.BARROW, Biome.Kind.FORGE, Biome.Kind.ICE]
-## How many of the dead are kept awake around him once a stage has got going.
-static var crowd := 12
 ## He himself: his health, how fast he runs, his dodges and the seconds until one is back.
 static var health := 100.0
 static var run_speed := 235.0
@@ -50,7 +49,7 @@ static var stone_time := 30.0
 ## Nothing hurts him. Never saved.
 static var deathless := false
 ## The dead leave experience and he chooses a rise at each level, as in a hunt.
-static var level_ups := false
+static var level_ups := true
 
 ## What the dev menu turns: [name here, group, words, least, most, step]. What each is worth at first is what it says above.
 const NUMBERS: Array[Array] = [
@@ -63,7 +62,6 @@ const NUMBERS: Array[Array] = [
 	[&"artifact_gain", "Player", "Most from artifacts", 0.0, 20.0, 0.05],
 	[&"heal_most", "Player", "Most healed", 0.0, 100.0, 0.5],
 	[&"length", "Stages", "Stages in a run", 1, 10, 1],
-	[&"crowd", "Stages", "Enemies around you", 0, 60, 1],
 	[&"pack", "Stages", "Enemies in a group *", 1, 40, 1],
 	[&"spikes", "Stages", "Spike damage", 0.0, 100.0, 0.5],
 	[&"shock", "Stages", "Water shock damage", 0.0, 100.0, 0.5],
@@ -89,7 +87,6 @@ const KINDS: Array[Array] = [
 	[&"bloated", "Bloated", 3, 25.0, 7.5, 125.0], [&"warlock", "Seidkona (mends, casts)", 3, 9.0, 3.5, 195.0],
 	[&"wolf", "Wolf", 4, 9.0, 5.0, 315.0], [&"chanter", "Chanter (shields)", 5, 13.0, 3.0, 215.0],
 	[&"shield_bearer", "Shield-bearer", 6, 20.0, 3.0, 185.0], [&"hexer", "Hexer (curses)", 7, 13.0, 4.0, 225.0],
-	[&"swarm", "Sent by the swarm", 0, 6.0, 2.0, 0.0],
 	[&"swift", "Elite: Swift", 0, 61.0, 6.0, 260.0], [&"hulking", "Elite: Hulking", 0, 123.0, 10.0, 160.0], [&"ancient", "Elite: Ancient", 0, 92.0, 7.5, 205.0],
 	[&"volatile", "Elite: Volatile", 0, 70.0, 6.0, 195.0], [&"twin", "Elite: Twin-souled", 0, 70.0, 6.0, 185.0],
 	[&"jarl", "Boss: Hrodvar", 0, 1120.0, 11.0, 125.0], [&"seer", "Boss: Gullveig", 0, 1140.0, 8.0, 120.0], [&"garm", "Boss: Garm", 0, 1000.0, 7.0, 165.0],
@@ -159,20 +156,16 @@ static func is_last(stage: int) -> bool:
 
 
 ## What one who stands there has: health, damage and speed. An elite has its name's numbers whatever it is an elite
-## of, and one of the swarm is as fast as its kind.
+## of.
 static func strength_of(enemy: Draugr) -> Vector3:
 	if enemy.elite_at >= 0:
 		return numbers_of(ELITES[enemy.elite_at])
-	var own := numbers_of(enemy.kind)
-	if enemy.is_fodder:
-		var sent := numbers_of(&"swarm")
-		return Vector3(sent.x, sent.y, own.z)
-	return own
+	return numbers_of(enemy.kind)
 
 
 static func numbers_of(kind: StringName) -> Vector3:
 	var own := kind_row(kind)
-	return Vector3(own[0], own[1], own[2] if kind != &"swarm" else kind_row(&"draugr")[2])
+	return Vector3(own[0], own[1], own[2])
 
 
 ## Its health, damage and speed, and the stage it first comes on.
@@ -189,9 +182,7 @@ static func kind_shipped(kind: StringName) -> Array:
 
 ## Which of the COLUMNS a kind has.
 static func columns(kind: StringName) -> Array[int]:
-	var has: Array[int] = [0, 1]
-	if kind != &"swarm":
-		has.append(2)
+	var has: Array[int] = [0, 1, 2]
 	if _first_stage(kind) > 0:
 		has.append(3)
 	return has
@@ -238,7 +229,7 @@ static func changed() -> Array[StringName]:
 
 ## True when a run is not what the game ships: a number, a support rune, a level or the rises.
 static func is_tuned() -> bool:
-	return not changed().is_empty() or Tuning.count() > 0 or level_ups or not kinds.is_empty() or not artifacts.is_empty() or supports.any(func(id: StringName) -> bool: return id != &"") or levels.any(func(level: int) -> bool: return level != 1)
+	return not changed().is_empty() or Tuning.count() > 0 or not level_ups or not kinds.is_empty() or not artifacts.is_empty() or supports.any(func(id: StringName) -> bool: return id != &"") or levels.any(func(level: int) -> bool: return level != 1)
 
 
 static func reset() -> void:
@@ -249,7 +240,7 @@ static func reset() -> void:
 	kinds.clear()
 	Tuning.clear()
 	artifacts.clear()
-	level_ups = false
+	level_ups = true
 	deathless = false
 
 
@@ -287,8 +278,8 @@ static func told(main: StringName) -> String:
 		for column: int in columns(kind):
 			if not is_equal_approx(kinds[kind][column], was[column]):
 				lines.append("%s: %s = %s (was %s)" % [kind, COLUMNS[column], kinds[kind][column], was[column]])
-	if level_ups:
-		lines.append("level_ups = on")
+	if not level_ups:
+		lines.append("level_ups = off")
 	for id: StringName in changed():
 		lines.append("%s = %s (was %s)" % [id, str(snappedf(float(number(id)), 0.001)), str(snappedf(float(shipped(id)), 0.001))])
 	lines.append_array(Tuning.changes())
@@ -395,7 +386,7 @@ static func _read(from: String) -> bool:
 	if grown is Array and grown.size() == levels.size():
 		for i: int in levels.size():
 			levels[i] = clampi(int(grown[i]), 1, MOST_LEVEL)
-	level_ups = file.get_value("build", "level_ups", false) == true
+	level_ups = file.get_value("build", "level_ups", true) == true
 	var relics: Variant = file.get_value("build", "artifacts", [])
 	if relics is Array:
 		for id: Variant in relics:
@@ -437,7 +428,6 @@ static func _read_old(file: ConfigFile) -> void:
 	var old := func(key: String, first: float) -> float:
 		var value: Variant = file.get_value("numbers", key, first)
 		return float(value) if value is float or value is int else first
-	crowd = clampi(roundi(16.0 * old.call("crowd", 0.75)), 0, 60)
 	pack = clampi(roundi(9.0 * old.call("pack", 1.0)), 1, 40)
 	var harm: float = old.call("harm", 0.5) / 0.5
 	spikes = clampf(snappedf(4.0 * harm, 0.5), 0.0, 100.0)

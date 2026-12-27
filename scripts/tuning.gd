@@ -126,7 +126,7 @@ static func _all() -> Array[Dictionary]:
 		artifacts[one[0]] = [_stat_row(one[3], one[5])] + ([_stat_row(one[6], one[8])] if one.size() >= 9 else [])
 	var upgrades := {}
 	for group: Array in LEVELS:
-		upgrades[group[0]] = group[2].map(func(row: Array) -> Array: return row + [Growth.shipped(row[0])])
+		upgrades[group[0]] = group[2].map(func(row: Array) -> Array: return row + [Growth.shipped_bare(row[0])])
 	for rise: Array in Growth.RISES:
 		upgrades[rise_id(rise)] = [_stat_row(rise[2], rise[4])]
 	_table = [runes, artifacts, upgrades]

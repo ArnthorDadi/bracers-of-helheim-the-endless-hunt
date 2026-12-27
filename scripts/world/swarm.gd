@@ -1,6 +1,6 @@
 class_name Swarm
 extends RefCounted
-## The dead keep coming. While the map's boss lives, groups of them rise beyond the edge of the screen
+## The dead keep coming, but not in a bare run: there the rooms hold all there are. While the map's boss lives, groups of them rise beyond the edge of the screen
 ## and come for the hunter, larger and closer together the longer he takes. When the boss falls they stop,
 ## or with Menace.endless come on in waves: each wave has more health, a harder blow and more elites.
 ## It has dice of its own, so the map is built the same with or without it.
@@ -75,7 +75,7 @@ func _init(level: Level, map_seed: int) -> void:
 
 
 func is_coming() -> bool:
-	return Menace.swarm > 0.0 and not _level.is_home and (_level.boss != null or _level.is_endless()) and not _level.player.is_dead()
+	return not Bare.on and Menace.swarm > 0.0 and not _level.is_home and (_level.boss != null or _level.is_endless()) and not _level.player.is_dead()
 
 
 ## Which wave after the boss's fall this is: 0 while he lives, 1 from his fall, one more every WAVE_EACH seconds.
@@ -95,9 +95,9 @@ func _harden(enemy: Draugr) -> void:
 		enemy.harden(1.0 + WAVE_HEALTH * number, 1.0 + WAVE_DAMAGE * number)
 
 
-## The stage the crowd is sized for. A bare hunter never grows, so for him it does not either: only who comes changes.
+## The stage the crowd is sized for.
 func _stage() -> int:
-	return 1 if Bare.on else _level.depth
+	return _level.depth
 
 
 func gap() -> float:
@@ -126,7 +126,7 @@ func floor_now() -> int:
 
 ## The floor a stage reaches once its clock has run FLOOR_RAMP seconds.
 func full_floor() -> int:
-	return int(Bare.crowd * Menace.crowd) if Bare.on else int(minf(FLOOR + FLOOR_GROWS * (_stage() - 1), FLOOR_MOST) * Menace.crowd)
+	return int(minf(FLOOR + FLOOR_GROWS * (_stage() - 1), FLOOR_MOST) * Menace.crowd)
 
 
 func tick(delta: float) -> void:

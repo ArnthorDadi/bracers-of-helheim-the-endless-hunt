@@ -97,6 +97,8 @@ const AMBUSHES := 4 * DungeonMap.AREA
 const AMBUSH_SIZE := 5
 ## Seconds a map must stay empty before it counts as swept.
 const SWEEP_WAIT := 0.6
+## So far in from every door, in cells, he is in a room and not on its threshold.
+const ROOM_DEEP := 2.5
 const GROWTH := 2
 const MOST_GROWTH := 10
 const AMBUSH_RANGE := 230.0
@@ -163,12 +165,18 @@ var is_swept := false
 var boss_fell := false
 ## Seconds the map has been empty. A split elite's twins come a moment after it dies.
 var _empty_for := 0.0
+## Seconds the shut room has been empty.
+var _room_empty_for := 0.0
 var boss: Boss
 ## He is in the boss's arena and its gates are shut behind him, until the boss falls.
 var sealed := false
 ## Off for a check that needs the arena's open floor without its fight.
 var locks := true
 var seals: Array[Seal] = []
+## The room that is shut around him until none of the dead stands in it. Only on a map of rooms.
+var shut_room: RoomPlan.Room
+## Rooms that will not shut on him again.
+var cleared_rooms: Array[RoomPlan.Room] = []
 ## Which of BOSSES he is. Below zero where another waits.
 var boss_kind := -1
 var portal: Portal
@@ -220,6 +228,7 @@ func _process(delta: float) -> void:
 		player_field = map.distance_field(cell, HUNT_LIMIT if Menace.hunted else FIELD_LIMIT)
 	if locks and not sealed and boss != null and not is_home and map.deep_in_arena(player.ground):
 		seal_arena()
+	_tick_room(delta)
 	if streak.run_down(delta):
 		_end_streak()
 	if not is_home and not is_swept and boss == null and portal != null and left() == 0 and hidden() == 0:
@@ -368,6 +377,8 @@ func _clear(p_depth: int, map_seed: int) -> void:
 	boss_fell = false
 	sealed = false
 	seals.clear()
+	shut_room = null
+	cleared_rooms.clear()
 	portal = null
 	kills = 0
 	chests_here = 0
@@ -710,6 +721,8 @@ func on_enemy_died(enemy: Draugr) -> void:
 		Sound.play(&"victory")
 		Sound.play_music(&"dungeon")
 		message.emit("The way on is open" if Bare.on else "The way home is open", Color(0.5, 0.9, 1.0))
+		if Bare.on:
+			_call_shards()
 		if is_endless():
 			message.emit("The dead keep coming, stronger each wave. Leave, or stay and reap.", Color(1.0, 0.6, 0.45))
 		cleared.emit()
@@ -888,9 +901,112 @@ func seal_arena() -> void:
 	wake(boss)
 
 
-## Where a step ends for him: inside the arena while it is sealed.
+## Where a step ends for him: inside the arena while it is sealed, and inside a room while it is shut.
 func held(from: Vector2, to: Vector2) -> Vector2:
-	return from if sealed and not map.in_arena(DungeonMap.to_cell(to)) else to
+	if sealed and not map.in_arena(DungeonMap.to_cell(to)):
+		return from
+	return kept_in(from, to)
+
+
+## Whoever stands in the room that is shut stays in it, he and the dead. He slides along its bars as along a wall.
+func kept_in(from: Vector2, to: Vector2) -> Vector2:
+	if shut_room == null or _in_room(shut_room, to) or not _in_room(shut_room, from):
+		return to
+	var step := DungeonMap.to_grid(to) - DungeonMap.to_grid(from)
+	for along: Vector2 in [Vector2(step.x, 0.0), Vector2(0.0, step.y)]:
+		var beside := from + DungeonMap.to_ground(along)
+		if _in_room(shut_room, beside) and map.is_floor(DungeonMap.to_cell(beside)):
+			return beside
+	return from
+
+
+func _in_room(room: RoomPlan.Room, at: Vector2) -> bool:
+	return map.room_at(DungeonMap.to_cell(at)) == room
+
+
+func foes_in(room: RoomPlan.Room) -> Array[Draugr]:
+	return enemies.filter(func(enemy: Draugr) -> bool: return enemy.health > 0.0 and _in_room(room, enemy.ground))
+
+
+## Each room is a fight of its own: it shuts behind him, everyone in it wakes, and it opens when they are slain.
+## Whoever was drawn out of it before he came in does not keep it shut.
+func _tick_room(delta: float) -> void:
+	if map.plan == null or not locks or player.is_dead():
+		return
+	if shut_room == null:
+		var here := map.room_at(_player_cell)
+		if here == null or here.kind == RoomPlan.Kind.START or here.kind == RoomPlan.Kind.BOSS or cleared_rooms.has(here):
+			return
+		if map.doors_of(here).any(func(door: Vector2i) -> bool: return Vector2(door).distance_to(DungeonMap.to_grid(player.ground)) < ROOM_DEEP):
+			return
+		if foes_in(here).is_empty() and _ambushes_in(here).is_empty():
+			cleared_rooms.append(here)
+		else:
+			_shut(here)
+		return
+	if graves > 0 or not foes_in(shut_room).is_empty():
+		_room_empty_for = 0.0
+		return
+	# A split elite's twins come a moment after it dies.
+	_room_empty_for += delta
+	if _room_empty_for < SWEEP_WAIT:
+		return
+	_room_empty_for = 0.0
+	# An ambush he has not walked into is the room's last wave.
+	var waiting := _ambushes_in(shut_room)
+	if not waiting.is_empty():
+		ambushes.erase(waiting[0])
+		_spring_ambush()
+		if graves > 0:
+			return
+	_open_room()
+
+
+func _ambushes_in(room: RoomPlan.Room) -> Array[Vector2]:
+	return ambushes.filter(func(spot: Vector2) -> bool: return _in_room(room, spot))
+
+
+func _shut(room: RoomPlan.Room) -> void:
+	shut_room = room
+	_room_empty_for = 0.0
+	for cell: Vector2i in map.doors_of(room):
+		var seal := Seal.create(DungeonMap.to_ground(Vector2(cell)), Seal.ROOM)
+		seals.append(seal)
+		add_effect(seal)
+	Sound.play(&"shrine")
+	message.emit("The way is shut. Clear the room.", Seal.ROOM.lightened(0.35))
+	var inside := foes_in(room)
+	inside.sort_custom(func(a: Draugr, b: Draugr) -> bool: return a.ground.distance_squared_to(player.ground) < b.ground.distance_squared_to(player.ground))
+	for enemy: Draugr in inside:
+		# The first of a pack calls the rest, a moment after each other.
+		if not awake.has(enemy) and not enemy.is_called():
+			wake(enemy)
+
+
+func _open_room() -> void:
+	cleared_rooms.append(shut_room)
+	shut_room = null
+	for seal: Seal in seals:
+		seal.open()
+	seals.clear()
+	Sound.play(&"rest")
+	message.emit("The way is open.", Color(0.5, 0.9, 1.0))
+	_call_shards()
+
+
+## What still lies there comes to him, so that nobody combs a room he has cleared.
+func _call_shards() -> void:
+	for node: Node in actors.get_children():
+		if node is ExpShard:
+			(node as ExpShard).come()
+
+
+## Asleep in a room he has not come into: seen through the door, but not woken by it.
+func _waits_in_room(enemy: Draugr) -> bool:
+	if map.plan == null or not locks:
+		return false
+	var room := map.room_at(DungeonMap.to_cell(enemy.ground))
+	return room != null and room.kind != RoomPlan.Kind.BOSS and room != shut_room and not cleared_rooms.has(room)
 
 
 ## The nearest pack that still sleeps comes for him. Not the boss, nor those who stand with him. Returns who woke.
@@ -917,7 +1033,7 @@ func _wake_nearby() -> void:
 			_spring_ambush()
 			break
 	for enemy: Draugr in enemies:
-		if not awake.has(enemy) and enemy.ground.distance_to(player.ground) < WAKE_RANGE \
+		if not awake.has(enemy) and enemy.ground.distance_to(player.ground) < WAKE_RANGE and not _waits_in_room(enemy) \
 				and map.has_line(enemy.ground, player.ground):
 			wake(enemy)
 
@@ -988,11 +1104,8 @@ func _populate() -> void:
 		# An elite hunt has one in every such pack, and more of them. Those the map's dice did not send are
 		# named without them, so the rest of the map is what it would have been.
 		var sent := rng.randf() < 0.6
-		# What a side room holds is guarded.
 		var room := map.room_at(spot)
-		if room != null and room.kind == RoomPlan.Kind.SIDE:
-			sent = true
-		if (sent or offer.elite) and (not first.has(spot) or room != null and room.kind == RoomPlan.Kind.SIDE):
+		if (sent or offer.elite) and not first.has(spot):
 			pack.append(spawn(WOLF if wolves else DRAUGR, pack_at))
 			var named := (rng.randi() if sent else packs.find(spot)) % Draugr.ELITES.size()
 			pack.back().make_elite(named)
@@ -1012,9 +1125,16 @@ func _populate() -> void:
 				pack.append(spawn(SHIELD_BEARER, pack_at + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(10.0, PACK_SPREAD)))
 		for enemy: Draugr in pack:
 			enemy.pack = pack
+			# In a map of rooms a pack stands in its room, all of it.
+			if room != null and not _in_room(room, enemy.ground):
+				enemy.ground = map.constrain(pack_at.lerp(enemy.ground, 0.4), Draugr.RADIUS)
+				enemy.position = Iso.to_screen(enemy.ground)
 	var wanted := roundi(AMBUSHES * offer.times(MapOffer.Danger.GRAVES, 2.0) * (ROOMS_LITTER if map.plan != null else 1.0))
 	# Closer together when there are twice as many, or they would not fit.
 	for spot: Vector2i in map.spread_spots(wanted * 4, AMBUSH_GAP * AMBUSHES / wanted, SAFE_CELLS, rng):
+		var holds := map.room_at(spot)
+		if holds != null and holds.kind == RoomPlan.Kind.SIDE:
+			continue
 		if ambushes.size() < wanted and not packs.any(func(other: Vector2i) -> bool: return Vector2(spot - other).length() < AMBUSH_GAP):
 			ambushes.append(DungeonMap.to_ground(Vector2(spot)))
 	if Bare.on:
