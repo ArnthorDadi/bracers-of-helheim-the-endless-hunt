@@ -572,7 +572,7 @@ func _check_rounds() -> void:
 	_main._start_bare_stage(4)
 	await process_frame
 	var jarl := level.boss as Jarl
-	_expect("in the second round he has a quarter more health and a tenth more damage: %.0f, %.1f" % [jarl.max_health, jarl.damage], jarl.has_learned() and jarl.max_health == 1400.0 and is_equal_approx(jarl.damage, 12.1))
+	_expect("in the second round he has as much more health and damage as the round gives: %.0f, %.1f" % [jarl.max_health, jarl.damage], jarl.has_learned() and is_equal_approx(jarl.max_health, roundf(1120.0 * (1.0 + Bare.round_health / 100.0))) and is_equal_approx(jarl.damage, snappedf(11.0 * (1.0 + Bare.round_damage / 100.0), 0.1)))
 	await _alone_with(jarl)
 	for between: bool in [false, true]:
 		player.place(jarl.ground + Vector2(200.0, 0.0))
@@ -635,7 +635,7 @@ func _check_rounds() -> void:
 	await process_frame
 	var names: Array = level.guards.map(func(one: Draugr) -> String: return one.elite_name)
 	_expect("champions hold the arena, no two alike: %s" % [names], level.boss == null and level.guards.size() == 4 and names.all(func(one: String) -> bool: return names.count(one) == 1))
-	_expect("with their own health: %.0f" % level.guards[0].max_health, level.guards.all(func(one: Draugr) -> bool: return one.max_health == 375.0))
+	_expect("with their own health: %.0f" % level.guards[0].max_health, level.guards.all(func(one: Draugr) -> bool: return is_equal_approx(one.max_health, roundf(Bare.champion_health * (1.0 + 2.0 * Bare.round_health / 100.0)))))
 	_expect("the clock runs, and they wait", level.is_timed() == level.timed and level.is_guarded() and level.guards.all(func(one: Draugr) -> bool: return not level.awake.has(one)))
 	for enemy: Draugr in level.enemies.duplicate():
 		if not level.is_guard(enemy):

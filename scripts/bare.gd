@@ -13,9 +13,9 @@ static var length := 9
 const ROUND := 3
 ## What the dead gain with each round after the first: health and damage in percent of what stands in KINDS, and more
 ## of them in each group.
-static var round_health := 25.0
-static var round_damage := 10.0
-static var round_pack := 1
+static var round_health := 40.0
+static var round_damage := 20.0
+static var round_pack := 2
 ## Who holds the arena of the last round's first stages, where no boss is: how many named ones, and the health of each.
 static var champions := 4
 static var champion_health := 250.0
