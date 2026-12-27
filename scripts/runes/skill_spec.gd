@@ -65,8 +65,8 @@ static func build(p_rune: Rune, linked: Array[Rune], character_mods: Array[StatM
 		var added := StatMod.total(0.0, StringName("added_%s" % element), mods, tags)
 		if added > 0.0:
 			spec.parts[element] = float(spec.parts.get(element, 0.0)) + main * added
-	var kept_of_supports := _kept(p_rune, mods, from_supports, SUPPORT_GAIN_MOST)
-	var kept_of_artifacts := _kept(p_rune, mods, from_artifacts, ARTIFACT_GAIN_MOST)
+	var kept_of_supports := _kept(p_rune, mods, from_supports, support_gain())
+	var kept_of_artifacts := _kept(p_rune, mods, from_artifacts, artifact_gain())
 	spec.supports_held_back = kept_of_supports < 1.0
 	spec.artifacts_held_back = kept_of_artifacts < 1.0
 	for element: StringName in spec.parts:
@@ -77,17 +77,26 @@ static func build(p_rune: Rune, linked: Array[Rune], character_mods: Array[StatM
 	spec.cooldown = p_rune.cooldown / maxf(0.1, StatMod.total(1.0, &"speed", mods, tags))
 	spec.radius = StatMod.total(p_rune.radius, &"radius", mods, tags)
 	if p_rune.shape == Rune.Shape.PROJECTILE:
-		spec.projectiles = roundi(StatMod.total(1.0, &"projectiles", mods, tags))
-		spec.chains = roundi(StatMod.total(0.0, &"chains", mods, tags))
+		spec.projectiles = roundi(StatMod.total(float(p_rune.projectiles), &"projectiles", mods, tags))
+		spec.chains = roundi(StatMod.total(float(p_rune.chains), &"chains", mods, tags))
 		spec.pierces = roundi(StatMod.total(float(p_rune.pierces), &"pierces", mods, tags))
 		spec.returns = StatMod.total(0.0, &"returns", mods, tags) > 0.0
 	elif p_rune.shape == Rune.Shape.BOLT:
-		spec.chains = roundi(StatMod.total(BOLT_JUMPS, &"chains", mods, tags))
+		spec.chains = roundi(StatMod.total(float(p_rune.chains), &"chains", mods, tags))
 	else:
 		spec.aftershock = StatMod.total(0.0, &"aftershock", mods, tags)
 		spec.pulls = StatMod.total(0.0, &"pull", mods, tags) > 0.0
 		spec.burning = StatMod.total(0.0, &"burning", mods, tags)
 	return spec
+
+
+## What the two limits are in this run.
+static func support_gain() -> float:
+	return Bare.support_gain if Bare.on else SUPPORT_GAIN_MOST
+
+
+static func artifact_gain() -> float:
+	return Bare.artifact_gain if Bare.on else ARTIFACT_GAIN_MOST
 
 
 ## One hit of this rune with these changes, all its elements together.

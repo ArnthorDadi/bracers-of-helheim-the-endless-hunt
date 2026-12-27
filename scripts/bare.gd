@@ -35,6 +35,10 @@ static var skill_damage := 1.0
 static var area := 1.0
 static var thrown := 0
 static var crit := 0.0
+## The most his support runes together can add to one hit, and his artifacts; and the most health one use can give back.
+static var support_gain := SkillSpec.SUPPORT_GAIN_MOST
+static var artifact_gain := SkillSpec.ARTIFACT_GAIN_MOST
+static var heal_most := SkillUse.MAX_HEALING
 ## Of the dead, on top of all that the stage does: times their blow, their pace, and how many stand in a pack.
 static var foe_damage := 1.0
 static var foe_speed := 1.0
@@ -58,6 +62,9 @@ const NUMBERS: Array[Array] = [
 	[&"thrown", "Skill", "Extra thrown", 0, 10, 1],
 	[&"through", "Skill", "Extra pierce", 0, 10, 1],
 	[&"crit", "Skill", "Crit chance", 0.0, 1.0, 0.01],
+	[&"support_gain", "Skill", "Most from supports", 0.0, 20.0, 0.05],
+	[&"artifact_gain", "Skill", "Most from artifacts", 0.0, 20.0, 0.05],
+	[&"heal_most", "Skill", "Most healed", 0.0, 100.0, 0.5],
 	[&"health", "Player", "Health", 10, 2000, 5],
 	[&"harm", "Player", "Damage taken", 0.0, 5.0, 0.05],
 	[&"run_speed", "Player", "Run speed", 80, 600, 5],
@@ -226,7 +233,7 @@ static func changed() -> Array[StringName]:
 
 ## True when a run is not what the game ships: a number, a support rune, a level or the rises.
 static func is_tuned() -> bool:
-	return not changed().is_empty() or level_ups or not kinds.is_empty() or not artifacts.is_empty() or supports.any(func(id: StringName) -> bool: return id != &"") or levels.any(func(level: int) -> bool: return level != 1)
+	return not changed().is_empty() or Tuning.count() > 0 or level_ups or not kinds.is_empty() or not artifacts.is_empty() or supports.any(func(id: StringName) -> bool: return id != &"") or levels.any(func(level: int) -> bool: return level != 1)
 
 
 static func reset() -> void:
@@ -235,6 +242,7 @@ static func reset() -> void:
 	supports.assign([&"", &"", &"", &""])
 	levels.assign([1, 1, 1, 1, 1])
 	kinds.clear()
+	Tuning.clear()
 	artifacts.clear()
 	level_ups = false
 	deathless = false
@@ -276,6 +284,7 @@ static func told(main: StringName) -> String:
 		lines.append("level_ups = on")
 	for id: StringName in changed():
 		lines.append("%s = %s (was %s)" % [id, str(snappedf(float(number(id)), 0.001)), str(snappedf(float(shipped(id)), 0.001))])
+	lines.append_array(Tuning.changes())
 	return "\n".join(lines)
 
 
@@ -283,7 +292,7 @@ static func told(main: StringName) -> String:
 static func written() -> String:
 	var lines: PackedStringArray = [
 		"; The numbers of the bare run. The dev menu (P or F1) reads this file and writes it.",
-		"; It holds over the numbers in scripts/bare.gd. Can be edited by hand while the game is closed.",
+		"; It holds over the numbers in the scripts. Can be edited by hand while the game is closed.",
 		"", "[numbers]"]
 	var group := ""
 	for row: Array in NUMBERS:
@@ -301,6 +310,7 @@ static func written() -> String:
 	for row: Array in KINDS:
 		var own := kind_row(row[0])
 		lines.append("%s=[%s, %s, %s, %d]" % [row[0], _plain(float(own[0])), _plain(float(own[1])), _plain(float(own[2])), own[3]])
+	lines.append_array(Tuning.written())
 	return "\n".join(lines) + "\n"
 
 
@@ -364,6 +374,7 @@ static func _read(from: String) -> bool:
 		var value: Variant = file.get_value("numbers", row[0], shipped(row[0]))
 		if value is float or value is int:
 			set_number(row[0], clampf(float(value), row[3], row[4]))
+	Tuning.read(file)
 	var first := StringName(str(file.get_value("build", "skill", skill)))
 	if SKILLS.any(func(row: Array) -> bool: return row[0] == first):
 		skill = first

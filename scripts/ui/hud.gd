@@ -364,7 +364,7 @@ func _draw_skills() -> void:
 	if Bare.on and not Bare.level_ups:
 		return
 	var growth := player.inventory.growth
-	for i: int in range(player.side_skills.size(), Growth.SIDE_CAP):
+	for i: int in range(player.side_skills.size(), Growth.side_cap()):
 		draw_rect(side_rect(i, size), Color(Palette.PANEL, 0.5))
 		draw_rect(side_rect(i, size), Color(Palette.BORDER, 0.6), false, 1.0)
 	for i: int in player.side_skills.size():

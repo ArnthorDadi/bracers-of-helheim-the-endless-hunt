@@ -8,6 +8,9 @@ const NUMBERS: Dictionary[StringName, String] = {
 	&"thrown": "More hammers or spears with each throw, side by side. Each hits for full damage. Does nothing for smashes, bursts and lightning.",
 	&"through": "How many more enemies a thrown weapon goes through before it stops. Does nothing for smashes, bursts and lightning.",
 	&"crit": "Chance that a hit is critical and deals double damage. 0.25 is one hit in four.",
+	&"support_gain": "The most all your support runes together may add to one hit. 0.6 is 60% more. However strong you make their damage or added fire, ice and lightning, the hit stops here, so raise this when a support rune seems to do nothing more.",
+	&"artifact_gain": "The most all your artifacts together may add to one hit. 0.4 is 40% more. Raise it when a stronger artifact changes nothing.",
+	&"heal_most": "The most health one use of your skill can give back, however many enemies it hits. For runes and artifacts that heal on a hit.",
 	&"health": "Your full health. You start every stage with all of it, and nothing heals you on the way unless a rune or artifact does.",
 	&"harm": "Multiplies all damage you take, from everything. 0.5 is half. 0 is none. No single hit can take more than half of your full health, and after a hit nothing can hurt you for 0.4 seconds.",
 	&"run_speed": "How fast you run. When you run without attacking for a moment you build up a sprint, 38% faster.",
@@ -25,6 +28,87 @@ const NUMBERS: Dictionary[StringName, String] = {
 	&"harm_step": "Multiplies the damage you take once more for each stage after the first. Enemies hit harder by themselves on later stages, and below 1 this holds that back.",
 	&"mud": "How many patches of mud or water and how many spike plates lie on the floor. Mud slows you and enemies to 55%, water to 75%. Spikes hurt whoever steps on them, enemies most. They lie in barrows only. 0 is none.",
 	&"minutes": "How long you have on each stage. When the time is up you die.",
+}
+## What each number inside a rune, an artifact or an upgrade does.
+const PARTS: Dictionary[StringName, String] = {
+	&"damage": "How much it changes the damage of each hit. Below 0 is a price: -50 is half as much.",
+	&"speed": "How much faster you attack. 100 is twice as often. Below 0 is slower.",
+	&"radius": "How much wider smashes and bursts reach, how much thicker thrown weapons are, and how far lightning jumps. Below 0 is smaller.",
+	&"projectiles": "How many more are thrown at once. Each hits by itself.",
+	&"chains": "How many more enemies it jumps to after the first.",
+	&"pierces": "How many more enemies a thrown weapon goes through before it stops or jumps.",
+	&"added_fire": "Fire damage added to each hit, as a share of its damage.",
+	&"added_ice": "Ice damage added to each hit, as a share of its damage.",
+	&"added_lightning": "Lightning damage added to each hit, as a share of its damage.",
+	&"returns": "1: what you throw flies back to you and hits again on the way. 0: it does not.",
+	&"pull": "1: enemies that are hit are pulled to the middle. 0: they are not.",
+	&"warn": "1: the map shows where ambushes wait. 0: it does not.",
+	&"aftershock": "The same ground is hit again a moment later, for this share of the damage. 0 is no second hit.",
+	&"burning": "Fire is left on the ground, and burns whoever stands in it for this share of the damage. 0 is none.",
+	&"cull": "An enemy that a hit leaves with less health than this dies at once. Not bosses.",
+	&"life_on_hit": "Health you get back for each enemy hit. One use never gives more than Most healed on the Skill page.",
+	&"skill_crit": "Added chance that a hit of this skill is critical and deals double damage.",
+	&"crit_chance": "Added chance that a hit is critical and deals double damage.",
+	&"max_health": "Health added to your full health. Below 0 takes some away.",
+	&"damage_taken": "How much it changes all damage you take. Below 0 is less damage, which is good. Above 0 is a price.",
+	&"regen": "Health you get back each second.",
+	&"life_on_kill": "Health you get back for each enemy that dies.",
+	&"pickup": "How much further off experience flies to you.",
+	&"sight": "How much further around you the map is uncovered.",
+	&"dodge_length": "How much further a dodge carries you.",
+	&"dodge_recharge": "How much faster a used dodge comes back. Below 0 is slower.",
+	&"stage_time": "Seconds added to the time you have on each stage.",
+	&"shard_worth": "How much more experience each piece gives.",
+	&"dodges": "How many more dodges you can hold.",
+	&"move_speed": "How much faster you run. Below 0 is slower.",
+	&"explode": "Enemies burst as they die and hurt those beside them, for this share of their own full health.",
+	&"fire_trail": "Your dodge leaves fire on the ground that burns for this share of your hardest hit.",
+	&"find": "How much more often the better upgrades are offered at a level.",
+	&"per_level": "Damage added for each level after the first. For a main rune it is a share of the rune's own damage. For a support rune it is how much harder your main rune hits.",
+	&"first": "Experience you need to go from level 1 to level 2.",
+	&"step": "How much more each level needs than the one before it.",
+	&"rerolls": "How many times in one run you may swap the three choices for new ones.",
+	&"skip": "What you get for taking none of the three: this share of the experience the next level needs.",
+	&"odds": "How often a common enemy leaves experience when it dies.",
+	&"odds_rare": "How often a rarer kind leaves experience. Elites and bosses always do.",
+	&"pays": "Experience from what a common enemy leaves.",
+	&"pays_rare": "Experience from what a rarer kind leaves.",
+	&"pays_elite": "Experience from an elite.",
+	&"pays_boss": "Experience from a boss.",
+	&"chance_1": "How often an upgrade is offered as rare. What the three chances leave over is common.",
+	&"chance_2": "How often an upgrade is offered as epic.",
+	&"chance_3": "How often an upgrade is offered as legendary.",
+	&"times_0": "What a common upgrade gives: this many times its own number.",
+	&"times_1": "What a rare upgrade gives: this many times its own number.",
+	&"times_2": "What an epic upgrade gives: this many times its own number.",
+	&"times_3": "What a legendary upgrade gives: this many times its own number.",
+	&"held": "How many different side weapons you can have at once. 0 switches them off.",
+	&"offered": "How often one of the three choices is a side weapon. The first level always offers one.",
+	&"share": "How hard a side weapon hits at level 1, as a share of that rune's own damage as a main rune.",
+	&"grows": "How much of that share each further level of it adds.",
+	&"most": "The highest level of a side weapon. After that it is not offered again.",
+	&"gain": "The most your upgrades and artifacts together may add to a side weapon's hit.",
+}
+## Those that say something else for a main rune, whose numbers are its own and not added to anything.
+const OWN_PARTS: Dictionary[StringName, String] = {
+	&"damage": "Damage of one hit at level 1, before the pace of this run: the time added between attacks (Wait added, on the Skill page) makes each hit harder by as much.",
+	&"cooldown": "Seconds between two attacks. Wait added on the Skill page comes on top of it. Your damage a second is Damage divided by this number, so a longer wait here makes you weaker.",
+	&"radius": "How far a smash or burst reaches, how thick a thrown weapon is, or how far lightning can jump.",
+	&"projectiles": "How many are thrown at once, before runes and artifacts.",
+	&"pierces": "How many enemies it goes through before it stops. Extra pierce on the Skill page comes on top.",
+	&"chains": "How many enemies it jumps to after the first.",
+	&"falloff": "How much of its damage is lost with each jump. 0 hits all of them as hard, 100 leaves nothing after the first.",
+}
+const GROUPS: Dictionary[StringName, String] = {
+	&"levels": "How much experience each level needs, and what you can do when you like none of the choices.",
+	&"shards": "Experience lies where an enemy fell, and you pick it up. This is how often it is there and how much it gives.",
+	&"rarity": "Every upgrade is offered as common, rare, epic or legendary. The better, the more it gives.",
+	&"side": "Side weapons are other main runes that fire by themselves at whoever is near. A level can offer one, or a level more of one you have. They use the damage and wait of their rune, so what you change on the Runes page holds for them too.",
+}
+const RISES: Dictionary[StringName, String] = {
+	&"might": "More damage with every hit, side weapons too.", &"hide": "More health. Taking it also heals you by as much.", &"eye": "A better chance of critical hits, which deal double damage.",
+	&"wind": "You attack faster, and so do your side weapons.", &"stride": "You run faster.", &"blood": "You heal slowly, all the time.",
+	&"grit": "All damage you take is less.", &"breadth": "Smashes and bursts reach further, thrown weapons are thicker, lightning jumps further.",
 }
 const KIND_COLUMNS: Array[String] = [
 	"Multiplies the health of this kind alone.", "Multiplies the damage of this kind alone. 0 makes it harmless.",
@@ -60,7 +144,7 @@ static func number_now(main: Main, id: StringName) -> String:
 	var player := main.player
 	var stage := level.depth
 	match id:
-		&"skill_damage", &"wait", &"area", &"thrown", &"through", &"crit":
+		&"skill_damage", &"wait", &"area", &"thrown", &"through", &"crit", &"support_gain", &"artifact_gain", &"heal_most":
 			return skill(main) + "\n" + enemy(main, &"draugr", stage)
 		&"health", &"harm", &"foe_damage":
 			return "You have %d health.\n%s\n%s" % [roundi(player.max_health()), _hits_you(main, &"draugr", stage), _hits_you(main, _boss(main), stage)]
@@ -90,6 +174,73 @@ static func number_now(main: Main, id: StringName) -> String:
 		&"minutes":
 			return "%s left on this stage. The next lasts %s." % [_clock(level.time_left), _clock(level.stage_time())]
 	return ""
+
+
+## What one number inside a thing does, how it ships and how far it goes.
+static func part(id: StringName, row: Array) -> String:
+	var rune := RuneLibrary.find(id)
+	var own: bool = rune != null and rune.is_skill() and OWN_PARTS.has(row[0]) and Tuning.rows(Tuning.Of.RUNE, id).has(row)
+	var scale := 100.0 if row[2] else 1.0
+	return "%s\nIt ships with %s. You can set %s to %s." % [OWN_PARTS[row[0]] if own else PARTS[row[0]], Tuning.shown(row, row[6]), Tuning.shown(row, row[3] / scale), Tuning.shown(row, row[4] / scale)]
+
+
+## The rise an id of Tuning stands for, or -1 for a group of numbers.
+static func _rise(id: StringName) -> int:
+	return range(Growth.RISES.size()).filter(func(at: int) -> bool: return Tuning.rise_id(Growth.RISES[at]) == id).front() if RISES.has(id) else -1
+
+
+static func upgrade_name(id: StringName) -> String:
+	if RISES.has(id):
+		return Growth.RISES[_rise(id)][0]
+	for group: Array in Tuning.LEVELS:
+		if group[0] == id:
+			return group[1]
+	return ""
+
+
+static func upgrade_short(id: StringName) -> String:
+	if RISES.has(id):
+		return Growth.says(_rise(id))
+	match id:
+		&"levels": return "How fast you level, rerolls and skips"
+		&"shards": return "What killed enemies leave"
+		&"rarity": return "How often better upgrades come, and how good"
+	return "Runes that fire by themselves"
+
+
+static func upgrade(main: Main, id: StringName) -> Array:
+	var growth := main.player.inventory.growth
+	var says: String = RISES[id] + " You choose it at a level, as often as it is offered." if RISES.has(id) else GROUPS[id]
+	if not Bare.level_ups:
+		says += "\nLevel ups are off now. Switch them on at the top of the list."
+	var now: PackedStringArray = []
+	match id:
+		&"levels":
+			now.append("Experience needed: " + ", ".join(PackedStringArray(range(2, 8).map(func(at: int) -> String: return "level %d: %d" % [at, Growth.need(at - 1)]))) + ".")
+			now.append("You are level %d with %d of %d." % [growth.level(), growth.xp, Growth.need(growth.level())])
+		&"shards":
+			var each := Growth.odds(Growth.KILL) * Growth.pays(Growth.KILL)
+			now.append("About %d common kills for level 2, and %d for level 6." % [ceili(Growth.need(1) / each), ceili(Growth.need(5) / each)] if each > 0.0 else "Common kills bring no level.")
+		&"rarity":
+			var rest := 1.0
+			for step: int in range(1, Growth.TIERS.size()):
+				var chance := minf(rest, Growth.number(&"rarity", StringName("chance_%d" % step)))
+				rest -= chance
+				now.append("%s: %s%% of offers, gives %s." % [Growth.TIERS[step][0], _short(chance * 100.0), StatMod.scaled(Growth.says(0), Growth.tier_times(step * Growth.TIER_STEP))])
+			now.insert(0, "Common: %s%% of offers, gives %s." % [_short(rest * 100.0), StatMod.scaled(Growth.says(0), Growth.tier_times(0))])
+			now.append("(With Might as the upgrade.)")
+		&"side":
+			now.append("Power by level: " + ", ".join(PackedStringArray(range(1, mini(Growth.side_most(), 8) + 1).map(func(at: int) -> String: return "%d%%" % roundi(Growth.side_power(at) * 100.0)))) + (" and on." if Growth.side_most() > 8 else "."))
+			for spec: SkillSpec in main.player.side_skills:
+				now.append("Your %s: %s damage every %.2f seconds." % [spec.rune.title, _amount(spec.hit_damage()), spec.cooldown])
+			if main.player.side_skills.is_empty():
+				now.append("You have none.")
+		_:
+			var rise := _rise(id)
+			for step: int in Growth.TIERS.size():
+				now.append("%s: %s" % [Growth.TIERS[step][0], StatMod.scaled(Growth.says(rise), Growth.tier_times(step * Growth.TIER_STEP))])
+			now.append("You have taken it %d time%s in this run." % [growth.held(rise), "" if growth.held(rise) == 1 else "s"])
+	return [upgrade_name(id), says, "\n".join(now)]
 
 
 ## His skill as it is now.
@@ -127,9 +278,9 @@ static func told(spec: SkillSpec) -> String:
 		more.append("slays below %d%% health" % roundi(spec.cull * 100.0))
 	words += " It " + ", ".join(more) + "."
 	if spec.supports_held_back:
-		words += " Support runes are at the most they may add to a hit (60%)."
+		words += " Support runes are at the most they may add to a hit (%d%%, set on the Skill page)." % roundi(Bare.support_gain * 100.0)
 	if spec.artifacts_held_back:
-		words += " Artifacts are at the most they may add to a hit (40%)."
+		words += " Artifacts are at the most they may add to a hit (%d%%, set on the Skill page)." % roundi(Bare.artifact_gain * 100.0)
 	return words
 
 
@@ -174,7 +325,7 @@ static func rune_level(main: Main, id: StringName, at: int) -> Array:
 	if id == &"":
 		return ["Level", "The level of the support rune in this place. There is none.", ""]
 	var level := Bare.levels[at]
-	var says := "Each level of the main rune adds 15% of its first damage." if at == 0 else "Each level of a support rune adds 2.5% to your damage. What else the rune does stays the same."
+	var says := ("Each level of the main rune adds %s%% of its first damage." if at == 0 else "Each level of a support rune adds %s%% to your damage. What else the rune does stays the same.") % _short(RuneLibrary.find(id).per_level * 100.0)
 	return ["%s: level" % RuneLibrary.find(id).title, says + " In a full game you raise it by finding the same rune again. From 1 to %d." % Bare.MOST_LEVEL,
 		"Level %d: %s\nLevel %d: %s" % [level, _brief(skill_with(main, id, at, level)), level + 1, _brief(skill_with(main, id, at, level + 1))]]
 

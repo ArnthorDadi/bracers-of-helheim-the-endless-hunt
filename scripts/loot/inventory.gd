@@ -393,7 +393,7 @@ func side_specs() -> Array[SkillSpec]:
 		var spec := SkillSpec.build(rune, [] as Array[Rune], bracer.skill_mods() + growth.evolved_mods(rise))
 		var share := Growth.EVOLVED_POWER if growth.is_evolved(rise) else Growth.side_power(growth.held(rise))
 		# Held back at the most a side weapon may gain from what he holds (Growth.SIDE_GAIN_MOST).
-		var most := rune.damage * (1.0 + Growth.SIDE_GAIN_MOST)
+		var most := rune.damage * (1.0 + Growth.number(&"side", &"gain"))
 		var kept := minf(1.0, most / spec.hit_damage()) if spec.hit_damage() > 0.0 else 1.0
 		for element: StringName in spec.parts:
 			spec.parts[element] = float(spec.parts[element]) * share * kept

@@ -13,6 +13,8 @@ enum Shape { NONE, PROJECTILE, SLAM, NOVA, BOLT }
 @export var kind: Kind
 ## Finding a rune you own raises its level.
 @export var level := 1
+## More damage for each level past the first: his own for a skill, that of the skill it is linked to for a support.
+@export var per_level: float
 @export var color: Color
 ## Line segments (pairs of points) in a 0..1 box.
 @export var glyph: PackedVector2Array
@@ -26,6 +28,11 @@ enum Shape { NONE, PROJECTILE, SLAM, NOVA, BOLT }
 @export var radius: float
 ## Enemies a thrown skill passes through with no support at all.
 @export var pierces: int
+## How many it throws, and the enemies it jumps to, with no support at all; and the share of its damage each jump of
+## lightning costs.
+@export var projectiles := 1
+@export var chains: int
+@export var falloff: float
 
 @export_group("Support")
 ## Skills must have this tag. Empty supports any skill.
@@ -33,9 +40,9 @@ enum Shape { NONE, PROJECTILE, SLAM, NOVA, BOLT }
 @export var mods: Array[StatMod] = []
 
 
-## Bonus from levels: 15% more damage for a skill, 2.5% more for skills a support is linked to.
+## Bonus from levels.
 func level_mod() -> StatMod:
-	return StatMod.make(&"damage", StatMod.Kind.MORE, (level - 1) * (0.15 if is_skill() else 0.025))
+	return StatMod.make(&"damage", StatMod.Kind.MORE, (level - 1) * per_level)
 
 
 func is_skill() -> bool:

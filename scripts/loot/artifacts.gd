@@ -88,7 +88,16 @@ static func title(id: StringName) -> String:
 
 
 static func says(id: StringName) -> String:
-	return row(id)[2]
+	return Tuning.says(Tuning.Of.ARTIFACT, id, row(id)[2], gives(id))
+
+
+## What it changes: its boon, and its price if it has one.
+static func gives(id: StringName) -> Array[StatMod]:
+	var one := row(id)
+	var all: Array[StatMod] = [StatMod.make(one[3], one[4], Tuning.worth(Tuning.Of.ARTIFACT, id, one[3], one[5]))]
+	if has_price(id):
+		all.append(StatMod.make(one[6], one[7], Tuning.worth(Tuning.Of.ARTIFACT, id, one[6], one[8])))
+	return all
 
 
 ## Whether it changes a second thing, to his cost.
@@ -153,10 +162,7 @@ func open(taken: Array[StringName] = []) -> Array[StringName]:
 func mods() -> Array[StatMod]:
 	var all: Array[StatMod] = []
 	for id: StringName in held:
-		var one := row(id)
-		all.append(StatMod.make(one[3], one[4], float(one[5])))
-		if has_price(id):
-			all.append(StatMod.make(one[6], one[7], float(one[8])))
+		all.append_array(gives(id))
 	# A skill holds back what artifacts add to its hit past SkillSpec.ARTIFACT_GAIN_MOST, so it must know them.
 	for mod: StatMod in all:
 		mod.source = SOURCE

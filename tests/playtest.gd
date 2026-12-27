@@ -560,7 +560,7 @@ func _check_dev() -> void:
 		_expect("every row of %s has a picture and words: %s" % [DevMenu.TITLES[menu._tab], mute], mute.is_empty() and menu._list.get_child(0).get_child_count() > 4)
 		await _press(&"skill_4")
 		await process_frame
-	_expect("E goes through all the pages and around: %s" % [seen], seen == ([0, 1, 2, 3, 4, 5, 6] as Array[int]) and menu._tab == 0)
+	_expect("E goes through all the pages and around: %s" % [seen], seen == ([0, 1, 2, 3, 4, 5, 6, 7] as Array[int]) and menu._tab == 0)
 	await _press(&"skill_3")
 	await process_frame
 	_expect("Q goes the other way, and a click on a tab opens it", menu._tab == DevMenu.Page.TOOLS)
@@ -568,7 +568,7 @@ func _check_dev() -> void:
 	await process_frame
 	_expect("the game's own words are away meanwhile", menu._tab == DevMenu.Page.RUNES and not _main.hud.visible and not _main.minimap.visible)
 	# A place, then the rune that goes in it. Pointing at one tells about it before it is chosen.
-	var places := func() -> Array: return menu._page.find_children("*", "Button", true, false).filter(func(one: Button) -> bool: return one.is_visible_in_tree() and one.has_node(^"Line/Words") and not menu._list.is_ancestor_of(one))
+	var places := func() -> Array: return menu._page.find_children("*", "Button", true, false).filter(func(one: Button) -> bool: return one.is_visible_in_tree() and one.has_node(^"Line/Words") and not menu._list.is_ancestor_of(one) and not menu._own.is_ancestor_of(one))
 	await _click(places.call()[1])
 	await process_frame
 	await process_frame
@@ -581,6 +581,8 @@ func _check_dev() -> void:
 	if DisplayServer.get_name() == "headless":
 		tile.mouse_entered.emit()
 	await process_frame
+	_expect("passing over it is not yet pointing at it", menu._lit != tile)
+	await _frames(20)
 	var named := (tile.get_node(^"Line/Words").get_child(0) as Label).text
 	_expect("pointing at a rune tells about it before it is chosen: %s" % named, menu._place == 1 and menu._list.get_child(0).get_child_count() > 15 and menu._title.text == named and menu._now.text.contains("Without") and Bare.supports[0] == &"")
 	await _screenshot("dev_runes")
@@ -600,6 +602,7 @@ func _check_dev() -> void:
 	await process_frame
 	_expect("a number being typed holds when he leaves", is_equal_approx(Bare.health, 140.0) and menu._tab == DevMenu.Page.ENEMIES)
 	menu.turn(&"health", 100.0)
+	await _check_dev_parts(menu)
 	# Every number of the table can be turned and is what it was turned to.
 	var stuck: Array = Bare.NUMBERS.filter(func(row: Array) -> bool:
 		var goal: float = row[3] + row[5] * 2.0
@@ -792,6 +795,125 @@ func _check_dev() -> void:
 	await _close()
 	DirAccess.remove_absolute(Bare.path)
 	Bare.path = ""
+
+
+## Every number inside each rune, artifact and rise: it turns, it is told, it is kept, and it is what he fights with.
+func _check_dev_parts(menu: DevMenu) -> void:
+	var player := _main.player
+	var bag := player.inventory
+	var off: Array[String] = []
+	var mute: Array[String] = []
+	var total := 0
+	for of: Tuning.Of in [Tuning.Of.RUNE, Tuning.Of.ARTIFACT, Tuning.Of.UPGRADE]:
+		for id: StringName in Tuning.ids(of):
+			for row: Array in Tuning.rows(of, id):
+				total += 1
+				var scale := 100.0 if row[2] else 1.0
+				if row[6] * scale < row[3] or row[6] * scale > row[4] or DevWords.part(id, row).length() < 40:
+					mute.append("%s %s" % [id, row[0]])
+				# To the least and then the most it goes: what the game reads must follow.
+				for goal: float in [row[3] / scale, row[4] / scale]:
+					Tuning.turn(of, id, row, goal)
+					var got := NAN
+					match of:
+						Tuning.Of.RUNE:
+							var rune := RuneLibrary.find(id)
+							var its := rune.mods.filter(func(mod: StatMod) -> bool: return mod.stat == row[0])
+							got = its[0].value if not its.is_empty() else float(rune.get(row[0]))
+						Tuning.Of.ARTIFACT:
+							got = Artifacts.gives(id).filter(func(mod: StatMod) -> bool: return mod.stat == row[0])[0].value
+						Tuning.Of.UPGRADE:
+							var rise := DevWords._rise(id)
+							got = Growth.gives(rise).value if rise >= 0 else Growth.number(id, row[0])
+					if not is_equal_approx(got, goal):
+						off.append("%s %s" % [id, row[0]])
+				Tuning.turn(of, id, row, row[6])
+	_expect("all %d numbers inside runes, artifacts and rises turn: %s" % [total, off], off.is_empty() and total > 200 and Tuning.count() == 0)
+	_expect("each is explained and ships within its limits: %s" % [mute], mute.is_empty())
+	_expect("nothing turned, the words are the game's own", RuneLibrary.find(&"splinter").description.begins_with("+2 projectiles") and Artifacts.says(&"gungnir") == Artifacts.row(&"gungnir")[2] and Growth.says(0) == "+2% damage")
+	var row_of := func(of: Tuning.Of, id: StringName, part: StringName) -> Array: return Tuning.rows(of, id).filter(func(one: Array) -> bool: return one[0] == part)[0]
+	var turn := func(of: Tuning.Of, id: StringName, part: StringName, to: float) -> void: menu.turn_part(of, id, row_of.call(of, id, part), to)
+	var was: SkillSpec = player.skills[0]
+	var plain := [was.hit_damage(), was.projectiles, was.chains, was.radius]
+	turn.call(Tuning.Of.RUNE, &"mjolnir", &"damage", 44.0)
+	turn.call(Tuning.Of.RUNE, &"mjolnir", &"projectiles", 3.0)
+	turn.call(Tuning.Of.RUNE, &"mjolnir", &"chains", 2.0)
+	turn.call(Tuning.Of.RUNE, &"mjolnir", &"radius", 32.0)
+	var now: SkillSpec = player.skills[0]
+	_expect("his main rune follows at once", is_equal_approx(now.hit_damage(), plain[0] * 2.0) and now.projectiles == plain[1] + 2 and now.chains == plain[2] + 2 and is_equal_approx(now.radius, plain[3] * 2.0))
+	menu.choose_rune(1, &"splinter")
+	turn.call(Tuning.Of.RUNE, &"splinter", &"projectiles", 5.0)
+	turn.call(Tuning.Of.RUNE, &"splinter", &"damage", -0.25)
+	_expect("so does a support, and its words: %s" % RuneLibrary.find(&"splinter").description, player.skills[0].projectiles == 8 and is_equal_approx(player.skills[0].hit_damage(), plain[0] * 2.0 * 0.75) and RuneLibrary.find(&"splinter").description == "Throws 5 more. 25% less damage.")
+	menu.hold(&"megingjord", true)
+	turn.call(Tuning.Of.ARTIFACT, &"megingjord", &"max_health", 70.0)
+	_expect("so does an artifact: %s" % Artifacts.says(&"megingjord"), is_equal_approx(player.max_health(), Bare.health + 70.0) and Artifacts.says(&"megingjord") == "+70 max health")
+	bag.growth.taken.assign([1, 1 + Growth.TIER_STEP * 3])
+	turn.call(Tuning.Of.UPGRADE, &"hide", &"max_health", 10.0)
+	turn.call(Tuning.Of.UPGRADE, &"rarity", &"times_3", 5.0)
+	_expect("so does what he took at a level, and how much a legendary one is", is_equal_approx(player.max_health(), Bare.health + 70.0 + 10.0 + 50.0) and bag.growth.words(1 + Growth.TIER_STEP * 3) == "+50 max health")
+	turn.call(Tuning.Of.UPGRADE, &"levels", &"first", 5.0)
+	turn.call(Tuning.Of.UPGRADE, &"levels", &"step", 1.0)
+	turn.call(Tuning.Of.UPGRADE, &"side", &"share", 1.0)
+	turn.call(Tuning.Of.UPGRADE, &"shards", &"pays", 4.0)
+	bag.growth.taken.assign([Growth.SIDE_BASE + 1])
+	menu._dress()
+	_expect("and levels, experience and side weapons", Growth.need(3) == 7 and Growth.pays(Growth.KILL) == 4 and Growth.pays(Growth.BOSS) == 10 and is_equal_approx(bag.side_specs()[0].hit_damage(), 34.0))
+	turn.call(Tuning.Of.RUNE, &"claim", &"cull", 0.5)
+	var held_back: float = player.skills[0].hit_damage()
+	turn.call(Tuning.Of.RUNE, &"splinter", &"damage", 8.0)
+	var stopped: float = player.skills[0].hit_damage()
+	menu.turn(&"support_gain", 20.0)
+	_expect("the most that supports add can be lifted", stopped > held_back and is_equal_approx(player.skills[0].hit_damage(), plain[0] * 2.0 * 9.0) and is_equal_approx(stopped, plain[0] * 2.0 * 1.6))
+	# In the menu itself: the panel has a slider for each, and turning one is turning the number.
+	menu._scrolled.clear()
+	for page: int in [DevMenu.Page.RUNES, DevMenu.Page.ARTIFACTS, DevMenu.Page.UPGRADES]:
+		menu.show_tab(page)
+		await _frames(3)
+		if page == DevMenu.Page.RUNES:
+			menu._place = 0
+			menu._fill()
+			await _frames(3)
+			_expect("the panel has every number of the rune and its level", menu._own.get_child_count() == Tuning.rows(Tuning.Of.RUNE, &"mjolnir").size() + 1 and menu._back.visible)
+			await _screenshot("dev_runes_main")
+			var fields := menu._own.find_children("*", "SpinBox", true, false)
+			(fields[1] as SpinBox).value = 30.0
+			_expect("a slider turns it", is_equal_approx(RuneLibrary.find(&"mjolnir").damage, 30.0))
+			menu._back.pressed.emit()
+			await _frames(2)
+			_expect("one rune goes back to what it ships as, and no other", is_equal_approx(RuneLibrary.find(&"mjolnir").damage, 22.0) and not menu._back.visible and Tuning.is_turned(Tuning.Of.RUNE, &"splinter") and is_equal_approx((menu._own.find_children("*", "SpinBox", true, false)[1] as SpinBox).value, 22.0))
+			menu._place = 1
+			menu._fill()
+			await _frames(3)
+			await _screenshot("dev_runes_support")
+		elif page == DevMenu.Page.UPGRADES:
+			for at: int in [3, 5]:
+				await _click(menu._list.get_child(0).get_child(at) as Button)
+				await _frames(3)
+				await _screenshot("dev_upgrades_%d" % at)
+			_expect("a click on an upgrade brings its numbers", menu._title.text == "Might" and menu._own.get_child_count() == 1)
+	var told := Bare.told(_main.bare)
+	_expect("it is told as the menu shows it", told.contains("rune splinter: projectiles = 5 (was 2)") and told.contains("artifact megingjord: max_health = 70 (was 20)") and told.contains("upgrade side: share = 100% (was 25%)"))
+	_expect("it is written", Bare.save())
+	var turned := Tuning.changes()
+	Bare.reset()
+	_expect("a reset takes all of it back", Tuning.count() == 0 and is_equal_approx(RuneLibrary.find(&"claim").mods[0].value, 0.08))
+	Bare.load_now()
+	_expect("and read again it is the same", Tuning.changes() == turned and turned.size() == 10)
+	Bare.on = false
+	_expect("the full game has none of it", RuneLibrary.find(&"splinter").mods[0].value == 2.0 and Growth.need(1) == Growth.FIRST)
+	Bare.on = true
+	# A file from before it had these.
+	var file := FileAccess.get_file_as_string(Bare.path)
+	_write(Bare.path, file.left(file.find("[runes]")))
+	Bare.load_now()
+	_expect("an older file still holds", Tuning.count() == 0 and is_equal_approx(Bare.support_gain, 20.0))
+	Bare.reset()
+	bag.growth.taken.clear()
+	menu._place = 1
+	menu.show_tab(DevMenu.Page.ENEMIES)
+	await _frames(3)
+	menu._dress()
 
 
 ## Plays until the map is finished, the player dies, or time runs out.

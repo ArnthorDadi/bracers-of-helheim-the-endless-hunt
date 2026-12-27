@@ -95,10 +95,10 @@ func _draw_arrow(on: ChoiceCard, middle: Vector2, color: Color) -> void:
 ## The foot of a card: what he has of this rise now and what choosing it makes it, in the rise's own number ("Now +6, with this +12.").
 static func held_text(rise: int, held: int, worth := -1.0) -> String:
 	if Growth.is_side(rise):
-		return "New side weapon." if held == 0 else "Now level %d, with this level %d. Highest: %d." % [held, held + 1, Growth.SIDE_MOST]
+		return "New side weapon." if held == 0 else "Now level %d, with this level %d. Highest: %d." % [held, held + 1, Growth.side_most()]
 	if held == 0:
 		return "New to this hunt."
-	var words: String = Growth.RISES[Growth.kind(rise)][1]
+	var words: String = Growth.says(rise)
 	if StatMod.times(words, held) == "":
 		return "Chosen %d time%s." % [held, "" if held == 1 else "s"]
 	var has := float(held) if worth < 0.0 else worth

@@ -13,7 +13,12 @@ static var known: Array[StringName] = []
 static var main: StringName = &""
 
 
+## The runes of the run being played.
 static func all() -> Array[Rune]:
+	return Tuning.dress(shipped())
+
+
+static func shipped() -> Array[Rune]:
 	return [
 		_skill(&"mjolnir", "Mjölnir's Call", "Throw", "Throw a hammer that shocks. Shocked enemies take more damage from later hits.",
 			Rune.Shape.PROJECTILE, &"lightning", [&"projectile", &"chain", &"lightning"], 22.0, 0.45, 16.0, Color("7fb8ff"),
@@ -196,6 +201,10 @@ static func _skill(id: StringName, title: String, short: String, text: String, s
 	rune.damage = damage
 	rune.cooldown = cooldown
 	rune.radius = radius
+	rune.per_level = 0.15
+	if shape == Rune.Shape.BOLT:
+		rune.chains = int(SkillSpec.BOLT_JUMPS)
+	rune.falloff = 1.0 - SkillSpec.BOLT_FALLOFF if shape == Rune.Shape.BOLT else 0.0
 	return rune
 
 
@@ -211,6 +220,7 @@ static func _support(id: StringName, title: String, short: String, text: String,
 	rune.kind = Rune.Kind.SUPPORT
 	rune.needs_tag = needs_tag
 	rune.mods = mods
+	rune.per_level = 0.025
 	return rune
 
 

@@ -60,7 +60,7 @@ func color() -> Color:
 func take() -> void:
 	Sound.play(&"pickup", -12.0, 1.5)
 	var bag := _level.player.inventory
-	if bag.growth.earn(bag.growth.scaled(worth, bag.stat(&"shard_worth", 1.0))) > 0:
+	if bag.growth.earn(bag.growth.scaled(Growth.pays(worth), bag.stat(&"shard_worth", 1.0))) > 0:
 		_level.leveled.emit()
 	queue_free()
 

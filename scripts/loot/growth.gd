@@ -97,17 +97,51 @@ func _init() -> void:
 	hunt = hash([Time.get_unix_time_from_system(), Time.get_ticks_usec()]) & 0x7fffffff
 
 
+## What a number of the levels ships as, by its name in Tuning.LEVELS.
+static func shipped(part: StringName) -> float:
+	match part:
+		&"first": return FIRST
+		&"step": return STEP
+		&"rerolls": return REROLLS
+		&"skip": return SKIP_SHARE
+		&"odds": return ODDS[KILL]
+		&"odds_rare": return ODDS[RARE]
+		&"pays": return KILL
+		&"pays_rare": return RARE
+		&"pays_elite": return ELITE
+		&"pays_boss": return BOSS
+		&"held": return SIDE_CAP
+		&"offered": return SIDE_CHANCE
+		&"share": return SIDE_SHARE
+		&"grows": return SIDE_STEP
+		&"most": return SIDE_MOST
+		&"gain": return SIDE_GAIN_MOST
+	if part.begins_with("chance_"):
+		return TIER_CHANCE[part.to_int()]
+	return TIERS[part.to_int()][1]
+
+
+## What it is in this run: a bare one can have it turned.
+static func number(group: StringName, part: StringName) -> float:
+	return Tuning.worth(Tuning.Of.UPGRADE, group, part, shipped(part))
+
+
 func level() -> int:
 	return 1 + taken.size() + waiting
 
 
 static func odds(worth: int) -> float:
-	return ODDS.get(worth, 1.0)
+	return number(&"shards", &"odds" if worth == KILL else &"odds_rare") if ODDS.has(worth) else 1.0
+
+
+## Points a shard gives. It is told apart by its worth, so that itself is never turned.
+static func pays(worth: int) -> int:
+	return roundi(number(&"shards", {KILL: &"pays", RARE: &"pays_rare", ELITE: &"pays_elite", BOSS: &"pays_boss"}[worth]))
 
 
 ## Points it takes to leave this level.
 static func need(p_level: int) -> int:
-	return FIRST + STEP * (p_level - 1)
+	return roundi(number(&"levels", &"first") + number(&"levels", &"step") * (p_level - 1))
 
 
 ## Returns how many levels that brought.
@@ -145,7 +179,7 @@ static func tier(rise: int) -> int:
 
 
 static func tier_times(rise: int) -> float:
-	return TIERS[tier(rise)][1]
+	return number(&"rarity", StringName("times_%d" % tier(rise)))
 
 
 static func is_rise(rise: int) -> bool:
@@ -182,7 +216,7 @@ func offer() -> Array[int]:
 	# The last of them is a side weapon at times: a new one while he has room, or a level for one he holds.
 	var sides := side_offers()
 	var roll := dice.randf()
-	if not sides.is_empty() and (taken.is_empty() or roll < SIDE_CHANCE):
+	if not sides.is_empty() and (taken.is_empty() or roll < number(&"side", &"offered")):
 		picked[OFFERED - 1] = sides[dice.randi() % sides.size()]
 	# Each rise comes as rare as its own roll makes it.
 	for card: int in picked.size():
@@ -192,7 +226,7 @@ func offer() -> Array[int]:
 		var found := 0
 		var below := 0.0
 		for step: int in range(TIERS.size() - 1, 0, -1):
-			below += TIER_CHANCE[step] * luck
+			below += number(&"rarity", StringName("chance_%d" % step)) * luck
 			if rarity < below:
 				found = step
 				break
@@ -201,7 +235,7 @@ func offer() -> Array[int]:
 
 
 func rerolls_left() -> int:
-	return REROLLS - rerolled
+	return roundi(number(&"levels", &"rerolls")) - rerolled
 
 
 ## Deals the waiting level's cards anew, while he has rerolls left. Says whether it did.
@@ -214,7 +248,7 @@ func reroll() -> bool:
 
 ## What skipping the waiting level would give him toward the next.
 func skip_xp() -> int:
-	return roundi(need(level()) * SKIP_SHARE)
+	return roundi(need(level()) * number(&"levels", &"skip"))
 
 
 func take(rise: int) -> void:
@@ -233,7 +267,7 @@ func take(rise: int) -> void:
 ## A side weapon he holds gains a level without a level of his own being spent on it: a rest site's work.
 ## It counts among what he took, as any level of it does. False when it is not his, or at its highest.
 func raise(rise: int) -> bool:
-	if not is_side(rise) or held(rise) == 0 or held(rise) >= SIDE_MOST:
+	if not is_side(rise) or held(rise) == 0 or held(rise) >= side_most():
 		return false
 	taken.append(rise)
 	return true
@@ -261,7 +295,26 @@ static func side_rune(rise: int) -> Rune:
 
 ## The share of its power a side weapon of this level fires with.
 static func side_power(p_level: int) -> float:
-	return SIDE_SHARE + SIDE_STEP * (clampi(p_level, 1, SIDE_MOST) - 1)
+	return number(&"side", &"share") + number(&"side", &"grows") * (clampi(p_level, 1, side_most()) - 1)
+
+
+## The highest level of a side weapon, and how many he can hold.
+static func side_most() -> int:
+	return roundi(number(&"side", &"most"))
+
+
+static func side_cap() -> int:
+	return roundi(number(&"side", &"held"))
+
+
+## What one plain rise of this kind gives, and in words.
+static func gives(rise: int) -> StatMod:
+	var row := RISES[kind(rise)]
+	return StatMod.make(row[2], row[3], Tuning.worth(Tuning.Of.UPGRADE, Tuning.rise_id(row), row[2], row[4]))
+
+
+static func says(rise: int) -> String:
+	return Tuning.says(Tuning.Of.UPGRADE, Tuning.rise_id(RISES[kind(rise)]), RISES[kind(rise)][1], [gives(rise)] as Array[StatMod])
 
 
 ## The side weapons he holds, in the order he took them.
@@ -285,7 +338,7 @@ static func evolves_with(rise: int) -> int:
 ## The side weapon a chest would evolve now, or -1: one at its highest level whose rise he holds.
 func ripe() -> int:
 	for rise: int in sides():
-		if not is_evolved(rise) and SIDE[rise - SIDE_BASE] != main and held(rise) >= SIDE_MOST and held(evolves_with(rise)) > 0:
+		if not is_evolved(rise) and SIDE[rise - SIDE_BASE] != main and held(rise) >= side_most() and held(evolves_with(rise)) > 0:
 			return rise
 	return -1
 
@@ -318,11 +371,11 @@ func side_title(rise: int) -> String:
 ## The side weapons a level could offer now: new ones while he has room, and those he holds that can still rise.
 func side_offers() -> Array[int]:
 	var open: Array[int] = []
-	var room := sides().size() < SIDE_CAP
+	var room := sides().size() < side_cap()
 	for place: int in SIDE.size():
 		var rise := SIDE_BASE + place
 		var has := held(rise)
-		if SIDE[place] != main and ((has == 0 and room) or (has > 0 and has < SIDE_MOST)):
+		if SIDE[place] != main and ((has == 0 and room) or (has > 0 and has < side_most())):
 			open.append(rise)
 	return open
 
@@ -334,7 +387,7 @@ static func title(rise: int) -> String:
 
 func words(rise: int) -> String:
 	if not is_side(rise):
-		return StatMod.scaled(RISES[kind(rise)][1], tier_times(rise))
+		return StatMod.scaled(says(rise), tier_times(rise))
 	if held(rise) == 0:
 		return "Fires alone at %d%% power, no supports. Evolves with %s." % [roundi(side_power(1) * 100.0), RISES[evolves_with(rise)][0]]
 	return "Fires alone at %d%% power, up from %d%%. Evolves with %s." % [roundi(side_power(held(rise) + 1) * 100.0), roundi(side_power(held(rise)) * 100.0), RISES[evolves_with(rise)][0]]
@@ -349,7 +402,7 @@ func mods() -> Array[StatMod]:
 	var all: Array[StatMod] = []
 	for rise: int in RISES.size():
 		if held(rise) > 0:
-			all.append(StatMod.make(RISES[rise][2], RISES[rise][3], float(RISES[rise][4]) * worth(rise)))
+			all.append(StatMod.make(RISES[rise][2], RISES[rise][3], gives(rise).value * worth(rise)))
 	return all
 
 

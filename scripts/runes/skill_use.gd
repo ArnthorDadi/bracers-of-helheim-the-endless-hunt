@@ -6,7 +6,11 @@ extends RefCounted
 const MAX_HEALING := 5.0
 
 var spec: SkillSpec
-var _healing_left := MAX_HEALING
+var _healing_left := most_healing()
+
+
+static func most_healing() -> float:
+	return Bare.heal_most if Bare.on else MAX_HEALING
 
 
 static func of(p_spec: SkillSpec) -> SkillUse:

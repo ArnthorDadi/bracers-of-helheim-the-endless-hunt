@@ -682,7 +682,7 @@ func _strike_bolt(use: SkillUse) -> void:
 		use.finish(target, from.direction_to(at))
 		heal(use.healing())
 		level.add_effect(Sparks.create(Iso.to_screen(at), Vector2(0, -Bolt.CHEST), Vector2.UP, spec.rune.color, 0.5))
-		share *= SkillSpec.BOLT_FALLOFF
+		share *= 1.0 - spec.rune.falloff
 		target = level.nearest_enemy(at, spec.radius, struck)
 	if struck.is_empty():
 		# Into the ground, so a miss is seen too.
