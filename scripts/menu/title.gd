@@ -12,6 +12,10 @@ const KEYS := "Arrows   choose          Enter   select          Esc   back"
 ## Set before the scene enters the tree. Empty means no save, as scripted playtests need.
 var save_path := "user://save.json"
 
+## Whether the menu offers the whole game too: hunts, home, the map, sparring. This branch plays the bare run
+## alone; `-- whole` on the command line, and the playtest of the menu, ask for the rest.
+static var whole := false
+
 ## True once this run of the game has gone sparring, so that leaving it comes back to the menu.
 static var _sparred := false
 
@@ -26,6 +30,7 @@ var _curtain := ColorRect.new()
 
 
 func _ready() -> void:
+	whole = whole or OS.get_cmdline_user_args().has("whole")
 	Settings.load_once()
 	Settings.apply_to_window(get_window())
 	Sound.apply_settings()
@@ -101,6 +106,11 @@ func show_menu() -> void:
 		_page.queue_free()
 		_page = null
 	_art.clear_rows()
+	if not whole:
+		_art.depth = 0
+		_art.add_row("Play", show_bare, TitleGate.Mood.READY, "One skill, three stages")
+		_add_last_rows()
+		return
 	var saved := SaveFile.peek(save_path)
 	var depth: int = saved.get("depth", 0)
 	_art.depth = depth
@@ -115,6 +125,10 @@ func show_menu() -> void:
 	_art.add_row("New game", play if depth == 0 else ask_new_game.bind(saved), TitleGate.Mood.READY, "Start at stage 1" if depth == 0 else "Start again at stage 1")
 	_art.add_row("Bare run", show_bare, TitleGate.Mood.READY, "One skill, three stages, no upgrades. Nothing is saved")
 	_art.add_row("Sparring", show_sparring, TitleGate.Mood.SPAR, "Fight one kind of enemy")
+	_add_last_rows()
+
+
+func _add_last_rows() -> void:
 	_art.add_row("Settings", show_settings, TitleGate.Mood.MARKS, "Sound, screen and controls")
 	_art.add_row("Quit", get_tree().quit, TitleGate.Mood.LEAVE, "They will wait", MenuList.NOTE, DANGER)
 	_art.show_rows(true)

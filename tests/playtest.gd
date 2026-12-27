@@ -2987,6 +2987,12 @@ func _check_title() -> void:
 	Settings.path = "user://playtest_settings_%d.cfg" % OS.get_process_id()
 	DirAccess.remove_absolute(path)
 	DirAccess.remove_absolute(Settings.path)
+	await _open_title("")
+	_expect("the menu offers the bare run alone: no hunt, no sparring", _has_button("Play") and not _has_button("New game") and not _has_button("Continue") and not _has_button("Sparring"))
+	await _screenshot("title_bare")
+	root.find_children("*", "Title", false, false)[0].queue_free()
+	await process_frame
+	Title.whole = true
 	await _open_title(path)
 	_expect("title music plays", Sound.music_playing == &"title" and Sound._node._music != null and Sound._node._music.playing)
 	_expect("no Continue without a save", not _has_button("Continue"))
