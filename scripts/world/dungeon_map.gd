@@ -1,6 +1,6 @@
 class_name DungeonMap
 extends RefCounted
-## A generated map: one wide space from the start to the boss, on a grid of cells.
+## A generated map on a grid of cells: one wide space from the start to the boss, or rooms and ways between them.
 ## The same seed always gives the same dungeon.
 
 const SIZE := BLOCKS * BLOCK
@@ -49,16 +49,21 @@ var arena: Vector2i
 var nooks: Array[Vector2i] = []
 ## Round things that stand on the floor, by their middle on the ground.
 var props: PackedVector2Array = []
+## The rooms, on a map that has them. Null on one wide space.
+var plan: RoomPlan
 var _floor: PackedByteArray = []
 
 
-func _init(map_seed: int) -> void:
+func _init(map_seed: int, in_rooms := false) -> void:
 	_floor.resize(SIZE * SIZE)
 	if map_seed == HALL:
 		_lay_hall()
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = map_seed
+	if in_rooms:
+		_cut_rooms(rng)
+		return
 	shape = rng.randi() % Shape.size() as Shape
 	var path := _lay_path(rng)
 	_open_ground(path, rng)
@@ -245,6 +250,66 @@ func _lay_hall() -> void:
 	arena = Vector2i(-SIZE, -SIZE)
 
 
+## The rooms of a plan, the ways between them, and the arena last, so its ring closes on all but its gates.
+func _cut_rooms(rng: RandomNumberGenerator) -> void:
+	plan = RoomPlan.new(rng)
+	for room: RoomPlan.Room in plan.rooms:
+		for x: int in range(room.at.x - room.half.x, room.at.x + room.half.x + 1):
+			for y: int in range(room.at.y - room.half.y, room.at.y + room.half.y + 1):
+				if room.has_block(Vector2i(x, y)):
+					_set_block(Vector2i(x, y), 1)
+		for rock: Vector2i in room.rocks:
+			_set_block(room.at + rock, 0)
+		if room.kind == RoomPlan.Kind.START:
+			start = room.middle()
+		elif room.kind == RoomPlan.Kind.BOSS:
+			arena = room.middle()
+			_close_ring(Vector2(room.at))
+	for way: Vector2i in plan.ways:
+		# Only the rock between two rooms: what stands on their floors stays.
+		var cut := plan.cut_of(way)
+		for x: int in range(cut.position.x, cut.end.x):
+			for y: int in range(cut.position.y, cut.end.y):
+				if not plan.rooms[way.x].has_block(Vector2i(x, y)) and not plan.rooms[way.y].has_block(Vector2i(x, y)):
+					_set_block(Vector2i(x, y), 1)
+
+
+## The room a cell lies in. Null in the ways between them, and on a map without rooms.
+func room_at(cell: Vector2i) -> RoomPlan.Room:
+	if plan != null:
+		for room: RoomPlan.Room in plan.rooms:
+			if room.kind == RoomPlan.Kind.BOSS:
+				if in_arena(cell):
+					return room
+			elif room.has_block(cell / BLOCK):
+				return room
+	return null
+
+
+## Where the dead wait in each room: two groups in a room of the way, three in a great one, one beside what a side
+## room holds. None where he starts, nor in the arena.
+func room_spots(rng: RandomNumberGenerator) -> Array[Vector2i]:
+	var spots: Array[Vector2i] = []
+	for room: RoomPlan.Room in plan.rooms:
+		if room.kind == RoomPlan.Kind.SIDE:
+			spots.append(room.middle() + Vector2i(2, 2))
+		elif room.kind == RoomPlan.Kind.FIGHT:
+			var turn := rng.randf() * TAU
+			var count := 3 if room.half.x == 5 and room.half.y == 5 else 2
+			for i: int in count:
+				var way := Vector2.from_angle(turn + TAU * i / count) * (mini(room.half.x, room.half.y) - 1.0) * BLOCK
+				spots.append(_nearest_floor(room.middle() + Vector2i(way.round())) if not is_floor(room.middle() + Vector2i(way.round())) else room.middle() + Vector2i(way.round()))
+	return spots
+
+
+## Whether mud or spikes may lie here: not in a way everyone must pass, nor where a side room keeps what it holds.
+func takes_litter(cell: Vector2i) -> bool:
+	if plan == null:
+		return true
+	var room := room_at(cell)
+	return room != null and room.kind == RoomPlan.Kind.FIGHT
+
+
 ## Points in blocks from the start to the boss.
 func _lay_path(rng: RandomNumberGenerator) -> PackedVector2Array:
 	var path: PackedVector2Array = []
@@ -301,16 +366,20 @@ func _open_ground(path: PackedVector2Array, rng: RandomNumberGenerator) -> void:
 ## The boss waits behind a solid ring with a narrow gate, or two when the map is a ring.
 func _close_arena(path: PackedVector2Array) -> void:
 	var center := Vector2(arena) / BLOCK
-	for x: int in range(RIM, BLOCKS - RIM):
-		for y: int in range(RIM, BLOCKS - RIM):
-			var gap := center.distance_to(Vector2(x, y))
-			if gap <= ARENA + ARENA_WALL:
-				_set_block(Vector2i(x, y), 1 if gap <= ARENA else 0)
+	_close_ring(center)
 	var outside := _first_outside(path, center)
 	_dig(center, outside)
 	if shape == Shape.RING:
 		var middle := Vector2(BLOCKS, BLOCKS) / 2.0
 		_dig(center, middle + (outside - middle).reflect((path[0] - path[-1]).normalized()))
+
+
+func _close_ring(center: Vector2) -> void:
+	for x: int in range(RIM, BLOCKS - RIM):
+		for y: int in range(RIM, BLOCKS - RIM):
+			var gap := center.distance_to(Vector2(x, y))
+			if gap <= ARENA + ARENA_WALL:
+				_set_block(Vector2i(x, y), 1 if gap <= ARENA else 0)
 
 
 ## The last point of the path that is clear of the arena and its wall.

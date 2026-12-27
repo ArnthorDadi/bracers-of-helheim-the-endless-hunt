@@ -460,6 +460,7 @@ func _check_bare() -> void:
 	_expect("it says how long it is", Run.title(1) == "Stage 1 of 3")
 	_expect("no bonus, no gift, no side weapon and no last stand", player.inventory.bracer.boons.is_empty() and player.side_skills.is_empty() and not player.has_last_stand)
 	_expect("no chest stands on the map, and the bosses and the dead do", chests.call() == 0 and level.boss != null and level.enemies.size() > 10)
+	await _check_bare_rooms()
 	var foe: Draugr = level.enemies[0]
 	foe.max_health = 1000.0
 	foe.health = 1000.0
@@ -511,6 +512,47 @@ func _check_bare() -> void:
 	await _open()
 	_expect("the whole game is as it was after a bare run", not Bare.on and _main.level.is_home and Run.title(1) == "Stage 1 of 10")
 	await _close()
+
+
+## What makes the rooms easy to find a way through: a mark in each, a light before each, and an arrow to the boss.
+func _check_bare_rooms() -> void:
+	var level := _main.level
+	var player := _main.player
+	var plan := level.map.plan
+	var kinds := level.landmarks.map(func(mark: Landmark) -> int: return mark.kind)
+	kinds.sort()
+	var twice := range(1, kinds.size()).any(func(i: int) -> bool: return kinds[i] == kinds[i - 1])
+	var sides := plan.of_kind(RoomPlan.Kind.SIDE).size()
+	_expect("%d rooms: each to be known by something of its own" % plan.rooms.size(), kinds.size() == plan.rooms.size() - sides - 1 and not twice)
+	_expect("every side room holds something, with a light before it, and both gates are lit", level.springs.size() == sides and level.doorlights.size() == sides + 2
+		and level.doorlights.all(func(light: Doorlight) -> bool: return light.is_lit() and level.map.is_floor(DungeonMap.to_cell(light.ground))))
+	await process_frame
+	var arrows := _main.hud.pointers().filter(func(one: Dictionary) -> bool: return one["boss"])
+	var toward := Iso.to_screen(level.boss.ground - player.ground).normalized()
+	_expect("from the first step an arrow points to the boss", arrows.size() == 1 and (arrows[0]["way"] as Vector2).dot(toward) > 0.9)
+	_expect("the small map knows the rooms, and that he has not been there", _main.minimap._image.get_pixelv(level.map.arena).a > 0.0 and not _main.minimap.is_seen(level.boss.ground))
+	var spring := Wellspring.create(level, Wellspring.Kind.MEND, player.ground + Vector2(30, 0))
+	level.add_effect(spring)
+	await process_frame
+	await process_frame
+	_expect("a spring waits for one who is hurt", not spring.spent)
+	player.health = 20.0
+	await process_frame
+	await process_frame
+	_expect("and gives back half his health, once", spring.spent and is_equal_approx(player.health, 20.0 + player.max_health() * Bare.spring_heal))
+	var before := player.skills[0].hit_damage()
+	var stone := Wellspring.create(level, Wellspring.Kind.MIGHT, player.ground + Vector2(30, 0))
+	level.add_effect(stone)
+	await process_frame
+	await process_frame
+	_expect("the stone lends him might", stone.spent and is_equal_approx(player.skills[0].hit_damage(), before * Bare.spring_might))
+	player.might_left = 0.01
+	await process_frame
+	await process_frame
+	_expect("and it runs out", is_equal_approx(player.skills[0].hit_damage(), before))
+	spring.queue_free()
+	stone.queue_free()
+	player.health = player.max_health()
 
 
 ## The dev menu: what is turned there holds at once, is kept, and goes back.

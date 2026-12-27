@@ -5,12 +5,17 @@ extends Control
 const SIGHT := 12
 ## With this many enemies or fewer left, each is marked.
 const LAST_FEW := 5
+## On a map of rooms he knows the plan from the start: this strongly where he has not been yet.
+const KNOWN := 0.3
 const CELL := 2.3
+## Smaller on a map of rooms: there the plan as a whole says where to go.
+const ROOMS_CELL := 1.6
 const LARGE_CELL := 7.0
 const LARGE_ALPHA := 0.75
 ## The floor nearly vanishes on the large map, where lines show the walls.
 const LARGE_FLOOR := 0.3
 const WALL := Palette.ICE
+const ARENA_FLOOR := Color(0.65, 0.32, 0.3, 0.85)
 ## Seconds to move between the corner and the middle.
 const MOVE_TIME := 0.16
 
@@ -46,6 +51,7 @@ func _process(delta: float) -> void:
 		_cell = Vector2i(-1, -1)
 		_walls.clear()
 		_image = Image.create(DungeonMap.SIZE, DungeonMap.SIZE, false, Image.FORMAT_RGBA8)
+		_know_plan()
 		_texture = ImageTexture.create_from_image(_image)
 	var cell := DungeonMap.to_cell(level.player.ground)
 	var sight := roundi(level.player.inventory.stat(&"sight", SIGHT))
@@ -67,12 +73,12 @@ func _move(delta: float) -> void:
 
 
 func _cell_size() -> float:
-	return lerpf(CELL, LARGE_CELL, smoothstep(0.0, 1.0, _grown))
+	return lerpf(ROOMS_CELL if _map != null and _map.plan != null else CELL, LARGE_CELL, smoothstep(0.0, 1.0, _grown))
 
 
 func is_seen(ground: Vector2) -> bool:
 	var cell := DungeonMap.to_cell(ground)
-	return Rect2i(0, 0, DungeonMap.SIZE, DungeonMap.SIZE).has_point(cell) and _image.get_pixelv(cell).a > 0.0
+	return Rect2i(0, 0, DungeonMap.SIZE, DungeonMap.SIZE).has_point(cell) and _image.get_pixelv(cell).a > KNOWN + 0.05
 
 
 func _draw() -> void:
@@ -107,7 +113,10 @@ func _draw() -> void:
 		for enemy: Draugr in level.enemies:
 			if enemy != level.boss:
 				_mark(center, enemy.ground, Color(1.0, 0.55, 0.3), 2.5)
-	if level.boss != null and is_seen(level.boss.ground):
+	for spring: Wellspring in level.springs:
+		if is_instance_valid(spring) and not spring.spent:
+			_mark(center, spring.ground, spring.color(), 3.5)
+	if level.boss != null and (_map.plan != null or is_seen(level.boss.ground)):
 		_mark(center, level.boss.ground, Palette.DANGER, 4.5)
 	if level.portal != null:
 		_mark(center, level.portal.ground, Color(0.4, 0.8, 1.0), 4.5)
@@ -121,6 +130,20 @@ func _mark(center: Vector2, ground: Vector2, color: Color, radius: float = 3.0) 
 	draw_circle((center + offset).clamp(edge, size - edge), radius * lerpf(1.0, 2.0, _grown), color)
 
 
+## The rooms and the ways between them, faint until he has been there. Nothing on a map without rooms.
+func _know_plan() -> void:
+	if _map.plan == null:
+		return
+	for x: int in DungeonMap.SIZE:
+		for y: int in DungeonMap.SIZE:
+			var cell := Vector2i(x, y)
+			if _map.is_floor(cell):
+				_add_walls(cell)
+				var faint := ARENA_FLOOR if _map.in_arena(cell) else level.biome.map_floor
+				faint.a = KNOWN
+				_image.set_pixelv(cell, faint)
+
+
 func _reveal() -> void:
 	for dx: int in range(-_sight, _sight + 1):
 		for dy: int in range(-_sight, _sight + 1):
@@ -129,7 +152,7 @@ func _reveal() -> void:
 				if _image.get_pixelv(cell).a == 0.0:
 					_add_walls(cell)
 				var boss_floor := _map.in_arena(cell)
-				_image.set_pixelv(cell, Color(0.65, 0.32, 0.3, 0.85) if boss_floor else level.biome.map_floor)
+				_image.set_pixelv(cell, ARENA_FLOOR if boss_floor else level.biome.map_floor)
 	_texture.update(_image)
 
 

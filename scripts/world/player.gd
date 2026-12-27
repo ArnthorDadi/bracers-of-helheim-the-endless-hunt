@@ -22,6 +22,8 @@ const GRIP := 15.0
 const DODGE_SPEED := 1250.0
 ## Seconds between two splashes while he wades through mud or water.
 const SPLASH_EACH := 0.16
+## Seconds left of the strength a stone in a side room lent him.
+var might_left := 0.0
 var _splash_left := 0.0
 const DODGE_TIME := 0.17
 const DODGES := 1
@@ -158,6 +160,10 @@ func _notification(what: int) -> void:
 func _process(delta: float) -> void:
 	if is_dead() or _taken or level.map == null:
 		return
+	if might_left > 0.0:
+		might_left = maxf(0.0, might_left - delta)
+		if might_left == 0.0:
+			_refresh()
 	_grace_left -= delta
 	_face_aim_left -= delta
 	_beacon.modulate.a = move_toward(_beacon.modulate.a, 1.0 if beacon_shows(Draugr.covering()) else 0.0, delta * 5.0)
@@ -320,7 +326,16 @@ func fire_damage() -> float:
 
 
 ## Moves to the start of a map with full health.
+## For so many seconds each of his blows is Bare.spring_might times as hard.
+func lend_might(seconds: float) -> void:
+	might_left = seconds
+	_refresh()
+
+
 func place(at: Vector2) -> void:
+	if might_left > 0.0:
+		might_left = 0.0
+		_refresh()
 	_bar.hide()
 	ground = at
 	position = Iso.to_screen(at)
@@ -732,6 +747,9 @@ func _refresh() -> void:
 	if Bare.on:
 		for spec: SkillSpec in skills:
 			Bare.pace(spec)
+			if might_left > 0.0:
+				for element: StringName in spec.parts:
+					spec.parts[element] *= Bare.spring_might
 	cooldowns.resize(skills.size())
 	for i: int in skills.size():
 		cooldowns[i] = minf(running.get(skills[i].rune.id, 0.0), skills[i].cooldown)

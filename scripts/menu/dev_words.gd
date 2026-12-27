@@ -28,6 +28,9 @@ const NUMBERS: Dictionary[StringName, String] = {
 	&"harm_step": "Multiplies the damage you take once more for each stage after the first. Enemies hit harder by themselves on later stages, and below 1 this holds that back.",
 	&"mud": "How many patches of mud or water and how many spike plates lie on the floor. Mud slows you and enemies to 55%, water to 75%. Spikes hurt whoever steps on them, enemies most. They lie in barrows only. 0 is none.",
 	&"minutes": "How long you have on each stage. When the time is up you die.",
+	&"spring_heal": "How much of your full health the Spring of Eir gives back. It stands in side rooms with a green light in the way there, and works once.",
+	&"spring_might": "Multiplies your damage for a while when you touch the Stone of Thor. It stands in side rooms with a golden light in the way there, and works once.",
+	&"spring_time": "How many seconds the strength from the Stone of Thor lasts. It ends with the stage.",
 }
 ## What each number inside a rune, an artifact or an upgrade does.
 const PARTS: Dictionary[StringName, String] = {
@@ -173,6 +176,9 @@ static func number_now(main: Main, id: StringName) -> String:
 			return "%d patches and %d spike plates lie on this stage." % [level.mires.size(), level.plates.size()]
 		&"minutes":
 			return "%s left on this stage. The next lasts %s." % [_clock(level.time_left), _clock(level.stage_time())]
+		&"spring_heal", &"spring_might", &"spring_time":
+			var here: Array = level.springs.map(func(spring: Wellspring) -> String: return "%s%s" % [Wellspring.NAMES[spring.kind], " (used)" if spring.spent else ""])
+			return "On this stage: %s.\nThe spring gives you %d health." % [", ".join(here), roundi(player.max_health() * Bare.spring_heal)]
 	return ""
 
 

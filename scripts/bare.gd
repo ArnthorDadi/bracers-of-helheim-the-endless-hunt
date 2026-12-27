@@ -49,6 +49,10 @@ static var boss_damage := 1.0
 ## Times the mud, water and spike plates on the floor, and the minutes a stage lasts.
 static var mud := 1.0
 static var minutes := 5.0
+## What the side rooms hold: the share of his health the spring gives back, times his damage by the stone, and its seconds.
+static var spring_heal := 0.5
+static var spring_might := 1.6
+static var spring_time := 30.0
 ## Nothing hurts him. Never saved.
 static var deathless := false
 ## The dead leave experience and he chooses a rise at each level, as in a hunt.
@@ -82,6 +86,9 @@ const NUMBERS: Array[Array] = [
 	[&"harm_step", "Stages", "Damage taken / stage", 0.3, 2.0, 0.05],
 	[&"mud", "Stages", "Mud and spikes *", 0.0, 3.0, 0.1],
 	[&"minutes", "Stages", "Minutes *", 1.0, 30.0, 0.5],
+	[&"spring_heal", "Stages", "Spring heals", 0.0, 1.0, 0.05],
+	[&"spring_might", "Stages", "Stone: damage", 1.0, 5.0, 0.1],
+	[&"spring_time", "Stages", "Stone: seconds", 5, 180, 5],
 ]
 const MOST_LEVEL := 50
 ## Who can be turned alone, on top of what all the dead have: [the name of their scene, words, the stage they first

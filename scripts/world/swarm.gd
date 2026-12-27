@@ -237,7 +237,7 @@ func send() -> Array[Draugr]:
 ## Those of the swarm he has outrun come again from past the edge of the screen, as fresh ones would. Returns who did.
 func regroup() -> Array[Draugr]:
 	var back: Array[Draugr] = []
-	sent.assign(sent.filter(func(enemy: Draugr) -> bool: return is_instance_valid(enemy) and _level.awake.has(enemy)))
+	sent.assign(sent.filter(func(enemy: Variant) -> bool: return is_instance_valid(enemy) and _level.awake.has(enemy)))
 	for enemy: Draugr in sent:
 		if not is_lost(enemy.ground, _level.player.ground):
 			continue

@@ -122,6 +122,8 @@ const MIRE_APART := 12.0
 const MIRE_TRIES := 400 * DungeonMap.AREA
 ## Spike plates on a barrow's floor.
 const PLATES := 6 * DungeonMap.AREA
+## Rooms have less floor than one wide space: this share of the mud and the plates lies in them.
+const ROOMS_LITTER := 0.35
 ## The same for the hall, which is small and lived in, and how much room a station keeps to itself, in cells.
 const FURNISHED := 0.4
 const STATION_ROOM := 2.2
@@ -182,6 +184,10 @@ var props: Array[Prop] = []
 var mires: Array[Mire] = []
 ## The spike plates in this stage's floor.
 var plates: Array[SpikePlate] = []
+## What a map of rooms has besides: a thing to know each room by, what the side rooms hold, and the lights in the ways.
+var landmarks: Array[Landmark] = []
+var springs: Array[Wellspring] = []
+var doorlights: Array[Doorlight] = []
 ## Steps to the player from nearby cells. Enemies follow it around corners.
 var player_field: PackedInt32Array = []
 var rng := RandomNumberGenerator.new()
@@ -344,7 +350,7 @@ func _clear(p_depth: int, map_seed: int) -> void:
 	swarm = Swarm.new(self, map_seed)
 	_shard_dice.seed = map_seed * 43 + 389
 	time_left = stage_time()
-	map = DungeonMap.new(map_seed)
+	map = DungeonMap.new(map_seed, Bare.on)
 	for child: Node in actors.get_children():
 		if child != player:
 			actors.remove_child(child)
@@ -369,6 +375,7 @@ func _clear(p_depth: int, map_seed: int) -> void:
 	player.place(map.start_at())
 	_build_walls()
 	_lay_floor()
+	_dress_rooms()
 	_stand_props()
 	_lay_mires()
 	_lay_plates()
@@ -987,7 +994,7 @@ func _populate() -> void:
 		boss = spawn(BOSSES[boss_kind], map.boss_at()) as Boss
 		if Run.is_last(depth):
 			boss.crown()
-	var packs := map.spread_spots(PACKS, PACK_GAP, SAFE_CELLS, rng)
+	var packs := map.spread_spots(PACKS, PACK_GAP, SAFE_CELLS, rng) if map.plan == null else map.room_spots(rng)
 	var first := first_packs(packs)
 	for spot: Vector2i in packs:
 		var pack_at := DungeonMap.to_ground(Vector2(spot))
@@ -999,7 +1006,11 @@ func _populate() -> void:
 		# An elite hunt has one in every such pack, and more of them. Those the map's dice did not send are
 		# named without them, so the rest of the map is what it would have been.
 		var sent := rng.randf() < 0.6
-		if (sent or offer.elite) and not first.has(spot):
+		# What a side room holds is guarded.
+		var room := map.room_at(spot)
+		if room != null and room.kind == RoomPlan.Kind.SIDE:
+			sent = true
+		if (sent or offer.elite) and (not first.has(spot) or room != null and room.kind == RoomPlan.Kind.SIDE):
 			pack.append(spawn(WOLF if wolves else DRAUGR, pack_at))
 			var named := (rng.randi() if sent else packs.find(spot)) % Draugr.ELITES.size()
 			pack.back().make_elite(named)
@@ -1019,7 +1030,7 @@ func _populate() -> void:
 				pack.append(spawn(SHIELD_BEARER, pack_at + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(10.0, PACK_SPREAD)))
 		for enemy: Draugr in pack:
 			enemy.pack = pack
-	var wanted := roundi(AMBUSHES * offer.times(MapOffer.Danger.GRAVES, 2.0))
+	var wanted := roundi(AMBUSHES * offer.times(MapOffer.Danger.GRAVES, 2.0) * (ROOMS_LITTER if map.plan != null else 1.0))
 	# Closer together when there are twice as many, or they would not fit.
 	for spot: Vector2i in map.spread_spots(wanted * 4, AMBUSH_GAP * AMBUSHES / wanted, SAFE_CELLS, rng):
 		if ambushes.size() < wanted and not packs.any(func(other: Vector2i) -> bool: return Vector2(spot - other).length() < AMBUSH_GAP):
@@ -1052,6 +1063,49 @@ func _build_walls() -> void:
 	_hang_torches(tall)
 
 
+## What makes a map of rooms easy to read: each room has a thing of its own to know it by, every side room holds
+## something, and a light in the way there says what. The boss's gates burn red from the start.
+func _dress_rooms() -> void:
+	landmarks.clear()
+	springs.clear()
+	doorlights.clear()
+	if map.plan == null:
+		return
+	var dice := RandomNumberGenerator.new()
+	dice.seed = rng.seed * 41 + 577
+	var known := map.plan.rooms.filter(func(room: RoomPlan.Room) -> bool: return room.kind == RoomPlan.Kind.START or room.kind == RoomPlan.Kind.FIGHT)
+	var kinds := Landmark.pick(known.size(), biome.kind, dice)
+	for i: int in known.size():
+		var mark := Landmark.create(kinds[i], DungeonMap.to_ground((known[i] as RoomPlan.Room).far_corner()), biome)
+		landmarks.append(mark)
+		map.props.append(mark.ground)
+		actors.add_child(mark)
+	var first := dice.randi()
+	for side: RoomPlan.Room in map.plan.of_kind(RoomPlan.Kind.SIDE):
+		var spring := Wellspring.create(self, (first + springs.size()) % Wellspring.Kind.size() as Wellspring.Kind, DungeonMap.to_ground(Vector2(side.middle())))
+		springs.append(spring)
+		map.props.append(spring.ground)
+		actors.add_child(spring)
+		_light_way(map.plan.door_of(side), Vector2(side.middle()), spring.color(), func() -> bool: return is_instance_valid(spring) and not spring.spent)
+	for way: Vector2i in map.plan.ways:
+		for ends: Vector2i in [way, Vector2i(way.y, way.x)]:
+			if map.plan.rooms[ends.x].kind == RoomPlan.Kind.BOSS:
+				# Just outside the ring, where its bars will stand.
+				var toward := Vector2(map.plan.rooms[ends.y].at - map.plan.rooms[ends.x].at)
+				toward = Vector2(signf(toward.x), 0) if absf(toward.x) > absf(toward.y) else Vector2(0, signf(toward.y))
+				var gate := Vector2(map.arena) + Vector2(0.5, 0.5) + toward * (DungeonMap.ARENA + DungeonMap.ARENA_WALL) * DungeonMap.BLOCK
+				_light_way(gate, Vector2(map.arena), Seal.COLOR, func() -> bool: return boss != null and not sealed)
+
+
+## A light across a way at `at`, a place on the grid. The way leads to `to`.
+func _light_way(at: Vector2, to: Vector2, color: Color, holds: Callable) -> void:
+	var way := (to - at).abs()
+	var across := (Vector2(0, 1) if way.x > way.y else Vector2(1, 0)) * (RoomPlan.WAY * DungeonMap.BLOCK / 2.0 - 0.3)
+	var light := Doorlight.create(DungeonMap.to_ground(at), DungeonMap.to_ground(across), color, holds)
+	doorlights.append(light)
+	actors.add_child(light)
+
+
 ## Things to look at, against the walls at the back of the floor so nothing in front hides them.
 ## Their own dice: looks never change how a map plays.
 func _stand_props() -> void:
@@ -1062,6 +1116,8 @@ func _stand_props() -> void:
 	if is_home:
 		kept.assign(STATIONS.values())
 		kept.append(HALL_PORTAL)
+	for mark: Landmark in landmarks:
+		kept.append(DungeonMap.to_grid(mark.ground))
 	var dice := RandomNumberGenerator.new()
 	for x: int in DungeonMap.SIZE:
 		for y: int in DungeonMap.SIZE:
@@ -1098,7 +1154,7 @@ func _lay_mires() -> void:
 		return
 	var dice := RandomNumberGenerator.new()
 	dice.seed = rng.seed * 31 + 977
-	var wanted := roundi(MIRES * _litter())
+	var wanted := roundi(MIRES * _litter() * (ROOMS_LITTER if map.plan != null else 1.0))
 	var cells: Array[Vector2i] = []
 	for attempt: int in MIRE_TRIES:
 		if cells.size() >= wanted:
@@ -1110,7 +1166,7 @@ func _lay_mires() -> void:
 		for x: int in range(-1, 2):
 			for y: int in range(-1, 2):
 				var near := cell + Vector2i(x, y)
-				if not map.is_floor(near) or map.in_arena(near):
+				if not map.is_floor(near) or map.in_arena(near) or not map.takes_litter(near):
 					open = false
 		if not open:
 			continue
@@ -1130,7 +1186,7 @@ func _lay_plates() -> void:
 		return
 	var dice := RandomNumberGenerator.new()
 	dice.seed = rng.seed * 37 + 1231
-	var wanted := roundi(PLATES * _litter())
+	var wanted := roundi(PLATES * _litter() * (ROOMS_LITTER if map.plan != null else 1.0))
 	var cells: Array[Vector2i] = []
 	for mire: Mire in mires:
 		cells.append(DungeonMap.to_cell(mire.ground))
@@ -1145,7 +1201,7 @@ func _lay_plates() -> void:
 		for x: int in range(-1, 2):
 			for y: int in range(-1, 2):
 				var near := cell + Vector2i(x, y)
-				if not map.is_floor(near) or map.in_arena(near):
+				if not map.is_floor(near) or map.in_arena(near) or not map.takes_litter(near):
 					open = false
 		if not open:
 			continue

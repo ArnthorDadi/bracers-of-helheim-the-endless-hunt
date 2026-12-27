@@ -148,6 +148,8 @@ func _draw() -> void:
 			# Only near the end, when it is a reason to stay and not a chore.
 			var ambushes := "" if level.hidden() == 0 else "%s%d ambush%s" % ["" if level.left() == 0 else "  +  ", level.hidden(), "" if level.hidden() == 1 else "es"]
 			_text("%s%s" % ["" if level.left() == 0 else "%d left" % level.left(), ambushes], Vector2(EDGE, 88), TypeScale.LIST, TIP_COLOR)
+		if player.might_left > 0.0:
+			_text("%s  %d s" % [Wellspring.NAMES[Wellspring.Kind.MIGHT], ceili(player.might_left)], Vector2(EDGE, 62), TypeScale.LIST, Palette.GOLD)
 		if not Bare.on:
 			RuneArt.draw_count(self, &"coin", "%d gold" % player.inventory.gold, Vector2(EDGE, 62), TypeScale.LIST, Palette.GOLD, TypeScale.outline_of(TypeScale.LIST))
 		# The artifacts he holds, small, in the order he took them. The one under the pointer says what it is.
@@ -265,6 +267,12 @@ func pointers() -> Array[Dictionary]:
 			"boss": enemy is Boss,
 			"far": enemy.ground.distance_to(player.ground),
 		})
+	# On a map of rooms he knows from the first step which way the boss is.
+	if level.map.plan != null and level.boss != null and not level.awake.has(level.boss):
+		var at := level.boss.get_global_transform_with_canvas().origin
+		if not view.has_point(at):
+			found.append({"at": edge_point(at, size / 2.0, pointer_frame()), "way": (at - size / 2.0).normalized(), "color": Seal.COLOR, "boss": true,
+				"far": level.boss.ground.distance_to(player.ground)})
 	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return a["far"] < b["far"] if a["boss"] == b["boss"] else a["boss"])
 	return found.slice(0, POINTER_MOST)
