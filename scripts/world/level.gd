@@ -119,6 +119,8 @@ const PROP_FREE := 3.0
 const MIRES := 7 * DungeonMap.AREA
 const MIRE_FREE := 7.0
 const MIRE_APART := 12.0
+## In a bare run as many lie there as it says: the longer no place is found, the nearer to each other they may lie.
+const BARE_APART: Array[float] = [12.0, 9.0, 7.0, 5.0]
 const MIRE_TRIES := 400 * DungeonMap.AREA
 ## Spike plates on a barrow's floor.
 const PLATES := 6 * DungeonMap.AREA
@@ -1119,9 +1121,16 @@ func _stand_props() -> void:
 			actors.add_child(prop)
 
 
-## How much mud and how many spike plates lie on the floor, as a share of the most.
-func _litter() -> float:
-	return Menace.mire * (Bare.mud if Bare.on else 1.0)
+## How many of the most a floor can hold are laid. A bare run says how many it wants itself.
+func _litter(most: int, bare: int) -> int:
+	if is_home:
+		return 0
+	return roundi(bare * Menace.mire) if Bare.on else roundi(most * Menace.mire * (ROOMS_LITTER if map.plan != null else 1.0))
+
+
+## How far one patch or plate must lie from the next, for so many tries.
+func _apart(attempt: int) -> float:
+	return BARE_APART[attempt / MIRE_TRIES] if Bare.on else MIRE_APART
 
 
 ## Mud, here and there on a stage's floor: never at his start, in the boss's arena, at home, or against a wall.
@@ -1130,17 +1139,17 @@ func _lay_mires() -> void:
 	for old: Mire in mires:
 		old.queue_free()
 	mires.clear()
-	if is_home or _litter() <= 0.0:
+	var wanted := _litter(MIRES, Bare.patches)
+	if wanted <= 0:
 		return
 	var dice := RandomNumberGenerator.new()
 	dice.seed = rng.seed * 31 + 977
-	var wanted := roundi(MIRES * _litter() * (ROOMS_LITTER if map.plan != null else 1.0))
 	var cells: Array[Vector2i] = []
-	for attempt: int in MIRE_TRIES:
+	for attempt: int in MIRE_TRIES * (BARE_APART.size() if Bare.on else 1):
 		if cells.size() >= wanted:
 			break
 		var cell := Vector2i(dice.randi() % DungeonMap.SIZE, dice.randi() % DungeonMap.SIZE)
-		if Vector2(cell - map.start).length() < MIRE_FREE or cells.any(func(other: Vector2i) -> bool: return Vector2(other - cell).length() < MIRE_APART):
+		if Vector2(cell - map.start).length() < MIRE_FREE or cells.any(func(other: Vector2i) -> bool: return Vector2(other - cell).length() < _apart(attempt)):
 			continue
 		var open := true
 		for x: int in range(-1, 2):
@@ -1151,7 +1160,7 @@ func _lay_mires() -> void:
 		if not open:
 			continue
 		cells.append(cell)
-		var mire := Mire.create(DungeonMap.to_ground(Vector2(cell)), dice.randi(), Mire.REACH, Mire.kind_in(biome), map)
+		var mire := Mire.create(DungeonMap.to_ground(Vector2(cell)), dice.randi(), Mire.REACH, Mire.kind_of(biome, mires.size()), map)
 		mires.append(mire)
 		actors.add_child(mire)
 
@@ -1162,20 +1171,20 @@ func _lay_plates() -> void:
 	for old: SpikePlate in plates:
 		old.queue_free()
 	plates.clear()
-	if is_home or _litter() <= 0.0 or biome.kind != Biome.Kind.BARROW:
+	var wanted := _litter(PLATES, Bare.plates)
+	if wanted <= 0 or biome.kind != Biome.Kind.BARROW:
 		return
 	var dice := RandomNumberGenerator.new()
 	dice.seed = rng.seed * 37 + 1231
-	var wanted := roundi(PLATES * _litter() * (ROOMS_LITTER if map.plan != null else 1.0))
 	var cells: Array[Vector2i] = []
 	for mire: Mire in mires:
 		cells.append(DungeonMap.to_cell(mire.ground))
 	var taken := cells.size()
-	for attempt: int in MIRE_TRIES:
+	for attempt: int in MIRE_TRIES * (BARE_APART.size() if Bare.on else 1):
 		if cells.size() - taken >= wanted:
 			break
 		var cell := Vector2i(dice.randi() % DungeonMap.SIZE, dice.randi() % DungeonMap.SIZE)
-		if Vector2(cell - map.start).length() < MIRE_FREE or cells.any(func(other: Vector2i) -> bool: return Vector2(other - cell).length() < MIRE_APART):
+		if Vector2(cell - map.start).length() < MIRE_FREE or cells.any(func(other: Vector2i) -> bool: return Vector2(other - cell).length() < _apart(attempt)):
 			continue
 		var open := true
 		for x: int in range(-1, 2):

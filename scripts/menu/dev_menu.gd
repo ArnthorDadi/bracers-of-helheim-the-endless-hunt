@@ -60,8 +60,8 @@ const PICTURES: Dictionary[StringName, Array] = {
 	&"health": [&"rest", HEALTH_COLOR], &"run_speed": [&"relic_horseshoe", STEEL],
 	&"dodges": [&"relic_cloak", Palette.RENOWN], &"dodge_wait": [&"haste", Palette.RENOWN],
 	&"foe_health": [&"rest", FOE_COLOR], &"spikes": [&"awl", HEALTH_COLOR], &"shock": [&"tide", Palette.GOLD], &"foe_damage": [&"relic_claw", FOE_COLOR], &"foe_speed": [&"haste", FOE_COLOR], &"crowd": [&"soul", FOE_COLOR], &"pack": [&"volley", FOE_COLOR],
-	&"length": [&"relic_boot", Palette.LIT], &"mud": [&"tide", Palette.WORSE], &"minutes": [&"relic_hourglass", Palette.GOLD],
-	&"spring_heal": [&"mercy", Palette.BETTER], &"spring_might": [&"mjolnir", Palette.GOLD], &"spring_time": [&"relic_hourglass", Palette.LIT],
+	&"length": [&"relic_boot", Palette.LIT], &"patches": [&"tide", STEEL], &"plates": [&"awl", STEEL], &"mud_speed": [&"relic_boot", Palette.WORSE], &"mud_dodge": [&"relic_cloak", Palette.WORSE], &"mud_time": [&"relic_hourglass", Palette.WORSE], &"minutes": [&"relic_hourglass", Palette.GOLD],
+	&"spring_health": [&"mercy", Palette.BETTER], &"stone_damage": [&"mjolnir", Palette.GOLD], &"stone_time": [&"relic_hourglass", Palette.LIT],
 	&"go": [&"relic_boot", Palette.LIT], &"deathless": [&"relic_brisingamen", Palette.GOLD], &"level_ups": [&"relic_mead", Palette.GOLD],
 	&"heal": [&"mercy", HEALTH_COLOR], &"kill_all": [&"claim", FOE_COLOR], &"kill_boss": [&"crown", Palette.GOLD], &"restart": [&"recall", STEEL], &"copy": [&"renown", STEEL], &"reset": [&"maw", Palette.DANGER],
 }

@@ -28,13 +28,20 @@ static var pack := 9
 ## The health that spikes in the floor take from him, and lightning in the water he stands in, at most.
 static var spikes := 4.0
 static var shock := 3.0
-## Times the mud, water and spike plates on the floor, and the minutes a stage lasts.
-static var mud := 1.0
+## How many patches of mud, ice and water lie on a stage, and how many spike plates in a barrow.
+static var patches := 6
+static var plates := 4
+## What mud does to him: the share of his speed and of a dodge's length he keeps, in percent, and the seconds both
+## last after he has left it. The dead keep the same share of their speed, but only while they stand in it.
+static var mud_speed := 55.0
+static var mud_dodge := 50.0
+static var mud_time := 1.0
+## The minutes a stage lasts.
 static var minutes := 5.0
-## What the side rooms hold: the share of his health the spring gives back, times his damage by the stone, and its seconds.
-static var spring_heal := 0.5
-static var spring_might := 1.6
-static var spring_time := 30.0
+## What the side rooms hold: the health the spring gives back, what the stone adds to each of his hits, and its seconds.
+static var spring_health := 50.0
+static var stone_damage := 30.0
+static var stone_time := 30.0
 ## Nothing hurts him. Never saved.
 static var deathless := false
 ## The dead leave experience and he chooses a rise at each level, as in a hunt.
@@ -55,11 +62,15 @@ const NUMBERS: Array[Array] = [
 	[&"pack", "Stages", "Enemies in a group *", 1, 40, 1],
 	[&"spikes", "Stages", "Spike damage", 0.0, 100.0, 0.5],
 	[&"shock", "Stages", "Water shock damage", 0.0, 100.0, 0.5],
-	[&"mud", "Stages", "Mud and spikes *", 0.0, 3.0, 0.1],
+	[&"plates", "Stages", "Spike plates *", 0, 20, 1],
+	[&"patches", "Stages", "Mud, ice, water *", 0, 20, 1],
+	[&"mud_speed", "Stages", "Speed in mud (%)", 10.0, 100.0, 5.0],
+	[&"mud_dodge", "Stages", "Dash in mud (%)", 0.0, 100.0, 5.0],
+	[&"mud_time", "Stages", "Mud holds on (s)", 0.0, 10.0, 0.1],
 	[&"minutes", "Stages", "Minutes *", 1.0, 30.0, 0.5],
-	[&"spring_heal", "Stages", "Spring heals", 0.0, 1.0, 0.05],
-	[&"spring_might", "Stages", "Stone: damage", 1.0, 5.0, 0.1],
-	[&"spring_time", "Stages", "Stone: seconds", 5, 180, 5],
+	[&"spring_health", "Stages", "Spring: health", 0.0, 2000.0, 5.0],
+	[&"stone_damage", "Stages", "Stone: damage added", 0.0, 500.0, 1.0],
+	[&"stone_time", "Stages", "Stone: seconds", 5, 180, 5],
 ]
 const MOST_LEVEL := 50
 ## The dead: [the name of their scene, words, the stage they first come on, health, damage, speed]. What stands here is
@@ -357,6 +368,7 @@ static func _read(from: String) -> bool:
 		var value: Variant = file.get_value("numbers", row[0], shipped(row[0]))
 		if value is float or value is int:
 			set_number(row[0], clampf(float(value), row[3], row[4]))
+	_read_shares(file)
 	Tuning.read(file)
 	var first := StringName(str(file.get_value("build", "skill", skill)))
 	if SKILLS.any(func(row: Array) -> bool: return row[0] == first):
@@ -387,6 +399,18 @@ static func _read(from: String) -> bool:
 	if _is_old(file):
 		_read_old(file)
 	return true
+
+
+## What the floor and the side rooms had when it was kept as times something, made plain.
+static func _read_shares(file: ConfigFile) -> void:
+	for row: Array in [[&"patches", "mud", 6.0], [&"plates", "mud", 4.0], [&"spring_health", "spring_heal", 100.0], [&"stone_time", "spring_time", 1.0]]:
+		var value: Variant = file.get_value("numbers", row[1], null)
+		if value is float or value is int:
+			set_number(row[0], float(value) * row[2])
+	var might: Variant = file.get_value("numbers", "spring_might", null)
+	if might is float or might is int:
+		# Of a hit of 50, as most of his are.
+		set_number(&"stone_damage", roundf(maxf(0.0, float(might) - 1.0) * 50.0))
 
 
 ## True for a file from when these numbers were kept as times something else.

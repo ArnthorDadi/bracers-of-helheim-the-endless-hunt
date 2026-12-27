@@ -60,12 +60,12 @@ func _give() -> void:
 	spent = true
 	var player := _level.player
 	if kind == Kind.MEND:
-		player.heal(player.max_health() * Bare.spring_heal)
+		player.heal(Bare.spring_health)
 		_level.message.emit("%s: your wounds close." % NAMES[kind], color())
 		Sound.play(&"heal")
 	else:
-		player.lend_might(Bare.spring_time)
-		_level.message.emit("%s: you strike %s times as hard for %d seconds." % [NAMES[kind], String.num(Bare.spring_might, 2), roundi(Bare.spring_time)], color())
+		player.lend_might(Bare.stone_time)
+		_level.message.emit("%s: each hit deals %d more damage for %d seconds." % [NAMES[kind], roundi(Bare.stone_damage), roundi(Bare.stone_time)], color())
 		Sound.play(&"power_up")
 	_level.add_effect(Burst.create(ground, 150.0, color()))
 

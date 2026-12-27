@@ -11,6 +11,7 @@ const ATTACK: Texture2D = preload("res://assets/sprites/viking_attack.png")
 const ATTACK_ROWS := {Rune.Shape.PROJECTILE: 0, Rune.Shape.SLAM: 1, Rune.Shape.NOVA: 2, Rune.Shape.BOLT: 0}
 ## When each pose ends. The first is short, since the attack itself comes at once.
 const POSE_ENDS: Array[float] = [0.04, 0.14, 0.23]
+const MUDDY: Shader = preload("res://shaders/muddy_boots.gdshader")
 const LEG_FRAMES: Array[int] = [0, 2, 1, 2]
 const LEG_TIME := 0.11
 const STRIP_FRAMES := 8
@@ -49,12 +50,26 @@ var _from_behind := false
 ## Seconds into an attack, or -1.
 var _attack := -1.0
 var _attack_row := 0
+var _mud := 0.0
 
 @onready var _base_scale := scale
 @onready var _base_position := position
 @onready var _legs: Sprite2D = $Legs
 @onready var _torso: Sprite2D = $Torso
 @onready var _head: Sprite2D = $Head
+
+
+func _ready() -> void:
+	var paint := ShaderMaterial.new()
+	paint.shader = MUDDY
+	_legs.material = paint
+
+
+## Mud on his boots, from none at 0 to the most at 1.
+func muddy(share: float) -> void:
+	if share != _mud:
+		_mud = share
+		(_legs.material as ShaderMaterial).set_shader_parameter(&"mud", share)
 
 
 ## Throws the body into an attack. `toward` is a direction on the screen.

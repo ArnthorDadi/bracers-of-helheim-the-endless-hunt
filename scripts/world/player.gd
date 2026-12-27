@@ -25,6 +25,10 @@ const SPLASH_EACH := 0.16
 ## Seconds left of the strength a stone in a side room lent him.
 var might_left := 0.0
 var _splash_left := 0.0
+## Seconds the mud still holds on to his boots. More than 0 while he stands in it.
+var _mud_left := 0.0
+## The way he slides over ice, on the ground a second. Zero when he does not.
+var _slide := Vector2.ZERO
 const DODGE_TIME := 0.17
 const DODGES := 1
 const DODGE_RECHARGE := 4.0
@@ -108,6 +112,7 @@ var _velocity := Vector2.ZERO
 var _run_time := 0.0
 var _dodge_left := 0.0
 var _dodge_way := Vector2.RIGHT
+var _dodge_speed := DODGE_SPEED
 var _ghost_left := 0.0
 ## Each enemy is pushed aside once per dodge.
 var _shoved: Array[Draugr] = []
@@ -165,6 +170,7 @@ func _process(delta: float) -> void:
 		if might_left == 0.0:
 			_refresh()
 	_grace_left -= delta
+	_feel_floor(delta)
 	_face_aim_left -= delta
 	_beacon.modulate.a = move_toward(_beacon.modulate.a, 1.0 if beacon_shows(Draugr.covering()) else 0.0, delta * 5.0)
 	_beacon.visible = _beacon.modulate.a > 0.0
@@ -205,7 +211,10 @@ func _process(delta: float) -> void:
 		var near := level.nearest_enemy(ground, auto_reach(side_skills[i]))
 		if near != null:
 			_cast_side(i, near)
-	if move != Vector2.ZERO and _face_aim_left <= 0.0:
+	if is_sliding():
+		# He stands and glides: his feet do nothing.
+		move = Vector2.ZERO
+	elif move != Vector2.ZERO and _face_aim_left <= 0.0:
 		_facing = move
 	_step_left -= delta
 	var on_feet := _arrive_left <= 0.0 and not is_dodging()
@@ -326,7 +335,7 @@ func fire_damage() -> float:
 
 
 ## Moves to the start of a map with full health.
-## For so many seconds each of his blows is Bare.spring_might times as hard.
+## For so many seconds each of his hits deals Bare.stone_damage more.
 func lend_might(seconds: float) -> void:
 	might_left = seconds
 	_refresh()
@@ -351,6 +360,9 @@ func place(at: Vector2) -> void:
 	_body.reset()
 	_last_move = Vector2.ZERO
 	_velocity = Vector2.ZERO
+	_slide = Vector2.ZERO
+	_mud_left = 0.0
+	_body.muddy(0.0)
 	_run_time = 0.0
 	_dodge_left = 0.0
 	dodges = max_dodges()
@@ -466,17 +478,63 @@ func fall_now(cause: String) -> void:
 	died.emit()
 
 
+## What he stands on, in a bare run. Mud sticks to his boots and is off them a while after he has left it. On ice he
+## goes on the way he came, and nothing he does turns him until he is off it or a wall stops him.
+func _feel_floor(delta: float) -> void:
+	if not Bare.on:
+		return
+	var mire := level.mire_at(ground)
+	if mire != null and mire.kind == Mire.Kind.MUD:
+		_mud_left = maxf(Bare.mud_time, 0.001)
+	else:
+		_mud_left = maxf(0.0, _mud_left - delta)
+	_body.muddy(minf(1.0, 0.35 + 0.65 * _mud_left / maxf(Bare.mud_time, 0.001)) if is_muddy() else 0.0)
+	if mire == null or mire.kind != Mire.Kind.ICE:
+		_slide = Vector2.ZERO
+	elif not is_sliding() and _velocity != Vector2.ZERO:
+		# Never so slow that he would be stuck on it.
+		_slide = _velocity.normalized() * maxf(_velocity.length(), run_speed())
+
+
+func is_muddy() -> bool:
+	return _mud_left > 0.0
+
+
+func is_sliding() -> bool:
+	return _slide != Vector2.ZERO
+
+
+## Over the ice, in a straight line. A wall ends it, and then he may push off another way.
+func _glide(delta: float) -> void:
+	_velocity = _slide
+	_splash_left -= delta
+	if _splash_left <= 0.0:
+		_splash_left = SPLASH_EACH
+		var spray := Dust.create(ground, 3, _slide * -0.25)
+		spray.color = Mire.ICE_LIGHT
+		level.add_effect(spray)
+	var from := ground
+	_step(_slide * delta)
+	if ground.distance_to(from) < _slide.length() * delta * 0.5:
+		_slide = Vector2.ZERO
+		_velocity = Vector2.ZERO
+		_run_time = 0.0
+
+
 ## At full speed at once, but he slides a little before he stands still.
 func _run(move: Vector2, delta: float) -> void:
+	if is_sliding():
+		_glide(delta)
+		return
 	if move != Vector2.ZERO:
 		var mire := level.mire_at(ground)
-		_velocity = move * run_speed() * (1.0 + SPRINT * sprint()) * (mire.slow() if mire != null else 1.0)
+		_velocity = move * run_speed() * (1.0 + SPRINT * sprint()) * (Bare.mud_speed / 100.0 if is_muddy() else mire.slow() if mire != null else 1.0)
 		# What holds him shows at his feet: he kicks it up as he wades.
 		_splash_left -= delta
-		if mire != null and _splash_left <= 0.0:
+		if (mire != null or is_muddy()) and _splash_left <= 0.0:
 			_splash_left = SPLASH_EACH
 			var splash := Dust.create(ground, 4, move * -40.0)
-			splash.color = mire.splash()
+			splash.color = mire.splash() if mire != null else Color(Mire.WET, 0.9)
 			level.add_effect(splash)
 	else:
 		if sprint() > 0.5:
@@ -512,6 +570,11 @@ func _start_dodge(move: Vector2) -> void:
 	_dodge_way = (move if move != Vector2.ZERO else ground.direction_to(aim)).normalized()
 	if _dodge_way == Vector2.ZERO:
 		_dodge_way = Vector2.RIGHT
+	# On ice he can only go faster the way he already goes.
+	if is_sliding():
+		_dodge_way = _slide.normalized()
+	# As long as ever, so that nothing hurts him for as long: in mud he only gets less far.
+	_dodge_speed = DODGE_SPEED * (Bare.mud_dodge / 100.0 if is_muddy() else 1.0)
 	_facing = _dodge_way
 	_face_aim_left = 0.0
 	_ghost_left = 0.0
@@ -530,7 +593,7 @@ func _start_dodge(move: Vector2) -> void:
 func _dodge(delta: float) -> void:
 	var time := minf(delta, _dodge_left)
 	_dodge_left -= time
-	_step(_dodge_way * DODGE_SPEED * time)
+	_step(_dodge_way * _dodge_speed * time)
 	_velocity = _dodge_way * SPEED
 	_run_time = SPRINT_AFTER + SPRINT_BUILD
 	_ghost_left -= delta
@@ -748,8 +811,10 @@ func _refresh() -> void:
 		for spec: SkillSpec in skills:
 			spec.crit_chance += Bare.crit
 			if might_left > 0.0:
+				# Shared out as his hit already is.
+				var times := 1.0 + Bare.stone_damage / maxf(0.001, spec.hit_damage())
 				for element: StringName in spec.parts:
-					spec.parts[element] *= Bare.spring_might
+					spec.parts[element] *= times
 	cooldowns.resize(skills.size())
 	for i: int in skills.size():
 		cooldowns[i] = minf(running.get(skills[i].rune.id, 0.0), skills[i].cooldown)

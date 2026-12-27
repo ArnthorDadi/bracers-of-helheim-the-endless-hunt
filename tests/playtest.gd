@@ -158,8 +158,11 @@ func _run() -> void:
 		await _check_orb_counters()
 	if _part == "dev":
 		await _check_dev()
+	if _part == "floor":
+		await _check_bare_floor()
 	if _part == "mud":
 		await _check_mud()
+		await _check_bare_floor()
 		await _check_arc()
 		await _check_spikes()
 	if _part == "home":
@@ -548,13 +551,13 @@ func _check_bare_rooms() -> void:
 	player.health = 20.0
 	await process_frame
 	await process_frame
-	_expect("and gives back half his health, once", spring.spent and is_equal_approx(player.health, 20.0 + player.max_health() * Bare.spring_heal))
+	_expect("and gives back health, once", spring.spent and is_equal_approx(player.health, 20.0 + Bare.spring_health))
 	var before := player.skills[0].hit_damage()
 	var stone := Wellspring.create(level, Wellspring.Kind.MIGHT, player.ground + Vector2(30, 0))
 	level.add_effect(stone)
 	await process_frame
 	await process_frame
-	_expect("the stone lends him might", stone.spent and is_equal_approx(player.skills[0].hit_damage(), before * Bare.spring_might))
+	_expect("the stone lends him might", stone.spent and is_equal_approx(player.skills[0].hit_damage(), before + Bare.stone_damage))
 	player.might_left = 0.01
 	await process_frame
 	await process_frame
@@ -839,7 +842,10 @@ func _check_dev() -> void:
 	_write(Bare.path, "[numbers]\nharm=1.0\nfoe_health=1.3\nboss_health=0.5\nwait=1.05\nthrough=1\ncrowd=1.5\n\n[enemies]\nwolf=[2.0, 0.5, 1.0, 1]\nelite=[0.5, 1.0, 1.0, 0]\n\n[runes]\nmjolnir={\"damage\": 44.0, \"cooldown\": 0.45}\n")
 	Bare.load_now()
 	_expect("an older file of the repo is made plain", Bare.numbers_of(&"draugr") == Vector3(26.0, 6.0, 185.0) and Bare.numbers_of(&"wolf") == Vector3(36.0, 5.0, 315.0) and Bare.kind_row(&"wolf")[3] == 1 and Bare.numbers_of(&"swift").x == 61.0
-		and Bare.numbers_of(&"jarl") == Vector3(1120.0, 22.0, 125.0) and Bare.crowd == 24 and Bare.spikes == 8.0 and is_equal_approx(RuneLibrary.find(&"mjolnir").cooldown, 1.5) and absf(RuneLibrary.find(&"mjolnir").damage - 146.67) < 0.01 and RuneLibrary.find(&"mjolnir").pierces == 1)
+		and Bare.patches == 6 and Bare.numbers_of(&"jarl") == Vector3(1120.0, 22.0, 125.0) and Bare.crowd == 24 and Bare.spikes == 8.0 and is_equal_approx(RuneLibrary.find(&"mjolnir").cooldown, 1.5) and absf(RuneLibrary.find(&"mjolnir").damage - 146.67) < 0.01 and RuneLibrary.find(&"mjolnir").pierces == 1)
+	_write(Bare.path, "[numbers]\nmud=0.5\nspring_heal=0.3\nspring_might=2.0\nspring_time=20.0\n")
+	Bare.load_now()
+	_expect("so are the mud, the spring and the stone", Bare.patches == 3 and Bare.plates == 2 and Bare.spring_health == 30.0 and Bare.stone_damage == 50.0 and Bare.stone_time == 20.0)
 	# The one in the repo is whole.
 	DirAccess.remove_absolute(Bare.path)
 	var its := Bare.path
@@ -6998,6 +7004,7 @@ func _check_rest_site() -> void:
 	await _check_run_log()
 	await _check_touch()
 	await _check_mud()
+	await _check_bare_floor()
 	await _check_arc()
 	await _check_spikes()
 	await _check_elite_hunt()
@@ -7288,6 +7295,120 @@ func _check_mud() -> void:
 	_expect("water lies in the ice and mud elsewhere; water is wider and holds less",
 		Mire.kind_in(Biome.of(Biome.Kind.ICE)) == Mire.Kind.WATER and Mire.kind_in(Biome.of(Biome.Kind.BARROW)) == Mire.Kind.MUD and Mire.kind_in(Biome.of(Biome.Kind.FORGE)) == Mire.Kind.MUD
 		and level.slow_at(pool.ground) == Mire.WADE and Mire.WADE > Mire.SLOW and pool.reach > mire.reach and level.slow_at(pool.ground + Vector2(Mire.REACH + 20.0, 0)) == Mire.WADE)
+
+
+## The floor of a bare run: mud sticks to his boots, ice carries him on, and water is neither.
+func _check_bare_floor() -> void:
+	await _open("", &"jotunn")
+	var player := _main.player
+	var level := _main.level
+	Bare.deathless = true
+	Menace.mire = 1.0
+	var found := {}
+	for stage: int in [1, 2, 3]:
+		_main._start_bare_stage(stage)
+		await process_frame
+		found[stage] = level.mires.map(func(one: Mire) -> Mire.Kind: return one.kind)
+		if stage == 1:
+			_expect("as many lie there as it says: %d patches, %d plates" % [level.mires.size(), level.plates.size()], level.mires.size() == Bare.patches and level.plates.size() == Bare.plates)
+	_expect("mud and water in the barrow, mud in the forge, ice and water in the ice", found[1].has(Mire.Kind.MUD) and found[1].has(Mire.Kind.WATER) and not found[1].has(Mire.Kind.ICE)
+		and found[2].all(func(kind: Mire.Kind) -> bool: return kind == Mire.Kind.MUD) and found[3].has(Mire.Kind.ICE) and found[3].has(Mire.Kind.WATER) and not found[3].has(Mire.Kind.MUD))
+	Menace.mire = 0.0
+	_main._start_bare_stage(1)
+	await process_frame
+	for foe: Draugr in level.enemies.duplicate():
+		if foe != level.boss:
+			level.enemies.erase(foe)
+			foe.queue_free()
+	var home := player.ground
+	# A field from half a tile to two and a half before him. Tiles lie across the ways he runs.
+	var tile := DungeonMap.HALF * 2.0
+	var field := func(within: Rect2) -> Array:
+		var its: Array[Vector2i] = []
+		for x: int in range(-40, 41):
+			for y: int in range(-40, 41):
+				if within.has_point(DungeonMap.to_ground(Vector2(x, y)) / tile):
+					its.append(Vector2i(x, y))
+		return its
+	var lay := func(kind: Mire.Kind) -> Mire:
+		for old: Mire in level.mires:
+			old.queue_free()
+		level.mires.clear()
+		var mire := Mire.create(DungeonMap.to_ground(Vector2(DungeonMap.to_cell(home))), 1, Mire.REACH, kind)
+		mire.tiles.assign(field.call(Rect2(0.9, -1.6, 1.2, 3.2)))
+		level.mires.append(mire)
+		level.actors.add_child(mire)
+		player.place(home)
+		return mire
+	var dash := func() -> float:
+		var from := player.ground
+		player.dodges = 1.0
+		player._start_dodge(Vector2.RIGHT)
+		while player.is_dodging():
+			await process_frame
+		return player.ground.distance_to(from)
+	player.place(home)
+	var far: float = await dash.call()
+	var mud: Mire = lay.call(Mire.Kind.MUD)
+	player.ground = mud.ground + Vector2(tile, 0)
+	await process_frame
+	await process_frame
+	_expect("mud is on his boots, and seen there", player.is_muddy() and player._body._mud > 0.9)
+	var short: float = await dash.call()
+	_expect("a dodge in mud goes half as far: %.0f of %.0f" % [short, far], absf(short / far - 0.5) < 0.04)
+	player.place(home)
+	player._mud_left = Bare.mud_time
+	Input.action_press(&"move_left")
+	await process_frame
+	await process_frame
+	var slow := player._velocity.length()
+	await _frames(50)
+	var still := player.is_muddy()
+	await _frames(14)
+	_expect("it slows him for a second after he has left it, and then it is off", absf(slow - player.run_speed() * 0.55) < 1.0 and still and not player.is_muddy() and player._velocity.length() > player.run_speed() * 0.99 and player._body._mud == 0.0)
+	Input.action_release(&"move_left")
+	# On the ice he goes on as he came, whatever he presses, dodging too.
+	var ice: Mire = lay.call(Mire.Kind.ICE)
+	Input.action_press(&"move_right")
+	while not player.is_sliding() and player.ground.x < home.x + tile * 4.0:
+		await process_frame
+	Input.action_release(&"move_right")
+	Input.action_press(&"move_down")
+	await _frames(6)
+	var on_ice := player.is_sliding() and ice.holds(player.ground)
+	player._start_dodge(Vector2.DOWN)
+	_expect("on ice nothing turns him, not even a dodge", on_ice and absf(player.ground.y - home.y) < 0.5 and player._dodge_way.is_equal_approx(Vector2.RIGHT))
+	while player.is_sliding():
+		await process_frame
+	await _frames(20)
+	_expect("off it he turns again", not ice.holds(player.ground) and player.ground.y > home.y + 10.0 and not player.is_muddy())
+	Input.action_release(&"move_down")
+	# Let go of the keys, he still slides to the end.
+	ice = lay.call(Mire.Kind.ICE)
+	player.ground = ice.ground + Vector2(tile, 0)
+	player._velocity = Vector2(20, 0)
+	await _frames(60)
+	_expect("he is never left standing on it halfway: %s %s %s" % [(player.ground - ice.ground) / tile, player._slide, player._velocity], player.ground.x > ice.ground.x + tile * 2.0 and not ice.holds(player.ground) and not player.is_sliding() and player._velocity == Vector2.ZERO)
+	# A wall stops him, and then he may push off another way.
+	player.place(home)
+	level.mires[0].tiles.assign(field.call(Rect2(-30.0, -1.6, 60.0, 3.2)))
+	player._velocity = Vector2(-200, 0)
+	for i: int in 900:
+		await process_frame
+		if i > 5 and not player.is_sliding():
+			break
+	_expect("a wall ends it: %s %s %s" % [(player.ground - home) / tile, player._slide, player._velocity], not player.is_sliding() and player._velocity == Vector2.ZERO)
+	Input.action_press(&"move_right")
+	await _frames(4)
+	_expect("and he pushes off another way", player.is_sliding() and player._slide.x > 0.0)
+	Input.action_release(&"move_right")
+	var pool: Mire = lay.call(Mire.Kind.WATER)
+	player.ground = pool.ground + Vector2(tile, 0)
+	await process_frame
+	await process_frame
+	_expect("water neither carries him on nor sticks", not player.is_sliding() and not player.is_muddy() and level.slow_at(player.ground) == Mire.WADE)
+	Bare.deathless = false
+	await _close()
 
 
 func _check_arc() -> void:

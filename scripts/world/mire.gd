@@ -1,13 +1,16 @@
 class_name Mire
 extends Node2D
-## A patch of mud or water on the floor. Whoever walks in it walks slower, he and the dead alike: a place to lead
-## them through, and a place not to be caught in. A dodge crosses it at full speed.
+## A patch of mud, ice or water on the floor: a place to lead the dead through, and one not to be caught in.
+## Mud slows whoever walks in it. In a bare run it sticks to his boots: he stays slow and his dodge short for a while
+## after (Player). On ice he slides the way he came until he is off it. Water slows a little and carries lightning.
+## A dodge begun outside crosses any of them at full speed.
 ## It covers whole tiles of the floor and is cut from paper like the rest of the world: a sheet laid on the stones,
 ## with a pale cut edge and a thrown shadow, and sheets sunk into it that get darker toward the middle. The joints
 ## of the floor run on through all of them.
 
 ## Mud lies in barrows and forges and holds hard. Meltwater lies in the ice caves: wider, and holds less.
-enum Kind { MUD, WATER }
+## Ice lies there too, but only in a bare run.
+enum Kind { MUD, WATER, ICE }
 
 ## The share of his speed anyone keeps in mud, and in water.
 const SLOW := 0.55
@@ -21,6 +24,9 @@ const WET := Color(0.3, 0.22, 0.14, 0.75)
 ## The sheets from the outermost in, and how far each lies inside the edge, in pixels of the screen.
 const MUD_SHEETS: Array[Color] = [Color(0.37, 0.25, 0.15), Color(0.27, 0.175, 0.105), Color(0.185, 0.118, 0.075)]
 const WATER_SHEETS: Array[Color] = [Color(0.36, 0.6, 0.74), Color(0.2, 0.41, 0.58), Color(0.11, 0.26, 0.43)]
+const ICE_SHEETS: Array[Color] = [Color(0.72, 0.88, 0.95), Color(0.58, 0.79, 0.9), Color(0.5, 0.72, 0.86)]
+const ICE_LIGHT := Color(0.9, 0.97, 1.0, 0.85)
+const CRACKS := 6
 const SUNK: Array[float] = [2.0, 12.0, 25.0]
 ## The edge when the paper look is off, and the shadow it throws on the stones.
 const RIM := Color(0.08, 0.055, 0.035)
@@ -60,13 +66,14 @@ var tiles: Array[Vector2i] = []
 var _sheets: Array[PackedVector2Array] = []
 var _colors: PackedColorArray = []
 var _outline: PackedVector2Array = []
+var _cracks: Array[PackedVector2Array] = []
 
 
 ## `dice_seed` says which tiles it covers and how it is cut. With a `map`, only floor outside the boss's arena.
 static func create(at: Vector2, dice_seed: int, p_reach := REACH, p_kind := Kind.MUD, map: DungeonMap = null) -> Mire:
 	var mire := Mire.new()
 	mire.kind = p_kind
-	if p_kind == Kind.WATER:
+	if p_kind != Kind.MUD:
 		p_reach *= WATER_WIDE
 	mire.ground = at
 	mire.reach = p_reach
@@ -82,7 +89,7 @@ static func create(at: Vector2, dice_seed: int, p_reach := REACH, p_kind := Kind
 
 ## The middle and its four neighbours always, so it is one piece without holes.
 func _choose_tiles(dice: RandomNumberGenerator, map: DungeonMap) -> void:
-	var water := kind == Kind.WATER
+	var water := kind != Kind.MUD
 	for x: int in range(-2, 3):
 		for y: int in range(-2, 3):
 			var far := absi(x) + absi(y)
@@ -102,7 +109,7 @@ func _choose_tiles(dice: RandomNumberGenerator, map: DungeonMap) -> void:
 ## Everything that is drawn, worked out once.
 func _cut(dice: RandomNumberGenerator) -> void:
 	_outline = _trace(dice)
-	var colors := WATER_SHEETS if kind == Kind.WATER else MUD_SHEETS
+	var colors: Array[Color] = [MUD_SHEETS, WATER_SHEETS, ICE_SHEETS][kind]
 	_lay(Transform2D(0.0, FALLS) * _outline, SHADOW)
 	_lay(_outline, Paper.EDGE if Paper.on else RIM)
 	var shades: Dictionary[Vector2i, float] = {}
@@ -123,6 +130,26 @@ func _cut(dice: RandomNumberGenerator) -> void:
 		var at := _place(Vector2(tile) + Vector2(dice.randf_range(-0.2, 0.2), dice.randf_range(-0.2, 0.2)))
 		var long := dice.randf_range(7.0, 13.0)
 		_lay([at + Vector2(-long, 0.0), at + Vector2(-long * 0.2, -1.8), at + Vector2(long, 0.0), at + Vector2(long * 0.2, 1.4)], colors[0].lightened(0.18))
+	if kind == Kind.ICE:
+		_crack(dice)
+
+
+## Thin pale cracks from tile to tile: ice, and not water.
+func _crack(dice: RandomNumberGenerator) -> void:
+	for i: int in CRACKS:
+		var at := Vector2(tiles[dice.randi() % tiles.size()]) + Vector2(dice.randf_range(-0.3, 0.3), dice.randf_range(-0.3, 0.3))
+		var way := Vector2.from_angle(dice.randf() * TAU)
+		var line: PackedVector2Array = [_place(at)]
+		for step: int in 4:
+			way = way.rotated(dice.randf_range(-0.7, 0.7))
+			var next := at + way * dice.randf_range(0.12, 0.3)
+			# Never past its own tiles.
+			if not tiles.has(Vector2i(next.round())):
+				break
+			at = next
+			line.append(_place(at))
+		if line.size() > 1:
+			_cracks.append(line)
 
 
 func _lay(sheet: PackedVector2Array, color: Color) -> void:
@@ -172,14 +199,28 @@ static func kind_in(biome: Biome) -> Kind:
 	return Kind.WATER if biome != null and biome.kind == Biome.Kind.ICE else Kind.MUD
 
 
-## The share of his speed whoever stands in it keeps.
+## What the next patch of a bare stage is: `at` counts them. Water lies among the mud and among the ice.
+static func kind_of(biome: Biome, at: int) -> Kind:
+	if not Bare.on:
+		return kind_in(biome)
+	if biome.kind != Biome.Kind.FORGE and at % 3 == 2:
+		return Kind.WATER
+	return Kind.ICE if biome.kind == Biome.Kind.ICE else Kind.MUD
+
+
+## The share of his speed whoever stands in it keeps. Ice slows nobody.
 func slow() -> float:
-	return WADE if kind == Kind.WATER else SLOW
+	match kind:
+		Kind.WATER:
+			return WADE
+		Kind.ICE:
+			return 1.0
+	return Bare.mud_speed / 100.0 if Bare.on else SLOW
 
 
 ## The colour of what he kicks up in it.
 func splash() -> Color:
-	return Color(WATER_LIGHT, 0.8) if kind == Kind.WATER else Color(WET, 0.9)
+	return Color(WATER_LIGHT, 0.8) if kind == Kind.WATER else ICE_LIGHT if kind == Kind.ICE else Color(WET, 0.9)
 
 
 func carries() -> bool:
@@ -221,6 +262,8 @@ func holds(at: Vector2) -> bool:
 func _draw() -> void:
 	for i: int in _sheets.size():
 		draw_colored_polygon(_sheets[i], _colors[i])
+	for crack: PackedVector2Array in _cracks:
+		draw_polyline(crack, ICE_LIGHT, 1.5)
 	var flash := clampf((_arc_left - (ARC_WAIT - ARC_FLASH)) / ARC_FLASH, 0.0, 1.0)
 	if flash > 0.0:
 		draw_colored_polygon(_outline, Color(ARC_COLOR, 0.35 * flash))

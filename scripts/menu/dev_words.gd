@@ -15,11 +15,15 @@ const NUMBERS: Dictionary[StringName, String] = {
 	&"spikes": "How much health a spike plate in the floor takes from you. Plates lie in barrows. From enemies it takes about a third of their health.",
 	&"shock": "The most health lightning takes from you when you strike an enemy in the same water you stand in. A weak hit takes less.",
 	&"length": "How many stages you must clear to win. Past the third, places and bosses come around again, with new kinds of enemies.",
-	&"mud": "How many patches of mud or water and how many spike plates lie on the floor. Mud slows you and enemies to 55%, water to 75%. Spikes hurt whoever steps on them, enemies most. They lie in barrows only. 0 is none.",
+	&"patches": "How many patches lie on the floor of each stage. Mud and some water in barrows, mud in forges, ice and some water in the ice. On ice you slide straight on and cannot turn until you are off it or hit a wall. Water slows to 75% and carries lightning. 0 is none.",
+	&"plates": "How many spike plates lie on the floor of a barrow. They hurt whoever steps on them, enemies most. 0 is none.",
+	&"mud_speed": "How much of your speed you keep in mud. 55 is a little over half. Enemies in mud keep the same share of theirs.",
+	&"mud_dodge": "How far a dash goes with mud on your boots. 50 is half as far. It lasts as long, so nothing hurts you for just as long. A dash begun before the mud is not shortened.",
+	&"mud_time": "How many seconds the mud stays on your boots after you leave it. You are slow and your dash is short until it is off.",
 	&"minutes": "How long you have on each stage. When the time is up you die.",
-	&"spring_heal": "How much of your full health the Spring of Eir gives back. It stands in side rooms with a green light in the way there, and works once.",
-	&"spring_might": "Multiplies your damage for a while when you touch the Stone of Thor. It stands in side rooms with a golden light in the way there, and works once.",
-	&"spring_time": "How many seconds the strength from the Stone of Thor lasts. It ends with the stage.",
+	&"spring_health": "How much health the Spring of Eir gives back. It stands in side rooms with a green light in the way there, and works once.",
+	&"stone_damage": "Damage added to each of your hits for a while when you touch the Stone of Thor. It stands in side rooms with a golden light in the way there, and works once.",
+	&"stone_time": "How many seconds the strength from the Stone of Thor lasts. It ends with the stage.",
 }
 ## What each number inside a rune, an artifact or an upgrade does.
 const PARTS: Dictionary[StringName, String] = {
@@ -158,13 +162,17 @@ static func number_now(main: Main, id: StringName) -> String:
 			return "It takes %s of your %d health." % [_amount(hurt(main, float(Bare.number(id)))), roundi(player.max_health())]
 		&"length":
 			return "You are on stage %d of %d." % [level.depth, Bare.length]
-		&"mud":
-			return "%d patches and %d spike plates lie on this stage." % [level.mires.size(), level.plates.size()]
+		&"patches", &"plates":
+			var lie := func(kind: Mire.Kind) -> int: return level.mires.filter(func(one: Mire) -> bool: return one.kind == kind).size()
+			return "On this stage: %d of mud, %d of ice, %d of water, and %d spike plates." % [lie.call(Mire.Kind.MUD), lie.call(Mire.Kind.ICE), lie.call(Mire.Kind.WATER), level.plates.size()]
+		&"mud_speed", &"mud_dodge", &"mud_time":
+			var length := Player.DODGE_SPEED * player.dodge_time()
+			return "In mud you run at %d instead of %d, and a dash goes %d instead of %d.\nIt holds on for %s seconds." % [roundi(player.run_speed() * Bare.mud_speed / 100.0), roundi(player.run_speed()), roundi(length * Bare.mud_dodge / 100.0), roundi(length), _short(Bare.mud_time)]
 		&"minutes":
 			return "%s left on this stage. The next lasts %s." % [_clock(level.time_left), _clock(level.stage_time())]
-		&"spring_heal", &"spring_might", &"spring_time":
+		&"spring_health", &"stone_damage", &"stone_time":
 			var here: Array = level.springs.map(func(spring: Wellspring) -> String: return "%s%s" % [Wellspring.NAMES[spring.kind], " (used)" if spring.spent else ""])
-			return "On this stage: %s.\nThe spring gives you %d health." % [", ".join(here), roundi(player.max_health() * Bare.spring_heal)]
+			return "On this stage: %s.\nWith the stone your hit deals %s instead of %s." % [", ".join(here), _amount(skill_with(main, main.bare, 0).hit_damage() + Bare.stone_damage), _amount(skill_with(main, main.bare, 0).hit_damage())]
 	return ""
 
 
