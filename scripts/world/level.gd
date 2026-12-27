@@ -1219,9 +1219,15 @@ func arc(struck: Draugr, lightning: float) -> int:
 			enemy.take_hit({&"lightning": lightning * Mire.ARC_SHARE}, Vector2.ZERO)
 			reached += 1
 	if pool.holds(player.ground) and not player.is_dead():
-		player.take_damage(minf(lightning * Mire.ARC_HIM, Bare.shock if Bare.on else player.max_health() * Mire.ARC_CAP), false, "Lightning in the water")
+		player.take_damage(minf(lightning * Mire.ARC_HIM, Bare.shock if Bare.on else player.max_health() * Mire.ARC_CAP), false, "Lightning in the water", &"lightning")
 	sound(&"hit", pool.ground)
 	return reached
+
+
+## Whether one stands in water here that soaks him.
+func soaks_at(at: Vector2) -> bool:
+	var mire := mire_at(at) if Bare.on else null
+	return mire != null and mire.kind == Mire.Kind.WATER
 
 
 ## The mud or water that lies here. Null on dry ground.

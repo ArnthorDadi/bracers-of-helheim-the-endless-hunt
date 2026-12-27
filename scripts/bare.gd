@@ -36,6 +36,11 @@ static var plates := 4
 static var mud_speed := 55.0
 static var mud_dodge := 50.0
 static var mud_time := 1.0
+## Water soaks whoever stands in it, him and the dead alike: for so many seconds after they have left it, lightning
+## does so many percent more to them, and fire so many percent less.
+static var soak_time := 10.0
+static var soak_lightning := 50.0
+static var soak_fire := 50.0
 ## The minutes a stage lasts.
 static var minutes := 5.0
 ## What the side rooms hold: the health the spring gives back, what the stone adds to each of his hits, and its seconds.
@@ -67,6 +72,9 @@ const NUMBERS: Array[Array] = [
 	[&"mud_speed", "Stages", "Speed in mud (%)", 10.0, 100.0, 5.0],
 	[&"mud_dodge", "Stages", "Dash in mud (%)", 0.0, 100.0, 5.0],
 	[&"mud_time", "Stages", "Mud holds on (s)", 0.0, 10.0, 0.1],
+	[&"soak_time", "Stages", "Soaked (s)", 0.0, 60.0, 1.0],
+	[&"soak_lightning", "Stages", "Soaked: lightning +%", 0.0, 500.0, 5.0],
+	[&"soak_fire", "Stages", "Soaked: fire -%", 0.0, 100.0, 5.0],
 	[&"minutes", "Stages", "Minutes *", 1.0, 30.0, 0.5],
 	[&"spring_health", "Stages", "Spring: health", 0.0, 2000.0, 5.0],
 	[&"stone_damage", "Stages", "Stone: damage added", 0.0, 500.0, 1.0],
@@ -139,6 +147,11 @@ static func offer(stage: int) -> MapOffer:
 	var plain := MapOffer.new()
 	plain.biome = BIOMES[(stage - 1) % BIOMES.size()]
 	return plain
+
+
+## Times what a blow of an element does to one who is soaked.
+static func soaked(element: StringName) -> float:
+	return 1.0 + soak_lightning / 100.0 if element == &"lightning" else 1.0 - soak_fire / 100.0 if element == &"fire" else 1.0
 
 
 static func is_last(stage: int) -> bool:

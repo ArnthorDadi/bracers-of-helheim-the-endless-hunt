@@ -19,6 +19,8 @@ var _body: Node2D
 var _body_scale: Vector2
 var _body_left: float
 var _color := COLOR
+## What it burns with: empty for a plain burst.
+var element := &""
 var _gore: Array[Color] = Bloated.GORE
 
 
@@ -84,6 +86,6 @@ func _go_off() -> void:
 	_level.player.camera.shake(5.0)
 	var player := _level.player
 	if player.ground.distance_to(_ground) <= _radius and not player.is_dodging() and not player.is_dead():
-		player.take_damage(_damage, true, _name)
+		player.take_damage(_damage, true, _name, element)
 	if is_instance_valid(_source) and _source.health > 0.0:
 		_source.burst()

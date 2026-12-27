@@ -159,6 +159,8 @@ var _burn_timer := 0.0
 var _bar := HealthBar.new()
 ## What _draw last showed that can change: the ring of an attack, burns and shock.
 var _marks := Vector4i.ZERO
+## Seconds until he is dry.
+var _soaked_left := 0.0
 
 @onready var _body: Node2D = $Body
 @onready var _legs: Sprite2D = $Body/Legs
@@ -324,7 +326,8 @@ func _process(delta: float) -> void:
 	_bar.update(health, max_health, delta)
 	# Drawing again every frame would be over a quarter of the work in a swarm.
 	ward_left = maxf(0.0, ward_left - delta)
-	var marks := Vector4i(int(_state == State.WINDUP), ailments.burn_stacks(), int(ailments.shock > 0.0), int(ward_left > 0.0))
+	_soaked_left = Bare.soak_time if level.soaks_at(ground) else maxf(0.0, _soaked_left - delta)
+	var marks := Vector4i(int(_state == State.WINDUP) + 2 * int(is_soaked()), ailments.burn_stacks(), int(ailments.shock > 0.0), int(ward_left > 0.0))
 	if marks != _marks:
 		_marks = marks
 		queue_redraw()
@@ -345,6 +348,8 @@ func _draw() -> void:
 		draw_circle(Vector2(-14 + i * 7, -bar_height - 6.0), 2.5, Color(1.0, 0.5, 0.15))
 	if ailments.shock > 0.0:
 		draw_circle(Vector2(10, -bar_height - 6.0), 2.5, Color(0.5, 0.75, 1.0))
+	if _marks.x >= 2:
+		Mire.drip(self, bar_height, radius)
 
 
 ## His name, on a leaf of its own above every body: in a pack the one behind would else be written under the one in front.
@@ -365,8 +370,9 @@ func take_hit(parts: Dictionary, knockback: Vector2, fling := knockback, crit :=
 		return
 	level.wake(self)
 	var dealt := 0.0
-	for amount: float in parts.values():
-		dealt += amount
+	var wet := is_soaked()
+	for element: StringName in parts:
+		dealt += parts[element] * (Bare.soaked(element) if wet else 1.0)
 	dealt *= ailments.damage_taken()
 	if ward_left > 0.0:
 		dealt *= Chanter.WARD
@@ -380,6 +386,11 @@ func take_hit(parts: Dictionary, knockback: Vector2, fling := knockback, crit :=
 	# Lightning that finds him in water runs on through the pool.
 	if parts.get(&"lightning", 0.0) > 0.0:
 		level.arc(self, parts[&"lightning"])
+
+
+## He stands in water, or has not dried since.
+func is_soaked() -> bool:
+	return _soaked_left > 0.0 or level.soaks_at(ground)
 
 
 ## Slain outright when he has this share of his health or less. Returns whether he was.
@@ -538,7 +549,9 @@ func _lose_health(amount: float, fling := Vector2.ZERO) -> void:
 func _die_as_elite() -> void:
 	# Frozen through, a Volatile elite shatters like a bloated draugr and nothing bursts.
 	if elite_trait == &"bursts" and not ailments.is_chilled():
-		level.add_effect(Blast.create_at(level, ground, VOLATILE_RADIUS, damage, spoken_name(), VOLATILE_FUSE, VOLATILE_COLOR, BONE))
+		var blast := Blast.create_at(level, ground, VOLATILE_RADIUS, damage, spoken_name(), VOLATILE_FUSE, VOLATILE_COLOR, BONE)
+		blast.element = &"fire"
+		level.add_effect(blast)
 		level.sound(&"bloat_swell", ground)
 	elif elite_trait == &"splits":
 		for i: int in TWINS:

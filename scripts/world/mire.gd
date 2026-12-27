@@ -2,7 +2,8 @@ class_name Mire
 extends Node2D
 ## A patch of mud, ice or water on the floor: a place to lead the dead through, and one not to be caught in.
 ## Mud slows whoever walks in it. In a bare run it sticks to his boots: he stays slow and his dodge short for a while
-## after (Player). On ice he slides the way he came until he is off it. Water slows a little and carries lightning.
+## after (Player). On ice he slides the way he came until he is off it. Water slows a little, carries lightning, and soaks
+## whoever was in it: for a while lightning does more to him and fire less (Bare.soaked).
 ## A dodge begun outside crosses any of them at full speed.
 ## It covers whole tiles of the floor and is cut from paper like the rest of the world: a sheet laid on the stones,
 ## with a pale cut edge and a thrown shadow, and sheets sunk into it that get darker toward the middle. The joints
@@ -25,6 +26,7 @@ const WET := Color(0.3, 0.22, 0.14, 0.75)
 const MUD_SHEETS: Array[Color] = [Color(0.37, 0.25, 0.15), Color(0.27, 0.175, 0.105), Color(0.185, 0.118, 0.075)]
 const WATER_SHEETS: Array[Color] = [Color(0.36, 0.6, 0.74), Color(0.2, 0.41, 0.58), Color(0.11, 0.26, 0.43)]
 const ICE_SHEETS: Array[Color] = [Color(0.72, 0.88, 0.95), Color(0.58, 0.79, 0.9), Color(0.5, 0.72, 0.86)]
+const DROP := Color(0.45, 0.8, 1.0)
 const ICE_LIGHT := Color(0.9, 0.97, 1.0, 0.85)
 const CRACKS := 6
 const SUNK: Array[float] = [2.0, 12.0, 25.0]
@@ -216,6 +218,14 @@ func slow() -> float:
 		Kind.ICE:
 			return 1.0
 	return Bare.mud_speed / 100.0 if Bare.on else SLOW
+
+
+## Drops that run off one who is soaked, down both his sides. `age` moves them; one that stays still does not.
+static func drip(on: CanvasItem, tall: float, wide: float, age := 0.0) -> void:
+	for i: int in 4:
+		var share := fposmod(age * 1.3 + i * 0.29, 1.0)
+		var at := Vector2(wide * (1.0 if i % 2 == 0 else -1.0) * (0.75 + 0.12 * i), -tall * (0.95 - 0.6 * share))
+		on.draw_colored_polygon([at + Vector2(0, -7), at + Vector2(3.2, 0), at + Vector2(0, 3.2), at + Vector2(-3.2, 0)], DROP)
 
 
 ## The colour of what he kicks up in it.

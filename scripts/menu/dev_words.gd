@@ -13,13 +13,16 @@ const NUMBERS: Dictionary[StringName, String] = {
 	&"crowd": "How many enemies the swarm keeps awake around you. While there are fewer, new groups keep coming, so killing faster brings them faster. A stage starts with a quarter of it. Groups also come by the clock, and once a minute a ring of weak ones rushes in.",
 	&"pack": "How many enemies stand in each group that waits on the map. Up to four more stand with them, by chance. The first groups of a run are smaller.",
 	&"spikes": "How much health a spike plate in the floor takes from you. Plates lie in barrows. From enemies it takes about a third of their health.",
-	&"shock": "The most health lightning takes from you when you strike an enemy in the same water you stand in. A weak hit takes less.",
+	&"shock": "The most health lightning takes from you when you strike an enemy in the same water you stand in. A weak hit takes less. You are soaked there, so what that adds comes on top.",
 	&"length": "How many stages you must clear to win. Past the third, places and bosses come around again, with new kinds of enemies.",
-	&"patches": "How many patches lie on the floor of each stage. Mud and some water in barrows, mud in forges, ice and some water in the ice. On ice you slide straight on and cannot turn until you are off it or hit a wall. Water slows to 75% and carries lightning. 0 is none.",
+	&"patches": "How many patches lie on the floor of each stage. Mud and some water in barrows, mud in forges, ice and some water in the ice. On ice you slide straight on and cannot turn until you are off it or hit a wall. Water slows to 75%, carries lightning and soaks you and enemies. 0 is none.",
 	&"plates": "How many spike plates lie on the floor of a barrow. They hurt whoever steps on them, enemies most. 0 is none.",
 	&"mud_speed": "How much of your speed you keep in mud. 55 is a little over half. Enemies in mud keep the same share of theirs.",
 	&"mud_dodge": "How far a dash goes with mud on your boots. 50 is half as far. It lasts as long, so nothing hurts you for just as long. A dash begun before the mud is not shortened.",
 	&"mud_time": "How many seconds the mud stays on your boots after you leave it. You are slow and your dash is short until it is off.",
+	&"soak_time": "How many seconds you and enemies stay soaked after leaving water. Blue drops show who is. Lightning does more to the soaked and fire does less. 0 is only while standing in it.",
+	&"soak_lightning": "How much more damage lightning does to anyone soaked, in percent. 50 is half as much again. Of what hurts you, lightning in the water you stand in counts.",
+	&"soak_fire": "How much less damage fire does to anyone soaked, in percent. 100 is none at all. Of what hurts you, the burst of a Volatile elite counts.",
 	&"minutes": "How long you have on each stage. When the time is up you die.",
 	&"spring_health": "How much health the Spring of Eir gives back. It stands in side rooms with a green light in the way there, and works once.",
 	&"stone_damage": "Damage added to each of your hits for a while when you touch the Stone of Thor. It stands in side rooms with a golden light in the way there, and works once.",
@@ -158,8 +161,10 @@ static func number_now(main: Main, id: StringName) -> String:
 			return "At the start of a stage at least %d are kept awake around you. It rises to %d after two and a half minutes." % [int(most * Swarm.FLOOR_START), most]
 		&"pack":
 			return "A group has %d to %d enemies.\n%d enemies are on the map now." % [Bare.pack, Bare.pack + 4, level.enemies.size()]
+		&"soak_time", &"soak_lightning", &"soak_fire":
+			return "A hit of 20 does %s to the soaked if it is lightning, and %s if it is fire." % [_amount(20.0 * Bare.soaked(&"lightning")), _amount(20.0 * Bare.soaked(&"fire"))]
 		&"spikes", &"shock":
-			return "It takes %s of your %d health." % [_amount(hurt(main, float(Bare.number(id)))), roundi(player.max_health())]
+			return "It takes %s of your %d health." % [_amount(hurt(main, float(Bare.number(id)) * (Bare.soaked(&"lightning") if id == &"shock" else 1.0))), roundi(player.max_health())]
 		&"length":
 			return "You are on stage %d of %d." % [level.depth, Bare.length]
 		&"patches", &"plates":

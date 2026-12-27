@@ -27,6 +27,9 @@ var might_left := 0.0
 var _splash_left := 0.0
 ## Seconds the mud still holds on to his boots. More than 0 while he stands in it.
 var _mud_left := 0.0
+## Seconds until he is dry again.
+var soaked_left := 0.0
+var _drip_age := 0.0
 ## The way he slides over ice, on the ground a second. Zero when he does not.
 var _slide := Vector2.ZERO
 const DODGE_TIME := 0.17
@@ -267,6 +270,9 @@ func _draw() -> void:
 	for i: int in 6:
 		draw_set_transform(Vector2(0, -44), 0.0, Vector2(0.62, 1.0))
 		draw_circle(Vector2.ZERO, 62.0 - i * 8.0, Color(0.6, 0.8, 1.0, 0.07))
+	draw_set_transform(Vector2.ZERO)
+	if soaked_left > 0.0:
+		Mire.drip(self, 86.0, 24.0, _drip_age)
 
 
 func is_dead() -> bool:
@@ -362,6 +368,7 @@ func place(at: Vector2) -> void:
 	_velocity = Vector2.ZERO
 	_slide = Vector2.ZERO
 	_mud_left = 0.0
+	soaked_left = 0.0
 	_body.muddy(0.0)
 	_run_time = 0.0
 	_dodge_left = 0.0
@@ -429,12 +436,14 @@ func _make_last_stand() -> void:
 	level.announced.emit("Last Stand", "It comes back on the next map", STAND_COLOR, position)
 
 
-## `heavy` hits freeze time for a moment. Only elites and the boss land them.
-func take_damage(amount: float, heavy := false, attacker := "") -> void:
+## `element` counts when he is soaked. `heavy` hits freeze time for a moment. Only elites and the boss land them.
+func take_damage(amount: float, heavy := false, attacker := "", element := &"") -> void:
 	if is_dead() or _taken or _grace_left > 0.0 or _stand_left > 0.0 or is_dodging() or (Bare.on and Bare.deathless):
 		return
 	_grace_left = HIT_GRACE
 	last_hit_by = attacker
+	if is_soaked():
+		amount *= Bare.soaked(element)
 	amount = minf(amount * damage_taken() * level.offer.harm(), max_health() * HARDEST_BLOW)
 	health = maxf(0.0, health - amount)
 	lowest = minf(lowest, health / max_health())
@@ -489,11 +498,18 @@ func _feel_floor(delta: float) -> void:
 	else:
 		_mud_left = maxf(0.0, _mud_left - delta)
 	_body.muddy(minf(1.0, 0.35 + 0.65 * _mud_left / maxf(Bare.mud_time, 0.001)) if is_muddy() else 0.0)
+	soaked_left = Bare.soak_time if level.soaks_at(ground) else maxf(0.0, soaked_left - delta)
+	_drip_age += delta
 	if mire == null or mire.kind != Mire.Kind.ICE:
 		_slide = Vector2.ZERO
 	elif not is_sliding() and _velocity != Vector2.ZERO:
 		# Never so slow that he would be stuck on it.
 		_slide = _velocity.normalized() * maxf(_velocity.length(), run_speed())
+
+
+## He stands in water, or has not dried since.
+func is_soaked() -> bool:
+	return soaked_left > 0.0 or level.soaks_at(ground)
 
 
 func is_muddy() -> bool:

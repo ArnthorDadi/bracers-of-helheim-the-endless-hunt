@@ -7407,7 +7407,36 @@ func _check_bare_floor() -> void:
 	await process_frame
 	await process_frame
 	_expect("water neither carries him on nor sticks", not player.is_sliding() and not player.is_muddy() and level.slow_at(player.ground) == Mire.WADE)
+	# Water soaks him and the dead: lightning does more, fire less, and it dries off.
 	Bare.deathless = false
+	var blow := func(element: StringName) -> float:
+		player.health = player.max_health()
+		player._grace_left = 0.0
+		player.take_damage(10.0, false, "", element)
+		return player.max_health() - player.health
+	_expect("he is soaked: lightning does more to him, fire less, a claw as ever", player.is_soaked() and [blow.call(&"lightning"), blow.call(&"fire"), blow.call(&"")] == [15.0, 5.0, 10.0])
+	player.ground = home
+	await _frames(30)
+	_expect("he is soaked after he has left it too: %.1f s" % player.soaked_left, player.soaked_left > 9.0 and player.soaked_left < 9.8)
+	player.soaked_left = 0.01
+	await process_frame
+	await process_frame
+	_expect("and then dry", not player.is_soaked() and blow.call(&"lightning") == 10.0)
+	var foe := level.spawn(Level.DRAUGR, pool.ground + Vector2(tile, 0))
+	foe.max_health = 1000.0
+	var struck := func(element: StringName) -> float:
+		foe.health = 1000.0
+		foe.take_hit({element: 100.0}, Vector2.ZERO)
+		return 1000.0 - foe.health
+	level.wake(foe)
+	foe._soaked_left = 0.0
+	foe.ground = pool.ground + Vector2(tile, 0)
+	await process_frame
+	foe.set_process(false)
+	foe.ground = home + Vector2(-tile, 0)
+	_expect("so is one of the dead who was in it: %.1f s" % foe._soaked_left, foe._soaked_left > 9.0 and [struck.call(&"lightning"), struck.call(&"fire"), struck.call(&"ice"), struck.call(&"physical")] == [150.0, 50.0, 100.0, 100.0])
+	foe._soaked_left = 0.0
+	_expect("and no longer when he has dried", [struck.call(&"lightning"), struck.call(&"fire")] == [100.0, 100.0])
 	await _close()
 
 
