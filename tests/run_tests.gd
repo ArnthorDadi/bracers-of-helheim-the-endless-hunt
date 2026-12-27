@@ -105,8 +105,8 @@ func _test_links() -> void:
 	var flash_plain: SkillSpec = _bracer(ALL, [&"jotunn"]).resolve()[0]
 	var flash_spec: SkillSpec = _bracer(ALL, [&"jotunn", &"flash"]).resolve()[0]
 	var flash_main: float = flash_plain.parts[RuneLibrary.find(&"jotunn").element]
-	_check("a lightning support adds 30% of a skill's damage as lightning, and costs none of its own",
-		[is_equal_approx(float(flash_spec.parts.get(&"lightning", 0.0)), flash_main * 0.3), is_equal_approx(flash_spec.parts[RuneLibrary.find(&"jotunn").element], flash_main),
+	_check("a lightning support adds 15% of a skill's damage as lightning, and costs none of its own",
+		[is_equal_approx(float(flash_spec.parts.get(&"lightning", 0.0)), flash_main * 0.15), is_equal_approx(flash_spec.parts[RuneLibrary.find(&"jotunn").element], flash_main),
 			flash_plain.parts.has(&"lightning"), RuneArt.PICTURES.has(&"flash"), RuneLibrary.all().back().id],
 		[true, true, false, true, &"spark"])
 	_check("a second skill rune is not cast, and the support is the first one's", [_bracer(ALL, [&"jotunn", &"ember", &"nifl"]).resolve().size(), _bracer(ALL, [&"jotunn", &"ember", &"nifl"]).resolve()[0].supports.size()], [1, 1])
@@ -116,31 +116,62 @@ func _test_supports() -> void:
 	var spec := _bracer(ALL, [&"mjolnir", &"splinter", &"leap", &"ember"]).resolve()[0]
 	_check("splinter adds projectiles", spec.projectiles, 3)
 	_check("leap adds chains", spec.chains, 2)
-	_check("less damage multiplies", float(spec.parts[&"lightning"]), 22.0 * 0.7 * 0.85)
-	_check("ember adds fire", float(spec.parts[&"fire"]), 22.0 * 0.7 * 0.85 * 0.4)
+	_check("less damage multiplies", float(spec.parts[&"lightning"]), 22.0 * 0.5 * 0.75)
+	_check("ember adds fire", float(spec.parts[&"fire"]), 22.0 * 0.5 * 0.75 * 0.2)
 	var slam := _bracer(ALL, [&"jotunn", &"splinter", &"reach", &"haste"]).resolve()[0]
 	_check("splinter ignored on a slam", slam.ignored.size(), 1)
-	_check("ignored support has no penalty", slam.hit_damage(), 34.0 * 0.85)
-	_check("reach widens", slam.radius, 95.0 * 1.45)
-	_check("haste shortens cooldown", slam.cooldown, 0.5)
+	_check("ignored support has no penalty", slam.hit_damage(), 34.0 * 0.9)
+	_check("reach widens", slam.radius, 95.0 * 1.22)
+	_check("haste shortens cooldown", slam.cooldown, 0.6)
 	var flight := _bracer(ALL, [&"mjolnir", &"recall", &"fang", &"oath"]).resolve()[0]
 	_check("recall, fang and oath work together", [flight.returns, flight.pierces, flight.life_on_hit], [true, 2, 1.0])
-	_check("each takes some damage", flight.hit_damage(), 22.0 * 0.7 * 0.9 * 0.9)
+	_check("each takes some damage", flight.hit_damage(), 22.0 * 0.65 * 0.7 * 0.8)
 	var sink := _bracer(ALL, [&"jotunn", &"eye", &"maw", &"pyre"]).resolve()[0]
-	_check("eye, maw and pyre change a slam", [sink.crit_chance, sink.pulls, sink.burning, sink.ignored.size()], [0.2, true, 0.6, 0])
-	_check("and each takes some damage", sink.hit_damage(), 34.0 * 0.9 * 0.85 * 0.85)
+	_check("eye, maw and pyre change a slam", [sink.crit_chance, sink.pulls, sink.burning, sink.ignored.size()], [0.1, true, 0.3, 0])
+	_check("and each takes some damage", sink.hit_damage(), 34.0 * 0.95 * 0.75 * 0.9)
 	var sharp := _bracer(ALL, [&"mjolnir", &"eye", &"maw", &"pyre"]).resolve()[0]
-	_check("a thrown hammer takes the eye, not the maw or the pyre", [sharp.crit_chance, sharp.pulls, sharp.burning, sharp.ignored.size()], [0.2, false, 0.0, 2])
+	_check("a thrown hammer takes the eye, not the maw or the pyre", [sharp.crit_chance, sharp.pulls, sharp.burning, sharp.ignored.size()], [0.1, false, 0.0, 2])
 	_check("the new supports are carved, not known from the start", [&"eye", &"maw", &"pyre"].map(func(id: StringName) -> Array: return [RuneLibrary.find(id) != null, RuneLibrary.STARTING.has(id)]), [[true, false], [true, false], [true, false]])
 	var thunder := _bracer(ALL, [&"storm", &"leap", &"splinter", &"reach"]).resolve()[0]
 	_check("a bolt jumps three times, and leap adds two", [thunder.chains, thunder.projectiles, thunder.ignored.size()], [5, 0, 2])
-	_check("only leap takes its damage", thunder.hit_damage(), 26.0 * 0.85)
+	_check("only leap takes its damage", thunder.hit_damage(), 26.0 * 0.75)
 	_check("the bolt is carved for the price of a skill", [RuneLibrary.STARTING.has(&"storm"), Inventory.rune_price(RuneLibrary.find(&"storm"))], [false, Inventory.SKILL_PRICE])
 	var quake := _bracer(ALL, [&"jotunn", &"echo", &"weight", &"rime"]).resolve()[0]
-	_check("echo hits again", quake.aftershock, 0.5)
-	_check("weight hits harder", float(quake.parts[&"physical"]), 34.0 * 0.9 * 1.9)
-	_check("weight is slower", quake.cooldown, 0.75 / 0.7)
-	_check("rime adds ice", float(quake.parts[&"ice"]), 34.0 * 0.9 * 1.9 * 0.25)
+	_check("echo hits again", quake.aftershock, 0.25)
+	_check("weight hits harder", float(quake.parts[&"physical"]), 34.0 * 0.9 * 1.45)
+	_check("weight is slower", quake.cooldown, 0.75 / 0.8)
+	_check("rime adds ice", float(quake.parts[&"ice"]), 34.0 * 0.9 * 1.45 * 0.12)
+	var heaped := _bracer(ALL, [&"jotunn", &"weight", &"rage", &"ember", &"focus"]).resolve()[0]
+	var one_heavy := _bracer(ALL, [&"jotunn", &"weight"]).resolve()[0]
+	_check("support runes together add no more than their limit to a hit, and one alone under it is not held back",
+		[is_equal_approx(heaped.hit_damage(), 34.0 * (1.0 + SkillSpec.SUPPORT_GAIN_MOST)), heaped.supports_held_back, heaped.parts.has(&"fire"),
+			is_equal_approx(one_heavy.hit_damage(), 34.0 * 1.45), one_heavy.supports_held_back, heaped.artifacts_held_back],
+		[true, true, true, true, false, false])
+	var laden := Inventory.new()
+	laden.bracer.sockets[0] = RuneLibrary.find(&"jotunn")
+	laden.bless()
+	var unladen: float = laden.bracer.resolve()[0].hit_damage()
+	laden.take_artifact(&"whetstone")
+	var one_relic: SkillSpec = laden.bracer.resolve()[0]
+	for relic: StringName in [&"pelt", &"coal", &"tear", &"spark"]:
+		laden.take_artifact(relic)
+	var all_relics: SkillSpec = laden.bracer.resolve()[0]
+	_check("artifacts together add no more than their limit to a hit, and one alone under it is not held back",
+		[is_equal_approx(one_relic.hit_damage(), unladen * 1.15), one_relic.artifacts_held_back,
+			is_equal_approx(all_relics.hit_damage(), unladen * (1.0 + SkillSpec.ARTIFACT_GAIN_MOST)), all_relics.artifacts_held_back, all_relics.supports_held_back],
+		[true, false, true, true, false])
+	var armed := Inventory.new()
+	armed.growth.waiting = 1
+	armed.growth.take(Growth.SIDE_BASE + 1)
+	armed.bless()
+	var side_plain: float = armed.side_specs()[0].hit_damage()
+	for mighty: int in 20:
+		armed.growth.taken.append(3 * Growth.TIER_STEP)
+	armed.bless()
+	_check("a side weapon gains no more than its limit from what he holds, while his own skill is not held back by it",
+		[is_equal_approx(side_plain, 34.0 * Growth.side_power(1)), is_equal_approx(armed.side_specs()[0].hit_damage(), side_plain * (1.0 + Growth.SIDE_GAIN_MOST)),
+			armed.stat(&"damage", 1.0) > 1.0 + Growth.SIDE_GAIN_MOST],
+		[true, true, true])
 	for id: StringName in [&"mjolnir", &"jotunn", &"nifl"]:
 		var skill := RuneLibrary.find(id)
 		var fits := RuneLibrary.all().filter(func(rune: Rune) -> bool: return rune.supports(skill))
@@ -337,9 +368,9 @@ func _test_inventory() -> void:
 	var again := relics.take_found(Loot.of_artifact(&"gungnir"))
 	_check("an artifact is taken once, for good, and his skills have it at once",
 		[first, again, relics.artifacts.held, relics.bracer.boons.size() - thrown_before, relics.why_left(Loot.of_artifact(&"gungnir")) != ""],
-		["Gungnir's Splinter is yours", "", [&"gungnir"] as Array[StringName], 1, true])
+		["Gungnir's Splinter is yours", "", [&"gungnir"] as Array[StringName], 2, true])
 	relics.take_artifact(&"megingjord")
-	_check("one that touches him and not his skills counts too", relics.stat(&"max_health", 100.0), 140.0)
+	_check("one that touches him and not his skills counts too", relics.stat(&"max_health", 100.0), 120.0)
 	var three: Array[Loot] = [Loot.of_artifact(&"gungnir"), Loot.of_artifact(&"coal"), Loot.of_artifact(&"coal")]
 	relics.fresh_artifacts(three, relic_dice)
 	var ids := three.map(func(one: Loot) -> StringName: return one.artifact)
@@ -781,7 +812,7 @@ func _test_reading() -> void:
 	for new_one: Array in [[&"draupnir", &"pickup"], [&"eye", &"sight"], [&"cloak", &"dodge_length"], [&"tail", &"dodge_recharge"]]:
 		one_held.held = [new_one[0]]
 		grown.append(roundi(StatMod.total(100.0, new_one[1], one_held.mods(), [])))
-	_check("the ring widens his reach for pickups, the eye his sight on the map, the cloak his dodge, and the tail brings dodges back sooner", grown, [160, 150, 130, 130])
+	_check("the ring widens his reach for pickups, the eye his sight on the map, the cloak his dodge, and the tail brings dodges back sooner", grown, [160, 150, 115, 115])
 	var back_rolls: Array = [0.0, 0.3, 0.59, 0.7, 0.8, 0.95, 0.999]
 	_check("who stands back in a boss fight: nobody before the maps of bows, then bows only, and deep down mostly bows with every spell kind among them",
 		[Level.boss_fight_kind(1, 0.5), back_rolls.all(func(roll: float) -> bool: return Level.boss_fight_kind(2, roll) == Level.ARCHER),
@@ -944,8 +975,8 @@ func _test_home() -> void:
 	for id: StringName in [&"bristle", &"spur", &"nail", &"ash"]:
 		newer.artifacts.take(id)
 	_check("the four newer artifacts give a dodge, speed, bursting dead and fire behind a dodge",
-		[newer.stat(&"dodges", 1.0) - dodges_before, is_equal_approx(newer.stat(&"move_speed", 100.0), 112.0), newer.stat(&"explode", 0.0), newer.stat(&"fire_trail", 0.0)],
-		[1.0, true, 0.15, 0.5])
+		[newer.stat(&"dodges", 1.0) - dodges_before, is_equal_approx(newer.stat(&"move_speed", 100.0), 106.0), newer.stat(&"explode", 0.0), newer.stat(&"fire_trail", 0.0)],
+		[1.0, true, 0.08, 0.25])
 	var volley: SkillSpec = _bracer(ALL, [&"mjolnir", &"volley"]).resolve()[0]
 	var volley_plain: SkillSpec = _bracer(ALL, [&"mjolnir"]).resolve()[0]
 	var tide: SkillSpec = _bracer(ALL, [&"jotunn", &"tide"]).resolve()[0]
@@ -954,7 +985,7 @@ func _test_home() -> void:
 	var fork_plain: SkillSpec = _bracer(ALL, [&"storm"]).resolve()[0]
 	_check("the three two-fold supports each give both of their things, for less damage",
 		[volley.projectiles - volley_plain.projectiles, volley.pierces - volley_plain.pierces, float(volley.parts[&"lightning"]) < float(volley_plain.parts[&"lightning"]),
-		is_equal_approx(tide.radius, tide_plain.radius * 1.25), tide.cooldown < tide_plain.cooldown, fork.chains - fork_plain.chains, is_equal_approx(fork.crit_chance - fork_plain.crit_chance, 0.15),
+		is_equal_approx(tide.radius, tide_plain.radius * 1.12), tide.cooldown < tide_plain.cooldown, fork.chains - fork_plain.chains, is_equal_approx(fork.crit_chance - fork_plain.crit_chance, 0.08),
 		[volley.ignored.size(), tide.ignored.size(), fork.ignored.size()]],
 		[1, 1, true, true, true, 1, true, [0, 0, 0]])
 	var fire_slam: SkillSpec = _bracer(ALL, [&"surtr", &"reach", &"splinter"]).resolve()[0]
@@ -1012,7 +1043,7 @@ func _test_home() -> void:
 	_check("an artifact with a price changes two things, one to his cost, and the page of stats knows it by either",
 		[priced_mods.size(), priced_mods[0].stat, priced_mods[1].stat, priced_mods[1].value > 0.0, Artifacts.has_price(&"whetstone"), Artifacts.touches(&"pelt", &"damage_taken"),
 			Artifacts.touches(&"pelt", &"damage"), Artifacts.touches(&"whetstone", &"damage_taken"), priced_count],
-		[2, &"damage", &"damage_taken", true, false, true, true, false, 11])
+		[2, &"damage", &"damage_taken", true, false, true, true, false, 17])
 	_check("a chest's card says in its corner when an artifact has a price",
 		[HoardView.tag(Loot.of_artifact(&"pelt")), HoardView.tag(Loot.of_artifact(&"whetstone"))], ["Artifact, at a price", "Artifact"])
 	var focus: SkillSpec = _bracer(ALL, [&"jotunn", &"focus"]).resolve()[0]
@@ -1021,8 +1052,8 @@ func _test_home() -> void:
 	var kiss: SkillSpec = _bracer(ALL, [&"storm", &"kiss"]).resolve()[0]
 	var storm_plain: SkillSpec = _bracer(ALL, [&"storm"]).resolve()[0]
 	_check("Vidar's Heel makes a blast small and hard, Eir's Mercy heals and hastens, Hel's Kiss adds ice and crit, and none is ignored where it fits",
-		[is_equal_approx(focus.radius, slam_plain.radius * 0.7), focus.hit_damage() > slam_plain.hit_damage() * 1.4, mercy.life_on_hit, mercy.cooldown < storm_plain.cooldown,
-			is_equal_approx(kiss.crit_chance - storm_plain.crit_chance, 0.1), kiss.parts.has(&"ice"),
+		[is_equal_approx(focus.radius, slam_plain.radius * 0.8), focus.hit_damage() > slam_plain.hit_damage() * 1.2, mercy.life_on_hit, mercy.cooldown < storm_plain.cooldown,
+			is_equal_approx(kiss.crit_chance - storm_plain.crit_chance, 0.05), kiss.parts.has(&"ice"),
 			[focus.ignored.size(), mercy.ignored.size(), kiss.ignored.size()], _bracer(ALL, [&"mjolnir", &"focus"]).resolve()[0].ignored.size()],
 		[true, true, 1.0, true, true, true, [0, 0, 0], 1])
 	var quiet_gifts := Inventory.new()
@@ -1057,8 +1088,8 @@ func _test_home() -> void:
 	var glaring: SkillSpec = _bracer(ALL, [&"jotunn", &"glare"]).resolve()[0]
 	var spite_bare: SkillSpec = _bracer(ALL, [&"jotunn"]).resolve()[0]
 	_check("Loki's Spite adds fire and lightning, Sól's Glare fire and a keen edge, each for a little less, and both have pictures of their own",
-		[spiteful.parts.has(&"fire"), spiteful.parts.has(&"lightning"), is_equal_approx(spiteful.hit_damage(), spite_bare.hit_damage() * 0.85 * 1.4),
-			glaring.parts.has(&"fire"), is_equal_approx(glaring.crit_chance, spite_bare.crit_chance + 0.1), is_equal_approx(glaring.hit_damage(), spite_bare.hit_damage() * 0.9 * 1.15),
+		[spiteful.parts.has(&"fire"), spiteful.parts.has(&"lightning"), is_equal_approx(spiteful.hit_damage(), spite_bare.hit_damage() * 0.92 * 1.2),
+			glaring.parts.has(&"fire"), is_equal_approx(glaring.crit_chance, spite_bare.crit_chance + 0.05), is_equal_approx(glaring.hit_damage(), spite_bare.hit_damage() * 0.95 * 1.08),
 			RuneArt.PICTURES.has(&"spite"), RuneArt.PICTURES.has(&"glare"), RuneArt.PICTURES[&"spite"] != RuneArt.PICTURES[&"ember"]],
 		[true, true, true, true, true, true, true, true, true])
 	var quick: SkillSpec = _bracer(ALL, [&"jotunn", &"gold"]).resolve()[0]
@@ -1066,7 +1097,7 @@ func _test_home() -> void:
 	var bare: SkillSpec = _bracer(ALL, [&"jotunn"]).resolve()[0]
 	_check("Sif's Gold is quick and keen for less, Modi's Rage slow and heavy, and both have pictures",
 		[quick.cooldown < bare.cooldown, quick.crit_chance > bare.crit_chance, quick.hit_damage() < bare.hit_damage(),
-			is_equal_approx(heavy.hit_damage(), bare.hit_damage() * 1.5), heavy.cooldown > bare.cooldown, RuneArt.PICTURES.has(&"gold"), RuneArt.PICTURES.has(&"rage")],
+			is_equal_approx(heavy.hit_damage(), bare.hit_damage() * 1.25), heavy.cooldown > bare.cooldown, RuneArt.PICTURES.has(&"gold"), RuneArt.PICTURES.has(&"rage")],
 		[true, true, true, true, true, true, true])
 	_check("the rune stone's list says when it runs on, and its window leaves a row for Done",
 		[RuneStoneView.more_words(0.0, 0.0), RuneStoneView.more_words(0.0, 44.0), RuneStoneView.more_words(44.0, 44.0), RuneStoneView.more_words(20.0, 44.0),
@@ -1108,7 +1139,7 @@ func _test_home() -> void:
 	var blast_bag := Inventory.new()
 	blast_bag.artifacts.held.assign([&"scale", &"cinder"])
 	_check("two artifacts give what only a gift gave: a blast strikes again and leaves fire, and those gifts now show the artifacts' pictures",
-		[is_equal_approx(blast_bag.stat(&"aftershock", 0.0), 0.2), is_equal_approx(blast_bag.stat(&"burning", 0.0), 0.25), Artifacts.ALL.size(),
+		[is_equal_approx(blast_bag.stat(&"aftershock", 0.0), 0.1), is_equal_approx(blast_bag.stat(&"burning", 0.0), 0.12), Artifacts.ALL.size(),
 			BracerScreen.artifact_rows(Artifacts.ALL.size()) * 3 >= BracerScreen.artifacts_shown(Artifacts.ALL.size()), BlessingView.picture_of(32), BlessingView.picture_of(33)],
 		[true, true, 41, true, &"relic_scale", &"relic_cinder"])
 	var dead_seen: Array[StringName] = []
@@ -1236,9 +1267,9 @@ func _test_home() -> void:
 	for body_id: StringName in [&"hide", &"wing", &"collar", &"boot"]:
 		body_bag.artifacts.take(body_id)
 	_check("four more artifacts with a price, of the hunter himself: health for speed, speed for health, health from kills for harder blows, dodges that come back slower",
-		[is_equal_approx(body_bag.stat(&"max_health", 100.0), body_before[0] + 60.0), is_equal_approx(body_bag.stat(&"move_speed", 1.0), body_before[1] * 1.15),
-			is_equal_approx(body_bag.stat(&"life_on_kill", 0.0), body_before[2] + 6.0), is_equal_approx(body_bag.stat(&"dodges", 2.0), body_before[3] + 2.0),
-			is_equal_approx(body_bag.stat(&"dodge_recharge", 1.0), body_before[4] * 0.75), is_equal_approx(body_bag.stat(&"damage_taken", 1.0), body_before[5] * 1.15),
+		[is_equal_approx(body_bag.stat(&"max_health", 100.0), body_before[0] + 30.0), is_equal_approx(body_bag.stat(&"move_speed", 1.0), body_before[1] * 1.07),
+			is_equal_approx(body_bag.stat(&"life_on_kill", 0.0), body_before[2] + 3.0), is_equal_approx(body_bag.stat(&"dodges", 2.0), body_before[3] + 2.0),
+			is_equal_approx(body_bag.stat(&"dodge_recharge", 1.0), body_before[4] * 0.6), is_equal_approx(body_bag.stat(&"damage_taken", 1.0), body_before[5] * 1.08),
 			[&"hide", &"wing", &"collar", &"boot"].all(func(id: StringName) -> bool: return Artifacts.has_price(id) and RuneArt.PICTURES.has(StringName("relic_" + id)) and Artifacts.fits(id, [&"surtr"] as Array[StringName]))],
 		[true, true, true, true, true, true, true])
 	var bolt := RuneLibrary.find(&"storm")
@@ -1252,7 +1283,7 @@ func _test_home() -> void:
 	_check("three more supports for skills that jump: they feed the bolt and the hammer and not the slam, each has a picture, and the errand's three jumps come at a price",
 		[jumpers.all(func(rune: Rune) -> bool: return rune != null and rune.supports(bolt) and rune.supports(hammer) and not rune.supports(slam) and RuneArt.PICTURES.has(rune.id)),
 			RuneLibrary.all().filter(func(rune: Rune) -> bool: return rune.supports(bolt)).size(),
-			with_errand.chains - bare_bolt.chains, is_equal_approx(with_errand.hit_damage(), bare_bolt.hit_damage() * 0.9)],
+			with_errand.chains - bare_bolt.chains, is_equal_approx(with_errand.hit_damage(), bare_bolt.hit_damage() * 0.7)],
 		[true, 20, 3, true])
 	var ice_spear := RuneLibrary.find(&"hrim")
 	var thrown: Array[Rune] = []
@@ -1260,10 +1291,10 @@ func _test_home() -> void:
 		thrown.append(RuneLibrary.find(thrown_id))
 	var with_hail: SkillSpec = _bracer(ALL, [&"mjolnir", &"hail"]).resolve()[0]
 	var bare_hammer: SkillSpec = _bracer(ALL, [&"mjolnir"]).resolve()[0]
-	_check("three more supports for what is thrown: they feed the spear and the hammer and not the slam or the bolt, each has a picture, and the hail's three more come at nearly half the damage",
+	_check("three more supports for what is thrown: they feed the spear and the hammer and not the slam or the bolt, each has a picture, and the hail's three more come at more than half the damage",
 		[thrown.all(func(rune: Rune) -> bool: return rune != null and rune.supports(ice_spear) and rune.supports(hammer) and not rune.supports(slam) and not rune.supports(bolt) and RuneArt.PICTURES.has(rune.id)),
 			RuneLibrary.all().filter(func(rune: Rune) -> bool: return rune.supports(ice_spear)).size(),
-			with_hail.projectiles - bare_hammer.projectiles, is_equal_approx(with_hail.hit_damage(), bare_hammer.hit_damage() * 0.55)],
+			with_hail.projectiles - bare_hammer.projectiles, is_equal_approx(with_hail.hit_damage(), bare_hammer.hit_damage() * 0.4)],
 		[true, 22, 3, true])
 	var frost_burst := RuneLibrary.find(&"nifl")
 	var blasts: Array[Rune] = []
@@ -1274,16 +1305,16 @@ func _test_home() -> void:
 	_check("three more supports for blasts: they feed the slam and the frost burst and not the hammer or the bolt, each has a picture, and the gale's width comes at a price",
 		[blasts.all(func(rune: Rune) -> bool: return rune != null and rune.supports(slam) and rune.supports(frost_burst) and not rune.supports(hammer) and not rune.supports(bolt) and RuneArt.PICTURES.has(rune.id)),
 			RuneLibrary.all().filter(func(rune: Rune) -> bool: return rune.supports(slam)).size(),
-			is_equal_approx(with_gale.radius, bare_slam.radius * 1.25), is_equal_approx(with_gale.hit_damage(), bare_slam.hit_damage() * 0.85)],
+			is_equal_approx(with_gale.radius, bare_slam.radius * 1.12), is_equal_approx(with_gale.hit_damage(), bare_slam.hit_damage() * 0.9)],
 		[true, 24, true, true])
 	var claim := RuneLibrary.find(&"claim")
 	var claim_bracer := _bracer(ALL, [&"jotunn", &"claim"])
 	var with_claim: SkillSpec = claim_bracer.resolve()[0]
 	var no_claim: SkillSpec = _bracer(ALL, [&"jotunn"]).resolve()[0]
-	_check("Hel's Claim feeds every kind of skill, has a picture, and makes a skill slay what it leaves under 15% health for a tenth less damage, which its card says",
+	_check("Hel's Claim feeds every kind of skill, has a picture, and makes a skill slay what it leaves under 8% health for a tenth less damage, which its card says",
 		[claim != null and RuneLibrary.all().filter(func(rune: Rune) -> bool: return rune.is_skill()).all(func(rune: Rune) -> bool: return claim.supports(rune)), RuneArt.PICTURES.has(&"claim"),
-			is_equal_approx(with_claim.cull, 0.15), is_zero_approx(no_claim.cull), is_equal_approx(with_claim.hit_damage(), no_claim.hit_damage() * 0.9),
-			"\n".join(BuildText.skill(claim_bracer.sockets[0], 0, claim_bracer)).contains("Slays enemies left under 15% health")],
+			is_equal_approx(with_claim.cull, 0.08), is_zero_approx(no_claim.cull), is_equal_approx(with_claim.hit_damage(), no_claim.hit_damage() * 0.9),
+			"\n".join(BuildText.skill(claim_bracer.sockets[0], 0, claim_bracer)).contains("Slays enemies left under 8% health")],
 		[true, true, true, true, true, true])
 	var lance := RuneLibrary.find(&"lance")
 	var lance_plain: SkillSpec = _bracer(ALL, [&"lance"]).resolve()[0]
@@ -1781,9 +1812,9 @@ func _test_home() -> void:
 		[true, true, true, false])
 	var sparked: SkillSpec = _bracer(ALL, [&"jotunn", &"spark"]).resolve()[0]
 	var unsparked: SkillSpec = _bracer(ALL, [&"jotunn"]).resolve()[0]
-	_check("Magni's Spark adds lightning and a keen edge for a tenth less damage, and has a picture of its own",
-		[sparked.parts.has(&"lightning"), is_equal_approx(sparked.crit_chance, unsparked.crit_chance + 0.1),
-			is_equal_approx(sparked.hit_damage(), unsparked.hit_damage() * 0.9 * 1.15), RuneArt.PICTURES.has(&"spark"),
+	_check("Magni's Spark adds lightning and a keen edge for a little less damage, and has a picture of its own",
+		[sparked.parts.has(&"lightning"), is_equal_approx(sparked.crit_chance, unsparked.crit_chance + 0.05),
+			is_equal_approx(sparked.hit_damage(), unsparked.hit_damage() * 0.95 * 1.08), RuneArt.PICTURES.has(&"spark"),
 			RuneArt.PICTURES[&"spark"] != RuneArt.PICTURES[&"flash"], RuneLibrary.all().filter(func(rune: Rune) -> bool: return not rune.is_skill()).size()],
 		[true, true, true, true, true, 36])
 	_check("one more of a thing is told in the singular", [StatMod.make(&"projectiles", StatMod.Kind.FLAT, 1.0).describe(), StatMod.make(&"projectiles", StatMod.Kind.FLAT, 2.0).describe(), StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0).describe()],
@@ -1823,7 +1854,7 @@ func _test_armor() -> void:
 	var keen := Inventory.new()
 	keen.artifacts.take(&"tyr_hand")
 	keen.boons.ranks[8] = 2
-	_check("Tyr's Hand and the well both sharpen his eye", snappedf(keen.stat(&"crit_chance", 0.0), 0.001), 0.21)
+	_check("Tyr's Hand and the well both sharpen his eye", snappedf(keen.stat(&"crit_chance", 0.0), 0.001), 0.14)
 	_check("a critical hit lands twice as hard", Player.crit_parts({&"physical": 10.0, &"fire": 2.0}), {&"physical": 20.0, &"fire": 4.0})
 	_check("armor in an older save is dropped when it is read, and the save still counts as sound", [SaveFile._unpack_item({"slot": 0, "title": "Grim Gaze", "rarity": 2, "mods": [["find", 1, 0.3, ""]], "locked": true}), SaveFile._is_item({"slot": 2, "title": "x", "grade": 2})], [null, true])
 	var bag := Inventory.new()
@@ -2169,7 +2200,7 @@ func _test_stash() -> void:
 	_check("kills fill a bar, a full bar is a level with one rise to choose from three, a rise is chosen once a level, and a save keeps it all",
 		[grown_levels, grown_offer.size(), grown_same, grown_two, grown.level(), grown.xp, grown.taken.size(), grown_back.pack() == grown.pack(), grown_bad.taken, grown_bad.waiting],
 		[[0, 1, 2, 1, 0], 3, true, 2, 4, 5, 3, true, [2] as Array[int], 1])
-	_check("a rise is small, it is in his stats, and a new hunt has none", [is_equal_approx(grown_damage, 104.0), is_equal_approx(grown_bag.stat(&"damage", 100.0), 100.0), grown_bag.growth.level(),
+	_check("a rise is small, it is in his stats, and a new hunt has none", [is_equal_approx(grown_damage, 102.0), is_equal_approx(grown_bag.stat(&"damage", 100.0), 100.0), grown_bag.growth.level(),
 		Growth.need(1), Growth.need(2)], [true, true, 1, Growth.FIRST, Growth.FIRST + Growth.STEP])
 	_check("a joined gift is found once, on the first hunt that holds it, and a new hunt keeps the tally",
 		[finds, finder.found, Blessings.found_words(15, 1), Blessings.found_words(19, Blessings.JOINED.size())],
@@ -2492,7 +2523,7 @@ func _test_stash() -> void:
 		joined_ok = joined_ok and both.size() == 2 and both[0] != both[1] and not Blessings.is_joined(both[0]) and not Blessings.is_joined(both[1]) and int(Blessings.ALL[joined][5]) == 1
 	_check("a level card says what he has of a rise and what choosing it makes it",
 		[LevelView.held_text(1, 0), LevelView.held_text(1, 1), LevelView.held_text(3, 2), LevelView.held_text(5, 1), LevelView.held_text(5, 3), LevelView.held_text(0, 4)],
-		["New to this hunt.", "Now +6, with this +12.", "Now 6%, with this 9%.", "Now +0.25, with this +0.5.", "Now +0.75, with this +1.", "Now +16%, with this +20%."])
+		["New to this hunt.", "Now +3, with this +6.", "Now 3%, with this 4.5%.", "Now +0.1, with this +0.2.", "Now +0.3, with this +0.4.", "Now +8%, with this +10%."])
 	var well_bag := Inventory.new()
 	well_bag.boons.ranks[0] = 2
 	well_bag.boons.ranks[1] = 5

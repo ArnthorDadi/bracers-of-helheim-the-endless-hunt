@@ -3,16 +3,16 @@ extends RefCounted
 ## What he grows into on one hunt: kills fill a bar, a full bar is a level, and each level lets him choose
 ## one small rise from three. A fall takes it all, like the gifts of the gods.
 
-## Name, what one gives, stat, kind, value, colour. Small on purpose: a gift of the gods is worth about five.
+## Name, what one gives, stat, kind, value, colour. Small on purpose: a gift of the gods is worth about ten.
 const RISES: Array[Array] = [
-	["Might", "+4% damage", &"damage", StatMod.Kind.INCREASED, 0.04, Color("ff8a5c")],
-	["Hide", "+6 max health, and heals as much", &"max_health", StatMod.Kind.FLAT, 6.0, Color("7fe08a")],
-	["Eye", "+2% chance of a critical hit", &"crit_chance", StatMod.Kind.FLAT, 0.02, Color("e070d0")],
-	["Wind", "Skills are 3% faster", &"speed", StatMod.Kind.INCREASED, 0.03, Color("e8e8f0")],
+	["Might", "+2% damage", &"damage", StatMod.Kind.INCREASED, 0.02, Color("ff8a5c")],
+	["Hide", "+3 max health, and heals as much", &"max_health", StatMod.Kind.FLAT, 3.0, Color("7fe08a")],
+	["Eye", "+1% chance of a critical hit", &"crit_chance", StatMod.Kind.FLAT, 0.01, Color("e070d0")],
+	["Wind", "Skills are 1.5% faster", &"speed", StatMod.Kind.INCREASED, 0.015, Color("e8e8f0")],
 	["Stride", "2% faster on your feet", &"move_speed", StatMod.Kind.INCREASED, 0.02, Color("d9a066")],
-	["Blood", "+0.25 health a second", &"regen", StatMod.Kind.FLAT, 0.25, Color("a8e06a")],
-	["Grit", "2% less damage taken", &"damage_taken", StatMod.Kind.INCREASED, -0.02, Color("c9d2e0")],
-	["Breadth", "5% wider blasts", &"radius", StatMod.Kind.INCREASED, 0.05, Color("e6c84f")],
+	["Blood", "+0.1 health a second", &"regen", StatMod.Kind.FLAT, 0.1, Color("a8e06a")],
+	["Grit", "1% less damage taken", &"damage_taken", StatMod.Kind.INCREASED, -0.01, Color("c9d2e0")],
+	["Breadth", "2.5% wider blasts", &"radius", StatMod.Kind.INCREASED, 0.025, Color("e6c84f")],
 ]
 ## Side weapons: skill runes a level can offer beside the rises. One he takes fires on its own at whatever is
 ## near, at a share of its power, and no support rune feeds it: his main rune stays the one he builds. Choosing
@@ -26,6 +26,8 @@ const SIDE_MOST := 5
 ## The share of its power it fires with at level 1, and what each level adds: its full power at the highest.
 const SIDE_SHARE := 0.25
 const SIDE_STEP := 0.1
+## The most that everything he holds can add to a side weapon's hit, above what its share of its rune's own damage is.
+const SIDE_GAIN_MOST := 0.5
 ## How often the last of the three is a side weapon when one can be offered. The first level always offers one.
 const SIDE_CHANCE := 0.5
 ## How rare an offered rise is: its name, how many times a plain rise it is worth, and its colour. Rolled anew for

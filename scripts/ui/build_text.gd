@@ -174,6 +174,10 @@ static func skill(p_rune: Rune, socket: int, p_bracer: Bracer) -> PackedStringAr
 		lines.append("Heals %d for each enemy hit, up to %d each use" % [roundi(spec.life_on_hit), roundi(SkillUse.MAX_HEALING)])
 	for support: Rune in spec.supports:
 		lines.append(quiet("Helped by ") + _name(support))
+	if spec.supports_held_back:
+		lines.append(quiet("Support runes add no more than %d%% to a hit" % roundi(SkillSpec.SUPPORT_GAIN_MOST * 100.0)))
+	if spec.artifacts_held_back:
+		lines.append(quiet("Artifacts add no more than %d%% to a hit" % roundi(SkillSpec.ARTIFACT_GAIN_MOST * 100.0)))
 	return lines
 
 
