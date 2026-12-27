@@ -528,9 +528,8 @@ func _check_dev() -> void:
 	await process_frame
 	await process_frame
 	_expect("P opens it over the stopped fight", menu.visible and paused)
-	await _screenshot("dev_menu")
 	_expect("nothing is changed at first", not Bare.is_tuned())
-	# Everything on the three pages is explained, and asking changes nothing.
+	# Everything on the pages is explained, and asking changes nothing.
 	var silent: Array = Bare.NUMBERS.filter(func(row: Array) -> bool: return DevWords.number(row).length() < 40 or DevWords.number_now(_main, row[0]) == "")
 	silent.append_array(Bare.KINDS.filter(func(row: Array) -> bool: return DevWords.KINDS.get(row[0], "") == "" or DevWords.enemy(_main, row[0], 1) == ""))
 	_expect("every number and every enemy is explained: %s" % [silent], silent.is_empty())
@@ -548,36 +547,59 @@ func _check_dev() -> void:
 		and is_equal_approx(level.measure(&"jarl", 1).x, level.boss.max_health) and is_equal_approx(level.measure(&"jarl", 1).y, level.boss.damage) and is_equal_approx(level.measure(&"jarl", 1).z, level.boss._speed))
 	var quick := DevWords.skill_with(_main, &"haste", 1)
 	_expect("a rune that makes him faster does so at this pace too", is_equal_approx(quick.cooldown, player.skills[0].cooldown / 1.25) and quick.hit_damage() < player.skills[0].hit_damage())
-	menu._tell(func() -> Array: return DevWords.rune(_main, &"haste", 1))
+	# Q and E go around the pages, each with a list, pictures and words for every row.
+	var seen: Array[int] = []
+	for i: int in DevMenu.TITLES.size():
+		seen.append(menu._tab)
+		var mute: Array = menu._list.get_child(0).get_children().filter(func(row: Node) -> bool:
+			if menu._about.has(row):
+				menu._about[row as Control].call()
+			else:
+				menu.choose_foe(row.get_meta(&"kind"))
+			return menu._lit != row or menu._title.text == "" or menu._does.text == "" or menu._now.text == "" or menu._picture.get_child_count() == 0)
+		_expect("every row of %s has a picture and words: %s" % [DevMenu.TITLES[menu._tab], mute], mute.is_empty() and menu._list.get_child(0).get_child_count() > 4)
+		await _press(&"skill_4")
+		await process_frame
+	_expect("E goes through all the pages and around: %s" % [seen], seen == ([0, 1, 2, 3, 4, 5, 6] as Array[int]) and menu._tab == 0)
+	await _press(&"skill_3")
 	await process_frame
-	await _screenshot("dev_rune")
-	# Pressing a place shows the runes for it, pointing at one tells about it, and pressing it takes it.
-	menu._fill()
+	_expect("Q goes the other way, and a click on a tab opens it", menu._tab == DevMenu.Page.TOOLS)
+	await _click(menu.tabs.button(DevMenu.Page.RUNES))
+	await process_frame
+	_expect("the game's own words are away meanwhile", menu._tab == DevMenu.Page.RUNES and not _main.hud.visible and not _main.minimap.visible)
+	# A place, then the rune that goes in it. Pointing at one tells about it before it is chosen.
+	var places := func() -> Array: return menu._page.find_children("*", "Button", true, false).filter(func(one: Button) -> bool: return one.is_visible_in_tree() and one.has_node(^"Line/Words") and not menu._list.is_ancestor_of(one))
+	await _click(places.call()[1])
 	await process_frame
 	await process_frame
-	await _choose("None")
-	await process_frame
-	await process_frame
-	var tiles := menu._page.find_children("*", "Button", true, false).filter(func(one: Button) -> bool: return one.toggle_mode and one.text == "")
+	var tile := menu._list.get_child(0).get_child(3) as Button
 	var over := InputEventMouseMotion.new()
-	over.position = (tiles[3] as Button).get_global_rect().get_center()
+	over.position = tile.get_global_rect().get_center()
 	over.global_position = over.position
 	root.push_input(over)
 	# Without a window there is no mouse to point with.
 	if DisplayServer.get_name() == "headless":
-		(tiles[3] as Button).mouse_entered.emit()
+		tile.mouse_entered.emit()
 	await process_frame
-	var named := ((tiles[3] as Button).get_child(0).get_child(0) as Label).text
-	_expect("pointing at a rune tells about it before it is chosen: %s" % named, menu._choosing == 1 and tiles.size() > 15 and menu._title.text == named and menu._now.text.contains("Without") and Bare.supports[0] == &"")
-	await _screenshot("dev_choice")
-	(tiles[3] as Button).pressed.emit()
+	var named := (tile.get_node(^"Line/Words").get_child(0) as Label).text
+	_expect("pointing at a rune tells about it before it is chosen: %s" % named, menu._place == 1 and menu._list.get_child(0).get_child_count() > 15 and menu._title.text == named and menu._now.text.contains("Without") and Bare.supports[0] == &"")
+	await _screenshot("dev_runes")
+	await _click(tile)
 	await process_frame
 	await process_frame
-	_expect("pressing it takes it, and the numbers are back", menu._choosing == -1 and RuneLibrary.find(Bare.supports[0]).title == named and player.inventory.bracer.supports().size() == 1)
-	menu._choosing = 0
-	menu._fill()
-	_expect("Esc goes back from the choice before it closes the menu", menu.back() and menu.visible and not menu.back())
+	_expect("pressing it takes it", RuneLibrary.find(Bare.supports[0]).title == named and player.inventory.bracer.supports().size() == 1 and (places.call()[1].get_node(^"Line/Words").get_child(0) as Label).text == named)
 	menu.choose_rune(1, &"")
+	# A number is turned in its field, and one still being typed holds when the page is left.
+	menu.show_tab(DevMenu.Page.PLAYER)
+	await process_frame
+	await process_frame
+	var typed := menu._list.find_children("*", "SpinBox", true, false)[0] as SpinBox
+	await _click(typed.get_line_edit())
+	typed.get_line_edit().text = "140"
+	await _press(&"skill_4")
+	await process_frame
+	_expect("a number being typed holds when he leaves", is_equal_approx(Bare.health, 140.0) and menu._tab == DevMenu.Page.ENEMIES)
+	menu.turn(&"health", 100.0)
 	# Every number of the table can be turned and is what it was turned to.
 	var stuck: Array = Bare.NUMBERS.filter(func(row: Array) -> bool:
 		var goal: float = row[3] + row[5] * 2.0
@@ -608,9 +630,10 @@ func _check_dev() -> void:
 	Bare.levels[1] = 3
 	menu._dress()
 	_expect("a support rune and levels change his skill", player.skills[0].projectiles == 5 and player.inventory.bracer.supports().size() == 1 and player.inventory.bracer.supports()[0].level == 3 and player.inventory.bracer.main_rune().level == 5 and player.inventory.bracer.mods.is_empty())
-	menu._fill()
-	await process_frame
-	await _screenshot("dev_menu_changed")
+	for page: int in [DevMenu.Page.SKILL, DevMenu.Page.PLAYER, DevMenu.Page.STAGES, DevMenu.Page.TOOLS]:
+		menu.show_tab(page)
+		await _frames(3)
+		await _screenshot("dev_%s" % DevMenu.TITLES[page].to_lower())
 	Bare.deathless = true
 	player.take_damage(1000.0)
 	_expect("he can be kept from harm", is_equal_approx(player.health, 150.0))
@@ -661,12 +684,15 @@ func _check_dev() -> void:
 	var fresh := level.spawn(Level.ARCHER, archer.ground)
 	var fresh_boss := level.spawn(Level.BOSSES[level.boss_kind], archer.ground)
 	_expect("who comes later is the same, a boss's pace too", is_equal_approx(fresh.max_health, archer.max_health) and is_equal_approx(fresh.damage, archer.damage) and is_equal_approx(fresh_boss._speed, level.boss._speed) and is_equal_approx(fresh_boss.max_health, level.boss.max_health))
-	menu.show_tab(1)
-	await process_frame
-	await process_frame
-	menu._tell(func() -> Array: return ["Archer", DevWords.KINDS[&"archer"], DevWords.enemy(_main, &"archer", 2)])
-	await process_frame
-	await _screenshot("dev_kinds")
+	menu._foe = &"all"
+	menu._scrolled.clear()
+	menu.show_tab(DevMenu.Page.ENEMIES)
+	await _frames(4)
+	await _screenshot("dev_enemies_all")
+	await _click(menu._list.get_child(0).get_child(3) as Button)
+	await _frames(2)
+	_expect("a click on an enemy brings its numbers", menu._foe == &"archer" and menu._title.text == "Archer" and menu._own.get_child_count() == 4 and is_equal_approx((menu._own.find_children("*", "SpinBox", true, false)[0] as SpinBox).value, 3.0))
+	await _screenshot("dev_enemies")
 	# Every kind has its usual first stage, and one can be let in early or kept out.
 	_expect("the first stages are those of a hunt", Bare._first_stage(&"archer") == Level.ARCHERS_FROM and Bare._first_stage(&"leaper") == Level.LEAPERS_FROM and Bare._first_stage(&"bloated") == Level.BLOATED_FROM and Bare._first_stage(&"warlock") == Level.WARLOCKS_FROM
 		and Bare._first_stage(&"wolf") == Level.WOLVES_FROM and Bare._first_stage(&"chanter") == Level.CHANTERS_FROM and Bare._first_stage(&"shield_bearer") == Level.SHIELDS_FROM and Bare._first_stage(&"hexer") == Level.HEXERS_FROM)
@@ -674,18 +700,16 @@ func _check_dev() -> void:
 	menu.turn_kind(&"archer", 3, Bare.NEVER)
 	_main._start_bare_stage(2)
 	_expect("hexers can come early and archers never", level.enemies.any(func(one: Draugr) -> bool: return one.kind == &"hexer") and not level.enemies.any(func(one: Draugr) -> bool: return one is Archer))
-	menu.show_tab(2)
+	menu.show_tab(DevMenu.Page.ARTIFACTS)
 	await process_frame
 	await process_frame
 	menu.hold(&"megingjord", true)
 	menu.hold(&"gungnir", true)
 	_expect("artifacts are his at once", is_equal_approx(player.max_health(), 120.0) and is_equal_approx(player.health, 120.0) and player.inventory.artifacts.held.size() == 2)
-	menu._fill()
-	await process_frame
-	await process_frame
-	menu._tell(func() -> Array: return ["Bjarki's Pelt", DevWords.artifact(_main, &"pelt", false), DevWords.with_artifact(_main, &"pelt")])
-	await process_frame
+	menu._about[menu._list.get_child(0).get_child(3) as Control].call()
+	await _frames(2)
 	await _screenshot("dev_artifacts")
+	_expect("a long list scrolls", menu._list.get_v_scroll_bar().max_value > menu._list.size.y * 2.0)
 	_expect("all of it is told", Bare.told(_main.bare).contains("artifacts = megingjord, gungnir") and Bare.told(_main.bare).contains("hexer: health x1.0, damage x1.0, speed x1.0, from stage 1"))
 	menu.close()
 	Bare.reset()
@@ -734,6 +758,7 @@ func _check_dev() -> void:
 	var now := FileAccess.get_file_as_string(Bare.path)
 	_expect("a change is in the file at once, and the skill", now.contains("\nrun_speed=300.0\n") and now.contains("skill=\"storm\""))
 	menu.close()
+	_expect("and back when it closes", _main.hud.visible)
 	_write(Bare.path, now.replace("run_speed=300.0", "run_speed=320").replace("wolf=[1.0", "wolf=[2.5"))
 	menu.open()
 	menu.close()

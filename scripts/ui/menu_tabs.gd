@@ -2,7 +2,7 @@ class_name MenuTabs
 extends Control
 ## The bar on top of the menus he can open anywhere. Every tab shows its own key.
 
-signal chosen(tab: Tab)
+signal chosen(tab: int)
 ## One tab to the left (-1) or right (1).
 signal stepped(way: int)
 
@@ -20,30 +20,37 @@ const QUIET := Palette.IDLE
 ## How high a tab's carved letters stand.
 const LETTERS := TypeScale.CARVED_LIST
 
-var current := Tab.NONE
+var current: int = Tab.NONE
+## What stands on the bar: the words, the action that opens each one, if any, and how wide a tab is.
+var titles: Array[String]
+var keys: Array[StringName]
+var wide: float
 ## The tabs, then the two arrows.
 var _buttons: Array[Button] = []
 
 
-func _init() -> void:
+func _init(p_titles := TITLES, p_keys := KEYS, p_wide := WIDTH) -> void:
+	titles = p_titles
+	keys = p_keys
+	wide = p_wide
 	visible = false
 	set_anchors_preset(Control.PRESET_TOP_WIDE)
 	custom_minimum_size.y = HEIGHT
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for tab: int in TITLES.size():
+	for tab: int in titles.size():
 		_add_button(chosen.emit.bind(tab))
 	for way: int in [-1, 1]:
 		_add_button(stepped.emit.bind(way))
 	resized.connect(_lay_out)
 
 
-func show_tab(tab: Tab) -> void:
+func show_tab(tab: int) -> void:
 	current = tab
 	visible = tab != Tab.NONE
 	queue_redraw()
 
 
-func button(tab: Tab) -> Button:
+func button(tab: int) -> Button:
 	return _buttons[tab]
 
 
@@ -62,12 +69,12 @@ func _add_button(action: Callable) -> void:
 
 
 func _lay_out() -> void:
-	var left := (size.x - WIDTH * TITLES.size()) / 2.0
-	for tab: int in TITLES.size():
-		_buttons[tab].position = Vector2(left + WIDTH * tab, 0)
-		_buttons[tab].size = Vector2(WIDTH, HEIGHT)
+	var left := (size.x - wide * titles.size()) / 2.0
+	for tab: int in titles.size():
+		_buttons[tab].position = Vector2(left + wide * tab, 0)
+		_buttons[tab].size = Vector2(wide, HEIGHT)
 	_buttons[-2].position = Vector2(left - 60.0, 0)
-	_buttons[-1].position = Vector2(left + WIDTH * TITLES.size() + 10.0, 0)
+	_buttons[-1].position = Vector2(left + wide * titles.size() + 10.0, 0)
 	for arrow: Button in _buttons.slice(-2):
 		arrow.size = Vector2(50, HEIGHT)
 
@@ -75,18 +82,19 @@ func _lay_out() -> void:
 func _draw() -> void:
 	draw_rect(Rect2(0, 0, size.x, HEIGHT), Palette.PANEL)
 	draw_line(Vector2(0, HEIGHT), Vector2(size.x, HEIGHT), Palette.BORDER, 2.0)
-	for tab: int in TITLES.size():
+	for tab: int in titles.size():
 		var place := Rect2(_buttons[tab].position, _buttons[tab].size)
 		var on := tab == current
 		if on:
 			draw_rect(place, Color(LIT, CarvedButton.GLOW))
-			draw_rect(Rect2(place.position.x, HEIGHT - 3.0, WIDTH, 4), LIT)
+			draw_rect(Rect2(place.position.x, HEIGHT - 3.0, wide, 4), LIT)
 		var color := LIT if on else (Palette.TEXT if _buttons[tab].is_hovered() else QUIET)
-		var words := TITLES[tab].to_upper()
-		var width := RuneTitle.width_of(words, LETTERS) + 34.0
-		var at := place.position + Vector2((WIDTH - width) / 2.0, (HEIGHT - LETTERS) / 2.0)
+		var words := titles[tab].to_upper()
+		var width := RuneTitle.width_of(words, LETTERS) + (34.0 if tab < keys.size() else 0.0)
+		var at := place.position + Vector2((wide - width) / 2.0, (HEIGHT - LETTERS) / 2.0)
 		RuneTitle.carve(self, words, at, LETTERS, TypeScale.weight_of(LETTERS), color)
-		_draw_key(Keys.name_of(KEYS[tab], true), Vector2(at.x + width - 12.0, HEIGHT / 2.0), color)
+		if tab < keys.size():
+			_draw_key(Keys.name_of(keys[tab], true), Vector2(at.x + width - 12.0, HEIGHT / 2.0), color)
 	for i: int in 2:
 		var arrow := _buttons[i - 2]
 		var color := Palette.TEXT if arrow.is_hovered() else QUIET

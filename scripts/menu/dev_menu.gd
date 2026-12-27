@@ -1,49 +1,109 @@
 class_name DevMenu
 extends Control
 ## Turns the numbers of a bare run while it is played, to find out what makes its start fun. P or F1 opens it.
+## Small pages under one bar, as the menus of the bracer and the stats have: Q and E go between them. Each is a list
+## with pictures, and beside it a panel that explains the one pointed at: what it does, and what it comes to now.
 ## A change holds at once, for him and for the dead that stand there; the rows with a star wait for the next stage.
 ## All of it is written to balance.cfg in the project (Bare.save), and Copy puts it into words to send.
 
-## Whatever he points at is explained at the foot of the page: what it does on the left, what it comes to now on the right.
+enum Page { RUNES, ARTIFACTS, SKILL, PLAYER, ENEMIES, STAGES, TOOLS }
 
 const KEYS: Array[Key] = [KEY_P, KEY_F1]
-const SIZE := Vector2(1240, 690)
-const COLUMN := 386.0
-const ROW := 26.0
-const WORDS := 13
-## Which groups stand in which column, after the runes in the first.
-const COLUMNS: Array[Array] = [["Skill"], ["Player", "Enemies"], ["Stages"]]
-
-## Where the foot begins.
-const FOOT := 566.0
+const TITLES: Array[String] = ["Runes", "Artifacts", "Skill", "Player", "Enemies", "Stages", "Tools"]
+const LINES: Array[String] = [
+	"Choose a place on the left, then the rune that goes in it.",
+	"Click to hold one, click again to put it away. A star: only of use with level ups on. Dim: does nothing for your main rune.",
+	"Your attack, whichever main rune you use.",
+	"You yourself.",
+	"Choose an enemy, then turn its numbers on the right.",
+	"How long a run is, and how much harder each stage gets.",
+	"Things to do in the run you are in.",
+]
+const HINT := "Q  E  page      Esc  back      Gold: changed      *  from the next stage or restart"
+const TAB_WIDTH := 148.0
+## The box all is laid out in, in the middle of the window, and where the lists and the panel stand in it.
+const BOX := Vector2(1280, 720)
+const LEFT := 48.0
+const RIGHT := 1232.0
+const TOP := 98.0
+const END := 672.0
+const GAP := 20.0
+const ICON := 40.0
+const BIG_ICON := 84.0
+const ROW := 52.0
+## A row in the panel itself.
+const OWN_ROW := 44.0
+## Room for the bar that scrolls a list.
+const BAR := 14.0
 ## Seconds between looks for something to save.
 const SAVE_EACH := 0.5
-const INTRO: Array[String] = [
-	"Everything on this page holds for the whole run. Change a number with its slider, its arrows, or by typing. What stands in the fight changes with it at once. All of it is saved to balance.cfg in the project folder as you change it: commit that file to play with the same numbers on another computer.",
-	"Each row changes one kind of enemy, on top of the numbers for all enemies on the first page. The right side shows what that kind really has on the stage you are on.",
-	"Artifacts change you for the whole run. In a full game they come from chests and bosses. Here you hold whichever you click, from the start. Together they can add at most 40% to the damage of a hit.",
-]
-const TABS: Array[String] = ["Numbers", "Enemy types", "Artifacts"]
 ## Artifacts about experience and finds: a bare run has none of that unless its levels are on.
 const NEEDS_LEVELS: Array[StringName] = [&"mead", &"bargain", &"draupnir", &"ring"]
+## Those of the numbers for all enemies that are about bosses alone.
+const OF_BOSSES: Array[StringName] = [&"boss_health", &"boss_damage"]
+const HEALTH_COLOR := Palette.DANGER
+const FOE_COLOR := Palette.BETTER
+const STEEL := Palette.ICE
+## A picture for each number and each thing to do: one of RuneArt's, and its colour.
+const PICTURES: Dictionary[StringName, Array] = {
+	&"skill_damage": [&"mjolnir", Palette.LIT], &"wait": [&"relic_hourglass", Palette.GOLD], &"area": [&"reach", Palette.RENOWN],
+	&"thrown": [&"splinter", STEEL], &"through": [&"awl", STEEL], &"crit": [&"eye", Palette.GOLD],
+	&"health": [&"rest", HEALTH_COLOR], &"harm": [&"relic_hide", Palette.LIT], &"run_speed": [&"relic_horseshoe", STEEL],
+	&"dodges": [&"relic_cloak", Palette.RENOWN], &"dodge_wait": [&"haste", Palette.RENOWN],
+	&"foe_health": [&"rest", FOE_COLOR], &"foe_damage": [&"relic_claw", FOE_COLOR], &"foe_speed": [&"haste", FOE_COLOR], &"crowd": [&"soul", FOE_COLOR], &"pack": [&"volley", FOE_COLOR],
+	&"boss_health": [&"rest", Palette.GOLD], &"boss_damage": [&"relic_fang", Palette.GOLD],
+	&"length": [&"relic_boot", Palette.LIT], &"foe_health_step": [&"rage", FOE_COLOR], &"harm_step": [&"rage", HEALTH_COLOR], &"mud": [&"tide", Palette.WORSE], &"minutes": [&"relic_hourglass", Palette.GOLD],
+	&"go": [&"relic_boot", Palette.LIT], &"deathless": [&"relic_brisingamen", Palette.GOLD], &"level_ups": [&"relic_mead", Palette.GOLD],
+	&"heal": [&"mercy", HEALTH_COLOR], &"kill_all": [&"claim", FOE_COLOR], &"kill_boss": [&"crown", Palette.GOLD], &"restart": [&"recall", STEEL], &"copy": [&"renown", STEEL], &"reset": [&"maw", Palette.DANGER],
+}
+
+
+## A picture that is drawn by whoever made it.
+class Icon extends Control:
+	var paint: Callable
+
+	func _init(p_paint: Callable, side: float) -> void:
+		paint = p_paint
+		custom_minimum_size = Vector2(side, side)
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		if paint.is_valid():
+			paint.call(self, Rect2(Vector2.ZERO, size))
+
+
+## True while it is open: the map, which shows and hides itself, stays away.
+static var shown := false
 
 var main: Main
+var tabs := MenuTabs.new(TITLES, [] as Array[StringName], TAB_WIDTH)
 var _tab := 0
 var _page: Control
-## What is said at the foot of the page, about the last thing done.
+## What is said at the foot, about the last thing done.
 var _said: Label
-## The foot of the page, and what is told there: a call that returns [title, what it does, what it comes to now].
+## The panel: the picture and name of the one told about, what it does, controls of its own, and what it comes to now.
+var _picture: Control
 var _title: Label
 var _does: Label
+var _own: VBoxContainer
 var _now: Label
 var _told := Callable()
+## The row told about, which is lit.
+var _lit: Control
 ## What is told about each control of the page.
 var _about: Dictionary[Control, Callable] = {}
 ## Called after every change, to write what stands on the page anew.
 var _rewrite: Array[Callable] = []
 var _save_in := SAVE_EACH
-## The place a rune is being chosen for, 0 for the main one, or -1 while none is.
-var _choosing := -1
+## The place a rune is chosen for: 0 for the main one, then the supports.
+var _place := 0
+## The enemy whose numbers stand in the panel: a kind, &"all" or &"bosses".
+var _foe: StringName = &"all"
+## The list that scrolls, and how far down each page's was.
+var _list: ScrollContainer
+var _scrolled: Dictionary[int, int] = {}
+var _hidden: Array[CanvasItem] = []
 
 
 static func is_key(event: InputEvent) -> bool:
@@ -54,6 +114,13 @@ static func is_key(event: InputEvent) -> bool:
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
+	add_child(tabs)
+	tabs.chosen.connect(show_tab)
+	tabs.stepped.connect(step)
+
+
+func _exit_tree() -> void:
+	shown = false
 
 
 func _draw() -> void:
@@ -61,10 +128,29 @@ func _draw() -> void:
 
 
 func open() -> void:
-	_choosing = -1
 	move_to_front()
+	if not visible:
+		# The game's own words and map would show through.
+		for node: Node in get_tree().get_nodes_in_group(ScreenFrame.HUD_GROUP):
+			if node is CanvasItem and (node as CanvasItem).visible:
+				(node as CanvasItem).visible = false
+				_hidden.append(node as CanvasItem)
 	visible = true
+	shown = true
 	_fill()
+
+
+## Q and E go a page to the left and to the right, as in the other menus. True when the key was one of them.
+func handle(event: InputEvent) -> bool:
+	for at: int in 2:
+		if event.is_action_pressed([&"skill_3", &"skill_4"][at]):
+			step(-1 if at == 0 else 1)
+			return true
+	return false
+
+
+func step(way: int) -> void:
+	show_tab(wrapi(_tab + way, 0, TITLES.size()))
 
 
 ## Written as it is turned, so that nothing is lost however the game is closed. Only a change is written.
@@ -83,85 +169,157 @@ func _save() -> void:
 
 
 func close() -> void:
+	_settle()
 	visible = false
+	shown = false
+	for node: CanvasItem in _hidden:
+		if is_instance_valid(node):
+			node.visible = true
+	_hidden.clear()
 	_save()
 	get_tree().paused = false
 
 
+## A number still being typed holds when its field is left.
+func _settle() -> void:
+	var held := get_viewport().gui_get_focus_owner()
+	if held is LineEdit and is_ancestor_of(held):
+		held.release_focus()
+
+
+func show_tab(tab: int) -> void:
+	if tab == _tab:
+		return
+	_settle()
+	UiSound.move()
+	_tab = tab
+	_fill.call_deferred()
+
+
 func _fill() -> void:
 	if _page != null:
+		if _list != null:
+			_scrolled[_page.get_meta(&"tab")] = _list.scroll_vertical
+		remove_child(_page)
 		_page.queue_free()
 	_rewrite.clear()
 	_about.clear()
-	var page := VBoxContainer.new()
-	page.custom_minimum_size = SIZE
-	page.position = Vector2((size.x - SIZE.x) / 2.0, 14.0)
-	_page = page
-	add_child(page)
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 10)
-	page.add_child(top)
-	for i: int in TABS.size():
-		var tab := _button(TABS[i], show_tab.bind(i))
-		tab.custom_minimum_size = Vector2(130, 30)
-		tab.toggle_mode = true
-		tab.button_pressed = i == _tab
-		top.add_child(tab)
-	top.add_child(_words("  P or Esc: back.   Gold = changed.   * = from the next stage or restart.", 15, Palette.GOLD))
-	_said = _words("", 15, Palette.BETTER)
-	top.add_child(_said)
-	if _choosing >= 0:
-		_fill_choice(page)
-		_add_foot()
-		return
+	_lit = null
+	_list = null
+	_told = Callable()
+	tabs.show_tab(_tab)
+	_page = Control.new()
+	_page.set_meta(&"tab", _tab)
+	_page.position = Vector2(roundf((size.x - BOX.x) / 2.0), 0.0)
+	_page.size = BOX
+	_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_page)
+	var line := _words(LINES[_tab], TypeScale.BODY, Palette.QUIET)
+	line.position = Vector2(LEFT, 60)
+	_page.add_child(line)
+	var hint := _words(HINT, TypeScale.SMALL, Palette.QUIET)
+	hint.position = Vector2(RIGHT - TitleCard.width_of(HINT, TypeScale.SMALL), 684)
+	_page.add_child(hint)
+	_said = _words("", TypeScale.BODY, Palette.BETTER)
+	_said.position = Vector2(LEFT, 682)
+	_page.add_child(_said)
 	match _tab:
-		0:
-			_fill_numbers(page)
-		1:
-			_fill_kinds(page)
-		2:
-			_fill_artifacts(page)
-	_add_foot()
+		Page.RUNES:
+			_fill_runes()
+		Page.ARTIFACTS:
+			_fill_artifacts()
+		Page.ENEMIES:
+			_fill_enemies()
+		Page.TOOLS:
+			_fill_tools()
+		_:
+			_add_panel(690.0)
+			var rows := _add_list(LEFT, 690.0 - GAP)
+			for number: Array in Bare.NUMBERS:
+				if number[1] == TITLES[_tab]:
+					_add_number(rows, number)
+			_start(rows.get_child(0))
+	if _list != null:
+		_scroll_back.call_deferred(_list, _scrolled.get(_tab, 0))
 
 
-func _add_foot() -> void:
-	var foot := Panel.new()
-	foot.position = Vector2(page_left(), FOOT)
-	foot.size = Vector2(SIZE.x, 720.0 - FOOT - 8.0)
+func _scroll_back(list: ScrollContainer, to: int) -> void:
+	if is_instance_valid(list) and to > 0:
+		list.scroll_vertical = to
+
+
+## The first thing told on a page, and where the arrow keys start.
+func _start(row: Control) -> void:
+	_about[row].call()
+	var first: Control = row if row.focus_mode == Control.FOCUS_ALL else row.find_child("Slider", true, false)
+	if first != null:
+		_focus.call_deferred(first)
+
+
+## Unless the page has gone in the meantime.
+func _focus(one: Control) -> void:
+	if is_instance_valid(one) and one.is_visible_in_tree():
+		one.grab_focus()
+
+
+## A list from one side to the other that scrolls when it is longer than the page.
+func _add_list(from: float, to: float, top := TOP) -> VBoxContainer:
+	_list = ScrollContainer.new()
+	_list.position = Vector2(from, top)
+	_list.size = Vector2(to - from, END - top)
+	_list.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_list.follow_focus = true
+	_page.add_child(_list)
+	return _column(_list, to - from - BAR)
+
+
+func _column(parent: Control, wide: float) -> VBoxContainer:
+	var column := VBoxContainer.new()
+	column.custom_minimum_size.x = wide
+	column.add_theme_constant_override("separation", 4)
+	parent.add_child(column)
+	return column
+
+
+## The panel that explains, from here to the right edge.
+func _add_panel(from: float) -> void:
+	var panel := PanelContainer.new()
+	panel.position = Vector2(from, TOP)
+	panel.custom_minimum_size = Vector2(RIGHT - from, END - TOP)
 	var paint := StyleBoxFlat.new()
 	paint.bg_color = Palette.PANEL
 	paint.border_color = Palette.BORDER
 	paint.set_border_width_all(1)
-	foot.add_theme_stylebox_override("panel", paint)
-	# Part of the page, so it goes with it, but not one of its rows.
-	var holder := Control.new()
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_page.add_child(holder)
-	holder.top_level = true
-	holder.position = Vector2.ZERO
-	holder.add_child(foot)
-	_title = _words("", 17, Palette.GOLD)
-	_title.position = Vector2(14, 6)
-	_does = _words("", 14, Palette.TEXT)
-	_does.position = Vector2(14, 32)
-	_does.size = Vector2(590, 112)
-	_now = _words("", 14, Palette.BETTER)
-	_now.position = Vector2(630, 32)
-	_now.size = Vector2(596, 112)
-	var over := _words("What it comes to now", 14, Palette.QUIET)
-	over.position = Vector2(630, 8)
-	for label: Label in [_title, _does, _now, over]:
-		foot.add_child(label)
-	for label: Label in [_does, _now]:
+	paint.set_content_margin_all(18)
+	panel.add_theme_stylebox_override("panel", paint)
+	_page.add_child(panel)
+	var all := VBoxContainer.new()
+	all.add_theme_constant_override("separation", 12)
+	panel.add_child(all)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 16)
+	all.add_child(head)
+	_picture = Control.new()
+	_picture.custom_minimum_size = Vector2(BIG_ICON, BIG_ICON)
+	head.add_child(_picture)
+	_title = _words("", TypeScale.LEAD, Palette.GOLD)
+	_does = _words("", TypeScale.BODY, Palette.TEXT)
+	_own = VBoxContainer.new()
+	_now = _words("", TypeScale.BODY, Palette.BETTER)
+	for label: Label in [_title, _does, _now]:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label.add_theme_constant_override("line_spacing", 0)
-	_tell(func() -> Array: return ["Point at anything", INTRO[_tab], DevWords.skill(main) + "\n" + DevWords.enemy(main, &"draugr", main.level.depth)])
+	_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(_title)
+	# Above the words, so that no slider moves away from under the mouse as they change.
+	all.add_child(_own)
+	all.add_child(_does)
+	all.add_child(_words("What it comes to now", TypeScale.SMALL, Palette.QUIET))
+	all.add_child(_now)
 
 
-func page_left() -> float:
-	return (size.x - SIZE.x) / 2.0
-
-
+## Puts words in the panel: a call that returns [name, what it does, what it comes to now].
 func _tell(what: Callable) -> void:
 	_told = what
 	_write()
@@ -176,7 +334,21 @@ func _write() -> void:
 	_now.text = words[2]
 
 
-## After a change: the foot and all else that shows what the numbers come to.
+## Tells about a row: its picture and its words, and lights it.
+func _show(row: Control, icon: Callable, what: Callable) -> void:
+	if _lit != row:
+		var was := _lit
+		_lit = row
+		for one: Control in [was, row]:
+			if one != null:
+				one.queue_redraw()
+		for old: Node in _picture.get_children():
+			old.queue_free()
+		_picture.add_child(icon.call(BIG_ICON))
+	_tell(what)
+
+
+## After a change: the panel and all else that shows what the numbers come to.
 func _changed() -> void:
 	for one: Callable in _rewrite:
 		one.call()
@@ -184,123 +356,196 @@ func _changed() -> void:
 
 
 ## Pointing at this, or at anything in it, or coming to it with the keys, tells about it.
-func _explain(control: Control, what: Callable) -> void:
+func _explain(control: Control, tell: Callable) -> void:
 	var parts: Array[Node] = [control]
 	parts.append_array(control.find_children("*", "Control", true, false))
 	for field: Node in control.find_children("*", "SpinBox", true, false):
 		parts.append((field as SpinBox).get_line_edit())
-	if control is SpinBox:
-		parts.append((control as SpinBox).get_line_edit())
 	for part: Control in parts:
 		if part is Label and part.mouse_filter == Control.MOUSE_FILTER_IGNORE:
 			part.mouse_filter = Control.MOUSE_FILTER_PASS
 		# A part of a row can have words of its own: the last ones given count.
 		if not _about.has(part):
-			part.mouse_entered.connect(func() -> void: _tell(_about[part]))
-			part.focus_entered.connect(func() -> void: _tell(_about[part]))
-		_about[part] = what
+			part.mouse_entered.connect(func() -> void: _about[part].call())
+			part.focus_entered.connect(func() -> void: _about[part].call())
+		_about[part] = tell
 
 
-## One step back: from the choice of a rune to the numbers. False when there is none, and the menu may close.
-func back() -> bool:
-	if _choosing < 0:
-		return false
-	_choosing = -1
-	_fill()
-	return true
+## A row of a list: a picture, a name and a line under it. With an action it can be pressed, by mouse or keys.
+func _entry(parent: Control, icon: Callable, title: String, says: String, action := Callable()) -> Button:
+	var row := Button.new()
+	row.name = title.validate_node_name()
+	row.custom_minimum_size.y = ROW if parent != _own else OWN_ROW
+	row.focus_mode = Control.FOCUS_ALL if action.is_valid() else Control.FOCUS_NONE
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+		row.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	row.draw.connect(func() -> void:
+		if row == _lit:
+			CarvedButton.light_row(row))
+	if action.is_valid():
+		row.pressed.connect(UiSound.accept)
+		row.pressed.connect(action)
+	parent.add_child(row)
+	var line := HBoxContainer.new()
+	line.name = "Line"
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_theme_constant_override("separation", 12)
+	row.add_child(line)
+	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	line.offset_left = 8.0
+	line.offset_right = -8.0
+	line.add_child(icon.call(ICON))
+	var words := VBoxContainer.new()
+	words.name = "Words"
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.add_theme_constant_override("separation", -2)
+	line.add_child(words)
+	for text: String in [title, says]:
+		if text == "":
+			continue
+		var label := _words(text, TypeScale.BODY if text == title else TypeScale.SMALL, Palette.IDLE if text == title else Palette.QUIET)
+		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		words.add_child(label)
+	return row
 
 
-func show_tab(tab: int) -> void:
-	_choosing = -1
-	_tab = tab
-	# The button that asked for it is part of the page that goes.
-	_fill.call_deferred()
+## The name of a row, gold when it was changed or is held.
+func _mark(row: Button, on: bool) -> void:
+	(row.get_node(^"Line/Words").get_child(0) as Label).add_theme_color_override("font_color", Palette.GOLD if on else Palette.IDLE)
 
 
-func _fill_numbers(page: VBoxContainer) -> void:
-	var columns := HBoxContainer.new()
-	columns.add_theme_constant_override("separation", 22)
-	page.add_child(columns)
-	for i: int in COLUMNS.size():
-		var column := VBoxContainer.new()
-		column.custom_minimum_size.x = COLUMN
-		column.add_theme_constant_override("separation", 3)
-		columns.add_child(column)
-		if i == 0:
-			_add_runes(column)
-		for group: String in COLUMNS[i]:
-			column.add_child(_words(group, 17, Palette.LIT))
-			for number: Array in Bare.NUMBERS:
-				if number[1] == group:
-					_add_number(column, number)
-		if i == 2:
-			_add_stage(column)
-			_add_switch(column, "Can't be hurt", "Nothing takes health from you, and running out of time does not kill you. Good for looking at enemies in peace. It turns off when you close the game.", Bare.deathless, func(on: bool) -> void: Bare.deathless = on)
-			_add_switch(column, "Level ups with choices", "Killed enemies leave experience, and each level offers three upgrades to choose from, as in the full game: more damage, health, side weapons and so on. What you take is lost when the run starts over. Off is the bare run: you never get stronger.", Bare.level_ups, func(on: bool) -> void:
-				Bare.level_ups = on
-				main.level.levels = on)
-			_add_actions(column)
+static func _drawn(id: StringName) -> Callable:
+	return func(side: float) -> Control: return Icon.new(func(canvas: CanvasItem, rect: Rect2) -> void: ItemArt.draw_picture(canvas, rect, RuneArt.picture(PICTURES[id][0], PICTURES[id][1]), 0.9), side)
 
 
-## A row for each kind of the dead: times what all of them have, and the stage it first comes on.
-func _fill_kinds(page: VBoxContainer) -> void:
-	page.add_child(_words("x multiplies what all enemies have. First stage %d = never." % Bare.NEVER, 14, Palette.QUIET))
-	var table := GridContainer.new()
-	table.columns = 6
-	table.add_theme_constant_override("h_separation", 14)
-	table.add_theme_constant_override("v_separation", 5)
-	page.add_child(table)
-	for head: String in ["Enemy", "Health x", "Damage x", "Speed x", "First stage *", "On stage %d" % main.level.depth]:
-		table.add_child(_words(head, 16, Palette.LIT))
-	for row: Array in Bare.KINDS:
-		var kind: StringName = row[0]
-		var title := _words(row[1], WORDS + 2, Palette.IDLE)
-		title.custom_minimum_size.x = 200
-		table.add_child(title)
-		var mark := func() -> void: title.add_theme_color_override("font_color", Palette.GOLD if Bare.kinds.has(kind) else Palette.IDLE)
-		mark.call()
-		for column: int in 4:
-			if column == 3 and row[2] == 0:
-				table.add_child(Control.new())
-				continue
-			var field := _field(1, Bare.NEVER, 1, Bare.kind_row(kind)[3]) if column == 3 else _field(0.0 if column == 1 else 0.05, 10.0, 0.05, Bare.kind_row(kind)[column])
-			field.custom_minimum_size.x = 118
-			field.value_changed.connect(func(value: float) -> void:
-				turn_kind(kind, column, value)
-				mark.call())
-			table.add_child(field)
-			_explain(field, func() -> Array: return ["%s: %s" % [row[1], ["health", "damage", "speed", "first stage"][column]], DevWords.KIND_COLUMNS[column] + "\n" + DevWords.KINDS[kind], DevWords.enemy(main, kind, main.level.depth)])
-		var has := _words("", WORDS + 1, Palette.BETTER)
-		table.add_child(has)
-		_rewrite.append(func() -> void: has.text = DevWords.enemy_short(main, kind, main.level.depth))
-		has.text = DevWords.enemy_short(main, kind, main.level.depth)
-		for part: Control in [title, has]:
-			_explain(part, func() -> Array: return [row[1], DevWords.KINDS[kind], DevWords.enemy(main, kind, main.level.depth)])
+static func _rune_icon(id: StringName, level := 1) -> Callable:
+	if id == &"":
+		# A place with nothing in it.
+		return func(side: float) -> Control: return Icon.new(func(canvas: CanvasItem, rect: Rect2) -> void:
+			canvas.draw_rect(rect.grow(-rect.size.x * 0.06), Palette.DARK)
+			canvas.draw_rect(rect.grow(-rect.size.x * 0.06), Palette.BORDER, false, 2.0), side)
+	var rune := RuneLibrary.find(id)
+	rune.level = level
+	return func(side: float) -> Control: return Icon.new(func(canvas: CanvasItem, rect: Rect2) -> void: ItemArt.draw_rune(canvas, rect, rune), side)
+
+
+static func _artifact_icon(id: StringName) -> Callable:
+	return func(side: float) -> Control: return Icon.new(func(canvas: CanvasItem, rect: Rect2) -> void: ItemArt.draw_artifact(canvas, rect, id), side)
+
+
+## The enemy itself, standing still.
+func _enemy_icon(kind: StringName) -> Callable:
+	return func(side: float) -> Control:
+		var frame := Icon.new(Callable(), side)
+		# Its body is put together as it enters the tree.
+		frame.ready.connect(_stand.bind(frame, kind, side))
+		return frame
+
+
+func _stand(frame: Icon, kind: StringName, side: float) -> void:
+	var scene := "draugr" if [&"swarm", &"elite", &"all"].has(kind) else "jarl" if kind == &"bosses" else String(kind)
+	var enemy: Draugr = (load("res://scenes/%s.tscn" % scene) as PackedScene).instantiate()
+	enemy.setup(main.level, main.player.ground)
+	enemy.process_mode = Node.PROCESS_MODE_DISABLED
+	frame.add_child(enemy)
+	if kind == &"elite":
+		enemy.make_elite(0)
+		enemy._body.modulate = enemy.elite_color
+	enemy._bar.visible = false
+	if enemy is ShieldBearer:
+		# Held out in front, where his own steps would put it.
+		(enemy as ShieldBearer)._shield.position = Vector2(0.0, -27.0)
+	var legs := enemy.get_node(^"Body/Legs") as Sprite2D
+	var tall := maxf(legs.texture.get_height() / float(legs.vframes), legs.texture.get_width() / float(legs.hframes)) * absf(enemy._body.scale.y)
+	enemy.position = Vector2(side * 0.5, side * 0.98)
+	enemy.scale = Vector2.ONE * side / tall * (0.8 if kind == &"swarm" else 1.15)
+
+
+## The five places on the left, the runes that can go in the chosen one in the middle.
+func _fill_runes() -> void:
+	_add_panel(800.0)
+	var places := VBoxContainer.new()
+	places.position = Vector2(LEFT, TOP)
+	places.custom_minimum_size.x = 326.0
+	places.add_theme_constant_override("separation", 4)
+	_page.add_child(places)
+	var at_place: Button
+	for at: int in Bare.levels.size():
+		var id := rune_at(at)
+		var rune := RuneLibrary.find(id) if id != &"" else null
+		var icon := _rune_icon(id)
+		var row := _entry(places, icon, "Empty" if rune == null else rune.title, "Main rune" if at == 0 else "Support %d" % at, func() -> void:
+			_place = at
+			_scrolled.erase(Page.RUNES)
+			_list.scroll_vertical = 0
+			_fill.call_deferred())
+		row.custom_minimum_size.y = 64.0
+		_mark(row, at == _place)
+		var level_words := _words("Level", TypeScale.SMALL, Palette.QUIET)
+		level_words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.get_node(^"Line").add_child(level_words)
+		var level := _field(1, Bare.MOST_LEVEL, 1, Bare.levels[at])
+		level.value_changed.connect(func(value: float) -> void:
+			Bare.levels[at] = roundi(value)
+			_dress())
+		row.get_node(^"Line").add_child(level)
+		_explain(row, func() -> void: _show(row, icon, func() -> Array: return DevWords.rune(main, id, at)))
+		for part: Control in [level_words, level, level.get_line_edit()]:
+			_explain(part, func() -> void: _show(row, icon, func() -> Array: return DevWords.rune_level(main, id, at)))
+		if at == _place:
+			at_place = row
+	var rows := _add_list(LEFT + 326.0 + GAP, 800.0 - GAP)
+	var ids: Array[StringName] = []
+	if _place > 0:
+		ids.append(&"")
+	for rune: Rune in RuneLibrary.all():
+		if rune.is_skill() if _place == 0 else rune.supports(RuneLibrary.find(main.bare)):
+			ids.append(rune.id)
+	for id: StringName in ids:
+		var rune := RuneLibrary.find(id) if id != &"" else null
+		var icon := _rune_icon(id)
+		var row := _entry(rows, icon, "None" if rune == null else rune.title, "Leave this place empty" if rune == null else rune.short, func() -> void:
+			choose_rune(_place, id)
+			_fill.call_deferred())
+		_mark(row, id == rune_at(_place))
+		_explain(row, func() -> void: _show(row, icon, func() -> Array: return DevWords.rune(main, id, _place)))
+	_start(at_place)
 
 
 ## All artifacts, each held or not. Those that do nothing for his skill are dim.
-func _fill_artifacts(page: VBoxContainer) -> void:
-	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation", 20)
-	page.add_child(line)
-	line.add_child(_words("Click to hold one. Dim: does nothing for this skill. A star: only with level ups on.", 14, Palette.QUIET))
-	line.add_child(_button("Drop all", func() -> void:
+func _fill_artifacts() -> void:
+	_add_panel(690.0)
+	var held := _words("", TypeScale.BODY, Palette.GOLD)
+	held.position = Vector2(LEFT + 8.0, TOP + 4.0)
+	_page.add_child(held)
+	var count := func() -> void: held.text = "You hold %d of %d" % [Bare.artifacts.size(), Artifacts.ALL.size()]
+	count.call()
+	_rewrite.append(count)
+	var none := _button("Put all away", func() -> void:
 		Bare.artifacts.clear()
 		_dress()
-		_fill.call_deferred()))
-	var grid := GridContainer.new()
-	grid.columns = 4
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 4)
-	page.add_child(grid)
+		_fill.call_deferred())
+	none.position = Vector2(690.0 - GAP - BAR - 120.0, TOP)
+	none.custom_minimum_size.x = 120.0
+	_page.add_child(none)
+	var rows := _add_list(LEFT, 690.0 - GAP, TOP + 38.0)
 	for one: Array in Artifacts.ALL:
 		var id: StringName = one[0]
-		var button := _tile(one[1] + (" *" if NEEDS_LEVELS.has(id) else ""), one[2], Bare.artifacts.has(id), Artifacts.fits(id, [main.bare] as Array[StringName]))
-		button.toggled.connect(func(on: bool) -> void:
-			hold(id, on)
-			(button.get_child(0).get_child(0) as Label).add_theme_color_override("font_color", Palette.GOLD if on else Palette.IDLE))
-		grid.add_child(button)
-		_explain(button, func() -> Array: return [one[1], DevWords.artifact(main, id, NEEDS_LEVELS.has(id)), DevWords.with_artifact(main, id)])
+		var icon := _artifact_icon(id)
+		var row := _entry(rows, icon, one[1] + (" *" if NEEDS_LEVELS.has(id) else ""), one[2], func() -> void: hold(id, not Bare.artifacts.has(id)))
+		(row.get_node(^"Line") as Control).modulate.a = 1.0 if Artifacts.fits(id, [main.bare] as Array[StringName]) else 0.45
+		var tag := _words("Held", TypeScale.SMALL, Palette.GOLD)
+		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.get_node(^"Line").add_child(tag)
+		var mark := func() -> void:
+			_mark(row, Bare.artifacts.has(id))
+			tag.visible = Bare.artifacts.has(id)
+		mark.call()
+		_rewrite.append(mark)
+		_explain(row, func() -> void: _show(row, icon, func() -> Array: return [one[1], DevWords.artifact(main, id, NEEDS_LEVELS.has(id)), DevWords.with_artifact(main, id)]))
+	_start(rows.get_child(0))
 
 
 func hold(id: StringName, on: bool) -> void:
@@ -310,63 +555,8 @@ func hold(id: StringName, on: bool) -> void:
 	_dress()
 
 
-## The five places for runes. Pressing one shows every rune that can go there.
-func _add_runes(column: VBoxContainer) -> void:
-	column.add_child(_words("Runes  (press to choose, level)", 17, Palette.LIT))
-	for at: int in Bare.levels.size():
-		var id := rune_at(at)
-		var row := _row(column, "Main" if at == 0 else "Support %d" % at, 78.0)
-		var rune := RuneLibrary.find(id) if id != &"" else null
-		var chosen := _button("None" if rune == null else rune.title if at == 0 else "%s: %s" % [rune.title, rune.short], func() -> void:
-			_choosing = at
-			_fill.call_deferred())
-		chosen.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		chosen.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		chosen.clip_text = true
-		if at > 0 and rune != null:
-			chosen.add_theme_color_override("font_color", Palette.GOLD)
-		row.add_child(chosen)
-		var level := _field(1, Bare.MOST_LEVEL, 1, Bare.levels[at])
-		level.value_changed.connect(func(value: float) -> void:
-			Bare.levels[at] = roundi(value)
-			_dress())
-		row.add_child(level)
-		_explain(row, func() -> Array: return DevWords.rune(main, rune_at(at), at))
-		_explain(level, func() -> Array: return DevWords.rune_level(main, rune_at(at), at))
-
-
 func rune_at(at: int) -> StringName:
 	return main.bare if at == 0 else Bare.supports[at - 1]
-
-
-## Every rune that can go in the place he is choosing for, as tiles.
-func _fill_choice(page: VBoxContainer) -> void:
-	var at := _choosing
-	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation", 20)
-	page.add_child(line)
-	line.add_child(_words("Choose your main rune" if at == 0 else "Choose support rune %d. Point at one to see what it does to your attack." % at, 15, Palette.LIT))
-	line.add_child(_button("Back", back))
-	var grid := GridContainer.new()
-	grid.columns = 4
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 4)
-	page.add_child(grid)
-	var ids: Array[StringName] = []
-	if at > 0:
-		ids.append(&"")
-	for rune: Rune in RuneLibrary.all():
-		if rune.is_skill() if at == 0 else rune.supports(RuneLibrary.find(main.bare)):
-			ids.append(rune.id)
-	for id: StringName in ids:
-		var rune := RuneLibrary.find(id) if id != &"" else null
-		var tile := _tile("None" if rune == null else rune.title, "Leave this place empty" if rune == null else rune.description, id == rune_at(at), true)
-		tile.pressed.connect(func() -> void:
-			choose_rune(at, id)
-			_choosing = -1
-			_fill.call_deferred())
-		grid.add_child(tile)
-		_explain(tile, func() -> Array: return DevWords.rune(main, id, at))
 
 
 func choose_rune(at: int, id: StringName) -> void:
@@ -383,47 +573,170 @@ func choose_rune(at: int, id: StringName) -> void:
 	_dress()
 
 
-## A name and what it does in one line, to press.
-func _tile(title: String, says: String, held: bool, useful: bool) -> Button:
-	var button := _button("", Callable())
-	button.toggle_mode = true
-	button.button_pressed = held
-	button.custom_minimum_size = Vector2(303, 38)
-	var words := VBoxContainer.new()
-	words.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	words.offset_left = 10.0
-	words.offset_top = 1.0
-	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	words.add_theme_constant_override("separation", -3)
-	words.modulate.a = 1.0 if useful else 0.45
-	var line := _words(says, WORDS - 1, Palette.QUIET)
-	line.custom_minimum_size.x = 288.0
-	line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	words.add_child(_words(title, WORDS + 1, Palette.GOLD if held else Palette.IDLE))
-	words.add_child(line)
-	button.add_child(words)
-	return button
+## Every enemy on the left, all of them together first. The numbers of the chosen one stand in the panel.
+func _fill_enemies() -> void:
+	_add_panel(500.0)
+	var rows := _add_list(LEFT, 500.0 - GAP)
+	var chosen: Button
+	var kinds: Array[Array] = [[&"all", "All enemies", 0], [&"bosses", "All bosses", 0]]
+	kinds.append_array(Bare.KINDS)
+	for row: Array in kinds:
+		var kind: StringName = row[0]
+		var icon := _enemy_icon(kind)
+		var every := kind == &"all" or kind == &"bosses"
+		var entry := _entry(rows, icon, (row[1] as String).trim_prefix("Boss: "), "Numbers for every one of them" if every else "-", func() -> void: choose_foe(kind))
+		entry.set_meta(&"kind", kind)
+		var mark := func() -> void: _mark(entry, Bare.kinds.has(kind) or (every and _of_all(kind).any(func(number: Array) -> bool: return Bare.changed().has(number[0]))))
+		mark.call()
+		_rewrite.append(mark)
+		if not every:
+			var has := entry.get_node(^"Line/Words").get_child(1) as Label
+			var write := func() -> void: has.text = DevWords.enemy_short(main, kind, main.level.depth)
+			write.call()
+			_rewrite.append(write)
+		# Not by pointing alone: on the way to the panel the mouse goes over others.
+		entry.focus_entered.connect(choose_foe.bind(kind))
+		if kind == _foe:
+			chosen = entry
+	choose_foe(_foe)
+	_focus.call_deferred(chosen)
 
 
-func _add_number(column: VBoxContainer, number: Array) -> void:
+static func _of_all(kind: StringName) -> Array:
+	return Bare.NUMBERS.filter(func(number: Array) -> bool: return number[1] == "Enemies" and OF_BOSSES.has(number[0]) == (kind == &"bosses"))
+
+
+## Its numbers in the panel, each with what it does.
+func choose_foe(kind: StringName) -> void:
+	_foe = kind
+	var entry: Button
+	for one: Node in _list.get_child(0).get_children():
+		if one.get_meta(&"kind") == kind:
+			entry = one
+	if entry == _lit:
+		return
+	for old: Node in _own.get_children():
+		_forget(old)
+		old.queue_free()
+	var words := func() -> Array:
+		if kind == &"all":
+			return ["All enemies", "Holds for every enemy, bosses too. Numbers for one kind come on top of these.", DevWords.enemy(main, &"draugr", main.level.depth)]
+		if kind == &"bosses":
+			return ["All bosses", "Holds for every boss, on top of the numbers for all enemies.", DevWords.enemy(main, DevWords._boss(main), main.level.depth)]
+		return [DevWords.row_name(kind), DevWords.KINDS[kind], DevWords.enemy(main, kind, main.level.depth)]
+	_show(entry, _enemy_icon(kind), words)
+	if kind == &"all" or kind == &"bosses":
+		for number: Array in _of_all(kind):
+			var row := _add_number(_own, number)
+			_explain(row, func() -> void: _tell(func() -> Array: return [number[2], DevWords.number(number), DevWords.number_now(main, number[0])]))
+		return
+	for column: int in 4:
+		if column == 3 and Bare._first_stage(kind) == 0:
+			continue
+		var id: StringName = [&"foe_health", &"foe_damage", &"foe_speed", &"length"][column]
+		var row := _entry(_own, _drawn(id), ["Health x", "Damage x", "Speed x", "First stage *"][column], "")
+		var least := 1.0 if column == 3 else 0.0 if column == 1 else 0.05
+		_add_slider(row, least, float(Bare.NEVER) if column == 3 else 10.0, 1.0 if column == 3 else 0.05, Bare.kind_row(kind)[column], func(value: float) -> void: turn_kind(kind, column, value),
+			func() -> bool: return not is_equal_approx(float(Bare.kind_row(kind)[column]), float(Bare._first_stage(kind)) if column == 3 else 1.0))
+		_explain(row, func() -> void: _tell(func() -> Array:
+			var told: Array = words.call()
+			return [told[0], DevWords.KIND_COLUMNS[column], told[2]]))
+
+
+## A row that goes while its page stays.
+func _forget(row: Node) -> void:
+	for part: Control in _about.keys():
+		if part == row or row.is_ancestor_of(part):
+			_about.erase(part)
+
+
+func _add_number(rows: Control, number: Array) -> Button:
 	var id: StringName = number[0]
-	var row := _row(column, number[2], 158.0)
-	var field := _field(number[3], number[4], number[5], float(Bare.number(id)))
+	var row := _entry(rows, _drawn(id), number[2], "")
+	_add_slider(row, number[3], number[4], number[5], float(Bare.number(id)), func(value: float) -> void: turn(id, value), func() -> bool: return Bare.changed().has(id))
+	if rows != _own:
+		_explain(row, func() -> void: _show(row, _drawn(id), func() -> Array: return [number[2], DevWords.number(number), DevWords.number_now(main, id)]))
+	return row
+
+
+## A slider and a field with one value for both. `turned` says whether the row is gold.
+func _add_slider(row: Button, least: float, most: float, step_size: float, now: float, action: Callable, turned: Callable) -> void:
+	var line := row.get_node(^"Line")
+	var words := row.get_node(^"Line/Words") as Control
+	words.size_flags_horizontal = Control.SIZE_FILL
+	words.custom_minimum_size.x = 172.0
+	var field := _field(least, most, step_size, now)
 	var slider := HSlider.new()
+	slider.name = "Slider"
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	# One value for both.
+	# The wheel is for the list.
+	slider.scrollable = false
 	field.share(slider)
-	row.add_child(slider)
-	row.add_child(field)
-	var name_of := row.get_child(0) as Label
-	var mark := func() -> void:
-		name_of.add_theme_color_override("font_color", Palette.IDLE if is_equal_approx(float(Bare.number(id)), float(Bare.shipped(id))) else Palette.GOLD)
-	mark.call()
+	line.add_child(slider)
+	line.add_child(field)
+	_mark(row, turned.call())
 	field.value_changed.connect(func(value: float) -> void:
-		turn(id, value)
-		mark.call())
-	_explain(row, func() -> Array: return [number[2], DevWords.number(number), DevWords.number_now(main, id)])
+		action.call(value)
+		_mark(row, turned.call()))
+
+
+## What to do in the run he is in, and the switches.
+func _fill_tools() -> void:
+	_add_panel(690.0)
+	var rows := _add_list(LEFT, 690.0 - GAP)
+	var go := _entry(rows, _drawn(&"go"), "Go to stage", "")
+	var stage := _field(1, 10, 1, main.level.depth)
+	go.get_node(^"Line").add_child(stage)
+	go.get_node(^"Line").add_child(_button("Go", func() -> void:
+		stage.apply()
+		go_to_stage(roundi(stage.value))))
+	_explain(go, func() -> void: _show(go, _drawn(&"go"), func() -> Array: return ["Go to stage", "Leaves this stage and starts the one you choose, at full health. If the run is shorter than that, it is made longer. Places and bosses take turns: barrow with Hrodvar, forge with Gullveig, ice with Garm, then again.",
+		DevWords.enemy(main, &"draugr", clampi(roundi(stage.value), 1, 10))]))
+	stage.value_changed.connect(func(_to: float) -> void: _write())
+	_add_switch(rows, &"deathless", "Can't be hurt", "Nothing takes health from you, and running out of time does not kill you. Good for looking at enemies in peace. It turns off when you close the game.", func() -> bool: return Bare.deathless, func(on: bool) -> void: Bare.deathless = on)
+	_add_switch(rows, &"level_ups", "Level ups with choices", "Killed enemies leave experience, and each level offers three upgrades to choose from, as in the full game: more damage, health, side weapons and so on. What you take is lost when the run starts over. Off is the bare run: you never get stronger.", func() -> bool: return Bare.level_ups, func(on: bool) -> void:
+		Bare.level_ups = on
+		main.level.levels = on)
+	var actions: Array[Array] = [
+		[&"heal", "Heal", "Fills your health.", func() -> void:
+			main.player.health = main.player.max_health()
+			_said.text = "Healed."],
+		[&"kill_all", "Kill all but the boss", "Fells every enemy on the map except the boss. The swarm keeps sending more.", func() -> void:
+			_said.text = "%d killed." % kill(false)],
+		[&"kill_boss", "Kill the boss", "Fells the boss of this stage, wherever it stands. That opens the portal to the next stage.", func() -> void:
+			_said.text = "The boss falls." if kill(true) > 0 else "No boss stands here."],
+		[&"restart", "Restart the run", "Back to stage 1 with all you have set here. This is how rows with a star take hold.", func() -> void:
+			close()
+			main._start_bare()],
+		[&"copy", "Copy my numbers", "Puts all you have changed on the clipboard as text, to paste to someone.", func() -> void:
+			DisplayServer.clipboard_set(Bare.told(main.bare))
+			_said.text = "Copied. Paste it anywhere."],
+		[&"reset", "Reset everything", "Sets every number, rune level, support rune, enemy kind and artifact back to how the game ships, in balance.cfg too. Your main rune stays. This cannot be undone here: copy your numbers first.", func() -> void:
+			reset()
+			_said.text = "All as the game ships."],
+	]
+	for action: Array in actions:
+		var icon := _drawn(action[0])
+		var row := _entry(rows, icon, action[1], "", action[3])
+		_explain(row, func() -> void: _show(row, icon, func() -> Array: return [action[1], action[2], "%d lines to copy." % Bare.told(main.bare).split("\n").size() if action[0] == &"copy" else "You have %d of %d health." % [ceili(main.player.health), roundi(main.player.max_health())] if action[0] == &"heal" else "%d numbers are changed." % Bare.changed().size() if action[0] == &"reset" else "You are on stage %d of %d. %d enemies are on the map." % [main.level.depth, Bare.length, main.level.enemies.size()]]))
+	_start(rows.get_child(1))
+
+
+func _add_switch(rows: VBoxContainer, id: StringName, title: String, says: String, is_on: Callable, action: Callable) -> void:
+	var row := _entry(rows, _drawn(id), title, "", func() -> void:
+		action.call(not is_on.call())
+		_changed())
+	var tag := _words("", TypeScale.BODY, Palette.QUIET)
+	tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.get_node(^"Line").add_child(tag)
+	var mark := func() -> void:
+		tag.text = "On" if is_on.call() else "Off"
+		tag.add_theme_color_override("font_color", Palette.GOLD if is_on.call() else Palette.QUIET)
+		_mark(row, is_on.call())
+	mark.call()
+	_rewrite.append(mark)
+	_explain(row, func() -> void: _show(row, _drawn(id), func() -> Array: return [title, says, "On" if is_on.call() else "Off"]))
 
 
 ## Sets a number, and brings what stands in the fight in line with it.
@@ -460,65 +773,12 @@ func _dress() -> void:
 	_changed()
 
 
-func _add_stage(column: VBoxContainer) -> void:
-	var row := _row(column, "Go to stage", 158.0)
-	var field := _field(1, 10, 1, main.level.depth)
-	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(field)
-	row.add_child(_button("Go", func() -> void:
-		field.apply()
-		go_to_stage(roundi(field.value))))
-	_explain(row, func() -> Array: return ["Go to stage", "Leaves this stage and starts the one you choose, at full health. If the run is shorter than that, it is made longer. Places and bosses take turns: barrow with Hrodvar, forge with Gullveig, ice with Garm, then again.",
-		DevWords.enemy(main, &"draugr", clampi(roundi(field.value), 1, 10))])
-
-
 func go_to_stage(stage: int) -> void:
 	# A run is at least as long as the stage he asks for.
 	if stage > Bare.length:
 		Bare.set_number(&"length", stage)
 	close()
 	main._start_bare_stage(stage)
-
-
-func _add_switch(column: VBoxContainer, title: String, says: String, on: bool, action: Callable) -> void:
-	var box := CheckBox.new()
-	box.text = title
-	box.button_pressed = on
-	box.add_theme_font_size_override("font_size", WORDS + 1)
-	box.toggled.connect(action)
-	column.add_child(box)
-	_explain(box, func() -> Array: return [title, says, "On" if box.button_pressed else "Off"])
-
-
-func _add_actions(column: VBoxContainer) -> void:
-	column.add_child(_words("Do", 17, Palette.LIT))
-	var grid := GridContainer.new()
-	grid.columns = 2
-	column.add_child(grid)
-	var actions: Array[Array] = [
-		["Heal", "Fills your health.", func() -> void:
-			main.player.health = main.player.max_health()
-			_said.text = "Healed."],
-		["Kill all but the boss", "Fells every enemy on the map except the boss. The swarm keeps sending more.", func() -> void:
-			_said.text = "%d killed." % kill(false)],
-		["Kill the boss", "Fells the boss of this stage, wherever it stands. That opens the portal to the next stage.", func() -> void:
-			_said.text = "The boss falls." if kill(true) > 0 else "No boss stands here."],
-		["Restart the run", "Back to stage 1 with all you have set here. This is how rows with a star take hold.", func() -> void:
-			close()
-			main._start_bare()],
-		["Copy my numbers", "Puts all you have changed on the clipboard as text, to paste to someone.", func() -> void:
-			DisplayServer.clipboard_set(Bare.told(main.bare))
-			_said.text = "Copied. Paste it anywhere."],
-		["Reset everything", "Sets every number, rune level, support rune, enemy kind and artifact back to how the game ships. Your main rune stays. This cannot be undone: copy your numbers first.", func() -> void:
-			reset()
-			_fill()
-			_said.text = "All as the game ships."],
-	]
-	for action: Array in actions:
-		var button := _button(action[0], action[2])
-		_explain(button, func() -> Array: return [action[0], action[1], "%d lines to copy." % Bare.told(main.bare).split("\n").size() if action[0] == "Copy my numbers" else ""])
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		grid.add_child(button)
 
 
 ## Fells the boss, or everyone else. Returns how many.
@@ -540,17 +800,6 @@ func reset() -> void:
 	_dress()
 
 
-func _row(column: VBoxContainer, title: String, wide: float) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.custom_minimum_size.y = ROW
-	var label := _words(title, WORDS + 1, Palette.IDLE)
-	label.custom_minimum_size.x = wide
-	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(label)
-	column.add_child(row)
-	return row
-
-
 ## A number that can be typed, or stepped with its arrows.
 func _field(least: float, most: float, step: float, now: float) -> SpinBox:
 	var field := SpinBox.new()
@@ -559,14 +808,17 @@ func _field(least: float, most: float, step: float, now: float) -> SpinBox:
 	field.step = step
 	field.value = now
 	field.select_all_on_focus = true
-	field.get_line_edit().add_theme_font_size_override("font_size", WORDS)
+	field.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	field.get_line_edit().add_theme_font_size_override("font_size", TypeScale.SMALL)
+	# The arrow keys go from slider to slider.
+	field.get_line_edit().focus_mode = Control.FOCUS_CLICK
 	return field
 
 
 func _button(title: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = title
-	button.add_theme_font_size_override("font_size", WORDS)
+	button.add_theme_font_size_override("font_size", TypeScale.SMALL)
 	if action.is_valid():
 		button.pressed.connect(action)
 	return button
@@ -577,4 +829,5 @@ func _words(text: String, font_size: int, color: Color) -> Label:
 	label.text = text
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return label

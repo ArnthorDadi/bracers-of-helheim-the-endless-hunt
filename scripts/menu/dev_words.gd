@@ -154,7 +154,7 @@ static func skill_with(main: Main, id: StringName, at: int, level := 0) -> Skill
 ## A rune in one of the five places: what it does, and his skill with it.
 static func rune(main: Main, id: StringName, at: int) -> Array:
 	if id == &"":
-		return ["No support rune", "A support rune changes how your main rune works. You can use up to four. Press the row to see all that fit your main rune.", "Without one here: " + told(skill_with(main, id, at))]
+		return ["No support rune", "A support rune changes how your main rune works. You can use up to four. The list shows all that fit your main rune.", "Without one here: " + told(skill_with(main, id, at))]
 	var found := RuneLibrary.find(id)
 	var says := found.description + _ailments(found.description)
 	if at == 0:
@@ -223,6 +223,13 @@ static func enemy_short(main: Main, kind: StringName, stage: int) -> String:
 	return "%s health, %s, dies in %d" % [_amount(has.x), harm, _count(main, has.x)]
 
 
+static func row_name(kind: StringName) -> String:
+	for row: Array in Bare.KINDS:
+		if row[0] == kind:
+			return (row[1] as String).trim_prefix("Boss: ")
+	return String(kind)
+
+
 static func name_of(kind: StringName) -> String:
 	if kind == &"swarm":
 		return "A Draugr of the swarm"
@@ -258,7 +265,7 @@ static func _hits_you(main: Main, kind: StringName, stage: int) -> String:
 
 static func _him(main: Main) -> String:
 	var player := main.player
-	return "    %d health, %d%% damage taken, run speed %d, %d dodge%s, back in %.1fs" % [roundi(player.max_health()), roundi(player.damage_taken() * Bare.harm_on(main.level.depth) * 100.0),
+	return "%d health, %d%% damage taken\nRun speed %d, %d dodge%s, back in %.1fs" % [roundi(player.max_health()), roundi(player.damage_taken() * Bare.harm_on(main.level.depth) * 100.0),
 		roundi(player.run_speed()), player.max_dodges(), "" if player.max_dodges() == 1 else "s", player.dodge_refill()]
 
 

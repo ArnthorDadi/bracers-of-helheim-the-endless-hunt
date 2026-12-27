@@ -188,3 +188,9 @@ static func draw_mark(canvas: Control, color: Color, glow: float, words_at: floa
 	RuneTitle.stroke_on(canvas, diamond, letters * 0.16 + 3.0, Palette.outline())
 	RuneTitle.stroke_on(canvas, diamond, letters * 0.14, color)
 	canvas.draw_polygon([Vector2(0, box.y - 2.0), Vector2(box.x, box.y - 2.0), box, Vector2(0, box.y)], [color, far, far, color])
+
+
+## The mark on a row of a list: the same light under each of them.
+static func light_row(row: Control) -> void:
+	row.draw_rect(Rect2(Vector2.ZERO, row.size), Color(Palette.LIT, GLOW))
+	row.draw_rect(Rect2(0.0, row.size.y - 1.0, row.size.x, 1.0), Color(Palette.LIT, 0.7))

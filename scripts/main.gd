@@ -528,8 +528,9 @@ func _input(event: InputEvent) -> void:
 		if dev_menu.visible:
 			# Its own fields take every other key.
 			if DevMenu.is_key(event) or event.is_action_pressed(&"ui_cancel"):
-				if DevMenu.is_key(event) or not dev_menu.back():
-					dev_menu.close()
+				dev_menu.close()
+				get_viewport().set_input_as_handled()
+			elif dev_menu.handle(event):
 				get_viewport().set_input_as_handled()
 			return
 		if DevMenu.is_key(event) and not get_tree().paused and not player.is_dead() and not fall_screen.is_ending():

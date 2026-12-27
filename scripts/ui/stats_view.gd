@@ -39,9 +39,7 @@ class Row extends Control:
 
 	func _draw() -> void:
 		if lit or has_focus():
-			# The mark: the same light every list's row has under it.
-			draw_rect(Rect2(Vector2.ZERO, size), Color(Palette.LIT, CarvedButton.GLOW))
-			draw_rect(Rect2(0.0, size.y - 1.0, size.x, 1.0), Color(Palette.LIT, 0.7))
+			CarvedButton.light_row(self)
 		var base := size.y / 2.0 + 6.0
 		var x := 8.0
 		if picture != null:
