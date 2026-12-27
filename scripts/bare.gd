@@ -20,16 +20,21 @@ static var harm_step := 0.7
 static var foe_health_step := 0.7
 ## How full the screen is kept with the dead: a share of what the first stage has.
 static var crowd := 0.75
+## Seconds added between two blows of any skill. The quick ones slow down most, and each blow lands that much
+## harder, so the same time in the fight does the same harm: fewer blows, and every one is felt.
+static var wait := 0.55
+## Enemies more that a throw passes through: one weak body would waste most of a blow this heavy.
+const THROUGH := 1
 ## The skill he fights with, its name in the letters the menu can cut, and what it does here, where hits leave
 ## no burn, chill or shock behind.
 const SKILLS: Array[Array] = [
-	[&"mjolnir", "Mjolnir's Call", "throw a hammer. Fast."],
+	[&"mjolnir", "Mjolnir's Call", "throw a hammer through 2 enemies."],
 	[&"jotunn", "Jotunn Slam", "smash the ground in front of you."],
 	[&"nifl", "Breath of Niflheim", "a burst all around you. Slow."],
 	[&"storm", "Wrath of Thor", "lightning that jumps to 3 more."],
 	[&"surtr", "Surtr's Fall", "bring fire down in front of you."],
-	[&"hrim", "Hrimnir's Spear", "throw a spear of ice."],
-	[&"lance", "Gungnir's Flight", "a spear through 3 enemies. Slow."],
+	[&"hrim", "Hrimnir's Spear", "throw a spear of ice through 2."],
+	[&"lance", "Gungnir's Flight", "a spear through 4 enemies. Slow."],
 ]
 
 
@@ -48,6 +53,16 @@ static func ease_of(stage: int) -> float:
 ## The share of a blow he takes on a stage.
 static func harm_on(stage: int) -> float:
 	return harm * pow(harm_step, stage - 1)
+
+
+## The skill at the pace of a bare run.
+static func pace(spec: SkillSpec) -> void:
+	var slower := (spec.cooldown + wait) / spec.cooldown
+	spec.cooldown *= slower
+	for element: StringName in spec.parts:
+		spec.parts[element] = float(spec.parts[element]) * slower
+	if spec.rune.shape == Rune.Shape.PROJECTILE:
+		spec.pierces += THROUGH
 
 
 static func is_last(stage: int) -> bool:

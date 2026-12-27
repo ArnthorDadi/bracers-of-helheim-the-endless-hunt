@@ -154,6 +154,10 @@ func _run() -> void:
 		# Late, so the dice it rolls shift few checks: a check earlier in the list changed how a wolf leapt.
 		await _check_side_weapons()
 		await _check_orb_counters()
+	if _part == "mud":
+		await _check_mud()
+		await _check_arc()
+		await _check_spikes()
 	if _part == "home":
 		await _check_home()
 		await _check_offers()
@@ -446,6 +450,9 @@ func _check_bare() -> void:
 	var player := _main.player
 	var chests := func() -> int: return level.actors.get_children().filter(func(node: Node) -> bool: return node is Chest).size()
 	_expect("a bare run begins in the fight, with the skill he chose", Bare.on and not level.is_home and level.depth == 1 and player.skills.size() == 1 and player.skills[0].rune.id == &"jotunn")
+	var smash := RuneLibrary.find(&"jotunn")
+	_expect("he strikes slower than in a hunt, and as much harder: every %.2fs for %d" % [player.skills[0].cooldown, roundi(player.skills[0].hit_damage())],
+		is_equal_approx(player.skills[0].cooldown, smash.cooldown + Bare.wait) and is_equal_approx(player.skills[0].hit_damage() / player.skills[0].cooldown, smash.damage / smash.cooldown))
 	_expect("it says how long it is", Run.title(1) == "Stage 1 of 3")
 	_expect("no bonus, no gift, no side weapon and no last stand", player.inventory.bracer.boons.is_empty() and player.side_skills.is_empty() and not player.has_last_stand)
 	_expect("no chest stands on the map, and the bosses and the dead do", chests.call() == 0 and level.boss != null and level.enemies.size() > 10)
@@ -6787,6 +6794,16 @@ func _check_mud() -> void:
 		await process_frame
 	_expect("a stage has mud, never at his start nor in the boss's arena, and none when it is turned off; the dead stand where they stood: %d patches" % laid,
 		laid >= 3 and laid <= Level.MIRES and far and level.mires.is_empty() and level.enemies[0].ground == first_pack and level.enemies.size() == others)
+	# Its tiles are the floor's own, never a wall or the arena.
+	Menace.mire = 1.0
+	_main.start_map(1, 5)
+	await process_frame
+	_expect("mud covers whole tiles of open floor", level.mires.all(func(one: Mire) -> bool:
+		var middle := DungeonMap.to_cell(one.ground)
+		return one.tiles.size() >= 5 and one.tiles.all(func(tile: Vector2i) -> bool: return level.map.is_floor(middle + tile) and not level.map.in_arena(middle + tile) and one.holds(DungeonMap.to_ground(Vector2(middle + tile))))))
+	Menace.mire = 0.0
+	_main.start_map(1, 5)
+	await process_frame
 	# In it he and the dead walk at a little over half their speed; out of it as ever.
 	var mire := Mire.create(player.ground + Vector2(2000, 0), 1)
 	level.mires.append(mire)
@@ -6799,7 +6816,7 @@ func _check_mud() -> void:
 	foe._walk_along(Vector2.RIGHT, 0.1)
 	var wet := foe.ground.distance_to(mire.ground)
 	_expect("mud slows the dead and him alike, and only inside it: %.1f dry, %.1f in mud" % [dry, wet],
-		absf(wet - dry * Mire.SLOW) < 0.05 and level.slow_at(mire.ground) == Mire.SLOW and level.slow_at(mire.ground + Vector2(Mire.REACH + 5.0, 0)) == 1.0 and level.slow_at(player.ground) == 1.0)
+		absf(wet - dry * Mire.SLOW) < 0.05 and level.slow_at(mire.ground) == Mire.SLOW and level.slow_at(mire.ground + Vector2(DungeonMap.HALF * 3.0 + 5.0, 0)) == 1.0 and level.slow_at(player.ground) == 1.0)
 	# Water lies in the ice caves and mud elsewhere; water is wider and holds less.
 	var pool := Mire.create(player.ground + Vector2(-2000, 0), 1, Mire.REACH, Mire.Kind.WATER)
 	level.mires.append(pool)

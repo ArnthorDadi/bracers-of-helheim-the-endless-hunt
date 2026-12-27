@@ -729,6 +729,9 @@ func _refresh() -> void:
 	for i: int in skills.size():
 		running[skills[i].rune.id] = cooldowns[i]
 	skills = inventory.bracer.resolve()
+	if Bare.on:
+		for spec: SkillSpec in skills:
+			Bare.pace(spec)
 	cooldowns.resize(skills.size())
 	for i: int in skills.size():
 		cooldowns[i] = minf(running.get(skills[i].rune.id, 0.0), skills[i].cooldown)

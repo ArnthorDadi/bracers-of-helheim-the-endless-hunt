@@ -1073,7 +1073,7 @@ func _lay_mires() -> void:
 		if not open:
 			continue
 		cells.append(cell)
-		var mire := Mire.create(DungeonMap.to_ground(Vector2(cell)), dice.randi(), Mire.REACH, Mire.kind_in(biome))
+		var mire := Mire.create(DungeonMap.to_ground(Vector2(cell)), dice.randi(), Mire.REACH, Mire.kind_in(biome), map)
 		mires.append(mire)
 		actors.add_child(mire)
 
