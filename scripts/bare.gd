@@ -77,11 +77,27 @@ const NUMBERS: Array[Array] = [
 	[&"minutes", "Stages", "Minutes *", 1.0, 30.0, 0.5],
 ]
 const MOST_LEVEL := 50
+## Who can be turned alone, on top of what all the dead have: [the name of their scene, words, the stage they first
+## come on]. 0 for those who have no such stage: they always come, or stand at the end of one.
+const KINDS: Array[Array] = [
+	[&"draugr", "Draugr", 0], [&"archer", "Archer", 2], [&"leaper", "Leaper", 2], [&"bloated", "Bloated", 3],
+	[&"warlock", "Seidkona (mends, casts)", 3], [&"wolf", "Wolf", 4], [&"chanter", "Chanter (shields)", 5],
+	[&"shield_bearer", "Shield-bearer", 6], [&"hexer", "Hexer (curses)", 7],
+	[&"swarm", "All sent by the swarm", 0], [&"elite", "All elites", 0],
+	[&"jarl", "Boss: Hrodvar", 0], [&"seer", "Boss: Gullveig", 0], [&"garm", "Boss: Garm", 0],
+]
+## The first stage of one who never comes.
+const NEVER := 11
+## What was turned for a kind: times its health, blow and pace, and its first stage. Only those that were.
+static var kinds: Dictionary[StringName, Array] = {}
+## The artifacts he begins with.
+static var artifacts: Array[StringName] = []
 ## The support runes he begins with, empty for none, and the level of his skill rune and then of each of them.
 static var supports: Array[StringName] = [&"", &"", &"", &""]
 static var levels: Array[int] = [1, 1, 1, 1, 1]
 ## Where all of it is kept between games. Empty in the checks, which must not see it.
 static var path := "user://dev.cfg"
+const TRACE := 0.0001
 static var _shipped: Dictionary[StringName, Variant] = {}
 static var _loaded := false
 
@@ -132,9 +148,47 @@ static func is_last(stage: int) -> bool:
 	return stage >= length
 
 
-## The share of an enemy's health, blow and pace that these numbers make, on a stage: x, y and z.
-static func strength(stage: int, is_boss: bool) -> Vector3:
-	return Vector3(ease_of(stage) * (boss_health if is_boss else 1.0), foe_damage * (boss_damage if is_boss else 1.0), foe_speed)
+## What these numbers make of one who has just come, apart from the stage: times its health, blow and pace. Never
+## nothing, so that a blow turned down to nothing can be turned up again.
+static func strength(kind: StringName, is_boss: bool) -> Vector3:
+	return times_of(kind) * Vector3(boss_health if is_boss else 1.0, foe_damage * (boss_damage if is_boss else 1.0), foe_speed).maxf(TRACE)
+
+
+## All that these numbers make of one who stands there.
+static func strength_of(enemy: Draugr) -> Vector3:
+	var all := strength(enemy.kind, enemy is Boss)
+	all.x *= ease_of(enemy.level.depth)
+	if enemy.elite_name != "":
+		all *= times_of(&"elite")
+	if enemy.is_fodder:
+		all *= times_of(&"swarm")
+	return all
+
+
+static func times_of(kind: StringName) -> Vector3:
+	var own := kind_row(kind)
+	return Vector3(own[0], own[1], own[2]).maxf(TRACE)
+
+
+## Times its health, blow and pace, and the stage it first comes on.
+static func kind_row(kind: StringName) -> Array:
+	return kinds[kind] if kinds.has(kind) else [1.0, 1.0, 1.0, _first_stage(kind)]
+
+
+static func set_kind(kind: StringName, column: int, value: float) -> void:
+	var own := kind_row(kind).duplicate()
+	own[column] = roundi(value) if column == 3 else value
+	if own == [1.0, 1.0, 1.0, _first_stage(kind)]:
+		kinds.erase(kind)
+	else:
+		kinds[kind] = own
+
+
+static func _first_stage(kind: StringName) -> int:
+	for row: Array in KINDS:
+		if row[0] == kind:
+			return row[2]
+	return 0
 
 
 static func number(id: StringName) -> Variant:
@@ -162,7 +216,7 @@ static func changed() -> Array[StringName]:
 
 ## True when a run is not what the game ships: a number, a support rune, a level or the rises.
 static func is_tuned() -> bool:
-	return not changed().is_empty() or level_ups or supports.any(func(id: StringName) -> bool: return id != &"") or levels.any(func(level: int) -> bool: return level != 1)
+	return not changed().is_empty() or level_ups or not kinds.is_empty() or not artifacts.is_empty() or supports.any(func(id: StringName) -> bool: return id != &"") or levels.any(func(level: int) -> bool: return level != 1)
 
 
 static func reset() -> void:
@@ -170,11 +224,13 @@ static func reset() -> void:
 		set_number(row[0], float(shipped(row[0])))
 	supports.assign([&"", &"", &"", &""])
 	levels.assign([1, 1, 1, 1, 1])
+	kinds.clear()
+	artifacts.clear()
 	level_ups = false
 	deathless = false
 
 
-## His skill rune and the supports that fit it, in a bracer of their own. Its grade gives nothing.
+## His skill rune and the supports that fit it, in a bracer of their own whose grade gives nothing, and his artifacts.
 static func dress(inventory: Inventory, main: StringName) -> void:
 	inventory.main_rune = main
 	RuneLibrary.main = main
@@ -190,6 +246,8 @@ static func dress(inventory: Inventory, main: StringName) -> void:
 			bracer.sockets[bracer.socket_count] = rune
 			bracer.socket_count += 1
 	bracer.pack_links()
+	inventory.artifacts.held.assign(artifacts)
+	inventory.bless()
 	inventory.changed.emit()
 
 
@@ -199,6 +257,11 @@ static func told(main: StringName) -> String:
 	for i: int in supports.size():
 		if supports[i] != &"":
 			lines.append("support = %s, level %d" % [supports[i], levels[i + 1]])
+	if not artifacts.is_empty():
+		lines.append("artifacts = %s" % ", ".join(PackedStringArray(artifacts)))
+	for kind: StringName in kinds:
+		var own := kinds[kind]
+		lines.append("%s: health x%s, damage x%s, speed x%s%s" % [kind, own[0], own[1], own[2], ", from stage %d" % own[3] if own[3] > 0 else ""])
 	if level_ups:
 		lines.append("level_ups = on")
 	for id: StringName in changed():
@@ -216,6 +279,8 @@ static func save() -> void:
 	file.set_value("build", "supports", supports)
 	file.set_value("build", "levels", levels)
 	file.set_value("build", "level_ups", level_ups)
+	file.set_value("build", "artifacts", artifacts)
+	file.set_value("build", "kinds", kinds)
 	file.save(path)
 
 
@@ -240,6 +305,18 @@ static func load_once() -> void:
 		for i: int in levels.size():
 			levels[i] = clampi(int(grown[i]), 1, MOST_LEVEL)
 	level_ups = file.get_value("build", "level_ups", false) == true
+	var relics: Variant = file.get_value("build", "artifacts", [])
+	if relics is Array:
+		for id: Variant in relics:
+			if not Artifacts.row(StringName(str(id))).is_empty():
+				artifacts.append(StringName(str(id)))
+	var turned: Variant = file.get_value("build", "kinds", {})
+	if turned is Dictionary:
+		for row: Array in KINDS:
+			var own: Variant = turned.get(row[0])
+			if own is Array and own.size() == 4:
+				for column: int in 4:
+					set_kind(row[0], column, clampf(float(own[column]), 0.0, float(NEVER)))
 
 
 static func _self() -> Script:

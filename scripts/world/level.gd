@@ -246,7 +246,7 @@ func is_endless() -> bool:
 ## How long a stage's clock runs: longer with what he holds for it.
 func stage_time() -> float:
 	if Bare.on:
-		return Bare.minutes * 60.0
+		return Bare.minutes * 60.0 + (player.inventory.stat(&"stage_time", 0.0) if player != null else 0.0)
 	return STAGE_TIME + (player.inventory.stat(&"stage_time", 0.0) if player != null else 0.0)
 
 
@@ -377,6 +377,10 @@ func _clear(p_depth: int, map_seed: int) -> void:
 func spawn(scene: PackedScene, at: Vector2) -> Draugr:
 	var enemy: Draugr = scene.instantiate()
 	enemy.setup(self, map.constrain(at, Draugr.RADIUS))
+	enemy.kind = scene.resource_path.get_file().get_basename()
+	if Bare.on:
+		# Its health is eased for the stage in Run.first_ease already.
+		enemy.rescale(Bare.strength(enemy.kind, enemy is Boss))
 	enemies.append(enemy)
 	actors.add_child(enemy)
 	return enemy
@@ -761,21 +765,32 @@ func _kind(index: int) -> PackedScene:
 	if special < leapers_in_pack():
 		return LEAPER
 	special -= leapers_in_pack()
-	return BLOATED if special < depth / BLOATED_FROM and special < 2 else DRAUGR
+	return BLOATED if special < bloated_in_pack() else DRAUGR
+
+
+## One more every BLOATED_FROM stages, up to two.
+func bloated_in_pack() -> int:
+	var first := _from(&"bloated", BLOATED_FROM)
+	return 0 if depth < first else mini(1 + (depth - first) / BLOATED_FROM, 2)
+
+
+## The stage a kind first comes on: the dev menu can turn it in a bare run.
+static func _from(kind: StringName, usual: int) -> int:
+	return Bare.kind_row(kind)[3] if Bare.on else usual
 
 
 ## Who comes with the swarm, for a roll from 0 to 1: mostly claws, and the kinds a map's packs hold from
 ## the same maps on. Below 0 it is the warlock who comes with some groups, or nothing before her maps.
 func swarm_kind(roll: float) -> PackedScene:
 	if roll < 0.0:
-		return WARLOCK if depth >= WARLOCKS_FROM else null
-	if roll < 0.14 and depth >= ARCHERS_FROM:
+		return WARLOCK if depth >= _from(&"warlock", WARLOCKS_FROM) else null
+	if roll < 0.14 and depth >= _from(&"archer", ARCHERS_FROM):
 		return ARCHER
-	if roll < 0.26 and depth >= LEAPERS_FROM:
+	if roll < 0.26 and depth >= _from(&"leaper", LEAPERS_FROM):
 		return LEAPER
-	if roll < 0.34 and depth >= BLOATED_FROM:
+	if roll < 0.34 and depth >= _from(&"bloated", BLOATED_FROM):
 		return BLOATED
-	if roll < 0.46 and depth >= WOLVES_FROM:
+	if roll < 0.46 and depth >= _from(&"wolf", WOLVES_FROM):
 		return WOLF
 	return DRAUGR
 
@@ -783,7 +798,7 @@ func swarm_kind(roll: float) -> PackedScene:
 ## Who stands back in a boss fight's group, for a roll from 0 to 1: mostly bows, and the spell kinds from
 ## their own maps on. Nobody before the first of them.
 static func boss_fight_kind(at_depth: int, roll: float) -> PackedScene:
-	var kinds: Array = [[ARCHER, ARCHERS_FROM, 0.6], [WARLOCK, WARLOCKS_FROM, 0.15], [CHANTER, CHANTERS_FROM, 0.15], [HEXER, HEXERS_FROM, 0.1]]
+	var kinds: Array = [[ARCHER, _from(&"archer", ARCHERS_FROM), 0.6], [WARLOCK, _from(&"warlock", WARLOCKS_FROM), 0.15], [CHANTER, _from(&"chanter", CHANTERS_FROM), 0.15], [HEXER, _from(&"hexer", HEXERS_FROM), 0.1]]
 	var open: Array = kinds.filter(func(kind: Array) -> bool: return at_depth >= kind[1])
 	var whole := 0.0
 	for kind: Array in open:
@@ -797,7 +812,7 @@ static func boss_fight_kind(at_depth: int, roll: float) -> PackedScene:
 
 
 func leapers_in_pack() -> int:
-	return 0 if depth < LEAPERS_FROM else 1 if depth < TWO_LEAPERS_FROM and not Menace.kinds(depth) else 2
+	return 0 if depth < _from(&"leaper", LEAPERS_FROM) else 1 if depth < TWO_LEAPERS_FROM and not Menace.kinds(depth) else 2
 
 
 func leapers_leaping() -> int:
@@ -806,7 +821,7 @@ func leapers_leaping() -> int:
 
 ## One more every second map.
 func archers_in_pack() -> int:
-	return 0 if depth < ARCHERS_FROM else mini(ARCHERS + (depth - ARCHERS_FROM) / 2, MOST_ARCHERS)
+	return 0 if depth < _from(&"archer", ARCHERS_FROM) else mini(ARCHERS + (depth - _from(&"archer", ARCHERS_FROM)) / 2, MOST_ARCHERS)
 
 
 func wolves_pouncing() -> int:
@@ -814,23 +829,23 @@ func wolves_pouncing() -> int:
 
 
 func has_hexers(pack: int) -> bool:
-	return depth >= HEXERS_FROM and pack % 3 == 1
+	return depth >= _from(&"hexer", HEXERS_FROM) and pack % 3 == 1
 
 
 func has_warlock(pack: int) -> bool:
-	return depth >= WARLOCKS_FROM and (pack % 2 == 1 if Menace.kinds(depth) else pack % 3 == 2)
+	return depth >= _from(&"warlock", WARLOCKS_FROM) and (pack % 2 == 1 if Menace.kinds(depth) else pack % 3 == 2)
 
 
 func has_shields(pack: int) -> bool:
-	return depth >= SHIELDS_FROM and pack % 2 == 1
+	return depth >= _from(&"shield_bearer", SHIELDS_FROM) and pack % 2 == 1
 
 
 func has_chanter(pack: int) -> bool:
-	return depth >= CHANTERS_FROM and pack % 2 == 0
+	return depth >= _from(&"chanter", CHANTERS_FROM) and pack % 2 == 0
 
 
 func has_wolves(pack: int) -> bool:
-	return depth >= WOLVES_FROM and pack % WOLF_PACK_EACH == 1
+	return depth >= _from(&"wolf", WOLVES_FROM) and pack % WOLF_PACK_EACH == 1
 
 
 func archers_aiming() -> int:

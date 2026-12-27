@@ -12,7 +12,12 @@ const WORDS := 13
 ## Which groups stand in which column, after the runes in the first.
 const COLUMNS: Array[Array] = [["Skill"], ["Player", "Enemies"], ["Stages"]]
 
+const TABS: Array[String] = ["Numbers", "Enemy types", "Artifacts"]
+## Artifacts about experience and finds: a bare run has none of that unless its levels are on.
+const NEEDS_LEVELS: Array[StringName] = [&"mead", &"bargain", &"draupnir", &"ring"]
+
 var main: Main
+var _tab := 0
 var _page: Control
 ## What is said at the foot of the page, about the last thing done.
 var _said: Label
@@ -52,7 +57,34 @@ func _fill() -> void:
 	page.position = Vector2((size.x - SIZE.x) / 2.0, 14.0)
 	_page = page
 	add_child(page)
-	page.add_child(_words("Dev menu    P or Esc: back to the fight.    * = from the next stage or restart", 16, Palette.GOLD))
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 10)
+	page.add_child(top)
+	for i: int in TABS.size():
+		var tab := _button(TABS[i], show_tab.bind(i))
+		tab.custom_minimum_size = Vector2(130, 30)
+		tab.toggle_mode = true
+		tab.button_pressed = i == _tab
+		top.add_child(tab)
+	top.add_child(_words("    P or Esc: back to the fight.    * = from the next stage or restart", 15, Palette.GOLD))
+	match _tab:
+		0:
+			_fill_numbers(page)
+		1:
+			_fill_kinds(page)
+		2:
+			_fill_artifacts(page)
+	_said = _words("", 14, Palette.BETTER)
+	page.add_child(_said)
+
+
+func show_tab(tab: int) -> void:
+	_tab = tab
+	# The button that asked for it is part of the page that goes.
+	_fill.call_deferred()
+
+
+func _fill_numbers(page: VBoxContainer) -> void:
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 22)
 	page.add_child(columns)
@@ -75,8 +107,86 @@ func _fill() -> void:
 				Bare.level_ups = on
 				main.level.levels = on)
 			_add_actions(column)
-	_said = _words("", 14, Palette.BETTER)
-	page.add_child(_said)
+
+
+## A row for each kind of the dead: times what all of them have, and the stage it first comes on.
+func _fill_kinds(page: VBoxContainer) -> void:
+	page.add_child(_words("Times the numbers for all enemies on the first page. A first stage of %d is never." % Bare.NEVER, 14, Palette.QUIET))
+	var table := GridContainer.new()
+	table.columns = 5
+	table.add_theme_constant_override("h_separation", 26)
+	table.add_theme_constant_override("v_separation", 5)
+	page.add_child(table)
+	for head: String in ["Enemy", "Health x", "Damage x", "Speed x", "First stage *"]:
+		table.add_child(_words(head, 16, Palette.LIT))
+	for row: Array in Bare.KINDS:
+		var kind: StringName = row[0]
+		var title := _words(row[1], WORDS + 2, Palette.IDLE)
+		title.custom_minimum_size.x = 260
+		table.add_child(title)
+		var mark := func() -> void: title.add_theme_color_override("font_color", Palette.GOLD if Bare.kinds.has(kind) else Palette.IDLE)
+		mark.call()
+		for column: int in 4:
+			if column == 3 and row[2] == 0:
+				table.add_child(Control.new())
+				continue
+			var field := _field(1, Bare.NEVER, 1, Bare.kind_row(kind)[3]) if column == 3 else _field(0.0 if column == 1 else 0.05, 10.0, 0.05, Bare.kind_row(kind)[column])
+			field.custom_minimum_size.x = 130
+			field.value_changed.connect(func(value: float) -> void:
+				turn_kind(kind, column, value)
+				mark.call())
+			table.add_child(field)
+
+
+## All artifacts, each held or not. Those that do nothing for his skill are dim.
+func _fill_artifacts(page: VBoxContainer) -> void:
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 20)
+	page.add_child(line)
+	line.add_child(_words("Click to hold one. Dim: does nothing for this skill. A star: only with level ups on.", 14, Palette.QUIET))
+	line.add_child(_button("Drop all", func() -> void:
+		Bare.artifacts.clear()
+		_dress()
+		_fill.call_deferred()))
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 4)
+	page.add_child(grid)
+	for one: Array in Artifacts.ALL:
+		var id: StringName = one[0]
+		var button := _button("", Callable())
+		button.toggle_mode = true
+		button.button_pressed = Bare.artifacts.has(id)
+		button.custom_minimum_size = Vector2(402, 39)
+		button.tooltip_text = "%s\n%s" % [one[1], one[2]]
+		var words := VBoxContainer.new()
+		words.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		words.offset_left = 10.0
+		words.offset_top = 1.0
+		words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		words.add_theme_constant_override("separation", -3)
+		var title := _words(one[1] + (" *" if NEEDS_LEVELS.has(id) else ""), WORDS + 1, Palette.IDLE)
+		var says := _words(one[2], WORDS - 1, Palette.QUIET)
+		says.custom_minimum_size.x = 384.0
+		says.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		words.add_child(title)
+		words.add_child(says)
+		words.modulate.a = 1.0 if Artifacts.fits(id, [main.bare] as Array[StringName]) else 0.45
+		button.add_child(words)
+		var mark := func() -> void: title.add_theme_color_override("font_color", Palette.GOLD if button.button_pressed else Palette.IDLE)
+		mark.call()
+		button.toggled.connect(func(on: bool) -> void:
+			hold(id, on)
+			mark.call())
+		grid.add_child(button)
+
+
+func hold(id: StringName, on: bool) -> void:
+	Bare.artifacts.erase(id)
+	if on:
+		Bare.artifacts.append(id)
+	_dress()
 
 
 func _add_runes(column: VBoxContainer) -> void:
@@ -149,28 +259,34 @@ func _add_number(column: VBoxContainer, number: Array) -> void:
 
 ## Sets a number, and brings what stands in the fight in line with it.
 func turn(id: StringName, value: float) -> void:
-	var level := main.level
+	_bring_in_line(Bare.set_number.bind(id, value))
+
+
+## Sets a number of one kind: its health, blow, pace or first stage.
+func turn_kind(kind: StringName, column: int, value: float) -> void:
+	_bring_in_line(Bare.set_kind.bind(kind, column, value))
+
+
+func _bring_in_line(change: Callable) -> void:
 	var player := main.player
 	var share := player.health / player.max_health()
-	var before := [Bare.strength(level.depth, false), Bare.strength(level.depth, true)]
-	Bare.set_number(id, value)
-	for enemy: Draugr in level.enemies:
-		var was: Vector3 = before[int(enemy is Boss)]
-		var now := Bare.strength(level.depth, enemy is Boss)
-		enemy.rescale(Vector3(_times(was.x, now.x), _times(was.y, now.y), _times(was.z, now.z)))
+	var before: Array = main.level.enemies.map(Bare.strength_of)
+	change.call()
+	for i: int in main.level.enemies.size():
+		main.level.enemies[i].rescale(Bare.strength_of(main.level.enemies[i]) / before[i])
 	# The skill, his dodges and all else he has are worked out again.
 	player.inventory.changed.emit()
 	if not player.is_dead():
 		player.health = share * player.max_health()
 
 
-## A blow that was turned down to nothing cannot be turned up again: those who stand there keep a trace of it.
-static func _times(was: float, now: float) -> float:
-	return maxf(now, 0.0001) / maxf(was, 0.0001)
-
-
 func _dress() -> void:
-	Bare.dress(main.player.inventory, main.bare)
+	var player := main.player
+	var share := player.health / player.max_health()
+	Bare.dress(player.inventory, main.bare)
+	# An artifact can change how much he has.
+	if not player.is_dead():
+		player.health = share * player.max_health()
 
 
 func _add_stage(column: VBoxContainer) -> void:
@@ -244,7 +360,7 @@ func reset() -> void:
 	# One by one, so that the dead who stand there follow.
 	for number: Array in Bare.NUMBERS:
 		turn(number[0], float(Bare.shipped(number[0])))
-	Bare.reset()
+	_bring_in_line(Bare.reset)
 	main.level.levels = false
 	_dress()
 
@@ -276,7 +392,8 @@ func _button(title: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = title
 	button.add_theme_font_size_override("font_size", WORDS)
-	button.pressed.connect(action)
+	if action.is_valid():
+		button.pressed.connect(action)
 	return button
 
 

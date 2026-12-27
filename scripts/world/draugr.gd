@@ -77,6 +77,8 @@ var ground := Vector2.ZERO
 const CULL_COLOR := Color("c8f0a0")
 var health := 1.0
 var max_health := 1.0
+## The name of its scene, set as it comes: what the dev menu knows it by.
+var kind: StringName = &"draugr"
 var damage := 8.0
 ## Touching him hurts: this share of his blow when their bodies overlap, and not again for TOUCH_WAIT seconds.
 ## The wound-up blow stays the hard one. A body is touched a little inside its rim, so brushing past is free.
@@ -169,10 +171,6 @@ func setup(p_level: Level, at: Vector2) -> void:
 	health = max_health
 	damage = 5.0 * pow(1.12, level.depth - 1) * Run.late_damage(level.depth) * Menace.eased(Menace.damage, level.depth)
 	_speed = randf_range(150.0, 205.0) * level.offer.times(MapOffer.Danger.HASTE, MapOffer.FASTER) * Run.late_haste(level.depth) * Menace.eased(Menace.speed, level.depth)
-	if Bare.on:
-		# Their health is eased in Run.first_ease already.
-		damage *= Bare.foe_damage
-		_speed *= Bare.foe_speed
 	_fan = randf_range(-1.0, 1.0)
 	_walk = randf() * TAU
 
@@ -198,6 +196,8 @@ func make_fodder() -> void:
 	max_health *= Menace.fodder_health
 	health = max_health
 	damage *= Menace.fodder_damage
+	if Bare.on:
+		rescale(Bare.times_of(&"swarm"))
 
 
 ## An elite's lit edge is its own colour, a boss's is gold: they are told from the crowd at a glance.
@@ -230,6 +230,8 @@ func make_elite(index: int) -> void:
 	health = max_health
 	_speed *= elite[4]
 	damage *= elite[5]
+	if Bare.on:
+		rescale(Bare.times_of(&"elite"))
 	radius *= elite[2]
 	bar_height *= elite[2]
 	_place_bar()

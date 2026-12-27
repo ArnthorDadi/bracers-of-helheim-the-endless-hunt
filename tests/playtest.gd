@@ -589,6 +589,62 @@ func _check_dev() -> void:
 	menu.reset()
 	menu.close()
 	_expect("reset, he and the dead are as shipped", not Bare.is_tuned() and is_equal_approx(player.max_health(), 100.0) and player.skills[0].rune.id == &"jotunn")
+	# One kind alone, and artifacts.
+	menu.open()
+	_main._start_bare_stage(2)
+	paused = true
+	var archer: Draugr = level.enemies.filter(func(one: Draugr) -> bool: return one is Archer and one.elite_name == "")[0]
+	var plain: Draugr = level.enemies.filter(func(one: Draugr) -> bool: return one.kind == &"draugr" and one.elite_name == "")[0]
+	var elite: Draugr = level.enemies.filter(func(one: Draugr) -> bool: return one.elite_name != "")[0]
+	var one_was := [archer.max_health, archer.damage, archer._speed, plain.max_health, elite.max_health, level.boss.max_health, level.boss._speed]
+	menu.turn_kind(&"archer", 0, 3.0)
+	menu.turn_kind(&"archer", 1, 0.0)
+	menu.turn_kind(&"archer", 2, 0.5)
+	menu.turn_kind(&"elite", 0, 2.0)
+	menu.turn_kind(level.boss.kind, 0, 0.5)
+	menu.turn(&"foe_speed", 1.5)
+	_expect("one kind is turned and no other: archers, elites, this boss", is_equal_approx(archer.max_health, one_was[0] * 3.0) and archer.damage < 0.01 and is_equal_approx(archer._speed, one_was[2] * 0.75)
+		and is_equal_approx(plain.max_health, one_was[3]) and is_equal_approx(elite.max_health, one_was[4] * 2.0) and is_equal_approx(level.boss.max_health, one_was[5] * 0.5) and is_equal_approx(level.boss._speed, one_was[6] * 1.5))
+	menu.turn_kind(&"archer", 1, 1.0)
+	_expect("a blow turned to nothing comes back", is_equal_approx(archer.damage, one_was[1]))
+	var fresh := level.spawn(Level.ARCHER, archer.ground)
+	var fresh_boss := level.spawn(Level.BOSSES[level.boss_kind], archer.ground)
+	_expect("who comes later is the same, a boss's pace too", is_equal_approx(fresh.max_health, archer.max_health) and is_equal_approx(fresh.damage, archer.damage) and is_equal_approx(fresh_boss._speed, level.boss._speed) and is_equal_approx(fresh_boss.max_health, level.boss.max_health))
+	menu.show_tab(1)
+	await process_frame
+	await process_frame
+	await _screenshot("dev_kinds")
+	# Every kind has its usual first stage, and one can be let in early or kept out.
+	_expect("the first stages are those of a hunt", Bare._first_stage(&"archer") == Level.ARCHERS_FROM and Bare._first_stage(&"leaper") == Level.LEAPERS_FROM and Bare._first_stage(&"bloated") == Level.BLOATED_FROM and Bare._first_stage(&"warlock") == Level.WARLOCKS_FROM
+		and Bare._first_stage(&"wolf") == Level.WOLVES_FROM and Bare._first_stage(&"chanter") == Level.CHANTERS_FROM and Bare._first_stage(&"shield_bearer") == Level.SHIELDS_FROM and Bare._first_stage(&"hexer") == Level.HEXERS_FROM)
+	menu.turn_kind(&"hexer", 3, 1.0)
+	menu.turn_kind(&"archer", 3, Bare.NEVER)
+	_main._start_bare_stage(2)
+	_expect("hexers can come early and archers never", level.enemies.any(func(one: Draugr) -> bool: return one.kind == &"hexer") and not level.enemies.any(func(one: Draugr) -> bool: return one is Archer))
+	menu.show_tab(2)
+	await process_frame
+	await process_frame
+	menu.hold(&"megingjord", true)
+	menu.hold(&"gungnir", true)
+	_expect("artifacts are his at once", is_equal_approx(player.max_health(), 120.0) and is_equal_approx(player.health, 120.0) and player.inventory.artifacts.held.size() == 2)
+	menu._fill()
+	await process_frame
+	await process_frame
+	await _screenshot("dev_artifacts")
+	_expect("all of it is told", Bare.told(_main.bare).contains("artifacts = megingjord, gungnir") and Bare.told(_main.bare).contains("hexer: health x1.0, damage x1.0, speed x1.0, from stage 1"))
+	menu.close()
+	Bare.reset()
+	Bare._loaded = false
+	Bare.load_once()
+	_main._start_bare()
+	_expect("and kept for the next run", player.inventory.artifacts.held.size() == 2 and Bare.kind_row(&"hexer")[3] == 1 and is_equal_approx(Bare.kind_row(&"archer")[0], 3.0))
+	menu.hold(&"gungnir", false)
+	_expect("one can be put away", player.inventory.artifacts.held == ([&"megingjord"] as Array[StringName]))
+	menu.open()
+	menu.show_tab(0)
+	menu.reset()
+	menu.close()
+	_expect("a reset takes them all", not Bare.is_tuned() and player.inventory.artifacts.held.is_empty() and is_equal_approx(player.max_health(), 100.0))
 	# Rises, as in a hunt: a level gained offers a choice, and what he takes is his.
 	Bare.level_ups = true
 	_main._start_bare()
