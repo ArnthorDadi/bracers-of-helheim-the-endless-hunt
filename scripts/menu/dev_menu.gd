@@ -2,7 +2,7 @@ class_name DevMenu
 extends Control
 ## Turns the numbers of a bare run while it is played, to find out what makes its start fun. P or F1 opens it.
 ## A change holds at once, for him and for the dead that stand there; the rows with a star wait for the next stage.
-## All of it is kept (Bare.save), and Copy puts it into words to send.
+## All of it is written to balance.cfg in the project (Bare.save), and Copy puts it into words to send.
 
 ## Whatever he points at is explained at the foot of the page: what it does on the left, what it comes to now on the right.
 
@@ -16,8 +16,10 @@ const COLUMNS: Array[Array] = [["Skill"], ["Player", "Enemies"], ["Stages"]]
 
 ## Where the foot begins.
 const FOOT := 566.0
+## Seconds between looks for something to save.
+const SAVE_EACH := 0.5
 const INTRO: Array[String] = [
-	"Everything on this page holds for the whole run. Change a number with its slider, its arrows, or by typing. What stands in the fight changes with it at once. All of it is kept when you close the game, on this computer only.",
+	"Everything on this page holds for the whole run. Change a number with its slider, its arrows, or by typing. What stands in the fight changes with it at once. All of it is saved to balance.cfg in the project folder as you change it: commit that file to play with the same numbers on another computer.",
 	"Each row changes one kind of enemy, on top of the numbers for all enemies on the first page. The right side shows what that kind really has on the stage you are on.",
 	"Artifacts change you for the whole run. In a full game they come from chests and bosses. Here you hold whichever you click, from the start. Together they can add at most 40% to the damage of a hit.",
 ]
@@ -39,6 +41,7 @@ var _told := Callable()
 var _about: Dictionary[Control, Callable] = {}
 ## Called after every change, to write what stands on the page anew.
 var _rewrite: Array[Callable] = []
+var _save_in := SAVE_EACH
 ## The place a rune is being chosen for, 0 for the main one, or -1 while none is.
 var _choosing := -1
 
@@ -64,9 +67,24 @@ func open() -> void:
 	_fill()
 
 
+## Written as it is turned, so that nothing is lost however the game is closed. Only a change is written.
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	_save_in -= delta
+	if _save_in <= 0.0:
+		_save()
+
+
+func _save() -> void:
+	_save_in = SAVE_EACH
+	if not Bare.save():
+		_said.text = "Not saved: balance.cfg cannot be %s." % ("read" if Bare.unreadable else "written")
+
+
 func close() -> void:
 	visible = false
-	Bare.save()
+	_save()
 	get_tree().paused = false
 
 
@@ -356,6 +374,8 @@ func choose_rune(at: int, id: StringName) -> void:
 		Bare.supports[at - 1] = id
 	else:
 		main.bare = id
+		Bare.skill = id
+		BareMenu.last = -1
 		var worn := RuneLibrary.find(id)
 		for i: int in Bare.supports.size():
 			if Bare.supports[i] != &"" and not RuneLibrary.find(Bare.supports[i]).supports(worn):

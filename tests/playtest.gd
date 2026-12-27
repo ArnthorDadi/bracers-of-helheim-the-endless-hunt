@@ -56,6 +56,7 @@ func _initialize() -> void:
 	seed(1)
 	Settings.path = ""
 	Bare.path = ""
+	Bare.old_path = ""
 	_run.call_deferred()
 
 
@@ -562,6 +563,9 @@ func _check_dev() -> void:
 	over.position = (tiles[3] as Button).get_global_rect().get_center()
 	over.global_position = over.position
 	root.push_input(over)
+	# Without a window there is no mouse to point with.
+	if DisplayServer.get_name() == "headless":
+		(tiles[3] as Button).mouse_entered.emit()
 	await process_frame
 	var named := ((tiles[3] as Button).get_child(0).get_child(0) as Label).text
 	_expect("pointing at a rune tells about it before it is chosen: %s" % named, menu._choosing == 1 and tiles.size() > 15 and menu._title.text == named and menu._now.text.contains("Without") and Bare.supports[0] == &"")
@@ -617,6 +621,8 @@ func _check_dev() -> void:
 	await process_frame
 	await process_frame
 	_expect("P goes back to the fight", not menu.visible and not paused)
+	var text := FileAccess.get_file_as_string(Bare.path)
+	_expect("the file has every number, rune and enemy, a line each", text.contains("\nhealth=300.0\n") and text.contains("\nrun_speed=235.0\n") and text.contains("supports=[\"splinter\", ") and text.contains("\narcher=[1.0, 1.0, 1.0, 2]\n"))
 	# As if the game was started again.
 	Bare.reset()
 	_expect("a reset is the shipped game", not Bare.is_tuned())
@@ -720,6 +726,44 @@ func _check_dev() -> void:
 	var stood := level.enemies.size()
 	var felled := menu.kill(false)
 	_expect("it fells all but the boss: %d of %d" % [felled, stood], felled >= stood - 1 and level.boss != null and level.boss.health > 0.0)
+	# What is turned is in the file while the menu is still open, and one pulled from the repo holds when it is read.
+	menu.open()
+	menu.turn(&"run_speed", 300.0)
+	menu.choose_rune(0, &"storm")
+	await _frames(40)
+	var now := FileAccess.get_file_as_string(Bare.path)
+	_expect("a change is in the file at once, and the skill", now.contains("\nrun_speed=300.0\n") and now.contains("skill=\"storm\""))
+	menu.close()
+	_write(Bare.path, now.replace("run_speed=300.0", "run_speed=320").replace("wolf=[1.0", "wolf=[2.5"))
+	menu.open()
+	menu.close()
+	_expect("looking alone does not write over it", FileAccess.get_file_as_string(Bare.path).contains("run_speed=320"))
+	Bare.load_now()
+	_expect("a file changed elsewhere holds", is_equal_approx(Bare.run_speed, 320.0) and is_equal_approx(Bare.kind_row(&"wolf")[0], 2.5) and Bare.skill == &"storm")
+	# A merge left unfinished is not written over.
+	var torn := "<<<<<<< HEAD\n[numbers]\nhealth=200.0\n=======\nhealth=300.0\n>>>>>>> other\n"
+	_write(Bare.path, torn)
+	Bare.load_now()
+	Bare.health = 500.0
+	_expect("a file that cannot be read is left alone", Bare.unreadable and not Bare.save() and FileAccess.get_file_as_string(Bare.path) == torn)
+	# What was turned before the file was in the repo comes along, once.
+	DirAccess.remove_absolute(Bare.path)
+	Bare.old_path = Bare.path + ".before"
+	_write(Bare.old_path, "[numbers]\n\nhealth=250.0\n\n[build]\n\nsupports=Array[StringName]([&\"splinter\", &\"\", &\"\", &\"\"])\nlevels=Array[int]([3, 1, 1, 1, 1])\nlevel_ups=false\nartifacts=Array[StringName]([&\"pelt\"])\nkinds=Dictionary[StringName, Array]({\n&\"archer\": [3.0, 1.0, 1.0, 2]\n})\n")
+	Bare.load_now()
+	_expect("the old file is taken over", is_equal_approx(Bare.health, 250.0) and Bare.supports[0] == &"splinter" and Bare.levels[0] == 3 and Bare.artifacts == ([&"pelt"] as Array[StringName]) and is_equal_approx(Bare.kind_row(&"archer")[0], 3.0)
+		and FileAccess.get_file_as_string(Bare.path).contains("health=250.0") and not FileAccess.file_exists(Bare.old_path))
+	DirAccess.remove_absolute(Bare.old_path + ".old")
+	Bare.old_path = ""
+	# The one in the repo is whole.
+	DirAccess.remove_absolute(Bare.path)
+	var its := Bare.path
+	Bare.path = "res://balance.cfg"
+	Bare.load_now()
+	_expect("the file of the project can be read", FileAccess.file_exists(Bare.path) and not Bare.unreadable)
+	Bare.path = its
+	Bare.reset()
+	Bare.skill = &"mjolnir"
 	await _close()
 	DirAccess.remove_absolute(Bare.path)
 	Bare.path = ""
@@ -7209,3 +7253,11 @@ func _check_elite_hunt() -> void:
 		named >= plain_named + 4 and level.enemies.size() - named == plain_all - plain_named and relics == 3)
 	await _close()
 
+
+func _write(path: String, text: String) -> void:
+	FileAccess.open(path, FileAccess.WRITE).store_string(text)
+
+
+func _frames(count: int) -> void:
+	for i: int in count:
+		await process_frame

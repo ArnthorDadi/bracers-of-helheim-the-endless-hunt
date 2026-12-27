@@ -95,8 +95,17 @@ static var artifacts: Array[StringName] = []
 ## The support runes he begins with, empty for none, and the level of his skill rune and then of each of them.
 static var supports: Array[StringName] = [&"", &"", &"", &""]
 static var levels: Array[int] = [1, 1, 1, 1, 1]
-## Where all of it is kept between games. Empty in the checks, which must not see it.
-static var path := "user://dev.cfg"
+## The skill the menu starts on.
+static var skill: StringName = &"mjolnir"
+## Where all of it is kept: in the project, so that it goes with the repo from one computer to another. A game that was
+## exported cannot write there. Empty in the checks, which must not see it.
+static var path := "user://balance.cfg" if OS.has_feature("template") else "res://balance.cfg"
+## Where it was kept before.
+static var old_path := "user://dev.cfg"
+## The file is there but makes no sense, as after a merge that was not finished. It is not written over.
+static var unreadable := false
+## What the file says, as last read or written here.
+static var _kept := ""
 const TRACE := 0.0001
 static var _shipped: Dictionary[StringName, Variant] = {}
 static var _loaded := false
@@ -270,38 +279,100 @@ static func told(main: StringName) -> String:
 	return "\n".join(lines)
 
 
-static func save() -> void:
+## Every number as the file has it. One to a line, so that a change is one line in the repo.
+static func written() -> String:
+	var lines: PackedStringArray = [
+		"; The numbers of the bare run. The dev menu (P or F1) reads this file and writes it.",
+		"; It holds over the numbers in scripts/bare.gd. Can be edited by hand while the game is closed.",
+		"", "[numbers]"]
+	var group := ""
+	for row: Array in NUMBERS:
+		if row[1] != group:
+			group = row[1]
+			lines.append_array(["", "; %s" % group])
+		lines.append("%s=%s" % [row[0], _plain(number(row[0]))])
+	lines.append_array(["", "[build]", "", "; The skill the menu starts on, its level and then the level of each support rune."])
+	lines.append("skill=%s" % var_to_str(String(skill)))
+	lines.append("levels=%s" % str(levels))
+	lines.append("supports=%s" % _names(supports))
+	lines.append("artifacts=%s" % _names(artifacts))
+	lines.append("level_ups=%s" % level_ups)
+	lines.append_array(["", "[enemies]", "", "; Times its health, damage and speed, and the first stage it comes on (0: has none, %d: never)." % NEVER])
+	for row: Array in KINDS:
+		var own := kind_row(row[0])
+		lines.append("%s=[%s, %s, %s, %d]" % [row[0], _plain(float(own[0])), _plain(float(own[1])), _plain(float(own[2])), own[3]])
+	return "\n".join(lines) + "\n"
+
+
+static func _plain(value: Variant) -> String:
+	return str(value) if value is int else str(snappedf(value, 0.0001))
+
+
+static func _names(ids: Array[StringName]) -> String:
+	return "[%s]" % ", ".join(PackedStringArray(ids.map(func(id: StringName) -> String: return var_to_str(String(id)))))
+
+
+## Writes the file if anything was turned since it was last read or written. False when it could not.
+static func save() -> bool:
 	if path == "":
-		return
-	var file := ConfigFile.new()
-	# Only what was changed, so that a number the game ships later is not held back by an old file.
-	for id: StringName in changed():
-		file.set_value("numbers", id, number(id))
-	file.set_value("build", "supports", supports)
-	file.set_value("build", "levels", levels)
-	file.set_value("build", "level_ups", level_ups)
-	file.set_value("build", "artifacts", artifacts)
-	file.set_value("build", "kinds", kinds)
-	file.save(path)
+		return true
+	if unreadable:
+		return false
+	var text := written()
+	if text == _kept:
+		return true
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null or not file.store_string(text):
+		push_error("Could not write %s" % path)
+		return false
+	_kept = text
+	return true
 
 
 static func load_once() -> void:
-	if _loaded or path == "":
+	if not _loaded:
+		load_now()
+
+
+## Reads the file again, so that one pulled from the repo holds from the next run.
+static func load_now() -> void:
+	if path == "":
 		return
 	_loaded = true
-	_remember()
+	_kept = ""
+	unreadable = false
+	var spared := deathless
+	reset()
+	deathless = spared
+	if FileAccess.file_exists(path):
+		unreadable = not _read(path)
+		if unreadable:
+			push_error("%s cannot be read, so it is left alone and the shipped numbers are used" % path)
+			return
+		_kept = written()
+	# What was turned before the file was in the repo, taken over once.
+	if old_path != "" and FileAccess.file_exists(old_path):
+		if is_tuned() or (_read(old_path) and save()):
+			DirAccess.rename_absolute(old_path, old_path + ".old")
+
+
+static func _read(from: String) -> bool:
 	var file := ConfigFile.new()
-	if file.load(path) != OK:
-		return
+	if file.load(from) != OK:
+		return false
 	for row: Array in NUMBERS:
 		var value: Variant = file.get_value("numbers", row[0], shipped(row[0]))
 		if value is float or value is int:
 			set_number(row[0], clampf(float(value), row[3], row[4]))
+	var first := StringName(str(file.get_value("build", "skill", skill)))
+	if SKILLS.any(func(row: Array) -> bool: return row[0] == first):
+		skill = first
 	var held: Variant = file.get_value("build", "supports", [])
 	var grown: Variant = file.get_value("build", "levels", [])
 	if held is Array and held.size() == supports.size():
 		for i: int in supports.size():
-			supports[i] = StringName(str(held[i]))
+			var id := StringName(str(held[i]))
+			supports[i] = id if RuneLibrary.all().any(func(rune: Rune) -> bool: return rune.id == id) else &""
 	if grown is Array and grown.size() == levels.size():
 		for i: int in levels.size():
 			levels[i] = clampi(int(grown[i]), 1, MOST_LEVEL)
@@ -309,15 +380,19 @@ static func load_once() -> void:
 	var relics: Variant = file.get_value("build", "artifacts", [])
 	if relics is Array:
 		for id: Variant in relics:
-			if not Artifacts.row(StringName(str(id))).is_empty():
-				artifacts.append(StringName(str(id)))
+			var relic := StringName(str(id))
+			if not Artifacts.row(relic).is_empty() and not artifacts.has(relic):
+				artifacts.append(relic)
+	# The old file had all kinds in one value.
 	var turned: Variant = file.get_value("build", "kinds", {})
-	if turned is Dictionary:
-		for row: Array in KINDS:
-			var own: Variant = turned.get(row[0])
-			if own is Array and own.size() == 4:
-				for column: int in 4:
-					set_kind(row[0], column, clampf(float(own[column]), 0.0, float(NEVER)))
+	for row: Array in KINDS:
+		var own: Variant = file.get_value("enemies", row[0], turned.get(row[0], []) if turned is Dictionary else [])
+		if own is Array and own.size() == 4:
+			for column: int in 4:
+				# Those who always come have no first stage to turn.
+				if column < 3 or row[2] > 0:
+					set_kind(row[0], column, clampf(float(own[column]), 1.0 if column == 3 else 0.0, float(NEVER)))
+	return true
 
 
 static func _self() -> Script:
