@@ -13,7 +13,7 @@ func _ready() -> void:
 	row_height = 34.0
 	font_size = 20
 	Bare.load_now()
-	add_note("balance.cfg cannot be read. Playing with the shipped numbers." if Bare.unreadable else "Your changes from balance.cfg are on." if Bare.is_tuned() else "Bare run: one skill, three stages. Clear each room to go on. Nothing is saved.")
+	add_note("balance.cfg cannot be read. Playing with the shipped numbers." if Bare.unreadable else "Your changes from balance.cfg are on." if Bare.is_tuned() else "Bare run: one skill, nine stages. Clear each room to go on. Nothing is saved.")
 	for i: int in Bare.SKILLS.size():
 		var id: StringName = Bare.SKILLS[i][0]
 		add_item("%s:  %s" % [Bare.SKILLS[i][1], Bare.SKILLS[i][2]], func() -> void:

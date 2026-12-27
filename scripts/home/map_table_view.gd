@@ -126,7 +126,6 @@ func set_offers(offers: Array[MapOffer], depth: int, on_the_way := false) -> voi
 	_on_the_way = on_the_way
 	heading = "The way on" if on_the_way else "Map table"
 	# On the way a door must be taken: Esc pauses over the doors and never leaves them.
-	hint = "Arrows  choose    Enter  take    " + BACK_HINT
 	closable = not on_the_way
 	_says = "Choose where the hunt goes next" if on_the_way else ""
 	var swears := not on_the_way and depth == 1

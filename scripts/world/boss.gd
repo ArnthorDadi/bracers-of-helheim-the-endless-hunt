@@ -87,6 +87,17 @@ func crown() -> void:
 	bar_height *= END_SIZE
 
 
+## Beside the others at the end of a run: there he calls nobody, but fights as one who has.
+func stand_together() -> void:
+	summoned = 0
+	subtitle = "The other two are listening"
+
+
+## By the second round of a bare run every boss has one more attack.
+func has_learned() -> bool:
+	return Bare.on and Bare.round_of(level.depth) > 1
+
+
 func spoken_name() -> String:
 	return title
 
@@ -148,6 +159,8 @@ func _call_the_dead() -> void:
 	if _summons_left <= 0 or health >= max_health * _summons_left / (_calls + 1.0):
 		return
 	_summons_left -= 1
+	if summoned == 0:
+		return
 	_roar()
 	level.player.camera.shake(5.0)
 	level.message.emit(call_text if call_text != "" else "%s calls the dead!" % short_name, Color(1.0, 0.45, 0.35))

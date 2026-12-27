@@ -32,8 +32,12 @@ const TIP_UP := 196.0
 ## The clock's line, and how far the boss's name and bar stand under where they would without it.
 const CLOCK_Y := 36.0
 const BOSS_DOWN := 30.0
+const BOSS_FILL := Color(0.8, 0.18, 0.14)
+const BOSS_FRAME := Color(0.75, 0.6, 0.45)
 var _health := LifeBar.new()
 var _boss_health := TrailBar.new()
+## Each boss's own bar when several fight at once, by who they are.
+var _lord_bars: Dictionary[int, TrailBar] = {}
 ## From 0 to 1 while the boss bar appears.
 var _boss_filled := 0.0
 ## Seconds the boss has been awake, and how long his way of fighting is shown under his bar.
@@ -131,6 +135,11 @@ func _process(delta: float) -> void:
 		_health.update(player.health, player.max_health(), delta)
 		if level.boss != null:
 			_boss_health.update(level.boss.health, level.boss.max_health, delta)
+		var lords := level.lords()
+		if lords.is_empty():
+			_lord_bars.clear()
+		for lord: Boss in lords:
+			(_lord_bars.get_or_add(lord.get_instance_id(), TrailBar.new()) as TrailBar).update(lord.health, lord.max_health, delta)
 	queue_redraw()
 
 
@@ -148,6 +157,8 @@ func _draw() -> void:
 			var here := level.foes_in(level.shut_room).size()
 			if here > 0:
 				_text("%d left in this room" % here, Vector2(EDGE, 88), TypeScale.LIST, TIP_COLOR)
+		elif level.sealed and level.boss == null and not level.guards.is_empty():
+			_text("%d champion%s left" % [level.guards.size(), "" if level.guards.size() == 1 else "s"], Vector2(EDGE, 88), TypeScale.LIST, TIP_COLOR)
 		elif not level.is_home and level.left() <= FEW_LEFT and (level.left() > 0 or level.hidden() > 0) and banner == "":
 			# Only near the end, when it is a reason to stay and not a chore.
 			var ambushes := "" if level.hidden() == 0 else "%s%d ambush%s" % ["" if level.left() == 0 else "  +  ", level.hidden(), "" if level.hidden() == 1 else "es"]
@@ -277,11 +288,12 @@ func pointers() -> Array[Dictionary]:
 			"far": enemy.ground.distance_to(player.ground),
 		})
 	# On a map of rooms he knows from the first step which way the boss is.
-	if level.map.plan != null and level.boss != null and not level.awake.has(level.boss):
-		var at := level.boss.get_global_transform_with_canvas().origin
+	var waits := level.waiting_at()
+	if level.map.plan != null and waits != Vector2.INF:
+		var at := level.get_global_transform_with_canvas() * Iso.to_screen(waits)
 		if not view.has_point(at):
 			found.append({"at": edge_point(at, size / 2.0, pointer_frame()), "way": (at - size / 2.0).normalized(), "color": Seal.COLOR, "boss": true,
-				"far": level.boss.ground.distance_to(player.ground)})
+				"far": waits.distance_to(player.ground)})
 	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return a["far"] < b["far"] if a["boss"] == b["boss"] else a["boss"])
 	return found.slice(0, POINTER_MOST)
@@ -412,16 +424,41 @@ static func sworn_line(oaths: Array[int]) -> String:
 	return "" if oaths.is_empty() else "Sworn: %s" % Oaths.names(oaths)
 
 
+## Where bar number `index` of `count` bosses who fight at once stands: beside each other, so none covers the fight.
+static func lord_rect(index: int, count: int, screen: Vector2) -> Rect2:
+	var wide := 640.0 / count
+	return Rect2((screen.x - wide * count - 20.0 * (count - 1)) / 2.0 + index * (wide + 20.0), 52.0 + BOSS_DOWN, wide, 14.0)
+
+
+func _draw_lord_bars(lords: Array[Boss]) -> void:
+	for i: int in lords.size():
+		var bar := lord_rect(i, lords.size(), size)
+		if not _card.is_shown():
+			var width := ThemeDB.fallback_font.get_string_size(lords[i].short_name, HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.BODY).x
+			_text(lords[i].short_name, Vector2(bar.get_center().x - width / 2.0, 44 + BOSS_DOWN), TypeScale.BODY, Palette.WORSE.lightened(0.2))
+		var trail: TrailBar = _lord_bars.get(lords[i].get_instance_id())
+		if trail != null:
+			trail.draw(self, bar, BOSS_FILL, BOSS_FRAME)
+
+
 func _draw_boss_bar() -> void:
+	var lords := level.lords()
+	if lords.size() > 1:
+		_draw_lord_bars(lords)
+		return
 	if not _card.is_shown():
 		_centered(level.boss.title, 42 + BOSS_DOWN, TypeScale.LEAD, Palette.WORSE.lightened(0.2))
 		# How he fights, for the first seconds of the fight.
 		var fades := clampf(BOSS_WAY_TIME - _boss_met, 0.0, 1.0) * _boss_filled
 		if fades > 0.0:
-			_centered(Level.way_of(level.boss.title, true), 90 + BOSS_DOWN, TypeScale.BODY, Color(Palette.TEXT, fades))
+			var ways: Array[String] = [Level.way_of(level.boss.title, true)]
+			if level.boss.has_learned():
+				ways.append(Level.LEARNED_WAYS[maxi(0, Level.BOSS_TITLES.find(level.boss.title))])
+			for i: int in ways.size():
+				_centered(ways[i], 90 + BOSS_DOWN + i * 22, TypeScale.BODY, Color(Palette.TEXT, fades))
 			# And what he swore to fight under, while there is still time to remember it.
 			_centered(sworn_line(player.inventory.oaths), 112 + BOSS_DOWN, TypeScale.BODY, Color(MapTableView.OATH, fades))
-	_boss_health.draw(self, Rect2(size.x / 2.0 - 240, 52 + BOSS_DOWN, 480, 16), Color(0.8, 0.18, 0.14), Color(0.75, 0.6, 0.45), _boss_filled)
+	_boss_health.draw(self, Rect2(size.x / 2.0 - 240, 52 + BOSS_DOWN, 480, 16), BOSS_FILL, BOSS_FRAME, _boss_filled)
 
 
 func _centered(text: String, y: float, font_size: int, color: Color = Palette.TEXT) -> void:

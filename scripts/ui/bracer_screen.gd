@@ -27,7 +27,6 @@ var _title := Label.new()
 ## He has chosen his door and makes ready for this stage: orbs work here, and Continue opens the door. 0 when not.
 signal ready_done
 var ready_stage := 0
-var _hint := Label.new()
 var _ready_line := Label.new()
 var _ready_sub := Label.new()
 var _ready_names := Label.new()
@@ -183,10 +182,6 @@ func _build() -> void:
 	_bag_label.text = "Orbs"
 	_add_label(_bag_label, Vector2(BAG_AT.x, 198), TypeScale.LIST)
 	_add_label(_note, Vector2(BAG_AT.x + 60, 200), TypeScale.BODY)
-	# The keys, bottom right, where every screen has them.
-	_hint.text = KEYS_HINT
-	_hint.add_theme_color_override("font_color", Palette.QUIET)
-	_add_label(_hint, Vector2(ScreenFrame.BOX.x - ScreenFrame.SIDE - TitleCard.width_of(KEYS_HINT, TypeScale.SMALL), 668), TypeScale.SMALL)
 	_ready_line.add_theme_color_override("font_color", Palette.GOLD)
 	# Over the bracer, where the page is bare: what this stop is, and why the orbs are for now.
 	_add_label(_ready_line, Vector2(60, 56), TypeScale.BUTTON)
@@ -260,8 +255,6 @@ func _add_tile(place: ItemTile.Place, index: int, at: Vector2, tile_size: Vector
 ## Said when he reaches for an orb on a stage.
 ## There is no bag to take things out into.
 const NO_BAG_RUNE := "Drag it to another socket, or Enter and choose one. Shift + right click, or Shift + Delete, destroys a support."
-## The keys that work here, bottom right.
-const KEYS_HINT := "Arrows  move    Enter  take or use    Esc  back"
 const NO_CRAFTING := "Crafting waits for the hall, between stages."
 
 
@@ -276,7 +269,6 @@ func set_ready(stage: int) -> void:
 	_continue.visible = stage > 0
 	for label: Label in [_ready_line, _ready_sub, _ready_names, _ready_values]:
 		label.visible = stage > 0
-	_hint.visible = stage <= 0
 	if stage > 0:
 		_continue.grab_focus.call_deferred()
 	_refresh()

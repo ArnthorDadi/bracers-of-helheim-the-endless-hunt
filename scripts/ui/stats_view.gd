@@ -149,11 +149,10 @@ func _refresh() -> void:
 
 func _draw() -> void:
 	draw_rect(ScreenFrame.ground_of(self), Palette.dim())
-	# As ScreenFrame draws them: a carved heading, a plain line under it, the keys at the bottom right.
+	# As ScreenFrame draws them: a carved heading, and a plain line under it.
 	var height := TypeScale.CARVED_HEADING
 	RuneTitle.carve(self, TITLE.to_upper(), Vector2(ScreenFrame.SIDE, 62), height, TypeScale.weight_of(height), Palette.ICE)
 	TitleCard.draw_text(self, LINE, Vector2(ScreenFrame.SIDE, 124), TypeScale.BODY, Palette.QUIET, TypeScale.outline_of(TypeScale.BODY))
-	TitleCard.draw_text(self, ScreenFrame.BACK_HINT, Vector2(size.x - ScreenFrame.SIDE - TitleCard.width_of(ScreenFrame.BACK_HINT, TypeScale.SMALL), size.y - 32), TypeScale.SMALL, Palette.QUIET, TypeScale.outline_of(TypeScale.SMALL))
 	# The figure is black, so it needs light behind it.
 	for i: int in 8:
 		draw_circle(FEET - Vector2(0, 140), 180.0 - i * 18.0, Color(0.6, 0.8, 1.0, 0.035))

@@ -91,7 +91,7 @@ func _stepped_on() -> bool:
 func strike() -> int:
 	var caught := 0
 	for enemy: Draugr in _level.enemies.duplicate():
-		if enemy.health > 0.0 and enemy != _level.boss and holds(enemy.ground):
+		if enemy.health > 0.0 and not enemy is Boss and holds(enemy.ground):
 			enemy.take_hit({&"physical": enemy.max_health * SHARE}, Vector2.ZERO)
 			caught += 1
 	var player := _level.player

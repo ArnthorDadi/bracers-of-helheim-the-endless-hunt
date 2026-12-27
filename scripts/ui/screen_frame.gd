@@ -22,7 +22,6 @@ const FADE_TIME := 0.15
 const CARVE_TIME := 0.45
 ## Anything in this group is hidden while a screen is open.
 const HUD_GROUP := &"hud"
-const BACK_HINT := "Esc  back"
 ## Room kept free under the content for the line of keys.
 const HINT_ROOM := 24.0
 
@@ -41,19 +40,16 @@ var line := "":
 	set(value):
 		line = value
 		queue_redraw()
-## The keys that work here, bottom right. A screen with no way back says so by leaving "Esc  back" out.
-var hint := BACK_HINT:
+## A key that does something here he could not guess, bottom right. Empty where there is none: that Esc goes back and
+## the arrows choose goes without saying.
+var hint := "":
 	set(value):
 		hint = value
 		queue_redraw()
 ## What he owns, right of the heading: each a resource of RuneArt and the words beside it.
 var purse: Array[Dictionary] = []
 ## False for a choice he must make: Esc does not close it.
-var closable := true:
-	set(value):
-		closable = value
-		if not closable and hint == BACK_HINT:
-			hint = ""
+var closable := true
 ## The screen's own things go in here.
 var content := Control.new()
 

@@ -139,6 +139,8 @@ var _state := State.CHASE
 var _timer := 0.0
 var _speed := 0.0
 ## How fast he is among his kind: a little slower or faster than the most of them.
+## One of those who hold the arena where no boss is (Bare.has_champions).
+var is_champion := false
 var _own_pace := 1.0
 var _knockback := Vector2.ZERO
 var _walk := 0.0
@@ -495,6 +497,9 @@ func _walk_to_player(delta: float) -> void:
 ## Up to the first wall, or as far as `reach`.
 func _line_end(way: Vector2, reach: float) -> Vector2:
 	var end := ground
+	# From the very spot he stands on there is no way to him, and the line would never end.
+	if way == Vector2.ZERO:
+		way = Vector2.RIGHT
 	while end.distance_to(ground) < reach and not level.map.is_blocked(end + way * 20.0):
 		end += way * 10.0
 	return end

@@ -13,8 +13,15 @@ const NUMBERS: Dictionary[StringName, String] = {
 	&"pack": "How many enemies stand in each group that waits on the map. Up to four more stand with them, by chance. The first groups of a run are smaller. A room of the way has two groups, a great one three, and a side room none. All of a room must fall before its doors open.",
 	&"spikes": "How much health a spike plate in the floor takes from you. Plates lie in barrows. From enemies it takes about a third of their health.",
 	&"shock": "The most health lightning takes from you when you strike an enemy in the same water you stand in. A weak hit takes less. You are soaked there, so what that adds comes on top.",
-	&"length": "How many stages you must clear to win. Past the third, places and bosses come around again, with new kinds of enemies.",
+	&"length": "How many stages you must clear to win. Every three stages are a round, with each place once. The bosses of round 2 have a new attack. In round 3 champions hold the arena, and the last stage has all three bosses. A run of three stages or fewer ends with one boss.",
+	&"round_health": "How much more health every enemy and boss has in round 2, in percent of the numbers on the enemy page. Round 3 adds it twice. 0 keeps them the same all the way. A round is three stages.",
+	&"round_damage": "How much more every hit takes from you in round 2, in percent of the numbers on the enemy page. Round 3 adds it twice. 0 keeps them the same all the way.",
+	&"round_pack": "How many more enemies stand in each group in round 2. Round 3 adds it twice.",
+	&"champions": "How many elites wait in the arena of stages 7 and 8, where no boss stands. All must fall to open the way on. No two are alike.",
+	&"champion_health": "The health of each champion, before what the round adds. Their damage and speed are those of their elite on the enemy page.",
 	&"patches": "How many patches lie on the floor of each stage. Mud and some water in barrows, mud in forges, ice and some water in the ice. On ice you slide straight on and cannot turn until you are off it or hit a wall. Water slows to 75%, carries lightning and soaks you and enemies. 0 is none.",
+	&"chests": "In how many side rooms of a stage a golden chest stands, with a pink light in the way there. You take one of three artifacts from it and keep it until the run ends. The other side rooms have a spring or a stone. 0 is none.",
+	&"boss_runes": "How many support runes a fallen boss lays out. You take one and it goes into your bracer until the run ends. With four supports it takes the place of one, and a rune you have already gains levels. After champions you choose an artifact instead. 0 is none.",
 	&"monuments": "In how many rooms of a stage a great monument stands, like a skull, a tree or a statue. They are only to look at and to know a room by, but nobody walks through one. The first room has none. 0 is none.",
 	&"plates": "How many spike plates lie on the floor of a barrow. They hurt whoever steps on them, enemies most. 0 is none.",
 	&"mud_speed": "How much of your speed you keep in mud. 55 is a little over half. Enemies in mud keep the same share of theirs.",
@@ -110,7 +117,7 @@ const RISES: Dictionary[StringName, String] = {
 	&"grit": "All damage you take is less.", &"breadth": "Smashes and bursts reach further, thrown weapons are thicker, lightning jumps further.",
 }
 const KIND_COLUMNS: Array[String] = [
-	"Its health, on every stage. Your hits take their damage from it.",
+	"Its health in the first three stages. Later rounds add to it (Stages page). Your hits take their damage from it.",
 	"What one hit takes from your health. 0 makes it harmless.",
 	"How fast it moves. You run at %d. It does not make it attack more often.",
 	"The first stage this kind comes on. From there it comes on every stage. 1 is from the start, 11 is never.",
@@ -156,13 +163,27 @@ static func number_now(main: Main, id: StringName) -> String:
 		&"dodges", &"dodge_wait":
 			return "You hold %d, and each is back after %.1f seconds." % [player.max_dodges(), player.dodge_refill()]
 		&"pack":
-			return "A group has %d to %d enemies.\n%d enemies are on the map now." % [Bare.pack, Bare.pack + 4, level.enemies.size()]
+			return "A group has %d to %d enemies in this round.\n%d enemies are on the map now." % [Bare.pack + Bare.round_pack * (Bare.round_of(level.depth) - 1), Bare.pack + Bare.round_pack * (Bare.round_of(level.depth) - 1) + 4, level.enemies.size()]
+		&"round_health", &"round_damage":
+			var each: Array[String] = []
+			for round: int in range(1, 4):
+				var has := Bare.in_round(Bare.numbers_of(&"draugr"), 1 + (round - 1) * Bare.ROUND)
+				each.append("Round %d: a Draugr has %s health and %s damage." % [round, _amount(has.x), _amount(has.y)])
+			return "\n".join(each)
+		&"round_pack":
+			return "Groups of at least %d, then %d, then %d." % [Bare.pack, Bare.pack + Bare.round_pack, Bare.pack + Bare.round_pack * 2]
+		&"champions", &"champion_health":
+			return "In round 3: %d champions with %s health each." % [Bare.champions, _amount(Bare.in_round(Vector3(Bare.champion_health, 0.0, 0.0), Bare.ROUND * 2 + 1).x)]
 		&"soak_time", &"soak_lightning", &"soak_fire":
 			return "A hit of 20 does %s to the soaked if it is lightning, and %s if it is fire." % [_amount(20.0 * Bare.soaked(&"lightning")), _amount(20.0 * Bare.soaked(&"fire"))]
 		&"spikes", &"shock":
 			return "It takes %s of your %d health." % [_amount(hurt(main, float(Bare.number(id)) * (Bare.soaked(&"lightning") if id == &"shock" else 1.0))), roundi(player.max_health())]
 		&"length":
 			return "You are on stage %d of %d." % [level.depth, Bare.length]
+		&"chests":
+			return "On this stage: %d, and %d opened. You hold %d artifacts." % [level.chests_here, level.chests_opened, player.inventory.artifacts.held.size()]
+		&"boss_runes":
+			return "You have %d of %d support runes." % [player.inventory.bracer.supports().size(), Bracer.MOST_SUPPORTS]
 		&"monuments":
 			return "On this stage: %d." % level.landmarks.size()
 		&"patches", &"plates":
@@ -375,12 +396,17 @@ static func column(kind: StringName, at: int) -> String:
 	return "%s\nIt ships with %s." % [says, _short(Bare.kind_shipped(kind)[at])]
 
 
+## What a kind has on the stage he stands on.
+static func _now(main: Main, kind: StringName) -> Vector3:
+	return Bare.in_round(Bare.numbers_of(kind), main.level.depth)
+
+
 static func enemy(main: Main, kind: StringName) -> String:
-	return "%s %s" % [_falls(main, Bare.numbers_of(kind).x), _hits_you(main, kind)]
+	return "%s %s" % [_falls(main, _now(main, kind).x), _hits_you(main, kind)]
 
 
 static func enemy_short(main: Main, kind: StringName) -> String:
-	var has := Bare.numbers_of(kind)
+	var has := _now(main, kind)
 	return "%s health, %s damage, dies in %d" % [_amount(has.x), _amount(has.y), _count(main, has.x)]
 
 
@@ -409,7 +435,7 @@ static func _falls(main: Main, health: float) -> String:
 
 
 static func _hits_you(main: Main, kind: StringName) -> String:
-	var harm := hurt(main, Bare.numbers_of(kind).y * (Draugr.TOUCH_SHARE if kind == &"chanter" else 1.0))
+	var harm := hurt(main, _now(main, kind).y * (Draugr.TOUCH_SHARE if kind == &"chanter" else 1.0))
 	if harm < 0.01:
 		return "%s cannot hurt you." % name_of(kind)
 	return "%s hits you for %s: %d hits kill you." % [name_of(kind), _amount(harm), ceili(main.player.max_health() / harm - 0.001)]

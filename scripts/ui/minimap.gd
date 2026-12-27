@@ -100,9 +100,9 @@ func _draw() -> void:
 	if _grown > 0.0 and not _walls.is_empty():
 		draw_multiline(tilt * _walls, Color(WALL, _grown), 2.0)
 	for node: Node in level.actors.get_children():
-		if node is Chest and not (node as Chest).opened and is_seen((node as Chest).ground):
+		if node is Chest and not (node as Chest).opened and (Bare.on or is_seen((node as Chest).ground)):
 			# The hoard shows larger, so it can be told from afar which chest is worth the walk.
-			_mark(center, (node as Chest).ground, Palette.GOLD, 4.5 if (node as Chest).hoard else 3.0)
+			_mark(center, (node as Chest).ground, Artifacts.COLOR if Bare.on else Palette.GOLD, 4.5 if (node as Chest).hoard else 3.0)
 		elif node is Drop and (node as Drop).visible and (node as Drop).loot.is_special():
 			_mark(center, (node as Drop).ground, (node as Drop).loot.color())
 	if level.player.inventory.stat(&"warn", 0.0) > 0.0:
@@ -112,7 +112,7 @@ func _draw() -> void:
 	if level.left() <= LAST_FEW:
 		# The last ones show wherever they are, so nobody combs the whole map for one draugr.
 		for enemy: Draugr in level.enemies:
-			if enemy != level.boss:
+			if not level.is_guard(enemy):
 				_mark(center, enemy.ground, FOE, 2.5)
 	if level.shut_room != null:
 		var here := level.foes_in(level.shut_room)
@@ -123,6 +123,9 @@ func _draw() -> void:
 			_mark(center, spring.ground, spring.color(), 3.5)
 	if level.boss != null and (_map.plan != null or is_seen(level.boss.ground)):
 		_mark(center, level.boss.ground, Palette.DANGER, 4.5)
+	for guard: Draugr in level.guards:
+		if _map.plan != null or is_seen(guard.ground):
+			_mark(center, guard.ground, Palette.DANGER, 4.5 if guard is Boss else 3.0)
 	if level.portal != null:
 		_mark(center, level.portal.ground, Color(0.4, 0.8, 1.0), 4.5)
 	draw_circle(center, lerpf(3.0, 6.0, _grown), Palette.TEXT)

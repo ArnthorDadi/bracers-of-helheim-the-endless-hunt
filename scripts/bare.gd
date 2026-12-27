@@ -8,8 +8,17 @@ extends RefCounted
 ## True while a bare run is played. Main sets it as it starts.
 static var on := false
 
-## Three stages: every boss once, every place once.
-static var length := 3
+## Three rounds of three stages: in each, every place once. Whoever ends the run meets all three bosses at once.
+static var length := 9
+const ROUND := 3
+## What the dead gain with each round after the first: health and damage in percent of what stands in KINDS, and more
+## of them in each group.
+static var round_health := 25.0
+static var round_damage := 10.0
+static var round_pack := 1
+## Who holds the arena of the last round's first stages, where no boss is: how many named ones, and the health of each.
+static var champions := 4
+static var champion_health := 250.0
 const BIOMES: Array[Biome.Kind] = [Biome.Kind.BARROW, Biome.Kind.FORGE, Biome.Kind.ICE]
 ## He himself: his health, how fast he runs, his dodges and the seconds until one is back.
 static var health := 100.0
@@ -30,6 +39,10 @@ static var shock := 3.0
 ## How many patches of mud, ice and water lie on a stage, and how many spike plates in a barrow.
 static var patches := 6
 static var plates := 4
+## Side rooms of a stage with a chest: he takes one of three artifacts. And how many support runes a fallen boss lays out
+## for him to take one of.
+static var chests := 1
+static var boss_runes := 3
 ## In how many rooms of a stage a monument stands.
 static var monuments := 2
 ## What mud does to him: the share of his speed and of a dodge's length he keeps, in percent, and the seconds both
@@ -63,11 +76,18 @@ const NUMBERS: Array[Array] = [
 	[&"support_gain", "Player", "Most from supports", 0.0, 20.0, 0.05],
 	[&"artifact_gain", "Player", "Most from artifacts", 0.0, 20.0, 0.05],
 	[&"heal_most", "Player", "Most healed", 0.0, 100.0, 0.5],
-	[&"length", "Stages", "Stages in a run", 1, 10, 1],
+	[&"length", "Stages", "Stages in a run", 1, 9, 1],
+	[&"round_health", "Stages", "Each round: health +% *", 0.0, 300.0, 5.0],
+	[&"round_damage", "Stages", "Each round: damage +% *", 0.0, 300.0, 5.0],
+	[&"round_pack", "Stages", "Each round: group +", 0, 20, 1],
+	[&"champions", "Stages", "Champions", 1, 5, 1],
+	[&"champion_health", "Stages", "Champion health *", 10.0, 5000.0, 10.0],
 	[&"pack", "Stages", "Enemies in a group *", 1, 40, 1],
 	[&"spikes", "Stages", "Spike damage", 0.0, 100.0, 0.5],
 	[&"shock", "Stages", "Water shock damage", 0.0, 100.0, 0.5],
 	[&"plates", "Stages", "Spike plates *", 0, 20, 1],
+	[&"chests", "Stages", "Artifact chests *", 0, 3, 1],
+	[&"boss_runes", "Stages", "Runes from a boss", 0, 3, 1],
 	[&"monuments", "Stages", "Monuments *", 0, 5, 1],
 	[&"patches", "Stages", "Mud, ice, water *", 0, 20, 1],
 	[&"mud_speed", "Stages", "Speed in mud (%)", 10.0, 100.0, 5.0],
@@ -83,7 +103,7 @@ const NUMBERS: Array[Array] = [
 ]
 const MOST_LEVEL := 50
 ## The dead: [the name of their scene, words, the stage they first come on, health, damage, speed]. What stands here is
-## what they have, on every stage: nothing is multiplied on top. Their damage is what a blow takes from him.
+## what they have in the first round: only round_health and round_damage add to it, later. Their damage is what a blow takes from him.
 ## A first stage of 0 is for those who have none: they always come, or stand at the end of one.
 const KINDS: Array[Array] = [
 	[&"draugr", "Draugr", 0, 13.0, 3.0, 185.0], [&"archer", "Archer", 2, 9.0, 4.5, 190.0], [&"leaper", "Leaper", 2, 10.0, 4.0, 210.0],
@@ -110,6 +130,9 @@ const RUNES: Dictionary[StringName, Array] = {
 const NEVER := 11
 ## What was turned for a kind: its health, damage, speed and first stage. Only those that were.
 static var kinds: Dictionary[StringName, Array] = {}
+## What he was last dressed in, runes with their levels and artifacts: all he has beyond it he found.
+static var _worn: Dictionary[StringName, int] = {}
+static var _worn_relics: Array[StringName] = []
 ## The artifacts he begins with.
 static var artifacts: Array[StringName] = []
 ## The support runes he begins with, empty for none, and the level of his skill rune and then of each of them.
@@ -154,6 +177,38 @@ static func soaked(element: StringName) -> float:
 	return 1.0 + soak_lightning / 100.0 if element == &"lightning" else 1.0 - soak_fire / 100.0 if element == &"fire" else 1.0
 
 
+## Which round a stage belongs to, from 1.
+static func round_of(stage: int) -> int:
+	return 1 + (stage - 1) / ROUND
+
+
+## The end of a run of more than one round: all three bosses, one after the other joining in.
+static func is_finale(stage: int) -> bool:
+	return stage >= length and round_of(stage) > 1
+
+
+## Named ones hold the arena in place of a boss, so that the end is the first time he meets one again.
+static func has_champions(stage: int) -> bool:
+	return round_of(stage) >= 3 and not is_finale(stage)
+
+
+## Health, damage and speed as they are on a stage.
+static func in_round(numbers: Vector3, stage: int) -> Vector3:
+	var after := round_of(stage) - 1
+	return Vector3(roundf(numbers.x * (1.0 + after * round_health / 100.0)), snappedf(numbers.y * (1.0 + after * round_damage / 100.0), 0.1), numbers.z)
+
+
+## What it says under a stage's name as it begins. "" where there is nothing new.
+static func omen(stage: int) -> String:
+	if is_finale(stage):
+		return "All three bosses wait for you"
+	if stage == ROUND + 1:
+		return "Round 2: the dead are stronger, and the bosses have learned"
+	if stage == ROUND * 2 + 1:
+		return "Round 3: champions hold the arena"
+	return ""
+
+
 static func is_last(stage: int) -> bool:
 	return stage >= length
 
@@ -161,9 +216,10 @@ static func is_last(stage: int) -> bool:
 ## What one who stands there has: health, damage and speed. An elite has its name's numbers whatever it is an elite
 ## of.
 static func strength_of(enemy: Draugr) -> Vector3:
-	if enemy.elite_at >= 0:
-		return numbers_of(ELITES[enemy.elite_at])
-	return numbers_of(enemy.kind)
+	var own := numbers_of(ELITES[enemy.elite_at] if enemy.elite_at >= 0 else enemy.kind)
+	if enemy.is_champion:
+		own.x = champion_health
+	return in_round(own, enemy.level.depth)
 
 
 static func numbers_of(kind: StringName) -> Vector3:
@@ -248,22 +304,48 @@ static func reset() -> void:
 
 
 ## His skill rune and the supports that fit it, in a bracer of their own whose grade gives nothing, and his artifacts.
-static func dress(inventory: Inventory, main: StringName) -> void:
+## With `keep` what he has found in this run stays his: the dev menu dresses him again at every change.
+static func dress(inventory: Inventory, main: StringName, keep := false) -> void:
+	# What he has by finds alone: whole runes, and levels of those he began with.
+	var grown: Dictionary[StringName, int] = {}
+	var relics: Array[StringName] = []
+	if keep:
+		for rune: Rune in inventory.bracer.sockets:
+			if rune != null and rune.level > _worn.get(rune.id, 0):
+				grown[rune.id] = rune.level - _worn.get(rune.id, 0)
+		relics.assign(inventory.artifacts.held.filter(func(id: StringName) -> bool: return not _worn_relics.has(id)))
+	var had := _worn.duplicate()
+	_worn.clear()
+	_worn_relics.assign(artifacts)
 	inventory.main_rune = main
 	RuneLibrary.main = main
 	var bracer := inventory.bracer
 	bracer.sockets.fill(null)
+	# Its grade gives nothing, however many sockets open.
+	bracer.full = []
+	bracer.mods.clear()
 	bracer.sockets[0] = RuneLibrary.find(main)
-	bracer.sockets[0].level = levels[0]
+	bracer.sockets[0].level = levels[0] + grown.get(main, 0)
+	_worn[main] = levels[0]
 	bracer.socket_count = 1
 	for i: int in supports.size():
 		var rune := RuneLibrary.find(supports[i]) if supports[i] != &"" else null
 		if rune != null and rune.supports(bracer.sockets[0]):
-			rune.level = levels[i + 1]
+			rune.level = levels[i + 1] + grown.get(rune.id, 0)
+			_worn[rune.id] = levels[i + 1]
+			bracer.sockets[bracer.socket_count] = rune
+			bracer.socket_count += 1
+	for id: StringName in grown:
+		var rune := RuneLibrary.find(id)
+		if not had.has(id) and not _worn.has(id) and rune.supports(bracer.sockets[0]) and bracer.socket_count < Bracer.MAX_SOCKETS:
+			rune.level = grown[id]
 			bracer.sockets[bracer.socket_count] = rune
 			bracer.socket_count += 1
 	bracer.pack_links()
 	inventory.artifacts.held.assign(artifacts)
+	for id: StringName in relics:
+		if not artifacts.has(id):
+			inventory.artifacts.held.append(id)
 	inventory.bless()
 	inventory.changed.emit()
 
@@ -307,7 +389,7 @@ static func written() -> String:
 	lines.append("supports=%s" % _names(supports))
 	lines.append("artifacts=%s" % _names(artifacts))
 	lines.append("level_ups=%s" % level_ups)
-	lines.append_array(["", "[enemies]", "", "; What each has, on every stage. Damage is what a hit takes from your health. First stage %d: never comes." % NEVER])
+	lines.append_array(["", "[enemies]", "", "; What each has in the first three stages. round_health and round_damage add to it later. Damage is what a hit takes from your health. First stage %d: never comes." % NEVER])
 	for row: Array in KINDS:
 		var parts := columns(row[0]).map(func(column: int) -> String: return "\"%s\": %s" % [COLUMNS[column], _plain(kind_row(row[0])[column])])
 		lines.append("%s={%s}" % [row[0], ", ".join(PackedStringArray(parts))])

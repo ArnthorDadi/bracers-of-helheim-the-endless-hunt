@@ -3,7 +3,7 @@ extends Boss
 ## Map boss. Keeps her distance, throws bone spears in a fan, and lays curses where the player
 ## stands, and the last one where he is going. When he gets close she is suddenly somewhere else, but has to rest after that.
 
-enum Attack { SPEARS, CURSES }
+enum Attack { SPEARS, CURSES, RING }
 
 const HEALTH := 1050.0
 const DAMAGE := 17.0
@@ -25,6 +25,12 @@ const CURSE_GAP := 0.45
 const CURSE_DAMAGE := 1.0
 ## The last curse lies where the player will be after this long, if he keeps going.
 const FORESIGHT := 0.7
+## Curses all around him, near enough to each other that he cannot leave, and then one where he stands: he waits in the
+## middle until they are gone and steps out of the last. By the second round of a bare run.
+const RING_CURSES := 8
+const RING_RADIUS := 155.0
+const RING_TIME := 0.5
+const RING_CHANCE := 0.35
 const BLINK_FROM := 125.0
 const BLINK_TO := 310.0
 const BLINK_WAIT := 5.0
@@ -80,7 +86,7 @@ func _pose() -> Pose:
 func _stretch() -> float:
 	if _appear > 0.0:
 		return 0.5 * _appear / APPEAR_TIME
-	if _state == State.WINDUP and _attack == Attack.CURSES:
+	if _state == State.WINDUP and _attack != Attack.SPEARS:
 		return 0.08
 	return 0.0
 
@@ -99,7 +105,10 @@ func _think(delta: float) -> void:
 			if _timer <= 0.0 and gap < SIGHT and level.map.has_line(ground, level.player.ground):
 				_begin_attack(_choose())
 		State.WINDUP:
-			if _attack == Attack.CURSES:
+			if _attack == Attack.RING:
+				if _timer <= 0.0:
+					_lay_ring()
+			elif _attack == Attack.CURSES:
 				if _timer <= 0.0:
 					_lay_curse()
 			elif _timer <= 0.0:
@@ -127,6 +136,8 @@ func _keep_distance(delta: float) -> void:
 
 ## Mostly the other one, so he has to change what he does.
 func _choose() -> Attack:
+	if has_learned() and _attack != Attack.RING and randf() < RING_CHANCE:
+		return Attack.RING
 	if randf() < 0.25:
 		return _attack
 	return Attack.CURSES if _attack == Attack.SPEARS else Attack.SPEARS
@@ -136,6 +147,10 @@ func _begin_attack(attack: Attack) -> void:
 	_state = State.WINDUP
 	_attack = attack
 	_side = -1.0 if randf() < 0.5 else 1.0
+	if attack == Attack.RING:
+		_curses_left = 2
+		_timer = RING_TIME
+		return
 	if attack == Attack.CURSES:
 		_curses_left = 3 if _summons_left == 2 else 5
 		_timer = CURSE_GAP
@@ -157,6 +172,23 @@ func _throw_spears() -> void:
 			level.add_effect(Arrow.create_spear(level, ground, end, damage * SPEAR_DAMAGE, title, SPEAR_SPEED))
 	level.player.camera.shake(3.0)
 	level.sound(&"throw", ground)
+
+
+## First the ring, then the one in its middle.
+func _lay_ring() -> void:
+	_curses_left -= 1
+	var at := level.player.ground
+	level.sound(&"hex", at)
+	if _curses_left > 0:
+		for i: int in RING_CURSES:
+			var spot := at + Vector2.from_angle(TAU * i / RING_CURSES) * RING_RADIUS
+			if not level.map.is_blocked(spot):
+				_warn(Curse.create(level, spot, damage * CURSE_DAMAGE, title))
+		_timer = RING_TIME
+		return
+	_warn(Curse.create(level, at, damage * CURSE_DAMAGE, title))
+	_state = State.RECOVER
+	_timer = REST
 
 
 func _lay_curse() -> void:

@@ -64,7 +64,7 @@ func wounded() -> Array[Draugr]:
 func _wounded_near(at: Vector2, reach: float, taken: Array) -> Array[Draugr]:
 	var found: Array[Draugr] = []
 	for enemy: Draugr in level.awake:
-		if enemy != self and enemy != level.boss and not taken.has(enemy) and enemy.health > 0.0 and enemy.health < enemy.max_health and enemy.ground.distance_to(at) <= reach:
+		if enemy != self and not enemy is Boss and not taken.has(enemy) and enemy.health > 0.0 and enemy.health < enemy.max_health and enemy.ground.distance_to(at) <= reach:
 			found.append(enemy)
 	return found
 

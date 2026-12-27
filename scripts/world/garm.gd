@@ -20,6 +20,9 @@ const SNAP_RADIUS := 130.0
 const SNAP_TIME := 0.7
 const SNAP_FROM := 150.0
 const SNAP_REST := 0.5
+## By the second round of a bare run the ground burns where he has charged: what it takes each time, of his own blow.
+const FIRE_DAMAGE := 0.35
+const FIRE_GAP := 40.0
 const COLOR := Color(1.0, 0.4, 0.25)
 
 var _attack := Attack.SNAP
@@ -27,6 +30,8 @@ var _to := Vector2.ZERO
 var _charges_left := 0
 var _charging := false
 var _bitten := false
+var _fire: FireTrail
+var _lit_at := Vector2.INF
 ## Seconds of the charge still to run. Walls can hold him off the end of his strip, so time ends it.
 var _charge_left := 0.0
 var _heading := 1.0
@@ -81,6 +86,13 @@ func _think(delta: float) -> void:
 				else:
 					_charging = true
 					_bitten = false
+					_fire = null
+					if has_learned():
+						_fire = FireTrail.create_his(level, damage * FIRE_DAMAGE, title)
+						_fire.light(ground)
+						_lit_at = ground
+						# It goes out when he falls, as his warnings do.
+						_warn(_fire)
 					_charge_left = ground.distance_to(_to) / CHARGE_SPEED
 					level.sound(&"dodge", ground)
 		State.RECOVER:
@@ -111,6 +123,11 @@ func _begin_attack(attack: Attack, wait := -1.0) -> void:
 func _charge(delta: float) -> void:
 	var before := ground
 	ground = ground.move_toward(_to, CHARGE_SPEED * delta)
+	if is_instance_valid(_fire) and ground.distance_to(_lit_at) >= FIRE_GAP:
+		var steps := int(ground.distance_to(_lit_at) / FIRE_GAP)
+		for i: int in steps:
+			_lit_at = _lit_at.move_toward(ground, FIRE_GAP)
+			_fire.light(_lit_at)
 	var player := level.player
 	var closest := Geometry2D.get_closest_point_to_segment(player.ground, before, ground)
 	if not _bitten and not player.is_dodging() and not player.is_dead() and closest.distance_to(player.ground) <= CHARGE_WIDTH + 6.0:

@@ -1,6 +1,6 @@
 class_name FireTrail
 extends Node2D
-## Fire on the ground where he dodged. It burns whoever stands in it.
+## Fire on the ground where he dodged. It burns whoever of the dead stands in it, or, where Garm has charged, him.
 
 const LIFE := 2.0
 const TICK := 0.4
@@ -9,6 +9,8 @@ const COLOR := Color(1.0, 0.5, 0.15)
 
 var _level: Level
 var _damage: float
+## Whose fire it is when it burns the hunter. Empty for his own.
+var _whose := ""
 ## Each is [place on the ground, seconds since it was lit].
 var _flames: Array[Array] = []
 var _tick_left := 0.0
@@ -23,6 +25,14 @@ static func create(level: Level, damage: float) -> FireTrail:
 	trail.material = Iso.glow()
 	# On the floor, under everything that walks.
 	trail.z_index = -1
+	return trail
+
+
+## A boss's: each time it burns the hunter it takes `damage`.
+static func create_his(level: Level, damage: float, whose: String) -> FireTrail:
+	var trail := create(level, damage)
+	trail._damage = damage
+	trail._whose = whose
 	return trail
 
 
@@ -47,6 +57,11 @@ func _process(delta: float) -> void:
 
 ## Once for each enemy, however many flames touch it.
 func _burn() -> void:
+	if _whose != "":
+		var player := _level.player
+		if not player.is_dead() and not player.is_dodging() and _flames.any(func(flame: Array) -> bool: return player.ground.distance_to(flame[0]) < WIDTH):
+			player.take_damage(_damage, false, _whose, &"fire")
+		return
 	for enemy: Draugr in _level.enemies.duplicate():
 		if _flames.any(func(flame: Array) -> bool: return enemy.ground.distance_to(flame[0]) < WIDTH + enemy.radius):
 			enemy.take_hit({&"fire": _damage}, Vector2.ZERO)

@@ -157,6 +157,10 @@ func _run() -> void:
 		# Late, so the dice it rolls shift few checks: a check earlier in the list changed how a wolf leapt.
 		await _check_side_weapons()
 		await _check_orb_counters()
+	if _part == "finds":
+		await _check_finds()
+	if _part == "rounds":
+		await _check_rounds()
 	if _part == "rooms":
 		await _check_shut_rooms()
 	if _part == "dev":
@@ -437,7 +441,7 @@ func _bare_run(map_seed: int) -> void:
 		_main.player.hurt.connect(func(share: float) -> void:
 			took[0] += 1
 			took[1] += share
-			if _main.level.boss != null and _main.level.awake.has(_main.level.boss):
+			if _main.level.sealed:
 				took[2] += share)
 		for stage: int in range(1, Bare.length + 1):
 			took.assign([0, 0.0, 0.0])
@@ -449,12 +453,277 @@ func _bare_run(map_seed: int) -> void:
 				"%d%%" % roundi(100.0 * _main.level.boss.health / _main.level.boss.max_health) if _main.level.boss != null else "down", _main.level.kills])
 			print("    level %d, %d of the dead left standing" % [_main.player.inventory.growth.level(), _main.level.left()])
 			print("    %d hits took %.0f%%, %.0f%% of it with the boss up; so far %s" % [took[0], took[1] * 100.0, took[2] * 100.0, _main.player.harm])
+			# BARE_ON=1 goes on after a fall, with the levels he had, to see how the later stages stand.
+			if not won and _main.level.depth == stage and OS.get_environment("BARE_ON") != "" and stage < Bare.length:
+				_main._start_bare_stage(stage + 1)
+				await process_frame
+				continue
 			if won or _main.level.depth == stage:
 				break
 		await _close()
 
 
-## The bare run: a skill and the fight. Three stages in a row, nothing to pick up or choose, and a fall or a win starts it over.
+## What a run hands out: artifacts from a chest room and from champions, support runes from bosses, and all of it stays
+## his until the run ends, whatever he turns in the dev menu.
+func _check_finds() -> void:
+	await _open("", &"mjolnir")
+	_main.ceremonies = true
+	var level := _main.level
+	var player := _main.player
+	var bag := player.inventory
+	var view := _main.hoard_view
+	var chest_of := func() -> Chest:
+		for node: Node in level.actors.get_children():
+			if node is Chest and not node.is_queued_for_deletion():
+				return node
+		return null
+	var with_chest := 0
+	for i: int in 9:
+		_main._start_bare_stage(i + 1)
+		await process_frame
+		var box: Chest = chest_of.call()
+		with_chest += int(level.chests_here == 1 and box != null and level.map.room_at(DungeonMap.to_cell(box.ground)).kind == RoomPlan.Kind.SIDE
+			and level.springs.size() >= 1 and level.foes_in(level.map.room_at(DungeonMap.to_cell(box.ground))).is_empty())
+	_expect("every stage has a chest in a side room of its own, and nobody in it: %d of 9" % with_chest, with_chest == 9)
+	_main._start_bare_stage(1)
+	await process_frame
+	var chest: Chest = chest_of.call()
+	player.place(chest.ground + Vector2(90.0, 40.0))
+	await _frames(30)
+	await _screenshot("finds_room")
+	player.place(chest.ground + Vector2(30.0, 0.0))
+	await _until_shown(view)
+	_expect("it offers three artifacts, no two alike", view.visible and paused and view._prizes.size() == 3 and view._prizes.all(func(one: Loot) -> bool: return one.kind == Loot.Kind.ARTIFACT)
+		and view._prizes[0].artifact != view._prizes[1].artifact and view._prizes[1].artifact != view._prizes[2].artifact and view._prizes[0].artifact != view._prizes[2].artifact)
+	await _wait_real(4.0)
+	await _screenshot("finds_chest")
+	var relic := view._prizes[0].artifact
+	view.chosen.emit(view._prizes[0])
+	view.hide()
+	await process_frame
+	_expect("the one he takes is his", not paused and bag.artifacts.held == ([relic] as Array[StringName]))
+	# A boss's runes, until every socket is taken.
+	for stage: int in range(1, 5):
+		if stage > 1:
+			_main._start_bare_stage(stage)
+			await process_frame
+		player._grace_left = 1e6
+		level.boss.take_hit({&"physical": 1e9}, Vector2.ZERO)
+		await _until_shown(view)
+		_expect("stage %d: its boss lays out three runes that fit his skill" % stage, view.visible and view._prizes.size() == 3 and view._prizes.all(func(one: Loot) -> bool: return one.kind == Loot.Kind.RUNE and not one.rune.is_skill() and one.rune.supports(bag.bracer.main_rune())))
+		_expect("stage %d: the way on waits for him" % stage, level.picks_wait())
+		if stage == 1:
+			await _wait_real(4.0)
+			await _screenshot("finds_boss")
+		var rune := view._prizes[0].rune.id
+		view.chosen.emit(view._prizes[0])
+		view.hide()
+		await _frames(3)
+		_expect("stage %d: %s feeds his skill" % [stage, rune], bag.bracer.supports().size() == stage and bag.find_rune(rune) != null and not level.picks_wait())
+	_expect("every support that fits can turn up: %d" % RuneLibrary.pool().filter(func(one: Rune) -> bool: return not one.is_skill() and one.supports(bag.bracer.main_rune())).size(), RuneLibrary.known.is_empty())
+	_expect("his bracer gives nothing of its own", bag.bracer.mods.is_empty())
+	# The dev menu dresses him again: what he found stays, what he set there comes and goes.
+	var runes := bag.owned_runes()
+	_main.dev_menu.turn(&"pack", 10.0) if _main.dev_menu.has_method(&"turn") else null
+	_main.dev_menu.hold(&"whetstone", relic != &"whetstone")
+	_expect("he keeps what he found when he turns something in the dev menu", bag.owned_runes() == runes and bag.artifacts.has(relic) and (relic == &"whetstone" or bag.artifacts.has(&"whetstone")))
+	_main.dev_menu.hold(&"whetstone", false)
+	_expect("and what he set there goes again", bag.owned_runes() == runes and bag.artifacts.held.size() == (0 if relic == &"whetstone" else 1))
+	# Champions.
+	_main._start_bare_stage(7)
+	await process_frame
+	for guard: Draugr in level.guards.duplicate():
+		guard.take_hit({&"physical": 1e9}, Vector2.ZERO)
+	await _until_shown(view)
+	_expect("champions leave three great artifacts", view.visible and view._prizes.size() == 3 and view._prizes.all(func(one: Loot) -> bool: return one.kind == Loot.Kind.ARTIFACT and Artifacts.row(one.artifact).size() > 6))
+	await _wait_real(4.0)
+	await _screenshot("finds_champions")
+	view.chosen.emit(view._prizes[0])
+	view.hide()
+	await process_frame
+	_main._start_bare()
+	await process_frame
+	_expect("a new run begins with none of it", bag.artifacts.held.is_empty() and bag.bracer.supports().is_empty() and level.depth == 1)
+	_main.ceremonies = false
+	await _close()
+
+
+func _until_shown(view: Control) -> void:
+	for i: int in 200:
+		await process_frame
+		if view.visible:
+			return
+
+
+func _wait_real(seconds: float) -> void:
+	await _frames(roundi(seconds * 60.0))
+
+
+## Three rounds: the dead grow, the bosses learn, champions hold two arenas, and all three bosses end it together.
+func _check_rounds() -> void:
+	await _open("", &"jotunn")
+	var level := _main.level
+	var player := _main.player
+	level.locks = true
+	_expect("which round a stage is in", [1, 3, 4, 6, 7, 9].map(func(stage: int) -> int: return Bare.round_of(stage)) == [1, 1, 2, 2, 3, 3])
+	_expect("champions on 7 and 8, all the bosses on 9 alone", range(1, 10).filter(Bare.has_champions) == [7, 8] and range(1, 10).filter(Bare.is_finale) == [9])
+	_expect("the first round's boss knows nothing new", not level.boss.has_learned() and level.boss.max_health == 1120.0)
+	# Hrodvar's lines.
+	_main._start_bare_stage(4)
+	await process_frame
+	var jarl := level.boss as Jarl
+	_expect("in the second round he has a quarter more health and a tenth more damage: %.0f, %.1f" % [jarl.max_health, jarl.damage], jarl.has_learned() and jarl.max_health == 1400.0 and is_equal_approx(jarl.damage, 12.1))
+	await _alone_with(jarl)
+	for between: bool in [false, true]:
+		player.place(jarl.ground + Vector2(200.0, 0.0))
+		player.health = player.max_health()
+		player._grace_left = 0.0
+		jarl._begin_attack(Jarl.Attack.QUAKE)
+		if between:
+			player.place(jarl.ground + Vector2.from_angle(TAU / 16.0) * 200.0)
+		await _frames(40)
+		await _screenshot("rounds_quake")
+		await _frames(35)
+		_expect("the ground splits %s" % ["beside him" if between else "under him"], (player.health == player.max_health()) == between and jarl._state != Draugr.State.WINDUP)
+	# His leap lands right on him: from one and the same spot there is no way to aim, and that must not hold the game.
+	player.place(jarl.ground)
+	print("same spot: %s" % (player.ground == jarl.ground))
+	jarl._begin_attack(Jarl.Attack.QUAKE)
+	_expect("he splits the ground from the very spot the hunter stands on", jarl._splits.all(func(end: Vector2) -> bool: return end.distance_to(jarl.ground) > 100.0))
+	# Gullveig's ring.
+	_main._start_bare_stage(5)
+	await process_frame
+	var seer := level.boss as Seer
+	await _alone_with(seer)
+	player.place(level.map.boss_at() + Vector2(60.0, 0.0))
+	seer.ground = level.map.boss_at() + Vector2(-260.0, 0.0)
+	player.health = player.max_health()
+	player._grace_left = 0.0
+	seer._begin_attack(Seer.Attack.RING)
+	await _frames(45)
+	await _screenshot("rounds_ring")
+	var curses := level.actors.get_children().filter(func(node: Node) -> bool: return node is Curse).size()
+	_expect("a ring of curses lies around him: %d" % curses, curses >= 6)
+	await _frames(42)
+	_expect("in its middle none reaches him", player.health == player.max_health())
+	await _frames(36)
+	_expect("the last one lies in the middle", player.health < player.max_health())
+	# Garm's fire.
+	_main._start_bare_stage(6)
+	await process_frame
+	var garm := level.boss as Garm
+	await _alone_with(garm)
+	garm.ground = level.map.boss_at() + Vector2(-220.0, 0.0)
+	player.place(level.map.boss_at() + Vector2(40.0, 0.0))
+	garm._charges_left = 1
+	garm._begin_attack(Garm.Attack.CHARGE)
+	await _frames(20)
+	player.place(level.map.boss_at() + Vector2(40.0, 200.0))
+	await _frames(70)
+	await _screenshot("rounds_fire")
+	player.health = player.max_health()
+	player._grace_left = 0.0
+	player.place(level.map.boss_at() + Vector2(0.0, 0.0))
+	await _frames(28)
+	var burned := player.max_health() - player.health
+	_expect("the way he charged burns: %.1f" % burned, burned > 0.0 and player.last_hit_by == garm.title)
+	garm.take_hit({&"physical": 1e9}, Vector2.ZERO)
+	await _frames(2)
+	_expect("and goes out when he falls", level.actors.get_children().all(func(node: Node) -> bool: return not node is FireTrail))
+	# The champions.
+	_main._start_bare_stage(7)
+	await process_frame
+	var names: Array = level.guards.map(func(one: Draugr) -> String: return one.elite_name)
+	_expect("champions hold the arena, no two alike: %s" % [names], level.boss == null and level.guards.size() == 4 and names.all(func(one: String) -> bool: return names.count(one) == 1))
+	_expect("with their own health: %.0f" % level.guards[0].max_health, level.guards.all(func(one: Draugr) -> bool: return one.max_health == 375.0))
+	_expect("the clock runs, and they wait", level.is_timed() == level.timed and level.is_guarded() and level.guards.all(func(one: Draugr) -> bool: return not level.awake.has(one)))
+	for enemy: Draugr in level.enemies.duplicate():
+		if not level.is_guard(enemy):
+			enemy.take_hit({&"physical": 1e9}, Vector2.ZERO)
+	player.place(level.map.boss_at())
+	await _frames(5)
+	_expect("he walks in, the gates shut and they wake", level.sealed and not level.seals.is_empty() and level.guards.all(func(one: Draugr) -> bool: return level.awake.has(one)))
+	await _frames(60)
+	await _screenshot("rounds_champions")
+	for i: int in 4:
+		_expect("no way on while %d stand" % level.guards.size(), level.portal == null and level.sealed)
+		player.health = player.max_health()
+		level.guards[0].take_hit({&"physical": 1e9}, Vector2.ZERO)
+		await _frames(3)
+	_expect("the last of them opens it", level.portal != null and not level.sealed and level.boss_fell and level.seals.is_empty())
+	# The finale: the third comes when the second is at half his health, or when either of them falls.
+	for way: String in ["half", "first falls", "second falls", "at once"]:
+		_main._start_bare_stage(9)
+		await process_frame
+		var first := level.boss
+		await _alone_with(first)
+		_expect("%s: one stands there at first" % way, level.lords().size() == 1 and level.coming.size() == 2 and first is Jarl)
+		_harm_to(first, 0.55)
+		await _frames(100)
+		_expect("%s: above half he is alone" % way, level.lords().size() == 1)
+		if way == "at once":
+			first.take_hit({&"physical": 1e9}, Vector2.ZERO)
+			await _frames(5)
+			_expect("felled at once: no way on yet", level.portal == null and level.is_guarded() and level.sealed)
+			await _until_lords(2)
+			_expect("felled at once: the other two come", level.lords().size() == 2 and level.boss is Seer)
+		else:
+			_harm_to(first, 0.49)
+			await _frames(20)
+			_expect("%s: his circle shows before he comes" % way, level.lords().size() == 1 and level._entering > 0.0)
+			await _until_lords(2)
+			_expect("%s: at half the second joins" % way, level.lords().size() == 2 and level.lords()[1] is Seer and level.boss == first)
+			await _frames(100)
+			_expect("%s: and no third yet" % way, level.lords().size() == 2)
+			var second := level.lords()[1]
+			if way == "half":
+				_harm_to(second, 0.49)
+			else:
+				(first if way == "first falls" else second).take_hit({&"physical": 1e9}, Vector2.ZERO)
+			await _until_lords(3 if way == "half" else 2)
+			_expect("%s: the third joins" % way, level.lords().size() == (3 if way == "half" else 2) and level.coming.is_empty() and level.lords().any(func(one: Boss) -> bool: return one is Garm))
+			if way == "half":
+				await _frames(150)
+				await _screenshot("rounds_finale")
+		for i: int in level.lords().size():
+			_expect("%s: no way on while %d stand" % [way, level.lords().size()], level.portal == null and level.sealed and level.boss != null)
+			level.lords()[0].take_hit({&"physical": 1e9}, Vector2.ZERO)
+			await _frames(3)
+		_expect("%s: the last to fall opens it" % way, level.portal != null and not level.sealed and level.boss == null and level.guards.is_empty())
+	await _close()
+
+
+## Sends him into the arena with one of the bosses, and everyone else away. Nothing hurts him for good.
+func _alone_with(boss: Boss) -> void:
+	var level := _main.level
+	for enemy: Draugr in level.enemies.duplicate():
+		if enemy != boss:
+			level.enemies.erase(enemy)
+			level.awake.erase(enemy)
+			enemy.queue_free()
+	level.ambushes.clear()
+	_main.player.skills.clear()
+	_main.player.place(level.map.boss_at() + Vector2(150.0, 0.0))
+	_main.player.health = _main.player.max_health()
+	boss.summoned = 0
+	await _frames(3)
+	boss._timer = 100.0
+
+
+func _harm_to(boss: Boss, share: float) -> void:
+	_main.player.health = _main.player.max_health()
+	boss.health = boss.max_health * share
+
+
+func _until_lords(count: int) -> void:
+	for i: int in 200:
+		_main.player.health = _main.player.max_health()
+		await process_frame
+		if _main.level.lords().size() == count and _main.level._entering < 0.0:
+			return
+
+
+## The bare run: a skill and the fight. Nine stages in a row, nothing to pick up or choose, and a fall or a win starts it over.
 func _check_bare() -> void:
 	await _open("", &"jotunn")
 	var level := _main.level
@@ -474,9 +743,9 @@ func _check_bare() -> void:
 	_expect("a blow takes its number from him", is_equal_approx(before_blow - player.health, 3.0))
 	player.health = player.max_health()
 	player._grace_left = 0.0
-	_expect("it says how long it is", Run.title(1) == "Stage 1 of 3")
+	_expect("it says how long it is", Run.title(1) == "Stage 1 of 9")
 	_expect("no bonus, no gift, no side weapon and no last stand", player.inventory.bracer.boons.is_empty() and player.side_skills.is_empty() and not player.has_last_stand)
-	_expect("no chest stands on the map, and the bosses and the dead do", chests.call() == 0 and level.boss != null and level.enemies.size() > 10)
+	_expect("one chest stands on the map, and the bosses and the dead do", chests.call() == 1 and level.boss != null and level.enemies.size() > 10)
 	await _check_bare_rooms()
 	var foe: Draugr = level.enemies[0]
 	foe.max_health = 1000.0
@@ -489,7 +758,15 @@ func _check_bare() -> void:
 	var bosses: Array = [level.boss_kind]
 	for stage: int in range(1, Bare.length + 1):
 		player.health = 20.0
-		level.boss.take_hit({&"physical": 1000000.0}, Vector2.ZERO)
+		# Champions, or bosses who join one after the other: until nobody keeps the way shut.
+		for i: int in 600:
+			if not level.is_guarded():
+				break
+			for enemy: Draugr in level.enemies.duplicate():
+				if level.is_guard(enemy):
+					enemy.take_hit({&"physical": 1000000.0}, Vector2.ZERO)
+			player.health = 20.0
+			await process_frame
 		for i: int in 240:
 			await process_frame
 			# Whoever is still up does not decide this check.
@@ -510,7 +787,7 @@ func _check_bare() -> void:
 			bosses.append(level.boss_kind)
 	places.sort()
 	bosses.sort()
-	_expect("each place and each boss once: %s %s" % [places, bosses], places == [0, 1, 2] and bosses == [0, 1, 2])
+	_expect("each place three times, each boss twice and then all: %s %s" % [places, bosses], places == [0, 0, 0, 1, 1, 1, 2, 2, 2] and bosses == [-1, -1, 0, 0, 0, 1, 1, 2, 2])
 	_expect("the last boss wins the run", _main.fall_screen.is_ending())
 	for i: int in 90:
 		await process_frame
@@ -542,7 +819,7 @@ func _check_bare_rooms() -> void:
 	var sides := plan.of_kind(RoomPlan.Kind.SIDE).size()
 	_expect("%d rooms: a monument in %d of them, no two the same" % [plan.rooms.size(), kinds.size()], kinds.size() == Bare.monuments and kinds.size() < plan.of_kind(RoomPlan.Kind.FIGHT).size() and not twice
 		and level.landmarks.all(func(mark: Landmark) -> bool: return level.map.room_at(DungeonMap.to_cell(mark.ground)).kind == RoomPlan.Kind.FIGHT))
-	_expect("every side room holds something, with a light before it, and both gates are lit", level.springs.size() == sides and level.doorlights.size() == sides + 2
+	_expect("every side room holds something, with a light before it, and both gates are lit", level.springs.size() + level.chests_here == sides and level.springs.size() >= 1 and level.doorlights.size() == sides + 2
 		and level.doorlights.all(func(light: Doorlight) -> bool: return light.is_lit() and level.map.is_floor(DungeonMap.to_cell(light.ground))))
 	await process_frame
 	var arrows := _main.hud.pointers().filter(func(one: Dictionary) -> bool: return one["boss"])
@@ -1166,6 +1443,8 @@ func _steer() -> void:
 	var player := _main.player
 	var enemy := level.nearest_enemy(player.ground, 420.0)
 	# A boss who has charged to the far side of his arena is still the fight.
+	if enemy == null and level.sealed and level.boss == null and not level.guards.is_empty():
+		enemy = level.guards[0]
 	if enemy == null and level.boss != null and level.awake.has(level.boss) and level.boss.ground.distance_to(player.ground) < 900.0:
 		enemy = level.boss
 	if enemy != null:
@@ -1185,7 +1464,7 @@ func _steer() -> void:
 			at = (node as Drop).ground
 		elif node is ExpShard:
 			at = (node as ExpShard).ground
-		elif node is Chest and not (node as Chest).opened and level.boss != null:
+		elif node is Chest and not (node as Chest).opened and level.is_guarded():
 			at = (node as Chest).ground
 		if at.is_finite() and at.distance_to(player.ground) < best:
 			best = at.distance_to(player.ground)

@@ -125,7 +125,8 @@ func _ready() -> void:
 		Bare.load_once()
 	Settings.load_once()
 	# From here on, a hunt only turns up the runes this player knows.
-	RuneLibrary.known = player.inventory.known
+	# Every support can turn up in a bare run: nothing is earned between runs that could open them.
+	RuneLibrary.known = ([] as Array[StringName]) if Bare.on else player.inventory.known
 	RuneLibrary.main = player.inventory.main_rune
 	Sound.apply_settings()
 	_apply_settings()
@@ -333,7 +334,7 @@ func open_dev() -> void:
 ## Every stage begins at full health: there is nothing on the way that heals.
 func _start_bare_stage(stage: int) -> void:
 	start_map(stage, randi(), Bare.offer(stage))
-	hud.announce(Run.title(stage), player.inventory.bracer.main_rune().title if stage == 1 else "Your wounds are healed", Palette.GOLD, player.position + Vector2.DOWN)
+	hud.announce(Run.title(stage), player.inventory.bracer.main_rune().title if stage == 1 else Bare.omen(stage) if Bare.omen(stage) != "" else "Your wounds are healed", Palette.GOLD, player.position + Vector2.DOWN)
 
 
 func _process(delta: float) -> void:

@@ -1,9 +1,10 @@
 class_name Jarl
 extends Boss
 ## Map boss. Slams around itself, leaps at the player, and raises draugr at 2/3 and 1/3 health.
+## By the second round of a bare run he also splits the ground in lines all around him.
 ## Once he has raised the first, he also throws his axe, and stands empty-handed until it is back.
 
-enum Attack { SLAM, LEAP, THROW }
+enum Attack { SLAM, LEAP, THROW, QUAKE }
 
 const SLAM_RADIUS := 135.0
 const SLAM_TIME := 0.85
@@ -17,6 +18,13 @@ const THROW_RANGE := 440.0
 const THROW_FROM := 120.0
 const THROW_CHANCE := 0.5
 const THROW_DAMAGE := 0.8
+## Lines the ground splits in, how far they run, how wide they are, and how long they show first.
+const QUAKE_LINES := 8
+const QUAKE_REACH := 430.0
+const QUAKE_WIDTH := 24.0
+const QUAKE_TIME := 1.1
+const QUAKE_CHANCE := 0.35
+const QUAKE_DAMAGE := 0.9
 const REST := 0.5
 ## How long his axe stays on the ground.
 const SMASH_TIME := 0.35
@@ -28,6 +36,7 @@ const PAUSE := 1.5
 var _attack := Attack.SLAM
 var _leap_from: Vector2
 var _strike_at: Vector2
+var _splits: Array[Vector2] = []
 ## In the air. He can do nothing without it.
 var _axe: ThrownAxe
 
@@ -53,7 +62,7 @@ func _pose() -> Pose:
 		if _state == State.WINDUP:
 			return Pose.COIL
 		return Pose.CLAW if is_instance_valid(_axe) else Pose.STAND
-	if _state == State.WINDUP and (_attack == Attack.SLAM or _timer <= AIR_TIME):
+	if _state == State.WINDUP and (_attack == Attack.SLAM or _attack == Attack.QUAKE or _timer <= AIR_TIME):
 		return Pose.LIFT
 	if _state == State.RECOVER and REST - _timer < SMASH_TIME:
 		return Pose.SMASH
@@ -68,8 +77,8 @@ func _stretch() -> float:
 		return -0.26 * pow(_timer / REST, 3.0)
 	if _state != State.WINDUP:
 		return 0.0
-	if _attack == Attack.SLAM:
-		return 0.2 * ease(1.0 - _timer / SLAM_TIME, 0.5)
+	if _attack == Attack.SLAM or _attack == Attack.QUAKE:
+		return 0.2 * ease(1.0 - _timer / (SLAM_TIME if _attack == Attack.SLAM else QUAKE_TIME), 0.5)
 	if _timer > AIR_TIME:
 		return CROUCH * ease(1.0 - (_timer - AIR_TIME) / (LEAP_TIME - AIR_TIME), 0.5)
 	return lerpf(CROUCH, 0.16 * _timer / AIR_TIME, minf(1.0, (AIR_TIME - _timer) / TAKE_OFF))
@@ -93,6 +102,8 @@ func _think(delta: float) -> void:
 			if _timer <= 0.0:
 				if _attack == Attack.THROW:
 					_throw()
+				elif _attack == Attack.QUAKE:
+					_split_ground()
 				else:
 					_strike()
 		State.RECOVER:
@@ -102,6 +113,8 @@ func _think(delta: float) -> void:
 
 
 func _choose(gap: float) -> Attack:
+	if has_learned() and gap < QUAKE_REACH and _attack != Attack.QUAKE and randf() < QUAKE_CHANCE:
+		return Attack.QUAKE
 	# Not twice in a row, so there is always something else to watch for.
 	if _summons_left < 2 and gap > THROW_FROM and _attack != Attack.THROW and randf() < THROW_CHANCE:
 		return Attack.THROW
@@ -116,11 +129,34 @@ func _begin_attack(attack: Attack) -> void:
 		_timer = THROW_TIME
 		_warn(Lane.create(ground, _strike_at, ThrownAxe.RADIUS, _timer / ailments.speed_factor()))
 		return
+	if attack == Attack.QUAKE:
+		_timer = QUAKE_TIME
+		_splits.clear()
+		for i: int in QUAKE_LINES:
+			# The first runs right at him.
+			_splits.append(_line_end(ground.direction_to(level.player.ground).rotated(TAU * i / QUAKE_LINES), QUAKE_REACH))
+			_warn(Lane.create(ground, _splits[i], QUAKE_WIDTH, _timer / ailments.speed_factor()))
+		return
 	var leap := attack == Attack.LEAP
 	_leap_from = ground
 	_strike_at = level.map.constrain(level.player.ground, radius) if leap else ground
 	_timer = LEAP_TIME if leap else SLAM_TIME
 	_warn(Telegraph.create(_strike_at, _strike_radius(), _timer / ailments.speed_factor()))
+
+
+func _split_ground() -> void:
+	_state = State.RECOVER
+	_timer = REST
+	level.player.camera.shake(9.0)
+	level.sound(&"boss_slam", ground)
+	GroundCrack.smash(level, ground, SLAM_RADIUS * 0.6, Color(1.0, 0.45, 0.25))
+	var struck := false
+	for end: Vector2 in _splits:
+		for step: int in range(1, 5):
+			level.add_effect(Burst.create(ground.lerp(end, step / 4.0), QUAKE_WIDTH * 1.6, Color(1.0, 0.45, 0.25)))
+		struck = struck or Geometry2D.get_closest_point_to_segment(level.player.ground, ground, end).distance_to(level.player.ground) <= QUAKE_WIDTH + 6.0
+	if struck:
+		level.player.take_damage(damage * QUAKE_DAMAGE, true, spoken_name())
 
 
 func _throw() -> void:

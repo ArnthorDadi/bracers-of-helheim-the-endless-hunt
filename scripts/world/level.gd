@@ -99,6 +99,11 @@ const AMBUSH_SIZE := 5
 const SWEEP_WAIT := 0.6
 ## So far in from every door, in cells, he is in a room and not on its threshold.
 const ROOM_DEEP := 2.5
+## Of a finale: the share of a boss's health at which the next one joins, how long his circle shows first, and how far
+## from the hunter it lies.
+const JOIN_AT := 0.5
+const JOIN_TIME := 1.3
+const JOIN_FAR := 260.0
 const GROWTH := 2
 const MOST_GROWTH := 10
 const AMBUSH_RANGE := 230.0
@@ -168,6 +173,15 @@ var _empty_for := 0.0
 ## Seconds the shut room has been empty.
 var _room_empty_for := 0.0
 var boss: Boss
+## Who else must fall before the way on opens: the bosses who joined the first, or the champions of a stage without one.
+var guards: Array[Draugr] = []
+## The bosses still to join, by their place in BOSSES.
+var coming: Array[int] = []
+## The first two of them, whose health says when the next comes.
+var _lords: Array[Boss] = []
+## Seconds until the next stands where his circle lies. Below zero none is on his way.
+var _entering := -1.0
+var _enters_at := Vector2.ZERO
 ## He is in the boss's arena and its gates are shut behind him, until the boss falls.
 var sealed := false
 ## Off for a check that needs the arena's open floor without its fight.
@@ -226,12 +240,13 @@ func _process(delta: float) -> void:
 	if cell != _player_cell:
 		_player_cell = cell
 		player_field = map.distance_field(cell, HUNT_LIMIT if Menace.hunted else FIELD_LIMIT)
-	if locks and not sealed and boss != null and not is_home and map.deep_in_arena(player.ground):
+	if locks and not sealed and is_guarded() and not is_home and map.deep_in_arena(player.ground):
 		seal_arena()
 	_tick_room(delta)
+	_tick_finale(delta)
 	if streak.run_down(delta):
 		_end_streak()
-	if not is_home and not is_swept and boss == null and portal != null and left() == 0 and hidden() == 0:
+	if not is_home and not is_swept and not is_guarded() and portal != null and left() == 0 and hidden() == 0:
 		_empty_for += delta
 		if _empty_for >= SWEEP_WAIT:
 			is_swept = true
@@ -252,7 +267,7 @@ func _process(delta: float) -> void:
 ## The clock runs on a hunt's map while its boss and the hunter both live, and with Menace.endless on
 ## after the boss's fall too: who stays to reap the waves stays on the clock.
 func is_timed() -> bool:
-	return timed and not is_home and (boss != null or is_endless()) and not player.is_dead()
+	return timed and not is_home and (is_guarded() or is_endless()) and not player.is_dead()
 
 
 ## The boss of this map has fallen and the dead keep coming.
@@ -374,6 +389,10 @@ func _clear(p_depth: int, map_seed: int) -> void:
 	_empty_for = 0.0
 	torches.clear()
 	boss = null
+	guards.clear()
+	coming.clear()
+	_lords.clear()
+	_entering = -1.0
 	boss_fell = false
 	sealed = false
 	seals.clear()
@@ -412,7 +431,7 @@ func raise_draugr(at: Vector2) -> void:
 
 ## Enemies standing on the map, the boss not counted.
 func left() -> int:
-	return enemies.size() - int(boss != null and enemies.has(boss))
+	return enemies.size() - int(boss != null and enemies.has(boss)) - guards.size()
 
 
 ## Ambushes nobody has walked into yet, and one more while graves are still opening.
@@ -435,11 +454,13 @@ func wake(enemy: Draugr) -> void:
 		awake.append(enemy)
 		enemy.wake()
 		_call_pack(enemy)
-		if enemy == boss:
+		if enemy is Boss and is_guard(enemy):
 			Sound.play_music(&"boss")
 			player.camera.shake(8.0)
-			player.camera.look(enemy.position, 0.12, 1.0)
-			announced.emit(boss.title, boss.subtitle, Color(1.0, 0.72, 0.55), enemy.position)
+			# Not in the middle of a fight with another.
+			if enemy == boss:
+				player.camera.look(enemy.position, 0.12, 1.0)
+			announced.emit((enemy as Boss).title, (enemy as Boss).subtitle if enemy == boss else "joins the fight", Color(1.0, 0.72, 0.55), enemy.position)
 		else:
 			sound(&"draugr_wake", enemy.ground)
 		if enemy.tip != "" and player.inventory.meet(enemy.tip_title):
@@ -488,6 +509,9 @@ func drop_loot(source: Loot.Source, at: Vector2, wait: float = 0.0) -> Array[Loo
 ## The map's hoard offers two prizes, a rich one three, a king's three that are all rare or better, and he
 ## takes ONE of them. Its own dice say how rich it is and what it offers. `forced` picks the tier, for tests and pictures.
 func open_hoard(at: Vector2, forced := -1, golden := true) -> void:
+	if Bare.on:
+		hoard_opened.emit(relic_prizes(at, false), Chest.Tier.RICH, at, golden, "")
+		return
 	# The map's dice still roll a chest here, so the rest of the map is what it was when chests
 	# scattered their loot. Of that roll only the gold is kept: it spills beside the three.
 	for rolled: Loot in Loot.roll(Loot.Source.CHEST, depth, 0.0, _known_runes(), rng):
@@ -575,6 +599,8 @@ func offers_support() -> bool:
 ## artifacts, one of them a support rune when luck has it. Any other room, when luck has it: its own
 ## prize or a support rune. Empty when the room gives no choice.
 func room_prizes() -> Array[Loot]:
+	if Bare.on:
+		return bare_runes()
 	var dice := RandomNumberGenerator.new()
 	dice.seed = hash([map_seed_used, Vector2i(_boss_pick_at), depth])
 	tell_loot()
@@ -600,8 +626,46 @@ func room_prizes() -> Array[Loot]:
 	return prizes
 
 
+func bare_runes() -> Array[Loot]:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash([map_seed_used, Vector2i(_boss_pick_at), depth])
+	return Loot.rune_choices(player.inventory.bracer.main_rune(), player.inventory.owned_runes(), dice).slice(0, Bare.boss_runes)
+
+
+## Three artifacts for him to take one of, by the dice of the place. `great` are only those with a larger boon and a price.
+func relic_prizes(at: Vector2, great: bool) -> Array[Loot]:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash([map_seed_used, Vector2i(at), depth, "relics"])
+	var carried: Array[StringName] = []
+	for spec: SkillSpec in player.inventory.bracer.resolve():
+		carried.append(spec.rune.id)
+	var held := player.inventory.artifacts
+	var open := held.open().filter(func(id: StringName) -> bool: return Artifacts.fits(id, carried))
+	if great:
+		var large := open.filter(func(id: StringName) -> bool: return Artifacts.row(id).size() > 6)
+		open = large if large.size() >= 3 else open
+	var prizes: Array[Loot] = []
+	while prizes.size() < 3 and not open.is_empty():
+		prizes.append(Loot.of_artifact(open.pop_at(dice.randi() % open.size())))
+	return prizes
+
+
+## A boss of a bare run leaves a choice of support runes, champions one of great artifacts. The last of the run leaves
+## nothing: there is no fight left to use it in.
+func _bare_spoils(fallen: Draugr) -> void:
+	if Bare.is_last(depth) or fallen is Boss and Bare.boss_runes < 1:
+		return
+	_boss_pick_at = fallen.ground
+	_boss_name = (fallen as Boss).short_name if fallen is Boss else ""
+	_picks.assign([Pick.ROOM if fallen is Boss else Pick.ELITE])
+	open_pick = -1
+	_boss_pick_in = BOSS_PICK_WAIT
+
+
 ## An elite hunt's own: a choice of artifacts, each another.
 func elite_prizes() -> Array[Loot]:
+	if Bare.on:
+		return relic_prizes(_boss_pick_at, true)
 	var dice := RandomNumberGenerator.new()
 	dice.seed = hash([map_seed_used, Vector2i(_boss_pick_at), depth, "elite"])
 	var prizes: Array[Loot] = []
@@ -630,7 +694,7 @@ func _tick_boss_pick(delta: float) -> void:
 			continue
 		var named := "Spoils" if _boss_name == "" else "%s's spoils" % _boss_name
 		open_pick = pick
-		hoard_opened.emit(prizes, Chest.Tier.RICH, _boss_pick_at, true, "The elite's hoard" if pick == Pick.ELITE else named)
+		hoard_opened.emit(prizes, Chest.Tier.RICH, _boss_pick_at, true, ("The champions' hoard" if Bare.on else "The elite's hoard") if pick == Pick.ELITE else named)
 		return
 
 
@@ -692,40 +756,57 @@ func on_enemy_died(enemy: Draugr) -> void:
 	if levels and not is_home and (deeds != null or Bare.on):
 		# Nothing is handed over at the kill, and most of the many leave nothing at all. What is left lies
 		# where the enemy fell, a little to one side so two do not hide each other, and a boss's comes to him.
-		var worth := Growth.BOSS if enemy == boss else enemy.shard_worth
+		var worth := Growth.BOSS if enemy is Boss else enemy.shard_worth
 		if _shard_dice.randf() < Growth.odds(worth) * shard_luck:
-			add_effect(ExpShard.create(self, map.constrain(enemy.ground + Vector2.from_angle(kills * 2.4) * 10.0, 10.0), worth, enemy == boss))
+			add_effect(ExpShard.create(self, map.constrain(enemy.ground + Vector2.from_angle(kills * 2.4) * 10.0, 10.0), worth, is_guard(enemy)))
 	# Loot is a boss's and a chest's. A kill leaves none: no gear, no rune, no orb, no gold, no blood.
 	if enemy.loot_source == Loot.Source.BOSS:
 		_boss_loot(enemy)
 	var explode := player.inventory.stat(&"explode", 0.0)
 	if explode > 0.0:
 		_explode(enemy.ground, enemy.max_health * explode)
+	if not is_guard(enemy):
+		return
+	guards.erase(enemy)
 	if enemy == boss:
-		var fallen := boss.short_name
 		boss = null
-		boss_fell = true
-		sealed = false
-		for seal: Seal in seals:
-			seal.open()
-		seals.clear()
-		player.camera.shake(12.0)
-		hit_stop.strike(0.15, 1.1)
-		player.camera.look(enemy.position, 0.18, 0.7)
-		add_effect(LastLight.create(self, enemy.ground))
-		announced.emit("%s has fallen" % fallen, "%s cleared" % Run.title(depth), Color(1.0, 0.85, 0.45), enemy.position)
-		# The way on opens where he fell. With Menace.endless the swarm comes on in waves and the clock runs.
-		portal = Portal.create(self, map.constrain(enemy.ground, Portal.REACH))
-		add_effect(portal)
-		Sound.play(&"portal")
-		Sound.play(&"victory")
-		Sound.play_music(&"dungeon")
-		message.emit("The way on is open" if Bare.on else "The way home is open", Color(0.5, 0.9, 1.0))
-		if Bare.on:
-			_call_shards()
-		if is_endless():
-			message.emit("The dead keep coming, stronger each wave. Leave, or stay and reap.", Color(1.0, 0.6, 0.45))
-		cleared.emit()
+		# Whoever of them still stands is the one his name and health are shown for.
+		for other: Draugr in guards:
+			if other is Boss:
+				boss = other
+				guards.erase(other)
+				break
+	if is_guarded():
+		if enemy is Boss:
+			Sound.play(&"boss_fall")
+			player.camera.shake(9.0)
+			hit_stop.strike(0.12, 0.5)
+			message.emit("%s has fallen" % (enemy as Boss).short_name, Color(1.0, 0.85, 0.45))
+		return
+	var fallen := (enemy as Boss).short_name if enemy is Boss else "The last champion"
+	boss_fell = true
+	sealed = false
+	for seal: Seal in seals:
+		seal.open()
+	seals.clear()
+	player.camera.shake(12.0)
+	hit_stop.strike(0.15, 1.1)
+	player.camera.look(enemy.position, 0.18, 0.7)
+	add_effect(LastLight.create(self, enemy.ground))
+	announced.emit("%s has fallen" % fallen, "%s cleared" % Run.title(depth), Color(1.0, 0.85, 0.45), enemy.position)
+	# The way on opens where he fell. With Menace.endless the swarm comes on in waves and the clock runs.
+	portal = Portal.create(self, map.constrain(enemy.ground, Portal.REACH))
+	add_effect(portal)
+	Sound.play(&"portal")
+	Sound.play(&"victory")
+	Sound.play_music(&"dungeon")
+	message.emit("The way on is open" if Bare.on else "The way home is open", Color(0.5, 0.9, 1.0))
+	if Bare.on:
+		_call_shards()
+		_bare_spoils(enemy)
+	if is_endless():
+		message.emit("The dead keep coming, stronger each wave. Leave, or stay and reap.", Color(1.0, 0.6, 0.45))
+	cleared.emit()
 
 
 func _end_streak() -> void:
@@ -889,6 +970,69 @@ func _spring_ambush() -> void:
 			graves += 1
 
 
+## Whether anyone still keeps the way on shut: the boss, those who fight beside him, or one who has yet to come.
+func is_guarded() -> bool:
+	return boss != null or not guards.is_empty() or not coming.is_empty()
+
+
+func is_guard(enemy: Draugr) -> bool:
+	return enemy != null and (enemy == boss or guards.has(enemy))
+
+
+## Every boss in the fight, the first to come first.
+func lords() -> Array[Boss]:
+	var found: Array[Boss] = []
+	for enemy: Draugr in enemies:
+		if enemy is Boss and is_guard(enemy) and awake.has(enemy):
+			found.append(enemy)
+	return found
+
+
+## Where whoever waits in the arena stands, while they still sleep. INF once they are awake or gone.
+func waiting_at() -> Vector2:
+	for enemy: Draugr in ([boss] if boss != null else []) + guards:
+		if not awake.has(enemy):
+			return enemy.ground
+	return Vector2.INF
+
+
+## At the end of a run the bosses join each other: the second when the first is down to half his health, the third when
+## either of them falls or the second is down to half of his.
+func _tick_finale(delta: float) -> void:
+	if coming.is_empty() or player.is_dead():
+		return
+	if _entering >= 0.0:
+		_entering -= delta
+		if _entering < 0.0:
+			_enter()
+		return
+	var worn := func(lord: Variant) -> bool: return not is_instance_valid(lord) or lord.health <= lord.max_health * JOIN_AT
+	var fell := func(lord: Variant) -> bool: return not is_instance_valid(lord) or lord.health <= 0.0
+	if worn.call(_lords[0]) if _lords.size() == 1 else (fell.call(_lords[0]) or worn.call(_lords[1])):
+		_entering = JOIN_TIME
+		# Across the arena's middle from the hunter, or as far that way as there is room.
+		var middle := map.boss_at()
+		var way := player.ground.direction_to(middle) if player.ground.distance_to(middle) > 20.0 else Vector2.RIGHT
+		_enters_at = map.constrain(middle + way * maxf(0.0, JOIN_FAR - player.ground.distance_to(middle)), 34.0)
+		add_effect(Telegraph.create(_enters_at, 90.0, JOIN_TIME))
+		sound(&"boss_roar", _enters_at)
+
+
+func _enter() -> void:
+	var kind: int = coming.pop_front()
+	var lord := spawn(BOSSES[kind], _enters_at) as Boss
+	lord.stand_together()
+	_lords.append(lord)
+	if boss == null:
+		boss = lord
+	else:
+		guards.append(lord)
+	add_effect(Burst.create(_enters_at, 110.0, Seal.COLOR))
+	GroundCrack.smash(self, _enters_at, 110.0, Seal.COLOR)
+	sound(&"boss_slam", _enters_at)
+	wake(lord)
+
+
 ## The gates of the boss's arena shut behind him, and the boss knows he is there. Who walks in to the boss
 ## does not walk out again while the boss lives. Only he is held: the dead still come through the gates.
 func seal_arena() -> void:
@@ -898,7 +1042,14 @@ func seal_arena() -> void:
 		seals.append(seal)
 		add_effect(seal)
 	message.emit("The way out is sealed.", Color(1.0, 0.6, 0.45))
-	wake(boss)
+	if boss != null:
+		wake(boss)
+	elif not guards.is_empty():
+		Sound.play_music(&"boss")
+		player.camera.shake(6.0)
+		announced.emit("The champions", "Slay all %d to open the way" % guards.size(), Color(1.0, 0.72, 0.55), Iso.to_screen(map.boss_at()))
+	for guard: Draugr in guards.duplicate():
+		wake(guard)
 
 
 ## Where a step ends for him: inside the arena while it is sealed, and inside a room while it is shut.
@@ -1005,6 +1156,8 @@ func _call_shards() -> void:
 func _waits_in_room(enemy: Draugr) -> bool:
 	if map.plan == null or not locks:
 		return false
+	if guards.has(enemy):
+		return not sealed
 	var room := map.room_at(DungeonMap.to_cell(enemy.ground))
 	return room != null and room.kind != RoomPlan.Kind.BOSS and room != shut_room and not cleared_rooms.has(room)
 
@@ -1049,6 +1202,12 @@ const BOSS_WAYS: Array[String] = [
 	"Keeps away, throws spears in a fan and curses where you stand. Strike when she rests.",
 	"Charges along a strip he shows first. Strike when he is out of breath.",
 ]
+## And what each has learned by the second round of a bare run.
+const LEARNED_WAYS: Array[String] = [
+	"New: he splits the ground in eight lines. Stand between them.",
+	"New: she lays a ring of curses. Stay inside, then step out.",
+	"New: his charge leaves fire behind. Do not cross it.",
+]
 const CROWNED_WAY := "Crowned, he rages when nearly down."
 const HEL_WAY := "Spears in a full ring, curses beside you as well as on you, and a blast if you come close."
 
@@ -1081,10 +1240,30 @@ static func boss_of(stage: int, map_seed: int) -> int:
 	return posmod(map_seed if Run.is_last(stage) else stage - 1, BOSSES.size())
 
 
+## Named ones around the middle of the arena, no two alike.
+func _place_champions() -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = map_seed_used * 53 + 211
+	var names: Array = range(Draugr.ELITES.size())
+	for i: int in Bare.champions:
+		var champion := spawn(DRAUGR, map.boss_at() + Vector2.from_angle(TAU * i / Bare.champions) * 130.0)
+		champion.is_champion = true
+		champion.make_elite(names.pop_at(dice.randi() % names.size()))
+		guards.append(champion)
+
+
 func _populate() -> void:
 	boss_kind = -1
 	if Run.is_depths(depth):
 		boss = spawn(HEL, map.boss_at()) as Boss
+	elif Bare.on and Bare.has_champions(depth):
+		_place_champions()
+	elif Bare.on and Bare.is_finale(depth):
+		boss_kind = 0
+		boss = spawn(BOSSES[0], map.boss_at()) as Boss
+		boss.stand_together()
+		_lords.append(boss)
+		coming.assign([1, 2])
 	else:
 		var last_one := Run.is_last(depth) and offer.ender >= 0
 		boss_kind = offer.ender if last_one else boss_of(depth, rng.seed)
@@ -1097,13 +1276,16 @@ func _populate() -> void:
 		var pack_at := DungeonMap.to_ground(Vector2(spot))
 		var pack: Array[Draugr] = []
 		var more_of_them := rng.randi_range(0, 4)
-		var size := float(Bare.pack + more_of_them) if Bare.on else (PACK_SIZE + more_of_them + _growth()) * offer.times(MapOffer.Danger.SWARM, MapOffer.LARGER) * Menace.eased(Menace.pack, depth)
+		var size := float(Bare.pack + Bare.round_pack * (Bare.round_of(depth) - 1) + more_of_them) if Bare.on else (PACK_SIZE + more_of_them + _growth()) * offer.times(MapOffer.Danger.SWARM, MapOffer.LARGER) * Menace.eased(Menace.pack, depth)
 		var wolves := has_wolves(packs.find(spot))
 		for i: int in roundi(size * (WOLF_PACK_SHARE if wolves else FIRST_PACK_SHARE if first.has(spot) else 1.0)):
 			pack.append(spawn(WOLF if wolves else _kind(i), pack_at + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(10.0, PACK_SPREAD)))
 		# An elite hunt has one in every such pack, and more of them. Those the map's dice did not send are
 		# named without them, so the rest of the map is what it would have been.
 		var sent := rng.randf() < 0.6
+		# In the last round each group has one.
+		if Bare.on and Bare.round_of(depth) >= 3:
+			sent = true
 		var room := map.room_at(spot)
 		if (sent or offer.elite) and not first.has(spot):
 			pack.append(spawn(WOLF if wolves else DRAUGR, pack_at))
@@ -1183,7 +1365,14 @@ func _dress_rooms() -> void:
 		map.props.append(mark.ground)
 		actors.add_child(mark)
 	var first := dice.randi()
-	for side: RoomPlan.Room in map.plan.of_kind(RoomPlan.Kind.SIDE):
+	var sides := map.plan.of_kind(RoomPlan.Kind.SIDE)
+	# The first of them, as good as any: which places have a side room is by the map's dice.
+	for i: int in mini(Bare.chests, sides.size()):
+		var side: RoomPlan.Room = sides.pop_front()
+		var chest := Chest.create(self, DungeonMap.to_ground(Vector2(side.middle())), true)
+		actors.add_child(chest)
+		_light_way(map.plan.door_of(side), Vector2(side.middle()), Artifacts.COLOR, func() -> bool: return is_instance_valid(chest) and not chest.opened)
+	for side: RoomPlan.Room in sides:
 		var spring := Wellspring.create(self, (first + springs.size()) % Wellspring.Kind.size() as Wellspring.Kind, DungeonMap.to_ground(Vector2(side.middle())))
 		springs.append(spring)
 		map.props.append(spring.ground)
@@ -1196,7 +1385,7 @@ func _dress_rooms() -> void:
 				var toward := Vector2(map.plan.rooms[ends.y].at - map.plan.rooms[ends.x].at)
 				toward = Vector2(signf(toward.x), 0) if absf(toward.x) > absf(toward.y) else Vector2(0, signf(toward.y))
 				var gate := Vector2(map.arena) + Vector2(0.5, 0.5) + toward * (DungeonMap.ARENA + DungeonMap.ARENA_WALL) * DungeonMap.BLOCK
-				_light_way(gate, Vector2(map.arena), Seal.COLOR, func() -> bool: return boss != null and not sealed)
+				_light_way(gate, Vector2(map.arena), Seal.COLOR, func() -> bool: return is_guarded() and not sealed)
 
 
 ## Up to `count` rooms of the way, no two of them next to each other while there are others.

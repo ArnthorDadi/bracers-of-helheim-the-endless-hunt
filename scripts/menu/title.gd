@@ -7,7 +7,6 @@ const MENU_AT := Vector2(78, 372)
 const DANGER := Palette.DANGER
 ## Added to the name of a save that New game replaced. Only the last one is kept.
 const OLD := ".old"
-const KEYS := "Arrows   choose          Enter   select          Esc   back"
 
 ## Set before the scene enters the tree. Empty means no save, as scripted playtests need.
 var save_path := "user://save.json"
@@ -46,7 +45,8 @@ func _ready() -> void:
 	create_tween().tween_property(_curtain, "modulate:a", 0.0, 0.9)
 	# In the bottom corner, under the line that says what the chosen row is.
 	var version: String = ProjectSettings.get_setting("application/config/version", "")
-	add_child(_foot(KEYS if version == "" else "%s          v%s" % [KEYS, version], Vector2(-28.0, -12.0)))
+	if version != "":
+		add_child(_foot("v%s" % version, Vector2(-28.0, -12.0)))
 	show_menu()
 	if _spar_request() != "":
 		# Asked for on the command line: straight in, without the walk through the gate.
@@ -108,7 +108,7 @@ func show_menu() -> void:
 	_art.clear_rows()
 	if not whole:
 		_art.depth = 0
-		_art.add_row("Play", show_bare, TitleGate.Mood.READY, "One skill, three stages")
+		_art.add_row("Play", show_bare, TitleGate.Mood.READY, "One skill, nine stages")
 		_add_last_rows()
 		return
 	var saved := SaveFile.peek(save_path)
@@ -123,7 +123,7 @@ func show_menu() -> void:
 			color = (saved["color"] as Color).lerp(MenuList.NOTE, 0.25)
 		_art.add_row("Continue", play, TitleGate.Mood.READY, note, color)
 	_art.add_row("New game", play if depth == 0 else ask_new_game.bind(saved), TitleGate.Mood.READY, "Start at stage 1" if depth == 0 else "Start again at stage 1")
-	_art.add_row("Bare run", show_bare, TitleGate.Mood.READY, "One skill, three stages, no upgrades. Nothing is saved")
+	_art.add_row("Bare run", show_bare, TitleGate.Mood.READY, "One skill, nine stages. Nothing is saved")
 	_art.add_row("Sparring", show_sparring, TitleGate.Mood.SPAR, "Fight one kind of enemy")
 	_add_last_rows()
 

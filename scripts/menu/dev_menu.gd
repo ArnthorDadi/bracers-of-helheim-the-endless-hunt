@@ -15,11 +15,11 @@ const LINES: Array[String] = [
 	"Click to hold one, click again to put it away. Its numbers are on the right. A star: needs level ups. Dim: nothing for your main rune.",
 	"What you gain at each level, and how levels, rarity and side weapons work.",
 	"You yourself. What your attack does is on the Runes page, in your main rune.",
-	"Choose an enemy, then turn its numbers on the right. It has them on every stage.",
+	"Choose an enemy, then turn its numbers on the right. Later rounds add to them (Stages page).",
 	"How long a run is, how many enemies there are, and what lies on the floor.",
 	"Things to do in the run you are in.",
 ]
-const HINT := "Q  E  page      Esc  back      Gold: changed      *  from the next stage or restart"
+const HINT := "Gold: changed      *  from the next stage or restart"
 const TAB_WIDTH := 132.0
 ## The box all is laid out in, in the middle of the window, and where the lists and the panel stand in it.
 const BOX := Vector2(1280, 720)
@@ -60,7 +60,7 @@ const PICTURES: Dictionary[StringName, Array] = {
 	&"health": [&"rest", HEALTH_COLOR], &"run_speed": [&"relic_horseshoe", STEEL],
 	&"dodges": [&"relic_cloak", Palette.RENOWN], &"dodge_wait": [&"haste", Palette.RENOWN],
 	&"foe_health": [&"rest", FOE_COLOR], &"spikes": [&"awl", HEALTH_COLOR], &"shock": [&"tide", Palette.GOLD], &"foe_damage": [&"relic_claw", FOE_COLOR], &"foe_speed": [&"haste", FOE_COLOR], &"pack": [&"volley", FOE_COLOR],
-	&"length": [&"relic_boot", Palette.LIT], &"patches": [&"tide", STEEL], &"plates": [&"awl", STEEL], &"monuments": [&"relic_mask", STEEL], &"mud_speed": [&"relic_boot", Palette.WORSE], &"mud_dodge": [&"relic_cloak", Palette.WORSE], &"mud_time": [&"relic_hourglass", Palette.WORSE], &"soak_time": [&"relic_hourglass", STEEL], &"soak_lightning": [&"tide", Palette.GOLD], &"soak_fire": [&"tide", Palette.DANGER], &"minutes": [&"relic_hourglass", Palette.GOLD],
+	&"length": [&"relic_boot", Palette.LIT], &"round_health": [&"rest", FOE_COLOR], &"round_damage": [&"relic_claw", FOE_COLOR], &"round_pack": [&"volley", FOE_COLOR], &"champions": [&"crown", STEEL], &"champion_health": [&"rest", Palette.GOLD], &"patches": [&"tide", STEEL], &"plates": [&"awl", STEEL], &"monuments": [&"relic_mask", STEEL], &"chests": [&"relic_draupnir", Palette.RENOWN], &"boss_runes": [&"crown", Palette.GOLD], &"mud_speed": [&"relic_boot", Palette.WORSE], &"mud_dodge": [&"relic_cloak", Palette.WORSE], &"mud_time": [&"relic_hourglass", Palette.WORSE], &"soak_time": [&"relic_hourglass", STEEL], &"soak_lightning": [&"tide", Palette.GOLD], &"soak_fire": [&"tide", Palette.DANGER], &"minutes": [&"relic_hourglass", Palette.GOLD],
 	&"spring_health": [&"mercy", Palette.BETTER], &"stone_damage": [&"mjolnir", Palette.GOLD], &"stone_time": [&"relic_hourglass", Palette.LIT],
 	&"go": [&"relic_boot", Palette.LIT], &"deathless": [&"relic_brisingamen", Palette.GOLD], &"level_ups": [&"relic_mead", Palette.GOLD],
 	&"heal": [&"mercy", HEALTH_COLOR], &"kill_all": [&"claim", FOE_COLOR], &"kill_boss": [&"crown", Palette.GOLD], &"restart": [&"recall", STEEL], &"copy": [&"renown", STEEL], &"reset": [&"maw", Palette.DANGER],
@@ -793,12 +793,12 @@ func _fill_tools() -> void:
 	_add_panel(690.0)
 	var rows := _add_list(LEFT, 690.0 - GAP)
 	var go := _entry(rows, _drawn(&"go"), "Go to stage", "")
-	var stage := _field(1, 10, 1, main.level.depth)
+	var stage := _field(1, 9, 1, main.level.depth)
 	go.get_node(^"Line").add_child(stage)
 	go.get_node(^"Line").add_child(_button("Go", func() -> void:
 		stage.apply()
 		go_to_stage(roundi(stage.value))))
-	_explain(go, func() -> void: _show(go, _drawn(&"go"), func() -> Array: return ["Go to stage", "Leaves this stage and starts the one you choose, at full health. If the run is shorter than that, it is made longer. Places and bosses take turns: barrow with Hrodvar, forge with Gullveig, ice with Garm, then again.",
+	_explain(go, func() -> void: _show(go, _drawn(&"go"), func() -> Array: return ["Go to stage", "Leaves this stage and starts the one you choose, at full health. If the run is shorter than that, it is made longer. Places and bosses take turns: barrow with Hrodvar, forge with Gullveig, ice with Garm, then again. Champions wait on 7 and 8, and all three bosses on 9.",
 		"You are on stage %d of %d." % [main.level.depth, Bare.length]]))
 	stage.value_changed.connect(func(_to: float) -> void: _write())
 	_add_switch(rows, &"deathless", "Can't be hurt", "Nothing takes health from you, and running out of time does not kill you. Good for looking at enemies in peace. It turns off when you close the game.", func() -> bool: return Bare.deathless, func(on: bool) -> void: Bare.deathless = on)
@@ -806,9 +806,9 @@ func _fill_tools() -> void:
 		[&"heal", "Heal", "Fills your health.", func() -> void:
 			main.player.health = main.player.max_health()
 			_said.text = "Healed."],
-		[&"kill_all", "Kill all but the boss", "Fells every enemy on the map except the boss. A room that is shut opens.", func() -> void:
+		[&"kill_all", "Kill all but the boss", "Fells every enemy on the map except the boss or the champions. A room that is shut opens.", func() -> void:
 			_said.text = "%d killed." % kill(false)],
-		[&"kill_boss", "Kill the boss", "Fells the boss of this stage, wherever it stands. That opens the portal to the next stage.", func() -> void:
+		[&"kill_boss", "Kill the boss", "Fells the boss of this stage, or its champions, wherever they stand. That opens the portal to the next stage. On the last stage the next boss comes: use it again.", func() -> void:
 			_said.text = "The boss falls." if kill(true) > 0 else "No boss stands here."],
 		[&"restart", "Restart the run", "Back to stage 1 with all you have set here. This is how rows with a star take hold.", func() -> void:
 			close()
@@ -871,7 +871,7 @@ func _bring_in_line(change: Callable) -> void:
 func _dress() -> void:
 	var player := main.player
 	var share := player.health / player.max_health()
-	Bare.dress(player.inventory, main.bare)
+	Bare.dress(player.inventory, main.bare, true)
 	# An artifact can change how much he has.
 	if not player.is_dead():
 		player.health = share * player.max_health()
@@ -890,7 +890,7 @@ func go_to_stage(stage: int) -> void:
 func kill(boss: bool) -> int:
 	var felled := 0
 	for enemy: Draugr in main.level.enemies.duplicate():
-		if (enemy is Boss) == boss and enemy.health > 0.0:
+		if main.level.is_guard(enemy) == boss and enemy.health > 0.0:
 			enemy.take_hit({&"physical": enemy.max_health * 1000.0}, Vector2.ZERO)
 			felled += 1
 	return felled

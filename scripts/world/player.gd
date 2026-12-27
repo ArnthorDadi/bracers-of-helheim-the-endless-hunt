@@ -646,6 +646,9 @@ func _draw_wind() -> void:
 ## in reach and in sight, so a crowd between them does not keep every blow from him. Null for nobody.
 func auto_mark(prey: Draugr, reach: float) -> Draugr:
 	var boss := level.boss
+	for lord: Boss in level.lords():
+		if ground.distance_to(lord.ground) < ground.distance_to(boss.ground):
+			boss = lord
 	if _auto_casts % 2 == 1 and boss != null and is_instance_valid(boss) and level.awake.has(boss) \
 			and ground.distance_to(boss.ground) - boss.radius <= reach and level.map.has_line(ground, boss.ground):
 		return boss

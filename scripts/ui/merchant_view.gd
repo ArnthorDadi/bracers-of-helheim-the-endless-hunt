@@ -124,7 +124,7 @@ func _go() -> void:
 func _fill(marked: int) -> void:
 	clear()
 	# Esc goes back from what he can sell, and on from the wares.
-	hint = BACK_HINT if selling else "Esc  go on"
+	hint = "" if selling else "Esc  go on"
 	line = "What you sell is gone for good. Its socket stays open, its place is free." if selling else "No one hunts you here. Buy what you can pay for, then the way goes on."
 	var page := sales if selling else wares
 	for ware: Dictionary in page:
