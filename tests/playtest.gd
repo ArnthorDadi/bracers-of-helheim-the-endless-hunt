@@ -827,7 +827,7 @@ func _check_supports() -> void:
 	_expect("but only so much for each use", is_equal_approx(player.health, 50.0 + SkillUse.MAX_HEALING))
 	var slam := await _hits_on_row([&"jotunn"], way, 60.0)
 	var echo := await _hits_on_row([&"jotunn", &"echo"], way, 60.0)
-	_expect("echo hits the ground again", slam[0] > 0.0 and is_equal_approx(echo[0], slam[0] * 0.9 * 1.5))
+	_expect("echo hits the ground again", slam[0] > 0.0 and is_equal_approx(echo[0], slam[0] * 0.9 * 1.25))
 	# Another skill must not refill what one use can heal.
 	await _hits_on_row([&"jotunn", &"echo", &"oath"], way, 1.0, true)
 	_expect("each use has its own limit", is_equal_approx(player.health, 50.0 + SkillUse.MAX_HEALING))
@@ -1213,7 +1213,7 @@ func _check_hoard() -> void:
 	var with_orb := HoardView.stat_lines_with(hoard_view.player, Loot.of(Loot.Kind.EMBER))
 	var with_haste := HoardView.stat_lines_with(hoard_view.player, Loot.of_rune(RuneLibrary.find(&"haste")))
 	_expect("his numbers show what the prize under the cursor would make of them, and trying it on leaves him as he was: health %s to %s, attack power %s to %s with a support" % [numbers_now[0][1], with_hide[0][1], numbers_now[1][1], with_haste[1][1]],
-		with_hide[0][1] == "%d / %d" % [ceili(_main.player.health), roundi(_main.player.max_health()) + 80] and with_hide[6][1] == "%d" % (_main.player.inventory.artifacts.held.size() + 1)
+		with_hide[0][1] == "%d / %d" % [ceili(_main.player.health), roundi(_main.player.max_health()) + 40] and with_hide[6][1] == "%d" % (_main.player.inventory.artifacts.held.size() + 1)
 		and with_orb == numbers_now and with_haste[1][1] != numbers_now[1][1] and HoardView.stat_lines(hoard_view.player) == numbers_now
 		and not _main.player.inventory.artifacts.has(&"hide") and _main.player.inventory.find_rune(&"haste") == null)
 	_expect("and each changed number is marked up or down: by the most health he can have, by the figure before a percent sign",
@@ -2141,7 +2141,7 @@ func _check_new_supports() -> void:
 	_expect("a burning slam leaves fire that hurts whoever stays: %d" % roundi(unburnt - pulled.health), pulled.health < unburnt)
 	rune_arm.sockets[1] = RuneLibrary.find(&"eye")
 	caster._refresh()
-	_expect("the eye adds its chance to the skill, and a sure hit is critical", is_equal_approx(caster.skills[0].crit_chance, 0.2) and caster.rolls_crit(1.0) and not caster.rolls_crit(0.0))
+	_expect("the eye adds its chance to the skill, and a sure hit is critical", is_equal_approx(caster.skills[0].crit_chance, 0.1) and caster.rolls_crit(1.0) and not caster.rolls_crit(0.0))
 	await _close()
 
 
@@ -4948,7 +4948,7 @@ func _check_levels() -> void:
 	await process_frame
 	var rise_card: String = _main.stats_view._rows[0].card
 	_expect("the stats say what of his health the levels gave: %s" % rise_card.get_slice("\n", rise_card.get_slice_count("\n") - 1),
-		rise_card.contains("Levels gained") and rise_card.contains("+%d max health" % int(6 * growth.worth(1))))
+		rise_card.contains("Levels gained") and rise_card.contains("+%d max health" % int(float(Growth.RISES[1][4]) * growth.worth(1))))
 	_main.toggle_stats()
 	await process_frame
 	_main.fall_screen.view.show(level, "a draugr")
@@ -5521,6 +5521,15 @@ func _check_swarm_stage() -> void:
 	_expect("a group rises past the edge of the screen, on ground he can be reached from, and comes for him: %d" % group.size(),
 		group.size() == first_size and first_size >= Swarm.SIZE
 		and group.all(func(enemy: Draugr) -> bool: return level.awake.has(enemy) and not level.map.is_blocked(enemy.ground) and Swarm.is_off_screen(enemy.ground, player.ground) or enemy.ground.distance_to(player.ground) > Swarm.EDGE.x - Swarm.SPREAD))
+	var outrun: Draugr = group[0]
+	var kept_up: Draugr = group[1]
+	var kept_at := kept_up.ground
+	outrun.ground = player.ground + Vector2(Swarm.EDGE.x * Swarm.LOST + 300.0, 0.0)
+	outrun.health = outrun.max_health * 0.5
+	var came_back := level.swarm.regroup()
+	_expect("one of the swarm he has outrun rises anew past the edge of the screen, whole, and one that kept up stays where it is: %d px off" % roundi(outrun.ground.distance_to(player.ground)),
+		came_back == ([outrun] as Array[Draugr]) and not Swarm.is_lost(outrun.ground, player.ground) and Swarm.is_off_screen(outrun.ground, player.ground)
+		and not level.map.is_blocked(outrun.ground) and is_equal_approx(outrun.health, outrun.max_health) and level.awake.has(outrun) and kept_up.ground == kept_at)
 	var first_gap := level.swarm.gap()
 	level.swarm.time = 150.0
 	_expect("the longer he takes, the larger and the closer together: %d then %d, %.1f s then %.1f s" % [first_size, level.swarm.size(), first_gap, level.swarm.gap()],

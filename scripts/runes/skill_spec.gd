@@ -5,6 +5,12 @@ extends RefCounted
 ## Enemies a bolt of lightning jumps to with no support, and what is left of its damage after each jump.
 const BOLT_JUMPS := 3.0
 const BOLT_FALLOFF := 0.8
+## The most his support runes together can add to one hit, and the most his artifacts together can: a hit is
+## never more than this much above what it would be without them. Past it the hit is held back, whatever
+## mix of more damage and added elements made it so. His skill rune's own damage and level are not held back.
+const SUPPORT_GAIN_MOST := 0.6
+const ARTIFACT_GAIN_MOST := 0.4
+const ELEMENTS: Array[StringName] = [&"fire", &"ice", &"lightning"]
 
 var rune: Rune
 var supports: Array[Rune] = []
@@ -31,6 +37,9 @@ var pulls: bool
 var burning: float
 ## An enemy a hit leaves with this share of its health or less is slain. Never a boss.
 var cull: float
+## Whether its hit met the limit on what support runes add, and the one on what artifacts add.
+var supports_held_back: bool
+var artifacts_held_back: bool
 
 
 static func build(p_rune: Rune, linked: Array[Rune], character_mods: Array[StatMod]) -> SkillSpec:
@@ -38,21 +47,30 @@ static func build(p_rune: Rune, linked: Array[Rune], character_mods: Array[StatM
 	spec.rune = p_rune
 	var mods: Array[StatMod] = character_mods.duplicate()
 	mods.append(p_rune.level_mod())
+	var from_supports: Array[StatMod] = []
 	for support: Rune in linked:
 		if support.supports(p_rune):
 			spec.supports.append(support)
-			mods.append_array(support.mods)
-			mods.append(support.level_mod())
+			from_supports.append_array(support.mods)
+			from_supports.append(support.level_mod())
 		else:
 			spec.ignored.append(support)
+	mods.append_array(from_supports)
+	var from_artifacts: Array[StatMod] = mods.filter(func(mod: StatMod) -> bool: return mod.source == Artifacts.SOURCE)
 
 	var tags := p_rune.tags
 	var main := StatMod.total(p_rune.damage, &"damage", mods, tags)
 	spec.parts[p_rune.element] = main
-	for element: StringName in [&"fire", &"ice", &"lightning"]:
+	for element: StringName in ELEMENTS:
 		var added := StatMod.total(0.0, StringName("added_%s" % element), mods, tags)
 		if added > 0.0:
 			spec.parts[element] = float(spec.parts.get(element, 0.0)) + main * added
+	var kept_of_supports := _kept(p_rune, mods, from_supports, SUPPORT_GAIN_MOST)
+	var kept_of_artifacts := _kept(p_rune, mods, from_artifacts, ARTIFACT_GAIN_MOST)
+	spec.supports_held_back = kept_of_supports < 1.0
+	spec.artifacts_held_back = kept_of_artifacts < 1.0
+	for element: StringName in spec.parts:
+		spec.parts[element] = float(spec.parts[element]) * kept_of_supports * kept_of_artifacts
 	spec.life_on_hit = StatMod.total(0.0, &"life_on_hit", mods, tags)
 	spec.crit_chance = StatMod.total(0.0, &"skill_crit", mods, tags)
 	spec.cull = StatMod.total(0.0, &"cull", mods, tags)
@@ -70,6 +88,21 @@ static func build(p_rune: Rune, linked: Array[Rune], character_mods: Array[StatM
 		spec.pulls = StatMod.total(0.0, &"pull", mods, tags) > 0.0
 		spec.burning = StatMod.total(0.0, &"burning", mods, tags)
 	return spec
+
+
+## One hit of this rune with these changes, all its elements together.
+static func _hit(p_rune: Rune, mods: Array[StatMod]) -> float:
+	var added := 0.0
+	for element: StringName in ELEMENTS:
+		added += maxf(0.0, StatMod.total(0.0, StringName("added_%s" % element), mods, p_rune.tags))
+	return StatMod.total(p_rune.damage, &"damage", mods, p_rune.tags) * (1.0 + added)
+
+
+## The share of a hit that is left when `some` of its changes may add no more than `most` to it: 1 below the limit.
+static func _kept(p_rune: Rune, mods: Array[StatMod], some: Array[StatMod], most: float) -> float:
+	var with := _hit(p_rune, mods)
+	var without := _hit(p_rune, mods.filter(func(mod: StatMod) -> bool: return not some.has(mod)))
+	return 1.0 if with <= without * (1.0 + most) else without * (1.0 + most) / with
 
 
 func hit_damage() -> float:

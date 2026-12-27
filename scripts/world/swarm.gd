@@ -37,6 +37,10 @@ const RUSH_GROWS := 2
 const EDGE := Vector2(690.0, 790.0)
 const SPREAD := 90.0
 const TRIES := 14
+## Whoever of the swarm he has left this many times further behind than the edge of the screen is taken from
+## where he stands and rises anew past the edge, whole again: he cannot outrun them. Looked at every so often.
+const LOST := 1.6
+const REGROUP_EACH := 0.5
 ## Every so many groups one of them is an elite, and a warlock comes with it.
 const ELITE_EACH := 4
 const WARLOCK_EACH := 3
@@ -60,6 +64,9 @@ var _call := CALL_EACH
 var _level: Level
 var _left := FIRST
 var _dice := RandomNumberGenerator.new()
+## Everyone the swarm sent who may still be up: the ones it brings back when he outruns them.
+var sent: Array[Draugr] = []
+var _regroup := REGROUP_EACH
 
 
 func _init(level: Level, map_seed: int) -> void:
@@ -130,6 +137,10 @@ func tick(delta: float) -> void:
 	_left -= delta * Menace.swarm_at(_level.depth)
 	_fill -= delta
 	_call -= delta
+	_regroup -= delta
+	if _regroup <= 0.0:
+		_regroup = REGROUP_EACH
+		regroup()
 	if _level.awake.size() < floor_now():
 		if _fill <= 0.0:
 			_fill = FILL_GAP
@@ -180,6 +191,7 @@ func rush() -> Array[Draugr]:
 		_harden(enemy)
 		_level.wake(enemy)
 		ring.append(enemy)
+		sent.append(enemy)
 	if not ring.is_empty():
 		_level.message.emit("The dead rush in from every side.", Color(1.0, 0.6, 0.45))
 		_level.sound(&"howl", _level.player.ground)
@@ -213,7 +225,24 @@ func send() -> Array[Draugr]:
 	for enemy: Draugr in group:
 		_harden(enemy)
 		_level.wake(enemy)
+	sent.append_array(group)
 	return group
+
+
+## Those of the swarm he has outrun come again from past the edge of the screen, as fresh ones would. Returns who did.
+func regroup() -> Array[Draugr]:
+	var back: Array[Draugr] = []
+	sent.assign(sent.filter(func(enemy: Draugr) -> bool: return is_instance_valid(enemy) and _level.awake.has(enemy)))
+	for enemy: Draugr in sent:
+		if not is_lost(enemy.ground, _level.player.ground):
+			continue
+		var at := spot()
+		if not at.is_finite():
+			break
+		enemy.ground = at
+		enemy.health = enemy.max_health
+		back.append(enemy)
+	return back
 
 
 ## A place past the edge of the screen that he can be walked to from, or Vector2.INF.
@@ -229,6 +258,10 @@ func spot() -> Vector2:
 		if _level.map.is_floor(cell) and field[cell.y * DungeonMap.SIZE + cell.x] != DungeonMap.UNREACHED:
 			return at
 	return Vector2.INF
+
+
+static func is_lost(at: Vector2, from: Vector2) -> bool:
+	return absf(at.x - from.x) > EDGE.x * LOST or absf(at.y - from.y) > EDGE.y * LOST
 
 
 static func is_off_screen(at: Vector2, from: Vector2) -> bool:

@@ -33,9 +33,9 @@ enum Shape { NONE, PROJECTILE, SLAM, NOVA, BOLT }
 @export var mods: Array[StatMod] = []
 
 
-## Bonus from levels: 15% more damage for a skill, 5% more for skills a support is linked to.
+## Bonus from levels: 15% more damage for a skill, 2.5% more for skills a support is linked to.
 func level_mod() -> StatMod:
-	return StatMod.make(&"damage", StatMod.Kind.MORE, (level - 1) * (0.15 if is_skill() else 0.05))
+	return StatMod.make(&"damage", StatMod.Kind.MORE, (level - 1) * (0.15 if is_skill() else 0.025))
 
 
 func is_skill() -> bool:

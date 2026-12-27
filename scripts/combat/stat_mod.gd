@@ -11,6 +11,8 @@ enum Kind { FLAT, INCREASED, MORE }
 @export var value: float
 ## Only applies to skills with this tag. Empty applies to every skill.
 @export var tag: StringName
+## What gave it, where a skill must know: &"artifact" for an artifact's. Empty for the rest.
+var source: StringName
 
 
 static func make(p_stat: StringName, p_kind: Kind, p_value: float, p_tag: StringName = &"") -> StatMod:
