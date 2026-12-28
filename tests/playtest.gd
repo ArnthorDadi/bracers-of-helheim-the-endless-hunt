@@ -4441,6 +4441,28 @@ func _check_viking_moves() -> void:
 	_main.restart()
 	await wait.call(3)
 	_expect("he gets up without a trace of it", body.modulate == Color.WHITE and absf(body.rotation) < 0.01)
+	# From behind he is turned about, so the bracer changes sides: his legs once ran the other way with it.
+	var astray: Array[Vector2] = []
+	for way: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 0), Vector2(1, 0), Vector2(-1, 1), Vector2(1, 1)]:
+		var runner: VikingBody = (load("res://scenes/viking_body.tscn") as PackedScene).instantiate()
+		root.add_child(runner)
+		for i: int in 40:
+			runner.animate(STEP, way.normalized(), way.normalized())
+		if runner._legs.global_transform.x.x * way.x <= 0.0 or runner._from_behind != (way.y < 0.0):
+			astray.append(way)
+		runner.free()
+	_expect("his legs run the way he goes, seen from behind too: %s" % [astray], astray.is_empty())
+	# His scarf once shook: the longer he had lived, the wilder.
+	var old: VikingBody = (load("res://scenes/viking_body.tscn") as PackedScene).instantiate()
+	root.add_child(old)
+	old._time = 600.0
+	var wildest := 0.0
+	for i: int in 120:
+		var tail: float = old._pieces[&"scarf_b"].rotation
+		old.animate(STEP, Vector2.RIGHT * (0.9 + 0.1 * sin(i * 0.7)), Vector2.RIGHT)
+		wildest = maxf(wildest, absf(old._pieces[&"scarf_b"].rotation - tail))
+	old.free()
+	_expect("his scarf waves, it does not shake: %.2f in a frame at most" % wildest, wildest > 0.01 and wildest < 0.1)
 	await _close()
 
 

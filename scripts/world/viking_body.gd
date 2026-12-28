@@ -39,6 +39,9 @@ const STRIDE_SPEED := 12.0
 const STRIDE := 0.72
 const KNEE := 1.1
 const BLINK_TIME := 0.12
+## How fast his cloth waves when he stands and when he runs, in radians a second.
+const FLUTTER_REST := 2.0
+const FLUTTER_RUN := 9.0
 ## The light of the bracer around it, in the body's own pixels, and how strong it is: more in an attack.
 const GLOW_REACH := 11.0
 const GLOW_STEPS := 12
@@ -92,12 +95,16 @@ var _glow := GLOW_COLOR
 var _arms: Array[float] = REST.duplicate()
 ## How far the scarf has risen behind him: 0 hangs, 1 streams.
 var _stream := 0.0
+## How far the flutter of his cloth has come, in radians. Counted on, not worked out from the time: its speed changes,
+## and the longer he had lived the further each change would throw it.
+var _flutter := 0.0
 ## Every piece by its name.
 var _pieces: Dictionary[StringName, Sprite2D] = {}
 ## All of him, and the two halves of what turns at his hips: what is behind his legs and what is before them.
 var _rig := Node2D.new()
 var _behind := Node2D.new()
 var _torso := Node2D.new()
+var _legs := Node2D.new()
 
 @onready var _base_scale := scale
 @onready var _base_position := position
@@ -115,8 +122,9 @@ func _ready() -> void:
 	_pin(&"scarf_b", _pieces[&"scarf_a"], &"scarf_a")
 	_pin(&"far_upper", _behind, &"torso")
 	_pin(&"far_fore", _pieces[&"far_upper"], &"far_upper")
+	_rig.add_child(_legs)
 	for thigh: Array in [[&"far_thigh", &"far_shin"], [&"thigh", &"shin"]]:
-		_pin(thigh[0], _rig)
+		_pin(thigh[0], _legs)
 		_pin(thigh[1], _pieces[thigh[0]], thigh[0])
 	_rig.add_child(_torso)
 	_pin(&"torso", _torso, &"torso")
@@ -308,6 +316,7 @@ func animate(delta: float, move: Vector2, facing: Vector2) -> void:
 	position = _base_position + _lunge + Vector2(0, -absf(sin(_walk * 12.0)) * 3.0)
 	_step(sin(_walk * STRIDE_SPEED), cos(_walk * STRIDE_SPEED), float(moving))
 	_stream = lerpf(_stream, minf(1.0, move.length()), 1.0 - exp(-6.0 * delta))
+	_flutter = fmod(_flutter + delta * lerpf(FLUTTER_REST, FLUTTER_RUN, _stream), TAU)
 	# By his own clock: a roll of the game's dice here would change what a seeded hunt finds.
 	_pieces[&"eyes"].visible = fmod(_time, 3.7) < 3.7 - BLINK_TIME and fmod(_time + 1.0, 5.3) < 5.3 - BLINK_TIME
 	_pose(delta)
@@ -375,16 +384,17 @@ func _hold() -> void:
 		_pieces[hood].position.y = PINS[hood].y - _torso_at.y + breath * 1.2
 	var resting := float(_attack < 0.0)
 	_pieces[&"arm_upper"].rotation = _arms[0] + (_arm_swing + 0.03 * breath) * resting
-	_pieces[&"arm_fore"].rotation = _arms[1] - 0.5 * _stream * resting
+	var bend := 0.5 * _stream * resting * (-1.0 if _from_behind else 1.0)
+	_pieces[&"arm_fore"].rotation = _arms[1] - bend
 	_pieces[&"far_upper"].rotation = _arms[2] - (_arm_swing + 0.03 * breath) * resting
-	_pieces[&"far_fore"].rotation = _arms[3] - 0.5 * _stream * resting
+	_pieces[&"far_fore"].rotation = _arms[3] - bend
 	# Cloth hangs when he stands and trails when he runs, and is never quite still.
-	var wave := sin(_time * lerpf(2.0, 13.0, _stream))
-	var late := sin(_time * lerpf(2.0, 13.0, _stream) - 1.3)
+	var wave := sin(_flutter)
+	var late := sin(_flutter - 1.3)
 	# From behind the rig is turned about, and the scarf with it: it would fly ahead of him.
 	var trail := lerpf(-0.95, -0.08, _stream) + wave * lerpf(0.05, 0.16, _stream)
 	_pieces[&"scarf_a"].rotation = (-trail if _from_behind else trail) - _arms[4]
-	_pieces[&"scarf_b"].rotation = lerpf(-0.3, 0.05, _stream) + late * lerpf(0.08, 0.32, _stream)
+	_pieces[&"scarf_b"].rotation = lerpf(-0.3, 0.05, _stream) + late * lerpf(0.08, 0.26, _stream)
 	for cloth: StringName in [&"cloak", &"cloak_back"]:
 		_pieces[cloth].rotation = 0.3 * _stream * (-1.0 if _from_behind else 1.0) + late * lerpf(0.012, 0.05, _stream)
 		_pieces[cloth].skew = -0.1 * _stream * (-1.0 if _from_behind else 1.0)
@@ -393,6 +403,8 @@ func _hold() -> void:
 ## What is seen of him from the front and what from behind. From there the bracer is on his other side.
 func _wear() -> void:
 	_rig.scale = Vector2(-SIZE if _from_behind else SIZE, SIZE)
+	# His legs still run the way he goes.
+	_legs.scale.x = -1.0 if _from_behind else 1.0
 	for piece: StringName in [&"head", &"cloak"]:
 		_pieces[piece].visible = not _from_behind
 	for piece: StringName in [&"head_back", &"cloak_back"]:
