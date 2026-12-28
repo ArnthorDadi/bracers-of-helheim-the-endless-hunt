@@ -150,7 +150,7 @@ static var supports: Array[StringName] = [&"", &"", &"", &""]
 static var levels: Array[int] = [1, 1, 1, 1, 1]
 ## The skill the menu starts on.
 static var skill: StringName = &"mjolnir"
-## Where all of it is kept: in the project, so that it goes with the repo from one computer to another. A game that was
+## Where all of it is kept: in the project, but git leaves it alone: each computer has its own. A game that was
 ## exported cannot write there. Empty in the checks, which must not see it.
 static var path := "user://balance.cfg" if OS.has_feature("template") else "res://balance.cfg"
 ## Where it was kept before.
@@ -388,18 +388,21 @@ static func told(main: StringName) -> String:
 	return "\n".join(lines)
 
 
-## Every number as the file has it. One to a line, so that a change is one line in the repo.
+## What the file says. A number nobody turned stands behind a ";", which makes it a remark: were it kept as a number, the
+## file would hold on to it when the game ships with another.
 static func written() -> String:
 	var lines: PackedStringArray = [
 		"; The numbers of the bare run. The dev menu (P or F1) reads this file and writes it.",
 		"; It holds over the numbers in the scripts. Can be edited by hand while the game is closed.",
+		"; A line that begins with ; is what the game ships with. Take the ; away and change the number to turn it.",
 		"", "[numbers]"]
 	var group := ""
+	var turned := changed()
 	for row: Array in NUMBERS:
 		if row[1] != group:
 			group = row[1]
 			lines.append_array(["", "; %s" % group])
-		lines.append("%s=%s" % [row[0], _plain(number(row[0]))])
+		lines.append("%s%s=%s" % ["" if turned.has(row[0]) else ";", row[0], _plain(number(row[0]))])
 	lines.append_array(["", "[build]", "", "; The skill the menu starts on, its level and then the level of each support rune."])
 	lines.append("skill=%s" % var_to_str(String(skill)))
 	lines.append("levels=%s" % str(levels))
@@ -408,10 +411,24 @@ static func written() -> String:
 	lines.append("level_ups=%s" % level_ups)
 	lines.append_array(["", "[enemies]", "", "; What each has in the first three stages. round_health and round_damage add to it later. Damage is what a hit takes from your health. First stage %d: never comes." % NEVER])
 	for row: Array in KINDS:
-		var parts := columns(row[0]).map(func(column: int) -> String: return "\"%s\": %s" % [COLUMNS[column], _plain(kind_row(row[0])[column])])
-		lines.append("%s={%s}" % [row[0], ", ".join(PackedStringArray(parts))])
+		var parts: Dictionary[String, String] = {}
+		var own: Array[String] = []
+		for column: int in columns(row[0]):
+			parts[COLUMNS[column]] = _plain(kind_row(row[0])[column])
+			if not is_equal_approx(kind_row(row[0])[column], kind_shipped(row[0])[column]):
+				own.append(COLUMNS[column])
+		lines.append(entry(row[0], parts, own))
 	lines.append_array(Tuning.written())
 	return "\n".join(lines) + "\n"
+
+
+## A thing of several numbers on one line: those that were turned, or behind a ";" all of them when none was.
+static func entry(id: StringName, parts: Dictionary[String, String], turned: Array[String]) -> String:
+	var shown: PackedStringArray = []
+	for part: String in parts:
+		if turned.is_empty() or turned.has(part):
+			shown.append("\"%s\": %s" % [part, parts[part]])
+	return "%s%s={%s}" % [";" if turned.is_empty() else "", id, ", ".join(shown)]
 
 
 static func _plain(value: Variant) -> String:
@@ -444,7 +461,7 @@ static func load_once() -> void:
 		load_now()
 
 
-## Reads the file again, so that one pulled from the repo holds from the next run.
+## Reads the file again, so that one edited by hand holds from the next run.
 static func load_now() -> void:
 	if path == "":
 		return

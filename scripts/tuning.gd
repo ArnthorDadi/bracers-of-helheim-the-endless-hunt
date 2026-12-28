@@ -241,10 +241,13 @@ static func written() -> PackedStringArray:
 	for of: Of in [Of.RUNE, Of.ARTIFACT, Of.UPGRADE]:
 		lines.append_array(["", "[%s]" % SECTIONS[of], "", "; 0.15 is 15%, -0.5 is 50% less."])
 		for id: StringName in ids(of):
-			var parts: PackedStringArray = []
+			var parts: Dictionary[String, String] = {}
+			var own: Array[String] = []
 			for row: Array in rows(of, id):
-				parts.append("\"%s\": %s" % [row[0], str(snappedf(now(of, id, row), 0.00001))])
-			lines.append("%s={%s}" % [id, ", ".join(parts)])
+				parts[String(row[0])] = str(snappedf(now(of, id, row), 0.00001))
+				if not is_equal_approx(now(of, id, row), row[6]):
+					own.append(String(row[0]))
+			lines.append(Bare.entry(id, parts, own))
 	return lines
 
 

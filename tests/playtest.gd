@@ -1147,7 +1147,7 @@ func _check_dev() -> void:
 	await process_frame
 	_expect("P goes back to the fight", not menu.visible and not paused)
 	var text := FileAccess.get_file_as_string(Bare.path)
-	_expect("the file has every number, rune and enemy, a line each", text.contains("\nhealth=300.0\n") and text.contains("\nrun_speed=235.0\n") and text.contains("supports=[\"splinter\", ") and text.contains("\narcher={\"health\": 9.0, \"damage\": 9.0, \"speed\": 190.0, \"first_stage\": 2}\n"))
+	_expect("the file has every number, rune and enemy, a line each, those not turned as remarks", text.contains("\nhealth=300.0\n") and text.contains("\n;run_speed=235.0\n") and text.contains("supports=[\"splinter\", ") and text.contains("\n;archer={\"health\": 9.0, \"damage\": 9.0, \"speed\": 190.0, \"first_stage\": 2}\n"))
 	# As if the game was started again.
 	Bare.reset()
 	_expect("a reset is the shipped game", not Bare.is_tuned())
@@ -1262,10 +1262,11 @@ func _check_dev() -> void:
 	menu.choose_rune(0, &"storm")
 	await _frames(40)
 	var now := FileAccess.get_file_as_string(Bare.path)
+	_expect("what nobody turned is only a remark there, so it follows the game", now.contains("\n;health=30.0\n") and now.contains("\n;draugr={\"health\": 13.0") and now.contains("\n;mjolnir={") and not now.contains("\nhealth="))
 	_expect("a change is in the file at once, and the skill", now.contains("\nrun_speed=300.0\n") and now.contains("skill=\"storm\""))
 	menu.close()
 	_expect("and back when it closes", _main.hud.visible)
-	_write(Bare.path, now.replace("run_speed=300.0", "run_speed=320").replace("wolf={\"health\": 9.0", "wolf={\"health\": 22"))
+	_write(Bare.path, now.replace("run_speed=300.0", "run_speed=320").replace(";wolf={\"health\": 9.0", "wolf={\"health\": 22"))
 	menu.open()
 	menu.close()
 	_expect("looking alone does not write over it", FileAccess.get_file_as_string(Bare.path).contains("run_speed=320"))
@@ -1294,13 +1295,18 @@ func _check_dev() -> void:
 	_write(Bare.path, "[numbers]\nmud=0.5\nspring_heal=0.3\nspring_might=2.0\nspring_time=20.0\n")
 	Bare.load_now()
 	_expect("so are the mud and the spring", Bare.patches == 3 and Bare.plates == 2 and Bare.spring_health == 30.0)
-	# The one in the repo is whole.
-	DirAccess.remove_absolute(Bare.path)
-	var its := Bare.path
-	Bare.path = "res://balance.cfg"
+	# One number of an enemy and of a rune turned: the others of the two are not held on to.
+	Bare.reset()
+	Bare.set_kind(&"wolf", 0, 22.0)
+	Tuning.turn(Tuning.Of.RUNE, &"mjolnir", Tuning.rows(Tuning.Of.RUNE, &"mjolnir")[0], 60.0)
+	Bare.save()
+	var few := FileAccess.get_file_as_string(Bare.path)
 	Bare.load_now()
-	_expect("the file of the project can be read", FileAccess.file_exists(Bare.path) and not Bare.unreadable)
-	Bare.path = its
+	_expect("only what was turned is kept, and it is read back", few.contains("\nwolf={\"health\": 22.0}\n") and few.contains("\nmjolnir={\"damage\": 60.0}\n") and Bare.numbers_of(&"wolf") == Vector3(22.0, 10.0, 315.0) and is_equal_approx(RuneLibrary.find(&"mjolnir").damage, 60.0) and Bare.changed().is_empty())
+	# A game without the file plays as it ships.
+	DirAccess.remove_absolute(Bare.path)
+	Bare.load_now()
+	_expect("without a file the game is as it ships", not Bare.unreadable and not Bare.is_tuned())
 	Bare.reset()
 	Bare.skill = &"mjolnir"
 	await _close()

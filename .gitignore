@@ -8,3 +8,6 @@
 # Editor and OS files
 .idea/
 .DS_Store
+
+# What the dev menu writes: each computer has its own numbers
+/balance.cfg
