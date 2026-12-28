@@ -864,7 +864,7 @@ func _fill_tools() -> void:
 			main.level.win()],
 		[&"restart", "Restart the run", "Back to stage 1 with all you have set here. This is how rows with a star take hold.", func() -> void:
 			close()
-			main._start_bare()],
+			main._start_bare(false)],
 		[&"copy", "Copy my numbers", "Puts all you have changed on the clipboard as text, to paste to someone.", func() -> void:
 			DisplayServer.clipboard_set(Bare.told(main.bare))
 			_said.text = "Copied. Paste it anywhere."],
@@ -935,7 +935,7 @@ func go_to_stage(stage: int) -> void:
 	if stage > Bare.length:
 		Bare.set_number(&"length", stage)
 	close()
-	main._start_bare_stage(stage)
+	main._start_bare_stage(stage, false, false)
 
 
 ## Fells the boss, or everyone else. Returns how many.

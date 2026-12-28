@@ -69,6 +69,9 @@ var roads := true
 var _at_map := false
 ## Whether the hunt's map is opened by itself when a hunt begins or goes on. The scripted hunts switch it off.
 var shows_way := true
+## Whether each stage of a bare run begins with its own scene. The scripted runs switch it off.
+var shows_intro := true
+var run_intro: RunIntro
 ## Seconds since he took gold that is not saved yet, or -1. Coins come too fast to save each.
 var _gold_age := -1.0
 ## He has fallen, and the next hunt has not begun. What he carries is already lost.
@@ -296,6 +299,9 @@ func _ready() -> void:
 		dev_menu = DevMenu.new()
 		dev_menu.main = self
 		$Interface.add_child(dev_menu)
+		run_intro = RunIntro.new()
+		run_intro.finished.connect(_end_intro)
+		$Interface.add_child(run_intro)
 		_start_bare()
 		return
 	if run_log_path == "auto":
@@ -325,7 +331,7 @@ func _ready() -> void:
 
 
 ## A bare run from its first stage: his skill, and nothing else.
-func _start_bare() -> void:
+func _start_bare(with_intro := shows_intro) -> void:
 	fall_screen.close_ending()
 	_run_over = false
 	_stage = {}
@@ -337,7 +343,23 @@ func _start_bare() -> void:
 	Bare.dress(player.inventory, bare)
 	level.levels = Bare.level_ups
 	level.deeds = null
-	_start_bare_stage(1)
+	_start_bare_stage(1, false, with_intro)
+	if not with_intro:
+		_tell_throw()
+
+
+## The scene before a stage is over: the stage opens from the same dark, and he drops onto it.
+func _end_intro() -> void:
+	get_tree().paused = false
+	_arrive()
+	_tell_realm(level.depth)
+	if level.depth == 1:
+		_tell_throw()
+	elif run_intro.skipped and Bare.omen(level.depth) != "":
+		_announce_bare_stage()
+
+
+func _tell_throw() -> void:
 	if bare == Spear.RUNE:
 		hud.show_message("%s: thrust    Hold it: spin    %s: throw, and call it back" % [Keys.name_of(&"skill_1"), Keys.name_of(Spear.THROW_KEY)], Palette.ICE)
 
@@ -350,8 +372,11 @@ func open_dev() -> void:
 
 
 ## A run begins at full health. From stage to stage he brings what he has left: with `as_he_is` nothing heals him.
-func _start_bare_stage(stage: int, as_he_is := false) -> void:
+func _start_bare_stage(stage: int, as_he_is := false, with_intro := shows_intro) -> void:
 	var left := player.health
+	if with_intro:
+		get_tree().paused = true
+		run_intro.open(stage, Bare.length)
 	start_map(stage, randi(), Bare.offer(stage))
 	if as_he_is:
 		player.health = clampf(left, 1.0, player.max_health())
@@ -359,6 +384,12 @@ func _start_bare_stage(stage: int, as_he_is := false) -> void:
 		if not _stage.is_empty():
 			_stage["health_start"] = roundi(player.health)
 	_show_game_screen()
+	if not with_intro:
+		_announce_bare_stage()
+
+
+func _announce_bare_stage() -> void:
+	var stage := level.depth
 	hud.announce(Run.title(stage), player.inventory.bracer.main_rune().title if stage == 1 else Bare.omen(stage) if Bare.omen(stage) != "" else "%d of %d health" % [ceili(player.health), roundi(player.max_health())], Palette.GOLD, player.position + Vector2.DOWN)
 
 
@@ -557,6 +588,10 @@ func _rise(rise: int) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if run_intro != null and run_intro.visible:
+		run_intro.handle(event)
+		get_viewport().set_input_as_handled()
+		return
 	if dev_menu != null:
 		if dev_menu.visible:
 			# Its own fields take every other key.
@@ -689,7 +724,8 @@ func _close_tab() -> void:
 
 ## Once a hunt, the first time he sets foot in a place, a line says whose dead walk there.
 func _tell_realm(depth: int) -> void:
-	if sparring != null:
+	# Under the opening scene no one would read it: it is told when that is over.
+	if sparring != null or run_intro != null and run_intro.visible:
 		return
 	if depth <= 1:
 		_realms_told.clear()

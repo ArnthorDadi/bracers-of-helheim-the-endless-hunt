@@ -66,6 +66,7 @@ func _run() -> void:
 	if _part.begins_with("climb"):
 		await _climb(int(_part.trim_prefix("climb")))
 	if _part == "bare":
+		await _check_intro()
 		await _check_bare()
 		await _check_shut_rooms()
 	elif _part.begins_with("bare"):
@@ -235,6 +236,7 @@ func _open(save_path: String = "", bare: StringName = &"") -> void:
 	_main.bare = bare
 	# The hunt's map opens by itself before a hunt: only its own checks let it.
 	_main.shows_way = false
+	_main.shows_intro = false
 	root.add_child(_main)
 	await process_frame
 	_main.player.use_mouse = false
@@ -930,7 +932,7 @@ func _check_bare() -> void:
 	player._grace_left = 0.0
 	_expect("it says how long it is", Run.title(1) == "Stage 1 of 9")
 	_expect("no bonus, no gift, no side weapon and no last stand", player.inventory.bracer.boons.is_empty() and player.side_skills.is_empty() and not player.has_last_stand)
-	_expect("one chest stands on the map, and the bosses and the dead do", chests.call() == 1 and level.boss != null and level.enemies.size() > 10)
+	_expect("one chest stands on the map, and the bosses and the dead do", chests.call() == 1 + int(level.has_shrine) and level.boss != null and level.enemies.size() > 10)
 	await _check_bare_rooms()
 	var foe: Draugr = level.enemies[0]
 	foe.max_health = 1000.0
@@ -968,7 +970,8 @@ func _check_bare() -> void:
 			await process_frame
 			if level.depth > stage or _main.fall_screen.is_ending():
 				break
-		_expect("the next stage follows at once, and he brings his wounds", level.depth == stage + 1 and player.health == 20.0 and not paused)
+		# An artifact he found may leave him less than that at most.
+		_expect("the next stage follows at once, and he brings his wounds: %.1f health, stage %d" % [player.health, level.depth], level.depth == stage + 1 and player.health == minf(20.0, player.max_health()) and player.health < Bare.health and not paused)
 		places.append(level.biome.kind)
 		bosses.append(level.boss_kind)
 	places.sort()
@@ -1536,6 +1539,62 @@ func _check_shrine_and_waves() -> void:
 	_expect("but when few are left, and the room stays shut", level.shut_room == deep and level._ambushes_in(deep).size() == waves - 1 and level.graves > 0)
 	Settings.auto_fire = true
 	Bare.deathless = false
+	await _close()
+
+
+## Each stage of a run opens with a scene that names its phase and stage while the game stands still. A key skips it.
+func _check_intro() -> void:
+	await _open("", &"mjolnir")
+	var intro := _main.run_intro
+	var key := InputEventKey.new()
+	key.keycode = KEY_D
+	key.physical_keycode = KEY_D
+	key.pressed = true
+	_expect("a scripted run begins without its opening scene, and none runs unseen", not intro.visible and not paused and not intro.is_processing())
+	# The run that began before it has told of the place too.
+	_main.hud._messages.clear()
+	_main._start_bare(true)
+	_main._input(key)
+	_expect("a run opens with its phase and stage, and the game stands still", intro.visible and paused and intro._phase == "PHASE 1" and intro._stage == "STAGE 1" and _main.level.depth == 1)
+	await _frames(5)
+	_expect("a key held from the menu does not skip it", intro.visible and intro._age < RunIntro.CLOSE_AT)
+	var frames := 0
+	while intro.visible and frames < 600:
+		await process_frame
+		frames += 1
+	_expect("it is short: %.1f seconds" % (frames / 60.0), frames < 220)
+	_expect("then the stage opens from the dark and he drops in", not paused and (_main.get_node("Interface/TravelView") as TravelView)._hole() < 0.1 and _main.player._arrive_left > 0.0)
+	_expect("and the place is told of once", _main.hud._messages.filter(func(message: Array) -> bool: return String(message[0]).begins_with("Midgard")).size() == 1)
+	_main._start_bare(true)
+	await _frames(20)
+	_main._input(key)
+	frames = 0
+	while intro.visible and frames < 600:
+		await process_frame
+		frames += 1
+	_expect("a key skips the rest", frames < 40 and not paused)
+	# From stage to stage: the same scene, and he brings his wounds through it.
+	_main.player.health = 11.0
+	_main._start_bare_stage(2, true, true)
+	_expect("the next stage has its own", intro.visible and paused and intro._stage == "STAGE 2" and _main.level.depth == 2)
+	await _frames(20)
+	_main._input(key)
+	while intro.visible:
+		await process_frame
+	_expect("and he stands on it with the health he had: %.1f" % _main.player.health, not paused and _main.player.health == 11.0 and not _main.hud._card.is_shown())
+	_main._start_bare_stage(3, true, true)
+	await _frames(20)
+	_main._input(key)
+	while intro.visible:
+		await process_frame
+	_expect("what a skipped one had to warn of is said on the stage", _main.hud._card.is_shown() and _main.hud._card._line == Bare.omen(3))
+	var late := RunIntro.new()
+	root.add_child(late)
+	late.open(5, 9)
+	_expect("the fifth stage is the second of phase 2", late._phase == "PHASE 2" and late._stage == "STAGE 2")
+	late.open(4, 9)
+	_expect("the phase is not named twice: %s" % late._line, not late._line.contains("Phase") and late._line != "")
+	late.queue_free()
 	await _close()
 
 
