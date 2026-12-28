@@ -1,4 +1,6 @@
 shader_type canvas_item;
+// As bright as the body it lies behind, which the room's light does not touch either (Draugr.unlit).
+render_mode unshaded;
 // The paper look's cheap edge (PaperEdge): drawn on a copy of a sprite's frame that lies behind it and is a
 // margin wider all around. It paints the pale cut edge around the frame's shape and the shadow the shape
 // throws, and nothing where the sprite itself will be. No copy of the screen is needed for it.
@@ -43,6 +45,6 @@ void fragment() {
 	vec2 toward = here + normalize(drop) * width * 2.0;
 	float held = step(0.0, toward.x) * step(0.0, toward.y) * step(toward.x, frame.x) * step(toward.y, frame.y);
 	float facing = step(0.5, held * textureLod(TEXTURE, (begins + toward) * TEXTURE_PIXEL_SIZE, 0.0).a);
-	made = mix(made, vec4(mix(edge.rgb * dim, rim.rgb, facing), 1.0), step(0.5, around));
+	made = mix(made, vec4(mix(edge.rgb * dim, rim.rgb, facing), 1.0), smoothstep(0.25, 0.6, around));
 	COLOR = vec4(made.rgb, made.a * seen);
 }

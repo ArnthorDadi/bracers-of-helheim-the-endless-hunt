@@ -2861,7 +2861,8 @@ func _test_draugr_poses() -> void:
 		steps.append(draugr._step())
 	_check("a walk goes through its four steps and starts again", steps, [1, 2, 3, 4, 1] as Array[int])
 	var sheet := (draugr.get_node("Body/Legs") as Sprite2D).texture.get_image()
-	var lowest := sheet.get_region(Rect2i(0, sheet.get_height() - 1, 32, 1))
+	# Within two of his own dots of the frame's foot: the ink around him needs the room under it.
+	var lowest := sheet.get_region(Rect2i(0, sheet.get_height() - 8, sheet.get_width() / 10, 8))
 	_check("the feet reach the ground", lowest.is_invisible(), false)
 	# Only gets a parent in a level.
 	draugr._bar.free()

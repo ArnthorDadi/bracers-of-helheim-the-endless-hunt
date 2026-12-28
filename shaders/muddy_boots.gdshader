@@ -1,4 +1,5 @@
 shader_type canvas_item;
+render_mode unshaded;
 // Mud on the boots of a cut-out: from the sole up a piece of his leg turns brown, with an uneven edge.
 // `mud` goes from 0, clean, to 1.
 

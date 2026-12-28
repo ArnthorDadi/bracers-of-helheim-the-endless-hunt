@@ -21,16 +21,16 @@ static func all() -> Array[Rune]:
 static func shipped() -> Array[Rune]:
 	return [
 		_skill(&"mjolnir", "Mjölnir's Call", "Throw", "Throw a hammer that shocks. Shocked enemies take more damage from later hits.",
-			Rune.Shape.PROJECTILE, &"lightning", [&"projectile", &"chain", &"lightning"], 22.0, 0.45, 16.0, Color("7fb8ff"),
+			Rune.Shape.PROJECTILE, &"lightning", [&"projectile", &"chain", &"lightning"], 22.0, 0.45, 16.0, Element.COLORS[&"lightning"],
 			[0.35, 0.12, 0.35, 0.88, 0.35, 0.3, 0.68, 0.5, 0.68, 0.5, 0.35, 0.7]),
 		_skill(&"jotunn", "Jötunn Slam", "Smash", "Smash the ground in front of you.",
-			Rune.Shape.SLAM, &"physical", [&"area", &"physical"], 34.0, 0.75, 95.0, Color("d9a066"),
+			Rune.Shape.SLAM, &"physical", [&"area", &"physical"], 34.0, 0.75, 95.0, Element.COLORS[&"physical"],
 			[0.3, 0.88, 0.3, 0.12, 0.3, 0.12, 0.7, 0.35, 0.7, 0.35, 0.7, 0.88]),
 		_skill(&"nifl", "Breath of Niflheim", "Frost burst", "Burst of frost around you. Chills and slows.",
-			Rune.Shape.NOVA, &"ice", [&"area", &"ice"], 20.0, 1.4, 165.0, Color("a8f0f0"),
+			Rune.Shape.NOVA, &"ice", [&"area", &"ice"], 20.0, 1.4, 165.0, Element.COLORS[&"ice"],
 			[0.5, 0.1, 0.5, 0.9]),
 		_skill(&"storm", "Wrath of Thor", "Chain bolt", "Lightning strikes the enemy nearest your aim and jumps to 3 more. Each jump hits 20% softer. Shocks.",
-			Rune.Shape.BOLT, &"lightning", [&"chain", &"lightning", &"bolt"], 26.0, 0.9, 190.0, Color("ffe066"),
+			Rune.Shape.BOLT, &"lightning", [&"chain", &"lightning", &"bolt"], 26.0, 0.9, 190.0, Element.COLORS[&"lightning"],
 			[0.6, 0.1, 0.3, 0.5, 0.3, 0.5, 0.65, 0.5, 0.65, 0.5, 0.35, 0.9]),
 		_support(&"splinter", "Splinter", "+2 thrown", "+2 projectiles, 50% less damage.", &"projectile", Color("9d7bea"),
 			[0.5, 0.9, 0.5, 0.1, 0.5, 0.5, 0.2, 0.15, 0.5, 0.5, 0.8, 0.15],
@@ -44,7 +44,7 @@ static func shipped() -> Array[Rune]:
 		_support(&"haste", "Berserker's Haste", "+25% speed", "25% increased speed, 10% less damage.", &"", Color("e8e8f0"),
 			[0.3, 0.12, 0.3, 0.88, 0.7, 0.12, 0.7, 0.88, 0.3, 0.35, 0.7, 0.65],
 			[StatMod.make(&"speed", StatMod.Kind.INCREASED, 0.25), StatMod.make(&"damage", StatMod.Kind.MORE, -0.1)]),
-		_support(&"ember", "Fehu's Ember", "+20% fire", "Adds 20% of damage as fire. Fire burns, up to 3 stacks.", &"", Color("ff7a45"),
+		_support(&"ember", "Fehu's Ember", "+20% fire", "Adds 20% of damage as fire. Fire burns, up to 3 stacks.", &"", Element.COLORS[&"fire"],
 			[0.35, 0.1, 0.35, 0.9, 0.35, 0.4, 0.75, 0.15, 0.35, 0.62, 0.75, 0.37],
 			[StatMod.make(&"added_fire", StatMod.Kind.FLAT, 0.2)]),
 		_support(&"recall", "Gungnir's Return", "Comes back", "Projectiles fly back to you and hit again on the way, 35% less damage.", &"projectile", Color("4fd0d8"),
@@ -59,7 +59,7 @@ static func shipped() -> Array[Rune]:
 		_support(&"weight", "Thor's Weight", "+45% damage", "45% more damage, 20% reduced speed.", &"", Color("e08a8a"),
 			[0.5, 0.9, 0.5, 0.35, 0.2, 0.12, 0.8, 0.12, 0.2, 0.12, 0.5, 0.35, 0.8, 0.12, 0.5, 0.35],
 			[StatMod.make(&"damage", StatMod.Kind.MORE, 0.45), StatMod.make(&"speed", StatMod.Kind.INCREASED, -0.2)]),
-		_support(&"rime", "Skadi's Rime", "+12% ice", "Adds 12% of damage as ice. Ice chills and slows.", &"", Color("9fd8ff"),
+		_support(&"rime", "Skadi's Rime", "+12% ice", "Adds 12% of damage as ice. Ice chills and slows.", &"", Element.COLORS[&"ice"],
 			[0.5, 0.1, 0.5, 0.9, 0.2, 0.3, 0.8, 0.7],
 			[StatMod.make(&"added_ice", StatMod.Kind.FLAT, 0.12)]),
 		_support(&"oath", "Blood Oath", "Heals on hit", "Heals 1 health for each enemy hit, up to 5 each time you use the skill. 20% less damage.", &"", Color("ff5a6e"),
@@ -71,11 +71,11 @@ static func shipped() -> Array[Rune]:
 		_support(&"maw", "Ginnungagap", "Pulls in", "Enemies that are hit are pulled to the middle. 25% less damage.", &"area", Color("7a6cf0"),
 			[0.15, 0.15, 0.4, 0.4, 0.85, 0.15, 0.6, 0.4, 0.15, 0.85, 0.4, 0.6, 0.85, 0.85, 0.6, 0.6],
 			[StatMod.make(&"pull", StatMod.Kind.FLAT, 1.0), StatMod.make(&"damage", StatMod.Kind.MORE, -0.25)]),
-		_support(&"pyre", "Surtr's Pyre", "Burns ground", "Leaves fire on the ground, which burns for 30% of the damage over 2 seconds. 10% less damage.", &"area", Color("ff9a3c"),
+		_support(&"pyre", "Surtr's Pyre", "Burns ground", "Leaves fire on the ground, which burns for 30% of the damage over 2 seconds. 10% less damage.", &"area", Element.COLORS[&"fire"],
 			[0.5, 0.1, 0.25, 0.6, 0.25, 0.6, 0.5, 0.9, 0.5, 0.9, 0.75, 0.6, 0.75, 0.6, 0.5, 0.1, 0.5, 0.5, 0.5, 0.9],
 			[StatMod.make(&"burning", StatMod.Kind.FLAT, 0.3), StatMod.make(&"damage", StatMod.Kind.MORE, -0.1)]),
 		# Lightning for any skill, as Fehu's Ember is fire and Skadi's Rime is ice. Last, so the others keep their places.
-		_support(&"flash", "Thrud's Flash", "+15% lightning", "Adds 15% of damage as lightning. Lightning shocks.", &"", Color("7fb8ff"),
+		_support(&"flash", "Thrud's Flash", "+15% lightning", "Adds 15% of damage as lightning. Lightning shocks.", &"", Element.COLORS[&"lightning"],
 			[0.62, 0.1, 0.35, 0.52, 0.35, 0.52, 0.65, 0.48, 0.65, 0.48, 0.38, 0.9],
 			[StatMod.make(&"added_lightning", StatMod.Kind.FLAT, 0.15)]),
 		# Three that give two things at once, one for each kind of skill. After the others, which keep their places.
@@ -116,7 +116,7 @@ static func shipped() -> Array[Rune]:
 		_support(&"skein", "Norn's Skein", "Jump and haste", "The skill jumps to 1 more enemy, with 12% increased speed. 25% less damage.", &"chain", Color("d0b0f0"),
 			[0.2, 0.2, 0.8, 0.5, 0.8, 0.5, 0.2, 0.8, 0.2, 0.2, 0.2, 0.8],
 			[StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0), StatMod.make(&"speed", StatMod.Kind.INCREASED, 0.12), StatMod.make(&"damage", StatMod.Kind.MORE, -0.25)]),
-		_support(&"ire", "Storm's Ire", "Jump and lightning", "The skill jumps to 1 more enemy and adds 10% of damage as lightning. 25% less damage.", &"chain", Color("8fd0ff"),
+		_support(&"ire", "Storm's Ire", "Jump and lightning", "The skill jumps to 1 more enemy and adds 10% of damage as lightning. 25% less damage.", &"chain", Element.COLORS[&"lightning"],
 			[0.6, 0.1, 0.35, 0.45, 0.35, 0.45, 0.65, 0.55, 0.65, 0.55, 0.4, 0.9],
 			[StatMod.make(&"chains", StatMod.Kind.FLAT, 1.0), StatMod.make(&"added_lightning", StatMod.Kind.FLAT, 0.1), StatMod.make(&"damage", StatMod.Kind.MORE, -0.25)]),
 		_support(&"errand", "Ratatosk's Errand", "+3 jumps, slow", "The skill jumps to 3 more enemies. 20% reduced speed, 30% less damage.", &"chain", Color("d9955a"),
@@ -143,17 +143,17 @@ static func shipped() -> Array[Rune]:
 		# A hit of fire burns for as much again over two seconds (Ailments.BURN_FRACTION), so the hit itself is well under
 		# the Jötunn's 34: 20 and 20 more in burning is a little over it, paid late.
 		_skill(&"surtr", "Surtr's Fall", "Fire smash", "Bring fire down on the ground in front of you. Burns, up to 3 stacks.",
-			Rune.Shape.SLAM, &"fire", [&"area", &"fire"], 20.0, 0.75, 95.0, Color("ff7a45"),
+			Rune.Shape.SLAM, &"fire", [&"area", &"fire"], 20.0, 0.75, 95.0, Element.COLORS[&"fire"],
 			[0.5, 0.1, 0.5, 0.9, 0.25, 0.3, 0.75, 0.3, 0.3, 0.9, 0.5, 0.65, 0.5, 0.65, 0.7, 0.9]),
 		# A sixth skill: a thrown thing of ice. It does not leap as the hammer does (no chain tag), so it is built
 		# with what makes thrown things pass through. Last, so the others keep their places.
 		_skill(&"hrim", "Hrímnir's Spear", "Ice throw", "Throw a spear of ice. Chills and slows.",
-			Rune.Shape.PROJECTILE, &"ice", [&"projectile", &"ice", &"spear"], 24.0, 0.5, 16.0, Color("9fd8ff"),
+			Rune.Shape.PROJECTILE, &"ice", [&"projectile", &"ice", &"spear"], 24.0, 0.5, 16.0, Element.COLORS[&"ice"],
 			[0.15, 0.85, 0.85, 0.15, 0.85, 0.15, 0.6, 0.2, 0.85, 0.15, 0.8, 0.4]),
 		# A seventh skill: a heavy spear of no element that goes through a line of them. Slow, and it does not leap,
 		# so it is built on what feeds a throw, as the ice spear is, but it asks him to line his enemies up.
 		_piercing(_skill(&"lance", "Gungnir's Flight", "Piercing throw", "Throw a heavy spear that passes through 3 enemies. Slow.",
-			Rune.Shape.PROJECTILE, &"physical", [&"projectile", &"physical", &"spear", &"lance"], 38.0, 0.9, 16.0, Color("e8d8b0"),
+			Rune.Shape.PROJECTILE, &"physical", [&"projectile", &"physical", &"spear", &"lance"], 38.0, 0.9, 16.0, Element.COLORS[&"physical"],
 			[0.1, 0.5, 0.9, 0.5, 0.9, 0.5, 0.7, 0.3, 0.9, 0.5, 0.7, 0.7, 0.3, 0.35, 0.3, 0.65]), 3),
 		# Two more that give two things at once, for any skill: two elements, or fire with a keen edge as Hel's Kiss
 		# is ice with one. Last, so the others keep their places.

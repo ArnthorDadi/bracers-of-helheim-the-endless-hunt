@@ -1,6 +1,6 @@
 class_name Sparks
 extends Node2D
-## Short streaks where a hit lands, most of them flying the way the blow went.
+## Bits that fly where a hit lands, most of them the way the blow went, each in the shape of its element (Element).
 
 const LIFE := 0.2
 const FLASH := 0.07
@@ -15,12 +15,14 @@ var _offset: Vector2
 var _color: Color
 var _size: float
 var _age := 0.0
+var _element: StringName
 
 
 ## `foot` is where the target stands, so the sparks sort in front of it. `offset` leads
 ## from there to the wound. All on screen. A zero direction sprays all around.
-static func create(foot: Vector2, offset: Vector2, direction: Vector2, color: Color, size: float) -> Sparks:
+static func create(foot: Vector2, offset: Vector2, direction: Vector2, color: Color, size: float, element: StringName = &"physical") -> Sparks:
 	var sparks := Sparks.new()
+	sparks._element = element
 	sparks.position = foot + AHEAD
 	sparks._offset = offset - AHEAD
 	sparks.material = Iso.glow()
@@ -48,4 +50,7 @@ func _draw() -> void:
 	# The head runs ahead, then the tail catches up.
 	var head := 1.0 - (1.0 - progress) * (1.0 - progress)
 	for reach: Vector2 in _reach:
+		if _element != &"physical":
+			Element.draw_on(self, _element, reach * head, (13.0 * _size + 2.0) * (1.0 - progress) + 1.0, reach, _color.lerp(Color.WHITE, 0.35 * (1.0 - progress)))
+			continue
 		draw_line(reach * progress * progress, reach * head, _color.lerp(Color.WHITE, 0.5 * (1.0 - progress)), 3.0 * _size * (1.0 - progress) + 0.5)

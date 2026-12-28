@@ -39,7 +39,6 @@ func setup(p_level: Level, at: Vector2) -> void:
 	is_end = true
 	_calls = END_CALLS
 	_summons_left = END_CALLS
-	elite_color = HEL_COLOR
 	radius = 32.0
 	bar_height = 205.0
 

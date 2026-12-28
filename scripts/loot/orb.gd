@@ -38,7 +38,7 @@ func color() -> Color:
 	return COLORS[kind]
 
 
-func texture() -> ImageTexture:
+func texture() -> Texture2D:
 	return RuneArt.picture(PICTURES[kind], color())
 
 

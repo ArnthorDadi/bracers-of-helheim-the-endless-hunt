@@ -71,7 +71,7 @@ const NOT_IN_BARE: Array[StringName] = [&"seed", &"fang", &"tooth", &"collar", &
 const ONLY_IN_BARE: Array[StringName] = [&"kettle", &"herbs"]
 
 ## The three that add an element show it in their picture: the frame stays an artifact's own.
-const TINTS: Dictionary = {&"coal": Color("ff7a45"), &"tear": Color("9fd8ff"), &"spark": Color("ffe066")}
+const TINTS: Dictionary = {&"coal": Element.COLORS[&"fire"], &"tear": Element.COLORS[&"ice"], &"spark": Element.COLORS[&"lightning"]}
 
 ## The things that only some shapes of skill use, and the shapes that use each: more thrown and passing
 ## through are a throw's, a leap is a throw's or a bolt's, a second strike and fire on the ground are a blast's.

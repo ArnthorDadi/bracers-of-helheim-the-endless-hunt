@@ -428,7 +428,7 @@ static func paint(canvas: CanvasItem, tip: Vector2, angle: float, parts: Diction
 	canvas.draw_colored_polygon(PackedVector2Array([Vector2(0, 0), Vector2(-14, -7), Vector2(-28, 0)]), ICE.lerp(Color.WHITE, shine))
 	canvas.draw_colored_polygon(PackedVector2Array([Vector2(0, 0), Vector2(-28, 0), Vector2(-14, 7)]), ICE_DARK.lerp(ICE, shine))
 	if parts.has(&"fire"):
-		canvas.draw_circle(Vector2(-16, 0), 4.0, Color(1.0, 0.5, 0.15))
+		canvas.draw_circle(Vector2(-16, 0), 4.0, Element.COLORS[&"fire"])
 	if parts.has(&"lightning"):
-		canvas.draw_line(Vector2(-20, -3), Vector2(-8, 2), Color(1.0, 0.95, 0.5), 2.0)
+		canvas.draw_line(Vector2(-20, -3), Vector2(-8, 2), Element.COLORS[&"lightning"], 2.0)
 	canvas.draw_set_transform(Vector2.ZERO)

@@ -4,7 +4,7 @@ extends Draugr
 ## leaps along a strip it shows first. It aims at where the player is going, so he has to turn or
 ## stop. Few leap at once, and each has to rest after a leap.
 
-## Columns of the sprite sheet, made by tools/make_wolf_frames.gd. The gallop starts at RUN.
+## Columns of the sprite sheet, made by tools/make_dead.gd. The gallop starts at RUN.
 enum Frame { STAND, RUN, RUN_2, RUN_3, RUN_4, CROUCH, LEAP }
 
 const FRAILER := 0.6

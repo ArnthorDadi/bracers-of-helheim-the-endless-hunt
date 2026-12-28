@@ -158,6 +158,7 @@ func _pin(piece: StringName, to: Node2D, on := &"") -> void:
 	var sprite := Sprite2D.new()
 	sprite.name = piece
 	sprite.texture = load(FOLDER % piece)
+	sprite.material = Draugr.unlit()
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	sprite.position = PINS[piece] - (PINS[on] if on != &"" else Vector2.ZERO)
 	to.add_child(sprite)
@@ -167,8 +168,8 @@ func _pin(piece: StringName, to: Node2D, on := &"") -> void:
 ## The bracer glows in the colour of the skill in it.
 func light_bracer(color: Color) -> void:
 	_glow = color
-	# Deeper than the rune's own colour: his lamp makes all on him paler.
-	_pieces[&"bracer"].self_modulate = Color(pow(color.r, 2.2), pow(color.g, 2.2), pow(color.b, 2.2))
+	# A little deeper than the rune's own colour, so the light on the metal still shows.
+	_pieces[&"bracer"].self_modulate = Color(pow(color.r, 1.5), pow(color.g, 1.5), pow(color.b, 1.5))
 	queue_redraw()
 
 

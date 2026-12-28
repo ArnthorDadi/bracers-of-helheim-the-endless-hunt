@@ -141,11 +141,6 @@ func _thrust() -> float:
 	return 0.0
 
 
-func _animate() -> void:
-	super()
-	_body.modulate *= GLOW
-
-
 func _draw_aim() -> void:
 	if _state != State.WINDUP or health <= 0.0:
 		return

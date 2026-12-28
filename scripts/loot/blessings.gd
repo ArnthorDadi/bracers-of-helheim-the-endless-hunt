@@ -10,9 +10,9 @@ const ALL: Array[Array] = [
 	["Idunn's Apple", "+1.2 health a second", &"regen", StatMod.Kind.FLAT, 1.2, 5, Color("a8e06a")],
 	["Heimdall's Watch", "10% less damage taken", &"damage_taken", StatMod.Kind.INCREASED, -0.1, 4, Color("c9d2e0")],
 	["Loki's Step", "+1 dodge", &"dodges", StatMod.Kind.FLAT, 1.0, 2, Color("6fd0c0")],
-	["Skadi's Breath", "Adds 20% of damage as ice. Ice chills and slows.", &"added_ice", StatMod.Kind.FLAT, 0.2, 5, Color("9fd8ff")],
-	["Surtr's Brand", "Adds 20% of damage as fire. Fire burns.", &"added_fire", StatMod.Kind.FLAT, 0.2, 5, Color("ff7a45")],
-	["Thor's Spark", "Adds 20% of damage as lightning. Lightning shocks.", &"added_lightning", StatMod.Kind.FLAT, 0.2, 5, Color("7fb8ff")],
+	["Skadi's Breath", "Adds 20% of damage as ice. Ice chills and slows.", &"added_ice", StatMod.Kind.FLAT, 0.2, 5, Element.COLORS[&"ice"]],
+	["Surtr's Brand", "Adds 20% of damage as fire. Fire burns.", &"added_fire", StatMod.Kind.FLAT, 0.2, 5, Element.COLORS[&"fire"]],
+	["Thor's Spark", "Adds 20% of damage as lightning. Lightning shocks.", &"added_lightning", StatMod.Kind.FLAT, 0.2, 5, Element.COLORS[&"lightning"]],
 	["Ymir's Span", "25% wider blasts", &"radius", StatMod.Kind.INCREASED, 0.25, 4, Color("e6c84f")],
 	["Hermod's Haste", "Skills are 15% faster", &"speed", StatMod.Kind.INCREASED, 0.15, 5, Color("e8e8f0")],
 	# Held twice at most: it wins no fight, and a hunt built from it alone cannot be won.
