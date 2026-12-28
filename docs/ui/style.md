@@ -99,6 +99,19 @@ The title has two, and both stay, each for its own case.
 
 **A card** is a row in a column: marked, its edge turns `lit` and the diamond stands before its name. No second frame, no white box.
 
+**A collectable card** (`DealtCard`, level up and the hoard) is a piece of paper held in the hand: name, picture in a window, what it is, what it does. Marked, it rises, its edge turns `lit`, and it tilts towards the mouse; under the keys it sways. The others step back in the hoard. The `screen effects` setting scales the tilt, and at 0 it lies still. Its words are `INK` on paper, a colour on it goes through `Palette.inked`.
+
+How rare it is shows in the ground behind the picture, always with the word printed under it where a thing has a rarity:
+
+| Rank | Ground | Rim |
+|---|---|---|
+| Common | The thing's own colour, dark | Paper |
+| Rare | The same, brighter | Blue |
+| Epic | A night with clouds at two depths | Violet |
+| Legendary | The night with cosmos foil: three sheets of shapes, the deeper sliding more, the tilt picking each one's colour, and sparks | All colours, shifting |
+
+Only a level's rises have a rarity. In the hoard it is a look alone (`HoardView.rank_of`): an artifact with a boon and a price is legendary, a rune is epic, the rest are plain.
+
 ## Motion
 
 | What | Value | From |

@@ -1,6 +1,6 @@
 class_name ChoiceScreen
 extends ScreenFrame
-## A screen that asks him to choose: cards in a column, and carved buttons under them. Level up, a blessing, the
+## A screen that asks him to choose: cards in a column (or side by side, `in_row`), and carved buttons under them. Level up, a blessing, the
 ## merchant and the rest are built on it, so they are walked, chosen and left alike.
 ##
 ## The cards and buttons are real controls and the mark is Godot's focus: the mouse, the arrows, W and S and a
@@ -16,6 +16,9 @@ const DEAF := 0.6
 const ROW_DELAY := 0.045
 const ROW_TIME := 0.22
 const GAP := 8
+const ROW_GAP := 30
+## Room under a row, for a card that leans out of it.
+const ROW_UNDER := 20.0
 
 ## Seconds it does not listen after opening. A screen he opened himself, in peace, sets this to 0.
 var deaf := DEAF
@@ -32,19 +35,35 @@ var cursor: int:
 		if value >= 0 and value < _stops.size():
 			_stops[value].grab_focus()
 
+## Its cards stand side by side: left and right walk them, up and down go between them and the buttons.
+## Set before the first card.
+var in_row := false:
+	set(value):
+		in_row = value
+		# As wide as the box, so the cards stand in its middle.
+		_list.custom_minimum_size.x = BOX.x - 2.0 * SIDE
+		if _row.get_parent() == null:
+			_list.add_child(_row)
+			_list.move_child(_row, 0)
+
 var _list := VBoxContainer.new()
+var _row := HBoxContainer.new()
 var _stops: Array[Button] = []
 var _cards: Array[ChoiceCard] = []
 var _opened_at := 0
 var _dealt_at := 0
 ## The stop the mark was on last, for when it comes back from the pause menu.
 var _last := -1
+## The card of a row he was on last: up from the buttons comes back to it.
+var _last_card := -1
 
 
 func _init() -> void:
 	super()
 	_list.add_theme_constant_override("separation", GAP)
 	content.add_child(_list)
+	_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_row.add_theme_constant_override("separation", ROW_GAP)
 	opened.connect(_on_opened)
 
 
@@ -54,10 +73,18 @@ func add_card(card: ChoiceCard) -> ChoiceCard:
 	_cards.append(card)
 	# Cards stand above the buttons, whatever order they were added in.
 	_stops.insert(number, card)
-	_list.add_child(card)
-	_list.move_child(card, number)
+	var holder: BoxContainer = _row if in_row else _list
+	holder.add_child(card)
+	if in_row:
+		card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		_row.custom_minimum_size.y = maxf(_row.custom_minimum_size.y, card.custom_minimum_size.y + ROW_UNDER)
+	holder.move_child(card, number)
 	card.chosen.connect(func() -> void: chosen.emit(number))
-	card.focus_entered.connect(func() -> void: _last = _stops.find(card))
+	card.focus_entered.connect(func() -> void:
+		_last = _stops.find(card)
+		if in_row:
+			_last_card = number
+			_link())
 	_link()
 	return card
 
@@ -74,11 +101,12 @@ func add_button(button: CarvedButton) -> CarvedButton:
 ## Takes every card and button away, for a screen that deals anew.
 func clear() -> void:
 	for stop: Button in _stops:
-		_list.remove_child(stop)
+		stop.get_parent().remove_child(stop)
 		stop.queue_free()
 	_stops.clear()
 	_cards.clear()
 	_last = -1
+	_last_card = -1
 
 
 ## Cards and buttons together.
@@ -109,6 +137,12 @@ func press(stop: int) -> void:
 ## Moves the mark one stop up (-1) or down (1), round the ends.
 func step(way: int) -> void:
 	if _stops.is_empty():
+		return
+	if in_row and not _cards.is_empty():
+		var floors := _stops.size() - _cards.size() + 1
+		var at := maxi(0, cursor - _cards.size() + 1)
+		var to := posmod(at + way, floors)
+		cursor = _row_stop() if to == 0 else _cards.size() + to - 1
 		return
 	cursor = posmod(maxi(cursor, 0) + way, _stops.size())
 
@@ -152,8 +186,40 @@ func _mark_quietly(stop: Button) -> void:
 		(stop as CarvedButton).mark_quietly()
 
 
+## The card that stands for its row when he comes to it from a button.
+func _row_stop() -> int:
+	return clampi(_last_card if _last_card >= 0 else start, 0, _cards.size() - 1)
+
+
+## Cards side by side: left and right walk them round, and up and down take the row and each button in turn.
+func _link_row() -> void:
+	var cards := _cards.size()
+	for i: int in _stops.size():
+		var up := 0
+		var down := 0
+		var left := i
+		var right := i
+		if i < cards:
+			up = _stops.size() - 1 if _stops.size() > cards else i
+			down = cards if _stops.size() > cards else i
+			left = posmod(i - 1, cards)
+			right = posmod(i + 1, cards)
+		else:
+			up = i - 1 if i > cards else _row_stop()
+			down = i + 1 if i + 1 < _stops.size() else _row_stop()
+		_stops[i].focus_neighbor_top = _stops[i].get_path_to(_stops[up])
+		_stops[i].focus_neighbor_bottom = _stops[i].get_path_to(_stops[down])
+		_stops[i].focus_neighbor_left = _stops[i].get_path_to(_stops[left])
+		_stops[i].focus_neighbor_right = _stops[i].get_path_to(_stops[right])
+		_stops[i].focus_previous = _stops[i].get_path_to(_stops[posmod(i - 1, _stops.size())])
+		_stops[i].focus_next = _stops[i].get_path_to(_stops[posmod(i + 1, _stops.size())])
+
+
 ## Up from the first is the last, and down from the last the first.
 func _link() -> void:
+	if in_row and not _cards.is_empty():
+		_link_row()
+		return
 	for i: int in _stops.size():
 		_stops[i].focus_neighbor_top = _stops[i].get_path_to(_stops[posmod(i - 1, _stops.size())])
 		_stops[i].focus_neighbor_bottom = _stops[i].get_path_to(_stops[posmod(i + 1, _stops.size())])
