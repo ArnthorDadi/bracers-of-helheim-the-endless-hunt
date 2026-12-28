@@ -11,6 +11,10 @@ const SHAKE := 2.0
 const PUNCH := 0.9
 ## A smaller share than this lost at once is no hit: a burn takes a little every frame, and he would shake without end.
 const HIT := 0.008
+## Of one who has fallen: seconds until what he lost drains, until it is gone, and how long it fades.
+const LAST_WAIT := 0.15
+const LAST_TIME := 0.5
+const LAST_FADE := 0.18
 ## An unhurt enemy is dimmed, so a swarm is not a wall of bars.
 const UNHURT := 0.3
 
@@ -29,12 +33,35 @@ var _shake_left := 0.0
 var _flash := 0.0
 var _swell := 0.0
 var _swell_speed := 0.0
+## Seconds since he fell whose bar this was. Below 0 he stands.
+var _over := -1.0
+
+
+## The bar of one who has just fallen, left where it was: what he had left drains out of it, and it fades.
+static func last_of(bar: HealthBar, at: Vector2) -> HealthBar:
+	var last := HealthBar.new()
+	last.position = at + bar.position
+	last.width = bar.width
+	last._maximum = 1.0
+	last._health = bar._share
+	last._share = bar._share
+	last._shown = bar._shown
+	last._lost = bar._lost
+	last._over = 0.0
+	last.visible = true
+	last.update(0.0, 1.0, 0.0)
+	return last
 
 
 func _init() -> void:
 	z_index = 8
 	material = Iso.glow()
 	visible = false
+
+
+func _ready() -> void:
+	# Not in _init: Godot turns it on again when the bar comes into the scene. One who stands updates his own.
+	set_process(_over >= 0.0)
 
 
 func update(health: float, max_health: float, delta: float) -> void:
@@ -76,6 +103,16 @@ func update(health: float, max_health: float, delta: float) -> void:
 		_swell = 0.0
 		_swell_speed = 0.0
 	queue_redraw()
+
+
+func _process(delta: float) -> void:
+	_over += delta
+	# There may be many at once: it does not stay as long as that of one who stands.
+	_lost_wait = minf(_lost_wait, LAST_WAIT - _over)
+	update(0.0, 1.0, delta)
+	modulate.a = clampf((LAST_TIME - _over) / LAST_FADE, 0.0, 1.0)
+	if _over >= LAST_TIME:
+		queue_free()
 
 
 ## Nothing of it moves, so it need not be drawn again: there are many of them.

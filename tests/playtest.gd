@@ -6357,7 +6357,12 @@ func _check_spearman() -> void:
 	var lane := last._lane
 	last.take_hit({&"physical": 500.0}, Vector2(200, 0))
 	await _frames(3)
+	var bars := func() -> Array: return level.actors.get_children().filter(func(node: Node) -> bool: return node is HealthBar)
+	var bar_left: Array = bars.call()
+	_expect("his bar stays a moment and drains", bar_left.size() == 1 and bar_left[0].visible and bar_left[0]._share == 0.0 and bar_left[0]._lost > 0.9)
 	_expect("one who falls takes his strip with him, and leaves his spear by his body", not is_instance_valid(lane) and not is_instance_valid(last))
+	await _frames(40)
+	_expect("and then the bar is gone", bars.call().is_empty())
 
 
 ## The leaper jumps from afar onto where the hunter stood when it crouched: a step aside saves him.

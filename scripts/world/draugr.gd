@@ -561,6 +561,7 @@ func _lose_health(amount: float, fling := Vector2.ZERO) -> void:
 		return
 	level.on_enemy_died(self)
 	_die_as_elite()
+	level.add_effect(HealthBar.last_of(_bar, position))
 	_leave_body(fling.normalized() * fling_taken * clampf(180.0 + 260.0 * amount / max_health, 180.0, 440.0))
 	queue_free()
 
