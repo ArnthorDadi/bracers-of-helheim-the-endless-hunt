@@ -31,6 +31,7 @@ static func create(p_kind: Kind, at: Vector2, biome: Biome) -> Landmark:
 	mark._biome = biome
 	mark.position = Iso.to_screen(at)
 	mark.scale = Vector2.ONE * SIZE
+	mark.material = Paper.card()
 	Paper.copies(mark, mark._paint)
 	var light := Glow.halo(FIRE if p_kind == Kind.FURNACE else RUNE, 60.0, 0.42 if p_kind == Kind.FURNACE else 0.2)
 	light.position = Vector2(0, -22)

@@ -15,8 +15,10 @@ const SPLITS: Array[Array] = [
 	[Rect2(0, 0, 0.55, 1), Rect2(0.55, 0, 0.45, 0.45), Rect2(0.55, 0.45, 0.45, 0.55)],
 ]
 ## Of a cell: the gap between stones, and the lit and shaded edges inside it.
-const GAP := 0.014
-const EDGE := 0.026
+const GAP := 0.024
+const EDGE := 0.022
+## How far a corner of a stone can lie from where it should: they are cut by hand.
+const CROOKED := 0.03
 const CRACKED := 0.13
 ## Ice lies in whole sheets or halves, cracks more often, and is all snow where this much has drifted.
 const SHEETS := 4
@@ -53,6 +55,7 @@ static func create(map: DungeonMap, from: Vector2i, noise: FastNoiseLite, biome:
 	tiles._biome = biome
 	# Under everything else in the level.
 	tiles.show_behind_parent = true
+	tiles.material = Paper.card()
 	tiles._shining.material = Iso.glow()
 	tiles._shining.draw.connect(func() -> void:
 		if tiles._shine != null:
@@ -98,7 +101,7 @@ func _add_stones(shape: Triangles, cell: Vector2i, color: Color, damp: float, wo
 	var split: Array = SPLITS[dice.randi() % SPLITS.size()]
 	if worn <= WORN:
 		# Between the stones.
-		shape.add_quad(_quad(cell, Vector2.ZERO, Vector2.ONE), color.darkened(0.62))
+		shape.add_quad(_quad(cell, Vector2.ZERO, Vector2.ONE), color.darkened(0.7))
 	else:
 		_add_earth(shape, cell, dice)
 	for part: Rect2 in split:
@@ -173,7 +176,7 @@ func _add_ice(shape: Triangles, cell: Vector2i, color: Color, damp: float) -> vo
 			var from := Vector2(dice.randf_range(0.1, 0.5), dice.randf_range(0.1, 0.5))
 			shape.add_quad(_quad(cell, from, from + Vector2(dice.randf_range(0.2, 0.4), dice.randf_range(0.15, 0.3))), snow.lightened(0.25))
 		return
-	shape.add_quad(_quad(cell, Vector2.ZERO, Vector2.ONE), color.darkened(0.5))
+	shape.add_quad(_quad(cell, Vector2.ZERO, Vector2.ONE), color.darkened(0.72))
 	for part: Rect2 in SPLITS[dice.randi() % SHEETS]:
 		var sheet := color.lightened(dice.randf_range(0.0, 0.08)) if dice.randf() < 0.5 else color.darkened(dice.randf_range(0.0, 0.12))
 		# Frost creeps in from the drifts.
@@ -286,21 +289,26 @@ static func _add_stick(shape: Triangles, cell: Vector2i, from: Vector2, to: Vect
 	shape.add_quad([_point(cell, from - across * wide_from), _point(cell, from + across * wide_from), _point(cell, to + across * wide_to), _point(cell, to - across * wide_to)], color)
 
 
-## Lit along the far edges and shaded along the near ones.
-static func _add_block(shape: Triangles, cell: Vector2i, part: Rect2, color: Color, has_ends := true) -> void:
-	var gap := Vector2(GAP if has_ends else 0.0, GAP)
+## A stone cut from card: its corners are a little off, and its two far edges show the pale inside of the card.
+## The strips lie side by side with the face and not under it, because every light is worked out again for each layer.
+static func _add_block(shape: Triangles, cell: Vector2i, part: Rect2, color: Color) -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash(cell) + hash(part.position)
+	var gap := Vector2(GAP, GAP)
 	var from := part.position + gap
 	var to := part.end - gap
-	var edge := Vector2(EDGE if has_ends else 0.0, EDGE)
-	var lit := color.lightened(0.13)
-	var shaded := color.darkened(0.22)
-	# Side by side and not on top of each other, because every light is worked out again for each layer.
-	shape.add_quad(_quad(cell, from + edge, to - edge), color)
-	shape.add_quad(_quad(cell, from, Vector2(to.x - edge.x, from.y + edge.y)), lit)
-	shape.add_quad(_quad(cell, Vector2(from.x, to.y - edge.y), Vector2(to.x - edge.x, to.y)), shaded)
-	if has_ends:
-		shape.add_quad(_quad(cell, Vector2(from.x, from.y + edge.y), Vector2(from.x + edge.x, to.y - edge.y)), lit)
-		shape.add_quad(_quad(cell, Vector2(to.x - edge.x, from.y), to), shaded)
+	var corners: Array[Vector2] = []
+	for corner: Vector2 in [from, Vector2(to.x, from.y), to, Vector2(from.x, to.y)]:
+		corners.append((corner + Vector2(dice.randf_range(-1.0, 1.0), dice.randf_range(-1.0, 1.0)) * CROOKED).clamp(part.position + gap * 0.5, part.end - gap * 0.5))
+	var inner := [corners[0] + Vector2(EDGE, EDGE), corners[1] + Vector2(0, EDGE), corners[2], corners[3] + Vector2(EDGE, 0)]
+	var pale := color.lerp(Paper.EDGE, 0.2)
+	shape.add_quad(_corners(cell, inner), color)
+	shape.add_quad(_corners(cell, [corners[0], corners[1], inner[1], inner[0]]), pale)
+	shape.add_quad(_corners(cell, [corners[0], inner[0], inner[3], corners[3]]), pale)
+
+
+static func _corners(cell: Vector2i, at: Array) -> PackedVector2Array:
+	return [_point(cell, at[0]), _point(cell, at[1]), _point(cell, at[2]), _point(cell, at[3])]
 
 
 static func _add_crack(shape: Triangles, cell: Vector2i, part: Rect2, color: Color, dice: RandomNumberGenerator) -> void:
