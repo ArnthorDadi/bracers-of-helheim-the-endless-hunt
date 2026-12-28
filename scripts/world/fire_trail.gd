@@ -11,6 +11,8 @@ var _level: Level
 var _damage: float
 ## Whose fire it is when it burns the hunter. Empty for his own.
 var _whose := ""
+## Whether a burn keeps other blows from him for a moment, as a blow does.
+var spares := true
 ## Each is [place on the ground, seconds since it was lit].
 var _flames: Array[Array] = []
 var _tick_left := 0.0
@@ -34,6 +36,11 @@ static func create_his(level: Level, damage: float, whose: String) -> FireTrail:
 	trail._damage = damage
 	trail._whose = whose
 	return trail
+
+
+## Burns nobody for so many seconds.
+func wait(seconds: float) -> void:
+	_tick_left = seconds
 
 
 func light(at: Vector2) -> void:
@@ -60,7 +67,10 @@ func _burn() -> void:
 	if _whose != "":
 		var player := _level.player
 		if not player.is_dead() and not player.is_dodging() and _flames.any(func(flame: Array) -> bool: return player.ground.distance_to(flame[0]) < WIDTH):
-			player.take_damage(_damage, false, _whose, &"fire")
+			if spares:
+				player.take_damage(_damage, false, _whose, &"fire")
+			else:
+				player.burn(_damage, _whose)
 		return
 	for enemy: Draugr in _level.enemies.duplicate():
 		if _flames.any(func(flame: Array) -> bool: return enemy.ground.distance_to(flame[0]) < WIDTH + enemy.radius):

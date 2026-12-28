@@ -130,7 +130,7 @@ const MOST_LEVEL := 50
 ## A first stage of 0 is for those who have none: they always come, or stand at the end of one.
 const KINDS: Array[Array] = [
 	[&"draugr", "Draugr", 0, 13.0, 6.0, 185.0], [&"archer", "Archer", 2, 9.0, 9.0, 190.0], [&"leaper", "Leaper", 1, 10.0, 8.0, 210.0],
-	[&"spearman", "Spearman", 1, 12.0, 8.0, 175.0],
+	[&"spearman", "Spearman", 1, 12.0, 8.0, 175.0], [&"muspel", "Son of Muspel (fire)", 2, 18.0, 10.0, 170.0],
 	[&"bloated", "Bloated", 3, 25.0, 15.0, 125.0], [&"warlock", "Seidkona (mends, casts)", 3, 9.0, 7.0, 195.0],
 	[&"wolf", "Wolf", 4, 9.0, 10.0, 315.0], [&"chanter", "Chanter (shields)", 5, 13.0, 6.0, 215.0],
 	[&"shield_bearer", "Shield-bearer", 6, 20.0, 6.0, 185.0], [&"hexer", "Hexer (curses)", 7, 13.0, 8.0, 225.0],

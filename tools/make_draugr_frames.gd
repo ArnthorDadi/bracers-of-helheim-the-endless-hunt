@@ -9,6 +9,8 @@ extends SceneTree
 ## The Jarl's sheet has larger frames, to fit his axe: a crown, a cloak with a fur collar and
 ## burning eyes. His cloak hangs behind the legs from the front and over the back from behind.
 ## The Bone Seer uses the same frames: a hood with antlers, a robe to her feet and a staff.
+## The son of Muspel is no dead man: burnt black, with fire in his cracks and for hair, and his sword is a sheet of
+## its own with two frames, so that it flickers.
 ## Run: godot --headless --script tools/make_draugr_frames.gd
 
 const FRAME := 32
@@ -109,6 +111,14 @@ const JARL_BACK: Array[Array] = [
 ]
 const SHIELD_SHEET := "res://assets/sprites/shield_bearer_frames.png"
 const RUST := {"4a3b32": Color("5e2a24"), "524137": Color("4b211d"), "514037": Color("6b6f78"), "5f4c40": Color("585c66")}
+const MUSPEL_SHEET := "res://assets/sprites/muspel_frames.png"
+const MUSPEL_SWORD := "res://assets/sprites/muspel_sword.png"
+const CHAR := Color("2b2226")
+const HARNESS := Color("6b2a1c")
+const FIRE_RED := Color("d9381e")
+const FIRE_ORANGE := Color("ff7a1f")
+const FIRE_YELLOW := Color("ffc844")
+const FIRE_WHITE := Color("fff2b8")
 const HEXER_SHEET := "res://assets/sprites/hexer_frames.png"
 const CHANTER_SHEET := "res://assets/sprites/chanter_frames.png"
 const TEAL := {"4a3b32": Color("1f5a5c"), "524137": Color("184849"), "514037": Color("2e7d78"), "5f4c40": Color("276b68")}
@@ -166,9 +176,65 @@ func _init() -> void:
 	for column: int in 10:
 		_hood(hexer, Vector2i(column * FRAME, 0), column >= 5)
 	hexer.save_png(HEXER_SHEET)
+	var muspel := _sheet(front, back, FRONT_POSES, BACK_POSES, false)
+	for column: int in 10:
+		_burn(muspel, column * FRAME, column >= 5)
+	muspel.save_png(MUSPEL_SHEET)
+	_burning_sword().save_png(MUSPEL_SWORD)
 	_sheet(_recolored(front, RUST), _recolored(back, RUST), FRONT_POSES, BACK_POSES, false).save_png(SHIELD_SHEET)
 	_sheet(_recolored(front, PALE), _recolored(back, PALE), ARCHER_FRONT, ARCHER_BACK, true).save_png(ARCHER_SHEET)
 	quit()
+
+
+## Everything of the dead man in one column of the sheet turned to coal and fire: his head, his chest and arms, his legs.
+func _burn(sheet: Image, left: int, from_behind: bool) -> void:
+	for y: int in FRAME * 3:
+		for x: int in FRAME:
+			var color := sheet.get_pixel(left + x, y)
+			if color.a == 0.0:
+				continue
+			var brown := color.r > color.g
+			var bright := color.get_luminance()
+			var burnt := CHAR.lightened(clampf((bright - 0.25) * 0.5, 0.0, 0.2))
+			if y < FRAME and brown:
+				# His hair, hottest where it leaves the head.
+				burnt = FIRE_ORANGE if y > 6 else FIRE_YELLOW
+				if (x * 5 + y * 3) % 7 == 0:
+					burnt = FIRE_RED
+			elif y < FRAME and color.g > 0.75 and color.b > 0.5:
+				burnt = FIRE_WHITE
+			elif bright > 0.75:
+				burnt = FIRE_YELLOW
+			elif y >= FRAME and brown:
+				burnt = HARNESS.darkened(0.15 * (y % 2))
+			elif (x * 7 + y * 4) % 13 < 2:
+				burnt = FIRE_ORANGE
+			sheet.set_pixel(left + x, y, burnt)
+	# The fire stands up from his head and leans back as he goes.
+	var way := 1 if from_behind else -1
+	for tongue: Array in [[12, 3], [14, 5], [16, 4], [18, 5], [19, 2]]:
+		for i: int in tongue[1]:
+			var at := Vector2i(left + tongue[0] + (way if i > 1 else 0), 3 - i)
+			if at.y >= 0:
+				sheet.set_pixelv(at, FIRE_YELLOW if i == 0 else FIRE_ORANGE if i < 3 else FIRE_RED)
+
+
+## Pointing right, held at the middle of the frame. Two frames: the fire along the blade moves.
+func _burning_sword() -> Image:
+	var sheet := Image.create_empty(FRAME * 2, FRAME, false, Image.FORMAT_RGBA8)
+	for frame: int in 2:
+		var left := frame * FRAME
+		sheet.fill_rect(Rect2i(left + 6, 15, 4, 2), WOOD.darkened(0.5))
+		sheet.fill_rect(Rect2i(left + 10, 12, 2, 8), STEEL.darkened(0.35))
+		sheet.fill_rect(Rect2i(left + 12, 14, 16, 4), FIRE_YELLOW)
+		sheet.fill_rect(Rect2i(left + 12, 15, 17, 2), FIRE_WHITE)
+		sheet.fill_rect(Rect2i(left + 28, 15, 2, 2), FIRE_YELLOW)
+		for x: int in range(12, 29):
+			for side: int in [-1, 1]:
+				var tall := (x * 5 + frame * 3 + side) % 4
+				for i: int in tall:
+					sheet.set_pixel(left + x, (13 - i) if side < 0 else (18 + i), FIRE_ORANGE if i == 0 else FIRE_RED)
+	return sheet
 
 
 func _recolored(body: Image, colors: Dictionary) -> Image:

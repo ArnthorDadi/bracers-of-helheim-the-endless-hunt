@@ -166,7 +166,7 @@ func _animate() -> void:
 	_spear.rotation = lerp_angle(held, levelled, share)
 	_spear.position = Vector2(5.0, -15.0).lerp(Vector2(2.0, -13.0), share) + Vector2.from_angle(_spear.rotation) * out
 	# Behind him when he points it up the screen.
-	_spear.show_behind_parent = share > 0.5 and way.y < -0.3
+	_hold(_spear, share > 0.5 and way.y < -0.3)
 
 
 func _leave_body(fling: Vector2) -> void:

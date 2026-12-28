@@ -135,6 +135,7 @@ const KINDS: Dictionary[StringName, String] = {
 	&"archer": "Keeps its distance and shoots where you are heading. A red line shows the shot: step off it. From stage 3 it shoots twice in a row. ",
 	&"leaper": "Crouches far away, then jumps to where you stood. A ring shows where it lands: step aside. Close up it claws.",
 	&"spearman": "Stops a few steps away and plants its feet. A red strip shows where the spear will go: step to the side, then hit it while it stands open.",
+	&"muspel": "Only in the forges (stages 2, 5 and 8). Sweeps a burning sword through the red slice before it, and the ground there burns for 2 seconds, a fifth of its damage each time. Step back or behind it. Lava does nothing to it, and fire half.",
 	&"bloated": "Slow and tough. Bursts a moment after it dies, or once it reaches you, and hurts everyone near, its own kind too.",
 	&"warlock": "Stands back. Heals the two most wounded and those beside them for 30% of their health, and shoots a bolt along a line it shows first. Kill it first.",
 	&"wolf": "Fast and weak, comes in packs. Circles you, crouches, then leaps at where you are heading. Turn or stop when it crouches.",

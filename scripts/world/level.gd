@@ -37,6 +37,7 @@ const WARLOCK: PackedScene = preload("res://scenes/warlock.tscn")
 const WOLF: PackedScene = preload("res://scenes/wolf.tscn")
 const LEAPER: PackedScene = preload("res://scenes/leaper.tscn")
 const SPEARMAN: PackedScene = preload("res://scenes/spearman.tscn")
+const MUSPEL: PackedScene = preload("res://scenes/muspel.tscn")
 ## They take turns, map by map.
 ## The true boss, below the last map.
 const HEL := preload("res://scenes/hel.tscn")
@@ -874,10 +875,12 @@ func _kind(index: int) -> PackedScene:
 
 
 ## Of those who are nobody special, by their place among them. In a bare run they are not all alike: every third has a
-## spear, and every sixth leaps.
+## spear, and every sixth leaps. In the forges every sixth is a son of Muspel.
 func _common(index: int) -> PackedScene:
 	if Bare.on and index % 3 == 1 and depth >= _from(&"spearman", 1):
 		return SPEARMAN
+	if Bare.on and index % 6 == 2 and biome.kind == Biome.Kind.FORGE and depth >= _from(&"muspel", 2):
+		return MUSPEL
 	if Bare.on and index % 6 == 5 and depth >= _from(&"leaper", LEAPERS_FROM):
 		return LEAPER
 	return DRAUGR
@@ -932,6 +935,11 @@ func leapers_in_pack() -> int:
 
 func leapers_leaping() -> int:
 	return awake.filter(func(enemy: Draugr) -> bool: return enemy is Leaper and (enemy as Leaper).is_leaping()).size()
+
+
+## About to sweep, on the whole map.
+func muspels_sweeping() -> int:
+	return awake.filter(func(enemy: Draugr) -> bool: return enemy is Muspel and (enemy as Muspel).is_sweeping()).size()
 
 
 ## About to thrust, on the whole map.

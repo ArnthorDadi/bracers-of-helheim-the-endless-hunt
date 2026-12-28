@@ -169,6 +169,7 @@ func _run() -> void:
 	if _part == "spear":
 		await _check_windups()
 		await _check_spearman()
+		await _check_muspel()
 		await _check_leaper()
 	if _part == "levels":
 		await _open()
@@ -6483,6 +6484,109 @@ func _check_spearman() -> void:
 		await process_frame
 	_expect("struck but standing they cry, each kind in its own voice: %s" % [cries],
 		cries == [[&"draugr_hurt", 1, 1, 0], [&"wolf_hurt", 1, 1, 0], [&"brute_hurt", 1, 1, 0]])
+
+
+## The son of Muspel sweeps through a slice he shows first, sets it on fire, and is at home in lava.
+func _check_muspel() -> void:
+	await _open("", &"mjolnir")
+	var level := _main.level
+	var player := _main.player
+	var of_nine := func() -> Array: return range(9).map(func(index: int) -> PackedScene: return level._kind(index))
+	var in_barrow: int = of_nine.call().count(Level.MUSPEL)
+	_main._start_bare_stage(3)
+	var in_ice: int = of_nine.call().count(Level.MUSPEL)
+	_main._start_bare_stage(2)
+	await process_frame
+	_expect("sons of Muspel walk the forges and nowhere else", [in_barrow, in_ice] == [0, 0] and of_nine.call().count(Level.MUSPEL) >= 1 and level.enemies.any(func(one: Draugr) -> bool: return one.kind == &"muspel"))
+	for enemy: Draugr in level.enemies.duplicate():
+		enemy.queue_free()
+	level.enemies.clear()
+	level.awake.clear()
+	level.ambushes.clear()
+	for old: Mire in level.mires:
+		old.queue_free()
+	level.mires.clear()
+	player.skills.clear()
+	var stood := player.ground
+	var fires := func() -> Array: return level.actors.get_children().filter(func(node: Node) -> bool: return node is FireTrail and not node.is_queued_for_deletion())
+	var results: Array = []
+	for how: String in ["stays", "backs", "behind", "dodges"]:
+		player._grace_left = 0.0
+		player._dodge_left = 0.0
+		player.health = player.max_health()
+		player.place(stood)
+		var man: Muspel = level.spawn(Level.MUSPEL, stood + Vector2(80, 0))
+		man._rest = 0.0
+		level.wake(man)
+		for frame: int in 60:
+			await process_frame
+			if man.is_sweeping():
+				break
+		var warned := man.is_sweeping() and is_instance_valid(man._slice)
+		if how == "backs":
+			player.place(man.ground + Vector2(-Muspel.SWEEP_REACH - 12.0, 0))
+		elif how == "behind":
+			player.place(man.ground + Vector2(70, 0))
+		var hurt_early := false
+		for frame: int in 60:
+			if how == "dodges":
+				player._dodge_left = 0.05
+				player.ground = stood
+			await process_frame
+			if not man.is_sweeping():
+				break
+			hurt_early = hurt_early or player.health < player.max_health()
+		results.append([warned, hurt_early, player.max_health() - player.health, fires.call().size()])
+		player._dodge_left = 0.0
+		man.queue_free()
+		level.enemies.erase(man)
+		level.awake.erase(man)
+		for fire: Node in fires.call():
+			fire.queue_free()
+		await process_frame
+	_expect("he shows a slice, hurts who stays in it and nobody else, and leaves fire: %s" % [results],
+		results == [[true, false, 10.0, 1], [true, false, 0.0, 1], [true, false, 0.0, 1], [true, false, 0.0, 1]])
+	# The fire burns who walks into it, does not spare him from a claw, and goes out.
+	var one: Muspel = level.spawn(Level.MUSPEL, stood + Vector2(80, 0))
+	one._from = one.ground
+	one._way = Vector2.LEFT
+	one._set_fire()
+	one.set_process(false)
+	one.ground = stood + Vector2(500, 0)
+	player.place(stood)
+	player.health = player.max_health()
+	player._grace_left = 0.0
+	await _frames(12)
+	var at_once := player.max_health() - player.health
+	await _frames(20)
+	var burnt := player.max_health() - player.health
+	player.take_damage(5.0)
+	_expect("the ground burns him, but not at once, and a claw hurts him there too: %.1f, %.1f" % [at_once, burnt], at_once == 0.0 and burnt == 2.0 and player.max_health() - player.health == 7.0)
+	await _frames(120)
+	_expect("and it goes out", fires.call().is_empty())
+	# Lava is home to him, and fire does half.
+	var lava := Mire.create(one.ground, 1, Mire.REACH, Mire.Kind.LAVA)
+	level.mires.append(lava)
+	level.actors.add_child(lava)
+	one._scald()
+	var unhurt := one.health == one.max_health and one._footing() == 1.0 and level.slow_at(one.ground) < 1.0
+	one.max_health = 1000.0
+	one.health = 1000.0
+	one.take_hit({&"fire": 100.0, &"physical": 10.0}, Vector2.ZERO)
+	_expect("lava neither slows nor burns him, and fire does half", unhurt and one.health == 940.0)
+	# Struck down as he aims, he takes his slice with him.
+	one.set_process(true)
+	one.ground = player.ground + Vector2(80, 0)
+	one._rest = 0.0
+	for frame: int in 60:
+		await process_frame
+		if one.is_sweeping():
+			break
+	var slice := one._slice
+	one.take_hit({&"physical": 5000.0}, Vector2(200, 0))
+	await _frames(3)
+	_expect("one who falls takes his slice with him", not is_instance_valid(slice) and not is_instance_valid(one))
+	await _close()
 
 
 ## The leaper jumps from afar onto where the hunter stood when it crouched: a step aside saves him.

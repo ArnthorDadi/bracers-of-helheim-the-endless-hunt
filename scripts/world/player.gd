@@ -441,16 +441,16 @@ func take_damage(amount: float, heavy := false, attacker := "", element := &"") 
 	_lose(amount, heavy, attacker, element)
 
 
-## Lava under him. It burns whether or not something has just hit him, and it spares him nothing that comes after:
-## else he would be safe from the dead in it.
-func _scald() -> void:
-	if is_dead() or _taken or _stand_left > 0.0 or is_dodging() or _arrive_left > 0.0 or Bare.deathless or Bare.lava_damage <= 0.0:
-		return
-	_lava_left = Bare.lava_wait
+## Fire under him. It burns whether or not something has just hit him, and it spares him nothing that comes after:
+## else he would be safe from the dead in it. Returns whether it did.
+func burn(amount: float, whose: String) -> bool:
+	if amount <= 0.0 or is_dead() or _taken or _stand_left > 0.0 or is_dodging() or _arrive_left > 0.0 or (Bare.on and Bare.deathless):
+		return false
 	var sparks := Dust.create(ground, 6, Vector2.ZERO)
 	sparks.color = Mire.LAVA_HOT
 	level.add_effect(sparks)
-	_lose(Bare.lava_damage, false, "Lava", &"fire")
+	_lose(amount, false, whose, &"fire")
+	return true
 
 
 func _lose(amount: float, heavy: bool, attacker: String, element: StringName) -> void:
@@ -514,8 +514,8 @@ func _feel_floor(delta: float) -> void:
 	soaked_left = Bare.soak_time if level.soaks_at(ground) else maxf(0.0, soaked_left - delta)
 	_drip_age += delta
 	_lava_left -= delta
-	if mire != null and mire.kind == Mire.Kind.LAVA and _lava_left <= 0.0:
-		_scald()
+	if mire != null and mire.kind == Mire.Kind.LAVA and _lava_left <= 0.0 and burn(Bare.lava_damage, "Lava"):
+		_lava_left = Bare.lava_wait
 	if mire == null or mire.kind != Mire.Kind.ICE:
 		_slide = Vector2.ZERO
 	elif not is_sliding() and _velocity != Vector2.ZERO:

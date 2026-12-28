@@ -561,9 +561,22 @@ func _look(delta: float) -> void:
 
 func _walk_along(way: Vector2, delta: float) -> void:
 	# Mud holds the dead as it holds him.
-	delta *= level.slow_at(ground)
+	delta *= _footing()
 	ground += way * _speed * delta
 	_walk += TAU * _speed * delta / (STRIDE * _full_scale.x)
+
+
+## What he holds, before him or behind his back: over the paper edges either way, or they would hide it.
+func _hold(thing: Node2D, behind: bool) -> void:
+	var edge := _body.get_node_or_null(^"Edge")
+	var place := (edge.get_index() + 1 if edge != null else 0) if behind else _body.get_child_count() - 1
+	if thing.get_index() != place:
+		_body.move_child(thing, place)
+
+
+## The share of his speed the floor under him leaves him.
+func _footing() -> float:
+	return level.slow_at(ground)
 
 
 func _separate() -> void:
