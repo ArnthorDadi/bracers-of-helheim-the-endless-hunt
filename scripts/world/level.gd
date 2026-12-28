@@ -488,8 +488,8 @@ func nearest_enemy(at: Vector2, radius: float, skip: Array[Draugr] = []) -> Drau
 	return best
 
 
-func sound(id: StringName, at: Vector2) -> void:
-	Sound.play_at(id, at, player.ground)
+func sound(id: StringName, at: Vector2, pitch: float = 1.0) -> void:
+	Sound.play_at(id, at, player.ground, pitch)
 
 
 func add_effect(effect: Node2D) -> void:

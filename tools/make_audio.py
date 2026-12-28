@@ -276,7 +276,8 @@ def boss():
 # How far a variant's own numbers stray from the recipe's. 0 while the first of a sound is made, so that file stays as it was.
 JITTER = 0.0
 # Sounds heard many times a second have more than one take: name -> how many. Take 1 is name.ogg, then name_2.ogg and so on.
-VARIANTS = {"throw": 3, "slam": 3, "hit": 3, "draugr_die": 3, "swipe": 3, "bow_shoot": 3, "arrow_hit": 3}
+VARIANTS = {"throw": 3, "slam": 3, "hit": 3, "draugr_die": 3, "swipe": 3, "bow_shoot": 3, "arrow_hit": 3,
+            "draugr_hurt": 3, "wolf_hurt": 3, "brute_hurt": 3}
 
 
 def j(rng, value):
@@ -310,6 +311,18 @@ def growl(rng, freq, length, rough=0.6):
     return np.tanh(voice * 0.8) * np.sin(np.pi * np.clip(t / length, 0, 1)) ** 0.6
 
 
+def grunt(rng, freq, length, rough=0.5, jump=0.35, mouth=((640, 160, 1.0), (1150, 220, 0.6), (2500, 400, 0.18))):
+    """A cry knocked out of a throat: loud at once, up and then down in pitch, the mouth closing as it dies away."""
+    t = seconds(length)
+    p = t / length
+    rasp = 1 + band(rng.standard_normal(len(t)), high=60) * 0.35
+    phase = 2 * np.pi * np.cumsum(freq * rasp * (1 + jump * np.exp(-((p - 0.14) / 0.16) ** 2) - 0.32 * p)) / RATE
+    source = sum(np.sin(phase * h) / h ** 0.8 for h in range(1, int(5000 / freq)))
+    source = source + band(rng.standard_normal(len(t)), 300, 4000) * rough * 2.0
+    open_, closed = (sum(band(source, max(60, (c - w) * k), (c + w) * k) * g for c, w, g in mouth) for k in (1.0, 0.68))
+    return np.tanh((open_ * (1 - p) + closed * p) * 1.1) * np.clip(t / 0.006, 0, 1) * (1 - p) ** 1.3
+
+
 def arpeggio(notes, gap, length, bright=1.6):
     return mixed(*[(i * gap, pluck(note(n), length, bright), 1.0) for i, n in enumerate(notes)])
 
@@ -327,6 +340,10 @@ EFFECTS = {
     "hit": lambda r: mixed((0, sweep(j(r, 240), j(r, 75), 0.18, 30) * np.exp(-seconds(0.18) * 22), 1.0), (0, hiss(r, 0.14, j(r, 700), j(r, 4200), j(r, 42)), 1.0)),
     "draugr_die": lambda r: mixed((0, growl(r, j(r, 92), 0.5, 0.9), 0.8), (0.06, hiss(r, 0.5, j(r, 200), j(r, 1500), j(r, 9)), 0.5),
                                   *[(r.uniform(0.05, 0.3), hiss(r, 0.05, j(r, 1200), j(r, 4000), j(r, 90)), 1.2) for _ in range(6)]),
+    # Struck but still standing: the draugr's dry bark with a knock of bone, the wolf's yelp, and a boss's deep grunt.
+    "draugr_hurt": lambda r: mixed((0, grunt(r, j(r, 118), j(r, 0.24), 0.6), 1.0), *[(r.uniform(0.0, 0.09), hiss(r, 0.04, j(r, 1300), j(r, 3800), 95), 0.5) for _ in range(3)]),
+    "wolf_hurt": lambda r: mixed((0, grunt(r, j(r, 395), j(r, 0.2), 0.15, 0.6, ((900, 300, 1.0), (1900, 400, 0.6), (3100, 500, 0.2))), 1.0), (0, growl(r, j(r, 120), 0.16, 0.6), 0.3)),
+    "brute_hurt": lambda r: mixed((0, grunt(r, j(r, 66), j(r, 0.42), 0.55, 0.25, ((430, 130, 1.0), (820, 180, 0.6), (2100, 400, 0.15))), 1.0), (0, growl(r, j(r, 50), 0.4, 0.5), 0.45)),
     "draugr_wake": lambda r: growl(r, 74, 0.85),
     "swipe": lambda r: whoosh(r, 0.16, j(r, 350), j(r, 1700)),
     "bow_draw": lambda r: mixed(*[(i * 0.045 + r.uniform(0, 0.015), hiss(r, 0.05, 500 + 90 * i, 1800 + 200 * i, 70), 0.5 + 0.06 * i) for i in range(10)]),

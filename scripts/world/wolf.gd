@@ -42,6 +42,7 @@ func setup(p_level: Level, at: Vector2) -> void:
 	tip_title = "Wolves"
 	tip = "They leap at where you are heading. Turn when they crouch."
 	kind_name = Lore.WOLF
+	cry = &"wolf_hurt"
 	max_health *= FRAILER
 	health = max_health
 	damage *= HARDER

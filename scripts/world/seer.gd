@@ -57,6 +57,11 @@ var _appear := 0.0
 var _side := 1.0
 
 
+## A woman's voice.
+func cry_pitch() -> float:
+	return 1.45
+
+
 func setup(p_level: Level, at: Vector2) -> void:
 	super(p_level, at)
 	title = "Gullveig, the Bone Seer"

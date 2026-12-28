@@ -20,6 +20,9 @@ const EFFECTS := {
 	&"crit": [-6.0, 0.1, 0.07],
 	&"thunder": [-7.0, 0.1, 0.1],
 	&"draugr_die": [-10.0, 0.18, 0.06],
+	&"draugr_hurt": [-12.0, 0.1, 0.09],
+	&"wolf_hurt": [-13.0, 0.1, 0.09],
+	&"brute_hurt": [-9.0, 0.08, 0.3],
 	&"draugr_wake": [-12.0, 0.2, 0.7],
 	&"swipe": [-14.0, 0.15, 0.09],
 	&"bow_draw": [-15.0, 0.1, 0.1],
@@ -88,7 +91,8 @@ const FIGHT_OUT := 3.0
 ## Take 1 is the sound's own file, then name_2.ogg and so on (tools/make_audio.py makes them). Never a boss's tell nor his own hurt:
 ## those must be known at once.
 const VARIANTS: Dictionary[StringName, int] = {
-	&"throw": 3, &"slam": 3, &"hit": 3, &"draugr_die": 3, &"swipe": 3, &"bow_shoot": 3, &"arrow_hit": 3}
+	&"throw": 3, &"slam": 3, &"hit": 3, &"draugr_die": 3, &"swipe": 3, &"bow_shoot": 3, &"arrow_hit": 3,
+	&"draugr_hurt": 3, &"wolf_hurt": 3, &"brute_hurt": 3}
 ## The sounds he must not miss: his own hurt and death, and a boss's roar, slam and fall. They play on a bus of their own,
 ## and the music steps back under them for a moment.
 const PRIORITY: Array[StringName] = [&"hurt", &"death", &"last_stand", &"boss_roar", &"boss_slam", &"boss_fall", &"victory"]
@@ -99,7 +103,7 @@ const DUCK_RATIO := 1.25
 const DUCK_BACK := 250.0
 ## How many of one sound may ring at once. One more takes the place of the oldest: a crowd dying is a few voices, not all of them.
 const VOICES := 4
-const FEW_VOICES: Dictionary[StringName, int] = {&"pickup": 2, &"step": 2, &"ui_move": 2, &"slam": 3, &"draugr_die": 3, &"explode": 3}
+const FEW_VOICES: Dictionary[StringName, int] = {&"pickup": 2, &"step": 2, &"ui_move": 2, &"slam": 3, &"draugr_die": 3, &"explode": 3, &"draugr_hurt": 2, &"wolf_hurt": 2, &"brute_hurt": 1}
 
 ## Which track is on, and how often each effect has played.
 static var music_playing := &""
@@ -134,10 +138,10 @@ static func play(id: StringName, quieter: float = 0.0, pitch: float = 1.0) -> vo
 
 
 ## An effect somewhere in the level. Quieter further from the listener.
-static func play_at(id: StringName, at: Vector2, listener: Vector2) -> void:
+static func play_at(id: StringName, at: Vector2, listener: Vector2, pitch: float = 1.0) -> void:
 	var distance := at.distance_to(listener) / HEARING
 	if distance < 1.0:
-		play(id, distance * 20.0)
+		play(id, distance * 20.0, pitch)
 
 
 ## Fades over to a track. Does nothing when it is already on.

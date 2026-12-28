@@ -91,6 +91,11 @@ var knockback_taken := 1.0
 var bar_height := 80.0
 ## How white a hit turns the body.
 var hit_flash := 1.0
+## What he cries when a blow hurts him and he still stands. The larger he is, the deeper.
+var cry: StringName = &"draugr_hurt"
+## Seconds before he cries again, so that quick blows do not make him stutter.
+var cry_rest := 0.35
+var _cry_left := 0.0
 ## How much a hit rocks the body.
 var recoil_taken := 1.0
 ## How far a killing blow throws the body, and how many bits fly off.
@@ -327,6 +332,7 @@ func _process(delta: float) -> void:
 	position = Iso.to_screen(ground)
 	_touch(delta)
 	_flash = maxf(0.0, _flash - delta * 7.0)
+	_cry_left = maxf(0.0, _cry_left - delta)
 	_recoil = maxf(0.0, _recoil - delta * 5.0)
 	_animate()
 	# Only the hurt, the elites and the bosses carry a bar: in a swarm the bars of the unhurt buried him.
@@ -391,9 +397,18 @@ func take_hit(parts: Dictionary, knockback: Vector2, fling := knockback, crit :=
 	level.sound(&"hit", ground)
 	_show_hit(dealt, fling, Chanter.COLOR if ward_left > 0.0 else _strongest_color(parts), crit)
 	_lose_health(dealt, fling)
+	# One who falls has his death cry instead.
+	if health > 0.0 and dealt > 0.0 and _cry_left <= 0.0:
+		_cry_left = cry_rest
+		level.sound(cry, ground, cry_pitch())
 	# Lightning that finds him in water runs on through the pool.
 	if parts.get(&"lightning", 0.0) > 0.0:
 		level.arc(self, parts[&"lightning"])
+
+
+## A large one has a deeper voice.
+func cry_pitch() -> float:
+	return clampf(pow(RADIUS / radius, 0.6), 0.7, 1.15)
 
 
 ## He stands in water, or has not dried since.

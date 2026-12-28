@@ -6363,6 +6363,32 @@ func _check_spearman() -> void:
 	_expect("one who falls takes his strip with him, and leaves his spear by his body", not is_instance_valid(lane) and not is_instance_valid(last))
 	await _frames(40)
 	_expect("and then the bar is gone", bars.call().is_empty())
+	# Struck but standing, each cries in its own voice: not at every quick blow, and not when it falls.
+	var cries: Array = []
+	for scene: PackedScene in [Level.DRAUGR, Level.WOLF, Level.BOSSES[0]]:
+		var one: Draugr = level.spawn(scene, player.ground + Vector2(150, 0))
+		one.max_health = 1000.0
+		one.health = 1000.0
+		level.wake(one)
+		var heard := func() -> int: return int(Sound.play_counts.get(one.cry, 0))
+		var first: int = heard.call()
+		one.take_hit({&"physical": 10.0}, Vector2.ZERO)
+		one.take_hit({&"physical": 10.0}, Vector2.ZERO)
+		var twice: int = heard.call()
+		await _frames(60)
+		one.take_hit({&"physical": 10.0}, Vector2.ZERO)
+		var later: int = heard.call()
+		await _frames(60)
+		if not one is Boss:
+			one.take_hit({&"physical": 5000.0}, Vector2.ZERO)
+		cries.append([one.cry, twice - first, later - twice, heard.call() - later])
+		if one is Boss:
+			level.enemies.erase(one)
+			level.awake.erase(one)
+			one.queue_free()
+		await process_frame
+	_expect("struck but standing they cry, each kind in its own voice: %s" % [cries],
+		cries == [[&"draugr_hurt", 1, 1, 0], [&"wolf_hurt", 1, 1, 0], [&"brute_hurt", 1, 1, 0]])
 
 
 ## The leaper jumps from afar onto where the hunter stood when it crouched: a step aside saves him.

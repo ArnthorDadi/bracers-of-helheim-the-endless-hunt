@@ -49,10 +49,18 @@ func setup(p_level: Level, at: Vector2) -> void:
 	super(p_level, at)
 	knockback_taken = 0.0
 	hit_flash = 0.25
+	cry = &"brute_hurt"
+	# He is struck all the time: a grunt now and then, not at every blow.
+	cry_rest = 0.9
 	fling_taken = 0.35
 	recoil_taken = 0.25
 	shard_count = 45
 	loot_source = Loot.Source.BOSS
+
+
+## The grunt of the bosses is deep as it is.
+func cry_pitch() -> float:
+	return 1.0
 
 
 ## Health on the first map. It grows with depth and with the danger of the map.
