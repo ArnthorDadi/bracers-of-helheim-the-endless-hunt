@@ -167,13 +167,8 @@ func _draw() -> void:
 			# Only near the end, when it is a reason to stay and not a chore.
 			var ambushes := "" if level.hidden() == 0 else "%s%d ambush%s" % ["" if level.left() == 0 else "  +  ", level.hidden(), "" if level.hidden() == 1 else "es"]
 			_text("%s%s" % ["" if level.left() == 0 else "%d left" % level.left(), ambushes], Vector2(EDGE, 88 + UNDER_EXP), TypeScale.LIST, TIP_COLOR)
-		var from := EDGE
-		if player.might_left > 0.0:
-			var words := "%s  %d s" % [Wellspring.NAMES[Wellspring.Kind.MIGHT], ceili(player.might_left)]
-			_text(words, Vector2(EDGE, 62 + UNDER_EXP), TypeScale.LIST, Palette.GOLD)
-			from += TitleCard.width_of(words, TypeScale.LIST) + 24.0
 		if player.soaked_left > 0.0:
-			_text("Soaked  %d s" % ceili(player.soaked_left), Vector2(from, 62 + UNDER_EXP), TypeScale.LIST, Palette.ICE)
+			_text("Soaked  %d s" % ceili(player.soaked_left), Vector2(EDGE, 62 + UNDER_EXP), TypeScale.LIST, Palette.ICE)
 		if not Bare.on:
 			RuneArt.draw_count(self, &"coin", "%d gold" % player.inventory.gold, Vector2(EDGE, 62 + UNDER_EXP), TypeScale.LIST, Palette.GOLD, TypeScale.outline_of(TypeScale.LIST))
 		# The artifacts he holds, small, in the order he took them. The one under the pointer says what it is.

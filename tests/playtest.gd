@@ -884,7 +884,7 @@ func _check_bare_rooms() -> void:
 	var sides := plan.of_kind(RoomPlan.Kind.SIDE).size()
 	_expect("%d rooms: a monument in %d of them, no two the same" % [plan.rooms.size(), kinds.size()], kinds.size() == Bare.monuments and kinds.size() < plan.of_kind(RoomPlan.Kind.FIGHT).size() and not twice
 		and level.landmarks.all(func(mark: Landmark) -> bool: return level.map.room_at(DungeonMap.to_cell(mark.ground)).kind == RoomPlan.Kind.FIGHT))
-	_expect("every side room holds something, with a light before it, and both gates are lit", level.springs.size() + level.chests_here == sides and level.springs.size() >= 1 and level.doorlights.size() == sides + 2
+	_expect("every side room holds something, with a light before it, and both gates are lit", sides == 2 and level.springs.size() == 1 and level.chests_here == 1 and level.doorlights.size() == sides + 2
 		and level.doorlights.all(func(light: Doorlight) -> bool: return light.is_lit() and level.map.is_floor(DungeonMap.to_cell(light.ground))))
 	await process_frame
 	var arrows := _main.hud.pointers().filter(func(one: Dictionary) -> bool: return one["boss"])
@@ -898,7 +898,7 @@ func _check_bare_rooms() -> void:
 	_expect("the background goes with the map, under all of it", deep.follow_viewport_enabled and deep._sheet.get_rect().encloses(root.canvas_transform.affine_inverse() * root.get_visible_rect()) and deep._sheet.position.posmod(Deep.BLOCK) == Vector2.ZERO)
 	_expect("a boss's health stands in his bar: %s" % Hud.health_words(1119.2, 1568.0), Hud.health_words(1119.2, 1568.0) == "1,120 / 1,568" and Hud.health_words(-3.0, 450.0) == "0 / 450" and Hud.health_words(1234567.0, 1234567.0) == "1,234,567 / 1,234,567")
 	_expect("they open, blink and go", Deep.lids(1.5) == 1.0 and Deep.lids(3.0) == 0.0 and Deep.lids(12.0) == 0.0)
-	var spring := Wellspring.create(level, Wellspring.Kind.MEND, player.ground + Vector2(30, 0))
+	var spring := Wellspring.create(level, player.ground + Vector2(30, 0))
 	level.add_effect(spring)
 	await process_frame
 	await process_frame
@@ -907,18 +907,7 @@ func _check_bare_rooms() -> void:
 	await process_frame
 	await process_frame
 	_expect("and gives back health, once", spring.spent and is_equal_approx(player.health, minf(20.0 + Bare.spring_health, player.max_health())))
-	var before := player.skills[0].hit_damage()
-	var stone := Wellspring.create(level, Wellspring.Kind.MIGHT, player.ground + Vector2(30, 0))
-	level.add_effect(stone)
-	await process_frame
-	await process_frame
-	_expect("the stone lends him might", stone.spent and is_equal_approx(player.skills[0].hit_damage(), before + Bare.stone_damage))
-	player.might_left = 0.01
-	await process_frame
-	await process_frame
-	_expect("and it runs out", is_equal_approx(player.skills[0].hit_damage(), before))
 	spring.queue_free()
-	stone.queue_free()
 	player.health = player.max_health()
 
 
@@ -1295,7 +1284,7 @@ func _check_dev() -> void:
 		and Bare.patches == 6 and Bare.numbers_of(&"jarl") == Vector3(1120.0, 88.0, 125.0) and Bare.spikes == 8.0 and is_equal_approx(RuneLibrary.find(&"mjolnir").cooldown, 1.5) and absf(RuneLibrary.find(&"mjolnir").damage - 146.67) < 0.01 and RuneLibrary.find(&"mjolnir").pierces == 1)
 	_write(Bare.path, "[numbers]\nmud=0.5\nspring_heal=0.3\nspring_might=2.0\nspring_time=20.0\n")
 	Bare.load_now()
-	_expect("so are the mud, the spring and the stone", Bare.patches == 3 and Bare.plates == 2 and Bare.spring_health == 30.0 and Bare.stone_damage == 50.0 and Bare.stone_time == 20.0)
+	_expect("so are the mud and the spring", Bare.patches == 3 and Bare.plates == 2 and Bare.spring_health == 30.0)
 	# The one in the repo is whole.
 	DirAccess.remove_absolute(Bare.path)
 	var its := Bare.path

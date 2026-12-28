@@ -273,7 +273,7 @@ func _test_rooms() -> void:
 		var field := map.distance_field(map.start)
 		for i: int in field.size():
 			unreachable += int(map._floor[i] == 1 and field[i] == DungeonMap.UNREACHED)
-		odd_count += int(plan.rooms.size() < 8 or plan.rooms.size() > 9 or plan.of_kind(RoomPlan.Kind.SIDE).is_empty())
+		odd_count += int(plan.rooms.size() < 7 or plan.rooms.size() > 9 or plan.of_kind(RoomPlan.Kind.SIDE).size() != 2)
 		bad_gates += int(_count_gates(map) != 2)
 		for way: Vector2i in plan.ways:
 			var cut := plan.cut_of(way)
@@ -294,7 +294,7 @@ func _test_rooms() -> void:
 		for spot: Vector2i in map.room_spots(rng):
 			bad_spots += int(not map.is_floor(spot) or map.room_at(spot) == null or map.room_at(spot).kind in [RoomPlan.Kind.START, RoomPlan.Kind.SIDE, RoomPlan.Kind.BOSS])
 	_check("rooms: every floor cell can be reached", unreachable, 0)
-	_check("rooms: eight or nine of them, two or more to the side", odd_count, 0)
+	_check("rooms: seven to nine of them, two to the side", odd_count, 0)
 	_check("rooms: two gates to the boss", bad_gates, 0)
 	_check("rooms: past any one room of the way there is another", one_way, 0)
 	_check("rooms: their middles are open", shut, 0)

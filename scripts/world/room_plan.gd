@@ -47,13 +47,13 @@ const WAY := 3
 const PLANS: Array[Array] = [
 	[[Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1)],
 		[[0, 1], [1, 2], [2, 5], [0, 3], [3, 4], [4, 5]],
-		[[Vector2i(1, -1), 1], [Vector2i(3, 0), 2], [Vector2i(0, 2), 3], [Vector2i(1, 2), 4]], 3],
+		[[Vector2i(1, -1), 1], [Vector2i(3, 0), 2], [Vector2i(0, 2), 3], [Vector2i(1, 2), 4]], 2],
 	[[Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, 0), Vector2i(2, 0), Vector2i(2, 1), Vector2i(3, 1), Vector2i(3, 0)],
 		[[0, 1], [1, 2], [2, 3], [3, 6], [1, 4], [4, 5], [5, 6]],
 		[[Vector2i(1, 2), 1], [Vector2i(0, 0), 2], [Vector2i(2, 2), 4], [Vector2i(4, 1), 5]], 2],
 	[[Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, 0), Vector2i(2, 1), Vector2i(2, 0)],
 		[[0, 1], [1, 2], [1, 3], [2, 4], [3, 4]],
-		[[Vector2i(1, 2), 1], [Vector2i(1, -1), 2], [Vector2i(3, 1), 3]], 3],
+		[[Vector2i(1, 2), 1], [Vector2i(1, -1), 2], [Vector2i(3, 1), 3]], 2],
 ]
 ## Rocks to fight around, clear of the ways in and of the far corner.
 const ROCKS: Array[Array] = [

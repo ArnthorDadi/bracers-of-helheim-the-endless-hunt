@@ -1382,7 +1382,6 @@ func _dress_rooms() -> void:
 		landmarks.append(mark)
 		map.props.append(mark.ground)
 		actors.add_child(mark)
-	var first := dice.randi()
 	var sides := map.plan.of_kind(RoomPlan.Kind.SIDE)
 	# The first of them, as good as any: which places have a side room is by the map's dice.
 	for i: int in mini(Bare.chests, sides.size()):
@@ -1391,11 +1390,11 @@ func _dress_rooms() -> void:
 		actors.add_child(chest)
 		_light_way(map.plan.door_of(side), Vector2(side.middle()), Artifacts.COLOR, func() -> bool: return is_instance_valid(chest) and not chest.opened)
 	for side: RoomPlan.Room in sides:
-		var spring := Wellspring.create(self, (first + springs.size()) % Wellspring.Kind.size() as Wellspring.Kind, DungeonMap.to_ground(Vector2(side.middle())))
+		var spring := Wellspring.create(self, DungeonMap.to_ground(Vector2(side.middle())))
 		springs.append(spring)
 		map.props.append(spring.ground)
 		actors.add_child(spring)
-		_light_way(map.plan.door_of(side), Vector2(side.middle()), spring.color(), func() -> bool: return is_instance_valid(spring) and not spring.spent)
+		_light_way(map.plan.door_of(side), Vector2(side.middle()), Wellspring.COLOR, func() -> bool: return is_instance_valid(spring) and not spring.spent)
 	for way: Vector2i in map.plan.ways:
 		for ends: Vector2i in [way, Vector2i(way.y, way.x)]:
 			if map.plan.rooms[ends.x].kind == RoomPlan.Kind.BOSS:

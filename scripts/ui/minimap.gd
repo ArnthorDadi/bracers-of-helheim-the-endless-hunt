@@ -120,7 +120,7 @@ func _draw() -> void:
 			_mark(center, enemy.ground, FOE, 2.5)
 	for spring: Wellspring in level.springs:
 		if is_instance_valid(spring) and not spring.spent:
-			_mark(center, spring.ground, spring.color(), 3.5)
+			_mark(center, spring.ground, Wellspring.COLOR, 3.5)
 	if level.boss != null and (_map.plan != null or is_seen(level.boss.ground)):
 		_mark(center, level.boss.ground, Palette.DANGER, 4.5)
 	for guard: Draugr in level.guards:

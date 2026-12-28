@@ -62,10 +62,8 @@ static var soak_lightning := 50.0
 static var soak_fire := 50.0
 ## The minutes a stage lasts.
 static var minutes := 5.0
-## What the side rooms hold: the health the spring gives back, what the stone adds to each of his hits, and its seconds.
+## The health the spring in a side room gives back.
 static var spring_health := 50.0
-static var stone_damage := 30.0
-static var stone_time := 30.0
 ## Nothing hurts him. Never saved.
 static var deathless := false
 ## The dead leave experience and he chooses a rise at each level, as in a hunt.
@@ -94,7 +92,7 @@ const NUMBERS: Array[Array] = [
 	[&"touch_share", "Stages", "Contact: % of damage", 0.0, 300.0, 5.0],
 	[&"boss_touch", "Stages", "Contact: boss times", 0.0, 20.0, 0.5],
 	[&"plates", "Stages", "Spike plates *", 0, 20, 1],
-	[&"chests", "Stages", "Artifact chests *", 0, 3, 1],
+	[&"chests", "Stages", "Artifact chests *", 0, 2, 1],
 	[&"boss_runes", "Stages", "Runes from a boss", 0, 3, 1],
 	[&"monuments", "Stages", "Monuments *", 0, 5, 1],
 	[&"patches", "Stages", "Mud, ice, water *", 0, 20, 1],
@@ -106,8 +104,6 @@ const NUMBERS: Array[Array] = [
 	[&"soak_fire", "Stages", "Soaked: fire -%", 0.0, 100.0, 5.0],
 	[&"minutes", "Stages", "Minutes *", 1.0, 30.0, 0.5],
 	[&"spring_health", "Stages", "Spring: health", 0.0, 2000.0, 5.0],
-	[&"stone_damage", "Stages", "Stone: damage added", 0.0, 500.0, 1.0],
-	[&"stone_time", "Stages", "Stone: seconds", 5, 180, 5],
 ]
 const MOST_LEVEL := 50
 ## The dead: [the name of their scene, words, the stage they first come on, health, damage, speed]. What stands here is
@@ -508,14 +504,10 @@ static func _read(from: String) -> bool:
 
 ## What the floor and the side rooms had when it was kept as times something, made plain.
 static func _read_shares(file: ConfigFile) -> void:
-	for row: Array in [[&"patches", "mud", 6.0], [&"plates", "mud", 4.0], [&"spring_health", "spring_heal", 100.0], [&"stone_time", "spring_time", 1.0]]:
+	for row: Array in [[&"patches", "mud", 6.0], [&"plates", "mud", 4.0], [&"spring_health", "spring_heal", 100.0]]:
 		var value: Variant = file.get_value("numbers", row[1]) if file.has_section_key("numbers", row[1]) else null
 		if value is float or value is int:
 			set_number(row[0], float(value) * row[2])
-	var might: Variant = file.get_value("numbers", "spring_might") if file.has_section_key("numbers", "spring_might") else null
-	if might is float or might is int:
-		# Of a hit of 50, as most of his are.
-		set_number(&"stone_damage", roundf(maxf(0.0, float(might) - 1.0) * 50.0))
 
 
 ## True for a file from when these numbers were kept as times something else.

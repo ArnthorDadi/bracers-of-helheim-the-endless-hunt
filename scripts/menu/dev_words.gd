@@ -23,7 +23,7 @@ const NUMBERS: Dictionary[StringName, String] = {
 	&"champions": "How many elites wait in the arena of stages 7 and 8, where no boss stands. All must fall to open the way on. No two are alike.",
 	&"champion_health": "The health of each champion, before what the round adds. Their damage and speed are those of their elite on the enemy page.",
 	&"patches": "How many patches lie on the floor of each stage. Mud and some water in barrows, mud in forges, ice and some water in the ice. On ice you slide straight on and cannot turn until you are off it or hit a wall. Water slows to 75%, carries lightning and soaks you and enemies. 0 is none.",
-	&"chests": "In how many side rooms of a stage a golden chest stands, with a pink light in the way there. You take one of three artifacts from it and keep it until the run ends. The other side rooms have a spring or a stone. 0 is none.",
+	&"chests": "In how many side rooms of a stage a golden chest stands, with a pink light in the way there. You take one of three artifacts from it and keep it until the run ends. There are two side rooms: those without a chest have a healing spring. 0 is none.",
 	&"boss_runes": "How many support runes a fallen boss lays out. You take one and it goes into your bracer until the run ends. With four supports it takes the place of one, and a rune you have already gains levels. After champions you choose an artifact instead. 0 is none.",
 	&"monuments": "In how many rooms of a stage a great monument stands, like a skull, a tree or a statue. They are only to look at and to know a room by, but nobody walks through one. The first room has none. 0 is none.",
 	&"plates": "How many spike plates lie on the floor of a barrow. They hurt whoever steps on them, enemies most. 0 is none.",
@@ -35,8 +35,6 @@ const NUMBERS: Dictionary[StringName, String] = {
 	&"soak_fire": "How much less damage fire does to anyone soaked, in percent. 100 is none at all. Of what hurts you, the burst of a Volatile elite counts.",
 	&"minutes": "How long you have on each stage. When the time is up you die.",
 	&"spring_health": "How much health the Spring of Eir gives back. It stands in side rooms with a green light in the way there, and works once.",
-	&"stone_damage": "Damage added to each of your hits for a while when you touch the Stone of Thor. It stands in side rooms with a golden light in the way there, and works once.",
-	&"stone_time": "How many seconds the strength from the Stone of Thor lasts. It ends with the stage.",
 }
 ## What each number inside a rune, an artifact or an upgrade does.
 const PARTS: Dictionary[StringName, String] = {
@@ -201,9 +199,9 @@ static func number_now(main: Main, id: StringName) -> String:
 			return "In mud you run at %d instead of %d, and a dash goes %d instead of %d.\nIt holds on for %s seconds." % [roundi(player.run_speed() * Bare.mud_speed / 100.0), roundi(player.run_speed()), roundi(length * Bare.mud_dodge / 100.0), roundi(length), _short(Bare.mud_time)]
 		&"minutes":
 			return "%s left on this stage. The next lasts %s." % [_clock(level.time_left), _clock(level.stage_time())]
-		&"spring_health", &"stone_damage", &"stone_time":
-			var here: Array = level.springs.map(func(spring: Wellspring) -> String: return "%s%s" % [Wellspring.NAMES[spring.kind], " (used)" if spring.spent else ""])
-			return "On this stage: %s.\nWith the stone your hit deals %s instead of %s." % [", ".join(here), _amount(skill_with(main, main.bare, 0).hit_damage() + Bare.stone_damage), _amount(skill_with(main, main.bare, 0).hit_damage())]
+		&"spring_health":
+			var full := level.springs.filter(func(spring: Wellspring) -> bool: return not spring.spent).size()
+			return "On this stage: %d spring%s, %d not used yet." % [level.springs.size(), "" if level.springs.size() == 1 else "s", full]
 	return ""
 
 
