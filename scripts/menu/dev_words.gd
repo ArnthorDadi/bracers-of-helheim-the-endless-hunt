@@ -126,9 +126,10 @@ const KIND_COLUMNS: Array[String] = [
 	"The first stage this kind comes on. From there it comes on every stage. 1 is from the start, 11 is never.",
 ]
 const KINDS: Dictionary[StringName, String] = {
-	&"draugr": "The common dead. Walks up to you and claws. Most of what you fight.",
+	&"draugr": "The common dead. Walks up to you and claws. About half of every group.",
 	&"archer": "Keeps its distance and shoots where you are heading. A red line shows the shot: step off it. From stage 3 it shoots twice in a row. ",
 	&"leaper": "Crouches far away, then jumps to where you stood. A ring shows where it lands: step aside. Close up it claws.",
+	&"spearman": "Stops a few steps away and plants its feet. A red strip shows where the spear will go: step to the side, then hit it while it stands open.",
 	&"bloated": "Slow and tough. Bursts a moment after it dies, or once it reaches you, and hurts everyone near, its own kind too.",
 	&"warlock": "Stands back. Heals the two most wounded and those beside them for 30% of their health, and shoots a bolt along a line it shows first. Kill it first.",
 	&"wolf": "Fast and weak, comes in packs. Circles you, crouches, then leaps at where you are heading. Turn or stop when it crouches.",

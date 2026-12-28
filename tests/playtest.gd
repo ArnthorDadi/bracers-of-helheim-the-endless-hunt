@@ -159,6 +159,17 @@ func _run() -> void:
 		await _check_orb_counters()
 	if _part == "dodge":
 		await _check_dodge()
+	if _part == "spear":
+		await _check_spearman()
+		await _check_leaper()
+	if _part == "levels":
+		await _open()
+		await _check_levels()
+	if _part == "hud":
+		await _open()
+		await _check_stats()
+		await _check_clock()
+		await _check_crafting_stop()
 	if _part == "near":
 		await _check_near()
 	if _part == "finds":
@@ -1191,7 +1202,7 @@ func _check_dev() -> void:
 	menu._own.find_children("*", "SpinBox", true, false)[0].value = 30.0
 	_expect("a slider turns it", archer.max_health == 30.0 and menu._back.visible)
 	# Every kind has its usual first stage, and one can be let in early or kept out.
-	_expect("the first stages are those of a hunt", Bare._first_stage(&"archer") == Level.ARCHERS_FROM and Bare._first_stage(&"leaper") == Level.LEAPERS_FROM and Bare._first_stage(&"bloated") == Level.BLOATED_FROM and Bare._first_stage(&"warlock") == Level.WARLOCKS_FROM
+	_expect("the first stages are those of a hunt, but leapers and spearmen come at once", Bare._first_stage(&"archer") == Level.ARCHERS_FROM and Bare._first_stage(&"leaper") == 1 and Bare._first_stage(&"spearman") == 1 and Bare._first_stage(&"bloated") == Level.BLOATED_FROM and Bare._first_stage(&"warlock") == Level.WARLOCKS_FROM
 		and Bare._first_stage(&"wolf") == Level.WOLVES_FROM and Bare._first_stage(&"chanter") == Level.CHANTERS_FROM and Bare._first_stage(&"shield_bearer") == Level.SHIELDS_FROM and Bare._first_stage(&"hexer") == Level.HEXERS_FROM)
 	menu.turn_kind(&"hexer", 3, 1.0)
 	menu.turn_kind(&"archer", 3, Bare.NEVER)
@@ -4459,7 +4470,7 @@ func _check_stats() -> void:
 	for i: int in range(0, walls.size(), 2):
 		lines[[walls[i], walls[i + 1]]] = true
 	_expect("it has wall lines, each once: %d" % lines.size(), lines.size() > 10 and lines.size() * 2 == walls.size())
-	_expect("it was in the corner: %s" % corner, corner.is_equal_approx(Rect2(_main.hud.size.x - 276.0, 16, 260, 160)))
+	_expect("it was in the corner: %s" % corner, corner.is_equal_approx(Rect2(_main.hud.size.x - 276.0, 32, 260, 160)))
 	await _press(&"map")
 	for i: int in 15:
 		await process_frame
@@ -5916,13 +5927,16 @@ func _check_levels() -> void:
 	var gold_at_once: float = _main.hud.level_shown()
 	for frame: int in 240:
 		await process_frame
-	_expect("the bar's gold runs after what the kills gave, and catches up", gold_at_once < growth.share() - 0.3 and is_equal_approx(_main.hud.level_shown(), growth.share()))
+	_expect("the bar's blue runs after what the kills gave, and catches up", gold_at_once < growth.share() - 0.3 and is_equal_approx(_main.hud.level_shown(), growth.share()))
 	var damage_before := player.inventory.stat(&"damage", 100.0)
 	var health_before := player.max_health()
 	kill.call()
 	await process_frame
 	await process_frame
 	var view := _main.level_view
+	await _frames(30)
+	var bar := _main.exp_bar
+	_expect("while he chooses the bar stays, taller and a rainbow, clear of the heading", bar.is_visible_in_tree() and bar.is_wild() and is_equal_approx(bar.size.y, ExpBar.TALL_WILD) and ExpBar.TALL_WILD < ScreenFrame.TOP)
 	_expect("a full bar is level 2: the fight stands still and three different rises are offered", growth.level() == 2 and growth.waiting == 1 and growth.xp == 0 and view.visible and paused
 		and view.offers().size() == 3 and view.offers()[0] != view.offers()[1] and view.offers()[1] != view.offers()[2] and view.offers()[0] != view.offers()[2])
 	var press := func(action: StringName) -> void:
@@ -5966,6 +5980,7 @@ func _check_levels() -> void:
 		and _main.level.actors.get_children().filter(func(node: Node) -> bool: return node is Burst and (node as Burst).position.distance_to(Iso.to_screen(player.ground)) < 40.0).size() == 2)
 	for frame: int in 60:
 		await process_frame
+	_expect("the bar is blue again, as wide as the screen, and all else stands under it", bar.is_visible_in_tree() and not bar.is_wild() and is_equal_approx(bar.size.y, ExpBar.TALL) and bar.get_global_rect().position == Vector2.ZERO and is_equal_approx(bar.size.x, _main.hud.size.x) and _main.minimap.position.y > ExpBar.TALL)
 	_expect("and both are gone in a second", not _main.hud.is_level_lit() and not _main.level.actors.get_children().any(func(node: Node) -> bool: return node is Burst))
 	var boss_worth := Growth.need(2) + Growth.need(3)
 	growth.earn(boss_worth - 1)
@@ -6250,6 +6265,68 @@ func _check_menu_standards() -> void:
 	_main.pause_menu.back()
 	paused = false
 	await _close()
+
+
+## The spearman thrusts down a strip he shows first: it hurts who stays in it, not who steps aside or dodges.
+func _check_spearman() -> void:
+	await _open("", &"mjolnir")
+	var level := _main.level
+	var player := _main.player
+	var of_nine := range(9).map(func(index: int) -> PackedScene: return level._kind(index))
+	var of_five := range(5).map(func(index: int) -> PackedScene: return level._kind(index))
+	_expect("a group of the first stage has claws, spears and leapers, a small one too", [of_nine.count(Level.DRAUGR), of_nine.count(Level.SPEARMAN), of_nine.count(Level.LEAPER)] == [4, 3, 2]
+		and [of_five.count(Level.DRAUGR), of_five.count(Level.SPEARMAN), of_five.count(Level.LEAPER)] == [3, 1, 1])
+	for enemy: Draugr in level.enemies.duplicate():
+		enemy.queue_free()
+	level.enemies.clear()
+	level.awake.clear()
+	player.skills.clear()
+	var results: Array = []
+	for how: String in ["stays", "steps", "dodges"]:
+		player._grace_left = 0.0
+		player._dodge_left = 0.0
+		player.health = player.max_health()
+		var stood := player.ground
+		var man: Spearman = level.spawn(Level.SPEARMAN, stood + Vector2(125, 0))
+		man._rest = 0.0
+		level.wake(man)
+		for frame: int in 60:
+			await process_frame
+			if man.is_thrusting():
+				break
+		var warned: bool = man.is_thrusting() and is_instance_valid(man._lane)
+		if how == "steps":
+			player.place(stood + Vector2(0, 45))
+		var hurt_early := false
+		for frame: int in 60:
+			if how == "dodges":
+				player._dodge_left = 0.05
+				player.ground = stood
+			await process_frame
+			if not man.is_thrusting():
+				break
+			hurt_early = hurt_early or player.health < player.max_health()
+		results.append([warned, hurt_early, player.health < player.max_health(), man.ground.distance_to(stood) > man.touch_range(), is_equal_approx(man.max_health, 12.0)])
+		player._dodge_left = 0.0
+		man.queue_free()
+		level.enemies.erase(man)
+		level.awake.erase(man)
+		player.place(stood)
+		await process_frame
+	_expect("he shows a strip, hurts who stays in it and nobody else, and stops short of him: %s" % [results],
+		results == [[true, false, true, true, true], [true, false, false, true, true], [true, false, false, true, true]])
+	# Struck down as he aims, he takes his strip with him.
+	var last: Spearman = level.spawn(Level.SPEARMAN, player.ground + Vector2(125, 0))
+	last._rest = 0.0
+	level.wake(last)
+	for frame: int in 60:
+		await process_frame
+		if last.is_thrusting():
+			break
+	var lane := last._lane
+	last.take_hit({&"physical": 500.0}, Vector2(200, 0))
+	await _frames(3)
+	_expect("one who falls takes his strip with him, and leaves his spear by his body", not is_instance_valid(lane) and not is_instance_valid(last))
 
 
 ## The leaper jumps from afar onto where the hunter stood when it crouched: a step aside saves him.

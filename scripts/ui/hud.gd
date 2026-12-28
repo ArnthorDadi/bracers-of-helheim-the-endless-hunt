@@ -5,13 +5,15 @@ const MESSAGE_TIME := 3.5
 const MAX_MESSAGES := 6
 const BOSS_BAR_TIME := 0.9
 const LEVEL_FLASH_TIME := 0.7
-## Shares of the level bar the gold fills in a second, catching up with what a kill gave.
+## Shares of the level bar the blue fills in a second, catching up with what a kill gave.
 const LEVEL_FILL_SPEED := 0.5
 const TIP_TIME := 6.0
 ## With this many enemies or fewer on the map, their number is shown.
 const FEW_LEFT := 20
 ## From the sides of the screen in to everything that hangs on them.
 const EDGE := 24.0
+## How far everything at the top stands lower, to be clear of the experience bar (ExpBar).
+const UNDER_EXP := 16.0
 const TIP_SIZE := TypeScale.LIST
 const TIP_COLOR := Palette.LIT
 const DODGE_READY := Color(0.32, 0.81, 1.0)
@@ -30,8 +32,8 @@ var _tip_left := 0.0
 ## How far above the bottom a tip stands.
 const TIP_UP := 196.0
 ## The clock's line, and how far the boss's name and bar stand under where they would without it.
-const CLOCK_Y := 36.0
-const BOSS_DOWN := 30.0
+const CLOCK_Y := 36.0 + UNDER_EXP
+const BOSS_DOWN := 30.0 + UNDER_EXP
 ## How tall a boss's bar is: his health stands in it as a number.
 const BOSS_TALL := 22.0
 const BOSS_FILL := Color(0.8, 0.18, 0.14)
@@ -46,7 +48,7 @@ var _boss_filled := 0.0
 var _boss_met := 0.0
 ## From 1 to 0 after a level is taken: the bar and its words light up.
 var _level_flash := 0.0
-## How much of the level bar is gold. It runs after the true share, so a kill is seen filling it.
+## How much of the level bar is blue. It runs after the true share, so a kill is seen filling it.
 var _level_shown := 0.0
 const BOSS_WAY_TIME := 8.0
 var _card := TitleCard.new()
@@ -154,26 +156,26 @@ static func top_line(stage: String, kills: int, opened: int, chests: int) -> Str
 func _draw() -> void:
 	# The summary after a fall has its own count, which no longer changes.
 	if not player.is_dead():
-		_text("Home" if level.is_home else top_line(Run.title(level.depth), level.kills, level.chests_opened, level.chests_here), Vector2(EDGE, 36), TypeScale.LEAD)
+		_text("Home" if level.is_home else top_line(Run.title(level.depth), level.kills, level.chests_opened, level.chests_here), Vector2(EDGE, 36 + UNDER_EXP), TypeScale.LEAD)
 		if level.shut_room != null:
 			var here := level.foes_in(level.shut_room).size()
 			if here > 0:
-				_text("%d left in this room" % here, Vector2(EDGE, 88), TypeScale.LIST, TIP_COLOR)
+				_text("%d left in this room" % here, Vector2(EDGE, 88 + UNDER_EXP), TypeScale.LIST, TIP_COLOR)
 		elif level.sealed and level.boss == null and not level.guards.is_empty():
-			_text("%d champion%s left" % [level.guards.size(), "" if level.guards.size() == 1 else "s"], Vector2(EDGE, 88), TypeScale.LIST, TIP_COLOR)
+			_text("%d champion%s left" % [level.guards.size(), "" if level.guards.size() == 1 else "s"], Vector2(EDGE, 88 + UNDER_EXP), TypeScale.LIST, TIP_COLOR)
 		elif not level.is_home and level.left() <= FEW_LEFT and (level.left() > 0 or level.hidden() > 0) and banner == "":
 			# Only near the end, when it is a reason to stay and not a chore.
 			var ambushes := "" if level.hidden() == 0 else "%s%d ambush%s" % ["" if level.left() == 0 else "  +  ", level.hidden(), "" if level.hidden() == 1 else "es"]
-			_text("%s%s" % ["" if level.left() == 0 else "%d left" % level.left(), ambushes], Vector2(EDGE, 88), TypeScale.LIST, TIP_COLOR)
+			_text("%s%s" % ["" if level.left() == 0 else "%d left" % level.left(), ambushes], Vector2(EDGE, 88 + UNDER_EXP), TypeScale.LIST, TIP_COLOR)
 		var from := EDGE
 		if player.might_left > 0.0:
 			var words := "%s  %d s" % [Wellspring.NAMES[Wellspring.Kind.MIGHT], ceili(player.might_left)]
-			_text(words, Vector2(EDGE, 62), TypeScale.LIST, Palette.GOLD)
+			_text(words, Vector2(EDGE, 62 + UNDER_EXP), TypeScale.LIST, Palette.GOLD)
 			from += TitleCard.width_of(words, TypeScale.LIST) + 24.0
 		if player.soaked_left > 0.0:
-			_text("Soaked  %d s" % ceili(player.soaked_left), Vector2(from, 62), TypeScale.LIST, Palette.ICE)
+			_text("Soaked  %d s" % ceili(player.soaked_left), Vector2(from, 62 + UNDER_EXP), TypeScale.LIST, Palette.ICE)
 		if not Bare.on:
-			RuneArt.draw_count(self, &"coin", "%d gold" % player.inventory.gold, Vector2(EDGE, 62), TypeScale.LIST, Palette.GOLD, TypeScale.outline_of(TypeScale.LIST))
+			RuneArt.draw_count(self, &"coin", "%d gold" % player.inventory.gold, Vector2(EDGE, 62 + UNDER_EXP), TypeScale.LIST, Palette.GOLD, TypeScale.outline_of(TypeScale.LIST))
 		# The artifacts he holds, small, in the order he took them. The one under the pointer says what it is.
 		var held := player.inventory.artifacts.held
 		for i: int in held.size():
@@ -184,8 +186,6 @@ func _draw() -> void:
 	# A fallen hunter has no bars: the ways on from his fall stand where they were.
 	if not player.is_dead():
 		_health.draw(self, Rect2(EDGE, size.y - 50, 280, 24))
-	if not level.is_home and not player.is_dead() and (not Bare.on or Bare.level_ups):
-		_draw_level()
 	# A fall and an ending have the screen to themselves: the clock and the boss's bar lay over their words.
 	var over := player.is_dead() or _ending()
 	if level.is_timed() and not over:
@@ -209,11 +209,11 @@ func _draw() -> void:
 		_draw_tip()
 	if banner != "":
 		# Under the gold, clear of the boss bar.
-		_text(banner, Vector2(EDGE, 114), TypeScale.BODY, TIP_COLOR)
+		_text(banner, Vector2(EDGE, 114 + UNDER_EXP), TypeScale.BODY, TIP_COLOR)
 	if not player.is_dead():
 		# Under the minimap.
-		_streak.draw(self, Vector2(size.x - EDGE, 250))
-		_clear.draw(self, Vector2(size.x - 30, 330))
+		_streak.draw(self, Vector2(size.x - EDGE, 250 + UNDER_EXP))
+		_clear.draw(self, Vector2(size.x - 30, 330 + UNDER_EXP))
 		_card.draw(self, Vector2(size.x / 2.0, size.y * _card_height))
 
 
@@ -258,8 +258,8 @@ func _draw_clock() -> void:
 ## and of the bars below.
 const POINTER_MOST := 4
 const POINTER_IN := 40.0
-const POINTER_TOP := 64.0
-const POINTER_TOP_BOSS := 150.0
+const POINTER_TOP := 64.0 + UNDER_EXP
+const POINTER_TOP_BOSS := 150.0 + UNDER_EXP
 const POINTER_BOTTOM := 104.0
 
 
@@ -338,26 +338,14 @@ func is_level_lit() -> bool:
 	return _level_flash > 0.0
 
 
-## The gold share of the level bar, for checks.
+## The blue share of the level bar. ExpBar draws it.
 func level_shown() -> float:
 	return _level_shown
 
 
-## A thin bar under the health that kills fill, and the level it leads from.
-func _draw_level() -> void:
-	var growth := player.inventory.growth
-	var bar := Rect2(EDGE, size.y - 21, 280, 5)
-	draw_rect(bar, Color(0.0, 0.0, 0.0, 0.55))
-	# What the last kills gave is white, until the gold has caught up.
-	draw_rect(Rect2(bar.position, Vector2(bar.size.x * growth.share(), bar.size.y)), Color(1.0, 0.98, 0.9))
-	draw_rect(Rect2(bar.position, Vector2(bar.size.x * minf(_level_shown, growth.share()), bar.size.y)), Palette.GOLD)
-	if _level_flash > 0.0:
-		# The whole bar, as it was the moment it filled, swelling and fading.
-		draw_rect(bar.grow(4.0 * _level_flash), Color(1.0, 0.95, 0.75, _level_flash))
-	# Between "HP" and the count, over the health: beside the bar it sat under the dodge marks.
-	var words := "Level %d" % growth.level()
-	var width := ThemeDB.fallback_font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.BODY).x
-	_text(words, Vector2(bar.get_center().x - width / 2.0, size.y - 58.0), TypeScale.BODY, Palette.GOLD.lerp(Palette.TEXT, _level_flash))
+## From 1 to 0 after a level: the bar along the top lights up.
+func level_flash() -> float:
+	return _level_flash
 
 
 ## Slanted bars beside the health that fill as dodges come back.
@@ -497,7 +485,7 @@ func _text(text: String, at: Vector2, font_size: int, color: Color = Palette.TEX
 
 ## Where the picture of the artifact he took as number `index` stands, under the gold.
 static func artifact_rect(index: int) -> Rect2:
-	return Rect2(22.0 + (index % 14) * 34.0, 98.0 + (index / 14) * 34.0, 32.0, 32.0)
+	return Rect2(22.0 + (index % 14) * 34.0, 98.0 + UNDER_EXP + (index / 14) * 34.0, 32.0, 32.0)
 
 
 ## Which of the `count` artifact pictures this point is on, or -1 for none.

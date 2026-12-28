@@ -36,6 +36,7 @@ const CHANTER: PackedScene = preload("res://scenes/chanter.tscn")
 const WARLOCK: PackedScene = preload("res://scenes/warlock.tscn")
 const WOLF: PackedScene = preload("res://scenes/wolf.tscn")
 const LEAPER: PackedScene = preload("res://scenes/leaper.tscn")
+const SPEARMAN: PackedScene = preload("res://scenes/spearman.tscn")
 ## They take turns, map by map.
 ## The true boss, below the last map.
 const HEL := preload("res://scenes/hel.tscn")
@@ -867,7 +868,19 @@ func _kind(index: int) -> PackedScene:
 	if special < leapers_in_pack():
 		return LEAPER
 	special -= leapers_in_pack()
-	return BLOATED if special < bloated_in_pack() else DRAUGR
+	if special < bloated_in_pack():
+		return BLOATED
+	return _common(special - bloated_in_pack())
+
+
+## Of those who are nobody special, by their place among them. In a bare run they are not all alike: every third has a
+## spear, and every sixth leaps.
+func _common(index: int) -> PackedScene:
+	if Bare.on and index % 3 == 1 and depth >= _from(&"spearman", 1):
+		return SPEARMAN
+	if Bare.on and index % 6 == 5 and depth >= _from(&"leaper", LEAPERS_FROM):
+		return LEAPER
+	return DRAUGR
 
 
 ## One more every BLOATED_FROM stages, up to two.
@@ -919,6 +932,11 @@ func leapers_in_pack() -> int:
 
 func leapers_leaping() -> int:
 	return awake.filter(func(enemy: Draugr) -> bool: return enemy is Leaper and (enemy as Leaper).is_leaping()).size()
+
+
+## About to thrust, on the whole map.
+func spearmen_thrusting() -> int:
+	return awake.filter(func(enemy: Draugr) -> bool: return enemy is Spearman and (enemy as Spearman).is_thrusting()).size()
 
 
 ## One more every second map.

@@ -51,6 +51,7 @@ var sparring: Sparring
 @onready var blessing_view := BlessingView.new()
 @onready var hoard_view := HoardView.new()
 @onready var level_view := LevelView.new()
+var exp_bar: ExpBar
 @onready var site_view := SiteView.new()
 @onready var merchant_view := MerchantView.new()
 @onready var omen_view := OmenView.new()
@@ -235,6 +236,9 @@ func _ready() -> void:
 	level.bracer_wakes.connect(_wake_bracer)
 	level.room_owed.connect(_pay_room)
 	$Interface.add_child(level_view)
+	# Over it, for it stays while he chooses.
+	exp_bar = ExpBar.create(hud, level_view)
+	$Interface.add_child(exp_bar)
 	$Interface.add_child(site_view)
 	site_view.chosen.connect(_rest_at_site)
 	$Interface.add_child(merchant_view)
