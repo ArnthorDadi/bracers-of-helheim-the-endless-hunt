@@ -61,9 +61,10 @@ static var monuments := 2
 static var mud_speed := 55.0
 static var mud_dodge := 50.0
 static var mud_time := 1.0
-## Lava: the health it takes from him each time it burns him, the seconds from one burn to the next, and the share of
+## Lava: the health it takes from him each time it burns him, and from one of the dead, the seconds from one burn to the next, and the share of
 ## his speed anyone keeps in it, in percent.
 static var lava_damage := 2.0
+static var lava_foes := 1.0
 static var lava_wait := 0.5
 static var lava_speed := 55.0
 ## Water soaks whoever stands in it, him and the dead alike: for so many seconds after they have left it, lightning
@@ -114,6 +115,7 @@ const NUMBERS: Array[Array] = [
 	[&"mud_dodge", "Stages", "Dash in mud (%)", 0.0, 100.0, 5.0],
 	[&"mud_time", "Stages", "Mud holds on (s)", 0.0, 10.0, 0.1],
 	[&"lava_damage", "Stages", "Lava: damage", 0.0, 100.0, 0.5],
+	[&"lava_foes", "Stages", "Lava: enemy damage", 0.0, 100.0, 0.5],
 	[&"lava_wait", "Stages", "Lava: burns every (s)", 0.1, 5.0, 0.1],
 	[&"lava_speed", "Stages", "Speed in lava (%)", 10.0, 100.0, 5.0],
 	[&"soak_time", "Stages", "Soaked (s)", 0.0, 60.0, 1.0],

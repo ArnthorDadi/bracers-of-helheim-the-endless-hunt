@@ -168,6 +168,8 @@ var _bar := HealthBar.new()
 var _marks := Vector4i.ZERO
 ## Seconds until he is dry.
 var _soaked_left := 0.0
+## Seconds until lava burns him again.
+var _lava_left := 0.0
 
 @onready var _body: Node2D = $Body
 @onready var _legs: Sprite2D = $Body/Legs
@@ -338,6 +340,11 @@ func _process(delta: float) -> void:
 	# Only the hurt, the elites and the bosses carry a bar: in a swarm the bars of the unhurt buried him.
 	_bar.visible = _rising <= 0.0 and (health < max_health or elite_name != "" or self is Boss)
 	_bar.update(health, max_health, delta)
+	_lava_left -= delta
+	if Bare.on and _lava_left <= 0.0 and _rising <= 0.0 and not _in_air():
+		_scald()
+		if health <= 0.0:
+			return
 	# Drawing again every frame would be over a quarter of the work in a swarm.
 	ward_left = maxf(0.0, ward_left - delta)
 	_soaked_left = Bare.soak_time if level.soaks_at(ground) else maxf(0.0, _soaked_left - delta)
@@ -345,6 +352,23 @@ func _process(delta: float) -> void:
 	if marks != _marks:
 		_marks = marks
 		queue_redraw()
+
+
+## Lava under him burns him too, once he is awake: a pack that sleeps in it is still there when the hunter comes.
+func _scald() -> void:
+	var mire := level.mire_at(ground)
+	if mire == null or mire.kind != Mire.Kind.LAVA or Bare.lava_foes <= 0.0:
+		return
+	_lava_left = Bare.lava_wait
+	var burn := Bare.lava_foes * (Bare.soaked(&"fire") if is_soaked() else 1.0)
+	_flash = maxf(_flash, hit_flash * 0.6)
+	level.add_effect(DamageNumber.create(position + Vector2(0, 10.0 - bar_height), burn, Mire.LAVA_LIGHT, 0.8))
+	_lose_health(burn)
+
+
+## Off the ground, where the floor does nothing to him.
+func _in_air() -> bool:
+	return false
 
 
 func _draw() -> void:

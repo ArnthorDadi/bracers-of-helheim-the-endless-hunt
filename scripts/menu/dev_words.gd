@@ -33,8 +33,9 @@ const NUMBERS: Dictionary[StringName, String] = {
 	&"mud_speed": "How much of your speed you keep in mud. 55 is a little over half. Enemies in mud keep the same share of theirs.",
 	&"mud_dodge": "How far a dash goes with mud on your boots. 50 is half as far. It lasts as long, so nothing hurts you for just as long. A dash begun before the mud is not shortened.",
 	&"mud_time": "How many seconds the mud stays on your boots after you leave it. You are slow and your dash is short until it is off.",
-	&"lava_damage": "How much health lava takes from you each time it burns you. It burns at once when you step in, and again for as long as you stay. A dash crosses it unhurt. Enemies are slowed by it but not hurt. 0 only slows.",
-	&"lava_wait": "How many seconds pass between two burns while you stand in lava. Lower hurts more. Stepping out and in again does not make it burn sooner.",
+	&"lava_damage": "How much health lava takes from you each time it burns you. It burns at once when you step in, and again for as long as you stay. A dash crosses it unhurt. 0 only slows.",
+	&"lava_foes": "How much health lava takes from an enemy each time it burns it, as often as it burns you. Enemies that have not noticed you yet do not burn, and neither do those in the middle of a leap. 0 only slows them.",
+	&"lava_wait": "How many seconds pass between two burns while you or an enemy stand in lava. Lower hurts more. Stepping out and in again does not make it burn sooner.",
 	&"lava_speed": "How much of your speed you keep in lava. 55 is a little over half. Enemies in lava keep the same share of theirs.",
 	&"soak_time": "How many seconds you and enemies stay soaked after leaving water. Blue drops show who is. Lightning does more to the soaked and fire does less. 0 is only while standing in it.",
 	&"soak_lightning": "How much more damage lightning does to anyone soaked, in percent. 50 is half as much again. Of what hurts you, lightning in the water you stand in counts.",
@@ -209,6 +210,8 @@ static func number_now(main: Main, id: StringName) -> String:
 		&"mud_speed", &"mud_dodge", &"mud_time":
 			var length := Player.DODGE_SPEED * player.dodge_time()
 			return "In mud you run at %d instead of %d, and a dash goes %d instead of %d.\nIt holds on for %s seconds." % [roundi(player.run_speed() * Bare.mud_speed / 100.0), roundi(player.run_speed()), roundi(length * Bare.mud_dodge / 100.0), roundi(length), _short(Bare.mud_time)]
+		&"lava_foes":
+			return "A Draugr has %s health and loses %s a second in lava." % [_amount(Bare.in_round(Bare.numbers_of(&"draugr"), level.depth).x), _amount(Bare.lava_foes / Bare.lava_wait)]
 		&"lava_damage", &"lava_wait", &"lava_speed":
 			var burn := hurt(main, Bare.lava_damage)
 			return "Lava takes %s of your %d health every %s seconds: %s a second.\nIn it you run at %d instead of %d." % [_amount(burn), roundi(player.max_health()), _short(Bare.lava_wait), _amount(burn / Bare.lava_wait), roundi(player.run_speed() * Bare.lava_speed / 100.0), roundi(player.run_speed())]

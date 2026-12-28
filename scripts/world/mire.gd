@@ -4,7 +4,7 @@ extends Node2D
 ## Mud slows whoever walks in it. In a bare run it sticks to his boots: he stays slow and his dodge short for a while
 ## after (Player). On ice he slides the way he came until he is off it. Water slows a little, carries lightning, and soaks
 ## whoever was in it: for a while lightning does more to him and fire less (Bare.soaked).
-## Lava slows, and burns him for as long as he stands in it (Player).
+## Lava slows, and burns whoever stands in it, him (Player) and the dead (Draugr).
 ## A dodge begun outside crosses any of them at full speed.
 ## It covers whole tiles of the floor and is cut from paper like the rest of the world: a sheet laid on the stones,
 ## with a pale cut edge and a thrown shadow, and sheets sunk into it that get darker toward the middle. The joints

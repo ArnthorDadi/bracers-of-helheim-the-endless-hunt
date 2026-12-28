@@ -8146,7 +8146,34 @@ func _check_bare_floor() -> void:
 	player.health = player.max_health()
 	await _frames(3)
 	_expect("less while he is soaked", is_equal_approx(player.max_health() - player.health, Bare.lava_damage * 0.5))
+	# The dead burn too, but not in their sleep, and one can die of it.
+	foe.set_process(true)
+	foe.health = 1000.0
+	foe._soaked_left = 0.0
+	foe._lava_left = 0.0
+	player.ground = home
+	for i: int in 60:
+		foe.ground = lava.ground + Vector2(tile, 0)
+		await process_frame
+	_expect("lava burns one of the dead: %.1f" % foe.health, foe.health < 1000.0 and foe.health >= 1000.0 - Bare.lava_foes * 3.0)
+	var sleeper := level.spawn(Level.DRAUGR, lava.ground + Vector2(tile, 0))
+	# At once, before he notices the hunter beside him.
+	var asleep := sleeper._asleep
+	sleeper._process(0.1)
+	var slept_well := asleep and sleeper.health == sleeper.max_health
+	level.wake(sleeper)
+	sleeper._process(0.1)
+	_expect("not one who sleeps, until he wakes", slept_well and sleeper.health == sleeper.max_health - Bare.lava_foes)
+	level.enemies.erase(sleeper)
+	level.awake.erase(sleeper)
+	sleeper.queue_free()
+	foe.health = 0.5
+	foe._lava_left = 0.0
+	foe.ground = lava.ground + Vector2(tile, 0)
+	await _frames(3)
+	_expect("and he can die of it", not is_instance_valid(foe))
 	player.soaked_left = 0.0
+	player.ground = lava.ground + Vector2(tile, 0)
 	player.health = 1.0
 	player._lava_left = 0.0
 	await _frames(3)
