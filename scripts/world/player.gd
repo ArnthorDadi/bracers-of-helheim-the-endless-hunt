@@ -56,8 +56,11 @@ const HARDEST_BLOW := 0.5
 ## Seconds after a blow in which no other lands: what a swarm can do to him at its worst. A quarter second let
 ## a pack on the second map land four blows a second, full to dead in about four seconds; lone enemies strike slower than this.
 const HIT_GRACE := 0.4
+## How large he is drawn, against the size his pieces were cut for (VikingBody.FULL): a little lower than a draugr. Only looks:
+## what hits him goes by his radius.
+const TALL := 0.65
 ## Over his hood.
-const BAR_HEIGHT := 138.0
+const BAR_HEIGHT := 94.0
 ## With this many draugr standing over him a mark is drawn above them all, at his feet and over his head:
 ## thin bodies still add up, and a hunter who cannot be found cannot be played.
 const BEACON_FROM := 4
@@ -538,7 +541,8 @@ func _play_last(scene: LastScene, closer: float, above: float) -> void:
 		(get_node(mark) as Node2D).modulate.a = 0.0
 	level.hit_stop.hold(scene.lasts())
 	camera.taken = true
-	camera.look(position + Vector2(0, -above), closer, 60.0)
+	# The scene is as small as he is, so the view comes nearer by as much.
+	camera.look(position + Vector2(0, -above) * TALL, LastScene.near(closer), 60.0)
 	last_scene = scene
 	level.add_effect(scene)
 
