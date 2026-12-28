@@ -176,9 +176,9 @@ var _room_empty_for := 0.0
 var boss: Boss
 ## Who else must fall before the way on opens: the bosses who joined the first, or the champions of a stage without one.
 var guards: Array[Draugr] = []
-## The bosses still to join, by their place in BOSSES.
-var coming: Array[int] = []
-## The first two of them, whose health says when the next comes.
+## The bosses still to join: each its place in BOSSES and the round it is from (Bare.lords_of).
+var coming: Array[Vector2i] = []
+## Those who have come, whose health says when the next does.
 var _lords: Array[Boss] = []
 ## Seconds until the next stands where his circle lies. Below zero none is on his way.
 var _entering := -1.0
@@ -1014,8 +1014,9 @@ func waiting_at() -> Vector2:
 	return Vector2.INF
 
 
-## At the end of a run the bosses join each other: the second when the first is down to half his health, the third when
-## either of them falls or the second is down to half of his.
+## Where all of them wait the bosses join each other: the second when the first is down to half his health, and each
+## one after when the last to come is down to half of his, or when fewer than two still stand. Never more at once than
+## Bare.lords_most.
 func _tick_finale(delta: float) -> void:
 	if coming.is_empty() or player.is_dead():
 		return
@@ -1024,9 +1025,12 @@ func _tick_finale(delta: float) -> void:
 		if _entering < 0.0:
 			_enter()
 		return
-	var worn := func(lord: Variant) -> bool: return not is_instance_valid(lord) or lord.health <= lord.max_health * JOIN_AT
-	var fell := func(lord: Variant) -> bool: return not is_instance_valid(lord) or lord.health <= 0.0
-	if worn.call(_lords[0]) if _lords.size() == 1 else (fell.call(_lords[0]) or worn.call(_lords[1])):
+	var standing := 0
+	for lord: Variant in _lords:
+		standing += int(is_instance_valid(lord) and lord.health > 0.0)
+	var newest: Variant = _lords.back()
+	var is_worn: bool = not is_instance_valid(newest) or newest.health <= newest.max_health * JOIN_AT
+	if standing < Bare.lords_most and (is_worn or standing < mini(_lords.size(), 2)):
 		_entering = JOIN_TIME
 		# Across the arena's middle from the hunter, or as far that way as there is room.
 		var middle := map.boss_at()
@@ -1037,9 +1041,9 @@ func _tick_finale(delta: float) -> void:
 
 
 func _enter() -> void:
-	var kind: int = coming.pop_front()
-	var lord := spawn(BOSSES[kind], _enters_at) as Boss
-	lord.stand_together()
+	var who: Vector2i = coming.pop_front()
+	var lord := spawn(BOSSES[who.x], _enters_at) as Boss
+	lord.stand_together(who.y)
 	_lords.append(lord)
 	if boss == null:
 		boss = lord
@@ -1277,11 +1281,12 @@ func _populate() -> void:
 	elif Bare.on and Bare.has_champions(depth):
 		_place_champions()
 	elif Bare.on and Bare.is_finale(depth):
-		boss_kind = 0
-		boss = spawn(BOSSES[0], map.boss_at()) as Boss
-		boss.stand_together()
+		coming.assign(Bare.lords_of(depth))
+		var first_lord: Vector2i = coming.pop_front()
+		boss_kind = first_lord.x
+		boss = spawn(BOSSES[boss_kind], map.boss_at()) as Boss
+		boss.stand_together(first_lord.y)
 		_lords.append(boss)
-		coming.assign([1, 2])
 	else:
 		var last_one := Run.is_last(depth) and offer.ender >= 0
 		boss_kind = offer.ender if last_one else boss_of(depth, rng.seed)

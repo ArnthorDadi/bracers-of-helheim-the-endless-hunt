@@ -15,7 +15,7 @@ const LINES: Array[String] = [
 	"Click to start with one, click again to put it away. On: chests can offer it. Off: never. A star: needs level ups.",
 	"What you gain at each level, and how levels, rarity and side weapons work.",
 	"You yourself. What your attack does is on the Runes page, in your main rune.",
-	"Choose an enemy, then turn its numbers on the right. Later rounds add to them (Stages page).",
+	"Choose an enemy, then turn its numbers on the right. Later phases add to them (Stages page).",
 	"How long a run is, how many enemies there are, and what lies on the floor.",
 	"Things to do in the run you are in.",
 ]
@@ -60,7 +60,7 @@ const PICTURES: Dictionary[StringName, Array] = {
 	&"health": [&"rest", HEALTH_COLOR], &"run_speed": [&"relic_horseshoe", STEEL],
 	&"dodges": [&"relic_cloak", Palette.RENOWN], &"dodge_wait": [&"haste", Palette.RENOWN],
 	&"foe_health": [&"rest", FOE_COLOR], &"spikes": [&"awl", HEALTH_COLOR], &"shock": [&"tide", Palette.GOLD], &"touch_reach": [&"relic_claw", FOE_COLOR], &"touch_share": [&"relic_claw", HEALTH_COLOR], &"boss_touch": [&"crown", FOE_COLOR], &"boss_near": [&"haste", FOE_COLOR], &"boss_far": [&"volley", Palette.DANGER], &"foe_damage": [&"relic_claw", FOE_COLOR], &"foe_speed": [&"haste", FOE_COLOR], &"pack": [&"volley", FOE_COLOR],
-	&"length": [&"relic_boot", Palette.LIT], &"round_health": [&"rest", FOE_COLOR], &"round_damage": [&"relic_claw", FOE_COLOR], &"round_pack": [&"volley", FOE_COLOR], &"champions": [&"crown", STEEL], &"champion_health": [&"rest", Palette.GOLD], &"patches": [&"tide", STEEL], &"plates": [&"awl", STEEL], &"monuments": [&"relic_mask", STEEL], &"chests": [&"relic_draupnir", Palette.RENOWN], &"boss_runes": [&"crown", Palette.GOLD], &"mud_speed": [&"relic_boot", Palette.WORSE], &"mud_dodge": [&"relic_cloak", Palette.WORSE], &"mud_time": [&"relic_hourglass", Palette.WORSE], &"soak_time": [&"relic_hourglass", STEEL], &"soak_lightning": [&"tide", Palette.GOLD], &"soak_fire": [&"tide", Palette.DANGER], &"minutes": [&"relic_hourglass", Palette.GOLD],
+	&"length": [&"relic_boot", Palette.LIT], &"round_health": [&"rest", FOE_COLOR], &"round_damage": [&"relic_claw", FOE_COLOR], &"round_pack": [&"volley", FOE_COLOR], &"champions": [&"crown", STEEL], &"champion_health": [&"rest", Palette.GOLD], &"lords_most": [&"crown", FOE_COLOR], &"patches": [&"tide", STEEL], &"plates": [&"awl", STEEL], &"monuments": [&"relic_mask", STEEL], &"chests": [&"relic_draupnir", Palette.RENOWN], &"boss_runes": [&"crown", Palette.GOLD], &"mud_speed": [&"relic_boot", Palette.WORSE], &"mud_dodge": [&"relic_cloak", Palette.WORSE], &"mud_time": [&"relic_hourglass", Palette.WORSE], &"soak_time": [&"relic_hourglass", STEEL], &"soak_lightning": [&"tide", Palette.GOLD], &"soak_fire": [&"tide", Palette.DANGER], &"minutes": [&"relic_hourglass", Palette.GOLD],
 	&"spring_health": [&"mercy", Palette.BETTER],
 	&"go": [&"relic_boot", Palette.LIT], &"deathless": [&"relic_brisingamen", Palette.GOLD], &"level_ups": [&"relic_mead", Palette.GOLD],
 	&"heal": [&"mercy", HEALTH_COLOR], &"kill_all": [&"claim", FOE_COLOR], &"kill_boss": [&"crown", Palette.GOLD], &"restart": [&"recall", STEEL], &"copy": [&"renown", STEEL], &"reset": [&"maw", Palette.DANGER],

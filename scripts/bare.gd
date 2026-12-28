@@ -8,7 +8,8 @@ extends RefCounted
 ## True while a bare run is played. Main sets it as it starts.
 static var on := false
 
-## Three rounds of three stages: in each, every place once. Whoever ends the run meets all three bosses at once.
+## Three rounds of three stages, which he is told are phases: in each, every place once. The third stage of each is a
+## fight with all the bosses so far.
 static var length := 9
 const ROUND := 3
 ## What the dead gain with each round after the first: health and damage in percent of what stands in KINDS, and more
@@ -19,6 +20,8 @@ static var round_pack := 2
 ## Who holds the arena of the last round's first stages, where no boss is: how many named ones, and the health of each.
 static var champions := 4
 static var champion_health := 250.0
+## How many bosses may stand at once where all of them wait.
+static var lords_most := 3
 const BIOMES: Array[Biome.Kind] = [Biome.Kind.BARROW, Biome.Kind.FORGE, Biome.Kind.ICE]
 ## He himself: his health, how fast he runs, his dodges and the seconds until one is back.
 static var health := 30.0
@@ -83,11 +86,12 @@ const NUMBERS: Array[Array] = [
 	[&"artifact_gain", "Player", "Most from artifacts", 0.0, 20.0, 0.05],
 	[&"heal_most", "Player", "Most healed", 0.0, 100.0, 0.5],
 	[&"length", "Stages", "Stages in a run", 1, 9, 1],
-	[&"round_health", "Stages", "Each round: health +% *", 0.0, 300.0, 5.0],
-	[&"round_damage", "Stages", "Each round: damage +% *", 0.0, 300.0, 5.0],
-	[&"round_pack", "Stages", "Each round: group +", 0, 20, 1],
+	[&"round_health", "Stages", "Each phase: health +% *", 0.0, 300.0, 5.0],
+	[&"round_damage", "Stages", "Each phase: damage +% *", 0.0, 300.0, 5.0],
+	[&"round_pack", "Stages", "Each phase: group +", 0, 20, 1],
 	[&"champions", "Stages", "Champions", 1, 5, 1],
 	[&"champion_health", "Stages", "Champion health *", 10.0, 5000.0, 10.0],
+	[&"lords_most", "Stages", "Bosses at once", 1, 3, 1],
 	[&"pack", "Stages", "Enemies in a group *", 1, 40, 1],
 	[&"spikes", "Stages", "Spike damage", 0.0, 100.0, 0.5],
 	[&"shock", "Stages", "Water shock damage", 0.0, 100.0, 0.5],
@@ -194,12 +198,23 @@ static func round_of(stage: int) -> int:
 	return 1 + (stage - 1) / ROUND
 
 
-## The end of a run of more than one round: all three bosses, one after the other joining in.
+## Where all the bosses so far wait, one after the other joining in: the third stage of each round, and the end of a
+## run that stops short of one.
 static func is_finale(stage: int) -> bool:
-	return stage >= length and round_of(stage) > 1
+	return stage % ROUND == 0 or stage >= length and round_of(stage) > 1
 
 
-## Named ones hold the arena in place of a boss, so that the end is the first time he meets one again.
+## Who fights there, in the order they come: each its place in Level.BOSSES, and the round it is from. Those of the
+## earlier rounds are as they were then.
+static func lords_of(stage: int) -> Array[Vector2i]:
+	var all: Array[Vector2i] = []
+	for round_from: int in range(1, round_of(stage) + 1):
+		for kind: int in BOSSES.size():
+			all.append(Vector2i(kind, round_from))
+	return all
+
+
+## Named ones hold the arena in place of a boss: the last round's three wait at its end.
 static func has_champions(stage: int) -> bool:
 	return round_of(stage) >= 3 and not is_finale(stage)
 
@@ -213,11 +228,11 @@ static func in_round(numbers: Vector3, stage: int) -> Vector3:
 ## What it says under a stage's name as it begins. "" where there is nothing new.
 static func omen(stage: int) -> String:
 	if is_finale(stage):
-		return "All three bosses wait for you"
+		return "%s bosses wait for you" % ["Three", "Six", "Nine"][round_of(stage) - 1]
 	if stage == ROUND + 1:
-		return "Round 2: the dead are stronger, and the bosses have learned"
+		return "Phase 2: the dead are stronger, and the bosses have learned"
 	if stage == ROUND * 2 + 1:
-		return "Round 3: champions hold the arena"
+		return "Phase 3: champions hold the arena"
 	return ""
 
 
@@ -231,13 +246,19 @@ static func strength_of(enemy: Draugr) -> Vector3:
 	var own := numbers_of(ELITES[enemy.elite_at] if enemy.elite_at >= 0 else enemy.kind)
 	if enemy.is_champion:
 		own.x = champion_health
-	return in_round(own, enemy.level.depth)
+	return in_round(own, stage_from(enemy))
+
+
+## The stage whose round gives him his strength: where he stands, or for a boss from an earlier round, that round's first.
+static func stage_from(enemy: Draugr) -> int:
+	var lord := enemy as Boss
+	return enemy.level.depth if lord == null or lord.of_round < 1 else (lord.of_round - 1) * ROUND + 1
 
 
 ## What the touch of one of the dead takes from him.
 static func touch_of(enemy: Draugr) -> float:
 	if enemy is Boss:
-		return in_round(numbers_of(&"draugr"), enemy.level.depth).y * touch_share / 100.0 * boss_touch
+		return in_round(numbers_of(&"draugr"), stage_from(enemy)).y * touch_share / 100.0 * boss_touch
 	return enemy.damage * touch_share / 100.0
 
 

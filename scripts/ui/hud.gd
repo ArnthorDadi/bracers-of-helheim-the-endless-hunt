@@ -428,6 +428,13 @@ func _draw_lord_bars(lords: Array[Boss]) -> void:
 
 func _draw_boss_bar() -> void:
 	var lords := level.lords()
+	if not level.coming.is_empty() and not _card.is_shown():
+		var more := "+ %d to come" % level.coming.size()
+		if lords.size() > 1:
+			_centered(more, 98 + BOSS_DOWN, TypeScale.BODY, Palette.WORSE.lightened(0.2))
+		else:
+			# Beside his bar: how he fights stands under it.
+			_text(more, Vector2(size.x / 2.0 + 260.0, 69 + BOSS_DOWN), TypeScale.BODY, Palette.WORSE.lightened(0.2))
 	if lords.size() > 1:
 		_draw_lord_bars(lords)
 		return

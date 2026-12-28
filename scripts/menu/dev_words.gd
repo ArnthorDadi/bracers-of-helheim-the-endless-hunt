@@ -18,12 +18,13 @@ const NUMBERS: Dictionary[StringName, String] = {
 	&"boss_near": "How long bosses warn you before a melee attack: Hrodvar's slam and leap, Gullveig's staff, Garm's bite and charge. 100 is how long it was at first, lower is less time to react.",
 	&"boss_far": "How long bosses warn you before a ranged attack: Hrodvar's axe and ground split, Gullveig's spears and curses. 100 is how long it was at first, lower is less time to react.",
 	&"boss_touch": "Contact with a boss takes this many times what contact with a Draugr takes. The Damage of the boss is only for its attacks.",
-	&"length": "How many stages you must clear to win. Every three stages are a round, with each place once. The bosses of round 2 have a new attack. In round 3 champions hold the arena, and the last stage has all three bosses. A run of three stages or fewer ends with one boss.",
-	&"round_health": "How much more health every enemy and boss has in round 2, in percent of the numbers on the enemy page. Round 3 adds it twice. 0 keeps them the same all the way. A round is three stages.",
-	&"round_damage": "How much more every hit takes from you in round 2, in percent of the numbers on the enemy page. Round 3 adds it twice. 0 keeps them the same all the way.",
-	&"round_pack": "How many more enemies stand in each group in round 2. Round 3 adds it twice.",
+	&"length": "How many stages you must clear to win. Every three stages are a phase, with each place once. On the third stage of each phase you fight all the bosses so far: three, then six, then nine. The bosses of phase 2 have a new attack. In phase 3 champions hold the first two arenas.",
+	&"round_health": "How much more health every enemy and boss has in phase 2, in percent of the numbers on the enemy page. Phase 3 adds it twice. 0 keeps them the same all the way. A phase is three stages.",
+	&"round_damage": "How much more every hit takes from you in phase 2, in percent of the numbers on the enemy page. Phase 3 adds it twice. 0 keeps them the same all the way.",
+	&"round_pack": "How many more enemies stand in each group in phase 2. Phase 3 adds it twice.",
 	&"champions": "How many elites wait in the arena of stages 7 and 8, where no boss stands. All must fall to open the way on. No two are alike.",
-	&"champion_health": "The health of each champion, before what the round adds. Their damage and speed are those of their elite on the enemy page.",
+	&"lords_most": "The most bosses that stand at once on stages 3, 6 and 9. The next joins when the last to come is at half health, or when fewer than two are left, but never past this number.",
+	&"champion_health": "The health of each champion, before what the phase adds. Their damage and speed are those of their elite on the enemy page.",
 	&"patches": "How many patches lie on the floor of each stage. Mud and some water in barrows, mud in forges, ice and some water in the ice. On ice you slide straight on and cannot turn until you are off it or hit a wall. Water slows to 75%, carries lightning and soaks you and enemies. 0 is none.",
 	&"chests": "In how many side rooms of a stage a golden chest stands, with a pink light in the way there. You take one of three artifacts from it and keep it until the run ends. There are two side rooms: those without a chest have a healing spring. 0 is none.",
 	&"boss_runes": "How many support runes a fallen boss lays out. You take one and it goes into your bracer until the run ends. With four supports it takes the place of one, and a rune you have already gains levels. After champions you choose an artifact instead. 0 is none.",
@@ -120,7 +121,7 @@ const RISES: Dictionary[StringName, String] = {
 	&"grit": "All damage you take is less.", &"breadth": "Smashes and bursts reach further, thrown weapons are thicker, lightning jumps further.",
 }
 const KIND_COLUMNS: Array[String] = [
-	"Its health in the first three stages. Later rounds add to it (Stages page). Your hits take their damage from it.",
+	"Its health in the first three stages. Later phases add to it (Stages page). Your hits take their damage from it.",
 	"What one hit takes from your health. 0 makes it harmless.",
 	"How fast it moves. You run at %d. It does not make it attack more often.",
 	"The first stage this kind comes on. From there it comes on every stage. 1 is from the start, 11 is never.",
@@ -141,9 +142,9 @@ const KINDS: Dictionary[StringName, String] = {
 	&"ancient": "Elite: large and violet, tough and a little fast. Whatever kind it is, it has these numbers.",
 	&"volatile": "Elite: large and orange. Bursts a moment after it dies: step back. Whatever kind it is, it has these numbers.",
 	&"twin": "Elite: large and green. Two common ones rise where it falls. Whatever kind it is, it has these numbers.",
-	&"jarl": "Boss of stages 1, 4, 7 and 10, in the barrow. Slams the ground around him, leaps at you, calls Draugr as he is hurt, then throws his axe.",
-	&"seer": "Boss of stages 2, 5 and 8, in the forge. Keeps away, throws a fan of bone spears, lays curses under you, and is suddenly elsewhere when you get close.",
-	&"garm": "Boss of stages 3, 6 and 9, in the ice. A huge hound. Charges the length of the arena along a strip he shows first, bites up close, and calls wolves.",
+	&"jarl": "Boss of stages 1 and 4, and one of those on stages 3, 6 and 9. Slams the ground around him, leaps at you, calls Draugr as he is hurt, then throws his axe.",
+	&"seer": "Boss of stages 2 and 5, and one of those on stages 3, 6 and 9. Keeps away, throws a fan of bone spears, lays curses under you, and is suddenly elsewhere when you get close.",
+	&"garm": "One of the bosses on stages 3, 6 and 9. A huge hound. Charges the length of the arena along a strip he shows first, bites up close, and calls wolves.",
 }
 const AILMENTS := "Burn, chill and shock are switched off in this run, so here it only deals the damage."
 
@@ -167,17 +168,19 @@ static func number_now(main: Main, id: StringName) -> String:
 		&"dodges", &"dodge_wait":
 			return "You hold %d, and each is back after %.1f seconds." % [player.max_dodges(), player.dodge_refill()]
 		&"pack":
-			return "A group has %d to %d enemies in this round.\n%d enemies are on the map now." % [Bare.pack + Bare.round_pack * (Bare.round_of(level.depth) - 1), Bare.pack + Bare.round_pack * (Bare.round_of(level.depth) - 1) + 4, level.enemies.size()]
+			return "A group has %d to %d enemies in this phase.\n%d enemies are on the map now." % [Bare.pack + Bare.round_pack * (Bare.round_of(level.depth) - 1), Bare.pack + Bare.round_pack * (Bare.round_of(level.depth) - 1) + 4, level.enemies.size()]
 		&"round_health", &"round_damage":
 			var each: Array[String] = []
 			for round: int in range(1, 4):
 				var has := Bare.in_round(Bare.numbers_of(&"draugr"), 1 + (round - 1) * Bare.ROUND)
-				each.append("Round %d: a Draugr has %s health and %s damage." % [round, _amount(has.x), _amount(has.y)])
+				each.append("Phase %d: a Draugr has %s health and %s damage." % [round, _amount(has.x), _amount(has.y)])
 			return "\n".join(each)
 		&"round_pack":
 			return "Groups of at least %d, then %d, then %d." % [Bare.pack, Bare.pack + Bare.round_pack, Bare.pack + Bare.round_pack * 2]
 		&"champions", &"champion_health":
-			return "In round 3: %d champions with %s health each." % [Bare.champions, _amount(Bare.in_round(Vector3(Bare.champion_health, 0.0, 0.0), Bare.ROUND * 2 + 1).x)]
+			return "In phase 3: %d champions with %s health each." % [Bare.champions, _amount(Bare.in_round(Vector3(Bare.champion_health, 0.0, 0.0), Bare.ROUND * 2 + 1).x)]
+		&"lords_most":
+			return "Stage 3 has %d bosses, stage 6 has %d and stage 9 has %d. At most %d at once." % [Bare.lords_of(3).size(), Bare.lords_of(6).size(), Bare.lords_of(9).size(), Bare.lords_most]
 		&"soak_time", &"soak_lightning", &"soak_fire":
 			return "A hit of 20 does %s to the soaked if it is lightning, and %s if it is fire." % [_amount(20.0 * Bare.soaked(&"lightning")), _amount(20.0 * Bare.soaked(&"fire"))]
 		&"boss_near":

@@ -550,7 +550,7 @@ func _check_finds() -> void:
 			_main._start_bare_stage(stage)
 			await process_frame
 		player._grace_left = 1e6
-		level.boss.take_hit({&"physical": 1e9}, Vector2.ZERO)
+		await _fell_all()
 		await _until_shown(view)
 		_expect("stage %d: its boss lays out three runes that fit his skill" % stage, view.visible and view._prizes.size() == 3 and view._prizes.all(func(one: Loot) -> bool: return one.kind == Loot.Kind.RUNE and not one.rune.is_skill() and one.rune.supports(bag.bracer.main_rune())))
 		_expect("stage %d: the way on waits for him" % stage, level.picks_wait())
@@ -608,7 +608,8 @@ func _check_rounds() -> void:
 	var player := _main.player
 	level.locks = true
 	_expect("which round a stage is in", [1, 3, 4, 6, 7, 9].map(func(stage: int) -> int: return Bare.round_of(stage)) == [1, 1, 2, 2, 3, 3])
-	_expect("champions on 7 and 8, all the bosses on 9 alone", range(1, 10).filter(Bare.has_champions) == [7, 8] and range(1, 10).filter(Bare.is_finale) == [9])
+	_expect("champions on 7 and 8, all the bosses so far on 3, 6 and 9", range(1, 10).filter(Bare.has_champions) == [7, 8] and range(1, 10).filter(Bare.is_finale) == [3, 6, 9]
+		and [3, 6, 9].map(func(stage: int) -> int: return Bare.lords_of(stage).size()) == [3, 6, 9])
 	_expect("the first round's boss knows nothing new", not level.boss.has_learned() and level.boss.max_health == 1120.0)
 	# Hrodvar's lines.
 	_main._start_bare_stage(4)
@@ -654,7 +655,7 @@ func _check_rounds() -> void:
 	# Garm's fire.
 	_main._start_bare_stage(6)
 	await process_frame
-	var garm := level.boss as Garm
+	var garm := _only_lord(2, 2) as Garm
 	await _alone_with(garm)
 	garm.ground = level.map.boss_at() + Vector2(-220.0, 0.0)
 	player.place(level.map.boss_at() + Vector2(40.0, 0.0))
@@ -696,7 +697,7 @@ func _check_rounds() -> void:
 	_expect("the last of them opens it", level.portal != null and not level.sealed and level.boss_fell and level.seals.is_empty())
 	# The finale: the third comes when the second is at half his health, or when either of them falls.
 	for way: String in ["half", "first falls", "second falls", "at once"]:
-		_main._start_bare_stage(9)
+		_main._start_bare_stage(3)
 		await process_frame
 		var first := level.boss
 		await _alone_with(first)
@@ -733,6 +734,39 @@ func _check_rounds() -> void:
 			level.lords()[0].take_hit({&"physical": 1e9}, Vector2.ZERO)
 			await _frames(3)
 		_expect("%s: the last to fall opens it" % way, level.portal != null and not level.sealed and level.boss == null and level.guards.is_empty())
+	# The later ones: those of the earlier phases come first and are as they were, and no more than three stand at once.
+	for stage: int in [6, 9]:
+		_main._start_bare_stage(stage)
+		await process_frame
+		await _alone_with(level.boss)
+		var met: Array[Boss] = []
+		var came: Array = []
+		var most := 0
+		for i: int in 4000:
+			player.health = player.max_health()
+			for lord: Boss in level.lords():
+				if not met.has(lord):
+					met.append(lord)
+					came.append([Level.BOSS_TITLES.find(lord.title), roundi(lord.max_health), lord.has_learned()])
+					lord._timer = 100.0
+			most = maxi(most, level.lords().size())
+			if level.lords().size() == Bare.lords_most or level.coming.is_empty() and level._entering < 0.0:
+				if i % 40 == 0 and not level.lords().is_empty():
+					if stage == 9 and met.size() == 6:
+						await _screenshot("phases_nine")
+					level.lords()[0].take_hit({&"physical": 1e9}, Vector2.ZERO)
+			else:
+				for lord: Boss in level.lords():
+					lord.health = minf(lord.health, lord.max_health * 0.49)
+			await process_frame
+			met = met.filter(func(one: Variant) -> bool: return is_instance_valid(one))
+			if not level.is_guarded():
+				break
+		var wanted: Array = []
+		for one: Vector2i in Bare.lords_of(stage):
+			wanted.append([one.x, roundi([1120.0, 1140.0, 1000.0][one.x] * (1.0 + (one.y - 1) * Bare.round_health / 100.0)), one.y > 1])
+		_expect("stage %d: %d bosses, each as in its own phase, three at once at most: %s" % [stage, wanted.size(), came], came == wanted and most == 3)
+		_expect("stage %d: then the way on opens" % stage, level.portal != null and not level.sealed)
 	await _close()
 
 
@@ -751,6 +785,32 @@ func _alone_with(boss: Boss) -> void:
 	boss.summoned = 0
 	await _frames(3)
 	boss._timer = 100.0
+
+
+## One of the bosses in place of whoever stands in the arena, and nobody else to come.
+func _only_lord(kind: int, from_round: int) -> Boss:
+	var level := _main.level
+	var was := level.boss
+	level.enemies.erase(was)
+	level.awake.erase(was)
+	was.queue_free()
+	level.boss = null
+	level._lords.clear()
+	level.coming.assign([Vector2i(kind, from_round)])
+	level._enters_at = level.map.boss_at()
+	level._enter()
+	return level.boss
+
+
+## Everyone who keeps the way shut falls, those who have yet to come too.
+func _fell_all() -> void:
+	for i: int in 1500:
+		for one: Draugr in _main.level.enemies.duplicate():
+			if _main.level.is_guard(one):
+				one.take_hit({&"physical": 1e9}, Vector2.ZERO)
+		if not _main.level.is_guarded():
+			return
+		await process_frame
 
 
 func _harm_to(boss: Boss, share: float) -> void:
@@ -794,7 +854,7 @@ func _check_near() -> void:
 	for stage: int in [1, 2, 3]:
 		_main._start_bare_stage(stage)
 		await process_frame
-		var boss := level.boss
+		var boss := level.boss if stage < 3 else _only_lord(2, 1)
 		await _alone_with(boss)
 		_expect("%s: his touch takes twice a draugr's" % boss.short_name, is_equal_approx(touch.call(boss, boss.touch_range() - 1.0), 6.0))
 		# Stood beside, he strikes at whoever is near before long.
@@ -852,7 +912,7 @@ func _check_bare() -> void:
 	for stage: int in range(1, Bare.length + 1):
 		player.health = 20.0
 		# Champions, or bosses who join one after the other: until nobody keeps the way shut.
-		for i: int in 600:
+		for i: int in 1500:
 			if not level.is_guarded():
 				break
 			for enemy: Draugr in level.enemies.duplicate():
@@ -880,7 +940,7 @@ func _check_bare() -> void:
 			bosses.append(level.boss_kind)
 	places.sort()
 	bosses.sort()
-	_expect("each place three times, each boss twice and then all: %s %s" % [places, bosses], places == [0, 0, 0, 1, 1, 1, 2, 2, 2] and bosses == [-1, -1, 0, 0, 0, 1, 1, 2, 2])
+	_expect("each place three times, a boss each on the first two stages of two phases, and Hrodvar first where all wait: %s %s" % [places, bosses], places == [0, 0, 0, 1, 1, 1, 2, 2, 2] and bosses == [-1, -1, 0, 0, 0, 0, 0, 1, 1])
 	_expect("the last boss wins the run", _main.fall_screen.is_ending())
 	for i: int in 90:
 		await process_frame

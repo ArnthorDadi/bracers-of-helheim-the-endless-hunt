@@ -41,6 +41,8 @@ var _summons_left := 2
 var _roar_left := 0.0
 ## Height of the feet above the ground.
 var _lift := 0.0
+## The round of a bare run he is from, where that is not the round he stands in. 0 when it is.
+var of_round := 0
 ## Shown on the ground for an attack that has not landed. They end when the boss dies.
 var _warnings: Array[Node2D] = []
 
@@ -95,10 +97,13 @@ func crown() -> void:
 	bar_height *= END_SIZE
 
 
-## Beside the others at the end of a run: there he calls nobody, but fights as one who has.
-func stand_together() -> void:
+## Beside the others where all of them wait, as strong as he was in his own round: there he calls nobody, but fights as
+## one who has.
+func stand_together(p_round := 0) -> void:
+	of_round = p_round
+	take_numbers()
 	summoned = 0
-	subtitle = "The other two are listening"
+	subtitle = "The others are listening"
 
 
 ## How near he walks up to him: in a bare run until he touches him.
@@ -118,7 +123,7 @@ static func far_windup(seconds: float) -> float:
 
 ## By the second round of a bare run every boss has one more attack.
 func has_learned() -> bool:
-	return Bare.on and Bare.round_of(level.depth) > 1
+	return Bare.on and Bare.round_of(Bare.stage_from(self)) > 1
 
 
 func spoken_name() -> String:
