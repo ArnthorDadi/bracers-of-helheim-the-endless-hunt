@@ -154,7 +154,7 @@ const MOST_OF: Array[float] = [20000.0, 500.0, 600.0, 11.0]
 ## The skill runes as they are here: [damage of a hit, seconds between two, enemies a throw passes through]. The hunt's
 ## own are quicker and lighter. Here each blow is heavier and there are fewer of them, and every one is felt.
 const RUNES: Dictionary[StringName, Array] = {
-	&"mjolnir": [49.0, 1.0, 1], &"jotunn": [59.0, 1.3, 0], &"nifl": [28.0, 1.95, 0], &"storm": [42.0, 1.45, 0],
+	&"mjolnir": [49.0, 1.0, 0], &"jotunn": [59.0, 1.3, 0], &"nifl": [28.0, 1.95, 0], &"storm": [42.0, 1.45, 0],
 	&"surtr": [35.0, 1.3, 0], &"hrim": [50.0, 1.05, 1], &"lance": [61.0, 1.45, 4],
 }
 ## The first stage of one who never comes.
@@ -188,7 +188,7 @@ static var _loaded := false
 ## The skill he fights with, its name in the letters the menu can cut, and what it does here, where hits leave
 ## no burn, chill or shock behind.
 const SKILLS: Array[Array] = [
-	[&"mjolnir", "Mjolnir's Call", "throw a hammer through 2 enemies."],
+	[&"mjolnir", "Mjolnir's Call", "throw a hammer at one enemy."],
 	[&"jotunn", "Jotunn Slam", "smash the ground in front of you."],
 	[&"nifl", "Breath of Niflheim", "a burst all around you. Slow."],
 	[&"storm", "Wrath of Thor", "lightning that jumps to 3 more."],
@@ -389,7 +389,8 @@ static func dress(inventory: Inventory, main: StringName, keep := false) -> void
 	RuneLibrary.main = main
 	var bracer := inventory.bracer
 	bracer.sockets.fill(null)
-	# Its grade gives nothing, however many sockets open.
+	# A plain bracer: no name that promises something, and its grade gives nothing, however many sockets open.
+	bracer.title = "Worn Bracer"
 	bracer.full = []
 	bracer.mods.clear()
 	bracer.sockets[0] = RuneLibrary.find(main)
@@ -627,6 +628,9 @@ static func _read_old(file: ConfigFile) -> void:
 			&"damage": its.call("damage") * old.call("skill_damage", 1.0) * beat / its.call("cooldown"), &"cooldown": beat,
 			&"radius": its.call("radius") * old.call("area", 1.0),
 			&"projectiles": its.call("projectiles") + old.call("thrown", 0.0), &"pierces": its.call("pierces") + old.call("through", 1.0)}
+		# Never turned there, it is what it is now, not what it was then.
+		if not file.has_section_key("numbers", "through") and not (held is Dictionary and held.has("pierces")):
+			now.erase(&"pierces")
 		for part: Array in Tuning.rows(Tuning.Of.RUNE, rune.id):
 			if now.has(part[0]):
 				# What only the rounding changed was not turned.

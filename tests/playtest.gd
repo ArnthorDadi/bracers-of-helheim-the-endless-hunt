@@ -182,6 +182,7 @@ func _run() -> void:
 	if _part == "near":
 		await _check_near()
 	if _part == "finds":
+		await _check_plain_start()
 		await _check_scarce_health()
 		await _check_finds()
 	if _part == "rounds":
@@ -960,6 +961,36 @@ func _check_bare() -> void:
 	await _close()
 	await _open()
 	_expect("the whole game is as it was after a bare run", not Bare.on and _main.level.is_home and Run.title(1) == "Stage 1 of 10")
+	await _close()
+
+
+## He begins with a hammer that stops at the first it hits, and a bracer that gives nothing.
+func _check_plain_start() -> void:
+	Inventory.plain_start = false
+	await _open("", &"mjolnir")
+	var player := _main.player
+	var bracer := player.inventory.bracer
+	var plain := func() -> bool:
+		return bracer.mods.is_empty() and bracer.boons.is_empty() and bracer.full.is_empty() and bracer.graded_title() == "Worn Bracer"
+	_expect("his bracer gives nothing: %s" % bracer.graded_title(), plain.call() and player.max_health() == Bare.health and player.crit_chance() == 0.0 and player.skills[0].hit_damage() == Bare.RUNES[&"mjolnir"][0])
+	# Three in a row before him, two of them shoulder to shoulder.
+	for enemy: Draugr in _main.level.enemies.duplicate():
+		enemy.ground = Vector2(-9999, -9999)
+	var row: Array[Draugr] = []
+	for x: float in [90.0, 100.0, 150.0]:
+		var foe := _main.level.spawn(Level.DRAUGR, player.ground + Vector2(x, 0.0))
+		foe.max_health = 5000.0
+		foe.health = 5000.0
+		foe.set_process(false)
+		row.append(foe)
+	player.aim = player.ground + Vector2(300, 0)
+	player._cast(0)
+	await _frames(50)
+	_expect("the hammer hits one and stops: %s" % [row.map(func(foe: Draugr) -> float: return 5000.0 - foe.health)], row.filter(func(foe: Draugr) -> bool: return foe.health < 5000.0).size() == 1)
+	_main.level.levels = false
+	player.inventory.grant_socket()
+	_expect("nor when a socket opens", bracer.socket_count == 2 and plain.call())
+	Inventory.plain_start = true
 	await _close()
 
 
