@@ -10,7 +10,7 @@ var _healing_left := most_healing()
 
 
 static func most_healing() -> float:
-	return Bare.heal_most if Bare.on else MAX_HEALING
+	return MAX_HEALING
 
 
 static func of(p_spec: SkillSpec) -> SkillUse:

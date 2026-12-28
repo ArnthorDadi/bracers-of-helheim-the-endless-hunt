@@ -213,6 +213,8 @@ var plates: Array[SpikePlate] = []
 ## What a map of rooms has besides: a thing to know each room by, what the side rooms hold, and the lights in the ways.
 var landmarks: Array[Landmark] = []
 var springs: Array[Wellspring] = []
+## Whether one of the side rooms of this stage holds a spring. There are only as many side rooms as there is something to hold.
+var has_spring := false
 var doorlights: Array[Doorlight] = []
 ## Steps to the player from nearby cells. Enemies follow it around corners.
 var player_field: PackedInt32Array = []
@@ -378,7 +380,9 @@ func _clear(p_depth: int, map_seed: int) -> void:
 	swarm = Swarm.new(self, map_seed)
 	_shard_dice.seed = map_seed * 43 + 389
 	time_left = stage_time()
-	map = DungeonMap.new(map_seed, Bare.on)
+	# He still has the health he left the last stage with: a spring is a little likelier for one who is nearly done.
+	has_spring = Bare.on and not is_home and Bare.finds_spring(depth, player.health / player.max_health(), map_seed)
+	map = DungeonMap.new(map_seed, Bare.on, Bare.chests + int(has_spring))
 	for child: Node in actors.get_children():
 		if child != player:
 			actors.remove_child(child)
@@ -755,6 +759,9 @@ func on_enemy_died(enemy: Draugr) -> void:
 	_mark_big_kills(enemy)
 	sound(&"draugr_die", enemy.ground)
 	player.heal(player.inventory.stat(&"life_on_kill", 0.0))
+	if Bare.on and not player.is_dead() and player.inventory.artifacts.feast():
+		player.heal(1.0)
+		message.emit("%s: +1 max health" % Artifacts.title(&"kettle"), Artifacts.COLOR)
 	if levels and not is_home and (deeds != null or Bare.on):
 		# Nothing is handed over at the kill, and most of the many leave nothing at all. What is left lies
 		# where the enemy fell, a little to one side so two do not hide each other, and a boss's comes to him.

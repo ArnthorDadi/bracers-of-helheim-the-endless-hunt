@@ -173,6 +173,8 @@ static func shipped() -> Array[Rune]:
 ## The runes a hunt can turn up: of the ones he knows, his main rune and the supports that feed it.
 ## Everything, while nobody has said what he knows.
 static func pool() -> Array[Rune]:
+	if Bare.on:
+		return all().filter(func(rune: Rune) -> bool: return not Bare.NO_RUNES.has(rune.id))
 	if known.is_empty():
 		return all()
 	var skill := find(main) if main != &"" else null

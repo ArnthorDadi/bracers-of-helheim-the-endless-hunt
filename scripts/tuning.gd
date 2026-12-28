@@ -21,6 +21,7 @@ const STATS: Dictionary[StringName, Array] = {
 	&"life_on_kill": ["Health a kill", false, 0.0, 50.0, 0.25], &"pickup": ["Gather range", true, -90.0, 500.0, 0.5], &"sight": ["Map sight", true, -90.0, 500.0, 0.5],
 	&"dodge_length": ["Dodge length", true, -90.0, 300.0, 0.5], &"dodge_recharge": ["Dodge refill speed", true, -90.0, 500.0, 0.5], &"stage_time": ["Stage time (s)", false, -200.0, 900.0, 5.0],
 	&"shard_worth": ["Experience", true, -90.0, 900.0, 0.5], &"dodges": ["More dodges", false, 0.0, 6.0, 1.0], &"move_speed": ["Run speed", true, -80.0, 200.0, 0.5],
+	&"feast": ["Kills for 1 max health", false, 1.0, 1000.0, 1.0], &"spring": ["Healing of a spring", true, -90.0, 900.0, 5.0],
 	&"explode": ["Burst of the slain", true, 0.0, 200.0, 0.5], &"fire_trail": ["Fire of a dodge", true, 0.0, 500.0, 0.5], &"find": ["Better loot", true, -90.0, 900.0, 0.5],
 }
 ## What a change says once it was turned, for more and for less.
@@ -35,6 +36,7 @@ const SAYS: Dictionary[StringName, Array] = {
 	&"pickup": ["Gathers what lies %s further off", "Gathers %s less far"], &"sight": ["The map shows %s further", "The map shows %s less far"], &"dodge_length": ["Dodges carry %s further", "Dodges carry %s less far"],
 	&"dodge_recharge": ["Dodges come back %s faster", "Dodges come back %s slower"], &"stage_time": ["Each stage's clock runs %s seconds longer", "Each stage's clock runs %s seconds shorter"],
 	&"shard_worth": ["Experience shards are worth %s more", "Experience shards are worth %s less"], &"dodges": ["+%s dodges", ""], &"move_speed": ["%s faster on your feet", "%s slower on your feet"],
+	&"feast": ["Every %s kills: +1 max health, and heals 1", ""], &"spring": ["Springs of Eir heal %s more", "Springs of Eir heal %s less"],
 	&"explode": ["The slain burst, for %s of their health", ""], &"fire_trail": ["Your dodge leaves fire: %s of your hardest hit", ""], &"find": ["Rarer loot turns up %s more often", "Rarer loot turns up %s less often"],
 }
 ## The numbers of levels themselves: [group, words, rows], each row [name, words, is a share, least, most, step].

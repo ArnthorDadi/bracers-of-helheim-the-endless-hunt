@@ -182,6 +182,7 @@ func _run() -> void:
 	if _part == "near":
 		await _check_near()
 	if _part == "finds":
+		await _check_scarce_health()
 		await _check_finds()
 	if _part == "rounds":
 		await _check_rounds()
@@ -507,7 +508,7 @@ func _check_finds() -> void:
 		await process_frame
 		var box: Chest = chest_of.call()
 		with_chest += int(level.chests_here == 1 and box != null and level.map.room_at(DungeonMap.to_cell(box.ground)).kind == RoomPlan.Kind.SIDE
-			and level.springs.size() >= 1 and level.foes_in(level.map.room_at(DungeonMap.to_cell(box.ground))).is_empty())
+			and level.springs.size() == int(level.has_spring) and level.map.plan.of_kind(RoomPlan.Kind.SIDE).size() == 1 + int(level.has_spring) and level.foes_in(level.map.room_at(DungeonMap.to_cell(box.ground))).is_empty())
 	_expect("every stage has a chest in a side room of its own, and nobody in it: %d of 9" % with_chest, with_chest == 9)
 	_main._start_bare_stage(1)
 	await process_frame
@@ -936,7 +937,7 @@ func _check_bare() -> void:
 			if level.depth > stage or _main.fall_screen.is_ending():
 				break
 		if stage < Bare.length:
-			_expect("the next stage follows at once, at full health", level.depth == stage + 1 and player.health > player.max_health() * 0.9 and not paused)
+			_expect("the next stage follows at once, and he brings his wounds", level.depth == stage + 1 and player.health == 20.0 and not paused)
 			places.append(level.biome.kind)
 			bosses.append(level.boss_kind)
 	places.sort()
@@ -962,6 +963,79 @@ func _check_bare() -> void:
 	await _close()
 
 
+## Health is hard to come by: wounds go with him from stage to stage, and little closes them.
+func _check_scarce_health() -> void:
+	await _open("", &"mjolnir")
+	var level := _main.level
+	var player := _main.player
+	var bag := player.inventory
+	# Through the portal he takes his wounds with him. A new run begins whole.
+	player.health = 11.0
+	_main._travel()
+	await process_frame
+	_expect("he brings his wounds to the next stage: %.1f" % player.health, level.depth == 2 and player.health == 11.0)
+	_main._start_bare()
+	await process_frame
+	_expect("and a new run begins whole", level.depth == 1 and player.health == player.max_health())
+	# How often a stage has a spring, whole and nearly dead.
+	var often := func(stage: int, share: float) -> float:
+		return range(4000).filter(func(map_seed: int) -> bool: return Bare.finds_spring(stage, share, map_seed * 7919 + 13)).size() / 40.0
+	var odds: Array = [often.call(1, 0.05), often.call(3, 0.05), often.call(4, 1.0), often.call(9, 0.5), often.call(4, 0.05)]
+	_expect("springs come from phase 2 on, one stage in three, a little oftener to the nearly dead: %s" % [odds],
+		odds[0] == 0.0 and odds[1] == 0.0 and absf(odds[2] - 33.0) < 3.0 and absf(odds[3] - 33.0) < 3.0 and absf(odds[4] - 45.0) < 3.0)
+	var chance := Bare.spring_chance
+	Bare.spring_chance = 100.0
+	_main._start_bare_stage(4)
+	var sure := [level.springs.size(), level.map.plan.of_kind(RoomPlan.Kind.SIDE).size()]
+	Bare.spring_chance = 0.0
+	_main._start_bare_stage(4)
+	_expect("a stage has a room for the spring only when there is one", sure == [1, 2] and level.springs.is_empty() and level.map.plan.of_kind(RoomPlan.Kind.SIDE).size() == 1)
+	Bare.spring_chance = chance
+	# Nothing that heals for nothing is ever offered.
+	var dice := RandomNumberGenerator.new()
+	var found := {}
+	for i: int in 2000:
+		found[Artifacts.roll(dice)] = true
+	var lives := [&"regen", &"life_on_kill", &"life_on_hit"]
+	_expect("no artifact that adds life is found, and the two new ones are", found.keys().all(func(id: StringName) -> bool:
+		return not Artifacts.gives(id).any(func(mod: StatMod) -> bool: return lives.has(mod.stat) or mod.stat == &"max_health" and mod.value > 0.0)) and found.has(&"kettle") and found.has(&"herbs"))
+	_expect("nor a rune that does", RuneLibrary.pool().all(func(rune: Rune) -> bool: return not rune.mods.any(func(mod: StatMod) -> bool: return lives.has(mod.stat))))
+	var offered := {}
+	for i: int in 400:
+		var growth := Growth.new()
+		growth.hunt = i
+		for rise: int in growth.offer():
+			offered[Growth.kind(rise)] = true
+	_expect("nor a level's gift", not offered.has(Growth.BLOOD) and offered.has(Growth.HIDE) and offered.size() >= Growth.RISES.size() - 1)
+	player.health = 10.0
+	bag.growth.waiting = 1
+	_main._rise(Growth.HIDE)
+	_expect("more max health does not fill itself: %s" % Growth.says(Growth.HIDE), player.max_health() == 33.0 and player.health == 10.0 and Growth.says(Growth.HIDE) == "+3 max health")
+	# The herbs make a spring worth half as much again.
+	var plain := Wellspring.gives(player)
+	bag.take_artifact(&"herbs")
+	_expect("a spring gives three tenths, and with the herbs half as much again: %.2f, %.2f" % [plain, Wellspring.gives(player)], is_equal_approx(plain, 33.0 * 0.3) and is_equal_approx(Wellspring.gives(player), 33.0 * 0.45))
+	# Fifty kills, one health, for good.
+	bag.take_artifact(&"kettle")
+	var kill := func(count: int) -> void:
+		for i: int in count:
+			var foe := level.spawn(Level.DRAUGR, player.ground + Vector2(600, 0))
+			level.on_enemy_died(foe)
+			foe.queue_free()
+	level.levels = false
+	kill.call(49)
+	var before := [player.max_health(), player.health]
+	kill.call(1)
+	_expect("the fiftieth kill gives 1 max health and heals 1", before == [33.0, 10.0] and player.max_health() == 34.0 and player.health == 11.0)
+	kill.call(30)
+	_main._travel()
+	kill.call(20)
+	_expect("it lasts, and the count goes on over the stages", player.max_health() == 35.0 and player.health == 12.0)
+	_main._start_bare()
+	_expect("until the run ends", player.max_health() == 30.0 and bag.artifacts.grown == 0)
+	await _close()
+
+
 ## What makes the rooms easy to find a way through: a mark in each, a light before each, and an arrow to the boss.
 func _check_bare_rooms() -> void:
 	var level := _main.level
@@ -973,7 +1047,7 @@ func _check_bare_rooms() -> void:
 	var sides := plan.of_kind(RoomPlan.Kind.SIDE).size()
 	_expect("%d rooms: a monument in %d of them, no two the same" % [plan.rooms.size(), kinds.size()], kinds.size() == Bare.monuments and kinds.size() < plan.of_kind(RoomPlan.Kind.FIGHT).size() and not twice
 		and level.landmarks.all(func(mark: Landmark) -> bool: return level.map.room_at(DungeonMap.to_cell(mark.ground)).kind == RoomPlan.Kind.FIGHT))
-	_expect("every side room holds something, with a light before it, and both gates are lit", sides == 2 and level.springs.size() == 1 and level.chests_here == 1 and level.doorlights.size() == sides + 2
+	_expect("every side room holds something, with a light before it, and both gates are lit", sides == 1 and level.springs.is_empty() and level.chests_here == 1 and level.doorlights.size() == sides + 2
 		and level.doorlights.all(func(light: Doorlight) -> bool: return light.is_lit() and level.map.is_floor(DungeonMap.to_cell(light.ground))))
 	await process_frame
 	var arrows := _main.hud.pointers().filter(func(one: Dictionary) -> bool: return one["boss"])
@@ -995,7 +1069,7 @@ func _check_bare_rooms() -> void:
 	player.health = 20.0
 	await process_frame
 	await process_frame
-	_expect("and gives back health, once", spring.spent and is_equal_approx(player.health, minf(20.0 + Bare.spring_health, player.max_health())))
+	_expect("and gives back health, once", spring.spent and is_equal_approx(player.health, 20.0 + player.max_health() * 0.3))
 	spring.queue_free()
 	player.health = player.max_health()
 
@@ -1289,9 +1363,9 @@ func _check_dev() -> void:
 	menu.show_tab(DevMenu.Page.ARTIFACTS)
 	await process_frame
 	await process_frame
-	menu.hold(&"megingjord", true)
+	menu.hold(&"mask", true)
 	menu.hold(&"gungnir", true)
-	_expect("artifacts are his at once", is_equal_approx(player.max_health(), 50.0) and is_equal_approx(player.health, 50.0) and player.inventory.artifacts.held.size() == 2)
+	_expect("artifacts are his at once", is_equal_approx(player.max_health(), 15.0) and is_equal_approx(player.health, 15.0) and player.inventory.artifacts.held.size() == 2)
 	menu._about[menu._list.get_child(0).get_child(3) as Control].call()
 	await _frames(2)
 	var fourth := menu._list.get_child(0).get_child(3)
@@ -1310,7 +1384,7 @@ func _check_dev() -> void:
 	_expect("a click on its switch takes it out of the run, and does not hold it", Bare.switched_off == ([fourth_id] as Array[StringName]) and its_switch.text == "Off" and Bare.artifacts == was_held and menu._does.text.contains("Switched off"))
 	await _screenshot("dev_artifacts")
 	_expect("a long list scrolls", menu._list.get_v_scroll_bar().max_value > menu._list.size.y * 2.0)
-	_expect("all of it is told", Bare.told(_main.bare).contains("artifacts = megingjord, gungnir") and Bare.told(_main.bare).contains("hexer: first_stage = 1 (was 7)"))
+	_expect("all of it is told", Bare.told(_main.bare).contains("artifacts = mask, gungnir") and Bare.told(_main.bare).contains("hexer: first_stage = 1 (was 7)"))
 	menu.close()
 	Bare.reset()
 	Bare._loaded = false
@@ -1319,7 +1393,7 @@ func _check_dev() -> void:
 	_expect("so is what was switched off", Bare.switched_off == ([fourth_id] as Array[StringName]) and Bare.is_tuned())
 	_expect("and kept for the next run", player.inventory.artifacts.held.size() == 2 and Bare.kind_row(&"hexer")[3] == 1 and Bare.kind_row(&"archer")[0] == 30.0)
 	menu.hold(&"gungnir", false)
-	_expect("one can be put away", player.inventory.artifacts.held == ([&"megingjord"] as Array[StringName]))
+	_expect("one can be put away", player.inventory.artifacts.held == ([&"mask"] as Array[StringName]))
 	menu.open()
 	menu.show_tab(0)
 	menu.reset()
@@ -1389,7 +1463,7 @@ func _check_dev() -> void:
 		and Bare.patches == 6 and Bare.numbers_of(&"jarl") == Vector3(1120.0, 88.0, 125.0) and Bare.spikes == 8.0 and is_equal_approx(RuneLibrary.find(&"mjolnir").cooldown, 1.5) and absf(RuneLibrary.find(&"mjolnir").damage - 146.67) < 0.01 and RuneLibrary.find(&"mjolnir").pierces == 1)
 	_write(Bare.path, "[numbers]\nmud=0.5\nspring_heal=0.3\nspring_might=2.0\nspring_time=20.0\n")
 	Bare.load_now()
-	_expect("so are the mud and the spring", Bare.patches == 3 and Bare.plates == 2 and Bare.spring_health == 30.0)
+	_expect("so are the mud and the spring", Bare.patches == 3 and Bare.plates == 2 and Bare.spring_share == 30.0)
 	# One number of an enemy and of a rune turned: the others of the two are not held on to.
 	Bare.reset()
 	Bare.set_kind(&"wolf", 0, 22.0)
@@ -1457,9 +1531,9 @@ func _check_dev_parts(menu: DevMenu) -> void:
 	turn.call(Tuning.Of.RUNE, &"splinter", &"projectiles", 5.0)
 	turn.call(Tuning.Of.RUNE, &"splinter", &"damage", -0.25)
 	_expect("so does a support, and its words: %s" % RuneLibrary.find(&"splinter").description, player.skills[0].projectiles == 8 and is_equal_approx(player.skills[0].hit_damage(), plain[0] * 2.0 * 0.75) and RuneLibrary.find(&"splinter").description == "Throws 5 more. 25% less damage.")
-	menu.hold(&"megingjord", true)
-	turn.call(Tuning.Of.ARTIFACT, &"megingjord", &"max_health", 70.0)
-	_expect("so does an artifact: %s" % Artifacts.says(&"megingjord"), is_equal_approx(player.max_health(), Bare.health + 70.0) and Artifacts.says(&"megingjord") == "+70 max health")
+	menu.hold(&"mask", true)
+	turn.call(Tuning.Of.ARTIFACT, &"mask", &"max_health", 70.0)
+	_expect("so does an artifact: %s" % Artifacts.says(&"mask"), is_equal_approx(player.max_health(), Bare.health + 70.0) and Artifacts.says(&"mask").contains("+70 max health"))
 	bag.growth.taken.assign([1, 1 + Growth.TIER_STEP * 3])
 	turn.call(Tuning.Of.UPGRADE, &"hide", &"max_health", 10.0)
 	turn.call(Tuning.Of.UPGRADE, &"rarity", &"times_3", 5.0)
@@ -1505,7 +1579,7 @@ func _check_dev_parts(menu: DevMenu) -> void:
 				await _screenshot("dev_upgrades_%d" % at)
 			_expect("a click on an upgrade brings its numbers", menu._title.text == "Might" and menu._own.get_child_count() == 1)
 	var told := Bare.told(_main.bare)
-	_expect("it is told as the menu shows it", told.contains("rune splinter: projectiles = 5 (was 2)") and told.contains("artifact megingjord: max_health = 70 (was 20)") and told.contains("upgrade side: share = 100% (was 25%)"))
+	_expect("it is told as the menu shows it", told.contains("rune splinter: projectiles = 5 (was 2)") and told.contains("artifact mask: max_health = 70 (was -15)") and told.contains("upgrade side: share = 100% (was 25%)"))
 	_expect("it is written", Bare.save())
 	var turned := Tuning.changes()
 	Bare.reset()

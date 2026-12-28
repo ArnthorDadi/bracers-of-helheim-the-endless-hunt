@@ -336,10 +336,16 @@ func open_dev() -> void:
 	dev_menu.open()
 
 
-## Every stage begins at full health: there is nothing on the way that heals.
-func _start_bare_stage(stage: int) -> void:
+## A run begins at full health. From stage to stage he brings what he has left: with `as_he_is` nothing heals him.
+func _start_bare_stage(stage: int, as_he_is := false) -> void:
+	var left := player.health
 	start_map(stage, randi(), Bare.offer(stage))
-	hud.announce(Run.title(stage), player.inventory.bracer.main_rune().title if stage == 1 else Bare.omen(stage) if Bare.omen(stage) != "" else "Your wounds are healed", Palette.GOLD, player.position + Vector2.DOWN)
+	if as_he_is:
+		player.health = clampf(left, 1.0, player.max_health())
+		player.lowest = player.health / player.max_health()
+		if not _stage.is_empty():
+			_stage["health_start"] = roundi(player.health)
+	hud.announce(Run.title(stage), player.inventory.bracer.main_rune().title if stage == 1 else Bare.omen(stage) if Bare.omen(stage) != "" else "%d of %d health" % [ceili(player.health), roundi(player.max_health())], Palette.GOLD, player.position + Vector2.DOWN)
 
 
 func _process(delta: float) -> void:
@@ -524,8 +530,9 @@ func _rise(rise: int) -> void:
 		return
 	var health_before := player.max_health()
 	player.inventory.take_rise(rise)
-	# More room for health comes filled.
-	player.health += maxf(0.0, player.max_health() - health_before)
+	# More room for health comes filled, but not in a bare run.
+	if not Bare.on:
+		player.health += maxf(0.0, player.max_health() - health_before)
 	hud.show_message("%s%s: %s" % ["%s " % Growth.TIERS[Growth.tier(rise)][0] if Growth.tier(rise) > 0 and not Growth.is_side(rise) else "", Growth.title(rise), "side weapon, level %d" % player.inventory.growth.held(rise) if Growth.is_side(rise) else player.inventory.growth.words(rise)], Growth.color(rise))
 	# The fight comes back with light bursting from him: gold for the level, and wider in the colour of what he chose.
 	level.add_effect(Burst.create(player.ground, RISE_LIGHT * 0.6, Palette.GOLD))
@@ -1362,7 +1369,7 @@ func _travel() -> void:
 			Sound.play(&"victory")
 			fall_screen.show_bare_ending(level, _bare_seconds)
 		else:
-			_start_bare_stage(level.depth + 1)
+			_start_bare_stage(level.depth + 1, true)
 		return
 	# A point below the player puts the words above him.
 	if level.is_home:

@@ -338,6 +338,14 @@ const PICTURES := {
 	&"relic_seed": [
 		"............", "......ww....", ".....woo....", ".....oo.....", "......o.....", "....ssss....",
 		"...ssssss...", "..sswsssss..", "..sssssssd..", "...ssssdd...", "....sddd....", "............"],
+	# A cauldron over its fire.
+	&"relic_kettle": [
+		"............", "...w..w.....", "....w..w....", "...w..w.....", ".oooooooooo.", ".dssssssssd.",
+		"..osssssso..", "..osssssso..", "..dossssod..", "...dooood...", "...d.ww.d...", "....wwww...."],
+	# A sprig of healing leaves, bound at the stem.
+	&"relic_herbs": [
+		"......w.....", ".....wow....", ".....woo....", "..ww..o..ww.", ".wooo.d.ooow", "..ood.dood..",
+		"...oo.doo...", "..w..dd.....", ".wood.d.....", "......d.....", ".....sss....", "......d....."],
 	# A wolf fang.
 	&"relic_fang": [
 		"............", "..wwoooood..", "..wooooood..", "..woooood...", "...wooood...", "...woood....",

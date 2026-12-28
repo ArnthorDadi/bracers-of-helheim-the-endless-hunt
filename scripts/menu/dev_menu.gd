@@ -53,7 +53,7 @@ const STEEL := Palette.ICE
 ## A picture for each number and each thing to do: one of RuneArt's, and its colour.
 const PICTURES: Dictionary[StringName, Array] = {
 	&"crit": [&"eye", Palette.GOLD],
-	&"support_gain": [&"weight", Palette.RENOWN], &"artifact_gain": [&"weight", Palette.GOLD], &"heal_most": [&"mercy", HEALTH_COLOR],
+	&"support_gain": [&"weight", Palette.RENOWN], &"artifact_gain": [&"weight", Palette.GOLD],
 	&"levels": [&"relic_mead", Palette.RENOWN], &"shards": [&"soul", Palette.RENOWN], &"rarity": [&"renown", Palette.GOLD], &"side": [&"volley", STEEL],
 	&"might": [&"rage", Palette.DANGER], &"hide": [&"rest", HEALTH_COLOR], &"eye": [&"eye", Palette.GOLD], &"wind": [&"haste", STEEL],
 	&"stride": [&"relic_horseshoe", STEEL], &"blood": [&"mercy", HEALTH_COLOR], &"grit": [&"relic_hide", Palette.LIT], &"breadth": [&"reach", Palette.RENOWN],
@@ -61,7 +61,7 @@ const PICTURES: Dictionary[StringName, Array] = {
 	&"dodges": [&"relic_cloak", Palette.RENOWN], &"dodge_wait": [&"haste", Palette.RENOWN],
 	&"foe_health": [&"rest", FOE_COLOR], &"spikes": [&"awl", HEALTH_COLOR], &"shock": [&"tide", Palette.GOLD], &"touch_reach": [&"relic_claw", FOE_COLOR], &"touch_share": [&"relic_claw", HEALTH_COLOR], &"boss_touch": [&"crown", FOE_COLOR], &"boss_near": [&"haste", FOE_COLOR], &"boss_far": [&"volley", Palette.DANGER], &"foe_damage": [&"relic_claw", FOE_COLOR], &"foe_speed": [&"haste", FOE_COLOR], &"pack": [&"volley", FOE_COLOR],
 	&"length": [&"relic_boot", Palette.LIT], &"round_health": [&"rest", FOE_COLOR], &"round_damage": [&"relic_claw", FOE_COLOR], &"round_pack": [&"volley", FOE_COLOR], &"champions": [&"crown", STEEL], &"champion_health": [&"rest", Palette.GOLD], &"lords_most": [&"crown", FOE_COLOR], &"patches": [&"tide", STEEL], &"lava_damage": [&"pyre", HEALTH_COLOR], &"lava_foes": [&"pyre", FOE_COLOR], &"lava_wait": [&"haste", Palette.DANGER], &"lava_speed": [&"relic_horseshoe", Palette.DANGER], &"plates": [&"awl", STEEL], &"monuments": [&"relic_mask", STEEL], &"chests": [&"relic_draupnir", Palette.RENOWN], &"boss_runes": [&"crown", Palette.GOLD], &"mud_speed": [&"relic_boot", Palette.WORSE], &"mud_dodge": [&"relic_cloak", Palette.WORSE], &"mud_time": [&"relic_hourglass", Palette.WORSE], &"soak_time": [&"relic_hourglass", STEEL], &"soak_lightning": [&"tide", Palette.GOLD], &"soak_fire": [&"tide", Palette.DANGER], &"minutes": [&"relic_hourglass", Palette.GOLD],
-	&"spring_health": [&"mercy", Palette.BETTER],
+	&"spring_share": [&"mercy", Palette.BETTER], &"spring_chance": [&"mercy", STEEL], &"spring_more": [&"mercy", HEALTH_COLOR],
 	&"go": [&"relic_boot", Palette.LIT], &"deathless": [&"relic_brisingamen", Palette.GOLD], &"level_ups": [&"relic_mead", Palette.GOLD],
 	&"heal": [&"mercy", HEALTH_COLOR], &"kill_all": [&"claim", FOE_COLOR], &"kill_boss": [&"crown", Palette.GOLD], &"restart": [&"recall", STEEL], &"copy": [&"renown", STEEL], &"reset": [&"maw", Palette.DANGER],
 }
@@ -606,7 +606,7 @@ func _fill_runes() -> void:
 	var ids: Array[StringName] = []
 	if _place > 0:
 		ids.append(&"")
-	for rune: Rune in RuneLibrary.all():
+	for rune: Rune in RuneLibrary.pool():
 		if rune.is_skill() if _place == 0 else rune.supports(RuneLibrary.find(main.bare)):
 			ids.append(rune.id)
 	for id: StringName in ids:
@@ -630,7 +630,7 @@ func _fill_artifacts() -> void:
 	var held := _words("", TypeScale.BODY, Palette.GOLD)
 	held.position = Vector2(LEFT + 8.0, TOP + 4.0)
 	_page.add_child(held)
-	var count := func() -> void: held.text = "You hold %d. %d of %d can be found." % [Bare.artifacts.size(), Artifacts.ALL.size() - Bare.switched_off.size(), Artifacts.ALL.size()]
+	var count := func() -> void: held.text = "You hold %d. %d of %d can be found." % [Bare.artifacts.size(), Artifacts.here().size() - Bare.switched_off.size(), Artifacts.here().size()]
 	count.call()
 	_rewrite.append(count)
 	var none := _button("Put all away", func() -> void:
@@ -646,7 +646,7 @@ func _fill_artifacts() -> void:
 		every.custom_minimum_size.x = 74.0
 		_page.add_child(every)
 	var rows := _add_list(LEFT, 690.0 - GAP, TOP + 38.0)
-	for one: Array in Artifacts.ALL:
+	for one: Array in Artifacts.here():
 		var id: StringName = one[0]
 		var icon := _artifact_icon(id)
 		var row := _entry(rows, icon, one[1] + (" *" if NEEDS_LEVELS.has(id) else ""), Artifacts.says(id), func() -> void: hold(id, not Bare.artifacts.has(id)))
@@ -693,6 +693,8 @@ func _fill_upgrades() -> void:
 		Bare.level_ups = on
 		main.level.levels = on)
 	for id: StringName in Tuning.ids(Tuning.Of.UPGRADE):
+		if id == Tuning.rise_id(Growth.RISES[Growth.BLOOD]):
+			continue
 		var icon := _drawn(id)
 		# Coming to it is all there is to do: a press brings the keys to it, and that tells about it.
 		var row := _entry(rows, icon, DevWords.upgrade_name(id), DevWords.upgrade_short(id), func() -> void: pass)
@@ -713,7 +715,7 @@ func switch_artifact(id: StringName, on: bool) -> void:
 func switch_all(on: bool) -> void:
 	Bare.switched_off.clear()
 	if not on:
-		for one: Array in Artifacts.ALL:
+		for one: Array in Artifacts.here():
 			Bare.switched_off.append(one[0])
 	_changed()
 

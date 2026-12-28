@@ -1206,7 +1206,7 @@ func _test_home() -> void:
 	_check("two artifacts give what only a gift gave: a blast strikes again and leaves fire, and those gifts now show the artifacts' pictures",
 		[is_equal_approx(blast_bag.stat(&"aftershock", 0.0), 0.1), is_equal_approx(blast_bag.stat(&"burning", 0.0), 0.12), Artifacts.ALL.size(),
 			BracerScreen.artifact_rows(Artifacts.ALL.size()) * 3 >= BracerScreen.artifacts_shown(Artifacts.ALL.size()), BlessingView.picture_of(32), BlessingView.picture_of(33)],
-		[true, true, 41, true, &"relic_scale", &"relic_cinder"])
+		[true, true, 43, true, &"relic_scale", &"relic_cinder"])
 	var dead_seen: Array[StringName] = []
 	var blast_seen: Array[StringName] = []
 	for dead_try: int in 40:

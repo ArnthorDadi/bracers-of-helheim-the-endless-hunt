@@ -60,7 +60,14 @@ const ALL: Array[Array] = [
 	[&"wing", "Valkyrie's Wing", "12% faster on your feet. 10 less max health.", &"move_speed", StatMod.Kind.INCREASED, 0.12, &"max_health", StatMod.Kind.FLAT, -10.0],
 	[&"collar", "Garm's Collar", "+3 health for each kill. You take 8% more damage.", &"life_on_kill", StatMod.Kind.FLAT, 3.0, &"damage_taken", StatMod.Kind.INCREASED, 0.08],
 	[&"boot", "Vidar's Boot", "+2 dodges. Dodges come back 40% slower.", &"dodges", StatMod.Kind.FLAT, 2.0, &"dodge_recharge", StatMod.Kind.INCREASED, -0.4],
+	# Two of a bare run alone, where little else gives health back: the cauldron that feeds the slain in Valhalla, and
+	# what makes a spring worth more.
+	[&"kettle", "Eldhrimnir", "Every 50 kills: +1 max health, and heals 1", &"feast", StatMod.Kind.FLAT, 50.0],
+	[&"herbs", "Eir's Herbs", "Springs of Eir heal 50% more", &"spring", StatMod.Kind.INCREASED, 0.5],
 ]
+## In a bare run every mistake counts, so nothing is found there that gives health for nothing.
+const NOT_IN_BARE: Array[StringName] = [&"seed", &"fang", &"tooth", &"collar", &"megingjord", &"hide"]
+const ONLY_IN_BARE: Array[StringName] = [&"kettle", &"herbs"]
 
 ## The three that add an element show it in their picture: the frame stays an artifact's own.
 const TINTS: Dictionary = {&"coal": Color("ff7a45"), &"tear": Color("9fd8ff"), &"spark": Color("ffe066")}
@@ -74,6 +81,9 @@ const SHAPED: Dictionary = {
 
 ## The ids of those he holds, in the order he took them.
 var held: Array[StringName] = []
+## Kills since Eldhrimnir last fed him, and the max health it has given him in this run.
+var fed := 0
+var grown := 0
 
 
 static func row(id: StringName) -> Array:
@@ -138,19 +148,40 @@ static func stat_fits(stat: StringName, carried: Array[StringName]) -> bool:
 
 ## Any one of them that can be found.
 static func roll(rng: RandomNumberGenerator) -> StringName:
-	var pool := ALL.filter(func(one: Array) -> bool: return can_be_found(one[0]))
+	var pool := here().filter(func(one: Array) -> bool: return can_be_found(one[0]))
 	if pool.is_empty():
-		pool = ALL
+		pool = here()
 	return pool[rng.randi() % pool.size()][0]
 
 
-## False for one switched off in the dev menu: nothing offers it. One he holds stays his.
+## Those there are in the run being played.
+static func here() -> Array[Array]:
+	return ALL.filter(func(one: Array) -> bool: return is_here(one[0]))
+
+
+static func is_here(id: StringName) -> bool:
+	return not (NOT_IN_BARE if Bare.on else ONLY_IN_BARE).has(id)
+
+
+## False too for one switched off in the dev menu: nothing offers it. One he holds stays his.
 static func can_be_found(id: StringName) -> bool:
-	return not Bare.on or not Bare.switched_off.has(id)
+	return is_here(id) and (not Bare.on or not Bare.switched_off.has(id))
 
 
 func has(id: StringName) -> bool:
 	return held.has(id)
+
+
+## One more kill. Returns whether Eldhrimnir gave him health for it.
+func feast() -> bool:
+	if not has(&"kettle"):
+		return false
+	fed += 1
+	if fed < roundi(gives(&"kettle")[0].value):
+		return false
+	fed = 0
+	grown += 1
+	return true
 
 
 func take(id: StringName) -> void:
@@ -171,6 +202,8 @@ func mods() -> Array[StatMod]:
 	var all: Array[StatMod] = []
 	for id: StringName in held:
 		all.append_array(gives(id))
+	if grown > 0:
+		all.append(StatMod.make(&"max_health", StatMod.Kind.FLAT, float(grown)))
 	# A skill holds back what artifacts add to its hit past SkillSpec.ARTIFACT_GAIN_MOST, so it must know them.
 	for mod: StatMod in all:
 		mod.source = SOURCE

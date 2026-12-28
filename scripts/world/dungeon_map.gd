@@ -59,7 +59,7 @@ var plan: RoomPlan
 var _floor: PackedByteArray = []
 
 
-func _init(map_seed: int, in_rooms := false) -> void:
+func _init(map_seed: int, in_rooms := false, side_rooms := 2) -> void:
 	_floor.resize(SIZE * SIZE)
 	if map_seed == HALL:
 		_lay_hall()
@@ -67,7 +67,7 @@ func _init(map_seed: int, in_rooms := false) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = map_seed
 	if in_rooms:
-		_cut_rooms(rng)
+		_cut_rooms(rng, side_rooms)
 		return
 	shape = rng.randi() % Shape.size() as Shape
 	var path := _lay_path(rng)
@@ -285,8 +285,8 @@ func _lay_hall() -> void:
 
 
 ## The rooms of a plan, the ways between them, and the arena last, so its ring closes on all but its gates.
-func _cut_rooms(rng: RandomNumberGenerator) -> void:
-	plan = RoomPlan.new(rng)
+func _cut_rooms(rng: RandomNumberGenerator, side_rooms: int) -> void:
+	plan = RoomPlan.new(rng, side_rooms)
 	for room: RoomPlan.Room in plan.rooms:
 		for x: int in range(room.at.x - room.half.x, room.at.x + room.half.x + 1):
 			for y: int in range(room.at.y - room.half.y, room.at.y + room.half.y + 1):

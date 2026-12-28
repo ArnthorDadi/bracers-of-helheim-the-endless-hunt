@@ -43,17 +43,17 @@ const STEP := 14
 ## How wide the way between two rooms is, in blocks: a crowd has to get through.
 const WAY := 3
 ## Every plan: [rooms by their place on a coarse grid, start first and boss last], [which lead to which],
-## [places for side rooms, each with the room it hangs on], and how many of those there are.
+## [places for side rooms, each with the room it hangs on].
 const PLANS: Array[Array] = [
 	[[Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1)],
 		[[0, 1], [1, 2], [2, 5], [0, 3], [3, 4], [4, 5]],
-		[[Vector2i(1, -1), 1], [Vector2i(3, 0), 2], [Vector2i(0, 2), 3], [Vector2i(1, 2), 4]], 2],
+		[[Vector2i(1, -1), 1], [Vector2i(3, 0), 2], [Vector2i(0, 2), 3], [Vector2i(1, 2), 4]]],
 	[[Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, 0), Vector2i(2, 0), Vector2i(2, 1), Vector2i(3, 1), Vector2i(3, 0)],
 		[[0, 1], [1, 2], [2, 3], [3, 6], [1, 4], [4, 5], [5, 6]],
-		[[Vector2i(1, 2), 1], [Vector2i(0, 0), 2], [Vector2i(2, 2), 4], [Vector2i(4, 1), 5]], 2],
+		[[Vector2i(1, 2), 1], [Vector2i(0, 0), 2], [Vector2i(2, 2), 4], [Vector2i(4, 1), 5]]],
 	[[Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, 0), Vector2i(2, 1), Vector2i(2, 0)],
 		[[0, 1], [1, 2], [1, 3], [2, 4], [3, 4]],
-		[[Vector2i(1, 2), 1], [Vector2i(1, -1), 2], [Vector2i(3, 1), 3]], 2],
+		[[Vector2i(1, 2), 1], [Vector2i(1, -1), 2], [Vector2i(3, 1), 3]]],
 ]
 ## Rocks to fight around, clear of the ways in and of the far corner.
 const ROCKS: Array[Array] = [
@@ -66,7 +66,8 @@ var rooms: Array[Room] = []
 var ways: Array[Vector2i] = []
 
 
-func _init(rng: RandomNumberGenerator) -> void:
+## `side_rooms` is how many hang on the way, for as many as the plan has places.
+func _init(rng: RandomNumberGenerator, side_rooms := 2) -> void:
 	layout = rng.randi() % Layout.size() as Layout
 	var plan: Array = PLANS[layout]
 	var places: Array = plan[0].duplicate()
@@ -74,7 +75,7 @@ func _init(rng: RandomNumberGenerator) -> void:
 		ways.append(Vector2i(way[0], way[1]))
 	var boss := places.size() - 1
 	var sides: Array = plan[2].duplicate()
-	for i: int in plan[3]:
+	for i: int in mini(side_rooms, sides.size()):
 		var side: Array = sides.pop_at(rng.randi() % sides.size())
 		ways.append(Vector2i(side[1], places.size()))
 		places.append(side[0])

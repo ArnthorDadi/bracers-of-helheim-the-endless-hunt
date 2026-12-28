@@ -14,6 +14,9 @@ const RISES: Array[Array] = [
 	["Grit", "1% less damage taken", &"damage_taken", StatMod.Kind.INCREASED, -0.01, Color("c9d2e0")],
 	["Breadth", "2.5% wider blasts", &"radius", StatMod.Kind.INCREASED, 0.025, Color("e6c84f")],
 ]
+## The place of Hide and of Blood among them. In a bare run Hide makes room for health and does not fill it.
+const HIDE := 1
+const BLOOD := 5
 ## Side weapons: skill runes a level can offer beside the rises. One he takes fires on its own at whatever is
 ## near, at a share of its power, and no support rune feeds it: his main rune stays the one he builds. Choosing
 ## it again raises its level. A saved hunt keeps them by their place here, so the order stays.
@@ -218,7 +221,8 @@ func worth(rise: int) -> float:
 func offer() -> Array[int]:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = hash([hunt, taken] if rerolled == 0 else [hunt, taken, rerolled])
-	var left: Array = range(RISES.size())
+	# Health that comes by itself is not offered in a bare run: there every mistake counts.
+	var left: Array = range(RISES.size()).filter(func(rise: int) -> bool: return not Bare.on or rise != BLOOD)
 	var picked: Array[int] = []
 	while picked.size() < OFFERED:
 		picked.append(left.pop_at(dice.randi() % left.size()))
@@ -323,7 +327,10 @@ static func gives(rise: int) -> StatMod:
 
 
 static func says(rise: int) -> String:
-	return Tuning.says(Tuning.Of.UPGRADE, Tuning.rise_id(RISES[kind(rise)]), RISES[kind(rise)][1], [gives(rise)] as Array[StatMod])
+	var own: String = RISES[kind(rise)][1]
+	if Bare.on and kind(rise) == HIDE:
+		own = own.get_slice(",", 0)
+	return Tuning.says(Tuning.Of.UPGRADE, Tuning.rise_id(RISES[kind(rise)]), own, [gives(rise)] as Array[StatMod])
 
 
 ## The side weapons he holds, in the order he took them.

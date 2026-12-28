@@ -5,8 +5,7 @@ const NUMBERS: Dictionary[StringName, String] = {
 	&"crit": "Chance that a hit is critical and deals double damage. 0.25 is one hit in four.",
 	&"support_gain": "The most all your support runes together may add to one hit. 0.6 is 60% more. However strong you make their damage or added fire, ice and lightning, the hit stops here, so raise this when a support rune seems to do nothing more.",
 	&"artifact_gain": "The most all your artifacts together may add to one hit. 0.4 is 40% more. Raise it when a stronger artifact changes nothing.",
-	&"heal_most": "The most health one use of your skill can give back, however many enemies it hits. For runes and artifacts that heal on a hit.",
-	&"health": "Your full health. An enemy's Damage is taken straight from it. No single hit can take more than half of it, and after a hit nothing can hurt you for 0.4 seconds. You start every stage with all of it, and nothing heals you on the way unless a rune or artifact does.",
+	&"health": "Your full health. An enemy's Damage is taken straight from it. No single hit can take more than half of it, and after a hit nothing can hurt you for 0.4 seconds. You start a run with all of it, and bring what is left from stage to stage. Only a Spring of Eir and the artifact Eldhrimnir give any back.",
 	&"run_speed": "How fast you run. When you run without attacking for a moment you build up a sprint, 38% faster.",
 	&"dodges": "How many dodges you can hold. A dodge is a quick dash, and nothing hurts you while it lasts.",
 	&"dodge_wait": "Seconds until a used dodge is back.",
@@ -26,7 +25,7 @@ const NUMBERS: Dictionary[StringName, String] = {
 	&"lords_most": "The most bosses that stand at once on stages 3, 6 and 9. The next joins when the last to come is at half health, or when fewer than two are left, but never past this number.",
 	&"champion_health": "The health of each champion, before what the phase adds. Their damage and speed are those of their elite on the enemy page.",
 	&"patches": "How many patches lie on the floor of each stage. Mud and some water in barrows, lava and some mud in forges, ice and some water in the ice. On ice you slide straight on and cannot turn until you are off it or hit a wall. Water slows to 75%, carries lightning and soaks you and enemies. 0 is none.",
-	&"chests": "In how many side rooms of a stage a golden chest stands, with a pink light in the way there. You take one of three artifacts from it and keep it until the run ends. There are two side rooms: those without a chest have a healing spring. 0 is none.",
+	&"chests": "In how many side rooms of a stage a golden chest stands, with a pink light in the way there. You take one of three artifacts from it and keep it until the run ends. A stage has as many side rooms as it has chests, and one more when it has a healing spring. 0 is none.",
 	&"boss_runes": "How many support runes a fallen boss lays out. You take one and it goes into your bracer until the run ends. With four supports it takes the place of one, and a rune you have already gains levels. After champions you choose an artifact instead. 0 is none.",
 	&"monuments": "In how many rooms of a stage a great monument stands, like a skull, a tree or a statue. They are only to look at and to know a room by, but nobody walks through one. The first room has none. 0 is none.",
 	&"plates": "How many spike plates lie on the floor of a barrow. They hurt whoever steps on them, enemies most. 0 is none.",
@@ -41,7 +40,9 @@ const NUMBERS: Dictionary[StringName, String] = {
 	&"soak_lightning": "How much more damage lightning does to anyone soaked, in percent. 50 is half as much again. Of what hurts you, lightning in the water you stand in counts.",
 	&"soak_fire": "How much less damage fire does to anyone soaked, in percent. 100 is none at all. Of what hurts you, lava and the burst of a Volatile elite count.",
 	&"minutes": "How long you have on each stage. When the time is up you die.",
-	&"spring_health": "How much health the Spring of Eir gives back. It stands in side rooms with a green light in the way there, and works once.",
+	&"spring_share": "How much of your full health the Spring of Eir gives back, in percent. It stands in a side room with a green light in the way there, and works once. 30 is what a rest gives in Slay the Spire 2.",
+	&"spring_chance": "How likely each stage of phase 2 and 3 is to have a healing spring. At 33 a run has two on average, and about one run in eleven has none. Phase 1 never has one.",
+	&"spring_more": "How much is added to that chance when you come to a stage with less than a tenth of your health. 0 is the same chance for everyone.",
 }
 ## What each number inside a rune, an artifact or an upgrade does.
 const PARTS: Dictionary[StringName, String] = {
@@ -60,7 +61,7 @@ const PARTS: Dictionary[StringName, String] = {
 	&"aftershock": "The same ground is hit again a moment later, for this share of the damage. 0 is no second hit.",
 	&"burning": "Fire is left on the ground, and burns whoever stands in it for this share of the damage. 0 is none.",
 	&"cull": "An enemy that a hit leaves with less health than this dies at once. Not bosses.",
-	&"life_on_hit": "Health you get back for each enemy hit. One use never gives more than Most healed on the Player page.",
+	&"life_on_hit": "Health you get back for each enemy hit. One use never gives more than 5.",
 	&"skill_crit": "Added chance that a hit of this skill is critical and deals double damage.",
 	&"crit_chance": "Added chance that a hit is critical and deals double damage.",
 	&"max_health": "Health added to your full health. Below 0 takes some away.",
@@ -75,6 +76,8 @@ const PARTS: Dictionary[StringName, String] = {
 	&"shard_worth": "How much more experience each piece gives.",
 	&"dodges": "How many more dodges you can hold.",
 	&"move_speed": "How much faster you run. Below 0 is slower.",
+	&"feast": "How many enemies must die for 1 more full health, which also heals 1. It lasts until the run ends, and the count goes on from stage to stage.",
+	&"spring": "How much more health a Spring of Eir gives back, as a share of what it gives without this.",
 	&"explode": "Enemies burst as they die and hurt those beside them, for this share of their own full health.",
 	&"fire_trail": "Your dodge leaves fire on the ground that burns for this share of your hardest hit.",
 	&"find": "How much more often the better upgrades are offered at a level.",
@@ -120,7 +123,7 @@ const GROUPS: Dictionary[StringName, String] = {
 	&"side": "Side weapons are other main runes that fire by themselves at whoever is near. A level can offer one, or a level more of one you have. They use the damage and wait of their rune, so what you change on the Runes page holds for them too.",
 }
 const RISES: Dictionary[StringName, String] = {
-	&"might": "More damage with every hit, side weapons too.", &"hide": "More health. Taking it also heals you by as much.", &"eye": "A better chance of critical hits, which deal double damage.",
+	&"might": "More damage with every hit, side weapons too.", &"hide": "More health. It makes room for more, but does not heal you.", &"eye": "A better chance of critical hits, which deal double damage.",
 	&"wind": "You attack faster, and so do your side weapons.", &"stride": "You run faster.", &"blood": "You heal slowly, all the time.",
 	&"grit": "All damage you take is less.", &"breadth": "Smashes and bursts reach further, thrown weapons are thicker, lightning jumps further.",
 }
@@ -163,7 +166,7 @@ static func number_now(main: Main, id: StringName) -> String:
 	var level := main.level
 	var player := main.player
 	match id:
-		&"crit", &"support_gain", &"artifact_gain", &"heal_most":
+		&"crit", &"support_gain", &"artifact_gain":
 			return skill(main) + "\n" + enemy(main, &"draugr")
 		&"health":
 			return "You have %d health.\n%s\n%s" % [roundi(player.max_health()), _hits_you(main, &"draugr"), _hits_you(main, _boss(main))]
@@ -218,9 +221,11 @@ static func number_now(main: Main, id: StringName) -> String:
 			return "Lava takes %s of your %d health every %s seconds: %s a second.\nIn it you run at %d instead of %d." % [_amount(burn), roundi(player.max_health()), _short(Bare.lava_wait), _amount(burn / Bare.lava_wait), roundi(player.run_speed() * Bare.lava_speed / 100.0), roundi(player.run_speed())]
 		&"minutes":
 			return "%s left on this stage. The next lasts %s." % [_clock(level.time_left), _clock(level.stage_time())]
-		&"spring_health":
-			var full := level.springs.filter(func(spring: Wellspring) -> bool: return not spring.spent).size()
-			return "On this stage: %d spring%s, %d not used yet." % [level.springs.size(), "" if level.springs.size() == 1 else "s", full]
+		&"spring_share":
+			return "It would give you %s of your %d health." % [_amount(Wellspring.gives(player)), roundi(player.max_health())]
+		&"spring_chance", &"spring_more":
+			var here := "This stage has none." if level.springs.is_empty() else "This stage has one, %s." % ("used" if level.springs[0].spent else "not used yet")
+			return "%s\nA stage of phase 2 or 3 has one with %d%%, or %d%% when you are nearly dead." % [here, roundi(minf(100.0, Bare.spring_chance)), roundi(minf(100.0, Bare.spring_chance + Bare.spring_more))]
 	return ""
 
 

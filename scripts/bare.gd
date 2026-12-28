@@ -33,7 +33,6 @@ static var crit := 0.0
 ## The most his support runes together can add to one hit, and his artifacts; and the most health one use can give back.
 static var support_gain := SkillSpec.SUPPORT_GAIN_MOST
 static var artifact_gain := SkillSpec.ARTIFACT_GAIN_MOST
-static var heal_most := SkillUse.MAX_HEALING
 ## How many stand in a pack at least: up to four more come with them.
 static var pack := 9
 ## The health that spikes in the floor take from him, and lightning in the water he stands in, at most.
@@ -74,8 +73,15 @@ static var soak_lightning := 50.0
 static var soak_fire := 50.0
 ## The minutes a stage lasts.
 static var minutes := 5.0
-## The health the spring in a side room gives back.
-static var spring_health := 50.0
+## The spring in a side room: the share of his whole health it gives back, in percent, as much as a rest in Slay the
+## Spire. Each stage from the second round on has one with this chance, in percent, and with so much more for him who
+## comes there with less than SPRING_LOW of his health.
+static var spring_share := 30.0
+static var spring_chance := 33.0
+static var spring_more := 12.0
+const SPRING_LOW := 0.1
+## What heals him for hitting, which would undo every mistake: no such rune is found here.
+const NO_RUNES: Array[StringName] = [&"oath", &"mercy"]
 ## Nothing hurts him. Never saved.
 static var deathless := false
 ## The dead leave experience and he chooses a rise at each level, as in a hunt.
@@ -90,7 +96,6 @@ const NUMBERS: Array[Array] = [
 	[&"crit", "Player", "Crit chance", 0.0, 1.0, 0.01],
 	[&"support_gain", "Player", "Most from supports", 0.0, 20.0, 0.05],
 	[&"artifact_gain", "Player", "Most from artifacts", 0.0, 20.0, 0.05],
-	[&"heal_most", "Player", "Most healed", 0.0, 100.0, 0.5],
 	[&"length", "Stages", "Stages in a run", 1, 9, 1],
 	[&"round_health", "Stages", "Each phase: health +% *", 0.0, 300.0, 5.0],
 	[&"round_damage", "Stages", "Each phase: damage +% *", 0.0, 300.0, 5.0],
@@ -122,7 +127,9 @@ const NUMBERS: Array[Array] = [
 	[&"soak_lightning", "Stages", "Soaked: lightning +%", 0.0, 500.0, 5.0],
 	[&"soak_fire", "Stages", "Soaked: fire -%", 0.0, 100.0, 5.0],
 	[&"minutes", "Stages", "Minutes *", 1.0, 30.0, 0.5],
-	[&"spring_health", "Stages", "Spring: health", 0.0, 2000.0, 5.0],
+	[&"spring_chance", "Stages", "Spring: chance (%) *", 0.0, 100.0, 1.0],
+	[&"spring_more", "Stages", "Spring: chance when low +% *", 0.0, 100.0, 1.0],
+	[&"spring_share", "Stages", "Spring: heals (%)", 0.0, 100.0, 5.0],
 ]
 const MOST_LEVEL := 50
 ## The dead: [the name of their scene, words, the stage they first come on, health, damage, speed]. What stands here is
@@ -201,6 +208,16 @@ static func offer(stage: int) -> MapOffer:
 ## Times what a blow of an element does to one who is soaked.
 static func soaked(element: StringName) -> float:
 	return 1.0 + soak_lightning / 100.0 if element == &"lightning" else 1.0 - soak_fire / 100.0 if element == &"fire" else 1.0
+
+
+## Whether a stage has a spring, for him who comes there with this share of his health. Never in the first round.
+static func finds_spring(stage: int, share: float, map_seed: int) -> bool:
+	if round_of(stage) < 2:
+		return false
+	# Its own dice: the map is the same with or without it.
+	var dice := RandomNumberGenerator.new()
+	dice.seed = map_seed * 47 + 811
+	return dice.randf() * 100.0 < spring_chance + (spring_more if share < SPRING_LOW else 0.0)
 
 
 ## Which round a stage belongs to, from 1.
@@ -538,7 +555,7 @@ static func _read(from: String) -> bool:
 	if held is Array and held.size() == supports.size():
 		for i: int in supports.size():
 			var id := StringName(str(held[i]))
-			supports[i] = id if RuneLibrary.all().any(func(rune: Rune) -> bool: return rune.id == id) else &""
+			supports[i] = id if RuneLibrary.all().any(func(rune: Rune) -> bool: return rune.id == id) and not NO_RUNES.has(id) else &""
 	if grown is Array and grown.size() == levels.size():
 		for i: int in levels.size():
 			levels[i] = clampi(int(grown[i]), 1, MOST_LEVEL)
@@ -548,7 +565,7 @@ static func _read(from: String) -> bool:
 		if relics is Array:
 			for id: Variant in relics:
 				var relic := StringName(str(id))
-				if not Artifacts.row(relic).is_empty() and not list[1].has(relic):
+				if not Artifacts.row(relic).is_empty() and Artifacts.is_here(relic) and not list[1].has(relic):
 					list[1].append(relic)
 	for row: Array in KINDS:
 		var own: Variant = file.get_value("enemies", row[0], {})
@@ -564,7 +581,7 @@ static func _read(from: String) -> bool:
 
 ## What the floor and the side rooms had when it was kept as times something, made plain.
 static func _read_shares(file: ConfigFile) -> void:
-	for row: Array in [[&"patches", "mud", 6.0], [&"plates", "mud", 4.0], [&"spring_health", "spring_heal", 100.0]]:
+	for row: Array in [[&"patches", "mud", 6.0], [&"plates", "mud", 4.0], [&"spring_share", "spring_heal", 100.0]]:
 		var value: Variant = file.get_value("numbers", row[1]) if file.has_section_key("numbers", row[1]) else null
 		if value is float or value is int:
 			set_number(row[0], float(value) * row[2])

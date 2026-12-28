@@ -1,6 +1,6 @@
 class_name Wellspring
 extends Node2D
-## What a side room holds, so that none is ever empty: a spring that gives back health, once.
+## What a side room can hold, and seldom does: a spring that gives back a part of his health, once.
 
 const REACH := 74.0
 const COLOR := Color(0.4, 1.0, 0.55)
@@ -47,11 +47,17 @@ func _process(delta: float) -> void:
 	_light.queue_redraw()
 
 
+## The health it holds for him: a share of all of his, as a rest gives.
+static func gives(player: Player) -> float:
+	return player.max_health() * Bare.spring_share / 100.0 * player.inventory.stat(&"spring", 1.0)
+
+
 func _give() -> void:
 	spent = true
 	var player := _level.player
-	player.heal(Bare.spring_health)
-	_level.message.emit("%s: your wounds close." % NAME, COLOR)
+	var before := player.health
+	player.heal(gives(player))
+	_level.message.emit("%s: +%d health" % [NAME, roundi(player.health - before)], COLOR)
 	Sound.play(&"heal")
 	_level.add_effect(Burst.create(ground, 150.0, COLOR))
 
