@@ -22,16 +22,19 @@ var _left: float
 var _state := Way.OUT
 var _age := 0.0
 var _hit: Array[Draugr] = []
+## The enemy it was thrown at. It bends after it until it has struck it.
+var _target: Variant = null
 var _trail: PackedVector2Array = []
 
 
-static func create(spear: Spear, use: SkillUse, at: Vector2, direction: Vector2) -> ThrownSpear:
+static func create(spear: Spear, use: SkillUse, at: Vector2, direction: Vector2, target: Draugr = null) -> ThrownSpear:
 	var made := ThrownSpear.new()
 	made._spear = spear
 	made._use = use
 	made._ground = at
 	made._direction = direction
-	made._left = Bare.spear_throw_reach * (1.0 + Spear.REACH_EACH * use.spec.pierces)
+	made._target = target
+	made._left = Bare.spear_throw_reach
 	made.material = Iso.glow()
 	made.position = Iso.to_screen(at)
 	made._trail.append(made.position)
@@ -72,6 +75,8 @@ func _process(delta: float) -> void:
 
 
 func _fly(delta: float) -> void:
+	if is_instance_valid(_target) and (_target as Draugr).health > 0.0 and not _hit.has(_target):
+		_direction = _ground.direction_to((_target as Draugr).ground)
 	var step := minf(SPEED * delta, _left)
 	var next := _ground + _direction * step
 	var walled := _spear.player.level.map.is_blocked(next)

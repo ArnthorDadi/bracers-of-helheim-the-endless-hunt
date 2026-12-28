@@ -82,6 +82,8 @@ const BOLT_AIM := 120.0
 ## With auto attack on: how far off he picks a mark, and how far ahead of him a slam lands.
 const AUTO_RANGE := 420.0
 const AUTO_SLAM := 75.0
+## In a bare run a ranged attack he aims himself locks on to an enemy this near him: the one nearest his pointer.
+const LOCK_RANGE := 560.0
 ## He has one skill, and this casts it.
 const SKILL_ACTIONS: Array[StringName] = [&"skill_1"]
 
@@ -153,6 +155,10 @@ var spear := Spear.new()
 func _ready() -> void:
 	Paper.wrap($Body)
 	Paper.grain(self)
+	var mark := LockMark.new()
+	mark.name = "LockMark"
+	mark.player = self
+	add_child(mark)
 	var ring := RangeRing.new()
 	ring.name = "RangeRing"
 	ring.player = self
@@ -221,7 +227,7 @@ func _process(delta: float) -> void:
 			if mark != null:
 				aim = mark.ground
 				_auto_casts += 1
-				_cast(i)
+				_cast(i, mark)
 	for i: int in side_skills.size():
 		side_cooldowns[i] = maxf(0.0, side_cooldowns[i] - delta)
 		if side_cooldowns[i] > 0.0 or level.is_home:
@@ -703,6 +709,59 @@ func auto_mark(prey: Draugr, reach: float) -> Draugr:
 	return null
 
 
+## Whether a skill flies at an enemy from afar, and so locks on to one. Blows close by land where he aims them.
+static func locks(spec: SkillSpec) -> bool:
+	return Bare.on and (spec.rune.shape == Rune.Shape.PROJECTILE or spec.rune.shape == Rune.Shape.BOLT)
+
+
+## The enemy nearest his pointer, of those a ranged attack can get to from here. Null when there is none.
+func lock_target(spec: SkillSpec) -> Draugr:
+	if not locks(spec):
+		return null
+	var reach := Bare.spear_throw_reach if Spear.wields(spec.rune) else BOLT_RANGE if spec.rune.shape == Rune.Shape.BOLT else LOCK_RANGE
+	var best: Draugr = null
+	var nearest := INF
+	for enemy: Draugr in level.enemies:
+		var off := enemy.ground.distance_to(aim) - enemy.radius
+		if off < nearest and enemy.ground.distance_to(ground) - enemy.radius <= reach and level.map.has_line(ground, enemy.ground):
+			best = enemy
+			nearest = off
+	return best
+
+
+## Whom his main skill would fly at if it went off now, for the mark under them.
+func locked() -> Draugr:
+	if is_dead() or level.is_home or skills.is_empty() or not locks(skills[0]):
+		return null
+	var wielded := Spear.wields(skills[0].rune)
+	if wielded and spear.is_out():
+		return null
+	# With auto attack on it is his own hand that picks, until he takes over. It never throws the spear.
+	if Settings.auto_fire and not wielded and not Input.is_action_pressed(SKILL_ACTIONS[0]):
+		var own := auto_mark(level.nearest_enemy(ground, AUTO_RANGE), AUTO_RANGE)
+		if own != null:
+			return own
+	return lock_target(skills[0])
+
+
+## One enemy for each thing thrown: the locked one first, then those nearest to it. With fewer of them than that,
+## they are gone through again.
+func _marks(first: Draugr, count: int) -> Array[Draugr]:
+	var found: Array[Draugr] = []
+	if first == null:
+		return found
+	for enemy: Draugr in level.enemies:
+		if enemy != first and enemy.ground.distance_to(ground) - enemy.radius <= LOCK_RANGE and level.map.has_line(ground, enemy.ground):
+			found.append(enemy)
+	found.sort_custom(func(a: Draugr, b: Draugr) -> bool: return a.ground.distance_squared_to(first.ground) < b.ground.distance_squared_to(first.ground))
+	found.push_front(first)
+	var others := mini(found.size(), count)
+	found.resize(count)
+	for i: int in range(others, count):
+		found[i] = found[i % others]
+	return found
+
+
 static func auto_reach(spec: SkillSpec) -> float:
 	match spec.rune.shape:
 		Rune.Shape.SLAM:
@@ -712,7 +771,8 @@ static func auto_reach(spec: SkillSpec) -> float:
 	return AUTO_RANGE
 
 
-func _cast(index: int) -> void:
+## `mark` is whom his own hand picked. A ranged attack he aims himself finds its own.
+func _cast(index: int, mark: Draugr = null) -> void:
 	var spec := skills[index]
 	if Spear.wields(spec.rune):
 		spear.thrust(index)
@@ -720,6 +780,10 @@ func _cast(index: int) -> void:
 	cooldowns[index] = spec.cooldown
 	_run_time = 0.0
 	var use := SkillUse.of(spec)
+	if mark == null:
+		mark = lock_target(spec)
+	if mark != null:
+		aim = mark.ground
 	var direction := ground.direction_to(aim) if aim.distance_to(ground) > 1.0 else _facing.normalized()
 	_facing = direction
 	_face_aim_left = 0.25
@@ -727,7 +791,7 @@ func _cast(index: int) -> void:
 	_body.swing(spec.rune.shape, toward)
 	Sound.play(CAST_SOUNDS[spec.rune.shape])
 	level.add_effect(RuneMark.create(ground, spec.rune))
-	_release(use, direction)
+	_release(use, direction, true, mark)
 
 
 ## A side weapon goes off by itself at the one nearest him. It neither turns him nor stops his run.
@@ -738,12 +802,12 @@ func _cast_side(index: int, mark: Draugr) -> void:
 	aim = mark.ground
 	var direction := ground.direction_to(aim) if aim.distance_to(ground) > 1.0 else _facing.normalized()
 	Sound.play(CAST_SOUNDS[spec.rune.shape])
-	_release(SkillUse.of(spec), direction, false)
+	_release(SkillUse.of(spec), direction, false, mark)
 	aim = held_aim
 
 
 ## What a skill does once it is let go. `own` is false for a side weapon, which does not shake the view.
-func _release(use: SkillUse, direction: Vector2, own := true) -> void:
+func _release(use: SkillUse, direction: Vector2, own := true, mark: Draugr = null) -> void:
 	var spec := use.spec
 	var toward := Iso.to_screen(direction).normalized()
 	match spec.rune.shape:
@@ -751,9 +815,12 @@ func _release(use: SkillUse, direction: Vector2, own := true) -> void:
 			# Sorted behind him when he throws away from the viewer.
 			var behind := Vector2(0, 36) if toward.y < 0.0 else Vector2.ZERO
 			level.add_effect(Sparks.create(Iso.to_screen(ground) - behind, Vector2(0, -40) + toward * 20.0 + behind, toward, spec.rune.color, 0.6))
+			var marks := _marks(mark, spec.projectiles) if locks(spec) else ([] as Array[Draugr])
 			for i: int in spec.projectiles:
 				var spread := (i - (spec.projectiles - 1) / 2.0) * 0.22
-				level.add_effect(Hammer.create(level, use, ground, direction.rotated(spread)))
+				# The middle one flies at the one he locked on to.
+				var nth := absi(i - spec.projectiles / 2) * 2 - int(i > spec.projectiles / 2)
+				level.add_effect(Hammer.create(level, use, ground, direction.rotated(spread), null if marks.is_empty() else marks[mini(nth, marks.size() - 1)]))
 		Rune.Shape.SLAM:
 			var at := ground + direction * minf(AUTO_SLAM, ground.distance_to(aim))
 			if not level.map.has_line(ground, at):
@@ -770,7 +837,7 @@ func _release(use: SkillUse, direction: Vector2, own := true) -> void:
 			_aftershock(use, ground)
 			_burn_ground(spec, ground)
 		Rune.Shape.BOLT:
-			_strike_bolt(use)
+			_strike_bolt(use, mark)
 			if own:
 				camera.shake(2.5)
 
@@ -808,13 +875,13 @@ func _aftershock(use: SkillUse, at: Vector2) -> void:
 
 
 ## Lightning to the enemy nearest his aim, then on to the nearest one not yet struck, each time a little weaker.
-func _strike_bolt(use: SkillUse) -> void:
+func _strike_bolt(use: SkillUse, mark: Draugr = null) -> void:
 	var spec := use.spec
 	var reach := ground + ground.direction_to(aim) * minf(BOLT_RANGE, ground.distance_to(aim))
 	var struck: Array[Draugr] = []
 	var path: Array[Vector2] = [ground]
 	var share := 1.0
-	var target := level.nearest_enemy(reach, BOLT_AIM)
+	var target := mark if mark != null and locks(spec) else level.nearest_enemy(reach, BOLT_AIM)
 	while target != null and struck.size() <= spec.chains:
 		var from := path[-1]
 		var at := target.ground

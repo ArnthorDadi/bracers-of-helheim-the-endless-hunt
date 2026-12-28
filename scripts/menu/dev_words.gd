@@ -118,8 +118,7 @@ const OWN_PARTS: Dictionary[StringName, String] = {
 	&"damage": "What one hit takes from an enemy's health, at level 1 and with nothing else on you.",
 	&"cooldown": "Seconds between two attacks. Your damage a second is Damage divided by this number, so a longer wait here makes you weaker.",
 	&"radius": "How far a smash or burst reaches, how thick a thrown weapon is, or how far lightning can jump.",
-	&"projectiles": "How many are thrown at once, before runes and artifacts.",
-	&"pierces": "How many enemies it goes through before it stops.",
+	&"projectiles": "How many are thrown at once, before runes and artifacts. Each locks on to an enemy of its own while there are enough.",
 	&"chains": "How many enemies it jumps to after the first.",
 	&"falloff": "How much of its damage is lost with each jump. 0 hits all of them as hard, 100 leaves nothing after the first.",
 }
@@ -127,7 +126,6 @@ const SPEAR_PARTS: Dictionary[StringName, String] = {
 	&"cooldown": "Seconds between two thrusts. After the third you wait twice as long.",
 	&"radius": "How wide a thrust and the thrown spear are. Enemies are hit when they touch it.",
 	&"projectiles": "How many points a thrust has, side by side, and how many spears are thrown.",
-	&"pierces": "The spear goes through everyone, so each of these makes it reach 15% further instead.",
 	&"chains": "How many more enemies the frost of a thrust leaps to.",
 }
 const GROUPS: Dictionary[StringName, String] = {
@@ -328,7 +326,7 @@ static func told(spec: SkillSpec) -> String:
 		Rune.Shape.PROJECTILE:
 			more.append("throws %d" % spec.projectiles)
 			if not spear:
-				more.append("each hits up to %d in a row" % (spec.pierces + 1))
+				more.append("locks on to the enemy nearest your pointer" if spec.projectiles == 1 else "locks on to a different enemy with each")
 			if spec.chains > 0:
 				more.append("then jumps to %d more" % spec.chains)
 			if spec.returns:

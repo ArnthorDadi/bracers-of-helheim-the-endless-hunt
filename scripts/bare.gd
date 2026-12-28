@@ -89,8 +89,9 @@ static var spring_share := 30.0
 static var spring_chance := 33.0
 static var spring_more := 12.0
 const SPRING_LOW := 0.1
-## What heals him for hitting, which would undo every mistake: no such rune is found here.
-const NO_RUNES: Array[StringName] = [&"oath", &"mercy"]
+## What heals him for hitting, which would undo every mistake, and what shoots through enemies, for which there is no use
+## as ranged attacks lock on: no such rune is found here, and no such weapon.
+const NO_RUNES: Array[StringName] = [&"oath", &"mercy", &"fang", &"volley", &"barb", &"lance"]
 ## Nothing hurts him. Never saved.
 static var deathless := false
 ## The dead leave experience and he chooses a rise at each level, as in a hunt.
@@ -167,11 +168,11 @@ const BOSSES: Array[StringName] = [&"jarl", &"seer", &"garm"]
 ## What the file calls each number of a kind, and how far it can go.
 const COLUMNS: Array[String] = ["health", "damage", "speed", "first_stage"]
 const MOST_OF: Array[float] = [20000.0, 500.0, 600.0, 11.0]
-## The skill runes as they are here: [damage of a hit, seconds between two, enemies a throw passes through]. The hunt's
+## The skill runes as they are here: [damage of a hit, seconds between two]. The hunt's
 ## own are quicker and lighter. Here each blow is heavier and there are fewer of them, and every one is felt.
 const RUNES: Dictionary[StringName, Array] = {
-	&"mjolnir": [49.0, 1.0, 0], &"jotunn": [59.0, 1.3, 0], &"nifl": [28.0, 1.95, 0], &"storm": [42.0, 1.45, 0],
-	&"surtr": [35.0, 1.3, 0], &"hrim": [25.0, 0.4, 0], &"lance": [61.0, 1.45, 4],
+	&"mjolnir": [49.0, 1.0], &"jotunn": [59.0, 1.3], &"nifl": [28.0, 1.95], &"storm": [42.0, 1.45],
+	&"surtr": [35.0, 1.3], &"hrim": [25.0, 0.4], &"lance": [61.0, 1.45],
 }
 ## The first stage of one who never comes.
 const NEVER := 11
@@ -210,7 +211,6 @@ const SKILLS: Array[Array] = [
 	[&"storm", "Wrath of Thor", "lightning that jumps to 3 more."],
 	[&"surtr", "Surtr's Fall", "bring fire down in front of you."],
 	[&"hrim", "Hrimnir's Spear", "thrust, spin, throw and recall."],
-	[&"lance", "Gungnir's Flight", "a spear through 4 enemies. Slow."],
 ]
 
 
@@ -644,10 +644,7 @@ static func _read_old(file: ConfigFile) -> void:
 		var now := {
 			&"damage": its.call("damage") * old.call("skill_damage", 1.0) * beat / its.call("cooldown"), &"cooldown": beat,
 			&"radius": its.call("radius") * old.call("area", 1.0),
-			&"projectiles": its.call("projectiles") + old.call("thrown", 0.0), &"pierces": its.call("pierces") + old.call("through", 1.0)}
-		# Never turned there, it is what it is now, not what it was then.
-		if not file.has_section_key("numbers", "through") and not (held is Dictionary and held.has("pierces")):
-			now.erase(&"pierces")
+			&"projectiles": its.call("projectiles") + old.call("thrown", 0.0)}
 		for part: Array in Tuning.rows(Tuning.Of.RUNE, rune.id):
 			if now.has(part[0]):
 				# What only the rounding changed was not turned.

@@ -65,8 +65,9 @@ const ALL: Array[Array] = [
 	[&"kettle", "Eldhrimnir", "Every 50 kills: +1 max health, and heals 1", &"feast", StatMod.Kind.FLAT, 50.0],
 	[&"herbs", "Eir's Herbs", "Springs of Eir heal 50% more", &"spring", StatMod.Kind.INCREASED, 0.5],
 ]
-## In a bare run every mistake counts, so nothing is found there that gives health for nothing.
-const NOT_IN_BARE: Array[StringName] = [&"seed", &"fang", &"tooth", &"collar", &"megingjord", &"hide"]
+## In a bare run every mistake counts, so nothing is found there that gives health for nothing. And ranged attacks lock on
+## there, so nothing that shoots through enemies is either.
+const NOT_IN_BARE: Array[StringName] = [&"seed", &"fang", &"tooth", &"collar", &"megingjord", &"hide", &"feather"]
 const ONLY_IN_BARE: Array[StringName] = [&"kettle", &"herbs"]
 
 ## The three that add an element show it in their picture: the frame stays an artifact's own.

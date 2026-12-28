@@ -17,6 +17,12 @@ const TRAIL := 10
 const TRAIL_STEP := 10.0
 ## Of the glow around it.
 const HALO := 40.0
+## How fast one that is locked on turns after its enemy, in radians a second, and how much faster each second: it always
+## gets there and never circles.
+const TURN := 7.0
+const TURN_MORE := 45.0
+## How far it looks for another when the one it flew at is gone.
+const SEEK := 240.0
 ## The dark rim around the spear.
 const SPEAR_EDGE := Color(0.05, 0.1, 0.2, 0.9)
 ## Its own dice, so looks never change how a fight plays out.
@@ -27,6 +33,10 @@ var _use: SkillUse
 var _spec: SkillSpec
 var _ground: Vector2
 var _direction: Vector2
+## Whom it is locked on to: it strikes no one else on the way. Null for one that flies straight at whatever is there.
+var _target: Variant = null
+var _locks := false
+var _age := 0.0
 var _distance_left := RANGE
 var _chains_left: int
 var _pierces_left: int
@@ -38,13 +48,15 @@ var _hit: Array[Draugr] = []
 var _trail: PackedVector2Array = []
 
 
-static func create(level: Level, use: SkillUse, at: Vector2, direction: Vector2) -> Hammer:
+static func create(level: Level, use: SkillUse, at: Vector2, direction: Vector2, target: Draugr = null) -> Hammer:
 	var hammer := Hammer.new()
 	hammer._level = level
 	hammer._use = use
 	hammer._spec = use.spec
 	hammer._ground = at
 	hammer._direction = direction
+	hammer._target = target
+	hammer._locks = target != null
 	hammer._chains_left = use.spec.chains
 	hammer._pierces_left = use.spec.pierces
 	hammer.material = Iso.glow()
@@ -62,6 +74,8 @@ func _process(delta: float) -> void:
 			queue_free()
 			return
 		_direction = _ground.direction_to(home)
+	elif _locks and not _spent:
+		_follow(delta)
 	_ground += _direction * step
 	_distance_left -= step
 	position = Iso.to_screen(_ground) + LIFT
@@ -81,7 +95,7 @@ func _process(delta: float) -> void:
 		return
 	if _spent:
 		return
-	var target := _level.nearest_enemy(_ground, _spec.radius, _hit)
+	var target := _touched()
 	if target != null:
 		_strike(target)
 
@@ -145,6 +159,30 @@ func _draw_trail() -> void:
 	draw_set_transform(Vector2.ZERO)
 
 
+## Whom it hits here. Locked on, that is its own enemy alone.
+func _touched() -> Draugr:
+	if _returning or not _has_target():
+		return _level.nearest_enemy(_ground, _spec.radius, _hit)
+	var target := _target as Draugr
+	# A step is long, so that one it flew over in this frame counts too.
+	var passed := Geometry2D.get_closest_point_to_segment(target.ground, _ground - _direction * SPEED * get_process_delta_time(), _ground)
+	return target if passed.distance_to(target.ground) <= _spec.radius + target.radius else null
+
+
+func _has_target() -> bool:
+	return is_instance_valid(_target) and (_target as Draugr).health > 0.0 and _level.enemies.has(_target)
+
+
+func _follow(delta: float) -> void:
+	_age += delta
+	if not _has_target():
+		_target = _level.nearest_enemy(_ground, SEEK, _hit)
+		if _target == null:
+			return
+	var way := _ground.direction_to((_target as Draugr).ground)
+	_direction = _direction.rotated(clampf(_direction.angle_to(way), -(TURN + TURN_MORE * _age) * delta, (TURN + TURN_MORE * _age) * delta))
+
+
 func _strike(target: Draugr) -> void:
 	_hit.append(target)
 	var crit := _level.player.rolls_crit(_spec.crit_chance)
@@ -163,6 +201,7 @@ func _strike(target: Draugr) -> void:
 	if next == null:
 		_end_flight()
 		return
+	_target = next
 	_direction = _ground.direction_to(next.ground)
 	_distance_left = CHAIN_RANGE * 1.5
 

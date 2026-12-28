@@ -404,7 +404,6 @@ func side_specs() -> Array[SkillSpec]:
 			for element: StringName in spec.parts:
 				spec.parts[element] = float(spec.parts[element]) * Spear.SIDE_DAMAGE
 			spec.cooldown *= Spear.SIDE_WAIT
-			spec.pierces += Spear.SIDE_PIERCES
 		specs.append(spec)
 	return specs
 

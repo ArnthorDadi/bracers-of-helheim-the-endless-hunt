@@ -114,7 +114,6 @@ static func _all() -> Array[Dictionary]:
 			found.append([&"radius", "Jump range" if bolt else "Thickness" if thrown else "Reach", false, 4.0, 700.0, 1.0, rune.radius])
 			if thrown:
 				found.append([&"projectiles", "Thrown", false, 1.0, 20.0, 1.0, float(rune.projectiles)])
-				found.append([&"pierces", "Passes through", false, 0.0, 20.0, 1.0, float(here[2])])
 			if thrown or bolt:
 				found.append([&"chains", "Jumps", false, 0.0, 20.0, 1.0, float(rune.chains)])
 			if bolt:
@@ -178,18 +177,18 @@ static func dress(runes: Array[Rune]) -> Array[Rune]:
 			mod.value = to
 		rune.per_level = worth(Of.RUNE, rune.id, &"per_level", rune.per_level)
 		if rune.is_skill():
-			var before := [rune.chains, rune.falloff, rune.pierces]
+			var before := [rune.chains, rune.falloff]
 			var here := Bare.RUNES[rune.id]
 			rune.damage = here[0]
 			rune.cooldown = here[1]
-			rune.pierces = here[2]
+			rune.pierces = 0
 			for part: StringName in [&"damage", &"cooldown", &"radius", &"falloff"]:
 				rune.set(part, worth(Of.RUNE, rune.id, part, rune.get(part)))
-			for part: StringName in [&"projectiles", &"pierces", &"chains"]:
+			for part: StringName in [&"projectiles", &"chains"]:
 				rune.set(part, roundi(worth(Of.RUNE, rune.id, part, float(rune.get(part)))))
 			# The only numbers a skill's own words have.
 			rune.description = rune.description.replace("jumps to %d more" % before[0], "jumps to %d more" % rune.chains) \
-				.replace("%d%% softer" % roundi(before[1] * 100.0), "%s softer" % _share(rune.falloff)).replace("through %d enemies" % before[2], "through %d enemies" % rune.pierces)
+				.replace("%d%% softer" % roundi(before[1] * 100.0), "%s softer" % _share(rune.falloff))
 		elif words:
 			rune.description = told(rune.mods)
 			rune.short = rune.description.get_slice(". ", 0).trim_suffix(".")

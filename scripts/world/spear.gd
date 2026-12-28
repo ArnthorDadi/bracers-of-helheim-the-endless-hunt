@@ -20,8 +20,6 @@ const CATCH_WAIT := 0.5
 ## Winding up, he walks. A press shorter than this is no wind-up yet.
 const DRAG := 0.5
 const TAP := 0.14
-## What a thing passed through more than one adds to its reach, as the spear already goes through all of them.
-const REACH_EACH := 0.15
 ## How long after a thrust it strikes again when it is drawn back, for one who holds what makes throws return.
 const DRAWN_BACK := 0.12
 ## The step he takes into a thrust, and what it does to those it hits.
@@ -30,10 +28,9 @@ const PUSH := 90.0
 const HEAVY_PUSH := 230.0
 ## Between two spears of several.
 const APART := 0.22
-## As a side weapon it is only thrown, through one enemy: heavier and more seldom than a thrust.
+## As a side weapon it is only thrown, at one enemy: heavier and more seldom than a thrust.
 const SIDE_DAMAGE := 2.0
 const SIDE_WAIT := 2.625
-const SIDE_PIERCES := 1
 
 const LENGTH := 86.0
 const HAND := Vector2(0, -30)
@@ -71,8 +68,8 @@ static func wields(rune: Rune) -> bool:
 	return Bare.on and rune.id == RUNE
 
 
-static func reach_of(spec: SkillSpec) -> float:
-	return Bare.spear_reach * (1.0 + REACH_EACH * spec.pierces)
+static func reach_of(_spec: SkillSpec) -> float:
+	return Bare.spear_reach
 
 
 ## How near an enemy must be before his own hand thrusts, with auto attack on.
@@ -82,7 +79,7 @@ static func auto_reach(spec: SkillSpec) -> float:
 
 ## How far around him a spin hits. What makes a throw thicker makes it wider.
 static func spin_reach(spec: SkillSpec) -> float:
-	return Bare.spear_spin_reach * (1.0 + (spec.radius / maxf(1.0, spec.rune.radius) - 1.0)) + REACH_EACH * spec.pierces * Bare.spear_spin_reach
+	return Bare.spear_spin_reach * spec.radius / maxf(1.0, spec.rune.radius)
 
 
 static func charge_time(spec: SkillSpec) -> float:
@@ -102,7 +99,6 @@ static func note(mods: Array[StatMod]) -> String:
 		if mod.value <= 0.0:
 			continue
 		match mod.stat:
-			&"pierces": return " Your spear: longer reach."
 			&"chains": return " Your spear: thrusts leap."
 			&"returns": return " Your spear: thrusts hit twice."
 			&"projectiles": return " Your spear: more points."
@@ -330,13 +326,17 @@ func spin(index: int) -> void:
 
 func throw(index: int) -> void:
 	var spec := player.skills[index]
+	var mark := player.lock_target(spec)
+	if mark != null:
+		player.aim = mark.ground
+	var marks := player._marks(mark, spec.projectiles)
 	var way := _begin(index, CATCH_WAIT, Pose.REST, 0.0)
 	combo = 0
 	player._body.swing(Rune.Shape.PROJECTILE, Iso.to_screen(way).normalized())
 	Sound.play(&"throw")
 	var use := SkillUse.of(spec)
 	for i: int in spec.projectiles:
-		var spear := ThrownSpear.create(self, use, player.ground, way.rotated((i - (spec.projectiles - 1) / 2.0) * APART))
+		var spear := ThrownSpear.create(self, use, player.ground, way.rotated((i - (spec.projectiles - 1) / 2.0) * APART), null if marks.is_empty() else marks[i])
 		thrown.append(spear)
 		player.level.add_effect(spear)
 

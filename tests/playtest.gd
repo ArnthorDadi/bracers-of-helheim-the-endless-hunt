@@ -169,6 +169,8 @@ func _run() -> void:
 	if _part == "hrim":
 		await _check_hrim()
 		await _check_range_ring()
+	if _part == "lock":
+		await _check_lock_on()
 	if _part == "spear":
 		await _check_windups()
 		await _check_spearman()
@@ -997,6 +999,120 @@ func _check_plain_start() -> void:
 	await _close()
 
 
+## In a bare run what he sends from afar flies at one enemy, and nothing shoots through.
+func _check_lock_on() -> void:
+	var auto := Settings.auto_fire
+	for skill: StringName in [&"mjolnir", &"storm", &"jotunn", &"nifl", &"surtr", &"hrim"]:
+		await _open("", skill)
+		var level := _main.level
+		var player := _main.player
+		Settings.auto_fire = false
+		Bare.deathless = true
+		level.levels = false
+		for enemy: Draugr in level.enemies.duplicate():
+			enemy.ground = Vector2(-9999, -9999)
+		var home := player.ground
+		var foes: Array[Draugr] = []
+		var places: Dictionary[Draugr, Vector2] = {}
+		for off: Vector2 in [Vector2(80, 0), Vector2(160, 0), Vector2(0, 170)]:
+			var foe := level.spawn(Level.DRAUGR, home + off)
+			foe.max_health = 5000.0
+			foe.health = 5000.0
+			foes.append(foe)
+			places[foe] = home + off
+		var pin := func() -> void:
+			for foe: Draugr in foes:
+				if is_instance_valid(foe):
+					foe.set_process(false)
+					foe.ground = places[foe]
+		process_frame.connect(pin)
+		pin.call()
+		var lost := func() -> Array:
+			var gone := foes.map(func(foe: Draugr) -> bool: return foe.health < 5000.0)
+			for foe: Draugr in foes:
+				foe.health = 5000.0
+			return gone
+		# He points past the far one, well beside it.
+		var past := home + Vector2(240, 50)
+		player.aim = past
+		await _frames(3)
+		if [&"jotunn", &"nifl", &"surtr"].has(skill):
+			_expect("%s lands where he points, and marks no one" % skill, player.locked() == null and player.lock_target(player.skills[0]) == null)
+		elif skill == &"hrim":
+			player.spear.thrust(0)
+			_expect("a thrust goes where he points", is_equal_approx(player.aim.x, past.x))
+			lost.call()
+			await _frames(40)
+			var mark := player.locked()
+			player.spear.throw(0)
+			await _frames(30)
+			_expect("the thrown spear flies at the marked one", mark == foes[1] and lost.call()[1])
+		else:
+			var mark := player.locked()
+			player._cast(0)
+			await _frames(40)
+			var hit: Array = lost.call()
+			var only: Array = [false, true, false] if skill == &"mjolnir" else [true, true, true]
+			_expect("%s flies at the one nearest his pointer, past the one before it: %s" % [skill, hit], mark == foes[1] and hit == only)
+			_expect("the mark is under it", (player.get_node(^"LockMark") as LockMark).visible)
+		if skill == &"mjolnir":
+			# The one it flies at runs aside: it follows.
+			player.aim = past
+			player._cast(0)
+			places[foes[1]] = home + Vector2(150, 110)
+			await _frames(40)
+			_expect("the hammer follows one that moves", lost.call() == [false, true, false])
+			# It falls while the hammer is on its way: the next one near is struck.
+			player.aim = past
+			player._cast(0)
+			await _frames(4)
+			places[foes[1]] = Vector2(-9999, -9999)
+			level.enemies.erase(foes[1])
+			await _frames(50)
+			_expect("and finds another when its own is gone", lost.call().has(true))
+			level.enemies.append(foes[1])
+			places[foes[1]] = home + Vector2(160, 0)
+			# Three at once: one for each.
+			player.skills[0].projectiles = 3
+			player.aim = past
+			await _frames(2)
+			player._cast(0)
+			await _frames(60)
+			_expect("three hammers strike three enemies", lost.call() == [true, true, true])
+			player.skills[0].projectiles = 1
+			# And a leap still goes on.
+			player.skills[0].chains = 1
+			player.aim = past
+			player._cast(0)
+			await _frames(60)
+			_expect("a leap goes on to one more", lost.call().count(true) == 2)
+			# Side weapons fly at theirs too, however many stand before it.
+			player._refresh()
+			player.inventory.growth.taken.assign([Growth.SIDE_BASE + Growth.SIDE.find(&"hrim")])
+			player.inventory.changed.emit()
+			player.side_cooldowns[0] = 99.0
+			await _frames(2)
+			player._cast_side(0, foes[2])
+			await _frames(40)
+			_expect("so does a side weapon", lost.call() == [false, false, true])
+			# Nobody there: it flies where he points.
+			for foe: Draugr in foes:
+				places[foe] = Vector2(-9999, -9999)
+			await _frames(2)
+			player.aim = past
+			player._cast(0)
+			_expect("with no one there it flies where he points", player.locked() == null and is_equal_approx(player.aim.x, past.x))
+			var shoots := func(mods: Array[StatMod]) -> bool: return mods.any(func(mod: StatMod) -> bool: return mod.stat == &"pierces")
+			_expect("nothing that shoots through is found", not RuneLibrary.pool().any(func(rune: Rune) -> bool: return shoots.call(rune.mods) or rune.id == &"lance")
+				and not Artifacts.here().any(func(one: Array) -> bool: return shoots.call(Artifacts.gives(one[0]))) and not Bare.SKILLS.any(func(row: Array) -> bool: return row[0] == &"lance")
+				and not Growth.new().side_offers().has(Growth.SIDE_BASE + Growth.SIDE.find(&"lance")))
+			_expect("what leaps is", RuneLibrary.pool().any(func(rune: Rune) -> bool: return rune.id == &"leap") and Artifacts.can_be_found(&"claw") and Artifacts.can_be_found(&"gleipnir"))
+		process_frame.disconnect(pin)
+		Bare.deathless = false
+		await _close()
+	Settings.auto_fire = auto
+
+
 ## The ring that shows how far his own hand strikes: for each weapon, just inside it he strikes and just outside he does not.
 func _check_range_ring() -> void:
 	var auto := Settings.auto_fire
@@ -1156,18 +1272,17 @@ func _check_hrim() -> void:
 	await _frames(40)
 	# What was made for throws is worth something here too.
 	var spec := player.skills[0]
-	spec.pierces = 2
 	spec.chains = 1
 	spec.returns = true
-	places[distant] = home + Vector2(150, 0).rotated(turn)
-	places[side] = home + Vector2(150, 90).rotated(turn)
+	places[distant] = home + Vector2(145, 0).rotated(turn)
+	places[side] = home + Vector2(145, 90).rotated(turn)
 	spear.combo = 0
 	pin.call()
 	spear.thrust(0)
 	await _frames(20)
 	var more: Array = lost.call()
-	_expect("passing through is reach, a leap goes on to another, and a return strikes twice: %s" % [more], more == [50.0, 50.0, 25.0, 50.0])
-	_expect("and their words say so", RuneLibrary.find(&"splinter").description.ends_with("Your spear: more points.") and Artifacts.says(&"feather").ends_with("Your spear: longer reach."))
+	_expect("a leap goes on to another, and a return strikes twice: %s" % [more], more == [50.0, 50.0, 25.0, 50.0])
+	_expect("and their words say so", RuneLibrary.find(&"splinter").description.ends_with("Your spear: more points.") and Artifacts.says(&"claw").ends_with("Your spear: thrusts leap."))
 	# With auto attack on, his own hand thrusts only at what it reaches.
 	player._refresh()
 	Settings.auto_fire = true
@@ -1195,7 +1310,7 @@ func _check_hrim() -> void:
 	_main.player.inventory.growth.taken.assign([Growth.SIDE_BASE + Growth.SIDE.find(&"hrim")])
 	_main.player.inventory.changed.emit()
 	var thrown: SkillSpec = _main.player.side_skills[0]
-	_expect("as a side weapon it is thrown, as before: %.2f each %.2f s" % [thrown.hit_damage(), thrown.cooldown], is_equal_approx(thrown.hit_damage(), 50.0 * Growth.side_power(1)) and is_equal_approx(thrown.cooldown, 1.05) and thrown.pierces == 1)
+	_expect("as a side weapon it is thrown, as before: %.2f each %.2f s" % [thrown.hit_damage(), thrown.cooldown], is_equal_approx(thrown.hit_damage(), 50.0 * Growth.side_power(1)) and is_equal_approx(thrown.cooldown, 1.05))
 	await _close()
 
 
@@ -1696,7 +1811,7 @@ func _check_dev() -> void:
 	_write(Bare.path, "[numbers]\nharm=1.0\nfoe_health=1.3\nboss_health=0.5\nwait=1.05\nthrough=1\ncrowd=1.5\n\n[enemies]\nwolf=[2.0, 0.5, 1.0, 1]\nelite=[0.5, 1.0, 1.0, 0]\n\n[runes]\nmjolnir={\"damage\": 44.0, \"cooldown\": 0.45}\n")
 	Bare.load_now()
 	_expect("an older file of the repo is made plain", Bare.numbers_of(&"draugr") == Vector3(26.0, 12.0, 185.0) and Bare.numbers_of(&"wolf") == Vector3(36.0, 10.0, 315.0) and Bare.kind_row(&"wolf")[3] == 1 and Bare.numbers_of(&"swift").x == 61.0
-		and Bare.patches == 6 and Bare.numbers_of(&"jarl") == Vector3(1120.0, 88.0, 125.0) and Bare.spikes == 8.0 and is_equal_approx(RuneLibrary.find(&"mjolnir").cooldown, 1.5) and absf(RuneLibrary.find(&"mjolnir").damage - 146.67) < 0.01 and RuneLibrary.find(&"mjolnir").pierces == 1)
+		and Bare.patches == 6 and Bare.numbers_of(&"jarl") == Vector3(1120.0, 88.0, 125.0) and Bare.spikes == 8.0 and is_equal_approx(RuneLibrary.find(&"mjolnir").cooldown, 1.5) and absf(RuneLibrary.find(&"mjolnir").damage - 146.67) < 0.01 and RuneLibrary.find(&"mjolnir").pierces == 0)
 	_write(Bare.path, "[numbers]\nmud=0.5\nspring_heal=0.3\nspring_might=2.0\nspring_time=20.0\n")
 	Bare.load_now()
 	_expect("so are the mud and the spring", Bare.patches == 3 and Bare.plates == 2 and Bare.spring_share == 30.0)

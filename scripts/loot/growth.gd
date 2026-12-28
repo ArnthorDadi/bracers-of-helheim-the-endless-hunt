@@ -391,6 +391,8 @@ func side_offers() -> Array[int]:
 	for place: int in SIDE.size():
 		var rise := SIDE_BASE + place
 		var has := held(rise)
+		if Bare.on and Bare.NO_RUNES.has(SIDE[place]):
+			continue
 		if SIDE[place] != main and ((has == 0 and room) or (has > 0 and has < side_most())):
 			open.append(rise)
 	return open
