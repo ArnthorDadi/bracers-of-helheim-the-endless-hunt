@@ -282,9 +282,9 @@ func pointers() -> Array[Dictionary]:
 			"boss": enemy is Boss,
 			"far": enemy.ground.distance_to(player.ground),
 		})
-	# On a map of rooms he knows from the first step which way the boss is.
+	# On a map of rooms he knows which way the boss is once he has been next door.
 	var waits := level.waiting_at()
-	if level.map.plan != null and waits != Vector2.INF:
+	if level.map.plan != null and waits != Vector2.INF and level.knows(level.map.boss_at()):
 		var at := level.get_global_transform_with_canvas() * Iso.to_screen(waits)
 		if not view.has_point(at):
 			found.append({"at": edge_point(at, size / 2.0, pointer_frame()), "way": (at - size / 2.0).normalized(), "color": Seal.COLOR, "boss": true,

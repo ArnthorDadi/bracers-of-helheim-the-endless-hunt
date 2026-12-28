@@ -39,6 +39,11 @@ static var _built: Dictionary[float, Slices] = {}
 
 ## The one golden chest of the map.
 var hoard := false
+## It stands in a shrine of Hel: whoever opens it pays with a share of his health (Bare.shrine_price).
+var wants_blood := false
+const BLOOD := Color(1.0, 0.16, 0.3)
+## He was told that he has too little, and is not told again until he has stepped back.
+var _refused := false
 ## A tier to open with whatever the dice say, or -1. For tests and pictures.
 var forced_tier := -1
 
@@ -102,9 +107,12 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if not opened:
-		if hoard:
+		if hoard or wants_blood:
 			_light.queue_redraw()
 		if _level.player.is_dead() or ground.distance_to(_level.player.ground) > REACH:
+			_refused = false
+			return
+		if wants_blood and not _pay():
 			return
 		opened = true
 		_level.chests_opened += 1
@@ -118,6 +126,22 @@ func _process(delta: float) -> void:
 	_light.queue_redraw()
 	if _age > RATTLE + LIGHT_TIME:
 		set_process(false)
+
+
+## Hel drinks, but never his last breath: who has too little keeps it, and her chest stays shut.
+func _pay() -> bool:
+	var player := _level.player
+	var price := player.max_health() * Bare.shrine_price / 100.0
+	if player.health <= price + 1.0:
+		if not _refused:
+			_level.message.emit("Hel wants %d health. You have too little." % ceili(price), BLOOD.lightened(0.3))
+		_refused = true
+		return false
+	player.health -= price
+	_level.message.emit("Hel drinks %d health" % roundi(price), BLOOD.lightened(0.3))
+	_level.add_effect(Burst.create(ground, 110.0, BLOOD))
+	Sound.play(&"shrine")
+	return true
 
 
 func _draw() -> void:
@@ -145,11 +169,17 @@ func _paint(on: CanvasItem) -> void:
 ## Leaks out under the lid while it rattles, then shoots up.
 func _draw_light() -> void:
 	if not opened:
-		if hoard:
+		if hoard or wants_blood:
+			var shine := BLOOD if wants_blood else GOLD
 			# It shines before it is touched, so it is known from afar for what it is.
 			var pulse := 0.6 + 0.4 * sin(Time.get_ticks_msec() / 400.0)
 			_light.draw_polygon([Vector2(-9, -26), Vector2(9, -26), Vector2(16, -120), Vector2(-16, -120)],
-				[Color(GOLD, 0.22 * pulse), Color(GOLD, 0.22 * pulse), Color(GOLD, 0.0), Color(GOLD, 0.0)])
+				[Color(shine, 0.22 * pulse), Color(shine, 0.22 * pulse), Color(shine, 0.0), Color(shine, 0.0)])
+		if wants_blood:
+			# A ring of blood on the floor: he sees where the price begins.
+			_light.draw_set_transform(Vector2.ZERO, 0.0, Iso.SQUASH)
+			_light.draw_arc(Vector2.ZERO, REACH, 0.0, TAU, 40, Color(BLOOD, 0.8), 3.0)
+			_light.draw_set_transform(Vector2.ZERO)
 		return
 	if not _burst:
 		# The gap under the lid, on the two sides that can be seen.

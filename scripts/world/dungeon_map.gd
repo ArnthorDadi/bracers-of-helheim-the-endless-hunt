@@ -59,7 +59,7 @@ var plan: RoomPlan
 var _floor: PackedByteArray = []
 
 
-func _init(map_seed: int, in_rooms := false, side_rooms := 2) -> void:
+func _init(map_seed: int, in_rooms := false, side_rooms := 2, fights := 5) -> void:
 	_floor.resize(SIZE * SIZE)
 	if map_seed == NOWHERE:
 		_lay_nowhere()
@@ -67,7 +67,7 @@ func _init(map_seed: int, in_rooms := false, side_rooms := 2) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = map_seed
 	if in_rooms:
-		_cut_rooms(rng, side_rooms)
+		_cut_rooms(rng, side_rooms, fights)
 		return
 	shape = rng.randi() % Shape.size() as Shape
 	var path := _lay_path(rng)
@@ -285,8 +285,8 @@ func _lay_nowhere() -> void:
 
 
 ## The rooms of a plan, the ways between them, and the arena last, so its ring closes on all but its gates.
-func _cut_rooms(rng: RandomNumberGenerator, side_rooms: int) -> void:
-	plan = RoomPlan.new(rng, side_rooms)
+func _cut_rooms(rng: RandomNumberGenerator, side_rooms: int, fights: int) -> void:
+	plan = RoomPlan.new(rng, side_rooms, fights)
 	for room: RoomPlan.Room in plan.rooms:
 		for x: int in range(room.at.x - room.half.x, room.at.x + room.half.x + 1):
 			for y: int in range(room.at.y - room.half.y, room.at.y + room.half.y + 1):
@@ -353,6 +353,32 @@ func takes_litter(cell: Vector2i) -> bool:
 		return true
 	var room := room_at(cell)
 	return room != null and room.kind == RoomPlan.Kind.FIGHT
+
+
+## The cells of a room and of the half of each way out of it that is nearer to it.
+func cells_of(room: RoomPlan.Room) -> Array[Vector2i]:
+	var found: Array[Vector2i] = []
+	var reach := Vector2i.ONE * RoomPlan.STEP
+	var low := (room.at - reach) * BLOCK
+	var high := (room.at + reach + Vector2i.ONE) * BLOCK
+	for x: int in range(low.x, high.x):
+		for y: int in range(low.y, high.y):
+			var cell := Vector2i(x, y)
+			if not is_floor(cell):
+				continue
+			var holds := room_at(cell)
+			if holds == room or holds == null and _nearest_room(cell) == room:
+				found.append(cell)
+	return found
+
+
+## By the grid the rooms stand on, so a way is parted in its middle.
+func _nearest_room(cell: Vector2i) -> RoomPlan.Room:
+	var best: RoomPlan.Room = null
+	for room: RoomPlan.Room in plan.rooms:
+		if best == null or (cell - room.middle()).length_squared() < (cell - best.middle()).length_squared():
+			best = room
+	return best
 
 
 ## Points in blocks from the start to the boss.

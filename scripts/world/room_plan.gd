@@ -1,22 +1,17 @@
 class_name RoomPlan
 extends RefCounted
-## Which rooms a map has and which lead to which: a few plans, each drawn by hand, turned and mirrored so none
-## is known beforehand. In every plan two ways lead from the start to the boss, and whatever does not lead
-## there holds something. DungeonMap cuts the plan into the rock.
+## Which rooms a floor has and which lead to which, grown anew each time as in The Binding of Isaac: from the start, one
+## room at a time, each beside just one that stands. So the floor branches, and its branches end. The boss waits at the end that
+## lies furthest in, the side rooms are other ends, and DungeonMap cuts it all into the rock.
 
 enum Kind { START, FIGHT, SIDE, BOSS }
-enum Layout {
-	## Two ways from the start itself. They meet at the boss.
-	LOOP,
-	## One room, and then the way parts.
-	FORK,
-	## A great room in the middle that everything hangs on.
-	HUB,
-}
 
 
 class Room:
 	var kind: Kind
+	## Where it stands on the coarse grid, and how many rooms he goes through from the start to come here.
+	var place: Vector2i
+	var far := 0
 	## Its middle, and how many blocks it reaches from there to each side.
 	var at: Vector2i
 	var half: Vector2i
@@ -42,59 +37,135 @@ class Room:
 const STEP := 14
 ## How wide the way between two rooms is, in blocks: a crowd has to get through.
 const WAY := 3
-## Every plan: [rooms by their place on a coarse grid, start first and boss last], [which lead to which],
-## [places for side rooms, each with the room it hangs on].
-const PLANS: Array[Array] = [
-	[[Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1)],
-		[[0, 1], [1, 2], [2, 5], [0, 3], [3, 4], [4, 5]],
-		[[Vector2i(1, -1), 1], [Vector2i(3, 0), 2], [Vector2i(0, 2), 3], [Vector2i(1, 2), 4]]],
-	[[Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, 0), Vector2i(2, 0), Vector2i(2, 1), Vector2i(3, 1), Vector2i(3, 0)],
-		[[0, 1], [1, 2], [2, 3], [3, 6], [1, 4], [4, 5], [5, 6]],
-		[[Vector2i(1, 2), 1], [Vector2i(0, 0), 2], [Vector2i(2, 2), 4], [Vector2i(4, 1), 5]]],
-	[[Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, 0), Vector2i(2, 1), Vector2i(2, 0)],
-		[[0, 1], [1, 2], [1, 3], [2, 4], [3, 4]],
-		[[Vector2i(1, 2), 1], [Vector2i(1, -1), 2], [Vector2i(3, 1), 3]]],
-]
+## The most rooms side by side that the rock has space for.
+const GRID := 7
+## The boss is at least this many rooms from the start.
+const BOSS_FAR := 3
+## Fewer fights than this leave no branches to end in anything.
+const LEAST_FIGHTS := 4
+## Floors grown before one side room is given up. Nearly all are good within ten.
+const TRIES := 400
+const SIDES: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]
 ## Rocks to fight around, clear of the ways in and of the far corner.
 const ROCKS: Array[Array] = [
 	[], [Vector2i(0, 0)], [Vector2i(2, 2)], [Vector2i(2, -2), Vector2i(-2, 2)], [Vector2i(2, -2), Vector2i(-2, 2), Vector2i(2, 2)],
 ]
 
-var layout: Layout
 var rooms: Array[Room] = []
 ## Pairs of rooms that a way joins.
 var ways: Array[Vector2i] = []
 
 
-## `side_rooms` is how many hang on the way, for as many as the plan has places.
-func _init(rng: RandomNumberGenerator, side_rooms := 2) -> void:
-	layout = rng.randi() % Layout.size() as Layout
-	var plan: Array = PLANS[layout]
-	var places: Array = plan[0].duplicate()
-	for way: Array in plan[1]:
-		ways.append(Vector2i(way[0], way[1]))
-	var boss := places.size() - 1
-	var sides: Array = plan[2].duplicate()
-	for i: int in mini(side_rooms, sides.size()):
-		var side: Array = sides.pop_at(rng.randi() % sides.size())
-		ways.append(Vector2i(side[1], places.size()))
-		places.append(side[0])
-	var flip := Vector2i(1 if rng.randf() < 0.5 else -1, 1 if rng.randf() < 0.5 else -1)
-	var swap := rng.randf() < 0.5
+## `side_rooms` is how many ends hold something, `fights` how many rooms hold the dead.
+func _init(rng: RandomNumberGenerator, side_rooms := 2, fights := 5) -> void:
+	fights = maxi(fights, LEAST_FIGHTS)
+	var places: Array[Vector2i] = []
+	var kinds := {}
+	for attempt: int in TRIES * (side_rooms + 1):
+		if attempt > 0 and attempt % TRIES == 0:
+			side_rooms -= 1
+		places = _grow(rng, 2 + fights + side_rooms)
+		kinds = _deal(places, side_rooms, rng)
+		if not kinds.is_empty():
+			break
 	var low := Vector2i.MAX
 	var high := Vector2i.MIN
-	for i: int in places.size():
-		var place: Vector2i = places[i] * flip
-		places[i] = Vector2i(place.y, place.x) if swap else place
-		low = low.min(places[i])
-		high = high.max(places[i])
+	for place: Vector2i in places:
+		low = low.min(place)
+		high = high.max(place)
 	var corner := (Vector2i.ONE * DungeonMap.BLOCKS - (high - low) * STEP) / 2
-	for i: int in places.size():
+	var steps := _steps(places)
+	var great := _busiest(places, kinds)
+	for place: Vector2i in places:
 		var room := Room.new()
-		room.at = corner + ((places[i] as Vector2i) - low) * STEP
-		room.kind = Kind.START if i == 0 else Kind.BOSS if i == boss else Kind.SIDE if i > boss else Kind.FIGHT
+		room.place = place
+		room.far = steps[place]
+		room.at = corner + (place - low) * STEP
+		room.kind = kinds.get(place, Kind.FIGHT)
 		rooms.append(room)
-		_shape(room, layout == Layout.HUB and i == 1, rng)
+		_shape(room, place == great, rng)
+	for i: int in places.size():
+		for side: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
+			var other := places.find(places[i] + side)
+			if other >= 0:
+				ways.append(Vector2i(i, other))
+
+
+## Places on the grid, the start first. A new one never closes a ring: it would touch two that stand.
+static func _grow(rng: RandomNumberGenerator, count: int) -> Array[Vector2i]:
+	var places: Array[Vector2i] = [Vector2i.ZERO]
+	var low := Vector2i.ZERO
+	var high := Vector2i.ZERO
+	while places.size() < count:
+		var place := places[rng.randi() % places.size()] + SIDES[rng.randi() % SIDES.size()]
+		var reach := high.max(place) - low.min(place)
+		if places.has(place) or _beside(place, places) != 1 or maxi(reach.x, reach.y) >= GRID:
+			continue
+		places.append(place)
+		low = low.min(place)
+		high = high.max(place)
+	return places
+
+
+static func _beside(place: Vector2i, places: Array[Vector2i]) -> int:
+	return SIDES.filter(func(side: Vector2i) -> bool: return places.has(place + side)).size()
+
+
+## Which place is what, for all but the fights. Nothing for a floor that has too few ends, or ends too near.
+static func _deal(places: Array[Vector2i], side_rooms: int, rng: RandomNumberGenerator) -> Dictionary:
+	var steps := _steps(places)
+	var ends: Array[Vector2i] = []
+	for place: Vector2i in places.slice(1):
+		if _beside(place, places) == 1:
+			ends.append(place)
+	# He has a choice from the first step.
+	if ends.size() < side_rooms + 1 or _beside(places[0], places) < 2:
+		return {}
+	var boss := ends[0]
+	for end: Vector2i in ends:
+		if steps[end] > steps[boss]:
+			boss = end
+	if steps[boss] < BOSS_FAR:
+		return {}
+	ends.erase(boss)
+	var kinds := {places[0]: Kind.START, boss: Kind.BOSS}
+	for i: int in side_rooms:
+		kinds[ends.pop_at(rng.randi() % ends.size())] = Kind.SIDE
+	return kinds
+
+
+## Rooms from the start to each place.
+static func _steps(places: Array[Vector2i]) -> Dictionary:
+	var steps := {places[0]: 0}
+	var next: Array[Vector2i] = [places[0]]
+	for place: Vector2i in next:
+		for side: Vector2i in SIDES:
+			if places.has(place + side) and not steps.has(place + side):
+				steps[place + side] = steps[place] + 1
+				next.append(place + side)
+	return steps
+
+
+## The fight with the most ways out of it: the great room of the floor.
+static func _busiest(places: Array[Vector2i], kinds: Dictionary) -> Vector2i:
+	var best := places[0]
+	var most := 0
+	for place: Vector2i in places:
+		if not kinds.has(place) and _beside(place, places) > most:
+			best = place
+			most = _beside(place, places)
+	return best
+
+
+## The rooms one way from this one.
+func beside(room: Room) -> Array[Room]:
+	var found: Array[Room] = []
+	for way: Vector2i in ways:
+		if rooms[way.x] == room:
+			found.append(rooms[way.y])
+		elif rooms[way.y] == room:
+			found.append(rooms[way.x])
+	return found
 
 
 ## How large a room is, where exactly it lies, and what stands on its floor. About a screen, whatever it is.

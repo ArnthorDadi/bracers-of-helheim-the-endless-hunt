@@ -166,7 +166,8 @@ static func is_here(id: StringName) -> bool:
 
 ## False too for one switched off in the dev menu: nothing offers it. One he holds stays his.
 static func can_be_found(id: StringName) -> bool:
-	return is_here(id) and (not Bare.on or not Bare.switched_off.has(id))
+	# Time is worth nothing where no clock runs.
+	return is_here(id) and (not Bare.on or not Bare.switched_off.has(id) and (Bare.minutes > 0.0 or not touches(id, &"stage_time")))
 
 
 func has(id: StringName) -> bool:

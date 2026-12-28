@@ -254,37 +254,49 @@ func _test_dungeons() -> void:
 	_check("walls stop walkers", inside, 0)
 
 
-## The maps of a bare run: rooms with ways between them, and two ways to the boss.
+## The floors of a bare run: rooms grown from the start, the boss at the furthest end and side rooms at others.
 func _test_rooms() -> void:
 	var unreachable := 0
 	var odd_count := 0
 	var bad_gates := 0
-	var one_way := 0
+	var rings := 0
+	var bad_ends := 0
+	var near_boss := 0
+	var few_doors := 0
+	var sizes := {}
 	var shut := 0
 	var narrow := 0
 	var bad_doors := 0
 	var bad_marks := 0
 	var bad_spots := 0
-	var layouts := {}
+	var shapes := {}
 	for map_seed: int in 60:
-		var map := DungeonMap.new(map_seed, true)
+		# As few as a floor may have and as many as the last stages do.
+		var sides := 1 + map_seed % 3
+		var fights := 4 + map_seed % 5
+		var map := DungeonMap.new(map_seed, true, sides, fights)
 		var plan := map.plan
-		layouts[plan.layout] = true
+		shapes[str(plan.rooms.map(func(room: RoomPlan.Room) -> Vector2i: return room.place))] = true
+		sizes[plan.rooms.size()] = true
 		var field := map.distance_field(map.start)
 		for i: int in field.size():
 			unreachable += int(map._floor[i] == 1 and field[i] == DungeonMap.UNREACHED)
-		odd_count += int(plan.rooms.size() < 7 or plan.rooms.size() > 9 or plan.of_kind(RoomPlan.Kind.SIDE).size() != 2)
-		bad_gates += int(_count_gates(map) != 2)
+		odd_count += int(plan.of_kind(RoomPlan.Kind.FIGHT).size() != fights or plan.of_kind(RoomPlan.Kind.SIDE).size() != sides or plan.of_kind(RoomPlan.Kind.BOSS).size() != 1)
+		bad_gates += int(_count_gates(map) != 1)
+		# No ring: one way fewer than there are rooms, and all are reached.
+		rings += int(plan.ways.size() != plan.rooms.size() - 1)
+		few_doors += int(plan.beside(plan.rooms[0]).size() < 2)
+		var boss: RoomPlan.Room = plan.of_kind(RoomPlan.Kind.BOSS)[0]
+		near_boss += int(boss.far < RoomPlan.BOSS_FAR or plan.rooms.any(func(room: RoomPlan.Room) -> bool: return room.far > boss.far))
 		for way: Vector2i in plan.ways:
 			var cut := plan.cut_of(way)
 			var along := Vector2i.DOWN if cut.size.x > cut.size.y else Vector2i.RIGHT
 			narrow += int(_width(map, cut.get_center() * DungeonMap.BLOCK, along) < RoomPlan.WAY * DungeonMap.BLOCK)
-		# With any one room between them shut, the boss is still reached, but for the one a fork or a hub begins with.
 		for i: int in plan.rooms.size():
 			var room := plan.rooms[i]
 			shut += int(room.kind != RoomPlan.Kind.BOSS and not map.is_floor(room.middle()) and room.rocks.is_empty())
-			if room.kind == RoomPlan.Kind.FIGHT and not (plan.layout != RoomPlan.Layout.LOOP and i == 1):
-				one_way += int(not _reaches_boss(plan, i))
+			if room.kind == RoomPlan.Kind.SIDE or room.kind == RoomPlan.Kind.BOSS:
+				bad_ends += int(plan.beside(room).size() != 1)
 			if room.kind == RoomPlan.Kind.SIDE:
 				bad_doors += int(not map.is_floor(Vector2i(plan.door_of(room).round())) or map.room_at(Vector2i(plan.door_of(room).round())) != null)
 			elif room.kind != RoomPlan.Kind.BOSS:
@@ -294,28 +306,21 @@ func _test_rooms() -> void:
 		for spot: Vector2i in map.room_spots(rng):
 			bad_spots += int(not map.is_floor(spot) or map.room_at(spot) == null or map.room_at(spot).kind in [RoomPlan.Kind.START, RoomPlan.Kind.SIDE, RoomPlan.Kind.BOSS])
 	_check("rooms: every floor cell can be reached", unreachable, 0)
-	_check("rooms: seven to nine of them, two to the side", odd_count, 0)
-	_check("rooms: two gates to the boss", bad_gates, 0)
-	_check("rooms: past any one room of the way there is another", one_way, 0)
+	_check("rooms: as many fights and side rooms as were asked for, and one boss", odd_count, 0)
+	_check("rooms: one gate to the boss", bad_gates, 0)
+	_check("rooms: no way leads round in a ring", rings, 0)
+	_check("rooms: he can choose his way from the first step", few_doors, 0)
+	_check("rooms: side rooms and the boss are at an end", bad_ends, 0)
+	_check("rooms: nothing lies further in than the boss", near_boss, 0)
 	_check("rooms: their middles are open", shut, 0)
 	_check("rooms: a crowd fits through every way", narrow, 0)
 	_check("rooms: the light of a side room lies in the way to it", bad_doors, 0)
 	_check("rooms: what a room is known by stands on its floor", bad_marks, 0)
 	_check("rooms: the dead wait in rooms, and not where he starts nor in a side room", bad_spots, 0)
-	_check("rooms: all plans come up", layouts.size(), RoomPlan.Layout.size())
+	_check("rooms: no two floors alike", shapes.size(), 60)
+	_check("rooms: small floors and large", sizes.has(7) and sizes.has(13), true)
 	_check("rooms: same seed, same rooms", DungeonMap.new(9, true)._floor == DungeonMap.new(9, true)._floor, true)
 	_check("a map has no rooms unless asked", DungeonMap.new(9).plan == null, true)
-
-
-## Whether the boss is reached from the start when the room `shut` is not there.
-func _reaches_boss(plan: RoomPlan, shut: int) -> bool:
-	var seen: Array[int] = [0]
-	for at: int in seen:
-		for way: Vector2i in plan.ways:
-			for ends: Vector2i in [way, Vector2i(way.y, way.x)]:
-				if ends.x == at and ends.y != shut and not seen.has(ends.y):
-					seen.append(ends.y)
-	return seen.any(func(i: int) -> bool: return plan.rooms[i].kind == RoomPlan.Kind.BOSS)
 
 
 ## Separate groups of open cells in the wall around the arena.

@@ -194,6 +194,7 @@ func _run() -> void:
 		await _check_rounds()
 	if _part == "rooms":
 		await _check_shut_rooms()
+		await _check_shrine_and_waves()
 	if _part == "dev":
 		await _check_dev()
 	if _part == "floor":
@@ -536,8 +537,8 @@ func _check_finds() -> void:
 		_main._start_bare_stage(i + 1)
 		await process_frame
 		var box: Chest = chest_of.call()
-		with_chest += int(level.chests_here == 1 and box != null and level.map.room_at(DungeonMap.to_cell(box.ground)).kind == RoomPlan.Kind.SIDE
-			and level.springs.size() == int(level.has_spring) and level.map.plan.of_kind(RoomPlan.Kind.SIDE).size() == 1 + int(level.has_spring) and level.foes_in(level.map.room_at(DungeonMap.to_cell(box.ground))).is_empty())
+		with_chest += int(level.chests_here == 1 + int(level.has_shrine) and not box.wants_blood and box != null and level.map.room_at(DungeonMap.to_cell(box.ground)).kind == RoomPlan.Kind.SIDE
+			and level.springs.size() == int(level.has_spring) and level.map.plan.of_kind(RoomPlan.Kind.SIDE).size() == 1 + int(level.has_spring) + int(level.has_shrine) and level.foes_in(level.map.room_at(DungeonMap.to_cell(box.ground))).is_empty())
 	_expect("every stage has a chest in a side room of its own, and nobody in it: %d of 9" % with_chest, with_chest == 9)
 	_main._start_bare_stage(1)
 	await process_frame
@@ -711,7 +712,7 @@ func _check_rounds() -> void:
 	var names: Array = level.guards.map(func(one: Draugr) -> String: return one.elite_name)
 	_expect("champions hold the arena, no two alike: %s" % [names], level.boss == null and level.guards.size() == 4 and names.all(func(one: String) -> bool: return names.count(one) == 1))
 	_expect("with their own health: %.0f" % level.guards[0].max_health, level.guards.all(func(one: Draugr) -> bool: return is_equal_approx(one.max_health, roundf(Bare.champion_health * (1.0 + 2.0 * Bare.round_health / 100.0)))))
-	_expect("the clock runs, and they wait", level.is_timed() == level.timed and level.is_guarded() and level.guards.all(func(one: Draugr) -> bool: return not level.awake.has(one)))
+	_expect("they wait", level.is_timed() == (level.timed and Bare.minutes > 0.0) and level.is_guarded() and level.guards.all(func(one: Draugr) -> bool: return not level.awake.has(one)))
 	for enemy: Draugr in level.enemies.duplicate():
 		if not level.is_guard(enemy):
 			enemy.take_hit({&"physical": 1e9}, Vector2.ZERO)
@@ -1361,6 +1362,8 @@ func _check_scarce_health() -> void:
 	_expect("springs come from phase 2 on, one stage in three, a little oftener to the nearly dead: %s" % [odds],
 		odds[0] == 0.0 and odds[1] == 0.0 and absf(odds[2] - 33.0) < 3.0 and absf(odds[3] - 33.0) < 3.0 and absf(odds[4] - 45.0) < 3.0)
 	var chance := Bare.spring_chance
+	var shrines := Bare.shrine_chance
+	Bare.shrine_chance = 0.0
 	Bare.spring_chance = 100.0
 	_main._start_bare_stage(4)
 	var sure := [level.springs.size(), level.map.plan.of_kind(RoomPlan.Kind.SIDE).size()]
@@ -1368,6 +1371,7 @@ func _check_scarce_health() -> void:
 	_main._start_bare_stage(4)
 	_expect("a stage has a room for the spring only when there is one", sure == [1, 2] and level.springs.is_empty() and level.map.plan.of_kind(RoomPlan.Kind.SIDE).size() == 1)
 	Bare.spring_chance = chance
+	Bare.shrine_chance = shrines
 	# Nothing that heals for nothing is ever offered.
 	var dice := RandomNumberGenerator.new()
 	var found := {}
@@ -1424,13 +1428,10 @@ func _check_bare_rooms() -> void:
 	var sides := plan.of_kind(RoomPlan.Kind.SIDE).size()
 	_expect("%d rooms: a monument in %d of them, no two the same" % [plan.rooms.size(), kinds.size()], kinds.size() == Bare.monuments and kinds.size() < plan.of_kind(RoomPlan.Kind.FIGHT).size() and not twice
 		and level.landmarks.all(func(mark: Landmark) -> bool: return level.map.room_at(DungeonMap.to_cell(mark.ground)).kind == RoomPlan.Kind.FIGHT))
-	_expect("every side room holds something, with a light before it, and both gates are lit", sides == 1 and level.springs.is_empty() and level.chests_here == 1 and level.doorlights.size() == sides + 2
+	_expect("every side room holds something, with a light before it, and the gate is lit", sides == 1 + int(level.has_shrine) and level.springs.is_empty() and level.chests_here == sides and level.doorlights.size() == sides + 1
 		and level.doorlights.all(func(light: Doorlight) -> bool: return light.is_lit() and level.map.is_floor(DungeonMap.to_cell(light.ground))))
 	await process_frame
-	var arrows := _main.hud.pointers().filter(func(one: Dictionary) -> bool: return one["boss"])
-	var toward := Iso.to_screen(level.boss.ground - player.ground).normalized()
-	_expect("from the first step an arrow points to the boss", arrows.size() == 1 and (arrows[0]["way"] as Vector2).dot(toward) > 0.9)
-	_expect("the small map knows the rooms, and that he has not been there", _main.minimap._image.get_pixelv(level.map.arena).a > 0.0 and not _main.minimap.is_seen(level.boss.ground))
+	await _check_finding_the_way()
 	var deep: Deep = _main.get_children().filter(func(node: Node) -> bool: return node is Deep)[0]
 	_expect("eyes lie in the dark beside the rooms, none on a floor: %d pairs" % deep.pairs.size(), deep.pairs.size() > 10
 		and deep.pairs.all(func(pair: Array) -> bool: return not level.map.is_floor(DungeonMap.to_cell(pair[0]))))
@@ -1449,6 +1450,93 @@ func _check_bare_rooms() -> void:
 	_expect("and gives back health, once", spring.spent and is_equal_approx(player.health, 20.0 + player.max_health() * 0.3))
 	spring.queue_free()
 	player.health = player.max_health()
+
+
+## He knows the rooms next to those he has been in, and no more. The boss is his to find.
+func _check_finding_the_way() -> void:
+	var level := _main.level
+	var player := _main.player
+	var plan := level.map.plan
+	var arrows := func() -> Array: return _main.hud.pointers().filter(func(one: Dictionary) -> bool: return one["boss"])
+	var drawn := func(room: RoomPlan.Room) -> float: return plan.rooms.map(func(one: RoomPlan.Room) -> float:
+		return level.map.cells_of(one).map(func(cell: Vector2i) -> float: return _main.minimap._image.get_pixelv(cell).a).max())[plan.rooms.find(room)]
+	var next := plan.beside(plan.rooms[0])
+	_expect("at the start he knows the rooms next door and no others: %d of %d" % [level.known.size(), plan.rooms.size()], level.been == [plan.rooms[0]] and level.known.size() == 1 + next.size() and level.known.size() < plan.rooms.size())
+	_expect("so does the map: those faint, the rest dark", plan.rooms.all(func(one: RoomPlan.Room) -> bool:
+		return drawn.call(one) == 0.0 if not level.known.has(one) else drawn.call(one) > Minimap.KNOWN + 0.05 if one == plan.rooms[0] else is_equal_approx(snappedf(drawn.call(one), 0.01), Minimap.KNOWN)))
+	_expect("no arrow gives the boss away", arrows.call().is_empty() and not level.knows(level.map.boss_at()))
+	var before_him: RoomPlan.Room = plan.beside(plan.of_kind(RoomPlan.Kind.BOSS)[0])[0]
+	var from := player.ground
+	var locked := level.locks
+	level.locks = false
+	player.ground = level.map.constrain(DungeonMap.to_ground(Vector2(before_him.middle())), Player.RADIUS)
+	await process_frame
+	await process_frame
+	_expect("one room from him it does", level.knows(level.map.boss_at()) and level.boss != null and _main.hud.pointers().size() >= arrows.call().size()
+		and (arrows.call().size() == 1 or _main.hud.get_viewport_rect().has_point(level.get_global_transform_with_canvas() * Iso.to_screen(level.boss.ground))))
+	player.ground = from
+	level.locks = locked
+	for enemy: Draugr in level.awake.duplicate():
+		enemy.queue_free()
+		level.enemies.erase(enemy)
+		level.awake.erase(enemy)
+	await process_frame
+
+
+## A shrine's chest costs blood and never the last of it. Further in, the dead come in waves. No clock runs.
+func _check_shrine_and_waves() -> void:
+	var chance := Bare.shrine_chance
+	Bare.shrine_chance = 100.0
+	await _open("", &"mjolnir")
+	_main.ceremonies = true
+	var level := _main.level
+	var player := _main.player
+	Settings.auto_fire = false
+	level.levels = false
+	_expect("no clock runs on a floor of rooms", not level.is_timed() and Bare.minutes == 0.0)
+	Bare.minutes = 5.0
+	_expect("but one can be set", level.is_timed() and level.stage_time() == 300.0)
+	Bare.minutes = 0.0
+	var shrine := level.shrine
+	_expect("a shrine stands in a side room of its own", shrine != null and level.map.room_at(DungeonMap.to_cell(shrine.ground)).kind == RoomPlan.Kind.SIDE and level.doorlights.any(func(light: Doorlight) -> bool: return light.holds_what == &"blood"))
+	player.health = player.max_health() * 0.2
+	player.ground = shrine.ground + Vector2(30, 0)
+	await _frames(20)
+	_expect("she does not take the last of his health", not shrine.opened and player.health == player.max_health() * 0.2)
+	player.ground = shrine.ground + Vector2(120, 0)
+	await _frames(5)
+	player.health = player.max_health()
+	player.ground = shrine.ground + Vector2(30, 0)
+	await _until_shown(_main.hoard_view)
+	_expect("from one who has it she takes a fifth, and offers three artifacts: %.1f" % player.health, shrine.opened and is_equal_approx(player.health, player.max_health() * 0.8) and _main.hoard_view._prizes.size() == 3)
+	await _close()
+	Bare.shrine_chance = chance
+	await _open("", &"mjolnir")
+	level = _main.level
+	player = _main.player
+	Bare.deathless = true
+	level.levels = false
+	level.locks = true
+	var fights := level.map.plan.of_kind(RoomPlan.Kind.FIGHT)
+	_expect("the rooms next to the start are one fight, those further in have more to come", fights.all(func(room: RoomPlan.Room) -> bool: return level._ambushes_in(room).is_empty() == (room.far < 2)))
+	_expect("on the first stage every door next to the start leads to an easy room", fights.all(func(room: RoomPlan.Room) -> bool:
+		return room.far > 1 or level.foes_in(room).all(func(foe: Draugr) -> bool: return foe.elite_at < 0)))
+	var deep: RoomPlan.Room = fights.filter(func(room: RoomPlan.Room) -> bool: return room.far >= 2)[0]
+	var waves := level._ambushes_in(deep).size()
+	player.ground = level.map.constrain(DungeonMap.to_ground(Vector2(deep.middle())), Player.RADIUS)
+	await _frames(20)
+	_expect("they do not rise while the first are many", level.shut_room == deep and level._ambushes_in(deep).size() == waves and level.graves == 0)
+	# One of them may part in two as he falls.
+	for i: int in 200:
+		for foe: Draugr in level.foes_in(deep).slice(Level.WAVE_AT):
+			foe.take_hit({&"physical": 1e6}, Vector2.ZERO)
+		await process_frame
+		if level.graves > 0:
+			break
+	_expect("but when few are left, and the room stays shut", level.shut_room == deep and level._ambushes_in(deep).size() == waves - 1 and level.graves > 0)
+	Settings.auto_fire = true
+	Bare.deathless = false
+	await _close()
 
 
 ## A room shuts behind him, everyone in it wakes, and it opens when they are slain. No one comes from outside.
@@ -2086,7 +2174,7 @@ func _steer() -> void:
 			at = (node as Drop).ground
 		elif node is ExpShard:
 			at = (node as ExpShard).ground
-		elif node is Chest and not (node as Chest).opened and level.is_guarded():
+		elif node is Chest and not (node as Chest).opened and not (node as Chest).wants_blood and level.is_guarded():
 			at = (node as Chest).ground
 		if at.is_finite() and at.distance_to(player.ground) < best:
 			best = at.distance_to(player.ground)
