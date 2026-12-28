@@ -106,10 +106,10 @@ func _begin_attack(attack: Attack, wait := -1.0) -> void:
 	_attack = attack
 	_charging = false
 	if attack == Attack.SNAP:
-		_timer = SNAP_TIME
+		_timer = near_windup(SNAP_TIME)
 		_warn(Telegraph.create(ground, SNAP_RADIUS, _timer / ailments.speed_factor()))
 		return
-	_timer = CROUCH_TIME if wait < 0.0 else wait
+	_timer = near_windup(CROUCH_TIME if wait < 0.0 else wait)
 	_to = _line_end(ground.direction_to(level.player.ground), CHARGE_RANGE)
 	# A charge never carries him out of his arena.
 	if level.map.in_arena(DungeonMap.to_cell(ground)):

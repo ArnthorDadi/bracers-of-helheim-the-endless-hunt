@@ -159,7 +159,15 @@ func _run() -> void:
 		await _check_orb_counters()
 	if _part == "dodge":
 		await _check_dodge()
+	if _part == "bosses":
+		await _open()
+		await _check_axe()
+		await _check_garm()
+		await _check_seer()
+		await _check_end_bosses()
+		await _check_boss_moments()
 	if _part == "spear":
+		await _check_windups()
 		await _check_spearman()
 		await _check_leaper()
 	if _part == "levels":
@@ -615,11 +623,12 @@ func _check_rounds() -> void:
 	player.health = player.max_health()
 	player._grace_left = 0.0
 	seer._begin_attack(Seer.Attack.RING)
-	await _frames(45)
+	await _frames(30)
 	await _screenshot("rounds_ring")
 	var curses := level.actors.get_children().filter(func(node: Node) -> bool: return node is Curse).size()
 	_expect("a ring of curses lies around him: %d" % curses, curses >= 6)
-	await _frames(42)
+	# The ring has burst, and the last has not.
+	await _frames(26)
 	_expect("in its middle none reaches him", player.health == player.max_health())
 	await _frames(36)
 	_expect("the last one lies in the middle", player.health < player.max_health())
@@ -6254,6 +6263,33 @@ func _check_menu_standards() -> void:
 	_main.pause_menu.back()
 	paused = false
 	await _close()
+
+
+## In a bare run a boss's blow shows for less long: 30% less for one of his body, half for one that reaches far.
+func _check_windups() -> void:
+	await _open("", &"mjolnir")
+	var level := _main.level
+	var player := _main.player
+	player.skills.clear()
+	Bare.deathless = true
+	var shown: Array[float] = []
+	for scene: PackedScene in [Level.BOSSES[0], Level.BOSSES[1], Level.BOSSES[2]]:
+		var boss: Boss = level.spawn(scene, player.ground + Vector2(100, 0))
+		for attack: int in {0: [0, 1, 2, 3], 1: [0, 1, 2, 3], 2: [0, 1]}[Level.BOSSES.find(scene)]:
+			boss.call(&"_begin_attack", attack)
+			shown.append(snappedf(boss._timer, 0.001))
+		if boss is Seer:
+			(boss as Seer)._lay_curse()
+			shown.append(snappedf((boss._warnings.back() as Curse)._fuse, 0.001))
+		for warning: Node2D in boss._warnings:
+			if is_instance_valid(warning):
+				warning.queue_free()
+		boss.queue_free()
+		level.enemies.erase(boss)
+		level.awake.erase(boss)
+	_expect("each attack of a boss shows for its share of the time: %s" % [shown], str(shown) == str([0.595, 0.7, 0.475, 0.55, 0.475, 0.225, 0.25, 0.49, 0.45, 0.56, 0.49]))
+	Bare.deathless = false
+	await _frames(3)
 
 
 ## The spearman thrusts down a strip he shows first: it hurts who stays in it, not who steps aside or dodges.

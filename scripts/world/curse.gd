@@ -9,15 +9,17 @@ var _level: Level
 var _ground: Vector2
 var _damage: float
 var _name: String
+var _fuse := FUSE
 var _age := 0.0
 
 
-static func create(level: Level, at: Vector2, damage: float, laid_by: String) -> Curse:
+static func create(level: Level, at: Vector2, damage: float, laid_by: String, fuse := FUSE) -> Curse:
 	var curse := Curse.new()
 	curse._level = level
 	curse._ground = at
 	curse._damage = damage
 	curse._name = laid_by
+	curse._fuse = fuse
 	curse.position = Iso.to_screen(at)
 	curse.material = Iso.glow()
 	curse.z_index = -1
@@ -31,7 +33,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_age += delta
 	queue_redraw()
-	if _age < FUSE:
+	if _age < _fuse:
 		return
 	queue_free()
 	_level.add_effect(Burst.create(_ground, RADIUS, Seer.COLOR))
@@ -43,7 +45,7 @@ func _process(delta: float) -> void:
 
 ## The same red as every other danger on the ground.
 func _circle() -> Telegraph:
-	var circle := Telegraph.create(Vector2.ZERO, RADIUS, FUSE)
+	var circle := Telegraph.create(Vector2.ZERO, RADIUS, _fuse)
 	circle.z_index = 0
 	return circle
 
@@ -52,7 +54,7 @@ func _draw() -> void:
 	var turn := Transform2D(_age * 1.5, Vector2.ZERO)
 	var squash := Transform2D(0.0, Iso.SQUASH, 0.0, Vector2.ZERO)
 	draw_set_transform_matrix(squash * turn)
-	var color := Color(Seer.COLOR, 0.35 + 0.6 * _age / FUSE)
+	var color := Color(Seer.COLOR, 0.35 + 0.6 * _age / _fuse)
 	for i: int in 3:
 		var way := Vector2.from_angle(TAU * i / 3.0) * RADIUS * 0.8
 		var next := Vector2.from_angle(TAU * (i + 1) / 3.0) * RADIUS * 0.8

@@ -15,6 +15,8 @@ const NUMBERS: Dictionary[StringName, String] = {
 	&"shock": "The most health lightning takes from you when you strike an enemy in the same water you stand in. A weak hit takes less. You are soaked there, so what that adds comes on top.",
 	&"touch_reach": "How close an enemy or boss must be to hurt you by contact alone, without an attack. 0 is only when you touch. 18 is about a step away. One enemy does it at most once a second, and never while it winds up an attack.",
 	&"touch_share": "How much contact with an enemy takes from you, in percent of its Damage on the enemy page. 50 is half of a hit. Bosses go by the number below instead.",
+	&"boss_near": "How long bosses warn you before a melee attack: Hrodvar's slam and leap, Gullveig's staff, Garm's bite and charge. 100 is how long it was at first, lower is less time to react.",
+	&"boss_far": "How long bosses warn you before a ranged attack: Hrodvar's axe and ground split, Gullveig's spears and curses. 100 is how long it was at first, lower is less time to react.",
 	&"boss_touch": "Contact with a boss takes this many times what contact with a Draugr takes. The Damage of the boss is only for its attacks.",
 	&"length": "How many stages you must clear to win. Every three stages are a round, with each place once. The bosses of round 2 have a new attack. In round 3 champions hold the arena, and the last stage has all three bosses. A run of three stages or fewer ends with one boss.",
 	&"round_health": "How much more health every enemy and boss has in round 2, in percent of the numbers on the enemy page. Round 3 adds it twice. 0 keeps them the same all the way. A round is three stages.",
@@ -178,6 +180,10 @@ static func number_now(main: Main, id: StringName) -> String:
 			return "In round 3: %d champions with %s health each." % [Bare.champions, _amount(Bare.in_round(Vector3(Bare.champion_health, 0.0, 0.0), Bare.ROUND * 2 + 1).x)]
 		&"soak_time", &"soak_lightning", &"soak_fire":
 			return "A hit of 20 does %s to the soaked if it is lightning, and %s if it is fire." % [_amount(20.0 * Bare.soaked(&"lightning")), _amount(20.0 * Bare.soaked(&"fire"))]
+		&"boss_near":
+			return "Seconds of warning now: slam %s, leap %s, staff %s, bite %s, charge %s." % [Jarl.SLAM_TIME, Jarl.LEAP_TIME, Seer.SWEEP_TIME, Garm.SNAP_TIME, Garm.CROUCH_TIME].map(func(time: float) -> String: return "%.2f" % Boss.near_windup(time))
+		&"boss_far":
+			return "Seconds of warning now: axe %s, ground split %s, spears %s, each curse %s." % [Jarl.THROW_TIME, Jarl.QUAKE_TIME, Seer.SPEAR_TIME, Curse.FUSE].map(func(time: float) -> String: return "%.2f" % Boss.far_windup(time))
 		&"touch_reach", &"touch_share", &"boss_touch":
 			var common := Bare.in_round(Bare.numbers_of(&"draugr"), level.depth).y * Bare.touch_share / 100.0
 			return "Contact with a Draugr takes %s from you now, with a boss %s.\nYou have %d health." % [_amount(hurt(main, common)), _amount(hurt(main, common * Bare.boss_touch)), roundi(player.max_health())]

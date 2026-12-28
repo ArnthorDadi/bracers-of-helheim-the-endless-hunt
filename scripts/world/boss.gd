@@ -98,6 +98,16 @@ func _walks_to(gap: float) -> float:
 	return minf(gap, touch_range() - 6.0) if Bare.on else gap
 
 
+## How long a blow of his own body shows before it lands, and how long one that reaches far does: in a bare run a
+## share of what it is in a hunt.
+static func near_windup(seconds: float) -> float:
+	return seconds * Bare.boss_near / 100.0 if Bare.on else seconds
+
+
+static func far_windup(seconds: float) -> float:
+	return seconds * Bare.boss_far / 100.0 if Bare.on else seconds
+
+
 ## By the second round of a bare run every boss has one more attack.
 func has_learned() -> bool:
 	return Bare.on and Bare.round_of(level.depth) > 1

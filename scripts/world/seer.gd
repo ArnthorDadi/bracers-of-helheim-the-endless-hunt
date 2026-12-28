@@ -162,18 +162,18 @@ func _begin_attack(attack: Attack) -> void:
 	_attack = attack
 	_side = -1.0 if randf() < 0.5 else 1.0
 	if attack == Attack.SWEEP:
-		_timer = SWEEP_TIME
+		_timer = near_windup(SWEEP_TIME)
 		_warn(Telegraph.create(ground, SWEEP_RADIUS, _timer / ailments.speed_factor()))
 		return
 	if attack == Attack.RING:
 		_curses_left = 2
-		_timer = RING_TIME
+		_timer = far_windup(RING_TIME)
 		return
 	if attack == Attack.CURSES:
 		_curses_left = 3 if _summons_left == 2 else 5
-		_timer = CURSE_GAP
+		_timer = far_windup(CURSE_GAP)
 		return
-	_timer = SPEAR_TIME
+	_timer = far_windup(SPEAR_TIME)
 	_spear_ends.clear()
 	var spears := 3 if _summons_left == 2 else 5
 	for i: int in spears:
@@ -212,10 +212,11 @@ func _lay_ring() -> void:
 		for i: int in RING_CURSES:
 			var spot := at + Vector2.from_angle(TAU * i / RING_CURSES) * RING_RADIUS
 			if not level.map.is_blocked(spot):
-				_warn(Curse.create(level, spot, damage * CURSE_DAMAGE, title))
+				_warn(Curse.create(level, spot, damage * CURSE_DAMAGE, title, far_windup(Curse.FUSE)))
+		# Never sooner: it is the time he has to step out of the last once the ring is gone.
 		_timer = RING_TIME
 		return
-	_warn(Curse.create(level, at, damage * CURSE_DAMAGE, title))
+	_warn(Curse.create(level, at, damage * CURSE_DAMAGE, title, far_windup(Curse.FUSE)))
 	_state = State.RECOVER
 	_timer = REST
 
@@ -224,10 +225,10 @@ func _lay_curse() -> void:
 	_curses_left -= 1
 	var at := level.player.ground
 	if _curses_left <= 0:
-		at = level.map.constrain(at + _his_speed * FORESIGHT, 10.0)
-	_warn(Curse.create(level, at, damage * CURSE_DAMAGE, title))
+		at = level.map.constrain(at + _his_speed * far_windup(FORESIGHT), 10.0)
+	_warn(Curse.create(level, at, damage * CURSE_DAMAGE, title, far_windup(Curse.FUSE)))
 	level.sound(&"hex", at)
-	_timer = CURSE_GAP
+	_timer = far_windup(CURSE_GAP)
 	if _curses_left <= 0:
 		_state = State.RECOVER
 		_timer = REST

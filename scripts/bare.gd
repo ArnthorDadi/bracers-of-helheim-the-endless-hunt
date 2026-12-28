@@ -41,6 +41,9 @@ static var shock := 3.0
 static var touch_reach := 18.0
 static var touch_share := 50.0
 static var boss_touch := 2.0
+## How long a boss's attacks show before they land, in percent of a hunt's: those of his own body, and those that reach far.
+static var boss_near := 70.0
+static var boss_far := 50.0
 ## How many patches of mud, ice and water lie on a stage, and how many spike plates in a barrow.
 static var patches := 6
 static var plates := 4
@@ -91,6 +94,8 @@ const NUMBERS: Array[Array] = [
 	[&"touch_reach", "Stages", "Contact: reach", 0.0, 200.0, 2.0],
 	[&"touch_share", "Stages", "Contact: % of damage", 0.0, 300.0, 5.0],
 	[&"boss_touch", "Stages", "Contact: boss times", 0.0, 20.0, 0.5],
+	[&"boss_near", "Stages", "Boss windup: melee (%)", 20.0, 200.0, 5.0],
+	[&"boss_far", "Stages", "Boss windup: ranged (%)", 20.0, 200.0, 5.0],
 	[&"plates", "Stages", "Spike plates *", 0, 20, 1],
 	[&"chests", "Stages", "Artifact chests *", 0, 2, 1],
 	[&"boss_runes", "Stages", "Runes from a boss", 0, 3, 1],

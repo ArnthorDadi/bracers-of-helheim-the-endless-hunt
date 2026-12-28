@@ -62,7 +62,7 @@ func _pose() -> Pose:
 		if _state == State.WINDUP:
 			return Pose.COIL
 		return Pose.CLAW if is_instance_valid(_axe) else Pose.STAND
-	if _state == State.WINDUP and (_attack == Attack.SLAM or _attack == Attack.QUAKE or _timer <= AIR_TIME):
+	if _state == State.WINDUP and (_attack == Attack.SLAM or _attack == Attack.QUAKE or _timer <= near_windup(AIR_TIME)):
 		return Pose.LIFT
 	if _state == State.RECOVER and REST - _timer < SMASH_TIME:
 		return Pose.SMASH
@@ -72,16 +72,16 @@ func _pose() -> Pose:
 ## Rears up before a slam, crouches before a leap, and is squashed when either lands.
 func _stretch() -> float:
 	if _attack == Attack.THROW:
-		return -0.1 * ease(1.0 - _timer / THROW_TIME, 0.5) if _state == State.WINDUP else 0.0
+		return -0.1 * ease(1.0 - _timer / far_windup(THROW_TIME), 0.5) if _state == State.WINDUP else 0.0
 	if _state == State.RECOVER:
 		return -0.26 * pow(_timer / REST, 3.0)
 	if _state != State.WINDUP:
 		return 0.0
 	if _attack == Attack.SLAM or _attack == Attack.QUAKE:
-		return 0.2 * ease(1.0 - _timer / (SLAM_TIME if _attack == Attack.SLAM else QUAKE_TIME), 0.5)
-	if _timer > AIR_TIME:
-		return CROUCH * ease(1.0 - (_timer - AIR_TIME) / (LEAP_TIME - AIR_TIME), 0.5)
-	return lerpf(CROUCH, 0.16 * _timer / AIR_TIME, minf(1.0, (AIR_TIME - _timer) / TAKE_OFF))
+		return 0.2 * ease(1.0 - _timer / (near_windup(SLAM_TIME) if _attack == Attack.SLAM else far_windup(QUAKE_TIME)), 0.5)
+	if _timer > near_windup(AIR_TIME):
+		return CROUCH * ease(1.0 - (_timer - near_windup(AIR_TIME)) / (near_windup(LEAP_TIME) - near_windup(AIR_TIME)), 0.5)
+	return lerpf(CROUCH, 0.16 * _timer / near_windup(AIR_TIME), minf(1.0, (near_windup(AIR_TIME) - _timer) / TAKE_OFF))
 
 
 func _think(delta: float) -> void:
@@ -96,7 +96,7 @@ func _think(delta: float) -> void:
 				_begin_attack(_choose(gap))
 		State.WINDUP:
 			if _attack == Attack.LEAP:
-				var progress := clampf(1.0 - _timer / AIR_TIME, 0.0, 1.0)
+				var progress := clampf(1.0 - _timer / near_windup(AIR_TIME), 0.0, 1.0)
 				ground = _leap_from.lerp(_strike_at, progress)
 				_lift = sin(progress * PI) * 120.0
 			if _timer <= 0.0:
@@ -126,11 +126,11 @@ func _begin_attack(attack: Attack) -> void:
 	_attack = attack
 	if attack == Attack.THROW:
 		_strike_at = _line_end(ground.direction_to(level.player.ground), THROW_RANGE)
-		_timer = THROW_TIME
+		_timer = far_windup(THROW_TIME)
 		_warn(Lane.create(ground, _strike_at, ThrownAxe.RADIUS, _timer / ailments.speed_factor()))
 		return
 	if attack == Attack.QUAKE:
-		_timer = QUAKE_TIME
+		_timer = far_windup(QUAKE_TIME)
 		_splits.clear()
 		for i: int in QUAKE_LINES:
 			# The first runs right at him.
@@ -140,7 +140,7 @@ func _begin_attack(attack: Attack) -> void:
 	var leap := attack == Attack.LEAP
 	_leap_from = ground
 	_strike_at = level.map.constrain(level.player.ground, radius) if leap else ground
-	_timer = LEAP_TIME if leap else SLAM_TIME
+	_timer = near_windup(LEAP_TIME) if leap else near_windup(SLAM_TIME)
 	_warn(Telegraph.create(_strike_at, _strike_radius(), _timer / ailments.speed_factor()))
 
 
