@@ -1,6 +1,6 @@
 class_name RuneStoneView
 extends ScreenFrame
-## Carves runes he does not know yet, and is where he chooses the skill rune his hunts begin with.
+## A page of the start menu. Carves runes he does not know yet, and is where he chooses the skill rune his hunts begin with.
 ## A hunt turns up only that rune and the known supports that feed it.
 
 ## The height the list has, from under the renown down to the words in the corner.
@@ -15,6 +15,8 @@ const WIDE := 780.0
 const LEAST_ROW := 24.0
 
 var inventory: Inventory
+## A hunt is half done: its bracer holds the skill it began with, so the main rune stands until that hunt is over.
+var on_hunt := false
 var _menu: MenuList
 ## The second column, when one would have to scroll. Null when one holds them all.
 var _menu2: MenuList
@@ -42,7 +44,7 @@ var _rows: Array[Button] = []
 
 func _init() -> void:
 	super()
-	heading = "Rune stone"
+	heading = "Runes"
 	line = "Renown carves new runes. Choose your main rune: a hunt turns up only the supports you know that feed it."
 	add_child(_card)
 
@@ -81,7 +83,7 @@ func main_words() -> String:
 
 func _refresh() -> void:
 	clear_purse()
-	add_purse(&"renown", "%d renown" % inventory.renown, Station.RUNE)
+	add_purse(&"renown", "%d renown" % inventory.renown, Palette.RENOWN)
 	var owner_now := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
 	var focused := _rows.find(owner_now)
 	if _scroll != null:
@@ -212,7 +214,7 @@ func tell(button: Button) -> Dictionary:
 		# Under the row, so the card covers neither the row nor the name of the rune he has chosen.
 		var row := here * _mains.get_global_rect()
 		return {"title": skill.title, "color": skill.color, "picture": RuneArt.texture(skill), "hung": true,
-			"text": BuildText.rune(skill, -1, inventory.bracer, main_line(skill.id == inventory.main_rune)),
+			"text": BuildText.rune(skill, -1, inventory.bracer, main_line(skill.id == inventory.main_rune, on_hunt)),
 			"beside": Rect2(row.position + Vector2(-HoverCard.GAP, MAIN_SIZE + 10.0), Vector2.ZERO)}
 	var rune := _shown[button]
 	var told := {"title": rune.title, "color": rune.color, "picture": RuneArt.texture(rune),
@@ -343,7 +345,9 @@ static func gap_fit(rows: int) -> float:
 
 
 ## What a click on a known skill rune does.
-static func main_line(chosen: bool) -> String:
+static func main_line(chosen: bool, hunting := false) -> String:
+	if hunting and not chosen:
+		return "Your main rune can change once this hunt is over"
 	return "Your main rune: every hunt begins with it" if chosen else "Click to make it your main rune"
 
 
@@ -364,6 +368,9 @@ static func text_of(rune: Rune, short := false) -> String:
 
 
 func _choose(id: StringName) -> void:
+	if on_hunt and id != inventory.main_rune:
+		UiSound.deny()
+		return
 	if id != inventory.main_rune and inventory.choose_main(id):
 		Sound.play(&"power_up")
 	_refresh()

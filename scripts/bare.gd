@@ -2,7 +2,7 @@ class_name Bare
 extends RefCounted
 ## The bare run: is the fight fun on its own? One skill, the dead, their bosses and the places they stand in.
 ## A room shuts behind him until it is cleared, and what falls there leaves experience for his levels. No loot, no
-## hall, no other upgrade, and nothing is saved. A fall starts it over.
+## upgrades from the menu, and nothing is saved. A fall starts it over.
 ## The rest of the game is only switched off here, so a system comes back by taking its check of `on` away.
 
 ## True while a bare run is played. Main sets it as it starts.

@@ -6,6 +6,11 @@ signal closed
 signal changed
 ## He asked what the keys do.
 signal controls_wanted
+## He wants all of his progress gone.
+signal wipe_wanted
+
+## Whether there is progress to delete here. Not from the pause menu: the game he plays would write it again.
+var can_wipe := false
 
 
 ## Each setting's slider or switch, by the name of its value in Settings.
@@ -48,6 +53,8 @@ func _ready() -> void:
 		_commit())
 	add_item("Controls", controls_wanted.emit)
 	add_item("Reset to defaults", _reset)
+	if can_wipe:
+		tint(add_item("Delete my progress", wipe_wanted.emit), Palette.DANGER.darkened(0.15), Palette.DANGER)
 	add_item("Back", closed.emit)
 
 

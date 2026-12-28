@@ -255,10 +255,10 @@ func _add_tile(place: ItemTile.Place, index: int, at: Vector2, tile_size: Vector
 ## Said when he reaches for an orb on a stage.
 ## There is no bag to take things out into.
 const NO_BAG_RUNE := "Drag it to another socket, or Enter and choose one. Shift + right click, or Shift + Delete, destroys a support."
-const NO_CRAFTING := "Crafting waits for the hall, between stages."
+const NO_CRAFTING := "Crafting waits until you make ready, between stages."
 
 
-## Orbs change gear only in the hall, where he stands between two stages. On a stage he fights with what he has.
+## Orbs change gear only while he makes ready, between two stages. On a stage he fights with what he has.
 func can_craft() -> bool:
 	return ready_stage > 0 or player.level == null or player.level.is_home
 

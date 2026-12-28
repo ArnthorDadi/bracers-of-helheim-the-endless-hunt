@@ -58,7 +58,7 @@ static func worn_bracer(worn: Bracer) -> String:
 	return "\n".join(lines)
 
 
-## On a stage: what it does, and that it waits for the hall.
+## On a stage: what it does, and that it waits until he makes ready.
 static func orb_waiting(p_orb: Orb) -> String:
 	return "\n".join([quiet("You have %d" % p_orb.count), Orb.TEXTS[p_orb.kind], "", colored(BracerScreen.NO_CRAFTING, WORSE)])
 

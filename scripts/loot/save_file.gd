@@ -34,6 +34,7 @@ static func write(path: String, inventory: Inventory, depth: int) -> bool:
 		"records": inventory.records,
 		"trophies": inventory.trophies,
 		"found": inventory.found,
+		"seen": inventory.seen.map(func(id: StringName) -> String: return String(id)),
 		"cursed_trophies": inventory.cursed_trophies,
 		"grave": [inventory.grave_stage, inventory.grave_gift, inventory.grave_by],
 		"oaths": inventory.oaths,
@@ -124,6 +125,12 @@ static func read(path: String, inventory: Inventory) -> Dictionary:
 	inventory.blessings.unpack(data["blessings"])
 	# Saves from before there were artifacts have none.
 	inventory.artifacts.unpack(data.get("artifacts"))
+	# Saves from before the collection counted them have only what he holds now.
+	inventory.seen.clear()
+	var kept_seen: Variant = data.get("seen")
+	for id: Variant in ((kept_seen as Array) if kept_seen is Array else []) + inventory.artifacts.held:
+		if (id is String or id is StringName) and not Artifacts.row(StringName(id)).is_empty() and not inventory.seen.has(StringName(id)):
+			inventory.seen.append(StringName(id))
 	# Saves from before there were levels have none.
 	if data.get("growth") is Array:
 		inventory.growth.unpack(data["growth"])
@@ -149,15 +156,18 @@ static func peek_depth(path: String) -> int:
 
 
 ## What a menu tells of the saved game without loading it: "depth", "gold", "runes" on the bracer,
-## its "bracer" title and "color", and "age" in seconds since it was written. Empty with no readable save.
+## its "bracer" title and "color", "age" in seconds since it was written, and whether a hunt is "begun": then
+## it can be gone on with. Empty with no readable save.
 static func peek(path: String) -> Dictionary:
 	var data := _parse(path)
 	if data.is_empty():
 		return {}
 	var bracer := _unpack_bracer(data["bracer"])
+	var hunt: Variant = data.get("hunt")
 	return {
 		"depth": maxi(1, int(data["depth"])),
 		"gold": int(data["gold"]),
+		"begun": int(data["depth"]) > 1 or (hunt is Array and (hunt as Array).size() == 2 and (hunt as Array)[1] is Array and not ((hunt as Array)[1] as Array).is_empty()),
 		"bracer": "" if bracer == null else bracer.title,
 		"color": Color.WHITE if bracer == null else bracer.color(),
 		"runes": 0 if bracer == null else bracer.sockets.filter(func(rune: Rune) -> bool: return rune != null).size(),

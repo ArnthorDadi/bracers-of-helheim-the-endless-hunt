@@ -1,19 +1,16 @@
 class_name Title
 extends Control
-## First screen: continue, start over, change settings or quit.
+## The start menu, and all there is between two hunts: start one, spend what the last one earned, look at what
+## he has found, spar, change settings or quit.
 
 const MENU_AT := Vector2(78, 372)
 ## Of a row that destroys something.
 const DANGER := Palette.DANGER
-## Added to the name of a save that New game replaced. Only the last one is kept.
+## Added to the name of a save he deleted. Only the last one is kept.
 const OLD := ".old"
 
 ## Set before the scene enters the tree. Empty means no save, as scripted playtests need.
 var save_path := "user://save.json"
-
-## Whether the menu offers the whole game too: hunts, home, the map, sparring. This branch plays the bare run
-## alone; `-- whole` on the command line, and the playtest of the menu, ask for the rest.
-static var whole := false
 
 ## True once this run of the game has gone sparring, so that leaving it comes back to the menu.
 static var _sparred := false
@@ -22,6 +19,10 @@ static var _sparred := false
 var _spar_chosen := ""
 ## The skill chosen for a bare run. Empty when it is not that.
 var _bare_chosen: StringName = &""
+## He wants a new hunt though one is half done.
+var _anew := false
+## What the save holds, for the pages that show and spend it.
+var _bag: Inventory
 var _page: MenuList
 var _leaving := false
 var _art := TitleGate.new()
@@ -29,7 +30,6 @@ var _curtain := ColorRect.new()
 
 
 func _ready() -> void:
-	whole = whole or OS.get_cmdline_user_args().has("whole")
 	Settings.load_once()
 	Settings.apply_to_window(get_window())
 	Sound.apply_settings()
@@ -100,21 +100,18 @@ static func grouped(number: int) -> String:
 	return out
 
 
-## The first page is no list: its choices lie in a row under the gate, and the gate answers the chosen one.
+## The first page is no list: its choices lie in two rows under the gate, and the gate answers the chosen one.
+## The upper row starts something, the lower is what he owns and the rest.
 func show_menu() -> void:
 	if _page != null:
 		_page.queue_free()
 		_page = null
 	_art.clear_rows()
-	if not whole:
-		_art.depth = 0
-		_art.add_row("Play", show_bare, TitleGate.Mood.READY, "One skill, nine stages")
-		_add_last_rows()
-		return
 	var saved := SaveFile.peek(save_path)
 	var depth: int = saved.get("depth", 0)
+	var begun: bool = saved.get("begun", false)
 	_art.depth = depth
-	if depth > 0:
+	if begun:
 		var note := "Stage %d   ·   %s gold   ·   saved %s" % [depth, grouped(saved["gold"]), SaveFile.ago(saved["age"])]
 		var color := MenuList.NOTE
 		if saved["bracer"] != "":
@@ -122,23 +119,75 @@ func show_menu() -> void:
 			note += "   ·   %s   ·   %d rune%s" % [saved["bracer"], runes, "" if runes == 1 else "s"]
 			color = (saved["color"] as Color).lerp(MenuList.NOTE, 0.25)
 		_art.add_row("Continue", play, TitleGate.Mood.READY, note, color)
-	_art.add_row("New game", play if depth == 0 else ask_new_game.bind(saved), TitleGate.Mood.READY, "Start at stage 1" if depth == 0 else "Start again at stage 1")
+	var broken := saved.is_empty() and save_path != "" and FileAccess.file_exists(save_path)
+	_art.add_row("New hunt", ask_new_hunt.bind(saved) if begun else play, TitleGate.Mood.READY,
+		"Your save cannot be read. It is set aside, and you start with nothing" if broken else "Hunt your way out of Hel: %d stages" % Run.LENGTH, DANGER if broken else MenuList.NOTE)
 	_art.add_row("Bare run", show_bare, TitleGate.Mood.READY, "One skill, nine stages. Nothing is saved")
 	_art.add_row("Sparring", show_sparring, TitleGate.Mood.SPAR, "Fight one kind of enemy")
-	_add_last_rows()
-
-
-func _add_last_rows() -> void:
+	_art.next_line()
+	_read_bag()
+	_art.add_row("Upgrades", show_upgrades, TitleGate.Mood.MARKS, "%d %s to spend on what no fall can take" % [_bag.souls, "soul" if _bag.souls == 1 else "souls"], Palette.SOUL)
+	_art.add_row("Runes", show_runes, TitleGate.Mood.MARKS, "%d renown to carve new runes. Your hunts begin with %s" % [_bag.renown, RuneLibrary.find(_bag.main_rune).title], Palette.RENOWN)
+	_art.add_row("Collection", show_collection, TitleGate.Mood.MARKS, "Bosses, artifacts, runes and gifts you have found")
 	_art.add_row("Settings", show_settings, TitleGate.Mood.MARKS, "Sound, screen and controls")
 	_art.add_row("Quit", get_tree().quit, TitleGate.Mood.LEAVE, "They will wait", MenuList.NOTE, DANGER)
 	_art.show_rows(true)
 
 
+## Reads the save anew. A broken one is left where it is: the game sets it aside when a hunt begins.
+func _read_bag() -> void:
+	_bag = Inventory.new()
+	if save_path != "" and not SaveFile.peek(save_path).is_empty():
+		SaveFile.read(save_path, _bag)
+	RuneLibrary.known = _bag.known
+	RuneLibrary.main = _bag.main_rune
+
+
+func show_upgrades() -> void:
+	var page := WellView.new()
+	page.inventory = _bag
+	_open_screen(page)
+
+
+func show_runes() -> void:
+	var page := RuneStoneView.new()
+	page.inventory = _bag
+	page.on_hunt = SaveFile.peek(save_path).get("begun", false)
+	_open_screen(page)
+
+
+func show_collection() -> void:
+	var page := CollectionView.new()
+	page.inventory = _bag
+	_open_screen(page)
+
+
+## A full page over the menu. What he buys or chooses there is written at once.
+func _open_screen(page: ScreenFrame) -> void:
+	_art.show_rows(false)
+	# The name over the gate would show through beside the page's heading.
+	_art.modulate = Color.WHITE.darkened(0.7)
+	add_child(page)
+	var depth: int = SaveFile.peek(save_path).get("depth", 1)
+	var keep := func() -> void:
+		if save_path != "":
+			SaveFile.write(save_path, page.get("inventory"), depth)
+	_bag.changed.connect(keep)
+	page.closed.connect(func() -> void:
+		page.queue_free()
+		_art.modulate = Color.WHITE
+		if not is_queued_for_deletion():
+			show_menu())
+	page.open()
+
+
 func show_settings() -> void:
 	var menu := SettingsMenu.new()
 	menu.carved = true
+	menu.can_wipe = not SaveFile.peek(save_path).is_empty()
 	menu.closed.connect(show_menu)
 	menu.controls_wanted.connect(show_controls)
+	menu.wipe_wanted.connect(ask_wipe)
 	_open(menu)
 
 
@@ -149,21 +198,32 @@ func show_controls() -> void:
 	_open(menu)
 
 
-## `saved` is what SaveFile.peek told of the game that would be lost.
-func ask_new_game(saved: Dictionary) -> void:
+## `saved` is what SaveFile.peek told of the hunt that would end.
+func ask_new_hunt(saved: Dictionary) -> void:
 	var menu := MenuList.new()
 	menu.carved = true
-	menu.add_heading("Start over? This deletes your saved game:", 24)
-	menu.add_note("Stage %d   ·   %s gold   ·   all your loot and runes" % [saved["depth"], grouped(saved["gold"])], Palette.TEXT)
-	if saved["bracer"] != "":
-		menu.add_note(saved["bracer"], saved["color"])
+	menu.add_heading("Give up the hunt you are on?", 24)
+	menu.add_note("Stage %d   ·   %s gold   ·   all you found on it" % [saved["depth"], grouped(saved["gold"])], Palette.TEXT)
+	menu.add_note("Souls, renown, upgrades and runes stay yours.")
 	menu.add_note("").custom_minimum_size.y = 6
-	menu.add_item("Keep my save", show_menu)
-	var delete := menu.add_item("Delete it and start over", func() -> void:
+	menu.add_item("Keep my hunt", show_menu)
+	menu.tint(menu.add_item("Give it up and hunt anew", func() -> void:
+		_anew = true
+		play()), DANGER.darkened(0.15), DANGER)
+	_open(menu)
+
+
+func ask_wipe() -> void:
+	var menu := MenuList.new()
+	menu.carved = true
+	menu.add_heading("Delete all your progress?", 24)
+	menu.add_note("Souls, renown, upgrades, runes, your collection and the hunt you are on.", Palette.TEXT)
+	menu.add_note("").custom_minimum_size.y = 6
+	menu.add_item("Keep it", show_settings)
+	menu.tint(menu.add_item("Delete it", func() -> void:
 		# Set aside, not destroyed: a wrong press can still be undone by hand.
 		DirAccess.rename_absolute(save_path, save_path + OLD)
-		play())
-	menu.tint(delete, DANGER.darkened(0.15), DANGER)
+		show_menu()), DANGER.darkened(0.15), DANGER)
 	_open(menu)
 
 
@@ -203,7 +263,7 @@ func play() -> void:
 	if _page != null:
 		_page.queue_free()
 		_page = null
-	var depth: int = SaveFile.peek(save_path).get("depth", 0)
+	var depth: int = 1 if _anew else SaveFile.peek(save_path).get("depth", 0)
 	_art.entered.connect(_start, CONNECT_ONE_SHOT)
 	_art.enter("Bare run" if _bare_chosen != &"" else "Sparring" if _spar_chosen != "" else "Stage %s" % TitleGate.roman(maxi(depth, 1)))
 
@@ -212,6 +272,7 @@ func _start() -> void:
 	var main: Main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	main.save_path = save_path
 	main.bare = _bare_chosen
+	main.anew = _anew
 	main.spar = _spar_chosen if _spar_chosen != "" else _spar_request()
 	_sparred = _sparred or main.spar != ""
 	get_tree().root.add_child(main)
