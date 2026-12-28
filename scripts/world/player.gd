@@ -27,6 +27,8 @@ var _splash_left := 0.0
 var _mud_left := 0.0
 ## Seconds until he is dry again.
 var soaked_left := 0.0
+## Seconds until lava burns him again.
+var _lava_left := 0.0
 var _drip_age := 0.0
 ## The way he slides over ice, on the ground a second. Zero when he does not.
 var _slide := Vector2.ZERO
@@ -363,6 +365,7 @@ func place(at: Vector2) -> void:
 	_slide = Vector2.ZERO
 	_mud_left = 0.0
 	soaked_left = 0.0
+	_lava_left = 0.0
 	_body.muddy(0.0)
 	_run_time = 0.0
 	_dodge_left = 0.0
@@ -435,6 +438,22 @@ func take_damage(amount: float, heavy := false, attacker := "", element := &"") 
 	if is_dead() or _taken or _grace_left > 0.0 or _stand_left > 0.0 or is_dodging() or (Bare.on and Bare.deathless):
 		return
 	_grace_left = HIT_GRACE
+	_lose(amount, heavy, attacker, element)
+
+
+## Lava under him. It burns whether or not something has just hit him, and it spares him nothing that comes after:
+## else he would be safe from the dead in it.
+func _scald() -> void:
+	if is_dead() or _taken or _stand_left > 0.0 or is_dodging() or _arrive_left > 0.0 or Bare.deathless or Bare.lava_damage <= 0.0:
+		return
+	_lava_left = Bare.lava_wait
+	var sparks := Dust.create(ground, 6, Vector2.ZERO)
+	sparks.color = Mire.LAVA_HOT
+	level.add_effect(sparks)
+	_lose(Bare.lava_damage, false, "Lava", &"fire")
+
+
+func _lose(amount: float, heavy: bool, attacker: String, element: StringName) -> void:
 	last_hit_by = attacker
 	if is_soaked():
 		amount *= Bare.soaked(element)
@@ -494,6 +513,9 @@ func _feel_floor(delta: float) -> void:
 	_body.muddy(minf(1.0, 0.35 + 0.65 * _mud_left / maxf(Bare.mud_time, 0.001)) if is_muddy() else 0.0)
 	soaked_left = Bare.soak_time if level.soaks_at(ground) else maxf(0.0, soaked_left - delta)
 	_drip_age += delta
+	_lava_left -= delta
+	if mire != null and mire.kind == Mire.Kind.LAVA and _lava_left <= 0.0:
+		_scald()
 	if mire == null or mire.kind != Mire.Kind.ICE:
 		_slide = Vector2.ZERO
 	elif not is_sliding() and _velocity != Vector2.ZERO:
@@ -538,7 +560,7 @@ func _run(move: Vector2, delta: float) -> void:
 		return
 	if move != Vector2.ZERO:
 		var mire := level.mire_at(ground)
-		_velocity = move * run_speed() * (1.0 + SPRINT * sprint()) * (Bare.mud_speed / 100.0 if is_muddy() else mire.slow() if mire != null else 1.0)
+		_velocity = move * run_speed() * (1.0 + SPRINT * sprint()) * minf(Bare.mud_speed / 100.0 if is_muddy() else 1.0, mire.slow() if mire != null else 1.0)
 		# What holds him shows at his feet: he kicks it up as he wades.
 		_splash_left -= delta
 		if (mire != null or is_muddy()) and _splash_left <= 0.0:

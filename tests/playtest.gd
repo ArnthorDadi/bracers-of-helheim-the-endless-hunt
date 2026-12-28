@@ -7992,8 +7992,8 @@ func _check_bare_floor() -> void:
 		found[stage] = level.mires.map(func(one: Mire) -> Mire.Kind: return one.kind)
 		if stage == 1:
 			_expect("as many lie there as it says: %d patches, %d plates" % [level.mires.size(), level.plates.size()], level.mires.size() == Bare.patches and level.plates.size() == Bare.plates)
-	_expect("mud and water in the barrow, mud in the forge, ice and water in the ice", found[1].has(Mire.Kind.MUD) and found[1].has(Mire.Kind.WATER) and not found[1].has(Mire.Kind.ICE)
-		and found[2].all(func(kind: Mire.Kind) -> bool: return kind == Mire.Kind.MUD) and found[3].has(Mire.Kind.ICE) and found[3].has(Mire.Kind.WATER) and not found[3].has(Mire.Kind.MUD))
+	_expect("mud and water in the barrow, lava and mud in the forge, ice and water in the ice", found[1].has(Mire.Kind.MUD) and found[1].has(Mire.Kind.WATER) and not found[1].has(Mire.Kind.ICE)
+		and found[2].has(Mire.Kind.LAVA) and found[2].all(func(kind: Mire.Kind) -> bool: return kind in [Mire.Kind.MUD, Mire.Kind.LAVA]) and found[3].has(Mire.Kind.ICE) and found[3].has(Mire.Kind.WATER) and not found[3].has(Mire.Kind.MUD))
 	Menace.mire = 0.0
 	_main._start_bare_stage(1)
 	await process_frame
@@ -8118,6 +8118,39 @@ func _check_bare_floor() -> void:
 	_expect("so is one of the dead who was in it: %.1f s" % foe._soaked_left, foe._soaked_left > 9.0 and [struck.call(&"lightning"), struck.call(&"fire"), struck.call(&"ice"), struck.call(&"physical")] == [150.0, 50.0, 100.0, 100.0])
 	foe._soaked_left = 0.0
 	_expect("and no longer when he has dried", [struck.call(&"lightning"), struck.call(&"fire")] == [100.0, 100.0])
+	# Lava slows him and burns him over and over, and spares him from nothing else.
+	foe.ground = home + Vector2(-900.0, 0)
+	var lava: Mire = lay.call(Mire.Kind.LAVA)
+	player.soaked_left = 0.0
+	player._lava_left = 0.0
+	player.health = player.max_health()
+	player._grace_left = 0.0
+	player.ground = lava.ground + Vector2(tile, 0)
+	await _frames(3)
+	_expect("lava burns him as he steps in, and slows him: %.1f" % player.health, player.max_health() - player.health == Bare.lava_damage and level.slow_at(player.ground) == Bare.lava_speed / 100.0)
+	player.take_damage(5.0)
+	_expect("a claw still hurts him in it", player.max_health() - player.health == Bare.lava_damage + 5.0)
+	await _frames(60)
+	_expect("it burns on, right after a claw too: %.1f" % player.health, player.max_health() - player.health == Bare.lava_damage * 3.0 + 5.0)
+	player.ground = home
+	var out := player.health
+	await _frames(60)
+	_expect("out of it no more", player.health == out)
+	player.health = player.max_health()
+	player.place(home)
+	await dash.call()
+	_expect("a dash crosses it unhurt: %.1f" % player.health, player.ground.x > lava.ground.x + tile and player.health == player.max_health())
+	player.ground = lava.ground + Vector2(tile, 0)
+	player.soaked_left = 5.0
+	player._lava_left = 0.0
+	player.health = player.max_health()
+	await _frames(3)
+	_expect("less while he is soaked", is_equal_approx(player.max_health() - player.health, Bare.lava_damage * 0.5))
+	player.soaked_left = 0.0
+	player.health = 1.0
+	player._lava_left = 0.0
+	await _frames(3)
+	_expect("it can kill him", player.is_dead() and player.last_hit_by == "Lava")
 	await _close()
 
 

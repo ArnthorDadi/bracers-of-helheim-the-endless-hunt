@@ -1,17 +1,18 @@
 class_name Mire
 extends Node2D
-## A patch of mud, ice or water on the floor: a place to lead the dead through, and one not to be caught in.
+## A patch of mud, ice, water or lava on the floor: a place to lead the dead through, and one not to be caught in.
 ## Mud slows whoever walks in it. In a bare run it sticks to his boots: he stays slow and his dodge short for a while
 ## after (Player). On ice he slides the way he came until he is off it. Water slows a little, carries lightning, and soaks
 ## whoever was in it: for a while lightning does more to him and fire less (Bare.soaked).
+## Lava slows, and burns him for as long as he stands in it (Player).
 ## A dodge begun outside crosses any of them at full speed.
 ## It covers whole tiles of the floor and is cut from paper like the rest of the world: a sheet laid on the stones,
 ## with a pale cut edge and a thrown shadow, and sheets sunk into it that get darker toward the middle. The joints
 ## of the floor run on through all of them.
 
 ## Mud lies in barrows and forges and holds hard. Meltwater lies in the ice caves: wider, and holds less.
-## Ice lies there too, but only in a bare run.
-enum Kind { MUD, WATER, ICE }
+## Ice lies there too, but only in a bare run, and so does lava in the forges.
+enum Kind { MUD, WATER, ICE, LAVA }
 
 ## The share of his speed anyone keeps in mud, and in water.
 const SLOW := 0.55
@@ -26,6 +27,13 @@ const WET := Color(0.3, 0.22, 0.14, 0.75)
 const MUD_SHEETS: Array[Color] = [Color(0.37, 0.25, 0.15), Color(0.27, 0.175, 0.105), Color(0.185, 0.118, 0.075)]
 const WATER_SHEETS: Array[Color] = [Color(0.36, 0.6, 0.74), Color(0.2, 0.41, 0.58), Color(0.11, 0.26, 0.43)]
 const ICE_SHEETS: Array[Color] = [Color(0.72, 0.88, 0.95), Color(0.58, 0.79, 0.9), Color(0.5, 0.72, 0.86)]
+## A crust that has cooled, and the hotter the further in.
+const LAVA_SHEETS: Array[Color] = [Color(0.36, 0.09, 0.06), Color(0.86, 0.27, 0.07), Color(1.0, 0.53, 0.13)]
+const LAVA_LIGHT := Color(1.0, 0.42, 0.12)
+const LAVA_HOT := Color(1.0, 0.86, 0.42)
+## Bubbles that swell in it and burst, and the seconds one takes.
+const BUBBLES := 5
+const BUBBLE_TIME := 1.5
 const DROP := Color(0.45, 0.8, 1.0)
 const ICE_LIGHT := Color(0.9, 0.97, 1.0, 0.85)
 const CRACKS := 6
@@ -69,13 +77,17 @@ var _sheets: Array[PackedVector2Array] = []
 var _colors: PackedColorArray = []
 var _outline: PackedVector2Array = []
 var _cracks: Array[PackedVector2Array] = []
+## Lava moves: its bubbles are drawn on their own, so that the sheets need not be drawn again.
+var _bubbles: Node2D
+var _halo: Sprite2D
+var _age := 0.0
 
 
 ## `dice_seed` says which tiles it covers and how it is cut. With a `map`, only floor outside the boss's arena.
 static func create(at: Vector2, dice_seed: int, p_reach := REACH, p_kind := Kind.MUD, map: DungeonMap = null) -> Mire:
 	var mire := Mire.new()
 	mire.kind = p_kind
-	if p_kind != Kind.MUD:
+	if p_kind == Kind.WATER or p_kind == Kind.ICE:
 		p_reach *= WATER_WIDE
 	mire.ground = at
 	mire.reach = p_reach
@@ -91,7 +103,7 @@ static func create(at: Vector2, dice_seed: int, p_reach := REACH, p_kind := Kind
 
 ## The middle and its four neighbours always, so it is one piece without holes.
 func _choose_tiles(dice: RandomNumberGenerator, map: DungeonMap) -> void:
-	var water := kind != Kind.MUD
+	var water := kind == Kind.WATER or kind == Kind.ICE
 	for x: int in range(-2, 3):
 		for y: int in range(-2, 3):
 			var far := absi(x) + absi(y)
@@ -111,7 +123,7 @@ func _choose_tiles(dice: RandomNumberGenerator, map: DungeonMap) -> void:
 ## Everything that is drawn, worked out once.
 func _cut(dice: RandomNumberGenerator) -> void:
 	_outline = _trace(dice)
-	var colors: Array[Color] = [MUD_SHEETS, WATER_SHEETS, ICE_SHEETS][kind]
+	var colors: Array[Color] = [MUD_SHEETS, WATER_SHEETS, ICE_SHEETS, LAVA_SHEETS][kind]
 	_lay(Transform2D(0.0, FALLS) * _outline, SHADOW)
 	_lay(_outline, Paper.EDGE if Paper.on else RIM)
 	var shades: Dictionary[Vector2i, float] = {}
@@ -131,7 +143,7 @@ func _cut(dice: RandomNumberGenerator) -> void:
 		var tile: Vector2i = tiles[dice.randi() % tiles.size()]
 		var at := _place(Vector2(tile) + Vector2(dice.randf_range(-0.2, 0.2), dice.randf_range(-0.2, 0.2)))
 		var long := dice.randf_range(7.0, 13.0)
-		_lay([at + Vector2(-long, 0.0), at + Vector2(-long * 0.2, -1.8), at + Vector2(long, 0.0), at + Vector2(long * 0.2, 1.4)], colors[0].lightened(0.18))
+		_lay([at + Vector2(-long, 0.0), at + Vector2(-long * 0.2, -1.8), at + Vector2(long, 0.0), at + Vector2(long * 0.2, 1.4)], LAVA_HOT if kind == Kind.LAVA else colors[0].lightened(0.18))
 	if kind == Kind.ICE:
 		_crack(dice)
 
@@ -201,11 +213,14 @@ static func kind_in(biome: Biome) -> Kind:
 	return Kind.WATER if biome != null and biome.kind == Biome.Kind.ICE else Kind.MUD
 
 
-## What the next patch of a bare stage is: `at` counts them. Water lies among the mud and among the ice.
+## What the next patch of a bare stage is: `at` counts them. Water lies among the mud and among the ice, and mud among
+## the lava of the forges.
 static func kind_of(biome: Biome, at: int) -> Kind:
 	if not Bare.on:
 		return kind_in(biome)
-	if biome.kind != Biome.Kind.FORGE and at % 3 == 2:
+	if biome.kind == Biome.Kind.FORGE:
+		return Kind.MUD if at % 3 == 2 else Kind.LAVA
+	if at % 3 == 2:
 		return Kind.WATER
 	return Kind.ICE if biome.kind == Biome.Kind.ICE else Kind.MUD
 
@@ -217,6 +232,8 @@ func slow() -> float:
 			return WADE
 		Kind.ICE:
 			return 1.0
+		Kind.LAVA:
+			return Bare.lava_speed / 100.0
 	return Bare.mud_speed / 100.0 if Bare.on else SLOW
 
 
@@ -230,6 +247,8 @@ static func drip(on: CanvasItem, tall: float, wide: float, age := 0.0) -> void:
 
 ## The colour of what he kicks up in it.
 func splash() -> Color:
+	if kind == Kind.LAVA:
+		return LAVA_HOT
 	return Color(WATER_LIGHT, 0.8) if kind == Kind.WATER else ICE_LIGHT if kind == Kind.ICE else Color(WET, 0.9)
 
 
@@ -255,14 +274,46 @@ func charge() -> void:
 
 
 func _ready() -> void:
-	set_process(false)
+	set_process(kind == Kind.LAVA)
+	if kind == Kind.LAVA:
+		_halo = Glow.halo(LAVA_LIGHT, reach * 1.5, 0.3)
+		# As flat as the floor it lies on.
+		_halo.scale.y *= 0.55
+		add_child(_halo)
+		_bubbles = Node2D.new()
+		_bubbles.draw.connect(_draw_bubbles)
+		add_child(_bubbles)
 
 
 func _process(delta: float) -> void:
+	if kind == Kind.LAVA:
+		_age += delta
+		_halo.modulate.a = 0.3 + 0.07 * sin(_age * 1.7 + ground.x)
+		_bubbles.queue_redraw()
+		return
 	_arc_left -= delta
 	queue_redraw()
 	if _arc_left <= 0.0:
 		set_process(false)
+
+
+## Each swells in a place of its own, bursts into a ring, and the next comes up elsewhere.
+func _draw_bubbles() -> void:
+	for i: int in BUBBLES:
+		var turn := _age / BUBBLE_TIME + i / float(BUBBLES)
+		var share := fposmod(turn, 1.0)
+		var where := absi(hash([floori(turn), i, tiles.size()]))
+		var tile: Vector2i = tiles[where % tiles.size()]
+		var at := _place(Vector2(tile) + Vector2(where / 7 % 100 - 50, where / 701 % 100 - 50) * 0.005)
+		_bubbles.draw_set_transform(at, 0.0, Vector2(1.0, 0.6))
+		if share < 0.75:
+			var wide := 6.5 * sqrt(share / 0.75)
+			_bubbles.draw_circle(Vector2.ZERO, wide + 1.5, LAVA_SHEETS[0])
+			_bubbles.draw_circle(Vector2.ZERO, wide, LAVA_HOT)
+		else:
+			var gone := (share - 0.75) / 0.25
+			_bubbles.draw_arc(Vector2.ZERO, 7.0 + 8.0 * gone, 0.0, TAU, 14, Color(LAVA_HOT, 1.0 - gone), 2.0)
+	_bubbles.draw_set_transform(Vector2.ZERO)
 
 
 func holds(at: Vector2) -> bool:

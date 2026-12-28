@@ -25,7 +25,7 @@ const NUMBERS: Dictionary[StringName, String] = {
 	&"champions": "How many elites wait in the arena of stages 7 and 8, where no boss stands. All must fall to open the way on. No two are alike.",
 	&"lords_most": "The most bosses that stand at once on stages 3, 6 and 9. The next joins when the last to come is at half health, or when fewer than two are left, but never past this number.",
 	&"champion_health": "The health of each champion, before what the phase adds. Their damage and speed are those of their elite on the enemy page.",
-	&"patches": "How many patches lie on the floor of each stage. Mud and some water in barrows, mud in forges, ice and some water in the ice. On ice you slide straight on and cannot turn until you are off it or hit a wall. Water slows to 75%, carries lightning and soaks you and enemies. 0 is none.",
+	&"patches": "How many patches lie on the floor of each stage. Mud and some water in barrows, lava and some mud in forges, ice and some water in the ice. On ice you slide straight on and cannot turn until you are off it or hit a wall. Water slows to 75%, carries lightning and soaks you and enemies. 0 is none.",
 	&"chests": "In how many side rooms of a stage a golden chest stands, with a pink light in the way there. You take one of three artifacts from it and keep it until the run ends. There are two side rooms: those without a chest have a healing spring. 0 is none.",
 	&"boss_runes": "How many support runes a fallen boss lays out. You take one and it goes into your bracer until the run ends. With four supports it takes the place of one, and a rune you have already gains levels. After champions you choose an artifact instead. 0 is none.",
 	&"monuments": "In how many rooms of a stage a great monument stands, like a skull, a tree or a statue. They are only to look at and to know a room by, but nobody walks through one. The first room has none. 0 is none.",
@@ -33,9 +33,12 @@ const NUMBERS: Dictionary[StringName, String] = {
 	&"mud_speed": "How much of your speed you keep in mud. 55 is a little over half. Enemies in mud keep the same share of theirs.",
 	&"mud_dodge": "How far a dash goes with mud on your boots. 50 is half as far. It lasts as long, so nothing hurts you for just as long. A dash begun before the mud is not shortened.",
 	&"mud_time": "How many seconds the mud stays on your boots after you leave it. You are slow and your dash is short until it is off.",
+	&"lava_damage": "How much health lava takes from you each time it burns you. It burns at once when you step in, and again for as long as you stay. A dash crosses it unhurt. Enemies are slowed by it but not hurt. 0 only slows.",
+	&"lava_wait": "How many seconds pass between two burns while you stand in lava. Lower hurts more. Stepping out and in again does not make it burn sooner.",
+	&"lava_speed": "How much of your speed you keep in lava. 55 is a little over half. Enemies in lava keep the same share of theirs.",
 	&"soak_time": "How many seconds you and enemies stay soaked after leaving water. Blue drops show who is. Lightning does more to the soaked and fire does less. 0 is only while standing in it.",
 	&"soak_lightning": "How much more damage lightning does to anyone soaked, in percent. 50 is half as much again. Of what hurts you, lightning in the water you stand in counts.",
-	&"soak_fire": "How much less damage fire does to anyone soaked, in percent. 100 is none at all. Of what hurts you, the burst of a Volatile elite counts.",
+	&"soak_fire": "How much less damage fire does to anyone soaked, in percent. 100 is none at all. Of what hurts you, lava and the burst of a Volatile elite count.",
 	&"minutes": "How long you have on each stage. When the time is up you die.",
 	&"spring_health": "How much health the Spring of Eir gives back. It stands in side rooms with a green light in the way there, and works once.",
 }
@@ -202,10 +205,13 @@ static func number_now(main: Main, id: StringName) -> String:
 			return "On this stage: %d." % level.landmarks.size()
 		&"patches", &"plates":
 			var lie := func(kind: Mire.Kind) -> int: return level.mires.filter(func(one: Mire) -> bool: return one.kind == kind).size()
-			return "On this stage: %d of mud, %d of ice, %d of water, and %d spike plates." % [lie.call(Mire.Kind.MUD), lie.call(Mire.Kind.ICE), lie.call(Mire.Kind.WATER), level.plates.size()]
+			return "On this stage: %d of mud, %d of ice, %d of water, %d of lava, and %d spike plates." % [lie.call(Mire.Kind.MUD), lie.call(Mire.Kind.ICE), lie.call(Mire.Kind.WATER), lie.call(Mire.Kind.LAVA), level.plates.size()]
 		&"mud_speed", &"mud_dodge", &"mud_time":
 			var length := Player.DODGE_SPEED * player.dodge_time()
 			return "In mud you run at %d instead of %d, and a dash goes %d instead of %d.\nIt holds on for %s seconds." % [roundi(player.run_speed() * Bare.mud_speed / 100.0), roundi(player.run_speed()), roundi(length * Bare.mud_dodge / 100.0), roundi(length), _short(Bare.mud_time)]
+		&"lava_damage", &"lava_wait", &"lava_speed":
+			var burn := hurt(main, Bare.lava_damage)
+			return "Lava takes %s of your %d health every %s seconds: %s a second.\nIn it you run at %d instead of %d." % [_amount(burn), roundi(player.max_health()), _short(Bare.lava_wait), _amount(burn / Bare.lava_wait), roundi(player.run_speed() * Bare.lava_speed / 100.0), roundi(player.run_speed())]
 		&"minutes":
 			return "%s left on this stage. The next lasts %s." % [_clock(level.time_left), _clock(level.stage_time())]
 		&"spring_health":

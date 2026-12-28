@@ -47,7 +47,7 @@ static var boss_touch := 2.0
 ## How long a boss's attacks show before they land, in percent of a hunt's: those of his own body, and those that reach far.
 static var boss_near := 70.0
 static var boss_far := 50.0
-## How many patches of mud, ice and water lie on a stage, and how many spike plates in a barrow.
+## How many patches of mud, ice, water and lava lie on a stage, and how many spike plates in a barrow.
 static var patches := 6
 static var plates := 4
 ## Side rooms of a stage with a chest: he takes one of three artifacts. And how many support runes a fallen boss lays out
@@ -61,6 +61,11 @@ static var monuments := 2
 static var mud_speed := 55.0
 static var mud_dodge := 50.0
 static var mud_time := 1.0
+## Lava: the health it takes from him each time it burns him, the seconds from one burn to the next, and the share of
+## his speed anyone keeps in it, in percent.
+static var lava_damage := 2.0
+static var lava_wait := 0.5
+static var lava_speed := 55.0
 ## Water soaks whoever stands in it, him and the dead alike: for so many seconds after they have left it, lightning
 ## does so many percent more to them, and fire so many percent less.
 static var soak_time := 10.0
@@ -104,10 +109,13 @@ const NUMBERS: Array[Array] = [
 	[&"chests", "Stages", "Artifact chests *", 0, 2, 1],
 	[&"boss_runes", "Stages", "Runes from a boss", 0, 3, 1],
 	[&"monuments", "Stages", "Monuments *", 0, 5, 1],
-	[&"patches", "Stages", "Mud, ice, water *", 0, 20, 1],
+	[&"patches", "Stages", "Floor patches *", 0, 20, 1],
 	[&"mud_speed", "Stages", "Speed in mud (%)", 10.0, 100.0, 5.0],
 	[&"mud_dodge", "Stages", "Dash in mud (%)", 0.0, 100.0, 5.0],
 	[&"mud_time", "Stages", "Mud holds on (s)", 0.0, 10.0, 0.1],
+	[&"lava_damage", "Stages", "Lava: damage", 0.0, 100.0, 0.5],
+	[&"lava_wait", "Stages", "Lava: burns every (s)", 0.1, 5.0, 0.1],
+	[&"lava_speed", "Stages", "Speed in lava (%)", 10.0, 100.0, 5.0],
 	[&"soak_time", "Stages", "Soaked (s)", 0.0, 60.0, 1.0],
 	[&"soak_lightning", "Stages", "Soaked: lightning +%", 0.0, 500.0, 5.0],
 	[&"soak_fire", "Stages", "Soaked: fire -%", 0.0, 100.0, 5.0],
