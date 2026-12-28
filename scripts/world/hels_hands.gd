@@ -1,10 +1,8 @@
 class_name HelsHands
-extends Node2D
+extends LastScene
 ## How a bare run ends him. The colour goes out of the world, he drops to his knees, the ground opens under him, and
 ## the hands of Hel's dead pull him down through it. It shuts, and his bracer is all that is left lying there.
-## Looks only, and in real seconds: the fight around it goes on in slow motion.
 
-const DRAINED: Shader = preload("res://shaders/drained.gdshader")
 ## When each thing happens, in real seconds since he fell.
 const KNEEL := 0.12
 const OPENS := 0.5
@@ -22,12 +20,6 @@ const DONE := 2.5
 const HOLE := Vector2(66.0, 31.0)
 ## How far down he must go for his raised hands to be gone too.
 const DEEP := 122.0
-## Over everything in the world, the names and numbers too.
-const OVER := 30
-## Who stands closer than this on the ground is thrown back when it opens.
-const CLEAR := 82.0
-const BEFORE := 230.0
-const SHOVE := 460.0
 
 const COLD := Color(0.36, 1.0, 0.84)
 const LAYERS: Array[Color] = [Color(0.2, 0.24, 0.29), Color(0.09, 0.16, 0.19), Color(0.05, 0.3, 0.31), Color(0.12, 0.6, 0.54), Color(0.5, 1.0, 0.86)]
@@ -52,22 +44,9 @@ const HANDS: Array[Dictionary] = [
 ## Hands that only hold on to the edge and hoist themselves: where along it, and when.
 const CLIMBERS: Array[Vector2] = [Vector2(2.5, 0.7), Vector2(0.55, 0.82), Vector2(3.5, 0.9), Vector2(5.9, 1.0)]
 
-## Its own dice, so looks never change how a fight plays out.
-static var _rng := RandomNumberGenerator.new()
-
-var _player: Player
-var _body: VikingBody
-var _age := 0.0
-## How many of the moments have been heard and felt.
-var _told := 0
 ## How far each point of the hole's edge is out, against a clean one.
 var _jags: PackedFloat32Array = []
 var _scar: Array[PackedVector2Array] = []
-var _sheet := ColorRect.new()
-var _paint := ShaderMaterial.new()
-var _behind := Node2D.new()
-var _light := Glow.halo(COLD, 150.0, 0.0)
-var _before := Node2D.new()
 var _bracer_color := Color.WHITE
 var _bracer_side := 1.0
 
@@ -75,10 +54,7 @@ var _bracer_side := 1.0
 ## Takes him where he stands. `killer` keeps its colour while the rest of the world loses it.
 static func take(player: Player, body: VikingBody) -> HelsHands:
 	var hands := HelsHands.new()
-	hands._player = player
-	hands._body = body
-	hands.position = Iso.to_screen(player.ground)
-	hands.z_index = OVER
+	hands._begin(player, body, COLD, 150.0)
 	hands._bracer_color = player.inventory.bracer.main_rune().color if player.inventory.bracer.main_rune() != null else COLD
 	# Away from whoever struck him, and to the side with more room.
 	var right := player.level.map.has_line(player.ground, player.ground + Vector2(120, 0))
@@ -86,73 +62,16 @@ static func take(player: Player, body: VikingBody) -> HelsHands:
 	for i: int in 26:
 		hands._jags.append(_rng.randf_range(0.93, 1.1))
 	hands._make_scar()
-	player.z_index = OVER + 2
-	# His shadow goes: there is no floor under him.
-	player.self_modulate.a = 0.0
 	player.last_killer_shown(OVER + 1)
 	return hands
 
 
-func is_done() -> bool:
-	return _age >= DONE
+func lasts() -> float:
+	return DONE
 
 
-## Straight to the end, unheard: he has seen it before.
-func finish() -> void:
-	_told = 5
-	_age = maxf(_age, DONE)
-	_pose()
-
-
-func _ready() -> void:
-	# What is under the sheet must be copied after all of it is drawn.
-	var copy := BackBufferCopy.new()
-	copy.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
-	add_child(copy)
-	_paint.shader = DRAINED
-	_sheet.material = _paint
-	_sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_sheet.position = Vector2(-2400, -2400)
-	_sheet.size = Vector2(4800, 4800)
-	add_child(_sheet)
-	_behind.z_index = 1
-	_behind.material = Iso.glow()
-	_behind.draw.connect(_draw_behind)
-	# Its light falls on the floor and the dead around it, not on what comes up out of it.
-	_light.z_index = 1
-	_light.position = Vector2(0, -26)
-	add_child(_light)
-	add_child(_behind)
-	_before.z_index = 3
-	_before.material = Iso.glow()
-	_before.draw.connect(_draw_before)
-	add_child(_before)
-	_pose()
-
-
-func _process(_delta: float) -> void:
-	if not _player.is_dead():
-		queue_free()
-		return
-	_age += _player.level.hit_stop.real_delta
-	_tell()
-	if _open() > 0.0:
-		_clear(_player.level.hit_stop.real_delta)
-	_pose()
-
-
-## The dead are thrown back from the edge as it opens, and none walks over it while it is there. One who stands before
-## it goes to the side: he would hide what happens in it.
-func _clear(delta: float) -> void:
-	var level := _player.level
-	for enemy: Draugr in level.enemies:
-		var away := enemy.ground - _player.ground
-		var way := away.normalized() if away.length() > 1.0 else Vector2.DOWN
-		if away.y > -10.0 and away.y < BEFORE and absf(away.x) < CLEAR + enemy.radius:
-			way = Vector2(1.0 if away.x >= 0.0 else -1.0, 0.25).normalized()
-		elif away.length() >= CLEAR + enemy.radius:
-			continue
-		enemy.ground = level.map.constrain(enemy.ground + way * SHOVE * delta, enemy.radius)
+func _is_clearing() -> bool:
+	return _open() > 0.0
 
 
 ## What is heard and felt, each once.
@@ -173,11 +92,6 @@ func _tell() -> void:
 				_player.camera.shake(4.0 + 2.0 * _told)
 				Sound.play(&"grave", 0.0, 0.8 - 0.1 * _told)
 		_told += 1
-
-
-func _over(effect: Node2D) -> Node2D:
-	effect.z_index = OVER + 3
-	return effect
 
 
 ## How open the hole is, 0 to 1.
@@ -210,12 +124,8 @@ func _tilt() -> float:
 
 
 func _pose() -> void:
-	var drained := smoothstep(0.05, 0.7, _age)
-	_paint.set_shader_parameter(&"share", drained)
-	if is_inside_tree():
-		var screen := get_viewport_rect().size
-		_paint.set_shader_parameter(&"middle", get_global_transform_with_canvas().origin / screen)
-		_paint.set_shader_parameter(&"wide", screen.x / screen.y)
+	super()
+	_paint.set_shader_parameter(&"share", smoothstep(0.05, 0.7, _age))
 	var open := _open()
 	_light.modulate.a = open * (0.55 + 0.08 * sin(_age * 17.0)) if _age < SHUTS else open
 	var sunk := _sunk()
@@ -226,8 +136,6 @@ func _pose() -> void:
 		_body.taken_down(smoothstep(KNEEL, KNEEL + 0.2, _age), sunk * DEEP, _tilt(), _age > FIRST_GRIP + 0.1,
 			Vector4(position.x, position.y, HOLE.x * 0.92, HOLE.y * 0.9 * open) if open > 0.0 else Vector4.ZERO)
 		_body.modulate = Color.WHITE.lerp(Color(0.75, 1.0, 1.02), smoothstep(OPENS, 1.4, _age)).lerp(STRUCK, 1.0 - smoothstep(0.1, 0.35, _age))
-	_behind.queue_redraw()
-	_before.queue_redraw()
 
 
 ## A line that breaks across the floor where the hole was.

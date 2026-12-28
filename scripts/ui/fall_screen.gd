@@ -20,8 +20,8 @@ var player: Player
 ## The real seconds of this frame, which slow motion does not stretch.
 var clock := func() -> float: return 0.0
 var view := FallView.new()
-## A fall in a bare run has its own look, see `DeathPage`. Null while there is none.
-var page: DeathPage
+## The end of a bare run has its own look, see `RunPage`. Null while there is none.
+var page: RunPage
 var _ending := false
 var _buttons := HBoxContainer.new()
 var _armed := false
@@ -49,10 +49,9 @@ func _ready() -> void:
 func fell(level: Level, killer: String, sparring: bool) -> void:
 	_ending = false
 	if Bare.on:
-		page = DeathPage.new()
-		page.show(level, killer)
-		Sound.hush(true)
-		_offer([["Fight again", &"use", again], ["Back to the title", &"restart", home]])
+		page = RunPage.new()
+		page.show_fall(level, killer)
+		_offer_page()
 		return
 	view.show(level, killer)
 	_offer([["Again", &"restart", home]] if sparring else [["Back to the hall", &"restart", home], ["Hunt again at once", &"use", again]])
@@ -65,14 +64,20 @@ func show_ending(below: bool, hint: bool, gifts: Array[int] = [], road: Dictiona
 	_offer([])
 
 
-## A bare run is won. Any key fights it again.
-func show_bare_ending(level: Level, seconds: float) -> void:
+## A bare run is won, and he is fetched.
+func show_bare_ending(level: Level) -> void:
 	_ending = true
-	view.show_bare_win(level, seconds)
-	_offer([])
+	page = RunPage.new()
+	page.show_win(level)
+	_offer_page()
 
 
-## A key while the hands have him, or over the words, takes him on to the page. The keys he moves with do not: he is
+func _offer_page() -> void:
+	Sound.hush(true)
+	_offer([["Fight again", &"use", again], ["Back to the title", &"restart", home]])
+
+
+## A key while he is taken, or over the words, takes him on to the page. The keys he moves with do not: he is
 ## still running. Returns whether the key is used up: until the page stands, none does anything else.
 func hurries(event: InputEvent) -> bool:
 	if page == null or not visible or covered or page.page_age() >= PAGE_DEAF:
@@ -80,8 +85,8 @@ func hurries(event: InputEvent) -> bool:
 	if event.is_action(&"ui_cancel") or not (event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton or event is InputEventAction):
 		return false
 	var moves := [&"move_left", &"move_right", &"move_up", &"move_down"].any(func(way: StringName) -> bool: return event.is_action(way))
-	if event.is_pressed() and not event.is_echo() and not moves and page.skip() and is_instance_valid(player.hands):
-		player.hands.finish()
+	if event.is_pressed() and not event.is_echo() and not moves and page.skip() and is_instance_valid(player.last_scene):
+		player.last_scene.finish()
 	return true
 
 
@@ -142,6 +147,7 @@ func _shut() -> void:
 	visible = false
 	if page != null:
 		page = null
+		_ending = false
 		Sound.hush(false)
 	_disarm()
 

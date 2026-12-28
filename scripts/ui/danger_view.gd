@@ -59,6 +59,6 @@ func _ask_flash(size: float) -> void:
 
 ## 0 while health is fine, up to 1 when nearly dead.
 func _danger() -> float:
-	if player.is_dead():
+	if player.is_dead() or player.won:
 		return 0.0
 	return clampf(1.0 - player.health / player.max_health() / LOW, 0.0, 1.0)

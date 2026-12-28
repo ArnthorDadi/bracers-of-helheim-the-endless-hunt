@@ -932,6 +932,8 @@ func _check_bare() -> void:
 			await process_frame
 			# Whoever is still up does not decide this check.
 			player.health = 20.0
+		if stage == Bare.length:
+			break
 		_expect("stage %d: its boss leaves the way on and no choice" % stage, level.portal != null and not _main.hoard_view.visible and not level.picks_wait() and level.streak.count == 0)
 		_expect("stage %d: he earns nothing" % stage, player.inventory.gold == 0 and player.inventory.souls == 0 and player.inventory.growth.taken.is_empty())
 		player.ground = level.portal.ground + Vector2(200.0, 0.0)
@@ -942,16 +944,14 @@ func _check_bare() -> void:
 			await process_frame
 			if level.depth > stage or _main.fall_screen.is_ending():
 				break
-		if stage < Bare.length:
-			_expect("the next stage follows at once, and he brings his wounds", level.depth == stage + 1 and player.health == 20.0 and not paused)
-			places.append(level.biome.kind)
-			bosses.append(level.boss_kind)
+		_expect("the next stage follows at once, and he brings his wounds", level.depth == stage + 1 and player.health == 20.0 and not paused)
+		places.append(level.biome.kind)
+		bosses.append(level.boss_kind)
 	places.sort()
 	bosses.sort()
 	_expect("each place three times, a boss each on the first two stages of two phases, and Hrodvar first where all wait: %s %s" % [places, bosses], places == [0, 0, 0, 1, 1, 1, 2, 2, 2] and bosses == [-1, -1, 0, 0, 0, 0, 0, 1, 1])
 	_expect("the last boss wins the run", _main.fall_screen.is_ending())
-	for i: int in 90:
-		await process_frame
+	await _check_valkyrie()
 	await _press(&"use")
 	await process_frame
 	_expect("a key fights it again from the first stage", level.depth == 1 and not level.is_home and not _main.fall_screen.is_ending() and _main._bare_seconds < 1.0)
@@ -963,7 +963,7 @@ func _check_bare() -> void:
 	await _check_hands()
 	await _press(&"use")
 	await process_frame
-	_expect("he stands on the floor again, whole and seen", not is_instance_valid(player.hands) and player._body.visible and player._body._torso.position == player._body._torso_at and player.z_index == 0 and player.self_modulate.a == 1.0
+	_expect("he stands on the floor again, whole and seen", not is_instance_valid(player.last_scene) and player._body.visible and player._body._torso.position == player._body._torso_at and player.z_index == 0 and player.self_modulate.a == 1.0
 		and (player._body.get_node(^"Paper").material as ShaderMaterial).get_shader_parameter(&"hole") == Vector4.ZERO and not Sound.hushed and _main.hud.modulate.a == 1.0 and player.tally.kills == 0)
 	_expect("and he fights again at once", level.depth == 1 and not player.is_dead() and not level.is_home and player.skills[0].rune.id == &"jotunn")
 	await _close()
@@ -4114,11 +4114,29 @@ func _check_skill_bar() -> void:
 	await _close()
 
 
+## The run is won, and 240 frames of it have gone by: she has come, and he is on his way or gone.
+func _check_valkyrie() -> void:
+	var player := _main.player
+	var screen := _main.fall_screen
+	_expect("there is no portal: a valkyrie comes for him, and nothing hurts him", player.last_scene is Valkyrie and _main.level.portal == null and player.won and screen.page.words == RunPage.WIN_WORDS and _main.hud.modulate.a == 0.0)
+	player.take_damage(1000.0)
+	player.fall_now("a check")
+	_expect("not even the last hour", not player.is_dead())
+	player.inventory.growth.waiting += 1
+	_main._level_up()
+	_expect("no level is offered any more", not _main.level_view.visible and not paused)
+	player.inventory.growth.waiting -= 1
+	await _press(&"use")
+	for i: int in 60:
+		await process_frame
+	_expect("the page says what was won, and the mark is on fighting again", player.last_scene.is_done() and not player._body.visible and screen.page != null and screen.page._numbers[0][2] == "9 of 9" and screen.is_armed() and screen.buttons().size() == 2 and root.gui_get_focus_owner() == screen.buttons()[0] and not Sound.hushed)
+
+
 ## He lies dead in a bare run: the hands take him, the words stand, and then the page.
 func _check_hands() -> void:
 	var player := _main.player
 	var screen := _main.fall_screen
-	var hands := player.hands
+	var hands := player.last_scene as HelsHands
 	_expect("time all but stops, the music is out and nothing else is on the screen", Engine.time_scale < 0.2 and Sound.hushed and _main.hud.modulate.a == 0.0 and screen.page != null)
 	await _press(&"skill_1")
 	_expect("the key he fought with takes him nowhere", screen.page != null and screen.page.page_age() < 0.0 and hands._age < HelsHands.OPENS)

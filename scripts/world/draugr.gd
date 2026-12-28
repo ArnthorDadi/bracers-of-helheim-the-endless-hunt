@@ -716,8 +716,8 @@ func _animate() -> void:
 		_cover_count = 0
 	if over:
 		_cover_count += 1
-	# In a bare run nothing need be seen through him once the hands have the hunter: they lie over all.
-	if Bare.on and level.player.is_dead():
+	# In a bare run nothing need be seen through him once the hunter is taken: what takes him lies over all.
+	if Bare.on and (level.player.is_dead() or level.player.won):
 		over = false
 	var before := _cover
 	_cover = move_toward(_cover, 1.0 if over else 0.0, 0.12)

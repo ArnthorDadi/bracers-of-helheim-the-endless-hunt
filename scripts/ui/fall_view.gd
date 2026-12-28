@@ -108,19 +108,6 @@ func _clear_notes() -> void:
 	_cairn = ""
 
 
-## The last boss of a bare run is down. `seconds` is the whole run's fighting.
-func show_bare_win(level: Level, seconds: float) -> void:
-	_age = 0.0
-	_rows_heard = 0
-	_color = GOLD
-	_title = "The run is won"
-	_killer = "%d:%02d of fighting" % [int(seconds) / 60, int(seconds) % 60]
-	_story = []
-	_rows = [["Stages cleared", Bare.length, "", Color.WHITE], ["Lowest health on the last", ceili(level.player.lowest * 100.0), "%", Color.WHITE]]
-	_clear_notes()
-	_closing = "Press any key to fight again"
-
-
 ## What his fall leaves for the hunts to come: "Your cairn on stage 4 keeps Tyr's Edge for you". "" when he held no plain gift.
 static func cairn_text(inventory: Inventory, stage: int) -> String:
 	var left := inventory.cairn_for(stage)

@@ -64,7 +64,7 @@ const PICTURES: Dictionary[StringName, Array] = {
 	&"length": [&"relic_boot", Palette.LIT], &"round_health": [&"rest", FOE_COLOR], &"round_damage": [&"relic_claw", FOE_COLOR], &"round_pack": [&"volley", FOE_COLOR], &"champions": [&"crown", STEEL], &"champion_health": [&"rest", Palette.GOLD], &"lords_most": [&"crown", FOE_COLOR], &"patches": [&"tide", STEEL], &"lava_damage": [&"pyre", HEALTH_COLOR], &"lava_foes": [&"pyre", FOE_COLOR], &"lava_wait": [&"haste", Palette.DANGER], &"lava_speed": [&"relic_horseshoe", Palette.DANGER], &"plates": [&"awl", STEEL], &"monuments": [&"relic_mask", STEEL], &"chests": [&"relic_draupnir", Palette.RENOWN], &"boss_runes": [&"crown", Palette.GOLD], &"mud_speed": [&"relic_boot", Palette.WORSE], &"mud_dodge": [&"relic_cloak", Palette.WORSE], &"mud_time": [&"relic_hourglass", Palette.WORSE], &"soak_time": [&"relic_hourglass", STEEL], &"soak_lightning": [&"tide", Palette.GOLD], &"soak_fire": [&"tide", Palette.DANGER], &"minutes": [&"relic_hourglass", Palette.GOLD],
 	&"spring_share": [&"mercy", Palette.BETTER], &"spring_chance": [&"mercy", STEEL], &"spring_more": [&"mercy", HEALTH_COLOR],
 	&"go": [&"relic_boot", Palette.LIT], &"deathless": [&"relic_brisingamen", Palette.GOLD], &"level_ups": [&"relic_mead", Palette.GOLD],
-	&"heal": [&"mercy", HEALTH_COLOR], &"kill_all": [&"claim", FOE_COLOR], &"kill_boss": [&"crown", Palette.GOLD], &"restart": [&"recall", STEEL], &"copy": [&"renown", STEEL], &"reset": [&"maw", Palette.DANGER],
+	&"heal": [&"mercy", HEALTH_COLOR], &"kill_all": [&"claim", FOE_COLOR], &"kill_boss": [&"crown", Palette.GOLD], &"crown": [&"renown", Palette.GOLD], &"restart": [&"recall", STEEL], &"copy": [&"renown", STEEL], &"reset": [&"maw", Palette.DANGER],
 }
 
 
@@ -859,6 +859,9 @@ func _fill_tools() -> void:
 			_said.text = "%d killed." % kill(false)],
 		[&"kill_boss", "Kill the boss", "Fells the boss of this stage, or its champions, wherever they stand. That opens the portal to the next stage. On the last stage the next boss comes: use it again.", func() -> void:
 			_said.text = "The boss falls." if kill(true) > 0 else "No boss stands here."],
+		[&"crown", "Win the run", "Ends the run here and now as if you had felled the last bosses, to see how a won run ends.", func() -> void:
+			close()
+			main.level.win()],
 		[&"restart", "Restart the run", "Back to stage 1 with all you have set here. This is how rows with a star take hold.", func() -> void:
 			close()
 			main._start_bare()],

@@ -109,8 +109,10 @@ var harm: Dictionary[String, float] = {}
 var tally := RunTally.new()
 ## The weapon whose blow is landing right now, for the tally. Empty for what no weapon does.
 var hand := &""
-## How he was taken, while he lies dead in a bare run.
-var hands: HelsHands
+## How a bare run ended him, or how he left it, while that is on the screen.
+var last_scene: LastScene
+## The last of a bare run lies dead: nothing hurts him any more.
+var won := false
 ## Not used yet on this map.
 var has_last_stand := true
 ## The lowest his health stood on this map, as a share of the whole. Main sets it back on each map.
@@ -375,6 +377,7 @@ func place(at: Vector2) -> void:
 	ground = at
 	position = Iso.to_screen(at)
 	health = max_health()
+	won = false
 	has_last_stand = not Bare.on
 	_stand_left = 0.0
 	_taken = false
@@ -460,7 +463,7 @@ func _make_last_stand() -> void:
 
 ## `element` counts when he is soaked. `heavy` hits freeze time for a moment. Only elites and the boss land them.
 func take_damage(amount: float, heavy := false, attacker := "", element := &"") -> void:
-	if is_dead() or _taken or _grace_left > 0.0 or _stand_left > 0.0 or is_dodging() or (Bare.on and Bare.deathless):
+	if is_dead() or _taken or won or _grace_left > 0.0 or _stand_left > 0.0 or is_dodging() or (Bare.on and Bare.deathless):
 		return
 	_grace_left = HIT_GRACE
 	_lose(amount, heavy, attacker, element)
@@ -469,7 +472,7 @@ func take_damage(amount: float, heavy := false, attacker := "", element := &"") 
 ## Fire under him. It burns whether or not something has just hit him, and it spares him nothing that comes after:
 ## else he would be safe from the dead in it. Returns whether it did.
 func burn(amount: float, whose: String) -> bool:
-	if amount <= 0.0 or is_dead() or _taken or _stand_left > 0.0 or is_dodging() or _arrive_left > 0.0 or (Bare.on and Bare.deathless):
+	if amount <= 0.0 or is_dead() or _taken or won or _stand_left > 0.0 or is_dodging() or _arrive_left > 0.0 or (Bare.on and Bare.deathless):
 		return false
 	var sparks := Dust.create(ground, 6, Vector2.ZERO)
 	sparks.color = Mire.LAVA_HOT
@@ -511,21 +514,37 @@ func _die() -> void:
 	_bar.hide()
 	camera.look_ahead(Vector2.ZERO, 0.0)
 	if Bare.on:
-		if _hurt_tint != null:
-			_hurt_tint.kill()
-		_beacon.modulate.a = 0.0
 		level.hit_stop.strike(0.14, HelsHands.DONE)
-		level.hit_stop.hold(HelsHands.DONE)
-		camera.taken = true
-		camera.look(position + Vector2(0, -20), 0.55, 60.0)
-		for mark: NodePath in [^"RangeRing", ^"LockMark"]:
-			(get_node(mark) as Node2D).modulate.a = 0.0
-		hands = HelsHands.take(self, _body)
-		level.add_effect(hands)
+		_play_last(HelsHands.take(self, _body), 0.55, 20.0)
 	else:
 		_body.fall()
 		level.hit_stop.strike(0.12, 0.9)
 	died.emit()
+
+
+## The run is won, and a valkyrie comes for him. He can do nothing more.
+func ascend() -> void:
+	won = true
+	_taken = true
+	_dodge_left = 0.0
+	spear.hide()
+	_bar.hide()
+	camera.look_ahead(Vector2.ZERO, 0.0)
+	_play_last(Valkyrie.take(self, _body), 0.3, 80.0)
+
+
+## The world all but stops, the view closes in on him, and what was only for the fight is gone.
+func _play_last(scene: LastScene, closer: float, above: float) -> void:
+	if _hurt_tint != null:
+		_hurt_tint.kill()
+	_beacon.modulate.a = 0.0
+	for mark: NodePath in [^"RangeRing", ^"LockMark"]:
+		(get_node(mark) as Node2D).modulate.a = 0.0
+	level.hit_stop.hold(scene.lasts())
+	camera.taken = true
+	camera.look(position + Vector2(0, -above), closer, 60.0)
+	last_scene = scene
+	level.add_effect(scene)
 
 
 ## The enemy whose blow it was stands out like he does, over the grey world, at this depth. The nearest of that name.
@@ -540,7 +559,7 @@ func last_killer_shown(depth: int) -> void:
 
 ## Nothing saves him from this: no grace, no dodge, no last stand.
 func fall_now(cause: String) -> void:
-	if is_dead() or (Bare.on and Bare.deathless):
+	if is_dead() or won or (Bare.on and Bare.deathless):
 		return
 	last_hit_by = cause
 	health = 0.0
@@ -760,7 +779,7 @@ func lock_target(spec: SkillSpec) -> Draugr:
 
 ## Whom his main skill would fly at if it went off now, for the mark under them.
 func locked() -> Draugr:
-	if is_dead() or level.is_home or skills.is_empty() or not locks(skills[0]):
+	if is_dead() or won or level.is_home or skills.is_empty() or not locks(skills[0]):
 		return null
 	var wielded := Spear.wields(skills[0].rune)
 	if wielded and spear.is_out():

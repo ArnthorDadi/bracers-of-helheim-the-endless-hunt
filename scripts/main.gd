@@ -320,6 +320,7 @@ func _ready() -> void:
 
 ## A bare run from its first stage: his skill, and nothing else.
 func _start_bare() -> void:
+	fall_screen.close_ending()
 	_run_over = false
 	_stage = {}
 	_bare_seconds = 0.0
@@ -514,7 +515,8 @@ func _evolve() -> void:
 ## first of the three.
 func _level_up() -> void:
 	var growth := player.inventory.growth
-	if growth.waiting == 0 or player.is_dead():
+	# Nor once the run is won: there is no fight left to use it in.
+	if growth.waiting == 0 or player.is_dead() or player.won:
 		return
 	var worn := player.inventory.bracer.main_rune()
 	growth.main = worn.id if worn != null else &""
@@ -574,15 +576,13 @@ func _input(event: InputEvent) -> void:
 		hoard_view.handle(event)
 		get_viewport().set_input_as_handled()
 		return
-	if fall_screen.is_ending():
+	if fall_screen.hurries(event):
+		get_viewport().set_input_as_handled()
+		return
+	if fall_screen.is_ending() and fall_screen.page == null:
 		# Not at once, so the key that was held when the hunt ended does not skip it.
 		if event.is_pressed() and not event.is_echo() and fall_screen.ending_age() > ENDING_WAIT:
 			fall_screen.close_ending()
-			if Bare.on:
-				_start_bare()
-		get_viewport().set_input_as_handled()
-		return
-	if fall_screen.hurries(event):
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed(&"ui_cancel"):
@@ -604,13 +604,13 @@ func _input(event: InputEvent) -> void:
 		toggle_stats()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"map"):
-		if not level.is_home and not player.is_dead():
+		if not level.is_home and not player.is_dead() and not fall_screen.is_ending():
 			minimap.large = not minimap.large
 			UiSound.move()
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed(&"restart") and player.is_dead():
+	elif event.is_action_pressed(&"restart") and (player.is_dead() or fall_screen.page != null):
 		restart()
-	elif event.is_action_pressed(&"use") and player.is_dead() and sparring == null:
+	elif event.is_action_pressed(&"use") and (player.is_dead() or fall_screen.page != null) and sparring == null:
 		hunt_again()
 	elif event.is_action_pressed(&"use") and level.is_home and not (level.portal != null and level.portal.is_taking()):
 		var station := level.station_near()
@@ -646,8 +646,8 @@ func _show_game_screen() -> void:
 	# Under a menu, and under a hoard's pick: its words and bars showed through the three prizes.
 	var shown := 1.0 if open_tab() == MenuTabs.Tab.NONE and not hoard_view.visible else 0.0
 	fall_screen.covered = shown == 0.0
-	# A fall in a bare run has the screen to itself.
-	if Bare.on and player.is_dead():
+	# The end of a bare run has the screen to itself.
+	if Bare.on and (player.is_dead() or fall_screen.page != null):
 		shown = 0.0
 	hud.modulate.a = shown
 	# The map fades itself as it grows, through `modulate`: this is its other handle.
@@ -1379,9 +1379,9 @@ func _travel() -> void:
 		sparring.again()
 		return
 	if Bare.on:
-		if Bare.is_last(level.depth):
-			Sound.play(&"victory")
-			fall_screen.show_bare_ending(level, _bare_seconds)
+		if player.won:
+			fall_screen.show_bare_ending(level)
+			_show_game_screen()
 		else:
 			_start_bare_stage(level.depth + 1, true)
 		return

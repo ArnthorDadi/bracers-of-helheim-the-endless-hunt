@@ -259,6 +259,7 @@ func _process(delta: float) -> void:
 		_empty_for = 0.0
 	if swarm != null:
 		swarm.tick(delta)
+	_tick_win()
 	_tick_boss_pick(delta)
 	if is_timed():
 		_run_clock(delta)
@@ -370,6 +371,7 @@ func _clear(p_depth: int, map_seed: int) -> void:
 	stations.clear()
 	hit_stop.cancel()
 	_boss_pick_in = 0.0
+	_win_in = 0.0
 	_picks.clear()
 	open_pick = -1
 	reward_held = false
@@ -551,6 +553,9 @@ func tell_loot() -> void:
 const BOSS_PICK_WAIT := 0.9
 enum Pick { WAKE, ROOM, ELITE }
 var _boss_pick_in := 0.0
+## Real seconds until the valkyrie comes, once the last of a bare run is down.
+const WIN_WAIT := 1.6
+var _win_in := 0.0
 var _boss_pick_at := Vector2.ZERO
 var _boss_name := ""
 ## The choices still to come, in the order they are shown.
@@ -681,6 +686,22 @@ func elite_prizes() -> Array[Loot]:
 	return prizes
 
 
+## A bare run is won. From now on nothing can take that from him, and in a moment he is fetched: there is no way on.
+func win() -> void:
+	player.won = true
+	_win_in = WIN_WAIT
+
+
+func _tick_win() -> void:
+	if _win_in <= 0.0:
+		return
+	_win_in -= hit_stop.real_delta
+	if _win_in <= 0.0:
+		leaving.emit()
+		player.ascend()
+		finished.emit()
+
+
 func _tick_boss_pick(delta: float) -> void:
 	if _boss_pick_in <= 0.0:
 		return
@@ -804,6 +825,12 @@ func on_enemy_died(enemy: Draugr) -> void:
 	player.camera.look(enemy.position, 0.18, 0.7)
 	add_effect(LastLight.create(self, enemy.ground))
 	announced.emit("%s has fallen" % fallen, "%s cleared" % Run.title(depth), Color(1.0, 0.85, 0.45), enemy.position)
+	if Bare.on and Bare.is_last(depth):
+		win()
+		Sound.play(&"victory")
+		Sound.play_music(&"dungeon")
+		cleared.emit()
+		return
 	# The way on opens where he fell. With Menace.endless the swarm comes on in waves and the clock runs.
 	portal = Portal.create(self, map.constrain(enemy.ground, Portal.REACH))
 	add_effect(portal)
@@ -1034,7 +1061,7 @@ func waiting_at() -> Vector2:
 ## one after when the last to come is down to half of his, or when fewer than two still stand. Never more at once than
 ## Bare.lords_most.
 func _tick_finale(delta: float) -> void:
-	if coming.is_empty() or player.is_dead():
+	if coming.is_empty() or player.is_dead() or player.won:
 		return
 	if _entering >= 0.0:
 		_entering -= delta

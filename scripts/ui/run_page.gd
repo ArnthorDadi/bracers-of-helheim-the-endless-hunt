@@ -1,12 +1,13 @@
-class_name DeathPage
+class_name RunPage
 extends RefCounted
-## What is written over a fall in a bare run. First nothing, while the hands have him (see `HelsHands`). Then a few
-## words across a black band. Then they rise to the top, and under them stands what his run came to.
+## What is written over the end of a bare run. First nothing, while he is taken (see `LastScene`). Then a few words
+## across a black band. Then they rise to the top, and under them stands what his run came to.
 
-const WORDS := "HEL TAKES YOU"
-## Real seconds since he fell.
-const WORDS_AT := HelsHands.DONE - 0.12
-const PAGE_AT := WORDS_AT + 2.1
+const FALL_WORDS := "HEL TAKES YOU"
+const WIN_WORDS := "VALHALLA AWAITS"
+## The words come a little before the scene is over, and stand so long.
+const EARLY := 0.12
+const STAND := 2.1
 const RISE := 0.45
 ## A key takes him on to the page, but not in the first moment: he was still fighting.
 const DEAF := 0.8
@@ -23,6 +24,12 @@ const BAR_GAP := 34.0
 const ICON := 48.0
 const RED := Palette.DANGER
 
+var words := FALL_WORDS
+var _color := RED.darkened(0.12)
+var _horn := &"hel_takes"
+## Real seconds from the end of the fight.
+var _words_at := HelsHands.DONE - EARLY
+var _page_at := _words_at + STAND
 var _age := 0.0
 var _killer := ""
 var _close := ""
@@ -36,16 +43,30 @@ var _hurt: Array[Array] = []
 var _told := 0
 
 
-## A snapshot, because the fight goes on around him.
-func show(level: Level, killer: String) -> void:
-	var player := level.player
-	var tally := player.tally
-	_age = 0.0
-	_told = 0
+## The last of the run is down.
+func show_win(level: Level) -> void:
+	_count(level)
+	words = WIN_WORDS
+	_color = Palette.GOLD.darkened(0.08)
+	_horn = &"valkyrie_takes"
+	_words_at = Valkyrie.DONE - EARLY
+	_page_at = _words_at + STAND
+	_killer = "The last of them lies still"
+	_numbers[0] = ["Stages cleared", level.depth, "%d of %d" % [level.depth, Bare.length], Palette.GOLD]
+
+
+func show_fall(level: Level, killer: String) -> void:
+	_count(level)
 	_killer = "" if killer == "" else "Slain by %s" % killer
-	_close = ""
 	if level.boss != null and level.awake.has(level.boss):
 		_close = FallView.near_words(level.boss.short_name, level.boss.health / level.boss.max_health)
+
+
+## A snapshot, because the fight goes on around him.
+func _count(level: Level) -> void:
+	var player := level.player
+	var tally := player.tally
+	_close = ""
 	_numbers = [
 		["Stage reached", level.depth, "%d of %d" % [level.depth, Bare.length], Palette.TEXT],
 		["Time", -1, RunTally.clock(tally.seconds), Palette.TEXT],
@@ -74,24 +95,24 @@ func age() -> float:
 
 ## Seconds the page itself has been up, under 0 while it has not.
 func page_age() -> float:
-	return _age - PAGE_AT
+	return _age - _page_at
 
 
 ## On to the page at once. False while it is too early, or it is there already.
 func skip() -> bool:
-	if _age < DEAF or _age >= PAGE_AT:
+	if _age < DEAF or _age >= _page_at:
 		return false
-	_age = PAGE_AT
+	_age = _page_at
 	return true
 
 
 func update(delta: float) -> void:
 	_age += delta
-	if _told == 0 and _age >= WORDS_AT:
+	if _told == 0 and _age >= _words_at:
 		_told = 1
-		if _age < PAGE_AT:
-			Sound.play(&"hel_takes")
-	if _told == 1 and _age >= PAGE_AT:
+		if _age < _page_at:
+			Sound.play(_horn)
+	if _told == 1 and _age >= _page_at:
 		_told = 2
 		Sound.hush(false)
 	# One knock for each number.
@@ -101,19 +122,19 @@ func update(delta: float) -> void:
 
 
 func draw(canvas: CanvasItem, size: Vector2) -> void:
-	if _age < WORDS_AT:
+	if _age < _words_at:
 		return
-	var said := _age - WORDS_AT
+	var said := _age - _words_at
 	var risen := smoothstep(0.0, RISE, page_age())
 	var seen := smoothstep(0.0, 0.7, said) if page_age() < 0.0 else 1.0
 	canvas.draw_rect(Rect2(Vector2.ZERO, size), Palette.faded(Palette.DARK, 0.9 * risen + 0.25 * seen * (1.0 - risen)))
 	_draw_band(canvas, size, seen * (1.0 - risen))
 	# They never quite stand still: they come nearer all the while.
-	var grown := lerpf(1.0 + 0.045 * minf(said / 2.1, 1.0), SMALL, risen)
-	var wide := RuneTitle.width_of(WORDS, SIZE)
+	var grown := lerpf(1.0 + 0.045 * minf(said / STAND, 1.0), SMALL, risen)
+	var wide := RuneTitle.width_of(words, SIZE)
 	var middle := Vector2(size.x / 2.0, lerpf(size.y * 0.5, TOP, risen))
 	canvas.draw_set_transform(middle, 0.0, Vector2.ONE * grown)
-	RuneTitle.carve(canvas, WORDS, Vector2(-wide / 2.0, -SIZE / 2.0), SIZE, WEIGHT, RED.darkened(0.12), 1.0, seen)
+	RuneTitle.carve(canvas, words, Vector2(-wide / 2.0, -SIZE / 2.0), SIZE, WEIGHT, _color, 1.0, seen)
 	canvas.draw_set_transform(Vector2.ZERO)
 	var named := smoothstep(0.7, 1.2, said) if page_age() < 0.0 else 1.0
 	var under := middle.y + SIZE * grown * 0.5 + lerpf(48.0, 34.0, risen)

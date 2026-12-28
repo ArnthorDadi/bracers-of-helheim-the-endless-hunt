@@ -34,6 +34,10 @@ const EFFECTS := {
 	&"hel_opens": [-4.0, 0.0, 0.5],
 	&"hel_shuts": [-4.0, 0.0, 0.5],
 	&"hel_takes": [-3.0, 0.0, 0.5],
+	&"valkyrie_comes": [-5.0, 0.0, 0.5],
+	&"valkyrie_grips": [-7.0, 0.0, 0.2],
+	&"valkyrie_wing": [-4.0, 0.05, 0.1],
+	&"valkyrie_takes": [-3.0, 0.0, 0.5],
 	&"explode": [-8.0, 0.15, 0.07],
 	&"step": [-25.0, 0.2, 0.1],
 	&"rattle": [-9.0, 0.05, 0.2],
@@ -99,7 +103,7 @@ const VARIANTS: Dictionary[StringName, int] = {
 	&"draugr_hurt": 3, &"wolf_hurt": 3, &"brute_hurt": 3}
 ## The sounds he must not miss: his own hurt and death, and a boss's roar, slam and fall. They play on a bus of their own,
 ## and the music steps back under them for a moment.
-const PRIORITY: Array[StringName] = [&"hurt", &"death", &"last_stand", &"boss_roar", &"boss_slam", &"boss_fall", &"victory", &"hel_opens", &"hel_shuts", &"hel_takes"]
+const PRIORITY: Array[StringName] = [&"hurt", &"death", &"last_stand", &"boss_roar", &"boss_slam", &"boss_fall", &"victory", &"hel_opens", &"hel_shuts", &"hel_takes", &"valkyrie_comes", &"valkyrie_takes"]
 ## How the music steps back: above DUCK_FROM decibels of such a sound, every DUCK_RATIO decibels more let one through.
 ## A hurt at full strength takes the music down by about 5 decibels (measured on a steady tone), and it is back within DUCK_BACK milliseconds.
 const DUCK_FROM := -24.0

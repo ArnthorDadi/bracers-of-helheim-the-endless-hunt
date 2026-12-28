@@ -24,7 +24,7 @@ func _init() -> void:
 
 ## How far his own hand strikes with his main skill. 0 while it does not.
 static func reach_of(player: Player) -> float:
-	if not Settings.auto_fire or player.skills.is_empty() or player.is_dead() or player.level.is_home:
+	if not Settings.auto_fire or player.skills.is_empty() or player.is_dead() or player.won or player.level.is_home:
 		return 0.0
 	var spec := player.skills[0]
 	if Spear.wields(spec.rune):

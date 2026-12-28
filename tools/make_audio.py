@@ -357,6 +357,13 @@ EFFECTS = {
                                  *[(r.uniform(0, 0.5), hiss(r, 0.06, j(r, 700), j(r, 3000), 60), 1.3) for _ in range(12)]),
     "hel_shuts": lambda r: mixed((0, drum(r, 30, 1.8, 0.9), 1.5), (0, hiss(r, 0.5, 120, 1600, 9), 3.0), *[(r.uniform(0.05, 0.4), hiss(r, 0.05, 900, 3600, 70), 0.8) for _ in range(8)]),
     "hel_takes": lambda r: mixed((0, drum(r, 36, 3.0, 0.2), 1.1), (0, horn(r, note(-24), 2.6), 0.42), (0.05, horn(r, note(-17), 2.4), 0.2), (0.1, choir(r, note(-12), 2.4, 0.5, 1.6), 0.1), (0.1, choir(r, note(-11), 2.4, 0.5, 1.6), 0.09)),
+    # Light and voices from above, her hands closing on his wrists, one beat of great wings, and the horns of Valhalla.
+    "valkyrie_comes": lambda r: mixed(*[(i * 0.12, choir(r, note(n), 1.7, 0.9, 1.2, ((640, 120, 1.0), (1150, 160, 0.6), (2700, 350, 0.14))), 0.12) for i, n in enumerate((0, 7, 12, 16))],
+                                      *[(0.15 + i * 0.13, pluck(note(n), 2.0, 1.2), 0.5) for i, n in enumerate((12, 16, 19, 24, 28, 31))]),
+    "valkyrie_grips": lambda r: mixed((0, ring([1174, 1480, 1760, 2349], 1.4, 3.0), 0.5), (0, drum(r, 90, 0.4, 0.4), 0.5)),
+    "valkyrie_wing": lambda r: mixed((0, whoosh(r, 0.55, 90, 900), 2.2), (0.02, whoosh(r, 0.4, 700, 3200), 0.5), (0.1, drum(r, 44, 0.6, 0.1), 0.5)),
+    "valkyrie_takes": lambda r: mixed((0, drum(r, 44, 2.0, 0.3), 1.0), (0, horn(r, note(-12), 2.8), 0.5), (0.05, horn(r, note(-5), 2.6), 0.4), (0.3, horn(r, note(4), 2.3), 0.3), (0.55, horn(r, note(12), 2.0), 0.22),
+                                      *[(0.1, choir(r, note(n), 2.6, 0.6, 1.6, ((640, 120, 1.0), (1150, 160, 0.6), (2700, 350, 0.14))), 0.08) for n in (0, 7, 12, 16)]),
     "explode": lambda r: mixed((0, drum(r, 58, 0.6, 0.8), 0.9), (0, hiss(r, 0.55, 200, 2600, 8), 2.6)),
     "step": lambda r: mixed((0, hiss(r, 0.09, 180, 1300, 48), 1.0), (0.03, hiss(r, 0.06, 1500, 4500, 60), 0.2)),
     "rattle": lambda r: mixed(*[(i * 0.07, mixed((0, hiss(r, 0.07, 300, 2200, 45), 1.2), (0, drum(r, 150, 0.12, 0.5), 0.5)), 0.4 + 0.12 * i) for i in range(6)]),
