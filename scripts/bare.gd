@@ -73,6 +73,15 @@ static var soak_lightning := 50.0
 static var soak_fire := 50.0
 ## The minutes a stage lasts.
 static var minutes := 5.0
+## Hrimnir's Spear (Spear): how far a thrust reaches, what the third of them and a spin deal in percent of its damage,
+## seconds of winding up for the spin and how far around him it hits, and what each way of a throw deals and how far it goes.
+static var spear_reach := 135.0
+static var spear_heavy := 120.0
+static var spear_spin := 200.0
+static var spear_charge := 0.6
+static var spear_spin_reach := 130.0
+static var spear_throw := 100.0
+static var spear_throw_reach := 430.0
 ## The spring in a side room: the share of his whole health it gives back, in percent, as much as a rest in Slay the
 ## Spire. Each stage from the second round on has one with this chance, in percent, and with so much more for him who
 ## comes there with less than SPRING_LOW of his health.
@@ -96,6 +105,13 @@ const NUMBERS: Array[Array] = [
 	[&"crit", "Player", "Crit chance", 0.0, 1.0, 0.01],
 	[&"support_gain", "Player", "Most from supports", 0.0, 20.0, 0.05],
 	[&"artifact_gain", "Player", "Most from artifacts", 0.0, 20.0, 0.05],
+	[&"spear_reach", "Player", "Spear: thrust reach", 40.0, 500.0, 5.0],
+	[&"spear_heavy", "Player", "Spear: third thrust (%)", 0.0, 1000.0, 10.0],
+	[&"spear_charge", "Player", "Spear: spin windup (s)", 0.1, 5.0, 0.05],
+	[&"spear_spin", "Player", "Spear: spin damage (%)", 0.0, 1000.0, 10.0],
+	[&"spear_spin_reach", "Player", "Spear: spin reach", 40.0, 500.0, 5.0],
+	[&"spear_throw", "Player", "Spear: throw damage (%)", 0.0, 1000.0, 10.0],
+	[&"spear_throw_reach", "Player", "Spear: throw range", 50.0, 1200.0, 10.0],
 	[&"length", "Stages", "Stages in a run", 1, 9, 1],
 	[&"round_health", "Stages", "Each phase: health +% *", 0.0, 300.0, 5.0],
 	[&"round_damage", "Stages", "Each phase: damage +% *", 0.0, 300.0, 5.0],
@@ -155,7 +171,7 @@ const MOST_OF: Array[float] = [20000.0, 500.0, 600.0, 11.0]
 ## own are quicker and lighter. Here each blow is heavier and there are fewer of them, and every one is felt.
 const RUNES: Dictionary[StringName, Array] = {
 	&"mjolnir": [49.0, 1.0, 0], &"jotunn": [59.0, 1.3, 0], &"nifl": [28.0, 1.95, 0], &"storm": [42.0, 1.45, 0],
-	&"surtr": [35.0, 1.3, 0], &"hrim": [50.0, 1.05, 1], &"lance": [61.0, 1.45, 4],
+	&"surtr": [35.0, 1.3, 0], &"hrim": [25.0, 0.4, 0], &"lance": [61.0, 1.45, 4],
 }
 ## The first stage of one who never comes.
 const NEVER := 11
@@ -193,7 +209,7 @@ const SKILLS: Array[Array] = [
 	[&"nifl", "Breath of Niflheim", "a burst all around you. Slow."],
 	[&"storm", "Wrath of Thor", "lightning that jumps to 3 more."],
 	[&"surtr", "Surtr's Fall", "bring fire down in front of you."],
-	[&"hrim", "Hrimnir's Spear", "throw a spear of ice through 2."],
+	[&"hrim", "Hrimnir's Spear", "thrust, spin, throw and recall."],
 	[&"lance", "Gungnir's Flight", "a spear through 4 enemies. Slow."],
 ]
 
@@ -619,7 +635,8 @@ static func _read_old(file: ConfigFile) -> void:
 			if column < 3:
 				set_kind(kind, column, clampf(snappedf(row[3 + column] * times[column], [1.0, 0.1, 1.0][column]), 1.0 if column == 0 else 0.0, MOST_OF[column]))
 	for rune: Rune in RuneLibrary.shipped():
-		if not RUNES.has(rune.id):
+		# The spear was a throw then: nothing of that fits what it is now.
+		if not RUNES.has(rune.id) or rune.id == Spear.RUNE:
 			continue
 		var held: Variant = file.get_value("runes", rune.id, {})
 		var its := func(part: String) -> float: return float(held.get(part, rune.get(part))) if held is Dictionary else float(rune.get(part))

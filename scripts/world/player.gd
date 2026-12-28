@@ -143,6 +143,8 @@ var _taken := false
 var _arrive_left := 0.0
 var _bar := HealthBar.new()
 var _beacon := Node2D.new()
+## Hrimnir's Spear, which he wields by hand in a bare run.
+var spear := Spear.new()
 
 @onready var _body: VikingBody = $Body
 @onready var camera: ShakeCamera = $Camera
@@ -151,6 +153,8 @@ var _beacon := Node2D.new()
 func _ready() -> void:
 	Paper.wrap($Body)
 	Paper.grain(self)
+	spear.player = self
+	add_child(spear)
 	_bar.position.y = -BAR_HEIGHT
 	_bar.width = 58.0
 	_bar.is_player = true
@@ -200,6 +204,9 @@ func _process(delta: float) -> void:
 	var prey: Draugr = level.nearest_enemy(ground, AUTO_RANGE) if Settings.auto_fire and not level.is_home else null
 	for i: int in skills.size():
 		cooldowns[i] = maxf(0.0, cooldowns[i] - delta)
+		if Spear.wields(skills[i].rune):
+			spear.wield(i, delta, prey)
+			continue
 		if cooldowns[i] > 0.0 or is_dodging():
 			continue
 		if i < SKILL_ACTIONS.size() and Input.is_action_pressed(SKILL_ACTIONS[i]):
@@ -235,6 +242,7 @@ func _process(delta: float) -> void:
 	camera.look_ahead(Iso.to_screen(_velocity.limit_length(SPEED * 2.0)) * LOOK_AHEAD, sprint())
 	_body.animate(delta, _dodge_way * 2.5 if is_dodging() else move * (1.0 + sprint()), _facing)
 	_body.dash(Iso.to_screen(_dodge_way).normalized(), _dodge_left / _dodge_time)
+	spear.pose(delta)
 	# Nothing can hurt him at home.
 	_bar.visible = not level.is_home and _arrive_left <= 0.0
 	_bar.update(health, max_health(), delta)
@@ -360,6 +368,7 @@ func place(at: Vector2) -> void:
 	if _hurt_tint != null:
 		_hurt_tint.kill()
 	_body.reset()
+	spear.reset()
 	_last_move = Vector2.ZERO
 	_velocity = Vector2.ZERO
 	_slide = Vector2.ZERO
@@ -478,6 +487,7 @@ func _lose(amount: float, heavy: bool, attacker: String, element: StringName) ->
 			level.hit_stop.strike(0.06)
 	else:
 		_body.fall()
+		spear.hide()
 		_bar.hide()
 		camera.look_ahead(Vector2.ZERO, 0.0)
 		level.hit_stop.strike(0.12, 0.9)
@@ -494,6 +504,7 @@ func fall_now(cause: String) -> void:
 	hurt.emit(1.0)
 	camera.shake(8.0)
 	_body.fall()
+	spear.hide()
 	_bar.hide()
 	camera.look_ahead(Vector2.ZERO, 0.0)
 	level.hit_stop.strike(0.12, 0.9)
@@ -560,7 +571,7 @@ func _run(move: Vector2, delta: float) -> void:
 		return
 	if move != Vector2.ZERO:
 		var mire := level.mire_at(ground)
-		_velocity = move * run_speed() * (1.0 + SPRINT * sprint()) * minf(Bare.mud_speed / 100.0 if is_muddy() else 1.0, mire.slow() if mire != null else 1.0)
+		_velocity = move * run_speed() * (1.0 + SPRINT * sprint()) * spear.drag() * minf(Bare.mud_speed / 100.0 if is_muddy() else 1.0, mire.slow() if mire != null else 1.0)
 		# What holds him shows at his feet: he kicks it up as he wades.
 		_splash_left -= delta
 		if (mire != null or is_muddy()) and _splash_left <= 0.0:
@@ -699,6 +710,9 @@ static func auto_reach(spec: SkillSpec) -> float:
 
 func _cast(index: int) -> void:
 	var spec := skills[index]
+	if Spear.wields(spec.rune):
+		spear.thrust(index)
+		return
 	cooldowns[index] = spec.cooldown
 	_run_time = 0.0
 	var use := SkillUse.of(spec)

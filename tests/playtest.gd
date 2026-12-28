@@ -166,6 +166,8 @@ func _run() -> void:
 		await _check_seer()
 		await _check_end_bosses()
 		await _check_boss_moments()
+	if _part == "hrim":
+		await _check_hrim()
 	if _part == "spear":
 		await _check_windups()
 		await _check_spearman()
@@ -991,6 +993,179 @@ func _check_plain_start() -> void:
 	player.inventory.grant_socket()
 	_expect("nor when a socket opens", bracer.socket_count == 2 and plain.call())
 	Inventory.plain_start = true
+	await _close()
+
+
+## Hrimnir's Spear in a bare run: three thrusts, a spin from holding the key, and a throw he calls back.
+func _check_hrim() -> void:
+	await _open("", &"hrim")
+	var level := _main.level
+	var player := _main.player
+	var spear := player.spear
+	var auto := Settings.auto_fire
+	Settings.auto_fire = false
+	level.levels = false
+	for enemy: Draugr in level.enemies.duplicate():
+		enemy.ground = Vector2(-9999, -9999)
+	# The way with the most room from where he stands. Everything below is laid out along it.
+	var way := Vector2.RIGHT
+	var room := 0.0
+	for i: int in 16:
+		var line := Vector2.from_angle(TAU * i / 16.0)
+		var clear := 0.0
+		while clear < 460.0 and not level.map.is_blocked(player.ground + line * clear):
+			clear += 10.0
+		if clear > room:
+			room = clear
+			way = line
+	var turn := way.angle()
+	Bare.deathless = true
+	var stand := func(offset: Vector2) -> Draugr:
+		var foe := level.spawn(Level.DRAUGR, player.ground + offset.rotated(turn))
+		foe.ground = player.ground + offset.rotated(turn)
+		foe.set_process(false)
+		foe.max_health = 5000.0
+		foe.health = 5000.0
+		return foe
+	var home := player.ground
+	# Each stays where it was put, awake or not.
+	var places: Dictionary[Draugr, Vector2] = {}
+	var pin := func() -> void:
+		for foe: Draugr in places:
+			if is_instance_valid(foe):
+				foe.set_process(false)
+				foe.ground = places[foe]
+	process_frame.connect(pin)
+	var near: Draugr = stand.call(Vector2(70, 0))
+	var far: Draugr = stand.call(Vector2(125, 0))
+	var side: Draugr = stand.call(Vector2(0, 100))
+	var distant: Draugr = stand.call(Vector2(260, 0))
+	var all: Array[Draugr] = [near, far, side, distant]
+	for foe: Draugr in all:
+		places[foe] = foe.ground
+	var lost := func() -> Array:
+		var gone := all.map(func(foe: Draugr) -> float: return snappedf(5000.0 - foe.health, 0.1))
+		for foe: Draugr in all:
+			foe.health = 5000.0
+		player.ground = home
+		player._velocity = Vector2.ZERO
+		return gone
+	var tap := func(action: StringName) -> void:
+		Input.action_press(action)
+		await process_frame
+		await process_frame
+		Input.action_release(action)
+		await process_frame
+	player.aim = home + Vector2(300, 0).rotated(turn)
+	var hits: Array = []
+	for i: int in 4:
+		await tap.call(&"skill_1")
+		player.aim = home + Vector2(300, 0).rotated(turn)
+		hits.append(lost.call())
+		await _frames(50 if i == 2 else 24)
+	_expect("two quick thrusts and a heavy one, each through all in its way, and then again: %s" % [hits],
+		hits == [[25.0, 25.0, 0.0, 0.0], [25.0, 25.0, 0.0, 0.0], [30.0, 30.0, 0.0, 0.0], [25.0, 25.0, 0.0, 0.0]])
+	await _frames(70)
+	await tap.call(&"skill_1")
+	await _frames(70)
+	_expect("the three begin anew when he waits", spear.combo == 0)
+	lost.call()
+	# A press while the last thrust still holds him is not lost.
+	await tap.call(&"skill_1")
+	lost.call()
+	await _frames(10)
+	await tap.call(&"skill_1")
+	var early: Array = lost.call()
+	await _frames(20)
+	_expect("a press a little early is kept", early[0] == 0.0 and lost.call()[0] == 25.0)
+	await _frames(80)
+	# Held: one thrust, the wind-up, and at the release a spin around him.
+	Input.action_press(&"skill_1")
+	await _frames(40)
+	lost.call()
+	var slow := spear.drag()
+	await _frames(35)
+	var waits: Array = lost.call()
+	Input.action_release(&"skill_1")
+	await _frames(3)
+	var spun: Array = lost.call()
+	_expect("held, it winds up, and let go it spins around him: %s" % [spun], slow == Spear.DRAG and waits == [0.0, 0.0, 0.0, 0.0] and spun == [50.0, 50.0, 50.0, 0.0])
+	await _frames(60)
+	Input.action_press(&"skill_1")
+	await _frames(40)
+	lost.call()
+	Input.action_release(&"skill_1")
+	await _frames(5)
+	_expect("let go too early, nothing comes of it", lost.call() == [0.0, 0.0, 0.0, 0.0] and spear.charge == 0.0)
+	await _frames(40)
+	# Thrown through all of them, it stays there and he is without it. Called, it hits them again.
+	await tap.call(&"skill_2")
+	await _frames(40)
+	var out: Array = lost.call()
+	var gone := spear.is_out() and spear.thrown[0].is_stuck() and not spear.visible
+	await tap.call(&"skill_1")
+	await _frames(40)
+	var back: Array = lost.call()
+	_expect("thrown, it goes through all and stays: %s, and called back it hits them again: %s" % [out, back],
+		gone and out == [25.0, 25.0, 0.0, 25.0] and back == out and not spear.is_out())
+	await _frames(20)
+	await tap.call(&"skill_2")
+	await _frames(roundi(60.0 * (ThrownSpear.STAYS + 1.5)))
+	_expect("it comes by itself if he forgets it", not spear.is_out())
+	lost.call()
+	# Straight out of a dodge the thrust reaches further.
+	places[distant] = home + Vector2(190, 0).rotated(turn)
+	pin.call()
+	spear._lunge_left = 0.2
+	spear.thrust(0)
+	var lunged: Array = lost.call()
+	await _frames(40)
+	spear.combo = 0
+	spear.thrust(0)
+	_expect("out of a dodge it reaches further", lunged[3] == 25.0 and lost.call()[3] == 0.0)
+	await _frames(40)
+	# What was made for throws is worth something here too.
+	var spec := player.skills[0]
+	spec.pierces = 2
+	spec.chains = 1
+	spec.returns = true
+	places[distant] = home + Vector2(150, 0).rotated(turn)
+	places[side] = home + Vector2(150, 90).rotated(turn)
+	spear.combo = 0
+	pin.call()
+	spear.thrust(0)
+	await _frames(20)
+	var more: Array = lost.call()
+	_expect("passing through is reach, a leap goes on to another, and a return strikes twice: %s" % [more], more == [50.0, 50.0, 25.0, 50.0])
+	_expect("and their words say so", RuneLibrary.find(&"splinter").description.ends_with("Your spear: more points.") and Artifacts.says(&"feather").ends_with("Your spear: longer reach."))
+	# With auto attack on, his own hand thrusts only at what it reaches.
+	player._refresh()
+	Settings.auto_fire = true
+	for foe: Draugr in all:
+		places[foe] = home + Vector2(300, 0).rotated(turn)
+	await _frames(40)
+	var idle: Array = lost.call()
+	places[near] = home + Vector2(90, 0).rotated(turn)
+	await _frames(30)
+	_expect("his own hand thrusts at what is in reach", idle == [0.0, 0.0, 0.0, 0.0] and lost.call()[0] >= 25.0)
+	Settings.auto_fire = false
+	# A new stage while it is out: he has it in his hand there.
+	await _frames(60)
+	await tap.call(&"skill_2")
+	process_frame.disconnect(pin)
+	_main._start_bare_stage(2)
+	await _frames(3)
+	_expect("he has it again on the next stage", not spear.is_out() and spear.visible)
+	Settings.auto_fire = auto
+	Bare.deathless = false
+	await _close()
+	# For the others nothing is changed.
+	await _open("", &"mjolnir")
+	_expect("no spear for one with a hammer", not _main.player.spear.visible)
+	_main.player.inventory.growth.taken.assign([Growth.SIDE_BASE + Growth.SIDE.find(&"hrim")])
+	_main.player.inventory.changed.emit()
+	var thrown: SkillSpec = _main.player.side_skills[0]
+	_expect("as a side weapon it is thrown, as before: %.2f each %.2f s" % [thrown.hit_damage(), thrown.cooldown], is_equal_approx(thrown.hit_damage(), 50.0 * Growth.side_power(1)) and is_equal_approx(thrown.cooldown, 1.05) and thrown.pierces == 1)
 	await _close()
 
 
@@ -6411,7 +6586,7 @@ func _check_rebind() -> void:
 		not menu.is_waiting() and dodge.text == "Dodge:  Q" and Keys.name_of(&"skill_3") == "Space" and menu._note.text.contains("In a menu: tab to the left took Space"))
 	_expect("the keys follow, and he has one attack key and no key for a second rune",
 		InputMap.event_is_action(key, &"dodge") and not InputMap.event_is_action(key, &"skill_3") and BuildText.key(0) == "Left click" and BuildText.key(1) == "No key"
-		and Player.SKILL_ACTIONS.size() == 1 and not Keys.ACTIONS.any(func(row: Array) -> bool: return row[0] == &"skill_2") and not rows.any(func(row: Button) -> bool: return row.text.contains("rune")))
+		and Player.SKILL_ACTIONS.size() == 1 and not rows.any(func(row: Button) -> bool: return row.text.contains("rune")))
 	Keys.reset()
 	Settings._loaded = false
 	Settings.load_once()

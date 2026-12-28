@@ -1,6 +1,6 @@
 class_name FireSweep
 extends Node2D
-## The fire a burning sword leaves in the air behind it as it is swept round. Only looks.
+## What a blade leaves in the air behind it as it is swept round: fire for a burning sword, frost for his spear. Only looks.
 
 const LIFE := 0.34
 ## The share of its life in which the blade comes all the way round.
@@ -14,14 +14,18 @@ var _reach: float
 var _way: float
 var _half: float
 var _age := 0.0
+var _outer := OUTER
+var _inner := INNER
 
 
-static func create(at: Vector2, way: Vector2, reach: float, half: float) -> FireSweep:
+static func create(at: Vector2, way: Vector2, reach: float, half: float, outer := OUTER, inner := INNER) -> FireSweep:
 	var sweep := FireSweep.new()
 	sweep.position = Iso.to_screen(at)
 	sweep._way = way.angle()
 	sweep._reach = reach
 	sweep._half = half
+	sweep._outer = outer
+	sweep._inner = inner
 	sweep.material = Iso.glow()
 	return sweep
 
@@ -38,8 +42,8 @@ func _draw() -> void:
 	var head := minf(1.0, share / ROUND)
 	var tail := smoothstep(0.25, 1.0, share)
 	draw_set_transform(Vector2(0, -HEIGHT), 0.0, Iso.SQUASH)
-	_ribbon(tail, head, 0.5, 1.0, Color(OUTER, 0.75 * (1.0 - share)))
-	_ribbon(lerpf(tail, head, 0.35), head, 0.74, 0.96, Color(INNER, 0.9 * (1.0 - share)))
+	_ribbon(tail, head, 0.5, 1.0, Color(_outer, 0.75 * (1.0 - share)))
+	_ribbon(lerpf(tail, head, 0.35), head, 0.74, 0.96, Color(_inner, 0.9 * (1.0 - share)))
 
 
 ## A curved band from one share of the way round to another: thin where it began, widest at the blade.

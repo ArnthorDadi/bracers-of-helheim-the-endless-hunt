@@ -98,7 +98,7 @@ static func title(id: StringName) -> String:
 
 
 static func says(id: StringName) -> String:
-	return Tuning.says(Tuning.Of.ARTIFACT, id, row(id)[2], gives(id))
+	return Tuning.says(Tuning.Of.ARTIFACT, id, row(id)[2], gives(id)) + Spear.note(gives(id))
 
 
 ## What it changes: its boon, and its price if it has one.

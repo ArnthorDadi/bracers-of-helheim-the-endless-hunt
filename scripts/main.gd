@@ -327,6 +327,8 @@ func _start_bare() -> void:
 	level.levels = Bare.level_ups
 	level.deeds = null
 	_start_bare_stage(1)
+	if bare == Spear.RUNE:
+		hud.show_message("%s: thrust    Hold it: spin    %s: throw, and call it back" % [Keys.name_of(&"skill_1"), Keys.name_of(Spear.THROW_KEY)], Palette.ICE)
 
 
 ## Over the stopped fight. What he changes there holds at once.

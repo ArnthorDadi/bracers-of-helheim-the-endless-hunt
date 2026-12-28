@@ -165,7 +165,11 @@ static func dress(runes: Array[Rune]) -> Array[Rune]:
 	if not Bare.on:
 		return runes
 	for rune: Rune in runes:
+		if Spear.wields(rune):
+			rune.short = "Thrust, spin, throw"
+			rune.description = "Tap to thrust, and every third is heavy. Hold and let go to spin. %s throws it and calls it back. It goes through everyone." % Keys.name_of(Spear.THROW_KEY)
 		if not rune.is_skill() and not is_turned(Of.RUNE, rune.id):
+			rune.description += Spear.note(rune.mods)
 			continue
 		var words := false
 		for mod: StatMod in rune.mods:
@@ -189,6 +193,8 @@ static func dress(runes: Array[Rune]) -> Array[Rune]:
 		elif words:
 			rune.description = told(rune.mods)
 			rune.short = rune.description.get_slice(". ", 0).trim_suffix(".")
+		if not rune.is_skill():
+			rune.description += Spear.note(rune.mods)
 	return runes
 
 

@@ -5,6 +5,13 @@ const NUMBERS: Dictionary[StringName, String] = {
 	&"crit": "Chance that a hit is critical and deals double damage. 0.25 is one hit in four.",
 	&"support_gain": "The most all your support runes together may add to one hit. 0.6 is 60% more. However strong you make their damage or added fire, ice and lightning, the hit stops here, so raise this when a support rune seems to do nothing more.",
 	&"artifact_gain": "The most all your artifacts together may add to one hit. 0.4 is 40% more. Raise it when a stronger artifact changes nothing.",
+	&"spear_reach": "Only for Hrimnir's Spear as your main rune. How far a thrust reaches. It hits everyone on the way. The third thrust reaches a little further, and one right after a dash much further.",
+	&"spear_heavy": "Only for Hrimnir's Spear. What the third thrust in a row deals, in percent of the spear's Damage. The first two deal 100.",
+	&"spear_charge": "Only for Hrimnir's Spear. How long you hold the attack button before letting go spins the spear around you. Attack speed shortens it.",
+	&"spear_spin": "Only for Hrimnir's Spear. What the spin deals to everyone around you, in percent of the spear's Damage.",
+	&"spear_spin_reach": "Only for Hrimnir's Spear. How far around you the spin hits. You are about 30 wide.",
+	&"spear_throw": "Only for Hrimnir's Spear. What the thrown spear deals to everyone it passes, in percent of its Damage. It deals it again on the way back.",
+	&"spear_throw_reach": "Only for Hrimnir's Spear. How far the thrown spear flies before it lands. A wall stops it sooner.",
 	&"health": "Your full health. An enemy's Damage is taken straight from it. No single hit can take more than half of it, and after a hit nothing can hurt you for 0.4 seconds. You start a run with all of it, and bring what is left from stage to stage. Only a Spring of Eir and the artifact Eldhrimnir give any back.",
 	&"run_speed": "How fast you run. When you run without attacking for a moment you build up a sprint, 38% faster.",
 	&"dodges": "How many dodges you can hold. A dodge is a quick dash, and nothing hurts you while it lasts.",
@@ -116,6 +123,13 @@ const OWN_PARTS: Dictionary[StringName, String] = {
 	&"chains": "How many enemies it jumps to after the first.",
 	&"falloff": "How much of its damage is lost with each jump. 0 hits all of them as hard, 100 leaves nothing after the first.",
 }
+const SPEAR_PARTS: Dictionary[StringName, String] = {
+	&"cooldown": "Seconds between two thrusts. After the third you wait twice as long.",
+	&"radius": "How wide a thrust and the thrown spear are. Enemies are hit when they touch it.",
+	&"projectiles": "How many points a thrust has, side by side, and how many spears are thrown.",
+	&"pierces": "The spear goes through everyone, so each of these makes it reach 15% further instead.",
+	&"chains": "How many more enemies the frost of a thrust leaps to.",
+}
 const GROUPS: Dictionary[StringName, String] = {
 	&"levels": "How much experience each level needs, and what you can do when you like none of the choices.",
 	&"shards": "Experience lies where an enemy fell, and you pick it up. This is how often it is there and how much it gives.",
@@ -166,6 +180,8 @@ static func number_now(main: Main, id: StringName) -> String:
 	var level := main.level
 	var player := main.player
 	match id:
+		&"spear_reach", &"spear_heavy", &"spear_charge", &"spear_spin", &"spear_spin_reach", &"spear_throw", &"spear_throw_reach":
+			return skill(main) if main.bare == Spear.RUNE else "You do not have the spear now. Choose it as the main rune on the Runes page."
 		&"crit", &"support_gain", &"artifact_gain":
 			return skill(main) + "\n" + enemy(main, &"draugr")
 		&"health":
@@ -234,7 +250,10 @@ static func part(id: StringName, row: Array) -> String:
 	var rune := RuneLibrary.find(id)
 	var own: bool = rune != null and rune.is_skill() and OWN_PARTS.has(row[0]) and Tuning.rows(Tuning.Of.RUNE, id).has(row)
 	var scale := 100.0 if row[2] else 1.0
-	return "%s\nIt ships with %s. You can set %s to %s." % [OWN_PARTS[row[0]] if own else PARTS[row[0]], Tuning.shown(row, row[6]), Tuning.shown(row, row[3] / scale), Tuning.shown(row, row[4] / scale)]
+	var says: String = OWN_PARTS[row[0]] if own else PARTS[row[0]]
+	if own and id == Spear.RUNE:
+		says = SPEAR_PARTS.get(row[0], says)
+	return "%s\nIt ships with %s. You can set %s to %s." % [says, Tuning.shown(row, row[6]), Tuning.shown(row, row[3] / scale), Tuning.shown(row, row[4] / scale)]
 
 
 ## The rise an id of Tuning stands for, or -1 for a group of numbers.
@@ -302,12 +321,14 @@ static func skill(main: Main) -> String:
 
 
 static func told(spec: SkillSpec) -> String:
-	var words := "%s damage a hit, one attack every %.2f seconds (%s damage a second to one enemy)." % [_amount(spec.hit_damage()), spec.cooldown, _amount(spec.hit_damage() / spec.cooldown)]
+	var spear := Spear.wields(spec.rune)
+	var words := _spear_told(spec) if spear else "%s damage a hit, one attack every %.2f seconds (%s damage a second to one enemy)." % [_amount(spec.hit_damage()), spec.cooldown, _amount(spec.hit_damage() / spec.cooldown)]
 	var more: PackedStringArray = []
 	match spec.rune.shape:
 		Rune.Shape.PROJECTILE:
 			more.append("throws %d" % spec.projectiles)
-			more.append("each hits up to %d in a row" % (spec.pierces + 1))
+			if not spear:
+				more.append("each hits up to %d in a row" % (spec.pierces + 1))
 			if spec.chains > 0:
 				more.append("then jumps to %d more" % spec.chains)
 			if spec.returns:
@@ -337,6 +358,14 @@ static func told(spec: SkillSpec) -> String:
 	return words
 
 
+static func _spear_told(spec: SkillSpec) -> String:
+	var hit := spec.hit_damage()
+	var round_time := spec.cooldown * (2.0 + Spear.HEAVY_WAIT)
+	return "Thrusts of %s, %s and %s damage in %.2f seconds (%s damage a second to one enemy), %d far. The spin deals %s after %.2f seconds of holding, and the throw %s each way." % [
+		_amount(hit), _amount(hit), _amount(hit * Spear.share_of(2)), round_time, _amount(hit * (2.0 + Spear.share_of(2)) / round_time), roundi(Spear.reach_of(spec)),
+		_amount(hit * Bare.spear_spin / 100.0), Spear.charge_time(spec), _amount(hit * Bare.spear_throw / 100.0)]
+
+
 ## His skill with another rune in one place: 0 is the main rune, 1 to 4 the supports. Nothing is changed by asking.
 static func skill_with(main: Main, id: StringName, at: int, level := 0) -> SkillSpec:
 	var ids: Array[StringName] = [main.bare]
@@ -362,7 +391,7 @@ static func rune(main: Main, id: StringName, at: int) -> Array:
 	var found := RuneLibrary.find(id)
 	var says := found.description + _ailments(found.description)
 	if at == 0:
-		says += "\nMain rune: your attack. Hold the attack button and aim with the mouse. By itself: %d damage every %s seconds." % [roundi(found.damage), _short(found.cooldown)]
+		says += "\nMain rune: your attack. Aim with the mouse. The Player page has more numbers for it." if Spear.wields(found) else "\nMain rune: your attack. Hold the attack button and aim with the mouse. By itself: %d damage every %s seconds." % [roundi(found.damage), _short(found.cooldown)]
 	else:
 		says += "\nSupport rune: changes your main rune." + (" The same rune in two places counts twice." if Bare.supports.count(id) > 1 else "")
 	var worn: bool = id == (main.bare if at == 0 else Bare.supports[at - 1])
