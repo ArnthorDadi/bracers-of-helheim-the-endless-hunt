@@ -50,7 +50,7 @@ func setup(p_level: Level, at: Vector2) -> void:
 	_set_strength(HEALTH, DAMAGE)
 	_speed = 165.0
 	radius = 34.0
-	bar_height = 150.0
+	bar_height = 205.0
 	body_middle = 11.0
 	lies_at = PI
 	_timer = PAUSE

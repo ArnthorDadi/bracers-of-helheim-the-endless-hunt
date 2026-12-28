@@ -88,7 +88,7 @@ const TOUCH_SLACK := 3.0
 var _touch_wait := 0.0
 var radius := RADIUS
 var knockback_taken := 1.0
-var bar_height := 80.0
+var bar_height := 98.0
 ## How white a hit turns the body.
 var hit_flash := 1.0
 ## What he cries when a blow hurts him and he still stands. The larger he is, the deeper.

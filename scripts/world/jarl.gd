@@ -51,7 +51,7 @@ func setup(p_level: Level, at: Vector2) -> void:
 	_set_strength(1000.0, 20.0)
 	_speed = 125.0
 	radius = 30.0
-	bar_height = 168.0
+	bar_height = 228.0
 	_timer = PAUSE
 
 

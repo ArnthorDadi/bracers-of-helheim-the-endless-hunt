@@ -442,6 +442,8 @@ static func price_tag(row: Button, id: StringName, dimmed := false) -> TextureRe
 	tag.name = "PriceTag"
 	tag.texture = picture(id, RESOURCE_COLORS[id])
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Its size is ours to say, not the picture's.
+	tag.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tag.stretch_mode = TextureRect.STRETCH_SCALE
 	tag.size = Vector2(side, side)
 	tag.modulate.a = 0.45 if dimmed else 1.0

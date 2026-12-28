@@ -40,7 +40,7 @@ func setup(p_level: Level, at: Vector2) -> void:
 	_calls = END_CALLS
 	_summons_left = END_CALLS
 	radius = 32.0
-	bar_height = 205.0
+	bar_height = 298.0
 
 
 func _process(delta: float) -> void:
