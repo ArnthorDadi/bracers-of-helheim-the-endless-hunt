@@ -32,6 +32,8 @@ const TIP_UP := 196.0
 ## The clock's line, and how far the boss's name and bar stand under where they would without it.
 const CLOCK_Y := 36.0
 const BOSS_DOWN := 30.0
+## How tall a boss's bar is: his health stands in it as a number.
+const BOSS_TALL := 22.0
 const BOSS_FILL := Color(0.8, 0.18, 0.14)
 const BOSS_FRAME := Color(0.75, 0.6, 0.45)
 var _health := LifeBar.new()
@@ -427,7 +429,7 @@ static func sworn_line(oaths: Array[int]) -> String:
 ## Where bar number `index` of `count` bosses who fight at once stands: beside each other, so none covers the fight.
 static func lord_rect(index: int, count: int, screen: Vector2) -> Rect2:
 	var wide := 640.0 / count
-	return Rect2((screen.x - wide * count - 20.0 * (count - 1)) / 2.0 + index * (wide + 20.0), 52.0 + BOSS_DOWN, wide, 14.0)
+	return Rect2((screen.x - wide * count - 20.0 * (count - 1)) / 2.0 + index * (wide + 20.0), 52.0 + BOSS_DOWN, wide, BOSS_TALL)
 
 
 func _draw_lord_bars(lords: Array[Boss]) -> void:
@@ -438,7 +440,7 @@ func _draw_lord_bars(lords: Array[Boss]) -> void:
 			_text(lords[i].short_name, Vector2(bar.get_center().x - width / 2.0, 44 + BOSS_DOWN), TypeScale.BODY, Palette.WORSE.lightened(0.2))
 		var trail: TrailBar = _lord_bars.get(lords[i].get_instance_id())
 		if trail != null:
-			trail.draw(self, bar, BOSS_FILL, BOSS_FRAME)
+			_draw_health_number(lords[i], trail.draw(self, bar, BOSS_FILL, BOSS_FRAME))
 
 
 func _draw_boss_bar() -> void:
@@ -455,10 +457,31 @@ func _draw_boss_bar() -> void:
 			if level.boss.has_learned():
 				ways.append(Level.LEARNED_WAYS[maxi(0, Level.BOSS_TITLES.find(level.boss.title))])
 			for i: int in ways.size():
-				_centered(ways[i], 90 + BOSS_DOWN + i * 22, TypeScale.BODY, Color(Palette.TEXT, fades))
+				_centered(ways[i], 98 + BOSS_DOWN + i * 22, TypeScale.BODY, Color(Palette.TEXT, fades))
 			# And what he swore to fight under, while there is still time to remember it.
-			_centered(sworn_line(player.inventory.oaths), 112 + BOSS_DOWN, TypeScale.BODY, Color(MapTableView.OATH, fades))
-	_boss_health.draw(self, Rect2(size.x / 2.0 - 240, 52 + BOSS_DOWN, 480, 16), BOSS_FILL, BOSS_FRAME, _boss_filled)
+			_centered(sworn_line(player.inventory.oaths), 120 + BOSS_DOWN, TypeScale.BODY, Color(MapTableView.OATH, fades))
+	var bar := _boss_health.draw(self, Rect2(size.x / 2.0 - 240, 52 + BOSS_DOWN, 480, BOSS_TALL), BOSS_FILL, BOSS_FRAME, _boss_filled)
+	if _boss_filled >= 1.0:
+		_draw_health_number(level.boss, bar)
+
+
+## What he has left of his health and what he had, in the middle of his bar.
+func _draw_health_number(boss: Boss, bar: Rect2) -> void:
+	var words := health_words(boss.health, boss.max_health)
+	var width := ThemeDB.fallback_font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.BODY).x
+	_text(words, Vector2(bar.get_center().x - width / 2.0, bar.get_center().y + TypeScale.BODY * 0.36), TypeScale.BODY)
+
+
+## "1,120 / 1,568"
+static func health_words(health: float, most: float) -> String:
+	return "%s / %s" % [_in_thousands(ceili(maxf(0.0, health))), _in_thousands(roundi(most))]
+
+
+static func _in_thousands(number: int) -> String:
+	var digits := str(number)
+	for at: int in range(digits.length() - 3, 0, -3):
+		digits = digits.insert(at, ",")
+	return digits
 
 
 func _centered(text: String, y: float, font_size: int, color: Color = Palette.TEXT) -> void:

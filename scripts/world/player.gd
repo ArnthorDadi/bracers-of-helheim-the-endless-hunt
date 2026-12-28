@@ -37,7 +37,10 @@ const DODGES := 1
 const DODGE_RECHARGE := 4.0
 const DODGE_WIDTH := 46.0
 const DODGE_SHOVE := 520.0
-const GHOST_GAP := 0.03
+## Screen-wide ground between two images of him.
+const GHOST_GAP := 44.0
+## How much of a dodge's way is behind him at once: he bursts off and slides out of it. It is as long and as far as ever.
+const DODGE_BURST := 0.75
 ## Longest step at once. Must be less than RADIUS, or he could land inside a wall and be thrown out anywhere.
 const LONGEST_STEP := 12.0
 ## How far the camera looks ahead, in seconds of running.
@@ -117,6 +120,9 @@ var _dodge_left := 0.0
 var _dodge_way := Vector2.RIGHT
 var _dodge_speed := DODGE_SPEED
 var _ghost_left := 0.0
+## The whole time of this dodge, and what it leaves in the air.
+var _dodge_time := DODGE_TIME
+var _dash: DashTrail
 ## Each enemy is pushed aside once per dodge.
 var _shoved: Array[Draugr] = []
 var _unpaused_at := -1
@@ -193,6 +199,8 @@ func _process(delta: float) -> void:
 		_dodge(delta)
 	else:
 		_run(move, delta)
+		if is_instance_valid(_dash):
+			_dash.hold_to(ground)
 	var prey: Draugr = level.nearest_enemy(ground, AUTO_RANGE) if Settings.auto_fire and not level.is_home else null
 	for i: int in skills.size():
 		cooldowns[i] = maxf(0.0, cooldowns[i] - delta)
@@ -230,6 +238,7 @@ func _process(delta: float) -> void:
 	position = Iso.to_screen(ground)
 	camera.look_ahead(Iso.to_screen(_velocity.limit_length(SPEED * 2.0)) * LOOK_AHEAD, sprint())
 	_body.animate(delta, _dodge_way * 2.5 if is_dodging() else move * (1.0 + sprint()), _facing)
+	_body.dash(Iso.to_screen(_dodge_way).normalized(), _dodge_left / _dodge_time)
 	# Nothing can hurt him at home.
 	_bar.visible = not level.is_home and _arrive_left <= 0.0
 	_bar.update(health, max_health(), delta)
@@ -583,6 +592,7 @@ func _start_dodge(move: Vector2) -> void:
 		return
 	dodges -= 1.0
 	_dodge_left = dodge_time()
+	_dodge_time = _dodge_left
 	_dodge_way = (move if move != Vector2.ZERO else ground.direction_to(aim)).normalized()
 	if _dodge_way == Vector2.ZERO:
 		_dodge_way = Vector2.RIGHT
@@ -602,17 +612,24 @@ func _start_dodge(move: Vector2) -> void:
 		level.add_effect(_trail)
 		_trail.light(ground)
 	Sound.play(&"dodge")
-	level.add_effect(Dust.create(ground, 9, _dodge_way * -190.0))
+	level.add_effect(Dust.create(ground, 7, _dodge_way * -190.0))
+	_dash = DashTrail.create(ground, _dodge_way)
+	level.add_effect(_dash)
 
 
 ## Nothing hurts him, and enemies in the way are thrown aside. He comes out of it sprinting.
 func _dodge(delta: float) -> void:
 	var time := minf(delta, _dodge_left)
+	var gone := _dodged(1.0 - _dodge_left / _dodge_time)
 	_dodge_left -= time
-	_step(_dodge_way * _dodge_speed * time)
+	var far := _dodge_speed * _dodge_time * (_dodged(1.0 - _dodge_left / _dodge_time) - gone)
+	_step(_dodge_way * far)
+	camera.fall_behind(Iso.to_screen(_dodge_way * far))
+	if is_instance_valid(_dash):
+		_dash.follow(ground)
 	_velocity = _dodge_way * SPEED
 	_run_time = SPRINT_AFTER + SPRINT_BUILD
-	_ghost_left -= delta
+	_ghost_left -= far
 	if _ghost_left <= 0.0:
 		_ghost_left = GHOST_GAP
 		level.add_effect(Ghost.create(Iso.to_screen(ground), _body))
@@ -625,7 +642,14 @@ func _dodge(delta: float) -> void:
 			enemy.shove((side + _dodge_way * 0.6).normalized() * DODGE_SHOVE)
 	if not is_dodging():
 		_body.land()
-		level.add_effect(Dust.create(ground, 5, _dodge_way * 120.0))
+		level.add_effect(Dust.create(ground, 6, _dodge_way * 150.0))
+		if is_instance_valid(_dash):
+			_dash.land()
+
+
+## The share of a dodge's way that is behind him after a share of its time.
+static func _dodged(share: float) -> float:
+	return share * (1.0 + DODGE_BURST - DODGE_BURST * share)
 
 
 ## Streaks of air behind a sprint.

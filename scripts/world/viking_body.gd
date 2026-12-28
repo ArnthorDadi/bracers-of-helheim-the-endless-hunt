@@ -19,6 +19,10 @@ const STRIP_TIME := 0.08
 ## How far he leans into a run.
 const RUN_LEAN := 0.13
 const STIFFNESS := 260.0
+## A dodge: how far he is drawn out along its way, how he leans into it, and his colour as he kicks off.
+const SMEAR := 0.42
+const DASH_LEAN := 0.5
+const DASH_LIGHT := Color(1.5, 2.3, 2.8)
 ## Low enough to swing past once before it settles.
 const DAMPING := 17.0
 ## Longest step the springs stay steady with.
@@ -51,6 +55,7 @@ var _from_behind := false
 var _attack := -1.0
 var _attack_row := 0
 var _mud := 0.0
+var _dashing := false
 
 @onready var _base_scale := scale
 @onready var _base_position := position
@@ -112,6 +117,22 @@ func vanish(share: float, middle: Vector2) -> void:
 	var at := (_base_position + MIDDLE * _base_scale).lerp(middle, smoothstep(0.0, 0.8, share))
 	position = at - (MIDDLE * scale).rotated(rotation)
 	modulate = Color.WHITE.lerp(Color(1.6, 2.6, 3.4), share)
+
+
+## Drawn out along the way of a dodge, pale at first, with one long stride. `left` goes from 1 to 0. Call after `animate`.
+func dash(way: Vector2, left: float) -> void:
+	if left <= 0.0:
+		if _dashing:
+			_dashing = false
+			modulate = Color.WHITE
+		return
+	_dashing = true
+	var drawn := SMEAR * left
+	scale *= Vector2(1.0 + drawn * (absf(way.x) - 0.4 * absf(way.y)), 1.0 + drawn * (0.6 * absf(way.y) - 0.6 * absf(way.x)))
+	rotation = way.x * DASH_LEAN * (0.5 + 0.5 * left)
+	position = _base_position + Vector2(0, -5.0 * sin(left * PI))
+	_legs.frame_coords = Vector2i(LEG_FRAMES[0], 2)
+	modulate = Color.WHITE.lerp(DASH_LIGHT, left * left)
 
 
 ## Squashed by hitting the ground.

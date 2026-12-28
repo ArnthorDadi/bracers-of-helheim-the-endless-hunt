@@ -6,6 +6,10 @@ const MAX_LEAN := 70.0
 const EASE := 7.0
 ## Looking ahead follows slowly, so quick steps in a fight do not move the view.
 const AHEAD_EASE := 2.6
+## A dodge leaves the view behind for a moment: this share of the way, no more than so many pixels, and how fast it is back.
+const BEHIND := 0.4
+const MOST_BEHIND := 52.0
+const BEHIND_EASE := 11.0
 ## Moves back a little in a sprint.
 const SPRINT_ZOOM := 0.05
 
@@ -20,6 +24,7 @@ var _zoomed := 0.0
 var _ahead := Vector2.ZERO
 var _ahead_wanted := Vector2.ZERO
 var _sprint := 0.0
+var _behind := Vector2.ZERO
 var _sprint_wanted := 0.0
 
 
@@ -40,9 +45,15 @@ func look_ahead(way: Vector2, sprint: float) -> void:
 	_sprint_wanted = sprint
 
 
+## He was quicker than the view by `step`, on the screen plane.
+func fall_behind(step: Vector2) -> void:
+	_behind = (_behind - step * BEHIND).limit_length(MOST_BEHIND)
+
+
 ## At once, for a new map.
 func stop_look() -> void:
 	_look_left = 0.0
+	_behind = Vector2.ZERO
 	_lean = Vector2.ZERO
 	_zoomed = 0.0
 	_ahead = Vector2.ZERO
@@ -62,5 +73,7 @@ func _process(delta: float) -> void:
 	var slowly := 1.0 - exp(-AHEAD_EASE * delta)
 	_ahead = _ahead.lerp(_ahead_wanted, slowly)
 	_sprint = lerpf(_sprint, _sprint_wanted, slowly)
+	_behind *= exp(-BEHIND_EASE * delta)
+	offset += _behind * Settings.screen_effects
 	offset += (_lean + _ahead).limit_length(MAX_LEAN) * Settings.screen_effects
 	zoom = Vector2.ONE * (1.0 + (_zoomed - SPRINT_ZOOM * _sprint) * Settings.screen_effects)

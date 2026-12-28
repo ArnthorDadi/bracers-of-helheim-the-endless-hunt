@@ -157,6 +157,8 @@ func _run() -> void:
 		# Late, so the dice it rolls shift few checks: a check earlier in the list changed how a wolf leapt.
 		await _check_side_weapons()
 		await _check_orb_counters()
+	if _part == "dodge":
+		await _check_dodge()
 	if _part == "near":
 		await _check_near()
 	if _part == "finds":
@@ -881,6 +883,9 @@ func _check_bare_rooms() -> void:
 	var deep: Deep = _main.get_children().filter(func(node: Node) -> bool: return node is Deep)[0]
 	_expect("eyes lie in the dark beside the rooms, none on a floor: %d pairs" % deep.pairs.size(), deep.pairs.size() > 10
 		and deep.pairs.all(func(pair: Array) -> bool: return not level.map.is_floor(DungeonMap.to_cell(pair[0]))))
+	# It lies on the map: a place in it goes over the screen as the floor does.
+	_expect("the background goes with the map, under all of it", deep.follow_viewport_enabled and deep._sheet.get_rect().encloses(root.canvas_transform.affine_inverse() * root.get_visible_rect()) and deep._sheet.position.posmod(Deep.BLOCK) == Vector2.ZERO)
+	_expect("a boss's health stands in his bar: %s" % Hud.health_words(1119.2, 1568.0), Hud.health_words(1119.2, 1568.0) == "1,120 / 1,568" and Hud.health_words(-3.0, 450.0) == "0 / 450" and Hud.health_words(1234567.0, 1234567.0) == "1,234,567 / 1,234,567")
 	_expect("they open, blink and go", Deep.lids(1.5) == 1.0 and Deep.lids(3.0) == 0.0 and Deep.lids(12.0) == 0.0)
 	var spring := Wellspring.create(level, Wellspring.Kind.MEND, player.ground + Vector2(30, 0))
 	level.add_effect(spring)
@@ -3447,12 +3452,14 @@ func _check_dodge() -> void:
 	_expect("a dodge starts at once, the way he looks", player.is_dodging() and way.dot(from.direction_to(player.ground)) > 0.99)
 	player.take_damage(50.0)
 	_expect("nothing hurts him in it", player.health == player.max_health())
-	_expect("it leaves an image behind", level.actors.get_children().any(func(node: Node) -> bool: return node is Ghost))
+	_expect("it leaves an image behind", level.actors.get_children().any(func(node: Node) -> bool: return node is Ghost and node.get_child(0).get_child_count() == 3))
+	_expect("and a streak in the air", level.actors.get_children().any(func(node: Node) -> bool: return node is DashTrail))
 	for i: int in 30:
 		await process_frame
 	var length := from.distance_to(player.ground)
 	_expect("it is long but not endless: %d" % length, length > 190.0 and length < 260.0 and not player.is_dodging())
 	_expect("enemies in the way are pushed aside, unhurt", target.ground.distance_to(target_from) > 30.0 and target.health == target.max_health)
+	_expect("he has his own colour again", _main.player._body.modulate == Color.WHITE)
 	Input.action_release(&"dodge")
 	await process_frame
 	Input.action_press(&"dodge")
@@ -3495,7 +3502,7 @@ func _check_dodge() -> void:
 				var moved := player.ground - before
 				walls += int(moved.length() < 1.0)
 				# Slipping off a corner may push him back a pixel or two.
-				thrown += int(moved.length() > Player.DODGE_SPEED * time + 1.0 or moved.dot(player._dodge_way) < -3.0)
+				thrown += int(moved.length() > Player.DODGE_SPEED * (1.0 + Player.DODGE_BURST) * time + 1.0 or moved.dot(player._dodge_way) < -3.0)
 				if moved.length() < 1.0:
 					break
 	_expect("dodges reach the walls: %d" % walls, walls > 20)
