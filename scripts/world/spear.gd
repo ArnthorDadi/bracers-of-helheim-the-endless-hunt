@@ -75,6 +75,11 @@ static func reach_of(spec: SkillSpec) -> float:
 	return Bare.spear_reach * (1.0 + REACH_EACH * spec.pierces)
 
 
+## How near an enemy must be before his own hand thrusts, with auto attack on.
+static func auto_reach(spec: SkillSpec) -> float:
+	return reach_of(spec) * 0.9
+
+
 ## How far around him a spin hits. What makes a throw thicker makes it wider.
 static func spin_reach(spec: SkillSpec) -> float:
 	return Bare.spear_spin_reach * (1.0 + (spec.radius / maxf(1.0, spec.rune.radius) - 1.0)) + REACH_EACH * spec.pierces * Bare.spear_spin_reach
@@ -172,7 +177,7 @@ func wield(index: int, delta: float, prey: Draugr) -> void:
 
 ## Whom his own hand would strike at, with auto attack on.
 func _own_mark(spec: SkillSpec, prey: Draugr) -> Draugr:
-	return player.auto_mark(prey, reach_of(spec) * 0.9) if prey != null else null
+	return player.auto_mark(prey, auto_reach(spec)) if prey != null else null
 
 
 func _wind_up(spec: SkillSpec, delta: float) -> void:

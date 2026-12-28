@@ -168,6 +168,7 @@ func _run() -> void:
 		await _check_boss_moments()
 	if _part == "hrim":
 		await _check_hrim()
+		await _check_range_ring()
 	if _part == "spear":
 		await _check_windups()
 		await _check_spearman()
@@ -994,6 +995,35 @@ func _check_plain_start() -> void:
 	_expect("nor when a socket opens", bracer.socket_count == 2 and plain.call())
 	Inventory.plain_start = true
 	await _close()
+
+
+## The ring that shows how far his own hand strikes: for each weapon, just inside it he strikes and just outside he does not.
+func _check_range_ring() -> void:
+	var auto := Settings.auto_fire
+	for skill: Array in Bare.SKILLS:
+		await _open("", skill[0])
+		var player := _main.player
+		var ring := player.get_node(^"RangeRing") as RangeRing
+		Settings.auto_fire = false
+		await _frames(30)
+		var hidden := not ring.visible
+		for enemy: Draugr in _main.level.enemies.duplicate():
+			enemy.ground = Vector2(-9999, -9999)
+		Settings.auto_fire = true
+		await _frames(30)
+		var foe := _main.level.spawn(Level.DRAUGR, player.ground)
+		var mark := func(at: float) -> bool:
+			foe.ground = player.ground + Vector2(at + foe.radius, 0)
+			return foe.ground.distance_to(player.ground) - foe.radius <= RangeRing.reach_of(player)
+		var struck := player.auto_mark(foe, RangeRing.reach_of(player))
+		_expect("%s: a ring at %d, only with auto attack on" % [skill[0], roundi(ring.reach)], hidden and ring.visible and struck == foe and is_equal_approx(ring.reach, RangeRing.reach_of(player))
+			and mark.call(ring.reach - 2.0) and not mark.call(ring.reach + 2.0))
+		if skill[0] == Spear.RUNE:
+			player.spear.throw(0)
+			await _frames(2)
+			_expect("none while the spear is out", RangeRing.reach_of(player) == 0.0)
+		await _close()
+	Settings.auto_fire = auto
 
 
 ## Hrimnir's Spear in a bare run: three thrusts, a spin from holding the key, and a throw he calls back.

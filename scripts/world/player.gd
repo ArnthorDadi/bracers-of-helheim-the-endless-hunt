@@ -153,6 +153,10 @@ var spear := Spear.new()
 func _ready() -> void:
 	Paper.wrap($Body)
 	Paper.grain(self)
+	var ring := RangeRing.new()
+	ring.name = "RangeRing"
+	ring.player = self
+	add_child(ring)
 	spear.player = self
 	add_child(spear)
 	_bar.position.y = -BAR_HEIGHT
