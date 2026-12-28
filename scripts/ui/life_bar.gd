@@ -76,7 +76,9 @@ func update(health: float, maximum: float, delta: float) -> void:
 	_chunk = maxf(_chunk, _shown)
 	_shake_left = maxf(0.0, _shake_left - delta)
 	_flash = maxf(0.0, _flash - FLASH_FADE * delta)
-	_spring(delta)
+	var sprung := spring(_swell, _swell_speed, delta)
+	_swell = sprung.x
+	_swell_speed = sprung.y
 	for one: Array in _numbers + _sparks:
 		one[3] += delta
 	_numbers = _numbers.filter(func(one: Array) -> bool: return one[3] < NUMBER_TIME)
@@ -87,7 +89,7 @@ func draw(canvas: CanvasItem, bar: Rect2) -> void:
 	var color := color_at(_health / _maximum)
 	var font := ThemeDB.fallback_font
 	if _shake_left > 0.0:
-		bar.position += Vector2(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * SHAKE * Settings.screen_effects
+		bar.position += jolt() * SHAKE * Settings.screen_effects
 	_write(canvas, "HP", bar.position + Vector2(1, -8), TypeScale.SMALL, Palette.QUIET)
 	var count := "%d / %d" % [ceili(_health), int(_maximum)]
 	var width := font.get_string_size(count, HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.LIST).x
@@ -133,12 +135,19 @@ func _heal(gained: float, share: float) -> void:
 		_numbers.append(["Full!", COLORS[-1][1], 0.9, 0.0])
 
 
-func _spring(delta: float) -> void:
+## A swelling and its speed, this much later: it springs back and settles.
+static func spring(swell: float, speed: float, delta: float) -> Vector2:
 	while delta > 0.0:
 		var step := minf(delta, SPRING_STEP)
 		delta -= step
-		_swell_speed += (-_swell * STIFFNESS - _swell_speed * DAMPING) * step
-		_swell += _swell_speed * step
+		speed += (-swell * STIFFNESS - speed * DAMPING) * step
+		swell += speed * step
+	return Vector2(swell, speed)
+
+
+## Where a bar that shakes stands this frame, from -1 to 1 each way.
+static func jolt() -> Vector2:
+	return Vector2(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1))
 
 
 func _write(canvas: CanvasItem, text: String, at: Vector2, size: int, color: Color) -> void:
