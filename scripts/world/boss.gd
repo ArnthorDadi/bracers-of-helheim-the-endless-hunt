@@ -93,6 +93,11 @@ func stand_together() -> void:
 	subtitle = "The other two are listening"
 
 
+## How near he walks up to him: in a bare run until he touches him.
+func _walks_to(gap: float) -> float:
+	return minf(gap, touch_range() - 6.0) if Bare.on else gap
+
+
 ## By the second round of a bare run every boss has one more attack.
 func has_learned() -> bool:
 	return Bare.on and Bare.round_of(level.depth) > 1

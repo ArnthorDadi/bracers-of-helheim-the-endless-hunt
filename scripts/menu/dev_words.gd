@@ -13,6 +13,9 @@ const NUMBERS: Dictionary[StringName, String] = {
 	&"pack": "How many enemies stand in each group that waits on the map. Up to four more stand with them, by chance. The first groups of a run are smaller. A room of the way has two groups, a great one three, and a side room none. All of a room must fall before its doors open.",
 	&"spikes": "How much health a spike plate in the floor takes from you. Plates lie in barrows. From enemies it takes about a third of their health.",
 	&"shock": "The most health lightning takes from you when you strike an enemy in the same water you stand in. A weak hit takes less. You are soaked there, so what that adds comes on top.",
+	&"touch_reach": "How close an enemy or boss must be to hurt you by contact alone, without an attack. 0 is only when you touch. 18 is about a step away. One enemy does it at most once a second, and never while it winds up an attack.",
+	&"touch_share": "How much contact with an enemy takes from you, in percent of its Damage on the enemy page. 50 is half of a hit. Bosses go by the number below instead.",
+	&"boss_touch": "Contact with a boss takes this many times what contact with a Draugr takes. The Damage of the boss is only for its attacks.",
 	&"length": "How many stages you must clear to win. Every three stages are a round, with each place once. The bosses of round 2 have a new attack. In round 3 champions hold the arena, and the last stage has all three bosses. A run of three stages or fewer ends with one boss.",
 	&"round_health": "How much more health every enemy and boss has in round 2, in percent of the numbers on the enemy page. Round 3 adds it twice. 0 keeps them the same all the way. A round is three stages.",
 	&"round_damage": "How much more every hit takes from you in round 2, in percent of the numbers on the enemy page. Round 3 adds it twice. 0 keeps them the same all the way.",
@@ -176,6 +179,9 @@ static func number_now(main: Main, id: StringName) -> String:
 			return "In round 3: %d champions with %s health each." % [Bare.champions, _amount(Bare.in_round(Vector3(Bare.champion_health, 0.0, 0.0), Bare.ROUND * 2 + 1).x)]
 		&"soak_time", &"soak_lightning", &"soak_fire":
 			return "A hit of 20 does %s to the soaked if it is lightning, and %s if it is fire." % [_amount(20.0 * Bare.soaked(&"lightning")), _amount(20.0 * Bare.soaked(&"fire"))]
+		&"touch_reach", &"touch_share", &"boss_touch":
+			var common := Bare.in_round(Bare.numbers_of(&"draugr"), level.depth).y * Bare.touch_share / 100.0
+			return "Contact with a Draugr takes %s from you now, with a boss %s.\nYou have %d health." % [_amount(hurt(main, common)), _amount(hurt(main, common * Bare.boss_touch)), roundi(player.max_health())]
 		&"spikes", &"shock":
 			return "It takes %s of your %d health." % [_amount(hurt(main, float(Bare.number(id)) * (Bare.soaked(&"lightning") if id == &"shock" else 1.0))), roundi(player.max_health())]
 		&"length":
@@ -392,7 +398,7 @@ static func column(kind: StringName, at: int) -> String:
 	if at == 2:
 		says = says % roundi(Bare.run_speed)
 	elif at == 1 and kind == &"chanter":
-		says = "It never attacks. Running into it takes half of this from your health."
+		says = "It never attacks. Only contact with it hurts you, for %d%% of this." % roundi(Bare.touch_share)
 	return "%s\nIt ships with %s." % [says, _short(Bare.kind_shipped(kind)[at])]
 
 
@@ -435,7 +441,7 @@ static func _falls(main: Main, health: float) -> String:
 
 
 static func _hits_you(main: Main, kind: StringName) -> String:
-	var harm := hurt(main, _now(main, kind).y * (Draugr.TOUCH_SHARE if kind == &"chanter" else 1.0))
+	var harm := hurt(main, _now(main, kind).y * (Bare.touch_share / 100.0 if kind == &"chanter" else 1.0))
 	if harm < 0.01:
 		return "%s cannot hurt you." % name_of(kind)
 	return "%s hits you for %s: %d hits kill you." % [name_of(kind), _amount(harm), ceili(main.player.max_health() / harm - 0.001)]

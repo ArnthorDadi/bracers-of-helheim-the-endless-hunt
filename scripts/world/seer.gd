@@ -2,8 +2,9 @@ class_name Seer
 extends Boss
 ## Map boss. Keeps her distance, throws bone spears in a fan, and lays curses where the player
 ## stands, and the last one where he is going. When he gets close she is suddenly somewhere else, but has to rest after that.
+## In a bare run she first swings her staff all around her.
 
-enum Attack { SPEARS, CURSES, RING }
+enum Attack { SPEARS, CURSES, RING, SWEEP }
 
 const HEALTH := 1050.0
 const DAMAGE := 17.0
@@ -31,6 +32,11 @@ const RING_CURSES := 8
 const RING_RADIUS := 155.0
 const RING_TIME := 0.5
 const RING_CHANCE := 0.35
+## Her staff all around her, for whoever comes near, and the seconds until she does it again.
+const SWEEP_RADIUS := 130.0
+const SWEEP_FROM := 125.0
+const SWEEP_TIME := 0.7
+const SWEEP_WAIT := 3.0
 const BLINK_FROM := 125.0
 const BLINK_TO := 310.0
 const BLINK_WAIT := 5.0
@@ -42,6 +48,7 @@ var _attack := Attack.CURSES
 var _spear_ends: Array[Vector2] = []
 var _curses_left := 0
 var _blink_wait := 0.0
+var _sweep_wait := 0.0
 ## Where the player was, and how fast he goes, in ground units a second.
 var _seen_at := Vector2.ZERO
 var _his_speed := Vector2.ZERO
@@ -67,6 +74,7 @@ func setup(p_level: Level, at: Vector2) -> void:
 
 func _process(delta: float) -> void:
 	_blink_wait = maxf(0.0, _blink_wait - delta)
+	_sweep_wait = maxf(0.0, _sweep_wait - delta)
 	_appear = maxf(0.0, _appear - delta)
 	if delta > 0.0:
 		_his_speed = ((level.player.ground - _seen_at) / delta).limit_length(Player.SPEED)
@@ -77,8 +85,8 @@ func _process(delta: float) -> void:
 ## Staff drawn back for the spears and swung at the player, and held up for the curses.
 func _pose() -> Pose:
 	if _state == State.WINDUP:
-		return Pose.COIL if _attack == Attack.SPEARS else Pose.LIFT
-	if _state == State.RECOVER and _attack == Attack.SPEARS and _timer > 0.15 and _timer <= REST:
+		return Pose.COIL if _attack == Attack.SPEARS or _attack == Attack.SWEEP else Pose.LIFT
+	if _state == State.RECOVER and (_attack == Attack.SPEARS or _attack == Attack.SWEEP) and _timer > 0.15 and _timer <= REST:
 		return Pose.CLAW
 	return Pose.STAND
 
@@ -100,12 +108,18 @@ func _think(delta: float) -> void:
 			var gap := level.player.ground.distance_to(ground)
 			if level.player.is_dead():
 				return
+			if Bare.on and gap < SWEEP_FROM and _sweep_wait <= 0.0:
+				_begin_attack(Attack.SWEEP)
+				return
 			if gap < BLINK_FROM and _blink_wait <= 0.0 and _blink():
 				return
 			if _timer <= 0.0 and gap < SIGHT and level.map.has_line(ground, level.player.ground):
 				_begin_attack(_choose())
 		State.WINDUP:
-			if _attack == Attack.RING:
+			if _attack == Attack.SWEEP:
+				if _timer <= 0.0:
+					_sweep()
+			elif _attack == Attack.RING:
 				if _timer <= 0.0:
 					_lay_ring()
 			elif _attack == Attack.CURSES:
@@ -147,6 +161,10 @@ func _begin_attack(attack: Attack) -> void:
 	_state = State.WINDUP
 	_attack = attack
 	_side = -1.0 if randf() < 0.5 else 1.0
+	if attack == Attack.SWEEP:
+		_timer = SWEEP_TIME
+		_warn(Telegraph.create(ground, SWEEP_RADIUS, _timer / ailments.speed_factor()))
+		return
 	if attack == Attack.RING:
 		_curses_left = 2
 		_timer = RING_TIME
@@ -162,6 +180,17 @@ func _begin_attack(attack: Attack) -> void:
 		var way := ground.direction_to(level.player.ground).rotated((i - (spears - 1) / 2.0) * SPREAD)
 		_spear_ends.append(_line_end(way, SPEAR_RANGE))
 		_warn(Lane.create(ground, _spear_ends[i], SPEAR_WIDTH, _timer / ailments.speed_factor()))
+
+
+func _sweep() -> void:
+	_state = State.RECOVER
+	_timer = REST
+	_sweep_wait = SWEEP_WAIT
+	level.add_effect(Burst.create(ground, SWEEP_RADIUS, COLOR))
+	level.player.camera.shake(6.0)
+	level.sound(&"boss_slam", ground)
+	if level.player.ground.distance_to(ground) <= SWEEP_RADIUS:
+		level.player.take_damage(damage, true, title)
 
 
 func _throw_spears() -> void:

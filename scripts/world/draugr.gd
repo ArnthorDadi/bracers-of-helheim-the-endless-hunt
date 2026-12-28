@@ -469,12 +469,20 @@ func _touch(delta: float) -> void:
 	var prey := level.player
 	if _touch_wait > 0.0 or _rising > 0.0 or prey.is_dead() or ailments.speed_factor() <= 0.0:
 		return
-	if ground.distance_to(prey.ground) > radius + Player.RADIUS - TOUCH_SLACK:
+	# While he winds up it is the blow that counts: a touch first would keep the blow from hurting.
+	if Bare.on and _state == State.WINDUP:
+		return
+	if ground.distance_to(prey.ground) > touch_range() or (Bare.on and not level.map.has_line(ground, prey.ground)):
 		return
 	var before := prey.health
-	prey.take_damage(damage * TOUCH_SHARE, false, spoken_name())
+	prey.take_damage(Bare.touch_of(self) if Bare.on else damage * TOUCH_SHARE, false, spoken_name())
 	if prey.health < before:
 		_touch_wait = TOUCH_WAIT
+
+
+## How near he must be, middle to middle, to be hurt by its touch.
+func touch_range() -> float:
+	return radius + Player.RADIUS + (Bare.touch_reach if Bare.on else -TOUCH_SLACK)
 
 
 func _show_swipe(color: Color) -> void:

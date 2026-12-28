@@ -67,7 +67,7 @@ func _think(delta: float) -> void:
 		State.CHASE:
 			var before := ground
 			var gap := level.player.ground.distance_to(ground)
-			if gap > 90.0:
+			if gap > _walks_to(90.0):
 				_walk_to_player(delta)
 			if absf(ground.x - before.x) > 0.3 * ground.distance_to(before):
 				_heading = signf(ground.x - before.x)

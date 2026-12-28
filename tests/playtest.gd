@@ -157,6 +157,8 @@ func _run() -> void:
 		# Late, so the dice it rolls shift few checks: a check earlier in the list changed how a wolf leapt.
 		await _check_side_weapons()
 		await _check_orb_counters()
+	if _part == "near":
+		await _check_near()
 	if _part == "finds":
 		await _check_finds()
 	if _part == "rounds":
@@ -572,7 +574,7 @@ func _check_rounds() -> void:
 	_main._start_bare_stage(4)
 	await process_frame
 	var jarl := level.boss as Jarl
-	_expect("in the second round he has as much more health and damage as the round gives: %.0f, %.1f" % [jarl.max_health, jarl.damage], jarl.has_learned() and is_equal_approx(jarl.max_health, roundf(1120.0 * (1.0 + Bare.round_health / 100.0))) and is_equal_approx(jarl.damage, snappedf(11.0 * (1.0 + Bare.round_damage / 100.0), 0.1)))
+	_expect("in the second round he has as much more health and damage as the round gives: %.0f, %.1f" % [jarl.max_health, jarl.damage], jarl.has_learned() and is_equal_approx(jarl.max_health, roundf(1120.0 * (1.0 + Bare.round_health / 100.0))) and is_equal_approx(jarl.damage, snappedf(44.0 * (1.0 + Bare.round_damage / 100.0), 0.1)))
 	await _alone_with(jarl)
 	for between: bool in [false, true]:
 		player.place(jarl.ground + Vector2(200.0, 0.0))
@@ -723,6 +725,56 @@ func _until_lords(count: int) -> void:
 			return
 
 
+## In a bare run: the dead hurt him from a little way off, a boss's touch is twice a draugr's, and each boss strikes near him.
+func _check_near() -> void:
+	await _open("", &"jotunn")
+	var level := _main.level
+	var player := _main.player
+	player.skills.clear()
+	level.locks = false
+	var foe: Draugr = level.enemies.filter(func(one: Draugr) -> bool: return one.kind == &"draugr" and one.elite_name == "")[0]
+	var touch := func(who: Draugr, gap: float) -> float:
+		who._state = Draugr.State.RECOVER
+		who._touch_wait = 0.0
+		player.health = player.max_health()
+		player._grace_left = 0.0
+		player.ground = who.ground + Vector2(gap, 0.0)
+		who._touch(0.016)
+		return player.max_health() - player.health
+	_expect("30 health", player.max_health() == 30.0)
+	_expect("a draugr hurts him from a step away, for half its blow", is_equal_approx(touch.call(foe, 49.0), 3.0) and touch.call(foe, 52.0) == 0.0)
+	foe._state = Draugr.State.WINDUP
+	foe._touch_wait = 0.0
+	player._grace_left = 0.0
+	player.health = player.max_health()
+	player.ground = foe.ground + Vector2(30.0, 0.0)
+	foe._touch(0.016)
+	_expect("not while it winds up, so its blow lands", player.health == player.max_health())
+	for stage: int in [1, 2, 3]:
+		_main._start_bare_stage(stage)
+		await process_frame
+		var boss := level.boss
+		await _alone_with(boss)
+		_expect("%s: his touch takes twice a draugr's" % boss.short_name, is_equal_approx(touch.call(boss, boss.touch_range() - 1.0), 6.0))
+		# Stood beside, he strikes at whoever is near before long.
+		boss._state = Draugr.State.CHASE
+		boss._timer = 0.0
+		var hardest := 0.0
+		var touched := 0
+		for i: int in 900:
+			player.place(level.map.constrain(boss.ground + Vector2(boss.touch_range() - 4.0, 0.0), Player.RADIUS)) if boss._state == Draugr.State.CHASE else null
+			player.health = player.max_health()
+			await process_frame
+			var lost := player.max_health() - player.health
+			hardest = maxf(hardest, lost)
+			touched += 1 if is_equal_approx(lost, 6.0) else 0
+			if stage == 2 and boss._state == Draugr.State.WINDUP and boss._attack == Seer.Attack.SWEEP and boss._timer < 0.25 and boss._timer > 0.2:
+				await _screenshot("near_sweep")
+			if hardest > 6.0 and touched > 0:
+				break
+		_expect("%s: he strikes who stands near, and touches him: %.1f, %d" % [boss.short_name, hardest, touched], is_equal_approx(hardest, 15.0) and touched > 0)
+
+
 ## The bare run: a skill and the fight. Nine stages in a row, nothing to pick up or choose, and a fall or a win starts it over.
 func _check_bare() -> void:
 	await _open("", &"jotunn")
@@ -740,7 +792,7 @@ func _check_bare() -> void:
 	var before_blow := player.health
 	player._grace_left = 0.0
 	player.take_damage(Bare.numbers_of(&"draugr").y)
-	_expect("a blow takes its number from him", is_equal_approx(before_blow - player.health, 3.0))
+	_expect("a blow takes its number from him", is_equal_approx(before_blow - player.health, 6.0))
 	player.health = player.max_health()
 	player._grace_left = 0.0
 	_expect("it says how long it is", Run.title(1) == "Stage 1 of 9")
@@ -838,7 +890,7 @@ func _check_bare_rooms() -> void:
 	player.health = 20.0
 	await process_frame
 	await process_frame
-	_expect("and gives back health, once", spring.spent and is_equal_approx(player.health, 20.0 + Bare.spring_health))
+	_expect("and gives back health, once", spring.spent and is_equal_approx(player.health, minf(20.0 + Bare.spring_health, player.max_health())))
 	var before := player.skills[0].hit_damage()
 	var stone := Wellspring.create(level, Wellspring.Kind.MIGHT, player.ground + Vector2(30, 0))
 	level.add_effect(stone)
@@ -1037,7 +1089,7 @@ func _check_dev() -> void:
 	await _press(&"skill_4")
 	await process_frame
 	_expect("a number being typed holds when he leaves", is_equal_approx(Bare.health, 140.0) and menu._tab == DevMenu.Page.ENEMIES)
-	menu.turn(&"health", 100.0)
+	menu.turn(&"health", 30.0)
 	await _check_dev_parts(menu)
 	# Every number of the table can be turned and is what it was turned to.
 	var stuck: Array = Bare.NUMBERS.filter(func(row: Array) -> bool:
@@ -1052,15 +1104,15 @@ func _check_dev() -> void:
 	player.health = player.max_health() * 0.5
 	foe.health = foe.max_health * 0.5
 	menu.turn_kind(foe.kind, 0, 26.0)
-	menu.turn_kind(foe.kind, 1, 9.0)
+	menu.turn_kind(foe.kind, 1, 11.0)
 	menu.turn_kind(level.boss.kind, 0, 2000.0)
 	menu.turn(&"health", 300.0)
-	_expect("the dead who stand there follow, as hurt as they were, and the boss", foe.max_health == 26.0 and is_equal_approx(foe.health, 13.0) and foe.damage == 9.0 and level.boss.max_health == 2000.0 and level.boss.damage == was[3])
+	_expect("the dead who stand there follow, as hurt as they were, and the boss", foe.max_health == 26.0 and is_equal_approx(foe.health, 13.0) and foe.damage == 11.0 and level.boss.max_health == 2000.0 and level.boss.damage == was[3])
 	_expect("so does he: %d of %d" % [player.health, player.max_health()], is_equal_approx(player.max_health(), 300.0) and is_equal_approx(player.health, 150.0) and is_equal_approx(player.skills[0].hit_damage(), was[4]))
 	# A new one is as strong as those who were turned.
 	seed(4)
 	var late := level.spawn(Level.DRAUGR, foe.ground)
-	_expect("whoever comes later is as strong", late.max_health == 26.0 and late.damage == 9.0)
+	_expect("whoever comes later is as strong", late.max_health == 26.0 and late.damage == 11.0)
 	Bare.supports[0] = &"splinter"
 	Bare.levels[0] = 5
 	Bare.levels[1] = 3
@@ -1075,19 +1127,19 @@ func _check_dev() -> void:
 	_expect("he can be kept from harm", is_equal_approx(player.health, 150.0))
 	Bare.deathless = false
 	var told := Bare.told(_main.bare)
-	_expect("it says what was changed", told.contains("support = splinter, level 3") and told.contains("health = 300.0 (was 100.0)") and not told.contains("run_speed"))
+	_expect("it says what was changed", told.contains("support = splinter, level 3") and told.contains("health = 300.0 (was 30.0)") and not told.contains("run_speed"))
 	Input.parse_input_event(key)
 	await process_frame
 	await process_frame
 	_expect("P goes back to the fight", not menu.visible and not paused)
 	var text := FileAccess.get_file_as_string(Bare.path)
-	_expect("the file has every number, rune and enemy, a line each", text.contains("\nhealth=300.0\n") and text.contains("\nrun_speed=235.0\n") and text.contains("supports=[\"splinter\", ") and text.contains("\narcher={\"health\": 9.0, \"damage\": 4.5, \"speed\": 190.0, \"first_stage\": 2}\n"))
+	_expect("the file has every number, rune and enemy, a line each", text.contains("\nhealth=300.0\n") and text.contains("\nrun_speed=235.0\n") and text.contains("supports=[\"splinter\", ") and text.contains("\narcher={\"health\": 9.0, \"damage\": 9.0, \"speed\": 190.0, \"first_stage\": 2}\n"))
 	# As if the game was started again.
 	Bare.reset()
 	_expect("a reset is the shipped game", not Bare.is_tuned())
 	Bare._loaded = false
 	Bare.load_once()
-	_expect("all of it is kept", is_equal_approx(Bare.health, 300.0) and Bare.numbers_of(&"draugr") == Vector3(26.0, 9.0, 185.0) and Bare.supports[0] == &"splinter" and Bare.levels[0] == 5)
+	_expect("all of it is kept", is_equal_approx(Bare.health, 300.0) and Bare.numbers_of(&"draugr") == Vector3(26.0, 11.0, 185.0) and Bare.supports[0] == &"splinter" and Bare.levels[0] == 5)
 	menu.go_to_stage(3)
 	await process_frame
 	_expect("it goes to a stage, with the build", level.depth == 3 and not paused and player.skills[0].projectiles == 3)
@@ -1098,7 +1150,7 @@ func _check_dev() -> void:
 	menu.open()
 	menu.reset()
 	menu.close()
-	_expect("reset, he and the dead are as shipped", not Bare.is_tuned() and is_equal_approx(player.max_health(), 100.0) and player.skills[0].rune.id == &"jotunn")
+	_expect("reset, he and the dead are as shipped", not Bare.is_tuned() and is_equal_approx(player.max_health(), 30.0) and player.skills[0].rune.id == &"jotunn")
 	# One kind alone, and artifacts.
 	menu.open()
 	_main._start_bare_stage(2)
@@ -1114,7 +1166,7 @@ func _check_dev() -> void:
 	menu.turn_kind(level.boss.kind, 0, 500.0)
 	_expect("one kind is turned and no other: archers, elites, this boss", archer.max_health == 30.0 and archer.damage == 0.0 and is_equal_approx(archer._speed, one_was[2] * 0.5)
 		and plain.max_health == one_was[3] and elite.max_health == 200.0 and level.boss.max_health == 500.0 and level.boss._speed == one_was[6])
-	menu.turn_kind(&"archer", 1, 4.5)
+	menu.turn_kind(&"archer", 1, 9.0)
 	_expect("a blow turned to nothing comes back", is_equal_approx(archer.damage, one_was[1]))
 	var fresh := level.spawn(Level.ARCHER, archer.ground)
 	var fresh_boss := level.spawn(Level.BOSSES[level.boss_kind], archer.ground)
@@ -1145,7 +1197,7 @@ func _check_dev() -> void:
 	await process_frame
 	menu.hold(&"megingjord", true)
 	menu.hold(&"gungnir", true)
-	_expect("artifacts are his at once", is_equal_approx(player.max_health(), 120.0) and is_equal_approx(player.health, 120.0) and player.inventory.artifacts.held.size() == 2)
+	_expect("artifacts are his at once", is_equal_approx(player.max_health(), 50.0) and is_equal_approx(player.health, 50.0) and player.inventory.artifacts.held.size() == 2)
 	menu._about[menu._list.get_child(0).get_child(3) as Control].call()
 	await _frames(2)
 	await _screenshot("dev_artifacts")
@@ -1163,7 +1215,7 @@ func _check_dev() -> void:
 	menu.show_tab(0)
 	menu.reset()
 	menu.close()
-	_expect("a reset takes them all", not Bare.is_tuned() and player.inventory.artifacts.held.is_empty() and is_equal_approx(player.max_health(), 100.0))
+	_expect("a reset takes them all", not Bare.is_tuned() and player.inventory.artifacts.held.is_empty() and is_equal_approx(player.max_health(), 30.0))
 	# Rises, as in a hunt: a level gained offers a choice, and what he takes is his.
 	_expect("levels are on as it ships", Bare.level_ups and level.levels)
 	_main._start_bare()
@@ -1223,8 +1275,8 @@ func _check_dev() -> void:
 	# So is one from when the repo had them as times something: harder, slower and with one enemy and one rune turned.
 	_write(Bare.path, "[numbers]\nharm=1.0\nfoe_health=1.3\nboss_health=0.5\nwait=1.05\nthrough=1\ncrowd=1.5\n\n[enemies]\nwolf=[2.0, 0.5, 1.0, 1]\nelite=[0.5, 1.0, 1.0, 0]\n\n[runes]\nmjolnir={\"damage\": 44.0, \"cooldown\": 0.45}\n")
 	Bare.load_now()
-	_expect("an older file of the repo is made plain", Bare.numbers_of(&"draugr") == Vector3(26.0, 6.0, 185.0) and Bare.numbers_of(&"wolf") == Vector3(36.0, 5.0, 315.0) and Bare.kind_row(&"wolf")[3] == 1 and Bare.numbers_of(&"swift").x == 61.0
-		and Bare.patches == 6 and Bare.numbers_of(&"jarl") == Vector3(1120.0, 22.0, 125.0) and Bare.spikes == 8.0 and is_equal_approx(RuneLibrary.find(&"mjolnir").cooldown, 1.5) and absf(RuneLibrary.find(&"mjolnir").damage - 146.67) < 0.01 and RuneLibrary.find(&"mjolnir").pierces == 1)
+	_expect("an older file of the repo is made plain", Bare.numbers_of(&"draugr") == Vector3(26.0, 12.0, 185.0) and Bare.numbers_of(&"wolf") == Vector3(36.0, 10.0, 315.0) and Bare.kind_row(&"wolf")[3] == 1 and Bare.numbers_of(&"swift").x == 61.0
+		and Bare.patches == 6 and Bare.numbers_of(&"jarl") == Vector3(1120.0, 88.0, 125.0) and Bare.spikes == 8.0 and is_equal_approx(RuneLibrary.find(&"mjolnir").cooldown, 1.5) and absf(RuneLibrary.find(&"mjolnir").damage - 146.67) < 0.01 and RuneLibrary.find(&"mjolnir").pierces == 1)
 	_write(Bare.path, "[numbers]\nmud=0.5\nspring_heal=0.3\nspring_might=2.0\nspring_time=20.0\n")
 	Bare.load_now()
 	_expect("so are the mud, the spring and the stone", Bare.patches == 3 and Bare.plates == 2 and Bare.spring_health == 30.0 and Bare.stone_damage == 50.0 and Bare.stone_time == 20.0)

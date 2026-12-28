@@ -90,7 +90,7 @@ func _think(delta: float) -> void:
 	match _state:
 		State.CHASE:
 			var gap := level.player.ground.distance_to(ground)
-			if gap > 70.0:
+			if gap > _walks_to(70.0):
 				_walk_to_player(delta)
 			if _timer <= 0.0 and not level.player.is_dead() and gap < 520.0 and level.map.has_line(ground, level.player.ground):
 				_begin_attack(_choose(gap))

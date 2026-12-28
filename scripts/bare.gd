@@ -21,7 +21,7 @@ static var champions := 4
 static var champion_health := 250.0
 const BIOMES: Array[Biome.Kind] = [Biome.Kind.BARROW, Biome.Kind.FORGE, Biome.Kind.ICE]
 ## He himself: his health, how fast he runs, his dodges and the seconds until one is back.
-static var health := 100.0
+static var health := 30.0
 static var run_speed := 235.0
 static var dodges := 1
 static var dodge_wait := 4.0
@@ -36,6 +36,11 @@ static var pack := 9
 ## The health that spikes in the floor take from him, and lightning in the water he stands in, at most.
 static var spikes := 4.0
 static var shock := 3.0
+## Whoever comes this near to one of the dead, from rim to rim, is hurt by it without a blow: by this share of its blow, in
+## percent. A boss's touch has nothing to do with his blow. It takes so many times what a common draugr's does.
+static var touch_reach := 18.0
+static var touch_share := 50.0
+static var boss_touch := 2.0
 ## How many patches of mud, ice and water lie on a stage, and how many spike plates in a barrow.
 static var patches := 6
 static var plates := 4
@@ -85,6 +90,9 @@ const NUMBERS: Array[Array] = [
 	[&"pack", "Stages", "Enemies in a group *", 1, 40, 1],
 	[&"spikes", "Stages", "Spike damage", 0.0, 100.0, 0.5],
 	[&"shock", "Stages", "Water shock damage", 0.0, 100.0, 0.5],
+	[&"touch_reach", "Stages", "Contact: reach", 0.0, 200.0, 2.0],
+	[&"touch_share", "Stages", "Contact: % of damage", 0.0, 300.0, 5.0],
+	[&"boss_touch", "Stages", "Contact: boss times", 0.0, 20.0, 0.5],
 	[&"plates", "Stages", "Spike plates *", 0, 20, 1],
 	[&"chests", "Stages", "Artifact chests *", 0, 3, 1],
 	[&"boss_runes", "Stages", "Runes from a boss", 0, 3, 1],
@@ -106,13 +114,13 @@ const MOST_LEVEL := 50
 ## what they have in the first round: only round_health and round_damage add to it, later. Their damage is what a blow takes from him.
 ## A first stage of 0 is for those who have none: they always come, or stand at the end of one.
 const KINDS: Array[Array] = [
-	[&"draugr", "Draugr", 0, 13.0, 3.0, 185.0], [&"archer", "Archer", 2, 9.0, 4.5, 190.0], [&"leaper", "Leaper", 2, 10.0, 4.0, 210.0],
-	[&"bloated", "Bloated", 3, 25.0, 7.5, 125.0], [&"warlock", "Seidkona (mends, casts)", 3, 9.0, 3.5, 195.0],
-	[&"wolf", "Wolf", 4, 9.0, 5.0, 315.0], [&"chanter", "Chanter (shields)", 5, 13.0, 3.0, 215.0],
-	[&"shield_bearer", "Shield-bearer", 6, 20.0, 3.0, 185.0], [&"hexer", "Hexer (curses)", 7, 13.0, 4.0, 225.0],
-	[&"swift", "Elite: Swift", 0, 61.0, 6.0, 260.0], [&"hulking", "Elite: Hulking", 0, 123.0, 10.0, 160.0], [&"ancient", "Elite: Ancient", 0, 92.0, 7.5, 205.0],
-	[&"volatile", "Elite: Volatile", 0, 70.0, 6.0, 195.0], [&"twin", "Elite: Twin-souled", 0, 70.0, 6.0, 185.0],
-	[&"jarl", "Boss: Hrodvar", 0, 1120.0, 11.0, 125.0], [&"seer", "Boss: Gullveig", 0, 1140.0, 8.0, 120.0], [&"garm", "Boss: Garm", 0, 1000.0, 7.0, 165.0],
+	[&"draugr", "Draugr", 0, 13.0, 6.0, 185.0], [&"archer", "Archer", 2, 9.0, 9.0, 190.0], [&"leaper", "Leaper", 2, 10.0, 8.0, 210.0],
+	[&"bloated", "Bloated", 3, 25.0, 15.0, 125.0], [&"warlock", "Seidkona (mends, casts)", 3, 9.0, 7.0, 195.0],
+	[&"wolf", "Wolf", 4, 9.0, 10.0, 315.0], [&"chanter", "Chanter (shields)", 5, 13.0, 6.0, 215.0],
+	[&"shield_bearer", "Shield-bearer", 6, 20.0, 6.0, 185.0], [&"hexer", "Hexer (curses)", 7, 13.0, 8.0, 225.0],
+	[&"swift", "Elite: Swift", 0, 61.0, 12.0, 260.0], [&"hulking", "Elite: Hulking", 0, 123.0, 20.0, 160.0], [&"ancient", "Elite: Ancient", 0, 92.0, 15.0, 205.0],
+	[&"volatile", "Elite: Volatile", 0, 70.0, 12.0, 195.0], [&"twin", "Elite: Twin-souled", 0, 70.0, 12.0, 185.0],
+	[&"jarl", "Boss: Hrodvar", 0, 1120.0, 44.0, 125.0], [&"seer", "Boss: Gullveig", 0, 1140.0, 32.0, 120.0], [&"garm", "Boss: Garm", 0, 1000.0, 28.0, 165.0],
 ]
 ## Those of them that are elites, in the order of Draugr.ELITES.
 const ELITES: Array[StringName] = [&"swift", &"hulking", &"ancient", &"volatile", &"twin"]
@@ -220,6 +228,13 @@ static func strength_of(enemy: Draugr) -> Vector3:
 	if enemy.is_champion:
 		own.x = champion_health
 	return in_round(own, enemy.level.depth)
+
+
+## What the touch of one of the dead takes from him.
+static func touch_of(enemy: Draugr) -> float:
+	if enemy is Boss:
+		return in_round(numbers_of(&"draugr"), enemy.level.depth).y * touch_share / 100.0 * boss_touch
+	return enemy.damage * touch_share / 100.0
 
 
 static func numbers_of(kind: StringName) -> Vector3:
