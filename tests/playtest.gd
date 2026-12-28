@@ -3592,8 +3592,8 @@ func _check_cursed_door() -> void:
 	var chart: MapTableView = _main.map_view
 	var ways := _main.hunt_map().reachable(pilgrim.inventory.hunt_path)
 	var open_nodes := chart._open_nodes()
-	_expect("the way on shows the whole hunt's map, and only the stages his road leads to are open: %d" % ways.size(),
-		chart.visible and paused and chart._nodes.size() == (Run.LENGTH - 1) * HuntMap.COLUMNS + 1 and not ways.is_empty()
+	_expect("the way on shows the place he has reached, its nine stages and no other's, and only those his road leads to are open: %d" % ways.size(),
+		chart.visible and paused and chart._nodes.size() == Realm.STAGES * HuntMap.COLUMNS and not ways.is_empty()
 		and open_nodes.size() == ways.size() and chart._cards.size() == ways.size() and _main._offers.size() == ways.size()
 		and get_root().gui_get_focus_owner() == open_nodes[0] and chart._cards[0].visible)
 	# A door must be taken: Esc pauses over the map, the menu lies over it, and closing it gives the mark back.
@@ -3605,44 +3605,18 @@ func _check_cursed_door() -> void:
 	_expect("Esc on the way on pauses over the map and never leaves it; the menu lies over the map, and closing it gives the mark back",
 		paused_over_map and chart.visible and not _main.pause_menu.visible and paused and get_root().gui_get_focus_owner() == open_nodes[0])
 	var smiths_ahead: Array = range(1, Run.LENGTH - 1).map(func(row: int) -> int: return _main.hunt_map().rows[row].filter(func(door: MapOffer) -> bool: return door.smith).size())
-	_expect("the smith stands on the map from the start, on stages far ahead too, and the window opens on his row",
-		smiths_ahead.all(func(count: int) -> bool: return count == 1) and absf(chart._sheet.position.y + MapTableView.scroll_for(4)) < 1.0
-		and chart._chart.visible and open_nodes[0].get_global_rect().intersects(chart._chart.get_global_rect()))
-	var wheel := InputEventMouseButton.new()
-	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
-	wheel.pressed = true
-	wheel.position = chart._chart.get_global_rect().get_center()
-	wheel.global_position = wheel.position
-	get_root().warp_mouse(wheel.position)
+	_expect("the smith stands on the map from the start, on stages far ahead too, and every stage of the place is on the sheet",
+		smiths_ahead.all(func(count: int) -> bool: return count == 1) and chart._chart.visible
+		and chart._nodes.all(func(node: Button) -> bool: return chart._chart.get_global_rect().encloses(node.get_global_rect())))
+	_expect("the hound has fallen, so the next place comes out of the dark", chart._revealed < 1.0)
+	for i: int in int(MapTableView.REVEAL * 60.0) + 10:
+		await process_frame
+	_expect("and stands in full light", chart._revealed == 1.0 and open_nodes[0].modulate.a == 1.0)
+	await _press(&"ui_up")
+	_expect("with no oaths to swear on the way, up stays on the stage", get_root().gui_get_focus_owner() == open_nodes[0])
+	chart._point_at(5, 2)
 	await process_frame
-	Input.parse_input_event(wheel)
-	await process_frame
-	await process_frame
-	var on_a_stage: Vector2 = chart._board.get_global_transform().affine_inverse() * open_nodes[0].get_global_rect().get_center()
-	var holds := [chart.can_drag(MapTableView.CHART.position + Vector2(6, 6)), chart.can_drag(on_a_stage), chart.can_drag(Vector2(4, 4))]
-	var before_drag := chart._sheet.position.y
-	chart._dragging = true
-	var pull := InputEventMouseMotion.new()
-	pull.relative = Vector2(0, 40)
-	chart._input(pull)
-	var dragged := chart._sheet.position.y - before_drag
-	chart._dragging = false
-	chart._input(pull)
-	_expect("the map is dragged by its empty ground, not by a stage nor from outside it, and follows the hand: %.0f" % dragged,
-		holds == [true, false, false]
-		and is_equal_approx(dragged, 40.0) and is_equal_approx(chart._sheet.position.y - before_drag, 40.0))
-	chart._scroll_to(-before_drag)
-	var up_key := InputEventAction.new()
-	up_key.action = &"ui_up"
-	up_key.pressed = true
-	var before_key := chart._sheet.position.y
-	Input.parse_input_event(up_key)
-	await process_frame
-	await process_frame
-	_expect("the up key scrolls the map toward the end boss", chart._sheet.position.y > before_key or before_key == 0.0)
-	chart._point_at(7, 2)
-	await process_frame
-	_expect("a stage ahead can be read but not taken", chart._peek != null and chart._peek.disabled and (chart._peek.get_node("PeekTag") as Label).text.strip_edges() == "Stage 8, ahead"
+	_expect("a stage ahead can be read but not taken", chart._peek != null and chart._peek.disabled and (chart._peek.get_node("PeekTag") as Label).text.strip_edges() == "Stage 6, ahead"
 		and chart._cards.all(func(card: Button) -> bool: return not card.visible))
 	chart._point_at(3, ways[0])
 	await process_frame
@@ -8080,6 +8054,10 @@ func _check_keys_alone() -> void:
 	var open_nodes := chart._open_nodes()
 	var sworn_before := _main.player.inventory.oaths.size()
 	var started: bool = chart.visible and not open_nodes.is_empty() and not chart._oaths.is_empty() and root.gui_get_focus_owner() == open_nodes[0]
+	await _press(&"ui_up")
+	var over_it: bool = root.gui_get_focus_owner() == chart._oaths[0]
+	await _press(&"ui_down")
+	_expect("up from a stage are the oaths, and down from them the stage", over_it and root.gui_get_focus_owner() == open_nodes[0])
 	await _press(&"ui_left")
 	var on_oath: bool = root.gui_get_focus_owner() == chart._oaths[-1]
 	await _press(&"ui_accept")

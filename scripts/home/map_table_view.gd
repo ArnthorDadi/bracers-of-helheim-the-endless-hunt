@@ -1,6 +1,7 @@
 class_name MapTableView
 extends ScreenFrame
-## Three maps side by side: what each one costs, what it pays, and what the place looks like.
+## The hunt's map: its three places from the bottom up and the way out over them. The place he is in lies open, with its
+## stages and roads; those behind him are folded, those ahead dark. Off the map, three doors side by side.
 
 signal chosen(offer: MapOffer)
 
@@ -34,25 +35,35 @@ var _path: Array[int] = []
 var _on_the_way := false
 ## A stage of the map: every one of them, by row and then column.
 var _nodes: Array[Button] = []
-var _dragging := false
 ## The card of a stage he points at but cannot take.
 var _peek: Button
 ## The stage whose card is shown: row and column.
 var _pointed := Vector2i(-1, -1)
 const CARD_AT := Vector2(848, 156)
-## The window the map is seen through, and the sheet it is drawn on: taller than the window, so it scrolls.
+## Where the map lies.
 const CHART := Rect2(80, 162, 750, 478)
 ## The end boss's stage, whatever door it stands behind.
 const BOSS_NODE := Color(0.86, 0.3, 0.26)
 const MAP_LEFT := 170.0
-const MAP_STEP := Vector2(230.0, 88.0)
-const MAP_EDGE := 70.0
-const SHEET_HEIGHT := MAP_EDGE * 2.0 + (Run.LENGTH - 1) * 88.0
+const MAP_STEP := Vector2(230.0, 76.0)
+## From the foot of an open place to the middle of its first row.
+const MAP_EDGE := 40.0
+## How high a folded place is, and the way out until he stands before it.
+const FOLDED := 68.0
+const FOLDED_TOP := 64.0
+## The stages he took in a folded place: where the first stands, how far to the next, and how large.
+const STOP_AT := 470.0
+const STOP_STEP := 62.0
+const STOP := 11.0
+## Seconds a place takes to come out of the dark.
+const REVEAL := 1.4
 const NODE := 46.0
 const TOP_NODE := 64.0
-const WHEEL := 66.0
 var _chart: Control
 var _sheet: Control
+## 0 to 1: how far the place he has just reached has come out of the dark.
+var _revealed := 1.0
+var _reveals := false
 ## What stands on a stage for its prize, by MapOffer.Reward.
 ## A bonus's picture, by MapOffer.Prize: an artifact, souls, a rune, renown.
 const BONUS_PICTURES: Array[StringName] = [&"relic_claw", &"soul", &"mjolnir", &"renown"]
@@ -65,59 +76,37 @@ func set_map(map: HuntMap, path: Array[int]) -> void:
 	_path = path.duplicate()
 
 
-## Where a stage stands on the map's sheet. Rows climb from the bottom; a row does not stand like a ruled grid.
+## The strip of the sheet a place lies on while `open` is the one laid open. They climb from the bottom, the way out at the top.
+static func strip(place: int, open: int) -> Rect2:
+	var high := func(at: int) -> float:
+		var shut := FOLDED_TOP if at == Realm.WAY_OUT else FOLDED
+		if at != open:
+			return shut
+		return CHART.size.y - FOLDED * Realm.COUNT if open == Realm.WAY_OUT else CHART.size.y - FOLDED * (Realm.COUNT - 1) - FOLDED_TOP
+	var foot := CHART.size.y
+	for below: int in place:
+		foot -= high.call(below)
+	var tall: float = high.call(place)
+	return Rect2(0.0, foot - tall, CHART.size.x, tall)
+
+
+## Where a stage stands on the sheet while its place lies open. A row does not stand like a ruled grid.
 static func node_at(stage: int, column: int, in_row: int) -> Vector2:
+	var place := Realm.of(stage)
+	var ground := strip(place, place)
+	if place == Realm.WAY_OUT or in_row == 1:
+		return Vector2(CHART.size.x / 2.0, ground.end.y - 92.0)
 	var sway: float = [-22.0, 16.0, -8.0, 24.0, -14.0][(stage * 3 + column * 2) % 5]
-	var x := MAP_LEFT + MAP_STEP.x * column + sway if in_row > 1 else MAP_LEFT + MAP_STEP.x
-	return Vector2(x, SHEET_HEIGHT - MAP_EDGE - (stage - 1) * MAP_STEP.y)
+	return Vector2(MAP_LEFT + MAP_STEP.x * column + sway, ground.end.y - MAP_EDGE - (stage - Realm.first_stage(place)) * MAP_STEP.y)
 
 
-## How far down the sheet the window stands to show `stage` a little below its middle. 0 shows the top.
-static func scroll_for(stage: int) -> float:
-	return clampf(node_at(stage, 0, 3).y - CHART.size.y * 0.62, 0.0, SHEET_HEIGHT - CHART.size.y)
-
-
-## Whether a press here takes hold of the map: on the chart and on no stage.
-func can_drag(at: Vector2) -> bool:
-	if not CHART.has_point(at):
-		return false
-	for node: Button in _nodes:
-		if is_instance_valid(node) and node.get_global_rect().has_point(_board.get_global_transform() * at):
-			return false
-	return true
-
-
-func _scroll_to(y: float) -> void:
-	if _sheet != null:
-		# On whole pixels: the stages' pictures stay sharp.
-		_sheet.position.y = -roundf(clampf(y, 0.0, SHEET_HEIGHT - CHART.size.y))
-		queue_redraw()
-
-
-func _input(event: InputEvent) -> void:
-	if not is_visible_in_tree() or _map == null or _sheet == null:
-		return
-	# A menu opened over the table has the keys.
-	var holder := get_viewport().gui_get_focus_owner()
-	if holder != null and not is_ancestor_of(holder):
-		return
-	# The map is dragged by its empty ground, as a sheet of paper is: a press on a stage is that stage's.
-	if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-		_dragging = (event as InputEventMouseButton).pressed and can_drag(_board.get_local_mouse_position())
-	elif event is InputEventMouseMotion and _dragging:
-		_scroll_to(-_sheet.position.y - (event as InputEventMouseMotion).relative.y)
-		get_viewport().set_input_as_handled()
-		return
-	var way := 0.0
-	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and CHART.has_point(_board.get_local_mouse_position()):
-		way = -1.0 if (event as InputEventMouseButton).button_index == MOUSE_BUTTON_WHEEL_UP else (1.0 if (event as InputEventMouseButton).button_index == MOUSE_BUTTON_WHEEL_DOWN else 0.0)
-	elif event.is_action_pressed(&"ui_up", true):
-		way = -1.0
-	elif event.is_action_pressed(&"ui_down", true):
-		way = 1.0
-	if way != 0.0:
-		_scroll_to(-_sheet.position.y + way * WHEEL)
-		get_viewport().set_input_as_handled()
+## Where a stage stands whether its place lies open or folded.
+func _stop_at(stage: int, column: int) -> Vector2:
+	var open := Realm.of(_path.size() + 1)
+	var place := Realm.of(stage)
+	if place == open:
+		return node_at(stage, column, _map.rows[stage - 1].size())
+	return Vector2(STOP_AT + STOP_STEP * (stage - Realm.first_stage(place)), strip(place, open).get_center().y)
 
 
 ## `on_the_way` between two stages of a hunt, where a door must be picked.
@@ -162,8 +151,8 @@ func set_offers(offers: Array[MapOffer], depth: int, on_the_way := false) -> voi
 		_link_oaths()
 
 
-## Up and down move the map, so the oaths over it are reached sideways: left of the first stage is the
-## last oath, right of the last oath the first stage. The keys could not reach an oath there at all.
+## The oaths lie over the map: up from a stage and down from an oath. Sideways too: left of the first stage is the last
+## oath, right of the last oath the first stage.
 func _link_oaths() -> void:
 	var open := _open_nodes()
 	var sworn: Array[Button] = []
@@ -173,12 +162,14 @@ func _link_oaths() -> void:
 	if open.is_empty() or sworn.is_empty():
 		return
 	open[0].focus_neighbor_left = open[0].get_path_to(sworn[-1])
+	for node: Button in open:
+		node.focus_neighbor_top = node.get_path_to(sworn[0])
 	for i: int in sworn.size():
 		var oath := sworn[i]
 		oath.focus_neighbor_left = oath.get_path_to(sworn[maxi(0, i - 1)])
 		oath.focus_neighbor_right = oath.get_path_to(sworn[i + 1] if i + 1 < sworn.size() else open[0])
 		oath.focus_neighbor_top = oath.get_path_to(oath)
-		oath.focus_neighbor_bottom = oath.get_path_to(oath)
+		oath.focus_neighbor_bottom = oath.get_path_to(open[0])
 
 
 func _draw() -> void:
@@ -325,6 +316,20 @@ func _init() -> void:
 func open() -> void:
 	super()
 	_mark()
+	if _reveals:
+		_reveals = false
+		Sound.play(&"streak", -6.0, 0.5)
+		var out := create_tween()
+		out.tween_method(_reveal, 0.0, 1.0, REVEAL).set_trans(Tween.TRANS_SINE)
+
+
+func _reveal(share: float) -> void:
+	_revealed = share
+	for node: Button in _nodes:
+		if is_instance_valid(node):
+			node.modulate.a = share
+	if _sheet != null:
+		_sheet.queue_redraw()
 
 
 ## The pause menu was opened over the doors and has closed: the mark comes back.
@@ -383,14 +388,19 @@ func _build_nodes() -> void:
 		_chart.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_board.add_child(_chart)
 		_sheet = Control.new()
-		_sheet.size = Vector2(CHART.size.x, SHEET_HEIGHT)
+		_sheet.size = CHART.size
 		_sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_sheet.draw.connect(_draw_roads)
 		_chart.add_child(_sheet)
-	_scroll_to(scroll_for(_path.size() + 1))
+	var place := Realm.of(_path.size() + 1)
+	# Its prey has just fallen: the next place comes out of the dark as the map opens.
+	_reveals = _on_the_way and _path.size() + 1 == Realm.first_stage(place)
+	_revealed = 0.0 if _reveals else 1.0
 	_sheet.queue_redraw()
 	var reach := _map.reachable(_path)
 	for row: int in _map.rows.size():
+		if Realm.of(row + 1) != place:
+			continue
 		for column: int in _map.rows[row].size():
 			var offer: MapOffer = _map.rows[row][column]
 			var card := reach.find(column) if row == _path.size() else -1
@@ -414,7 +424,7 @@ func _build_nodes() -> void:
 					box.set_border_width_all(3)
 					box.border_color = Color(GOLD, 0.9)
 				node.add_theme_stylebox_override(state, box)
-			var prize := &"crown" if _map.rows[row].size() == 1 else (&"eye" if offer.omen else &"relic_mead" if offer.shop else &"coin" if offer.trove else &"rest" if offer.site else PRIZE_PICTURES[offer.reward])
+			var prize := &"crown" if _map.rows[row].size() == 1 else picture_of(offer)
 			if prize != &"":
 				var picture := TextureRect.new()
 				picture.texture = RuneArt.picture(prize, Color(0.07, 0.08, 0.12))
@@ -433,6 +443,7 @@ func _build_nodes() -> void:
 				node.focus_entered.connect(point)
 				node.focus_entered.connect(UiSound.move)
 				node.pressed.connect(func() -> void: _cards[card].pressed.emit())
+			node.modulate.a = _revealed
 			_sheet.add_child(node)
 			_nodes.append(node)
 	# Every step between them is named: the engine's own search would wander over the whole map.
@@ -498,7 +509,7 @@ static func meetings(offer: MapOffer) -> Array[int]:
 	return met
 
 
-## Under the map: what the marks on its stages mean, and how far the window stands down the sheet.
+## Under the map: what the marks on its stages mean.
 func _draw_legend() -> void:
 	var at := Vector2(CHART.position.x + 300.0, BOX.y - 32.0)
 	for meeting: Array in MEETINGS:
@@ -516,31 +527,13 @@ func _draw_legend() -> void:
 		draw_circle(at + Vector2(7, -6), 7.0, MapOffer.COLORS[mood])
 		TitleCard.draw_text(self, MapOffer.MOODS[mood], at + Vector2(20, 0), TypeScale.SMALL, Color(MapOffer.COLORS[mood], 0.95), TypeScale.outline_of(TypeScale.SMALL))
 		at.x += 34.0 + TitleCard.width_of(MapOffer.MOODS[mood], TypeScale.SMALL)
-	draw_circle(at + Vector2(7, -6), 7.0, MapOffer.SITE_COLOR)
-	TitleCard.draw_text(self, "Rest site", at + Vector2(20, 0), TypeScale.SMALL, Color(MapOffer.SITE_COLOR, 0.95), TypeScale.outline_of(TypeScale.SMALL))
-	at.x += 34.0 + TitleCard.width_of("Rest site", TypeScale.SMALL)
-	draw_circle(at + Vector2(7, -6), 7.0, MapOffer.TROVE_COLOR)
-	TitleCard.draw_text(self, "Treasure", at + Vector2(20, 0), TypeScale.SMALL, Color(MapOffer.TROVE_COLOR, 0.95), TypeScale.outline_of(TypeScale.SMALL))
-	at.x += 34.0 + TitleCard.width_of("Treasure", TypeScale.SMALL)
-	draw_circle(at + Vector2(7, -6), 7.0, MapOffer.SHOP_COLOR)
-	TitleCard.draw_text(self, "Merchant", at + Vector2(20, 0), TypeScale.SMALL, Color(MapOffer.SHOP_COLOR, 0.95), TypeScale.outline_of(TypeScale.SMALL))
-	at.x += 34.0 + TitleCard.width_of("Merchant", TypeScale.SMALL)
-	draw_circle(at + Vector2(7, -6), 7.0, MapOffer.OMEN_COLOR)
-	TitleCard.draw_text(self, "Omen", at + Vector2(20, 0), TypeScale.SMALL, Color(MapOffer.OMEN_COLOR, 0.95), TypeScale.outline_of(TypeScale.SMALL))
-	# A slim bar at the window's edge: where on the sheet he looks.
-	var track := Rect2(CHART.end.x + 4.0, CHART.position.y, 3.0, CHART.size.y)
-	draw_rect(track, Color(1, 1, 1, 0.08))
-	if _sheet != null:
-		var share := CHART.size.y / SHEET_HEIGHT
-		draw_rect(Rect2(track.position.x, track.position.y + (-_sheet.position.y / SHEET_HEIGHT) * track.size.y, 3.0, track.size.y * share), Color(1, 1, 1, 0.45))
+	for room: Array in [["Rest site", MapOffer.SITE_COLOR], ["Treasure", MapOffer.TROVE_COLOR], ["Merchant", MapOffer.SHOP_COLOR], ["Omen", MapOffer.OMEN_COLOR]]:
+		draw_circle(at + Vector2(7, -6), 7.0, room[1])
+		TitleCard.draw_text(self, room[0], at + Vector2(20, 0), TypeScale.SMALL, Color(room[1], 0.95), TypeScale.outline_of(TypeScale.SMALL))
+		at.x += 34.0 + TitleCard.width_of(room[0], TypeScale.SMALL)
 
 
-## The map's sheet: an old hide, darker at its edge, with ink the colour of bone.
-const HIDE := Color(0.17, 0.135, 0.1, 0.96)
-const HIDE_EDGE := Color(0.42, 0.33, 0.22, 0.9)
-const HIDE_STAIN := Color(0.0, 0.0, 0.0, 0.16)
-const INK := Color(0.82, 0.74, 0.6)
-## A road not yet his is a broken line of ink: so long a stroke, so long a gap.
+## A road not yet his is a broken line: so long a stroke, so long a gap.
 const ROAD_DASH := 9.0
 
 
@@ -550,55 +543,126 @@ static func here(path: Array[int]) -> Vector2i:
 
 
 func _draw_roads() -> void:
-	var grey := INK
-	# The hide itself, under everything on it: its edge inked twice, and a darker band for every second stage.
-	var hide := Rect2(Vector2.ZERO, _sheet.size)
-	_sheet.draw_rect(hide, HIDE)
-	for row: int in _map.rows.size():
-		if row % 2 == 1:
-			_sheet.draw_rect(Rect2(0.0, node_at(row + 1, 0, 3).y - MAP_STEP.y / 2.0, hide.size.x, MAP_STEP.y), HIDE_STAIN)
-	_sheet.draw_rect(hide.grow(-3.0), HIDE_EDGE, false, 2.0)
-	_sheet.draw_rect(hide.grow(-8.0), Color(HIDE_EDGE, 0.35), false, 1.0)
+	if _map == null:
+		return
+	var now := _path.size() + 1
+	var open := Realm.of(now)
+	for place: int in Realm.COUNT + 1:
+		_draw_place(place, strip(place, open), now)
+	# The roads of the place he is in, then those he walked, and last those he may take now.
 	for row: int in _map.links.size():
 		for column: int in _map.links[row].size():
-			var from := node_at(row + 1, column, _map.rows[row].size())
 			for to: int in _map.links[row][column]:
-				var walked := row + 1 < _path.size() and _path[row] == column and _path[row + 1] == to
-				var open := row == _path.size() - 1 and _path[row] == column
-				var end := node_at(row + 2, to, _map.rows[row + 1].size())
-				if walked or open:
-					_sheet.draw_line(from, end, GOLD if walked else Color(1, 1, 1, 0.9), 3.0, true)
-				else:
-					_sheet.draw_dashed_line(from, end, Color(grey, 0.5), 2.0, ROAD_DASH, true, true)
+				var from := _stop_at(row + 1, column)
+				var end := _stop_at(row + 2, to)
+				if row + 1 < _path.size() and _path[row] == column and _path[row + 1] == to:
+					_sheet.draw_line(from, end, GOLD, 3.0, true)
+				elif row == _path.size() - 1 and _path[row] == column:
+					_sheet.draw_line(from, end, Color(Palette.TEXT, 0.9 * _revealed), 3.0, true)
+				elif Realm.of(row + 1) == open and Realm.of(row + 2) == open:
+					_sheet.draw_dashed_line(from, end, Color(Palette.TEXT, 0.4 * _revealed), 2.0, ROAD_DASH, true, true)
+	for row: int in _path.size():
+		if Realm.of(row + 1) != open and _path[row] >= 0 and _path[row] < _map.rows[row].size():
+			_draw_stop(_map.rows[row][_path[row]], _stop_at(row + 1, _path[row]))
 	for row: int in _map.rows.size():
-		# Who waits at the end of each stage, along the left edge.
+		if Realm.of(row + 1) != open or open == Realm.WAY_OUT:
+			continue
+		# Who waits at the end of each stage, along the left edge. The prey is on the last row.
 		var who := Level.waits(row + 1, _map.rows[row][0]).get_slice(",", 0)
-		var now := row == _path.size()
-		TitleCard.draw_text(_sheet, "%d  %s" % [row + 1, who], Vector2(4, node_at(row + 1, 0, 3).y + 5.0), TypeScale.SMALL, GOLD if now else Color(grey, 0.9 if row > _path.size() else 0.5), TypeScale.outline_of(TypeScale.SMALL))
-	# Where he stands: a gold ring around his stage and the words under it.
+		var hunted := row + 1 == Realm.first_stage(open) + Realm.STAGES - 1
+		var ink: Color = GOLD if row + 1 == now else (Palette.DANGER if hunted else Palette.TEXT)
+		TitleCard.draw_text(_sheet, "%d  %s" % [row + 1, who], Vector2(12, node_at(row + 1, 0, 3).y + 5.0), TypeScale.SMALL, Color(ink, (0.55 if row + 1 < now else 1.0) * _revealed), TypeScale.outline_of(TypeScale.SMALL))
+	# Where he stands: a gold ring around his stage and the words beside it.
 	var stands := here(_path)
-	if stands.x >= 0 and stands.x < _map.rows.size():
-		var spot := node_at(stands.x + 1, stands.y, _map.rows[stands.x].size())
-		var reach := (TOP_NODE if _map.rows[stands.x].size() == 1 else NODE) / 2.0
-		_sheet.draw_arc(spot, reach + 7.0, 0.0, TAU, 40, GOLD, 2.0, true)
-		_sheet.draw_arc(spot, reach + 11.0, 0.0, TAU, 40, Color(GOLD, 0.35), 1.0, true)
-		var font := ThemeDB.fallback_font
-		var wide := font.get_string_size("You are here", HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-		TitleCard.draw_text(_sheet, "You are here", spot + Vector2(-wide / 2.0, reach + 25.0), TypeScale.SMALL, GOLD, TypeScale.outline_of(TypeScale.SMALL))
+	if stands.x >= 0 and stands.x < _map.rows.size() and stands.y >= 0:
+		var spot := _stop_at(stands.x + 1, stands.y)
+		var folded := Realm.of(stands.x + 1) != open
+		var reach := STOP if folded else NODE / 2.0
+		_sheet.draw_arc(spot, reach + 5.0, 0.0, TAU, 40, GOLD, 2.0, true)
+		_sheet.draw_arc(spot, reach + 9.0, 0.0, TAU, 40, Color(GOLD, 0.35), 1.0, true)
+		var wide := TitleCard.width_of("You are here", TypeScale.SMALL)
+		TitleCard.draw_text(_sheet, "You are here", spot + (Vector2(reach + 16.0, 5.0) if folded else Vector2(-wide / 2.0, reach + 21.0)), TypeScale.SMALL, GOLD, TypeScale.outline_of(TypeScale.SMALL))
 	if _pointed.x >= 0:
 		var side := (TOP_NODE if _map.rows[_pointed.x].size() == 1 else NODE) / 2.0 + 5.0
 		_sheet.draw_arc(node_at(_pointed.x + 1, _pointed.y, _map.rows[_pointed.x].size()), side, 0.0, TAU, 32, Color(1, 1, 1, 0.9), 2.0, true)
 	# Whom he may meet, on every stage of the map: a road can be chosen for them.
 	for row: int in _map.rows.size():
+		if Realm.of(row + 1) != open:
+			continue
 		for column: int in _map.rows[row].size():
 			var met := meetings(_map.rows[row][column])
 			# Whom he did meet stays bright behind him; whom he passed by fades.
 			var behind := row < _path.size() and _path[row] != column
 			for m: int in met.size():
 				var at := node_at(row + 1, column, _map.rows[row].size()) + Vector2(NODE / 2.0 + 2.0 + m * 24.0, -NODE / 2.0 - 6.0)
-				_sheet.draw_circle(at + Vector2(10, 10), 13.0, Color(0.04, 0.05, 0.08, 0.5 if behind else 0.95))
-				_sheet.draw_arc(at + Vector2(10, 10), 13.0, 0.0, TAU, 24, Color(MEETINGS[met[m]][1], 0.35 if behind else 0.9), 1.5, true)
-				_sheet.draw_texture_rect(RuneArt.picture(MEETINGS[met[m]][0], MEETINGS[met[m]][1]), Rect2(at, Vector2(20, 20)), false, Color(1, 1, 1, 0.4 if behind else 1.0))
+				_sheet.draw_circle(at + Vector2(10, 10), 13.0, Color(0.04, 0.05, 0.08, (0.5 if behind else 0.95) * _revealed))
+				_sheet.draw_arc(at + Vector2(10, 10), 13.0, 0.0, TAU, 24, Color(MEETINGS[met[m]][1], (0.35 if behind else 0.9) * _revealed), 1.5, true)
+				_sheet.draw_texture_rect(RuneArt.picture(MEETINGS[met[m]][0], MEETINGS[met[m]][1]), Rect2(at, Vector2(20, 20)), false, Color(1, 1, 1, (0.4 if behind else 1.0) * _revealed))
+
+
+## One place as it stands for a hunter before stage `now`: folded with its prey struck through, open, or only a shape.
+func _draw_place(place: int, box: Rect2, now: int) -> void:
+	var open := Realm.of(now)
+	var light := 0.55 if place < open else (_revealed if place == open else 0.0)
+	RealmPicture.draw_on(_sheet, place, box, light)
+	var tint: Color = Realm.COLORS[place]
+	var foot := Vector2(16.0, box.end.y)
+	if place == open:
+		# A shade over the picture, so what stands on it is read first.
+		_sheet.draw_rect(box, Color(Palette.DARK, 0.42))
+		_sheet.draw_rect(Rect2(box.position, Vector2(box.size.x, 50.0)), Color(Palette.DARK, 0.5))
+		RuneTitle.carve(_sheet, Realm.title(place).to_upper(), box.position + Vector2(16, 10), 17.0, 2.5, tint, 1.0, _revealed)
+		TitleCard.draw_text(_sheet, Lore.PLACES_SAY[place], box.position + Vector2(16, 44), TypeScale.SMALL, Color(Palette.TEXT, _revealed), TypeScale.outline_of(TypeScale.SMALL))
+		_draw_prey(place, box.position + Vector2(box.size.x - 32.0, 25.0))
+	elif place < open:
+		_sheet.draw_rect(box, Color(Palette.DARK, 0.3))
+		var kind := Realm.prey(place)
+		var mark := Vector2(38.0, box.get_center().y)
+		_sheet.draw_circle(mark, 21.0, Palette.DARK)
+		PreyMark.draw_mark(_sheet, kind, mark, 1.6, Palette.TEXT)
+		PreyMark.strike(_sheet, mark, 19.0)
+		RuneTitle.carve(_sheet, Realm.title(place).to_upper(), Vector2(74.0, box.position.y + 16.0), 15.0, 2.2, tint.darkened(0.2))
+		TitleCard.draw_text(_sheet, "%s is slain" % Level.BOSS_TITLES[kind].get_slice(",", 0), foot + Vector2(58.0, -14.0), TypeScale.SMALL, Palette.QUIET, TypeScale.outline_of(TypeScale.SMALL))
+	elif place == Realm.WAY_OUT:
+		var left := Realm.stages_left(now)
+		RuneTitle.carve(_sheet, Realm.WAY_OUT_NAME.to_upper(), box.position + Vector2(16, 15), 15.0, 2.2, tint)
+		TitleCard.draw_text(_sheet, "%d stage%s away" % [left, "" if left == 1 else "s"], foot + Vector2(0, -12.0), TypeScale.SMALL, Palette.TEXT, TypeScale.outline_of(TypeScale.SMALL))
+	else:
+		# Something is there, and that is all he knows.
+		var mark := Vector2(38.0, box.get_center().y)
+		_sheet.draw_circle(mark, 21.0, Palette.DARK)
+		PreyMark.draw_mark(_sheet, Realm.prey(place), mark, 1.5, Palette.BORDER.darkened(0.45))
+		TitleCard.draw_text(_sheet, "Past %s, in the dark" % Level.BOSS_TITLES[Realm.prey(open)].get_slice(",", 0) if place == open + 1 else "Further still", Vector2(74.0, box.get_center().y + 5.0), TypeScale.SMALL, Palette.DIMMED, TypeScale.outline_of(TypeScale.SMALL))
+	_sheet.draw_line(box.position, box.position + Vector2(box.size.x, 0), Color(tint, 0.25 if place > open else 0.6), 1.0)
+
+
+## Whom he hunts in the open place, at the right end of its heading: his mark, his name, and what the hunter has of him.
+func _draw_prey(place: int, middle: Vector2) -> void:
+	var last: MapOffer = _map.rows[-1][0]
+	var kind := last.ender if place == Realm.WAY_OUT else Realm.prey(place)
+	if kind < 0:
+		return
+	_sheet.draw_circle(middle, 20.0, Color(Palette.DARK, _revealed))
+	_sheet.draw_arc(middle, 20.0, 0.0, TAU, 40, Color(Palette.DANGER, _revealed), 2.0, true)
+	PreyMark.draw_mark(_sheet, kind, middle, 1.35, Color(GOLD if inventory.trophies[kind] > 0 else Palette.TEXT, _revealed))
+	var called: String = (Level.END_TITLES if place == Realm.WAY_OUT else Level.BOSS_TITLES)[kind]
+	var words := "Your prey" if inventory.trophies[kind] <= 0 else "Your prey, and a trophy of yours"
+	TitleCard.draw_text(_sheet, words, middle + Vector2(-32.0 - TitleCard.width_of(words, TypeScale.SMALL), -4.0), TypeScale.SMALL, Color(Palette.QUIET, _revealed), TypeScale.outline_of(TypeScale.SMALL))
+	TitleCard.draw_text(_sheet, called, middle + Vector2(-32.0 - TitleCard.width_of(called, TypeScale.BODY), 16.0), TypeScale.BODY, Color(Palette.DANGER, _revealed), TypeScale.outline_of(TypeScale.BODY))
+
+
+## A stage he took in a place behind him: small, in the colour it had, with its prize.
+func _draw_stop(offer: MapOffer, at: Vector2) -> void:
+	_sheet.draw_circle(at, STOP + 2.0, GOLD)
+	_sheet.draw_circle(at, STOP, offer.color().darkened(0.18))
+	var prize := picture_of(offer)
+	if prize != &"":
+		_sheet.draw_texture_rect(RuneArt.picture(prize, Palette.DARK), Rect2(at - Vector2(8, 8), Vector2(16, 16)), false)
+
+
+## What stands on a stage: its prize, or what kind of room it is.
+static func picture_of(offer: MapOffer) -> StringName:
+	return &"eye" if offer.omen else &"relic_mead" if offer.shop else &"coin" if offer.trove else &"rest" if offer.site else PRIZE_PICTURES[offer.reward]
 
 
 func _add_oath(oath: int, at: Vector2) -> Button:

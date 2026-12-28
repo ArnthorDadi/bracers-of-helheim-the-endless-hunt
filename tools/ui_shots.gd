@@ -97,6 +97,22 @@ func _home() -> void:
 	await _shot("15_hunt_map")
 	_main._at_map = false
 	_main.map_view.close()
+	# Further on: a place opened by its keeper's fall, and the way out. Always the same hunt.
+	var walker := _main.player.inventory
+	walker.hunt_seed = 77
+	_main._map = null
+	for at: Array in [[4, "18_hunt_map_second_place"], [Run.LENGTH, "19_hunt_map_way_out"]]:
+		walker.hunt_path.clear()
+		while walker.hunt_path.size() < int(at[0]) - 1:
+			walker.hunt_path.append(_main.hunt_map().reachable(walker.hunt_path)[-1])
+		_main._choose_next(at[0])
+		await _frames(120)
+		await _shot(at[1])
+		_main._next_stage = 0
+		_main.map_view.close()
+	walker.hunt_seed = 0
+	walker.hunt_path.clear()
+	_main._map = null
 	_main.pause_menu.open(false)
 	paused = true
 	_main.pause_menu._show_settings()

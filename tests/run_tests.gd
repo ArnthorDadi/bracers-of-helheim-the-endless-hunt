@@ -1818,18 +1818,39 @@ func _test_home() -> void:
 		[hunt_map.reachable(no_path), hunt_map.reachable(one_step) == hunt_map.links[0][1], hunt_map.reachable(lost), hunt_map.reachable(whole_way),
 			hunt_map.offers(one_step).size() == hunt_map.links[0][1].size(), hunt_map.column_of(one_step, hunt_map.rows[1][2]), hunt_map.column_of(one_step, MapOffer.new())],
 		[[0, 1, 2], true, [0, 1, 2], [], true, 2, -1])
-	_check("on the map's sheet the rows climb from the bottom with room between them, columns stand apart, the end boss stands in the middle, and nothing leaves the sheet",
-		[MapTableView.node_at(1, 0, 3).y - MapTableView.node_at(2, 0, 3).y >= MapTableView.NODE * 1.8, MapTableView.node_at(4, 0, 3).x + MapTableView.NODE < MapTableView.node_at(4, 1, 3).x,
-			MapTableView.node_at(Run.LENGTH, 0, 1).x == MapTableView.MAP_LEFT + MapTableView.MAP_STEP.x,
-			MapTableView.node_at(Run.LENGTH, 0, 1).y - MapTableView.TOP_NODE / 2.0 > 20.0, MapTableView.node_at(1, 0, 3).y + MapTableView.NODE / 2.0 < MapTableView.SHEET_HEIGHT - 20.0,
-			range(1, Run.LENGTH).all(func(stage: int) -> bool: return MapTableView.node_at(stage, 2, 3).x + MapTableView.NODE / 2.0 + 50.0 < MapTableView.CHART.size.x and MapTableView.node_at(stage, 0, 3).x - MapTableView.NODE / 2.0 > 110.0)],
-		[true, true, true, true, true, true])
-	var in_window := func(stage: int) -> bool:
-		var y := MapTableView.node_at(stage, 0, 3).y - MapTableView.scroll_for(stage)
-		return y - MapTableView.NODE / 2.0 >= 0.0 and y + MapTableView.NODE / 2.0 <= MapTableView.CHART.size.y
-	_check("the sheet is taller than its window, and the window opens on the row he stands before, whichever it is",
-		[MapTableView.SHEET_HEIGHT > MapTableView.CHART.size.y * 1.5, range(1, Run.LENGTH + 1).all(in_window), MapTableView.scroll_for(1), MapTableView.scroll_for(Run.LENGTH)],
-		[true, true, MapTableView.SHEET_HEIGHT - MapTableView.CHART.size.y, 0.0])
+	var strips_sound := true
+	var nodes_sound := true
+	for open: int in Realm.COUNT + 1:
+		# From the bottom up, each on the one before, and together the whole sheet.
+		var foot := MapTableView.CHART.size.y
+		for place: int in Realm.COUNT + 1:
+			var ground := MapTableView.strip(place, open)
+			strips_sound = strips_sound and is_equal_approx(ground.end.y, foot) and ground.size.y >= 60.0
+			foot = ground.position.y
+		strips_sound = strips_sound and is_zero_approx(foot)
+	for stage: int in range(1, Run.LENGTH):
+		var ground := MapTableView.strip(Realm.of(stage), Realm.of(stage))
+		for column: int in HuntMap.COLUMNS:
+			var at := MapTableView.node_at(stage, column, 3)
+			# Under the heading of the place, over its foot, clear of the names at the left, with room for who waits there at the right.
+			nodes_sound = nodes_sound and at.y - MapTableView.NODE / 2.0 >= ground.position.y + 50.0 and at.y + MapTableView.NODE / 2.0 < ground.end.y - 10.0
+			nodes_sound = nodes_sound and at.x - MapTableView.NODE / 2.0 > 110.0 and at.x + MapTableView.NODE / 2.0 + 50.0 < MapTableView.CHART.size.x
+			nodes_sound = nodes_sound and (column == 0 or at.x - MapTableView.node_at(stage, column - 1, 3).x > MapTableView.NODE)
+		nodes_sound = nodes_sound and (Realm.of(stage) != Realm.of(stage + 1) or MapTableView.node_at(stage, 0, 3).y - MapTableView.node_at(stage + 1, 0, 3).y > MapTableView.NODE)
+	_check("whichever place lies open, the four strips fill the map from the bottom up, and every stage stands inside its own", [strips_sound, nodes_sound], [true, true])
+	_check("the hunt is three places of three stages, then the way out", [range(1, Run.DEPTHS + 1).map(Realm.of), Realm.first_stage(1), Realm.COUNT * Realm.STAGES + 1, Realm.stages_left(1), Realm.stages_left(Run.LENGTH)],
+		[[0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3], 4, Run.LENGTH, 9, 0])
+	_check("each place is one of its own ground, its name and its prey, and all its doors lead there", [
+		range(1, Run.LENGTH).all(func(stage: int) -> bool: return hunt_map.rows[stage - 1].all(func(door: MapOffer) -> bool: return door.biome == Realm.BIOMES[Realm.of(stage)])),
+		range(Realm.COUNT).map(Realm.prey), range(Realm.COUNT + 1).map(Realm.title)],
+		[true, [2, 1, 0], ["Niflheim's edge", "Muspelheim's edge", "Midgard's barrows", "The way out"]])
+	_check("every boss waits as often as before, three times, once in each place", range(Realm.COUNT).all(func(place: int) -> bool:
+		var held := Realm.BOSSES.slice(place * Realm.STAGES, (place + 1) * Realm.STAGES)
+		held.sort()
+		return held == ([0, 1, 2] as Array[int])), true)
+	_check("each place has a line of its own, short enough for the map, and no letter the carved script lacks", [Lore.PLACES_SAY.size(),
+		Lore.PLACES_SAY.all(func(line: String) -> bool: return TitleCard.width_of(line, TypeScale.SMALL) < 470.0),
+		range(Realm.COUNT + 1).all(func(place: int) -> bool: return RuneTitle.missing(Realm.title(place).to_upper()) == "")], [Realm.COUNT + 1, true, true])
 	var met_all := HuntMap.build(77, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 	var met_none := HuntMap.build(77, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 	var met_rows_right := true
@@ -2007,7 +2028,7 @@ func _test_stash() -> void:
 	_check("the next hunter has his start and his memory, nothing more", [risen.gold, risen.owned_runes().size(), risen.slots.count(null), risen.bracer.socket_count, risen.met, risen.records["runs"], risen.deeds.active.size()], [0, 1, Inventory.SLOTS, 1, ["Wolves"], 1, 3])
 	hunter.new_run()
 	_check("nothing survives a hunt", [hunter.gold, hunter.owned_runes().size(), hunter.slots.count(null), hunter.met, hunter.deeds.active.size()], [0, 1, Inventory.SLOTS, ["Wolves"], 3])
-	_check("bosses take turns on the way, and the map picks who ends the hunt", [range(1, 7).map(func(stage: int) -> int: return Level.boss_of(stage, 77)), range(4).map(func(end_seed: int) -> int: return Level.boss_of(Run.LENGTH, end_seed)), Level.boss_of(Run.LENGTH, -1)], [[0, 1, 2, 0, 1, 2], [0, 1, 2, 0], 2])
+	_check("bosses take turns on the way, and the map picks who ends the hunt", [range(1, 7).map(func(stage: int) -> int: return Level.boss_of(stage, 77)), range(4).map(func(end_seed: int) -> int: return Level.boss_of(Run.LENGTH, end_seed)), Level.boss_of(Run.LENGTH, -1)], [[0, 1, 2, 0, 2, 1], [0, 1, 2, 0], 2])
 	hunter.end_run(Run.LENGTH, true)
 	_check("a won hunt counts its last stage", [hunter.records["runs"], hunter.records["wins"], hunter.records["deepest"]], [2, 1, Run.LENGTH])
 	hunter.end_run(Run.DEPTHS, false)
@@ -2288,7 +2309,7 @@ func _test_stash() -> void:
 	var way_marks := MapTableView.track(5, false)
 	var way_below := MapTableView.track(11, true)
 	_check("the way on shows the whole hunt: what is done, where he goes, who waits ahead", [way_marks.size(), way_marks[0], way_marks[4], way_marks[5], way_marks[9], way_below.size(), way_below[9], way_below[10]],
-		[10, ["Hrodvar", MapTableView.TRACK_DONE], ["Gullveig", MapTableView.TRACK_NOW], ["Garm", MapTableView.TRACK_AHEAD], ["The last", MapTableView.TRACK_AHEAD], 11, ["The last", MapTableView.TRACK_DONE], ["Helheim", MapTableView.TRACK_NOW]])
+		[10, ["Hrodvar", MapTableView.TRACK_DONE], ["Garm", MapTableView.TRACK_NOW], ["Gullveig", MapTableView.TRACK_AHEAD], ["The last", MapTableView.TRACK_AHEAD], 11, ["The last", MapTableView.TRACK_DONE], ["Helheim", MapTableView.TRACK_NOW]])
 	var way_true: Array = range(1, Run.LENGTH).map(func(stage: int) -> bool: return Level.waits(stage, MapOffer.new()).begins_with(MapTableView.track(1, false)[stage - 1][0]))
 	_check("and names the boss each door's card names", way_true.all(func(same: bool) -> bool: return same), true)
 	var runed := Blessings.new()
