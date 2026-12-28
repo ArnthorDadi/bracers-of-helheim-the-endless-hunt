@@ -749,6 +749,7 @@ func on_enemy_died(enemy: Draugr) -> void:
 	enemies.erase(enemy)
 	awake.erase(enemy)
 	kills += 1
+	player.tally.kills += 1
 	if deeds != null:
 		deeds.killed()
 	if not Bare.on and streak.add():

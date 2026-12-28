@@ -287,7 +287,10 @@ func _ready() -> void:
 			player.inventory.end_run(level.depth, false)
 			_save()
 		Sound.play(&"death")
-		Sound.play_music(&"dungeon"))
+		if Bare.on:
+			_show_game_screen()
+		else:
+			Sound.play_music(&"dungeon"))
 	# A joined gift held for the first time on any hunt is one more for the tally, and said so.
 	player.inventory.gift_found.connect(func(gift: int) -> void:
 		hud.show_message(Blessings.found_words(gift, player.inventory.found.size()), Color(1.0, 0.84, 0.42))
@@ -321,6 +324,7 @@ func _start_bare() -> void:
 	_stage = {}
 	_bare_seconds = 0.0
 	player.harm.clear()
+	player.tally = RunTally.new()
 	player.inventory.main_rune = bare
 	player.inventory.new_run()
 	Bare.dress(player.inventory, bare)
@@ -347,12 +351,14 @@ func _start_bare_stage(stage: int, as_he_is := false) -> void:
 		player.lowest = player.health / player.max_health()
 		if not _stage.is_empty():
 			_stage["health_start"] = roundi(player.health)
+	_show_game_screen()
 	hud.announce(Run.title(stage), player.inventory.bracer.main_rune().title if stage == 1 else Bare.omen(stage) if Bare.omen(stage) != "" else "%d of %d health" % [ceili(player.health), roundi(player.max_health())], Palette.GOLD, player.position + Vector2.DOWN)
 
 
 func _process(delta: float) -> void:
 	if Bare.on and not get_tree().paused and not player.is_dead() and not fall_screen.is_ending():
 		_bare_seconds += delta
+		player.tally.seconds = _bare_seconds
 	if not _stage.is_empty() and not get_tree().paused:
 		_stage_seconds += delta
 	if _wake_in >= 0.0 and not get_tree().paused:
@@ -576,6 +582,9 @@ func _input(event: InputEvent) -> void:
 				_start_bare()
 		get_viewport().set_input_as_handled()
 		return
+	if fall_screen.hurries(event):
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed(&"ui_cancel"):
 		_step_back()
 		get_viewport().set_input_as_handled()
@@ -636,8 +645,11 @@ func _show_game_screen() -> void:
 		return
 	# Under a menu, and under a hoard's pick: its words and bars showed through the three prizes.
 	var shown := 1.0 if open_tab() == MenuTabs.Tab.NONE and not hoard_view.visible else 0.0
-	hud.modulate.a = shown
 	fall_screen.covered = shown == 0.0
+	# A fall in a bare run has the screen to itself.
+	if Bare.on and player.is_dead():
+		shown = 0.0
+	hud.modulate.a = shown
 	# The map fades itself as it grows, through `modulate`: this is its other handle.
 	minimap.self_modulate.a = shown
 

@@ -10,6 +10,8 @@ signal again
 
 ## Seconds after a fall before its buttons hear anything: the keys he was fighting with choose nothing.
 const DEAF := 1.0
+## The same on the page of a bare run, which comes later: the key that hurried him there chooses nothing.
+const PAGE_DEAF := 0.35
 ## From the bottom of the screen up to the buttons. `FallView.FOOT` keeps the last line clear of them: the two go together.
 const FOOT := 76.0
 const GAP := 56
@@ -18,6 +20,8 @@ var player: Player
 ## The real seconds of this frame, which slow motion does not stretch.
 var clock := func() -> float: return 0.0
 var view := FallView.new()
+## A fall in a bare run has its own look, see `DeathPage`. Null while there is none.
+var page: DeathPage
 var _ending := false
 var _buttons := HBoxContainer.new()
 var _armed := false
@@ -44,10 +48,13 @@ func _ready() -> void:
 ## He fell. A sparring bout has one way on: again.
 func fell(level: Level, killer: String, sparring: bool) -> void:
 	_ending = false
-	view.show(level, killer)
 	if Bare.on:
+		page = DeathPage.new()
+		page.show(level, killer)
+		Sound.hush(true)
 		_offer([["Fight again", &"use", again], ["Back to the title", &"restart", home]])
 		return
+	view.show(level, killer)
 	_offer([["Again", &"restart", home]] if sparring else [["Back to the hall", &"restart", home], ["Hunt again at once", &"use", again]])
 
 
@@ -63,6 +70,19 @@ func show_bare_ending(level: Level, seconds: float) -> void:
 	_ending = true
 	view.show_bare_win(level, seconds)
 	_offer([])
+
+
+## A key while the hands have him, or over the words, takes him on to the page. The keys he moves with do not: he is
+## still running. Returns whether the key is used up: until the page stands, none does anything else.
+func hurries(event: InputEvent) -> bool:
+	if page == null or not visible or covered or page.page_age() >= PAGE_DEAF:
+		return false
+	if event.is_action(&"ui_cancel") or not (event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton or event is InputEventAction):
+		return false
+	var moves := [&"move_left", &"move_right", &"move_up", &"move_down"].any(func(way: StringName) -> bool: return event.is_action(way))
+	if event.is_pressed() and not event.is_echo() and not moves and page.skip() and is_instance_valid(player.hands):
+		player.hands.finish()
+	return true
 
 
 func close_ending() -> void:
@@ -92,6 +112,10 @@ func is_armed() -> bool:
 	return _armed
 
 
+func _exit_tree() -> void:
+	Sound.hush(false)
+
+
 func _offer(ways: Array) -> void:
 	for old: Node in _buttons.get_children():
 		_buttons.remove_child(old)
@@ -116,6 +140,9 @@ func _offer(ways: Array) -> void:
 
 func _shut() -> void:
 	visible = false
+	if page != null:
+		page = null
+		Sound.hush(false)
 	_disarm()
 
 
@@ -136,11 +163,14 @@ func _process(_delta: float) -> void:
 	if not _ending and not player.is_dead():
 		_shut()
 		return
-	view.update(clock.call())
+	if page != null:
+		page.update(clock.call())
+	else:
+		view.update(clock.call())
 	_buttons.reset_size()
 	_buttons.position = Vector2((size.x - _buttons.size.x) / 2.0, size.y - FOOT)
 	# Not while the key that chooses is still down from the fight: it must be let go first.
-	if not _armed and not covered and view.age() >= DEAF and not buttons().is_empty() and not Input.is_action_pressed(&"ui_accept"):
+	if not _armed and not covered and _heard() and not buttons().is_empty() and not Input.is_action_pressed(&"ui_accept"):
 		_armed = true
 		for button: CarvedButton in buttons():
 			button.focus_mode = Control.FOCUS_ALL
@@ -152,5 +182,12 @@ func _process(_delta: float) -> void:
 	queue_redraw()
 
 
+func _heard() -> bool:
+	return page.page_age() >= PAGE_DEAF if page != null else view.age() >= DEAF
+
+
 func _draw() -> void:
-	view.draw(self, size)
+	if page != null:
+		page.draw(self, size)
+	else:
+		view.draw(self, size)

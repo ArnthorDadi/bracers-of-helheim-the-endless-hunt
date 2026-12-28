@@ -273,8 +273,7 @@ func _strike(use: SkillUse, enemy: Draugr, way: Vector2, share: float, push: flo
 	for element: StringName in use.spec.parts:
 		parts[element] = use.spec.parts[element] * share
 	var crit := player.rolls_crit(use.spec.crit_chance)
-	enemy.take_hit(Player.crit_parts(parts) if crit else parts, way * push, way, crit)
-	use.finish(enemy, way)
+	use.strike(enemy, Player.crit_parts(parts) if crit else parts, way * push, way, crit)
 	player.heal(use.healing())
 	player.level.add_effect(Sparks.create(Iso.to_screen(enemy.ground), Vector2(0, -28), Iso.to_screen(way).normalized(), use.spec.rune.color, 0.4))
 

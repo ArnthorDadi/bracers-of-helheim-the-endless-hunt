@@ -29,6 +29,8 @@ const DAMPING := 17.0
 const SPRING_STEP := 1.0 / 60.0
 ## Of the sprites, above the feet.
 const MIDDLE := Vector2(0, -16)
+## On his knees his chest is this much lower, in pixels of the sprite.
+const KNEEL_DROP := 6.0
 
 ## How far up the screen he must look to show his back, and to keep showing it.
 const BACK_AT := 0.35
@@ -62,6 +64,7 @@ var _dashing := false
 @onready var _legs: Sprite2D = $Legs
 @onready var _torso: Sprite2D = $Torso
 @onready var _head: Sprite2D = $Head
+@onready var _torso_at := _torso.position
 
 
 func _ready() -> void:
@@ -97,6 +100,12 @@ func swing(shape: Rune.Shape, toward: Vector2) -> void:
 
 ## Upright and still, for a new map.
 func reset() -> void:
+	visible = true
+	if _torso.position != _torso_at:
+		_torso.position = _torso_at
+		_head.position = _torso_at
+	if has_node(^"Paper"):
+		(get_node(^"Paper").material as ShaderMaterial).set_shader_parameter(&"hole", Vector4.ZERO)
 	_show_back(false)
 	_rest()
 	rotation = 0.0
@@ -106,6 +115,24 @@ func reset() -> void:
 func fall() -> void:
 	_rest()
 	rotation = PI / 2.0
+
+
+## The hands of Hel have him. `knees` goes from 0, on his feet, to 1. He is `down` pixels under the floor and leans by
+## `tilt`. `hole` is where he goes through it, see the paper's shader.
+func taken_down(knees: float, down: float, tilt: float, arms_up: bool, hole: Vector4) -> void:
+	_rest()
+	_show_back(false)
+	(Paper.hold(self).material as ShaderMaterial).set_shader_parameter(&"hole", hole)
+	# His chest comes down on his folded legs.
+	var sag := Vector2(0, KNEEL_DROP * knees)
+	_torso.position = _torso_at + sag
+	_head.position = _torso_at + sag + Vector2(0, 1.0 * knees)
+	if arms_up:
+		_torso.texture = ATTACK
+		_torso.frame_coords = Vector2i(0, ATTACK_ROWS[Rune.Shape.SLAM])
+	scale = _base_scale * Vector2(_side * (1.0 + 0.05 * knees), 1.0)
+	rotation = tilt + _side * 0.12 * knees * float(not arms_up)
+	position = _base_position + Vector2(0, down)
 
 
 ## Pulled thin and spun into `middle`. `share` goes from 0 to 1. Ends with `reset`.

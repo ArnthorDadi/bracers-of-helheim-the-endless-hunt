@@ -19,6 +19,15 @@ static func of(p_spec: SkillSpec) -> SkillUse:
 	return use
 
 
+## A blow of this use lands: the hit, then what the skill does after one. What it takes is counted for its weapon.
+func strike(target: Draugr, parts: Dictionary, knockback: Vector2, fling: Vector2, crit: bool) -> void:
+	var player := target.level.player
+	player.hand = spec.rune.id
+	target.take_hit(parts, knockback, fling, crit)
+	finish(target, fling.normalized())
+	player.hand = RunTally.NO_HAND
+
+
 ## Call for each enemy hit, after the hit: slays one the hit left weak enough, if the skill does that.
 func finish(target: Draugr, fling: Vector2) -> bool:
 	return spec.cull > 0.0 and target.cull(spec.cull, fling)

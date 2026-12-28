@@ -31,6 +31,9 @@ const EFFECTS := {
 	&"hurt": [-4.0, 0.08, 0.1],
 	&"heartbeat": [-7.0, 0.02, 0.3],
 	&"death": [-2.0, 0.0, 0.5],
+	&"hel_opens": [-4.0, 0.0, 0.5],
+	&"hel_shuts": [-4.0, 0.0, 0.5],
+	&"hel_takes": [-3.0, 0.0, 0.5],
 	&"explode": [-8.0, 0.15, 0.07],
 	&"step": [-25.0, 0.2, 0.1],
 	&"rattle": [-9.0, 0.05, 0.2],
@@ -86,6 +89,7 @@ const MUFFLED_TO := 900.0
 const MUFFLE_PACE := 3.0
 ## Seconds for the fight layer to come in, and to leave once the last draugr is down.
 const FIGHT_IN := 0.8
+const HUSH := 0.35
 const FIGHT_OUT := 3.0
 ## Sounds heard many times a second have more than one take: other takes of the same sound, not the same take at another pitch.
 ## Take 1 is the sound's own file, then name_2.ogg and so on (tools/make_audio.py makes them). Never a boss's tell nor his own hurt:
@@ -95,7 +99,7 @@ const VARIANTS: Dictionary[StringName, int] = {
 	&"draugr_hurt": 3, &"wolf_hurt": 3, &"brute_hurt": 3}
 ## The sounds he must not miss: his own hurt and death, and a boss's roar, slam and fall. They play on a bus of their own,
 ## and the music steps back under them for a moment.
-const PRIORITY: Array[StringName] = [&"hurt", &"death", &"last_stand", &"boss_roar", &"boss_slam", &"boss_fall", &"victory"]
+const PRIORITY: Array[StringName] = [&"hurt", &"death", &"last_stand", &"boss_roar", &"boss_slam", &"boss_fall", &"victory", &"hel_opens", &"hel_shuts", &"hel_takes"]
 ## How the music steps back: above DUCK_FROM decibels of such a sound, every DUCK_RATIO decibels more let one through.
 ## A hurt at full strength takes the music down by about 5 decibels (measured on a steady tone), and it is back within DUCK_BACK milliseconds.
 const DUCK_FROM := -24.0
@@ -109,6 +113,7 @@ const FEW_VOICES: Dictionary[StringName, int] = {&"pickup": 2, &"step": 2, &"ui_
 static var music_playing := &""
 ## Whether draugr are awake and after him: the fight layer is heard.
 static var fight_on := false
+static var hushed := false
 ## How near death he is, 0 while his health is not low and 1 at the brink. The danger view tells it every frame.
 static var danger := 0.0
 static var play_counts := {}
@@ -154,6 +159,13 @@ static func play_music(id: StringName) -> void:
 			# No level tells the title of a fight that ended with it.
 			fight_on = false
 		_instance()._start_music(id)
+
+
+## The music goes out, and comes back slowly when it is let. A new track starts as loud as ever.
+static func hush(on: bool) -> void:
+	if on != hushed:
+		hushed = on
+		_instance()._hush()
 
 
 ## Called every frame by the level: are draugr awake? The fight layer comes in fast and leaves slowly.
@@ -298,6 +310,7 @@ func _start_music(id: StringName) -> void:
 		await tree_entered
 		if id != music_playing:
 			return
+	hushed = false
 	var old := _music
 	var stream: AudioStreamOggVorbis = load("res://assets/audio/music/%s.ogg" % id)
 	stream.loop = true
@@ -335,11 +348,17 @@ func _start_music(id: StringName) -> void:
 		_fade_layer()
 
 
+func _hush() -> void:
+	if _music != null:
+		create_tween().set_ignore_time_scale().tween_property(_music, "volume_db", SILENT if hushed else 0.0, HUSH if hushed else CROSSFADE).set_trans(Tween.TRANS_SINE)
+	_fade_layer()
+
+
 func _fade_layer() -> void:
 	if _layer == null:
 		return
 	if _layer_fade != null:
 		_layer_fade.kill()
 	_layer_fade = create_tween().set_ignore_time_scale()
-	_layer_fade.tween_property(_layer, "volume_db", 0.0 if fight_on else SILENT, FIGHT_IN if fight_on else FIGHT_OUT) \
+	_layer_fade.tween_property(_layer, "volume_db", 0.0 if fight_on and not hushed else SILENT, HUSH if hushed else FIGHT_IN if fight_on else FIGHT_OUT) \
 		.set_trans(Tween.TRANS_EXPO if fight_on else Tween.TRANS_SINE).set_ease(Tween.EASE_OUT if fight_on else Tween.EASE_IN)

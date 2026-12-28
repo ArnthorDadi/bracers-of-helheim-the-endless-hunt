@@ -5,6 +5,7 @@ extends Node
 
 const FROZEN := 0.05
 const SLOW := 0.2
+const HELD := 0.16
 ## Real seconds after a stop before the next plain freeze, so chain kills don't stutter.
 const REST := 0.35
 
@@ -15,6 +16,7 @@ var _freeze_left := 0.0
 var _slow_left := 0.0
 var _slow_time := 0.0
 var _rest_left := 0.0
+var _hold_left := 0.0
 
 
 func _init() -> void:
@@ -35,7 +37,13 @@ func strike(freeze: float, slow: float = 0.0) -> void:
 	Engine.time_scale = FROZEN
 
 
+## After the freeze time stays nearly still for so long, before it speeds up again.
+func hold(seconds: float) -> void:
+	_hold_left = seconds
+
+
 func cancel() -> void:
+	_hold_left = 0.0
 	_freeze_left = 0.0
 	_slow_left = 0.0
 	_rest_left = 0.0
@@ -50,6 +58,8 @@ func _process(delta: float) -> void:
 	real_delta = delta / Engine.time_scale
 	if _freeze_left > 0.0:
 		_freeze_left -= real_delta
+	elif _hold_left > 0.0:
+		_hold_left -= real_delta
 	elif _slow_left > 0.0:
 		_slow_left -= real_delta
 	else:
@@ -64,6 +74,8 @@ func _exit_tree() -> void:
 func _scale() -> float:
 	if _freeze_left > 0.0:
 		return FROZEN
+	if _hold_left > 0.0:
+		return HELD
 	if _slow_left > 0.0:
 		var progress := 1.0 - _slow_left / _slow_time
 		return lerpf(SLOW, 1.0, progress * progress)

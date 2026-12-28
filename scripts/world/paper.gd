@@ -26,8 +26,20 @@ static var on := true
 
 ## Everything a body draws with becomes one piece of paper. Its parts keep their order and their own paint.
 static func wrap(body: Node2D) -> void:
-	if not on or body.has_node(^"Paper"):
-		return
+	if on and not body.has_node(^"Paper"):
+		_as_one(body)
+
+
+## One piece all the same with the look off, for what is done to the whole of him: no edge, no shadow.
+static func hold(body: Node2D) -> CanvasGroup:
+	if not body.has_node(^"Paper"):
+		var paint := _as_one(body).material as ShaderMaterial
+		paint.set_shader_parameter(&"width", 0.0)
+		paint.set_shader_parameter(&"shade", 0.0)
+	return body.get_node(^"Paper") as CanvasGroup
+
+
+static func _as_one(body: Node2D) -> CanvasGroup:
 	var piece := CanvasGroup.new()
 	piece.name = &"Paper"
 	piece.fit_margin = 14.0
@@ -40,6 +52,7 @@ static func wrap(body: Node2D) -> void:
 			body.remove_child(part)
 			piece.add_child(part)
 	body.add_child(piece)
+	return piece
 
 
 ## The same look for a body made of sprites, for a few draws: see PaperEdge.

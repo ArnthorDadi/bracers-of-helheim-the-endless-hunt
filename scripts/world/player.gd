@@ -105,6 +105,12 @@ var pickup_range := PICKUP_RANGE
 var last_hit_by := ""
 ## Who hurt him this hunt: attacker's name -> shares of his health taken. Cleared when a hunt begins.
 var harm: Dictionary[String, float] = {}
+## What the whole run comes to, for its last page. A new one with each bare run.
+var tally := RunTally.new()
+## The weapon whose blow is landing right now, for the tally. Empty for what no weapon does.
+var hand := &""
+## How he was taken, while he lies dead in a bare run.
+var hands: HelsHands
 ## Not used yet on this map.
 var has_last_stand := true
 ## The lowest his health stood on this map, as a share of the whole. Main sets it back on each map.
@@ -477,6 +483,7 @@ func _lose(amount: float, heavy: bool, attacker: String, element: StringName) ->
 	if is_soaked():
 		amount *= Bare.soaked(element)
 	amount = minf(amount * damage_taken() * level.offer.harm(), max_health() * HARDEST_BLOW)
+	tally.suffer(attacker, minf(amount, health))
 	health = maxf(0.0, health - amount)
 	lowest = minf(lowest, health / max_health())
 	if is_dead() and has_last_stand:
@@ -496,12 +503,39 @@ func _lose(amount: float, heavy: bool, attacker: String, element: StringName) ->
 		if heavy:
 			level.hit_stop.strike(0.06)
 	else:
+		_die()
+
+
+func _die() -> void:
+	spear.hide()
+	_bar.hide()
+	camera.look_ahead(Vector2.ZERO, 0.0)
+	if Bare.on:
+		if _hurt_tint != null:
+			_hurt_tint.kill()
+		_beacon.modulate.a = 0.0
+		level.hit_stop.strike(0.14, HelsHands.DONE)
+		level.hit_stop.hold(HelsHands.DONE)
+		camera.taken = true
+		camera.look(position + Vector2(0, -20), 0.55, 60.0)
+		for mark: NodePath in [^"RangeRing", ^"LockMark"]:
+			(get_node(mark) as Node2D).modulate.a = 0.0
+		hands = HelsHands.take(self, _body)
+		level.add_effect(hands)
+	else:
 		_body.fall()
-		spear.hide()
-		_bar.hide()
-		camera.look_ahead(Vector2.ZERO, 0.0)
 		level.hit_stop.strike(0.12, 0.9)
-		died.emit()
+	died.emit()
+
+
+## The enemy whose blow it was stands out like he does, over the grey world, at this depth. The nearest of that name.
+func last_killer_shown(depth: int) -> void:
+	var killer: Draugr = null
+	for enemy: Draugr in level.awake:
+		if enemy.spoken_name() == last_hit_by and (killer == null or enemy.ground.distance_to(ground) < killer.ground.distance_to(ground)):
+			killer = enemy
+	if killer != null:
+		killer.z_index = depth
 
 
 ## Nothing saves him from this: no grace, no dodge, no last stand.
@@ -513,12 +547,7 @@ func fall_now(cause: String) -> void:
 	lowest = 0.0
 	hurt.emit(1.0)
 	camera.shake(8.0)
-	_body.fall()
-	spear.hide()
-	_bar.hide()
-	camera.look_ahead(Vector2.ZERO, 0.0)
-	level.hit_stop.strike(0.12, 0.9)
-	died.emit()
+	_die()
 
 
 ## What he stands on, in a bare run. Mud sticks to his boots and is off them a while after he has left it. On ice he
@@ -891,8 +920,7 @@ func _strike_bolt(use: SkillUse, mark: Draugr = null) -> void:
 		for element: StringName in spec.parts:
 			parts[element] = spec.parts[element] * share
 		var crit := rolls_crit(spec.crit_chance)
-		target.take_hit(Player.crit_parts(parts) if crit else parts, from.direction_to(at) * 40.0, from.direction_to(at), crit)
-		use.finish(target, from.direction_to(at))
+		use.strike(target, Player.crit_parts(parts) if crit else parts, from.direction_to(at) * 40.0, from.direction_to(at), crit)
 		heal(use.healing())
 		level.add_effect(Sparks.create(Iso.to_screen(at), Vector2(0, -Bolt.CHEST), Vector2.UP, spec.rune.color, 0.5))
 		share *= 1.0 - spec.rune.falloff
@@ -908,6 +936,7 @@ func _burn_ground(spec: SkillSpec, at: Vector2) -> void:
 	if spec.burning <= 0.0:
 		return
 	var fire := FireTrail.create(level, spec.hit_damage() * spec.burning)
+	fire.hand = spec.rune.id
 	level.add_effect(fire)
 	var reach := 0.0
 	while reach <= maxf(0.0, spec.radius - FireTrail.WIDTH):
@@ -931,8 +960,7 @@ func _hit_area(use: SkillUse, at: Vector2, knockback: float, share := 1.0) -> vo
 		var crit := rolls_crit(spec.crit_chance)
 		# Fast enough to cover the way to the middle before it wears off.
 		var push := (at - enemy.ground) * PULL if spec.pulls else away * knockback
-		enemy.take_hit(Player.crit_parts(parts) if crit else parts, push, away, crit)
-		use.finish(enemy, away)
+		use.strike(enemy, Player.crit_parts(parts) if crit else parts, push, away, crit)
 		heal(use.healing())
 
 

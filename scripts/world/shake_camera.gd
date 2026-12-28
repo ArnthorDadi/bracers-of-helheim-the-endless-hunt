@@ -13,7 +13,12 @@ const BEHIND_EASE := 11.0
 ## Moves back a little in a sprint.
 const SPRINT_ZOOM := 0.05
 
+## While he is taken the view moves in real time, slow motion or not, and closes in on him no faster than this.
+const TAKEN_EASE := 1.7
+
 var _strength := 0.0
+## He is dead and Hel's hands have him.
+var taken := false
 ## A short look at something else, see `look`.
 var _point: Vector2
 var _closer := 0.0
@@ -52,6 +57,7 @@ func fall_behind(step: Vector2) -> void:
 
 ## At once, for a new map.
 func stop_look() -> void:
+	taken = false
 	_look_left = 0.0
 	_behind = Vector2.ZERO
 	_lean = Vector2.ZERO
@@ -63,11 +69,13 @@ func stop_look() -> void:
 
 
 func _process(delta: float) -> void:
+	if taken:
+		delta /= Engine.time_scale
 	_strength *= exp(-12.0 * delta)
 	offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _strength * Settings.screen_effects
 	_look_left -= delta
 	var looking := _look_left > 0.0
-	var eased := 1.0 - exp(-EASE * delta)
+	var eased := 1.0 - exp(-(TAKEN_EASE if taken else EASE) * delta)
 	_lean = _lean.lerp((_point - global_position).limit_length(MAX_LEAN) if looking else Vector2.ZERO, eased)
 	_zoomed = lerpf(_zoomed, _closer if looking else 0.0, eased)
 	var slowly := 1.0 - exp(-AHEAD_EASE * delta)

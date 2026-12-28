@@ -960,8 +960,11 @@ func _check_bare() -> void:
 	player.fall_now("a check")
 	await process_frame
 	_expect("a fall is a fall", player.is_dead() and _main.fall_screen.buttons().size() == 2)
+	await _check_hands()
 	await _press(&"use")
 	await process_frame
+	_expect("he stands on the floor again, whole and seen", not is_instance_valid(player.hands) and player._body.visible and player._body._torso.position == player._body._torso_at and player.z_index == 0 and player.self_modulate.a == 1.0
+		and (player._body.get_node(^"Paper").material as ShaderMaterial).get_shader_parameter(&"hole") == Vector4.ZERO and not Sound.hushed and _main.hud.modulate.a == 1.0 and player.tally.kills == 0)
 	_expect("and he fights again at once", level.depth == 1 and not player.is_dead() and not level.is_home and player.skills[0].rune.id == &"jotunn")
 	await _close()
 	await _open()
@@ -4109,6 +4112,26 @@ func _check_skill_bar() -> void:
 		await process_frame
 	_expect("a new map doesn't flash", bar._flashes.values().max() == 0.0)
 	await _close()
+
+
+## He lies dead in a bare run: the hands take him, the words stand, and then the page.
+func _check_hands() -> void:
+	var player := _main.player
+	var screen := _main.fall_screen
+	var hands := player.hands
+	_expect("time all but stops, the music is out and nothing else is on the screen", Engine.time_scale < 0.2 and Sound.hushed and _main.hud.modulate.a == 0.0 and screen.page != null)
+	await _press(&"skill_1")
+	_expect("the key he fought with takes him nowhere", screen.page != null and screen.page.page_age() < 0.0 and hands._age < HelsHands.OPENS)
+	while hands._age < 1.0:
+		await process_frame
+	_expect("the floor is open, and he is still seen", hands._open() == 1.0 and player._body.visible and hands._told == 2)
+	await _press(&"move_left")
+	_expect("nor does a key he runs with", screen.page.page_age() < 0.0)
+	await _press(&"use")
+	_expect("another takes him to the page, and no further", player.is_dead() and screen.page != null and screen.page.page_age() >= 0.0 and hands.is_done() and not player._body.visible and not screen.is_armed())
+	for i: int in 60:
+		await process_frame
+	_expect("where the mark is on fighting again, and the music is back", screen.is_armed() and root.gui_get_focus_owner() == screen.buttons()[0] and screen.buttons()[0].text == "Fight again" and not Sound.hushed)
 
 
 ## Falling shows who did it and what was achieved, but never keeps the player from going again.

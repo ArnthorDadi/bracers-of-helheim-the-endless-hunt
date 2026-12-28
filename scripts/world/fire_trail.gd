@@ -11,6 +11,8 @@ var _level: Level
 var _damage: float
 ## Whose fire it is when it burns the hunter. Empty for his own.
 var _whose := ""
+## The weapon that lit it, for the run's tally. Empty when none did.
+var hand := &""
 ## Whether a burn keeps other blows from him for a moment, as a blow does.
 var spares := true
 ## Each is [place on the ground, seconds since it was lit].
@@ -72,9 +74,11 @@ func _burn() -> void:
 			else:
 				player.burn(_damage, _whose)
 		return
+	_level.player.hand = hand
 	for enemy: Draugr in _level.enemies.duplicate():
 		if _flames.any(func(flame: Array) -> bool: return enemy.ground.distance_to(flame[0]) < WIDTH + enemy.radius):
 			enemy.take_hit({&"fire": _damage}, Vector2.ZERO)
+	_level.player.hand = RunTally.NO_HAND
 
 
 func _draw() -> void:

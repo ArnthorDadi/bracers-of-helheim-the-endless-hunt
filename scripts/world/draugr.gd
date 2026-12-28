@@ -608,6 +608,7 @@ func _tick_burn(delta: float) -> void:
 
 
 func _lose_health(amount: float, fling := Vector2.ZERO) -> void:
+	level.player.tally.deal(level.player.hand, minf(amount, health))
 	health -= amount
 	if health > 0.0:
 		return
@@ -715,6 +716,9 @@ func _animate() -> void:
 		_cover_count = 0
 	if over:
 		_cover_count += 1
+	# In a bare run nothing need be seen through him once the hands have the hunter: they lie over all.
+	if Bare.on and level.player.is_dead():
+		over = false
 	var before := _cover
 	_cover = move_toward(_cover, 1.0 if over else 0.0, 0.12)
 	_body.modulate.a = lerpf(1.0, cover_alpha(_cover_seen), _cover)

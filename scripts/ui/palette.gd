@@ -39,6 +39,11 @@ static func outline() -> Color:
 	return Color(DARK, OUTLINE_ALPHA)
 
 
+## A colour as solid as `seen`, 0 to 1.
+static func faded(color: Color, seen: float) -> Color:
+	return Color(color, seen)
+
+
 ## What lies over the game behind a full screen.
 static func dim() -> Color:
 	return Color(DARK, DIM_ALPHA)

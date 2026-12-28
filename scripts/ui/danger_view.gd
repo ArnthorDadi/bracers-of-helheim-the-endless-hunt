@@ -32,6 +32,10 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if get_tree().paused:
 		return
+	if player.is_dead():
+		# The red of the last blow does not hang there through the slow motion of his fall.
+		delta /= Engine.time_scale
+		_next_flash = 0.0
 	var danger := _danger()
 	Sound.danger = danger
 	_beat_left = maxf(0.0, _beat_left - delta)

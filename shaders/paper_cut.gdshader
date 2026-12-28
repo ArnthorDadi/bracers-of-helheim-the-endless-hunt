@@ -10,6 +10,14 @@ uniform vec2 drop = vec2(5.0, 6.0);
 uniform float shade = 0.5;
 // The edge that faces the light keeps its colour; the edge that faces away is this much darker.
 uniform float dim = 0.6;
+// A hole in the floor he goes down through: its middle, then half its width and height, in the world. He is not
+// seen below its near side. No hole while its width is 0.
+uniform vec4 hole = vec4(0.0);
+varying vec2 place;
+
+void vertex() {
+	place = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
+}
 
 void fragment() {
 	vec2 px = SCREEN_PIXEL_SIZE;
@@ -34,4 +42,8 @@ void fragment() {
 	made = mix(made, vec4(edge.rgb * mix(dim, 1.0, facing), 1.0), step(0.5, around));
 	made = mix(made, vec4(own.rgb, 1.0), own.a);
 	COLOR *= made;
+	if (hole.z > 0.0) {
+		float across = (place.x - hole.x) / hole.z;
+		COLOR.a *= step(place.y, hole.y + hole.w * sqrt(max(0.0, 1.0 - across * across)));
+	}
 }
