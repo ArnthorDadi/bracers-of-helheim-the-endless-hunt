@@ -145,6 +145,8 @@ static var _worn: Dictionary[StringName, int] = {}
 static var _worn_relics: Array[StringName] = []
 ## The artifacts he begins with.
 static var artifacts: Array[StringName] = []
+## The artifacts that no chest and no champion offers. He can still begin with one.
+static var switched_off: Array[StringName] = []
 ## The support runes he begins with, empty for none, and the level of his skill rune and then of each of them.
 static var supports: Array[StringName] = [&"", &"", &"", &""]
 static var levels: Array[int] = [1, 1, 1, 1, 1]
@@ -305,7 +307,7 @@ static func changed() -> Array[StringName]:
 
 ## True when a run is not what the game ships: a number, a support rune, a level or the rises.
 static func is_tuned() -> bool:
-	return not changed().is_empty() or Tuning.count() > 0 or not level_ups or not kinds.is_empty() or not artifacts.is_empty() or supports.any(func(id: StringName) -> bool: return id != &"") or levels.any(func(level: int) -> bool: return level != 1)
+	return not changed().is_empty() or Tuning.count() > 0 or not level_ups or not kinds.is_empty() or not artifacts.is_empty() or not switched_off.is_empty() or supports.any(func(id: StringName) -> bool: return id != &"") or levels.any(func(level: int) -> bool: return level != 1)
 
 
 static func reset() -> void:
@@ -316,6 +318,7 @@ static func reset() -> void:
 	kinds.clear()
 	Tuning.clear()
 	artifacts.clear()
+	switched_off.clear()
 	level_ups = true
 	deathless = false
 
@@ -375,6 +378,8 @@ static func told(main: StringName) -> String:
 			lines.append("support = %s, level %d" % [supports[i], levels[i + 1]])
 	if not artifacts.is_empty():
 		lines.append("artifacts = %s" % ", ".join(PackedStringArray(artifacts)))
+	if not switched_off.is_empty():
+		lines.append("artifacts switched off = %s" % ", ".join(PackedStringArray(switched_off)))
 	for kind: StringName in kinds:
 		var was := kind_shipped(kind)
 		for column: int in columns(kind):
@@ -408,6 +413,7 @@ static func written() -> String:
 	lines.append("levels=%s" % str(levels))
 	lines.append("supports=%s" % _names(supports))
 	lines.append("artifacts=%s" % _names(artifacts))
+	lines.append_array(["; These are never offered in the run.", "artifacts_off=%s" % _names(switched_off)])
 	lines.append("level_ups=%s" % level_ups)
 	lines.append_array(["", "[enemies]", "", "; What each has in the first three stages. round_health and round_damage add to it later. Damage is what a hit takes from your health. First stage %d: never comes." % NEVER])
 	for row: Array in KINDS:
@@ -506,12 +512,13 @@ static func _read(from: String) -> bool:
 		for i: int in levels.size():
 			levels[i] = clampi(int(grown[i]), 1, MOST_LEVEL)
 	level_ups = file.get_value("build", "level_ups", true) == true
-	var relics: Variant = file.get_value("build", "artifacts", [])
-	if relics is Array:
-		for id: Variant in relics:
-			var relic := StringName(str(id))
-			if not Artifacts.row(relic).is_empty() and not artifacts.has(relic):
-				artifacts.append(relic)
+	for list: Array in [["artifacts", artifacts], ["artifacts_off", switched_off]]:
+		var relics: Variant = file.get_value("build", list[0], [])
+		if relics is Array:
+			for id: Variant in relics:
+				var relic := StringName(str(id))
+				if not Artifacts.row(relic).is_empty() and not list[1].has(relic):
+					list[1].append(relic)
 	for row: Array in KINDS:
 		var own: Variant = file.get_value("enemies", row[0], {})
 		if own is Dictionary:

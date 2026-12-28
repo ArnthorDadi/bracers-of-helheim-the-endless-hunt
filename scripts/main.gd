@@ -368,6 +368,10 @@ func _notification(what: int) -> void:
 func _open_hoard(prizes: Array[Loot], tier: int, at: Vector2, golden := true, title := "") -> void:
 	_hoard_at = at
 	_evolve()
+	if prizes.is_empty():
+		# All that could be in it is his already, or switched off in the dev menu.
+		hud.show_message("The chest is empty", Palette.QUIET)
+		return
 	if not ceremonies or sparring != null or player.is_dead():
 		var best := HoardView.best(prizes)
 		# One handed a rune he has no socket for takes the room's own prize instead: nothing is forgone for nothing.

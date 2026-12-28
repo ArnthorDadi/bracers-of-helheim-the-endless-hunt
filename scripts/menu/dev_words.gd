@@ -373,6 +373,7 @@ static func artifact(main: Main, id: StringName, needs_levels: bool) -> String:
 		says += "\nOnly of use with level ups switched on: without them there is no experience to gather."
 	if id == &"ring":
 		says += " It makes the better upgrades come up more often."
+	says += "\nSwitched off: no chest and no champion offers it." if Bare.switched_off.has(id) else "\nIt can be found. The switch on its row takes it out of the run."
 	return says + "\nYou hold it now. Click to put it away." if Bare.artifacts.has(id) else says + "\nClick to hold it."
 
 

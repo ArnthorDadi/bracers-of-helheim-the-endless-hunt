@@ -12,7 +12,7 @@ const KEYS: Array[Key] = [KEY_P, KEY_F1]
 const TITLES: Array[String] = ["Runes", "Artifacts", "Upgrades", "Player", "Enemies", "Stages", "Tools"]
 const LINES: Array[String] = [
 	"Choose a place on the left, then the rune that goes in it. Every number of the rune is on the right.",
-	"Click to hold one, click again to put it away. Its numbers are on the right. A star: needs level ups. Dim: nothing for your main rune.",
+	"Click to start with one, click again to put it away. On: chests can offer it. Off: never. A star: needs level ups.",
 	"What you gain at each level, and how levels, rarity and side weapons work.",
 	"You yourself. What your attack does is on the Runes page, in your main rune.",
 	"Choose an enemy, then turn its numbers on the right. Later rounds add to them (Stages page).",
@@ -623,13 +623,14 @@ func _fill_runes() -> void:
 	_start(at_place)
 
 
-## All artifacts, each held or not. Those that do nothing for his skill are dim.
+## All artifacts, each held or not, and each with a switch for whether it can be found. Those that do nothing for his
+## skill are dim, and so are those switched off.
 func _fill_artifacts() -> void:
 	_add_panel(690.0)
 	var held := _words("", TypeScale.BODY, Palette.GOLD)
 	held.position = Vector2(LEFT + 8.0, TOP + 4.0)
 	_page.add_child(held)
-	var count := func() -> void: held.text = "You hold %d of %d" % [Bare.artifacts.size(), Artifacts.ALL.size()]
+	var count := func() -> void: held.text = "You hold %d. %d of %d can be found." % [Bare.artifacts.size(), Artifacts.ALL.size() - Bare.switched_off.size(), Artifacts.ALL.size()]
 	count.call()
 	_rewrite.append(count)
 	var none := _button("Put all away", func() -> void:
@@ -639,19 +640,48 @@ func _fill_artifacts() -> void:
 	none.position = Vector2(690.0 - GAP - BAR - 120.0, TOP)
 	none.custom_minimum_size.x = 120.0
 	_page.add_child(none)
+	for all: Array in [["All on", true, 210.0], ["All off", false, 290.0]]:
+		var every := _button(all[0], switch_all.bind(all[1]))
+		every.position = Vector2(690.0 - GAP - BAR - all[2], TOP)
+		every.custom_minimum_size.x = 74.0
+		_page.add_child(every)
 	var rows := _add_list(LEFT, 690.0 - GAP, TOP + 38.0)
 	for one: Array in Artifacts.ALL:
 		var id: StringName = one[0]
 		var icon := _artifact_icon(id)
 		var row := _entry(rows, icon, one[1] + (" *" if NEEDS_LEVELS.has(id) else ""), Artifacts.says(id), func() -> void: hold(id, not Bare.artifacts.has(id)))
-		(row.get_node(^"Line") as Control).modulate.a = 1.0 if Artifacts.fits(id, [main.bare] as Array[StringName]) else 0.45
+		var fits := Artifacts.fits(id, [main.bare] as Array[StringName])
+		var shown: Array[Node] = row.get_node(^"Line").get_children()
 		_tag(row, "Changed", Tuning.is_turned.bind(Tuning.Of.ARTIFACT, id))
 		_tag(row, "Held", func() -> bool: return Bare.artifacts.has(id))
 		_keep_line(row, Artifacts.says.bind(id))
+		var switch := _button("", func() -> void: switch_artifact(id, Bare.switched_off.has(id)))
+		switch.name = "Switch"
+		switch.custom_minimum_size.x = 54.0
+		switch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.get_node(^"Line").add_child(switch)
+		# Beside its row for the keys, and no stop on the way up or down the list.
+		row.focus_neighbor_right = row.get_path_to(switch)
+		switch.focus_neighbor_left = switch.get_path_to(row)
+		var show_switch := func() -> void:
+			var off := Bare.switched_off.has(id)
+			switch.text = "Off" if off else "On"
+			switch.add_theme_color_override("font_color", Palette.QUIET if off else Palette.GOLD)
+			for part: Node in shown:
+				(part as Control).modulate.a = 0.4 if off else 1.0 if fits else 0.45
+		show_switch.call()
+		_rewrite.append(show_switch)
 		var mark := func() -> void: _mark(row, Bare.artifacts.has(id))
 		mark.call()
 		_rewrite.append(mark)
 		_explain(row, func() -> void: _show_parts(row, icon, Tuning.Of.ARTIFACT, id, func() -> Array: return [one[1], DevWords.artifact(main, id, NEEDS_LEVELS.has(id)), DevWords.with_artifact(main, id)]), true)
+	var all := rows.get_children()
+	for i: int in all.size():
+		var switch := all[i].get_node(^"Line/Switch") as Control
+		for way: Array in [[&"focus_neighbor_top", i - 1], [&"focus_neighbor_bottom", i + 1]]:
+			if way[1] >= 0 and way[1] < all.size():
+				all[i].set(way[0], all[i].get_path_to(all[way[1]]))
+				switch.set(way[0], switch.get_path_to(all[way[1]].get_node(^"Line/Switch")))
 	_start(rows.get_child(0))
 
 
@@ -670,6 +700,22 @@ func _fill_upgrades() -> void:
 		_keep_line(row, DevWords.upgrade_short.bind(id))
 		_explain(row, func() -> void: _show_parts(row, icon, Tuning.Of.UPGRADE, id, func() -> Array: return DevWords.upgrade(main, id)), true)
 	_start(rows.get_child(0))
+
+
+## Whether chests and champions can offer it, from the next one opened.
+func switch_artifact(id: StringName, on: bool) -> void:
+	Bare.switched_off.erase(id)
+	if not on:
+		Bare.switched_off.append(id)
+	_changed()
+
+
+func switch_all(on: bool) -> void:
+	Bare.switched_off.clear()
+	if not on:
+		for one: Array in Artifacts.ALL:
+			Bare.switched_off.append(one[0])
+	_changed()
 
 
 func hold(id: StringName, on: bool) -> void:

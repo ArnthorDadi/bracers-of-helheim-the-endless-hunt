@@ -136,9 +136,17 @@ static func stat_fits(stat: StringName, carried: Array[StringName]) -> bool:
 	return skills == 0
 
 
-## Any one of them.
+## Any one of them that can be found.
 static func roll(rng: RandomNumberGenerator) -> StringName:
-	return ALL[rng.randi() % ALL.size()][0]
+	var pool := ALL.filter(func(one: Array) -> bool: return can_be_found(one[0]))
+	if pool.is_empty():
+		pool = ALL
+	return pool[rng.randi() % pool.size()][0]
+
+
+## False for one switched off in the dev menu: nothing offers it. One he holds stays his.
+static func can_be_found(id: StringName) -> bool:
+	return not Bare.on or not Bare.switched_off.has(id)
 
 
 func has(id: StringName) -> bool:
@@ -150,11 +158,11 @@ func take(id: StringName) -> void:
 		held.append(id)
 
 
-## Those he does not hold, and that are none of `taken`.
+## Those that can be found and he does not hold, and that are none of `taken`.
 func open(taken: Array[StringName] = []) -> Array[StringName]:
 	var left: Array[StringName] = []
 	for one: Array in ALL:
-		if not has(one[0]) and not taken.has(one[0]):
+		if can_be_found(one[0]) and not has(one[0]) and not taken.has(one[0]):
 			left.append(one[0])
 	return left
 

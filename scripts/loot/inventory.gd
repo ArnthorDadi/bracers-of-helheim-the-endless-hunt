@@ -163,7 +163,7 @@ func fresh_artifacts(prizes: Array[Loot], rng: RandomNumberGenerator) -> void:
 	for i: int in prizes.size():
 		if prizes[i].kind != Loot.Kind.ARTIFACT:
 			continue
-		if artifacts.has(prizes[i].artifact) or seen.has(prizes[i].artifact) or not fitting.call(prizes[i].artifact):
+		if not Artifacts.can_be_found(prizes[i].artifact) or artifacts.has(prizes[i].artifact) or seen.has(prizes[i].artifact) or not fitting.call(prizes[i].artifact):
 			var left := artifacts.open(seen).filter(fitting)
 			prizes[i] = Loot.of(Loot.Kind.EMBER) if left.is_empty() else Loot.of_artifact(left[rng.randi() % left.size()])
 		if prizes[i].kind == Loot.Kind.ARTIFACT:

@@ -525,6 +525,25 @@ func _check_finds() -> void:
 	view.hide()
 	await process_frame
 	_expect("the one he takes is his", not paused and bag.artifacts.held == ([relic] as Array[StringName]))
+	# Switched off in the dev menu, an artifact is offered by nobody; with none left a chest is empty and holds nobody up.
+	var left_on: Array[StringName] = [&"whetstone", &"tyr_hand"]
+	left_on.erase(relic)
+	_main.dev_menu.switch_all(false)
+	for id: StringName in left_on:
+		_main.dev_menu.switch_artifact(id, true)
+	var offered: Dictionary[StringName, bool] = {}
+	for i: int in 20:
+		for great: bool in [false, true]:
+			for one: Loot in level.relic_prizes(Vector2(i * 50.0, 0.0), great):
+				offered[one.artifact] = true
+	_expect("only those switched on are offered: %s" % [offered.keys()], offered.size() == left_on.size() and left_on.all(func(id: StringName) -> bool: return offered.has(id)))
+	_expect("what he holds stays his", bag.artifacts.has(relic))
+	_main.dev_menu.switch_all(false)
+	level.open_hoard(player.ground)
+	await _frames(5)
+	_expect("with all of them off a chest is empty and the fight goes on", not view.visible and not paused)
+	_main.dev_menu.switch_all(true)
+	_expect("and all can be switched on again", Bare.switched_off.is_empty() and level.relic_prizes(Vector2.ZERO, false).size() == 3)
 	# A boss's runes, until every socket is taken.
 	for stage: int in range(1, 5):
 		if stage > 1:
@@ -1214,6 +1233,20 @@ func _check_dev() -> void:
 	_expect("artifacts are his at once", is_equal_approx(player.max_health(), 50.0) and is_equal_approx(player.health, 50.0) and player.inventory.artifacts.held.size() == 2)
 	menu._about[menu._list.get_child(0).get_child(3) as Control].call()
 	await _frames(2)
+	var fourth := menu._list.get_child(0).get_child(3)
+	var fourth_id: StringName = Artifacts.ALL[3][0]
+	var its_switch := fourth.get_node(^"Line/Switch") as Button
+	var was_held := Bare.artifacts.duplicate()
+	var middle := its_switch.get_global_rect().get_center()
+	for down: bool in [true, false]:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = down
+		click.position = middle
+		click.global_position = middle
+		root.push_input(click, true)
+	await _frames(2)
+	_expect("a click on its switch takes it out of the run, and does not hold it", Bare.switched_off == ([fourth_id] as Array[StringName]) and its_switch.text == "Off" and Bare.artifacts == was_held and menu._does.text.contains("Switched off"))
 	await _screenshot("dev_artifacts")
 	_expect("a long list scrolls", menu._list.get_v_scroll_bar().max_value > menu._list.size.y * 2.0)
 	_expect("all of it is told", Bare.told(_main.bare).contains("artifacts = megingjord, gungnir") and Bare.told(_main.bare).contains("hexer: first_stage = 1 (was 7)"))
@@ -1222,6 +1255,7 @@ func _check_dev() -> void:
 	Bare._loaded = false
 	Bare.load_once()
 	_main._start_bare()
+	_expect("so is what was switched off", Bare.switched_off == ([fourth_id] as Array[StringName]) and Bare.is_tuned())
 	_expect("and kept for the next run", player.inventory.artifacts.held.size() == 2 and Bare.kind_row(&"hexer")[3] == 1 and Bare.kind_row(&"archer")[0] == 30.0)
 	menu.hold(&"gungnir", false)
 	_expect("one can be put away", player.inventory.artifacts.held == ([&"megingjord"] as Array[StringName]))
@@ -1229,7 +1263,7 @@ func _check_dev() -> void:
 	menu.show_tab(0)
 	menu.reset()
 	menu.close()
-	_expect("a reset takes them all", not Bare.is_tuned() and player.inventory.artifacts.held.is_empty() and is_equal_approx(player.max_health(), 30.0))
+	_expect("a reset takes them all", Bare.switched_off.is_empty() and not Bare.is_tuned() and player.inventory.artifacts.held.is_empty() and is_equal_approx(player.max_health(), 30.0))
 	# Rises, as in a hunt: a level gained offers a choice, and what he takes is his.
 	_expect("levels are on as it ships", Bare.level_ups and level.levels)
 	_main._start_bare()
