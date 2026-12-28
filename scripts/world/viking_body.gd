@@ -1,21 +1,51 @@
 class_name VikingBody
 extends Node2D
-## Animates the three stacked sprites: legs walk, chest breathes, eyes blink.
+## The hunter, cut out of paper and pinned together at his joints: legs stride, arms swing, scarf and cloak trail.
 ## The whole body leans and stretches on springs. Looks only: moving itself has no delay.
 
-const FRONT: Texture2D = preload("res://assets/sprites/viking.png")
-## The same frames from behind. Made by tools/make_viking_frames.gd.
-const BACK: Texture2D = preload("res://assets/sprites/viking_back.png")
-## The chest and arms in an attack: three poses from the front, then three from behind.
-const ATTACK: Texture2D = preload("res://assets/sprites/viking_attack.png")
+## His pieces are pictures made by tools/make_hunter_pieces.gd, each with its pin in the middle. Here is where each is
+## pinned, in the numbers they are drawn in: his feet at 0, 0 and his hood near -296.
+const PINS: Dictionary[StringName, Vector2] = {
+	&"cloak": Vector2(0, -214), &"cloak_back": Vector2(0, -214), &"scarf_a": Vector2(-6, -225), &"scarf_b": Vector2(-76, -221),
+	&"arm_upper": Vector2(-20, -204), &"arm_fore": Vector2(-32, -174), &"bracer": Vector2(-32, -174), &"bracer_rims": Vector2(-32, -174),
+	&"far_upper": Vector2(22, -204), &"far_fore": Vector2(34, -163),
+	&"thigh": Vector2(-7, -124), &"shin": Vector2(-15, -68), &"far_thigh": Vector2(11, -124), &"far_shin": Vector2(19, -68),
+	&"torso": Vector2(0, -126), &"knot": Vector2(0, -218), &"head": Vector2(2, -224), &"head_back": Vector2(2, -224), &"eyes": Vector2(2, -224),
+}
+const FOLDER := "res://assets/sprites/hunter/%s.png"
+## His height in the body's own pixels, of which one is three on the screen: about 1.3 times one of the dead.
+const SIZE := 0.142
+## The pale paper around him, and where it is widest, in pixels of the screen at the size he has in a fight.
+const EDGE := 3.6
+const FULL := 3.0
+const MUDDY: Shader = preload("res://shaders/muddy_boots.gdshader")
 const ATTACK_ROWS := {Rune.Shape.PROJECTILE: 0, Rune.Shape.SLAM: 1, Rune.Shape.NOVA: 2, Rune.Shape.BOLT: 0}
 ## When each pose ends. The first is short, since the attack itself comes at once.
 const POSE_ENDS: Array[float] = [0.04, 0.14, 0.23]
-const MUDDY: Shader = preload("res://shaders/muddy_boots.gdshader")
-const LEG_FRAMES: Array[int] = [0, 2, 1, 2]
-const LEG_TIME := 0.11
-const STRIP_FRAMES := 8
-const STRIP_TIME := 0.08
+## How his arms are held: the bracer arm at the shoulder and the elbow, the other arm the same, and how far he bends
+## forward. Below 0 is forward and up.
+const REST: Array[float] = [0.1, -0.12, -0.08, -0.12, 0.0]
+## The three poses of each row: a throw, a slam and a nova.
+const POSES: Array[Array] = [
+	[[2.5, -0.5, -0.6, -0.5, -0.12], [-1.5, -0.05, 0.6, -0.3, 0.2], [-0.9, -0.25, 0.4, -0.2, 0.12]],
+	[[2.45, 0.1, -2.45, -0.1, -0.18], [-0.75, -0.1, -0.6, -0.2, 0.42], [-0.5, -0.1, -0.4, -0.1, 0.3]],
+	[[-0.3, -1.7, 0.3, 1.5, 0.1], [1.45, 0.1, -1.5, -0.1, -0.08], [1.0, 0.1, -1.0, -0.1, 0.0]],
+]
+## How fast an arm comes into a pose, and back to rest, a second.
+const POSE_SPEED := 45.0
+const REST_SPEED := 14.0
+## Radians of the stride: how fast it goes, how far a leg swings, and how far a knee bends.
+const STRIDE_SPEED := 12.0
+const STRIDE := 0.72
+const KNEE := 1.1
+const BLINK_TIME := 0.12
+## The light of the bracer around it, in the body's own pixels, and how strong it is: more in an attack.
+const GLOW_REACH := 11.0
+const GLOW_STEPS := 12
+const GLOW := 0.05
+const GLOW_ATTACK := 0.09
+## Of a bracer with no skill in it.
+const GLOW_COLOR := Color("52cfff")
 ## How far he leans into a run.
 const RUN_LEAN := 0.13
 const STIFFNESS := 260.0
@@ -28,9 +58,9 @@ const DAMPING := 17.0
 ## Longest step the springs stay steady with.
 const SPRING_STEP := 1.0 / 60.0
 ## Of the sprites, above the feet.
-const MIDDLE := Vector2(0, -16)
-## On his knees his chest is this much lower, in pixels of the sprite.
-const KNEEL_DROP := 6.0
+const MIDDLE := Vector2(0, -20)
+## On his knees his hips are this much lower, in the numbers of PINS.
+const KNEEL_DROP := 58.0
 
 ## How far up the screen he must look to show his back, and to keep showing it.
 const BACK_AT := 0.35
@@ -40,8 +70,6 @@ var _side := 1.0
 var _turn := 1.0
 var _time := 0.0
 var _walk := 0.0
-var _blink := -2.0
-var _breath := -4.0
 var _swing := 0.0
 var _bump := 0.0
 var _lean := 0.0
@@ -56,28 +84,114 @@ var _from_behind := false
 ## Seconds into an attack, or -1.
 var _attack := -1.0
 var _attack_row := 0
+var _pose_now := 0
+var _arm_swing := 0.0
 var _mud := 0.0
 var _dashing := false
+var _glow := GLOW_COLOR
+var _arms: Array[float] = REST.duplicate()
+## How far the scarf has risen behind him: 0 hangs, 1 streams.
+var _stream := 0.0
+## Every piece by its name.
+var _pieces: Dictionary[StringName, Sprite2D] = {}
+## All of him, and the two halves of what turns at his hips: what is behind his legs and what is before them.
+var _rig := Node2D.new()
+var _behind := Node2D.new()
+var _torso := Node2D.new()
 
 @onready var _base_scale := scale
 @onready var _base_position := position
-@onready var _legs: Sprite2D = $Legs
-@onready var _torso: Sprite2D = $Torso
-@onready var _head: Sprite2D = $Head
-@onready var _torso_at := _torso.position
+@onready var _torso_at: Vector2 = PINS[&"torso"]
 
 
 func _ready() -> void:
-	var paint := ShaderMaterial.new()
-	paint.shader = MUDDY
-	_legs.material = paint
+	_rig.scale = Vector2(SIZE, SIZE)
+	add_child(_rig)
+	for half: Node2D in [_behind, _torso]:
+		half.position = _torso_at
+	_rig.add_child(_behind)
+	_pin(&"cloak", _behind, &"torso")
+	_pin(&"scarf_a", _behind, &"torso")
+	_pin(&"scarf_b", _pieces[&"scarf_a"], &"scarf_a")
+	_pin(&"far_upper", _behind, &"torso")
+	_pin(&"far_fore", _pieces[&"far_upper"], &"far_upper")
+	for thigh: Array in [[&"far_thigh", &"far_shin"], [&"thigh", &"shin"]]:
+		_pin(thigh[0], _rig)
+		_pin(thigh[1], _pieces[thigh[0]], thigh[0])
+	_rig.add_child(_torso)
+	_pin(&"torso", _torso, &"torso")
+	_pin(&"cloak_back", _torso, &"torso")
+	_pin(&"arm_upper", _torso, &"torso")
+	_pin(&"arm_fore", _pieces[&"arm_upper"], &"arm_upper")
+	_pin(&"bracer", _pieces[&"arm_fore"], &"arm_fore")
+	_pin(&"bracer_rims", _pieces[&"arm_fore"], &"arm_fore")
+	_pin(&"head", _torso, &"torso")
+	_pin(&"head_back", _torso, &"torso")
+	_pin(&"eyes", _pieces[&"head"], &"head")
+	_pin(&"knot", _torso, &"torso")
+	for boot: StringName in [&"shin", &"far_shin"]:
+		var paint := ShaderMaterial.new()
+		paint.shader = MUDDY
+		_pieces[boot].material = paint
+	_wear()
+	light_bracer(_glow)
+	_hold()
+	Paper.wrap(self)
+	if has_node(^"Paper"):
+		var share := absf(scale.y) / FULL
+		var paper := (get_node(^"Paper") as CanvasGroup)
+		paper.fit_margin = 20.0 * share
+		paper.clear_margin = 20.0 * share
+		(paper.material as ShaderMaterial).set_shader_parameter(&"width", EDGE * share)
+
+
+## Puts a piece on another by its pin. `on` is whose pin `to` stands at, nothing for the ground under him.
+func _pin(piece: StringName, to: Node2D, on := &"") -> void:
+	var sprite := Sprite2D.new()
+	sprite.name = piece
+	sprite.texture = load(FOLDER % piece)
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	sprite.position = PINS[piece] - (PINS[on] if on != &"" else Vector2.ZERO)
+	to.add_child(sprite)
+	_pieces[piece] = sprite
+
+
+## The bracer glows in the colour of the skill in it.
+func light_bracer(color: Color) -> void:
+	_glow = color
+	# Deeper than the rune's own colour: his lamp makes all on him paler.
+	_pieces[&"bracer"].self_modulate = Color(pow(color.r, 2.2), pow(color.g, 2.2), pow(color.b, 2.2))
+	queue_redraw()
+
+
+## Where the middle of the bracer is, from his feet, in the body's own pixels.
+func bracer_at() -> Vector2:
+	return _within(_pieces[&"arm_fore"], Vector2(-5, 20))
+
+
+## Where a hand is, the bracer's or the other: the same way.
+func hand_at(bracer: bool) -> Vector2:
+	return _within(_pieces[&"arm_fore"], Vector2(-10, 58)) if bracer else _within(_pieces[&"far_fore"], Vector2(3, 58))
+
+
+func _within(piece: Node2D, spot: Vector2) -> Vector2:
+	return global_transform.affine_inverse() * (piece.global_transform * spot)
+
+
+## The light of the bracer, behind him: it falls on what is around his arm.
+func _draw() -> void:
+	var at := bracer_at()
+	var strength := (GLOW if _attack < 0.0 else GLOW_ATTACK) * (1.0 + 0.2 * sin(_time * 2.4))
+	for i: int in GLOW_STEPS:
+		draw_circle(at, GLOW_REACH * (1.0 - float(i) / GLOW_STEPS), Color(_glow, strength))
 
 
 ## Mud on his boots, from none at 0 to the most at 1.
 func muddy(share: float) -> void:
 	if share != _mud:
 		_mud = share
-		(_legs.material as ShaderMaterial).set_shader_parameter(&"mud", share)
+		for boot: StringName in [&"shin", &"far_shin"]:
+			(_pieces[boot].material as ShaderMaterial).set_shader_parameter(&"mud", share)
 
 
 ## Throws the body into an attack. `toward` is a direction on the screen.
@@ -101,9 +215,7 @@ func swing(shape: Rune.Shape, toward: Vector2) -> void:
 ## Upright and still, for a new map.
 func reset() -> void:
 	visible = true
-	if _torso.position != _torso_at:
-		_torso.position = _torso_at
-		_head.position = _torso_at
+	_sit(0.0)
 	if has_node(^"Paper"):
 		(get_node(^"Paper").material as ShaderMaterial).set_shader_parameter(&"hole", Vector4.ZERO)
 	_show_back(false)
@@ -123,16 +235,15 @@ func taken_down(knees: float, down: float, tilt: float, arms_up: bool, hole: Vec
 	_rest()
 	_show_back(false)
 	(Paper.hold(self).material as ShaderMaterial).set_shader_parameter(&"hole", hole)
-	# His chest comes down on his folded legs.
-	var sag := Vector2(0, KNEEL_DROP * knees)
-	_torso.position = _torso_at + sag
-	_head.position = _torso_at + sag + Vector2(0, 1.0 * knees)
+	_sit(knees)
 	if arms_up:
-		_torso.texture = ATTACK
-		_torso.frame_coords = Vector2i(0, ATTACK_ROWS[Rune.Shape.SLAM])
+		_arms.assign(POSES[ATTACK_ROWS[Rune.Shape.SLAM]][0])
+		_arms[4] = 0.0
+	_hold()
 	scale = _base_scale * Vector2(_side * (1.0 + 0.05 * knees), 1.0)
 	rotation = tilt + _side * 0.12 * knees * float(not arms_up)
 	position = _base_position + Vector2(0, down)
+	queue_redraw()
 
 
 ## Pulled thin and spun into `middle`. `share` goes from 0 to 1. Ends with `reset`.
@@ -158,7 +269,8 @@ func dash(way: Vector2, left: float) -> void:
 	scale *= Vector2(1.0 + drawn * (absf(way.x) - 0.4 * absf(way.y)), 1.0 + drawn * (0.6 * absf(way.y) - 0.6 * absf(way.x)))
 	rotation = way.x * DASH_LEAN * (0.5 + 0.5 * left)
 	position = _base_position + Vector2(0, -5.0 * sin(left * PI))
-	_legs.frame_coords = Vector2i(LEG_FRAMES[0], 2)
+	_step(1.0, 0.35)
+	_stream = 1.0
 	modulate = Color.WHITE.lerp(DASH_LIGHT, left * left)
 
 
@@ -194,22 +306,102 @@ func animate(delta: float, move: Vector2, facing: Vector2) -> void:
 	scale = Vector2(_base_scale.x * _turn * (pulse - _stretch * 0.7), _base_scale.y * (pulse + _stretch))
 	rotation = sin(_walk * 12.0) * 0.08 + _swing * 0.3 * _side + _lean
 	position = _base_position + _lunge + Vector2(0, -absf(sin(_walk * 12.0)) * 3.0)
-	_legs.frame_coords = Vector2i(LEG_FRAMES[int(_walk / LEG_TIME) % LEG_FRAMES.size()], 2)
-	_blink = _play(_head, 0, _blink, delta, 2.0)
-	_breath = _play(_torso, 1, _breath, delta, 3.0)
+	_step(sin(_walk * STRIDE_SPEED), cos(_walk * STRIDE_SPEED), float(moving))
+	_stream = lerpf(_stream, minf(1.0, move.length()), 1.0 - exp(-6.0 * delta))
+	# By his own clock: a roll of the game's dice here would change what a seeded hunt finds.
+	_pieces[&"eyes"].visible = fmod(_time, 3.7) < 3.7 - BLINK_TIME and fmod(_time + 1.0, 5.3) < 5.3 - BLINK_TIME
 	_pose(delta)
+	_hold()
+	queue_redraw()
 
 
-## The arms of an attack, over the breathing chest.
+## Which pose of an attack his arms are in: how far it has come, counted on from the front's three when he is seen from
+## behind, and the row of POSES. Below zero when they rest.
+func attack_pose() -> Vector2i:
+	if _attack < 0.0:
+		return Vector2i(-1, -1)
+	return Vector2i(_pose_now + (POSE_ENDS.size() if _from_behind else 0), _attack_row)
+
+
+## Brings his arms towards the pose of an attack, or back to his sides.
 func _pose(delta: float) -> void:
-	var poses := POSE_ENDS.filter(func(end: float) -> bool: return end <= _attack).size()
-	if _attack < 0.0 or poses == POSE_ENDS.size():
+	_pose_now = POSE_ENDS.filter(func(end: float) -> bool: return end <= _attack).size()
+	var wanted := REST.duplicate()
+	var speed := REST_SPEED
+	if _attack < 0.0 or _pose_now == POSE_ENDS.size():
 		_attack = -1.0
-		_torso.texture = BACK if _from_behind else FRONT
-		return
-	_torso.texture = ATTACK
-	_torso.frame_coords = Vector2i(poses + (POSE_ENDS.size() if _from_behind else 0), _attack_row)
-	_attack += delta
+	else:
+		wanted.assign(POSES[_attack_row][_pose_now])
+		if _from_behind and _attack_row != ATTACK_ROWS[Rune.Shape.NOVA]:
+			# The rig is turned about: what goes forward from the front would go back. Raised arms are raised either way.
+			for i: int in wanted.size():
+				if _pose_now > 0 or i == wanted.size() - 1:
+					wanted[i] = -wanted[i]
+		speed = POSE_SPEED
+		_attack += delta
+	for i: int in _arms.size():
+		_arms[i] = lerpf(_arms[i], wanted[i], 1.0 - exp(-speed * delta))
+
+
+## His legs in a stride: `swing` is how far the near one is ahead, from -1 to 1, and `lift` which one is in the air.
+func _step(swing: float, lift: float, share := 1.0) -> void:
+	_pieces[&"thigh"].rotation = -swing * STRIDE * share
+	_pieces[&"far_thigh"].rotation = swing * STRIDE * share
+	_pieces[&"shin"].rotation = (0.15 + KNEE * maxf(0.0, lift)) * share
+	_pieces[&"far_shin"].rotation = (0.15 + KNEE * maxf(0.0, -lift)) * share
+	# The arms go against the legs.
+	_arm_swing = swing * 0.45 * share
+
+
+## Down on his knees: from 0, standing, to 1.
+func _sit(knees: float) -> void:
+	var sag := Vector2(0, KNEEL_DROP * knees)
+	_torso.position = _torso_at + sag
+	_behind.position = _torso_at + sag
+	for leg: Array in [[&"thigh", &"shin", 0.1], [&"far_thigh", &"far_shin", -0.25]]:
+		_pieces[leg[0]].position = PINS[leg[0]] + sag
+		_pieces[leg[0]].rotation = leg[2] * knees
+		_pieces[leg[1]].rotation = (PI / 2.0 - leg[2]) * knees
+
+
+## Puts every piece above his hips where the numbers say it is.
+func _hold() -> void:
+	var breath := sin(_time * 2.2)
+	_torso.rotation = _arms[4]
+	_behind.rotation = _arms[4]
+	# At rest he looks out from under his hood, his head a little down.
+	for hood: StringName in [&"head", &"head_back"]:
+		_pieces[hood].rotation = 0.06 + 0.02 * breath - _arms[4] * 0.6
+		_pieces[hood].position.y = PINS[hood].y - _torso_at.y + breath * 1.2
+	var resting := float(_attack < 0.0)
+	_pieces[&"arm_upper"].rotation = _arms[0] + (_arm_swing + 0.03 * breath) * resting
+	_pieces[&"arm_fore"].rotation = _arms[1] - 0.5 * _stream * resting
+	_pieces[&"far_upper"].rotation = _arms[2] - (_arm_swing + 0.03 * breath) * resting
+	_pieces[&"far_fore"].rotation = _arms[3] - 0.5 * _stream * resting
+	# Cloth hangs when he stands and trails when he runs, and is never quite still.
+	var wave := sin(_time * lerpf(2.0, 13.0, _stream))
+	var late := sin(_time * lerpf(2.0, 13.0, _stream) - 1.3)
+	# From behind the rig is turned about, and the scarf with it: it would fly ahead of him.
+	var trail := lerpf(-0.95, -0.08, _stream) + wave * lerpf(0.05, 0.16, _stream)
+	_pieces[&"scarf_a"].rotation = (-trail if _from_behind else trail) - _arms[4]
+	_pieces[&"scarf_b"].rotation = lerpf(-0.3, 0.05, _stream) + late * lerpf(0.08, 0.32, _stream)
+	for cloth: StringName in [&"cloak", &"cloak_back"]:
+		_pieces[cloth].rotation = 0.3 * _stream * (-1.0 if _from_behind else 1.0) + late * lerpf(0.012, 0.05, _stream)
+		_pieces[cloth].skew = -0.1 * _stream * (-1.0 if _from_behind else 1.0)
+
+
+## What is seen of him from the front and what from behind. From there the bracer is on his other side.
+func _wear() -> void:
+	_rig.scale = Vector2(-SIZE if _from_behind else SIZE, SIZE)
+	for piece: StringName in [&"head", &"cloak"]:
+		_pieces[piece].visible = not _from_behind
+	for piece: StringName in [&"head_back", &"cloak_back"]:
+		_pieces[piece].visible = _from_behind
+	# The scarf still trails behind him.
+	var scarf := _pieces[&"scarf_a"]
+	var pin := PINS[&"scarf_a"] - _torso_at
+	scarf.scale.x = -1.0 if _from_behind else 1.0
+	scarf.position = Vector2(-pin.x if _from_behind else pin.x, pin.y)
 
 
 func _show_back(from_behind: bool) -> void:
@@ -218,8 +410,7 @@ func _show_back(from_behind: bool) -> void:
 	_from_behind = from_behind
 	# Narrow for a moment, as when he turns to the other side.
 	_turn *= 0.3
-	for part: Sprite2D in [_legs, _torso, _head]:
-		part.texture = BACK if from_behind else FRONT
+	_wear()
 
 
 func _spring(delta: float, lean: float) -> void:
@@ -234,8 +425,10 @@ func _spring(delta: float, lean: float) -> void:
 
 func _rest() -> void:
 	_attack = -1.0
-	_torso.texture = BACK if _from_behind else FRONT
-	_torso.frame_coords = Vector2i(0, 1)
+	_arms.assign(REST)
+	_stream = 0.0
+	_step(0.0, 0.0, 0.0)
+	_pieces[&"eyes"].visible = true
 	_turn = _side
 	_swing = 0.0
 	_bump = 0.0
@@ -247,12 +440,5 @@ func _rest() -> void:
 	_was_moving = false
 	scale = Vector2(_base_scale.x * _side, _base_scale.y)
 	position = _base_position
-
-
-## Plays a strip once, then waits. Negative time is the wait.
-func _play(sprite: Sprite2D, row: int, time: float, delta: float, pause: float) -> float:
-	time += delta
-	if time >= STRIP_FRAMES * STRIP_TIME:
-		time = -randf_range(pause, pause * 2.0)
-	sprite.frame_coords = Vector2i(maxi(0, int(time / STRIP_TIME)), row)
-	return time
+	_hold()
+	queue_redraw()

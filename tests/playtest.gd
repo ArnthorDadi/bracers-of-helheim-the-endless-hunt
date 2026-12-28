@@ -3990,7 +3990,8 @@ func _check_dodge() -> void:
 	_expect("a dodge starts at once, the way he looks", player.is_dodging() and way.dot(from.direction_to(player.ground)) > 0.99)
 	player.take_damage(50.0)
 	_expect("nothing hurts him in it", player.health == player.max_health())
-	_expect("it leaves an image behind", level.actors.get_children().any(func(node: Node) -> bool: return node is Ghost and node.get_child(0).get_child_count() == 3))
+	var seen_of_him := player._body.find_children("*", "Sprite2D", true, false).filter(func(piece: Node) -> bool: return (piece as Sprite2D).is_visible_in_tree()).size()
+	_expect("it leaves an image behind, of all his pieces", seen_of_him > 3 and level.actors.get_children().any(func(node: Node) -> bool: return node is Ghost and node.get_child(0).get_child_count() == seen_of_him))
 	_expect("and a streak in the air", level.actors.get_children().any(func(node: Node) -> bool: return node is DashTrail))
 	for i: int in 30:
 		await process_frame
@@ -5296,9 +5297,9 @@ func _check_armor_effects() -> void:
 	var views: Array[bool] = []
 	for facing: Vector2 in [Vector2.UP, Vector2(1, -1), Vector2(1, -0.25), Vector2.RIGHT, Vector2(1, -0.25), Vector2.DOWN]:
 		player._body.animate(0.02, Vector2.ZERO, facing)
-		views.append(player._body._head.texture == VikingBody.BACK and player._body._torso.texture == VikingBody.BACK)
+		views.append(player._body._pieces[&"head_back"].visible and not player._body._pieces[&"head"].visible)
 	var body := player._body
-	var arms := func() -> Vector2i: return body._torso.frame_coords if body._torso.texture == VikingBody.ATTACK else Vector2i(-1, -1)
+	var arms := func() -> Vector2i: return body.attack_pose()
 	for attack: Array in [[Rune.Shape.PROJECTILE, Vector2.DOWN, Vector2i(0, 0)], [Rune.Shape.SLAM, Vector2.UP, Vector2i(3, 1)], [Rune.Shape.NOVA, Vector2.DOWN, Vector2i(0, 2)]]:
 		body.animate(0.02, Vector2.ZERO, attack[1])
 		body.swing(attack[0], attack[1])

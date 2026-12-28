@@ -13,10 +13,10 @@ const LIFTS := 2.45
 const GONE := 3.35
 const DONE := 3.7
 ## Her waist above his feet as she holds him, and how high up she comes from.
-const HOVER := 128.0
+const HOVER := 178.0
 const HIGH := 470.0
 ## His wrists when his arms are up, from his feet: the left on the screen, then the right.
-const WRISTS: Array[Vector2] = [Vector2(-19, -66), Vector2(27, -66)]
+const WRISTS: Array[Vector2] = [Vector2(-22, -118), Vector2(26, -120)]
 const FEATHERS := 34
 
 const GOLD := Color(1.0, 0.84, 0.46)

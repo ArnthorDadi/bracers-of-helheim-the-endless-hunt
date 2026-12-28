@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cojeajmtqx26v"
-path="res://.godot/imported/viking.png-d9b1774a481f9a9cd428973881cc6cf8.ctex"
+uid="uid://di7lriqyuajhb"
+path="res://.godot/imported/far_shin.png-5a97357fe2ca7b9aadd2f45ed869fb6d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/viking.png"
-dest_files=["res://.godot/imported/viking.png-d9b1774a481f9a9cd428973881cc6cf8.ctex"]
+source_file="res://assets/sprites/hunter/far_shin.png"
+dest_files=["res://.godot/imported/far_shin.png-5a97357fe2ca7b9aadd2f45ed869fb6d.ctex"]
 
 [params]
 
@@ -24,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

@@ -1,4 +1,6 @@
 shader_type canvas_item;
+// What it holds is lit already. Lit once more as a whole, his colours burned out in his own light.
+render_mode unshaded;
 // The paper look (Paper.on): what a CanvasGroup holds becomes one piece of cut paper: a pale edge all around it
 // and a soft shadow thrown down and to the right, as if it lay a little above the page.
 
