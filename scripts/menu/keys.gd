@@ -14,8 +14,6 @@ const ACTIONS: Array[Array] = [
 	[&"skill_2", "Throw or call back the spear"],
 	[&"dodge", "Dodge"],
 	[&"use", "Use what you stand at"],
-	[&"bracer", "Gear and bag"],
-	[&"stats", "Stats"],
 	# He casts one skill, so the keys of a third and fourth are the menus' alone. (The project's input
 	# map still names them skill_3 and skill_4.)
 	[&"skill_3", "In a menu: tab to the left"],

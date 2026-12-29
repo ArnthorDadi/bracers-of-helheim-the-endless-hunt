@@ -9,18 +9,15 @@ enum Pose { STAND, COIL, CLAW, LIFT, SMASH }
 
 const RADIUS := 16.0
 const REACH := 44.0
-## Name, colour, size, health, speed and damage multipliers, and what he does when he dies.
 const BOSS_RIM := Color(1.0, 0.78, 0.36)
+## Name, colour, size, and what he does when he dies. What else he has is in Bare.KINDS.
 const ELITES: Array[Array] = [
-	["Swift", Color(1.0, 0.95, 0.4), 1.25, 4.8, 1.4, 1.9, &""],
-	["Hulking", Color(1.0, 0.5, 0.45), 1.7, 9.7, 0.85, 3.2, &""],
-	["Ancient", Color(0.7, 0.6, 1.0), 1.4, 7.3, 1.1, 2.4, &""],
-	["Volatile", Color(1.0, 0.6, 0.2), 1.35, 5.5, 1.05, 2.0, &"bursts"],
-	["Twin-souled", Color(0.5, 1.0, 0.75), 1.35, 5.5, 1.0, 2.0, &"splits"],
+	["Swift", Color(1.0, 0.95, 0.4), 1.25, &""],
+	["Hulking", Color(1.0, 0.5, 0.45), 1.7, &""],
+	["Ancient", Color(0.7, 0.6, 1.0), 1.4, &""],
+	["Volatile", Color(1.0, 0.6, 0.2), 1.35, &"bursts"],
+	["Twin-souled", Color(0.5, 1.0, 0.75), 1.35, &"splits"],
 ]
-## A plain draugr's health on the first map: one blow of the first rune's hammer (22). At 26 it took two,
-## and the second blow spent a fifth of itself.
-const FIRST_HEALTH := 22.0
 ## How near in front of the hunter (lower on the screen) an enemy hides him, and how thin it goes then.
 ## Names nearer than this, across and up, lie on each other; a name steps up this far, this many times at most.
 const NAME_WIDE := 130.0
@@ -80,11 +77,8 @@ var max_health := 1.0
 ## The name of its scene, set as it comes: what the dev menu knows it by.
 var kind: StringName = &"draugr"
 var damage := 8.0
-## Touching him hurts: this share of his blow when their bodies overlap, and not again for TOUCH_WAIT seconds.
-## The wound-up blow stays the hard one. A body is touched a little inside its rim, so brushing past is free.
-const TOUCH_SHARE := 0.5
+## Touching him hurts (Bare.touch_of), and not again for so many seconds. The wound-up blow stays the hard one.
 const TOUCH_WAIT := 1.0
-const TOUCH_SLACK := 3.0
 var _touch_wait := 0.0
 var radius := RADIUS
 var knockback_taken := 1.0
@@ -101,11 +95,9 @@ var recoil_taken := 1.0
 ## How far a killing blow throws the body, and how many bits fly off.
 var fling_taken := 1.0
 var shard_count := 9
-var is_fodder := false
 ## Looks of its corpse: the middle of the sprite above its feet, and how far it turns as it falls.
 var body_middle := 16.0
 var lies_at := PI / 2.0
-var loot_source := Loot.Source.DRAUGR
 var kind_name := "Draugr"
 ## Shown the first time the player meets this kind. Kinds without a trick have none.
 var tip_title := ""
@@ -182,40 +174,19 @@ func setup(p_level: Level, at: Vector2) -> void:
 	ground = at
 	position = Iso.to_screen(at)
 	kind_name = Lore.folk(level.biome.kind)
-	max_health = FIRST_HEALTH * pow(1.27, level.depth - 1) * Run.first_ease(level.depth) * Run.late_health(level.depth) * level.offer.times(MapOffer.Danger.TOUGH, MapOffer.TOUGHER) * Menace.eased(Menace.health, level.depth)
-	health = max_health
-	damage = 5.0 * pow(1.12, level.depth - 1) * Run.late_damage(level.depth) * Menace.eased(Menace.damage, level.depth)
 	_own_pace = randf_range(150.0, 205.0) / 177.5
-	_speed = 177.5 * _own_pace * level.offer.times(MapOffer.Danger.HASTE, MapOffer.FASTER) * Run.late_haste(level.depth) * Menace.eased(Menace.speed, level.depth)
 	_fan = randf_range(-1.0, 1.0)
 	_walk = randf() * TAU
 
 
-## In a bare run he has the plain numbers of his kind (Bare.KINDS), whatever was worked out for him before. As hurt as
-## he was: the dev menu turns them while he stands there. Not all of a kind are as fast as each other, but bosses are.
+## He has the plain numbers of his kind (Bare.KINDS). As hurt as he was before: the dev menu turns them while he stands
+## there. Not all of a kind are as fast as each other, but bosses are.
 func take_numbers() -> void:
 	var has := Bare.strength_of(self)
 	health = has.x * (health / max_health)
 	max_health = has.x
 	damage = has.y
 	_speed = has.z * (1.0 if self is Boss else _own_pace)
-
-
-## One of the many: weaker, so that there can be many of them.
-## One of a wave after the boss's fall: more health and a harder blow, by these many times.
-func harden(health_times: float, damage_times: float) -> void:
-	max_health *= health_times
-	health = max_health
-	damage *= damage_times
-
-
-func make_fodder() -> void:
-	is_fodder = true
-	max_health *= Menace.fodder_health
-	health = max_health
-	damage *= Menace.fodder_damage
-	if Bare.on:
-		take_numbers()
 
 
 ## A named one is printed on foil (foil.gdshader), one material for them all. An elite's lit edge is its own colour, a boss's is gold: they are told from the crowd at a glance.
@@ -242,7 +213,7 @@ func make_elite(index: int) -> void:
 	shard_worth = Growth.ELITE
 	elite_color = elite[1]
 	_light_rim()
-	elite_trait = elite[6]
+	elite_trait = elite[3]
 	if elite_trait == &"bursts":
 		tip_title = "Volatile elites"
 		tip = "They burst a moment after they die. Step back, or kill them chilled."
@@ -251,12 +222,7 @@ func make_elite(index: int) -> void:
 		tip = "Two more rise where they fall."
 	_full_scale *= float(elite[2])
 	_body.scale = _full_scale
-	max_health *= elite[3]
-	health = max_health
-	_speed *= elite[4]
-	damage *= elite[5]
-	if Bare.on:
-		take_numbers()
+	take_numbers()
 	radius *= elite[2]
 	bar_height *= elite[2]
 	_place_bar()
@@ -264,7 +230,6 @@ func make_elite(index: int) -> void:
 	fling_taken = 0.6
 	recoil_taken = 0.75
 	shard_count = 18
-	loot_source = Loot.Source.ELITE
 	queue_redraw()
 
 
@@ -364,7 +329,7 @@ func _process(delta: float) -> void:
 	_bar.visible = _rising <= 0.0 and (health < max_health or elite_name != "" or self is Boss)
 	_bar.update(health, max_health, delta)
 	_lava_left -= delta
-	if Bare.on and _lava_left <= 0.0 and _rising <= 0.0 and not _in_air():
+	if _lava_left <= 0.0 and _rising <= 0.0 and not _in_air():
 		_scald()
 		if health <= 0.0:
 			return
@@ -437,7 +402,7 @@ func take_hit(parts: Dictionary, knockback: Vector2, fling := knockback, crit :=
 	dealt *= ailments.damage_taken()
 	if ward_left > 0.0:
 		dealt *= Chanter.WARD
-	if not Bare.on:
+	if Ailments.on:
 		ailments.apply_hit(parts, max_health)
 	_knockback += knockback * knockback_taken
 	_flash = hit_flash
@@ -533,19 +498,19 @@ func _touch(delta: float) -> void:
 	if _touch_wait > 0.0 or _rising > 0.0 or prey.is_dead() or ailments.speed_factor() <= 0.0:
 		return
 	# While he winds up it is the blow that counts: a touch first would keep the blow from hurting.
-	if Bare.on and _state == State.WINDUP:
+	if _state == State.WINDUP:
 		return
-	if ground.distance_to(prey.ground) > touch_range() or (Bare.on and not level.map.has_line(ground, prey.ground)):
+	if ground.distance_to(prey.ground) > touch_range() or not level.map.has_line(ground, prey.ground):
 		return
 	var before := prey.health
-	prey.take_damage(Bare.touch_of(self) if Bare.on else damage * TOUCH_SHARE, false, spoken_name())
+	prey.take_damage(Bare.touch_of(self), false, spoken_name())
 	if prey.health < before:
 		_touch_wait = TOUCH_WAIT
 
 
 ## How near he must be, middle to middle, to be hurt by its touch.
 func touch_range() -> float:
-	return radius + Player.RADIUS + (Bare.touch_reach if Bare.on else -TOUCH_SLACK)
+	return radius + Player.RADIUS + Bare.touch_reach
 
 
 func _show_swipe(color: Color) -> void:
@@ -740,8 +705,8 @@ func _animate() -> void:
 		_cover_count = 0
 	if over:
 		_cover_count += 1
-	# In a bare run nothing need be seen through him once the hunter is taken: what takes him lies over all.
-	if Bare.on and (level.player.is_dead() or level.player.won):
+	# Nothing need be seen through him once the hunter is taken: what takes him lies over all.
+	if level.player.is_dead() or level.player.won:
 		over = false
 	var before := _cover
 	_cover = move_toward(_cover, 1.0 if over else 0.0, 0.12)

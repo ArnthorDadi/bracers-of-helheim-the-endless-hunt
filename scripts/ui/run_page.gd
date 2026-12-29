@@ -1,6 +1,6 @@
 class_name RunPage
 extends RefCounted
-## What is written over the end of a bare run. First nothing, while he is taken (see `LastScene`). Then a few words
+## What is written over the end of a run. First nothing, while he is taken (see `LastScene`). Then a few words
 ## across a black band. Then they rise to the top, and under them stands what his run came to.
 
 const FALL_WORDS := "HEL TAKES YOU"
@@ -23,6 +23,8 @@ const MOST_BARS := 5
 const BAR_GAP := 34.0
 const ICON := 48.0
 const RED := Palette.DANGER
+## A boss with no more than this share of his health left was nearly down, and the page says so.
+const NEAR := 0.25
 
 var words := FALL_WORDS
 var _color := RED.darkened(0.12)
@@ -59,7 +61,14 @@ func show_fall(level: Level, killer: String) -> void:
 	_count(level)
 	_killer = "" if killer == "" else "Slain by %s" % killer
 	if level.boss != null and level.awake.has(level.boss):
-		_close = FallView.near_words(level.boss.short_name, level.boss.health / level.boss.max_health)
+		_close = near_words(level.boss.short_name, level.boss.health / level.boss.max_health)
+
+
+## How near he came to felling the boss who stands. "" when he was not near.
+static func near_words(boss_name: String, left: float) -> String:
+	if left <= 0.0 or left > NEAR:
+		return ""
+	return ("So close: %s had %d%% of his health left." if left > 0.1 else "A blow or two more: %s had %d%% of his health left.") % [boss_name, ceili(left * 100.0)]
 
 
 ## A snapshot, because the fight goes on around him.

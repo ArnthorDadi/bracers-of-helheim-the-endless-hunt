@@ -42,46 +42,6 @@ static func scaled(words: String, count: float) -> String:
 	return words if found == null else words.substr(0, found.get_start()) + times(words, count) + words.substr(found.get_end())
 
 
-## Text for item tooltips, such as "24% increased ice damage".
-func describe() -> String:
-	var percent := "%d%%" % roundi(absf(value) * 100.0)
-	match stat:
-		&"projectiles":
-			return "+%d %s" % [int(value), "projectile" if int(value) == 1 else "projectiles"]
-		&"chains":
-			return "+%d projectile %s" % [int(value), "jump" if int(value) == 1 else "jumps"]
-		&"max_health":
-			return "%+d max health" % int(value)
-		&"crit_chance":
-			return "%s chance of a critical hit" % percent
-		&"life_on_kill":
-			return "%d health per kill" % int(value)
-		&"added_fire":
-			return "Adds %s of damage as fire" % percent
-		&"added_ice":
-			return "Adds %s of damage as ice" % percent
-		&"added_lightning":
-			return "Adds %s of damage as lightning" % percent
-		&"explode":
-			return "Slain enemies explode for %s of their max health" % percent
-		&"regen":
-			return "%.1f health a second" % value
-		&"warn":
-			return "Shows ambushes on the map"
-		&"dodges":
-			return "+%d %s" % [int(value), "dodge" if value == 1.0 else "dodges"]
-		&"fire_trail":
-			return "Dodging leaves fire that burns for %s of your skill damage" % percent
-	var word := "increased" if value >= 0.0 else "reduced"
-	if kind == Kind.MORE:
-		word = "more" if value >= 0.0 else "less"
-	var names := {&"speed": "attack speed", &"move_speed": "movement speed", &"find": "better loot", &"damage_taken": "damage taken",
-		&"blood": "healing from blood", &"drop_chance": "loot from draugr", &"pickup": "pickup range", &"sight": "map sight",
-		&"dodge_recharge": "dodge recharge", &"dodge_length": "dodge length"}
-	var label: String = names.get(stat, String(stat))
-	return "%s %s %s%s" % [percent, word, "" if tag == &"" else String(tag) + " ", label]
-
-
 static func total(base: float, p_stat: StringName, mods: Array[StatMod], tags: Array[StringName]) -> float:
 	var flat := 0.0
 	var increased := 0.0

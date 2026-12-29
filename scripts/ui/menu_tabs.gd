@@ -1,37 +1,30 @@
 class_name MenuTabs
 extends Control
-## The bar on top of the menus he can open anywhere. Every tab shows its own key.
+## A bar of tabs on top of a menu, turned with Q and E.
 
 signal chosen(tab: int)
 ## One tab to the left (-1) or right (1).
 signal stepped(way: int)
 
-enum Tab { NONE = -1, GEAR, STATS }
 
-## The first is the screen of what he wears: the bracer, its runes, orbs and artifacts. No gear is left in the game.
-const TITLES: Array[String] = ["Bracer", "Stats"]
-## The actions that open each tab, for the key drawn on it.
-const KEYS: Array[StringName] = [&"bracer", &"stats"]
+const NONE := -1
 const HEIGHT := 46.0
-const WIDTH := 150.0
 ## The tab he is on.
 const LIT := Palette.LIT
 const QUIET := Palette.IDLE
 ## How high a tab's carved letters stand.
 const LETTERS := TypeScale.CARVED_LIST
 
-var current: int = Tab.NONE
-## What stands on the bar: the words, the action that opens each one, if any, and how wide a tab is.
+var current := NONE
+## What stands on the bar, and how wide a tab is.
 var titles: Array[String]
-var keys: Array[StringName]
 var wide: float
 ## The tabs, then the two arrows.
 var _buttons: Array[Button] = []
 
 
-func _init(p_titles := TITLES, p_keys := KEYS, p_wide := WIDTH) -> void:
+func _init(p_titles: Array[String], p_wide: float) -> void:
 	titles = p_titles
-	keys = p_keys
 	wide = p_wide
 	visible = false
 	set_anchors_preset(Control.PRESET_TOP_WIDE)
@@ -46,7 +39,7 @@ func _init(p_titles := TITLES, p_keys := KEYS, p_wide := WIDTH) -> void:
 
 func show_tab(tab: int) -> void:
 	current = tab
-	visible = tab != Tab.NONE
+	visible = tab != NONE
 	queue_redraw()
 
 
@@ -90,11 +83,9 @@ func _draw() -> void:
 			draw_rect(Rect2(place.position.x, HEIGHT - 3.0, wide, 4), LIT)
 		var color := LIT if on else (Palette.TEXT if _buttons[tab].is_hovered() else QUIET)
 		var words := titles[tab].to_upper()
-		var width := RuneTitle.width_of(words, LETTERS) + (34.0 if tab < keys.size() else 0.0)
+		var width := RuneTitle.width_of(words, LETTERS)
 		var at := place.position + Vector2((wide - width) / 2.0, (HEIGHT - LETTERS) / 2.0)
 		RuneTitle.carve(self, words, at, LETTERS, TypeScale.weight_of(LETTERS), color)
-		if tab < keys.size():
-			_draw_key(Keys.name_of(keys[tab], true), Vector2(at.x + width - 12.0, HEIGHT / 2.0), color)
 	for i: int in 2:
 		var arrow := _buttons[i - 2]
 		var color := Palette.TEXT if arrow.is_hovered() else QUIET

@@ -1,6 +1,6 @@
 class_name Spear
 extends Node2D
-## Hrimnir's Spear in his hands, in a bare run. A press thrusts: two quick ones and then a heavy one, each through
+## Hrimnir's Spear in his hands. A press thrusts: two quick ones and then a heavy one, each through
 ## everyone in its way. The key held winds up a spin that hits all around him. The other key throws the spear, and it
 ## stays where it lands until he calls it back. Out of a dodge the first thrust reaches further.
 
@@ -65,7 +65,7 @@ var _pose_reach := 0.0
 
 ## Whether this is a skill he wields in this way.
 static func wields(rune: Rune) -> bool:
-	return Bare.on and rune.id == RUNE
+	return rune.id == RUNE
 
 
 static func reach_of(_spec: SkillSpec) -> float:
@@ -93,7 +93,7 @@ static func share_of(step: int) -> float:
 
 ## What a change made for thrown things does for this spear, as a sentence to put after its own words. "" for none.
 static func note(mods: Array[StatMod]) -> String:
-	if not Bare.on or RuneLibrary.main != RUNE:
+	if RuneLibrary.main != RUNE:
 		return ""
 	for mod: StatMod in mods:
 		if mod.value <= 0.0:
@@ -140,8 +140,6 @@ func wield(index: int, delta: float, prey: Draugr) -> void:
 		_follow_left -= delta
 		if _follow_left <= 0.0:
 			combo = 0
-	if player.level.is_home:
-		return
 	if is_out():
 		charge = 0.0
 		var waits := thrown.any(func(spear: ThrownSpear) -> bool: return spear.is_stuck())
@@ -361,7 +359,7 @@ func caught(spear: ThrownSpear) -> void:
 
 ## Follows his body. Call after the body has been animated.
 func pose(delta: float) -> void:
-	visible = not player.skills.is_empty() and wields(player.skills[0].rune) and not is_out() and not player.is_dead() and not player.level.is_home
+	visible = not player.skills.is_empty() and wields(player.skills[0].rune) and not is_out() and not player.is_dead()
 	if not visible:
 		return
 	_pose_age += delta

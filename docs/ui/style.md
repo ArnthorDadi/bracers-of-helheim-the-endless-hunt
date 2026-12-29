@@ -133,7 +133,7 @@ The title dims its picture on the left, fading to clear at 0.62 of the width. Ot
 
 - One focus mark for columns, one for rows side by side.
 - `lit` only for the marked choice; `gold` only for money and records, and moved away from `lit` so the two can be told apart.
-- Headings are `ice`, carved, at one size. Not gold, and not a colour per screen. A screen's own colour (the merchant's purple, the rest site's green) goes on a small mark beside the heading.
+- Headings are `ice`, carved, at one size. Not gold, and not a colour per screen. A screen's own colour goes on a small mark beside the heading.
 - Eight type sizes, where about seventeen are in use.
 - A dimmed colour that can still be read.
 

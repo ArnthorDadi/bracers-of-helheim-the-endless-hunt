@@ -1,7 +1,7 @@
 class_name ChoiceScreen
 extends ScreenFrame
-## A screen that asks him to choose: cards in a column (or side by side, `in_row`), and carved buttons under them. Level up, a blessing, the
-## merchant and the rest are built on it, so they are walked, chosen and left alike.
+## A screen that asks him to choose: cards in a column (or side by side, `in_row`), and carved buttons under them. Its
+## screens are walked, chosen and left alike.
 ##
 ## The cards and buttons are real controls and the mark is Godot's focus: the mouse, the arrows, W and S and a
 ## controller's stick all move the same mark. Up from the first goes to the last. Accept takes the marked one.
@@ -154,14 +154,6 @@ func step(way: int) -> void:
 		cursor = _row_stop() if to == 0 else _cards.size() + to - 1
 		return
 	cursor = posmod(maxi(cursor, 0) + way, _stops.size())
-
-
-## Opens it, or when it is open already with new cards, deals those: the mark and the wait start anew.
-func open_anew() -> void:
-	if visible:
-		deal()
-	else:
-		open()
 
 
 ## Deals the cards from the first: they arrive one after another. On opening it also does not listen for a

@@ -43,7 +43,6 @@ const EFFECTS := {
 	&"rattle": [-9.0, 0.05, 0.2],
 	&"chest": [-6.0, 0.0, 0.1],
 	&"drop_rare": [-7.0, 0.03, 0.25],
-	&"drop_mythic": [-5.0, 0.0, 0.25],
 	&"pickup": [-15.0, 0.01, 0.06],
 	&"pickup_rare": [-7.0, 0.0, 0.2],
 	&"heal": [-12.0, 0.05, 0.1],
@@ -51,7 +50,6 @@ const EFFECTS := {
 	&"portal_enter": [-6.0, 0.0, 0.5],
 	&"bloat_swell": [-12.0, 0.1, 0.15],
 	&"bloat_burst": [-6.0, 0.1, 0.06],
-	&"last_stand": [-4.0, 0.0, 0.5],
 	&"axe_spin": [-7.0, 0.08, 0.1],
 	&"axe_catch": [-8.0, 0.05, 0.1],
 	&"block": [-9.0, 0.12, 0.06],
@@ -73,13 +71,9 @@ const EFFECTS := {
 	&"socket": [-12.0, 0.06, 0.04],
 	&"power_up": [-11.0, 0.0, 0.15],
 	&"equip": [-9.0, 0.04, 0.05],
-	&"salvage": [-10.0, 0.06, 0.05],
-	&"reroll": [-9.0, 0.04, 0.05],
-	&"norns": [-7.0, 0.0, 0.5],
 	&"rest": [-9.0, 0.0, 0.5],
 	&"anvil": [-7.0, 0.03, 0.3],
 	&"shrine": [-8.0, 0.0, 0.5],
-	&"cairn": [-8.0, 0.0, 0.5],
 	&"victory": [-5.0, 0.0, 1.0],
 	&"card_deal": [-14.0, 0.08, 0.05],
 	&"card_slap": [-8.0, 0.03, 0.05],
@@ -110,7 +104,7 @@ const VARIANTS: Dictionary[StringName, int] = {
 	&"draugr_hurt": 3, &"wolf_hurt": 3, &"brute_hurt": 3}
 ## The sounds he must not miss: his own hurt and death, and a boss's roar, slam and fall. They play on a bus of their own,
 ## and the music steps back under them for a moment.
-const PRIORITY: Array[StringName] = [&"hurt", &"death", &"last_stand", &"boss_roar", &"boss_slam", &"boss_fall", &"victory", &"hel_opens", &"hel_shuts", &"hel_takes", &"valkyrie_comes", &"valkyrie_takes"]
+const PRIORITY: Array[StringName] = [&"hurt", &"death", &"boss_roar", &"boss_slam", &"boss_fall", &"victory", &"hel_opens", &"hel_shuts", &"hel_takes", &"valkyrie_comes", &"valkyrie_takes"]
 ## How the music steps back: above DUCK_FROM decibels of such a sound, every DUCK_RATIO decibels more let one through.
 ## A hurt at full strength takes the music down by about 5 decibels (measured on a steady tone), and it is back within DUCK_BACK milliseconds.
 const DUCK_FROM := -24.0

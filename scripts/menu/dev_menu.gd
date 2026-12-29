@@ -1,6 +1,6 @@
 class_name DevMenu
 extends Control
-## Turns the numbers of a bare run while it is played, to find out what makes its start fun. P or F1 opens it.
+## Turns the numbers of a run while it is played, to find out what makes its start fun. P or F1 opens it.
 ## Small pages under one bar, as the menus of the bracer and the stats have: Q and E go between them. Each is a list
 ## with pictures, and beside it a panel that explains the one pointed at: what it does, and what it comes to now.
 ## A change holds at once, for him and for the dead that stand there; the rows with a star wait for the next stage.
@@ -45,7 +45,7 @@ const PLACES := 256.0
 const BAR := 14.0
 ## Seconds between looks for something to save.
 const SAVE_EACH := 0.5
-## Artifacts about experience and finds: a bare run has none of that unless its levels are on.
+## Artifacts about experience and finds: a run has none of that unless its levels are on.
 const NEEDS_LEVELS: Array[StringName] = [&"mead", &"bargain", &"draupnir", &"ring"]
 const HEALTH_COLOR := Palette.DANGER
 const FOE_COLOR := Palette.BETTER
@@ -87,7 +87,7 @@ class Icon extends Control:
 static var shown := false
 
 var main: Main
-var tabs := MenuTabs.new(TITLES, [] as Array[StringName], TAB_WIDTH)
+var tabs := MenuTabs.new(TITLES, TAB_WIDTH)
 var _tab := 0
 var _page: Control
 ## What is said at the foot, about the last thing done.
@@ -690,7 +690,7 @@ func _fill_artifacts() -> void:
 func _fill_upgrades() -> void:
 	_add_panel(600.0, true)
 	var rows := _add_list(LEFT, 600.0 - GAP)
-	_add_switch(rows, &"level_ups", "Level ups with choices", "Killed enemies leave experience, and each level offers three upgrades to choose from, as in the full game. What you take is lost when the run starts over. Off, you never get stronger, and nothing else on this page matters.", func() -> bool: return Bare.level_ups, func(on: bool) -> void:
+	_add_switch(rows, &"level_ups", "Level ups with choices", "Killed enemies leave experience, and each level offers three upgrades to choose from. What you take is lost when the run starts over. Off, you never get stronger, and nothing else on this page matters.", func() -> bool: return Bare.level_ups, func(on: bool) -> void:
 		Bare.level_ups = on
 		main.level.levels = on)
 	for id: StringName in Tuning.ids(Tuning.Of.UPGRADE):

@@ -4,10 +4,7 @@ extends RefCounted
 
 ## Name, what one rank gives, stat, kind, value a rank, most ranks, souls for the first rank.
 const ALL: Array[Array] = [
-	# At +10 five ranks won a cursed hunt no more often than none (4 of 12 against 6 of 18), while five ranks
-	# of Mending, Iron hide or Wrath each won 5 of 6.
-	["Vigor", "+15 max health", &"max_health", StatMod.Kind.FLAT, 15.0, 5, 2],
-	# Five ranks won a cursed hunt 5 times in 6, as often as five of Iron hide or Wrath: so it costs what they cost.
+	["Vigor", "+3 max health", &"max_health", StatMod.Kind.FLAT, 3.0, 5, 2],
 	["Mending", "+0.4 health a second", &"regen", StatMod.Kind.FLAT, 0.4, 5, 3],
 	["Iron hide", "4% less damage taken", &"damage_taken", StatMod.Kind.INCREASED, -0.04, 5, 3],
 	["Wrath", "6% more damage", &"damage", StatMod.Kind.INCREASED, 0.06, 5, 3],
@@ -18,11 +15,9 @@ const ALL: Array[Array] = [
 	["Keen eye", "+3% chance of a critical hit", &"crit_chance", StatMod.Kind.FLAT, 0.03, 5, 3],
 ]
 const COUNT := 9
-## A bare run has less health and gives none back for nothing, and ranged attacks lock on there: a rank of Vigor is
-## worth less, and Mending and Piercing are neither sold nor felt.
-const VIGOR := 0
-const BARE_VIGOR := 3.0
-const NOT_IN_BARE: Array[int] = [1, 6]
+## Nothing gives health back for nothing, and ranged attacks lock on: Mending and Piercing are neither sold nor felt. They
+## keep their places, for a save holds the ranks in this order.
+const LEFT_OUT: Array[int] = [1, 6]
 
 var ranks: Array[int] = []
 
@@ -35,17 +30,17 @@ func _init() -> void:
 ## Those the start menu sells.
 static func offered() -> Array[int]:
 	var all: Array[int] = []
-	all.assign(range(COUNT).filter(func(boon: int) -> bool: return not NOT_IN_BARE.has(boon)))
+	all.assign(range(COUNT).filter(func(boon: int) -> bool: return not LEFT_OUT.has(boon)))
 	return all
 
 
 ## What one rank is worth, and the words for it.
 static func worth(boon: int) -> float:
-	return BARE_VIGOR if Bare.on and boon == VIGOR else float(ALL[boon][4])
+	return float(ALL[boon][4])
 
 
 static func gives(boon: int) -> String:
-	return "+%d max health" % int(BARE_VIGOR) if Bare.on and boon == VIGOR else ALL[boon][1]
+	return ALL[boon][1]
 
 
 static func most(boon: int) -> int:
@@ -61,7 +56,7 @@ func cost(boon: int) -> int:
 func mods() -> Array[StatMod]:
 	var all: Array[StatMod] = []
 	for boon: int in COUNT:
-		if ranks[boon] > 0 and not (Bare.on and NOT_IN_BARE.has(boon)):
+		if ranks[boon] > 0 and not LEFT_OUT.has(boon):
 			all.append(StatMod.make(ALL[boon][2], ALL[boon][3], worth(boon) * ranks[boon]))
 	return all
 

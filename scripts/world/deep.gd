@@ -69,8 +69,6 @@ func _ready() -> void:
 func _place(map: DungeonMap) -> void:
 	_of = map
 	pairs.clear()
-	if level.is_home:
-		return
 	var dice := RandomNumberGenerator.new()
 	dice.seed = level.map_seed_used * 19 + 83
 	var spots: Array[Vector2i] = []

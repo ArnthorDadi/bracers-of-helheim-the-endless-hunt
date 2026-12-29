@@ -1,7 +1,7 @@
 class_name Mire
 extends Node2D
 ## A patch of mud, ice, water or lava on the floor: a place to lead the dead through, and one not to be caught in.
-## Mud slows whoever walks in it. In a bare run it sticks to his boots: he stays slow and his dodge short for a while
+## Mud slows whoever walks in it. It sticks to his boots: he stays slow and his dodge short for a while
 ## after (Player). On ice he slides the way he came until he is off it. Water slows a little, carries lightning, and soaks
 ## whoever was in it: for a while lightning does more to him and fire less (Bare.soaked).
 ## Lava slows, and burns whoever stands in it, him (Player) and the dead (Draugr).
@@ -11,11 +11,9 @@ extends Node2D
 ## of the floor run on through all of them.
 
 ## Mud lies in barrows and forges and holds hard. Meltwater lies in the ice caves: wider, and holds less.
-## Ice lies there too, but only in a bare run, and so does lava in the forges.
+## Ice lies there too, and lava in the forges.
 enum Kind { MUD, WATER, ICE, LAVA }
 
-## The share of his speed anyone keeps in mud, and in water.
-const SLOW := 0.55
 const WADE := 0.75
 ## How much wider a pool of water is than a patch of mud.
 const WATER_WIDE := 1.35
@@ -55,11 +53,10 @@ const OUTER_MUD := 0.25
 const OUTER_WATER := 0.55
 
 ## Lightning that strikes one of the dead in water runs through the pool: every other one standing in it takes
-## this share of the blow's lightning, and he himself a small share if he stands in it, never more than ARC_CAP of
-## his health. A pool carries one such charge every ARC_WAIT seconds.
+## this share of the blow's lightning, and he himself a small share if he stands in it, never more than
+## Bare.shock. A pool carries one such charge every ARC_WAIT seconds.
 const ARC_SHARE := 0.6
 const ARC_HIM := 0.15
-const ARC_CAP := 0.06
 const ARC_WAIT := 0.8
 const ARC_FLASH := 0.3
 const ARC_COLOR := Color(1.0, 0.95, 0.55)
@@ -208,16 +205,9 @@ func _trace(dice: RandomNumberGenerator) -> PackedVector2Array:
 	return points
 
 
-## What lies in a biome: water in the ice, mud elsewhere.
-static func kind_in(biome: Biome) -> Kind:
-	return Kind.WATER if biome != null and biome.kind == Biome.Kind.ICE else Kind.MUD
-
-
-## What the next patch of a bare stage is: `at` counts them. Water lies among the mud and among the ice, and mud among
+## What the next patch of a stage is: `at` counts them. Water lies among the mud and among the ice, and mud among
 ## the lava of the forges.
 static func kind_of(biome: Biome, at: int) -> Kind:
-	if not Bare.on:
-		return kind_in(biome)
 	if biome.kind == Biome.Kind.FORGE:
 		return Kind.MUD if at % 3 == 2 else Kind.LAVA
 	if at % 3 == 2:
@@ -234,7 +224,7 @@ func slow() -> float:
 			return 1.0
 		Kind.LAVA:
 			return Bare.lava_speed / 100.0
-	return Bare.mud_speed / 100.0 if Bare.on else SLOW
+	return Bare.mud_speed / 100.0
 
 
 ## Drops that run off one who is soaked, down both his sides. `age` moves them; one that stays still does not.

@@ -1,8 +1,7 @@
 class_name Tuning
 extends RefCounted
-## Every number inside each rune, artifact and rise, so that a bare run can turn them one by one. What each is
+## Every number inside each rune, artifact and rise, so that the dev menu can turn them one by one. What each is
 ## worth at first stands where it always did (RuneLibrary, Artifacts, Growth): here is only what was turned.
-## Nothing here holds outside a bare run.
 
 enum Of { RUNE, ARTIFACT, UPGRADE }
 
@@ -63,7 +62,7 @@ static var _table: Array[Dictionary] = []
 
 ## The worth of a number in the run being played: what it was turned to, or `shipped`.
 static func worth(of: Of, id: StringName, part: StringName, shipped: float) -> float:
-	return shipped if not Bare.on or not is_turned(of, id) else _turned[of][id].get(part, shipped)
+	return shipped if not is_turned(of, id) else _turned[of][id].get(part, shipped)
 
 
 static func is_turned(of: Of, id: StringName) -> bool:
@@ -127,7 +126,7 @@ static func _all() -> Array[Dictionary]:
 		artifacts[one[0]] = [_stat_row(one[3], one[5])] + ([_stat_row(one[6], one[8])] if one.size() >= 9 else [])
 	var upgrades := {}
 	for group: Array in LEVELS:
-		upgrades[group[0]] = group[2].map(func(row: Array) -> Array: return row + [Growth.shipped_bare(row[0])])
+		upgrades[group[0]] = group[2].map(func(row: Array) -> Array: return row + [Growth.shipped(row[0])])
 	for rise: Array in Growth.RISES:
 		upgrades[rise_id(rise)] = [_stat_row(rise[2], rise[4])]
 	_table = [runes, artifacts, upgrades]
@@ -138,7 +137,7 @@ static func _stat_row(stat: StringName, shipped: float) -> Array:
 	return [stat] + STATS[stat] + [shipped]
 
 
-## What a number is now, whether or not a bare run is played.
+## What a number is now.
 static func now(of: Of, id: StringName, row: Array) -> float:
 	return _turned[of].get(id, {}).get(row[0], row[6])
 
@@ -159,10 +158,8 @@ static func restore(of: Of, id: StringName) -> void:
 	_turned[of].erase(id)
 
 
-## The runes as they are in a bare run (Bare.RUNES) and as they were turned, their words too.
+## The runes with their numbers from Bare.RUNES and as they were turned, their words too.
 static func dress(runes: Array[Rune]) -> Array[Rune]:
-	if not Bare.on:
-		return runes
 	for rune: Rune in runes:
 		if Spear.wields(rune):
 			rune.short = "Thrust, spin, throw"
@@ -199,7 +196,7 @@ static func dress(runes: Array[Rune]) -> Array[Rune]:
 
 ## An artifact's or a rise's own words, or what it does now if it was turned.
 static func says(of: Of, id: StringName, shipped: String, mods: Array[StatMod]) -> String:
-	return shipped if not Bare.on or not is_turned(of, id) else told(mods)
+	return shipped if not is_turned(of, id) else told(mods)
 
 
 ## Changes in words: "Throws 2 more. 50% less damage."

@@ -14,7 +14,6 @@ const STAND := 0.45
 const REST := 2.2
 ## What the spikes take: of the dead, this share of their whole health; of him, this share of his.
 const SHARE := 0.35
-const HIM := 0.08
 ## Only those this near him set it off: a plate out of sight does not work alone.
 const NEAR := 900.0
 const STONE := Color(0.2, 0.19, 0.2, 0.95)
@@ -96,7 +95,7 @@ func strike() -> int:
 			caught += 1
 	var player := _level.player
 	if holds(player.ground) and not player.is_dead():
-		player.take_damage(Bare.spikes if Bare.on else player.max_health() * HIM, false, "Spikes")
+		player.take_damage(Bare.spikes, false, "Spikes")
 	_level.sound(&"hit", ground)
 	queue_redraw()
 	return caught

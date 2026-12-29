@@ -170,15 +170,10 @@ static func shipped() -> Array[Rune]:
 	]
 
 
-## The runes a hunt can turn up: of the ones he knows, his main rune and the supports that feed it.
-## Everything, while nobody has said what he knows.
+## The runes a run can turn up: of the ones he knows, those that have a place in it. Everything, while nobody has said
+## what he knows.
 static func pool() -> Array[Rune]:
-	if Bare.on:
-		return all().filter(func(rune: Rune) -> bool: return not Bare.NO_RUNES.has(rune.id) and (known.is_empty() or known.has(rune.id)))
-	if known.is_empty():
-		return all()
-	var skill := find(main) if main != &"" else null
-	return all().filter(func(rune: Rune) -> bool: return known.has(rune.id) and (skill == null or rune.id == main or rune.supports(skill)))
+	return all().filter(func(rune: Rune) -> bool: return not Bare.NO_RUNES.has(rune.id) and (known.is_empty() or known.has(rune.id)))
 
 
 ## The skill runes he knows, in the game's order: the ones he can choose his main rune from.

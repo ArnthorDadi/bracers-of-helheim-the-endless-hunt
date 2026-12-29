@@ -1,12 +1,12 @@
 class_name Hel
 extends Seer
-## The true boss, below the last map, for those who have won a hunt before. She fights as the seer does
+## The queen of the dead. No stage holds her yet. She fights as the seer does
 ## with more of everything: spears in a full ring, curses that fall around the player as well as on him,
 ## and a blast for whoever comes close. She calls the dead three times, and rages when she is nearly down.
 
 const TITLE := "Hel, Queen of the Dead"
 
-## Against the seer at the same depth.
+## Against the seer's numbers (Bare.KINDS).
 const HEL_HEALTH := 2.0
 const HEL_DAMAGE := 1.35
 const HEL_COLOR := Color(0.62, 0.9, 1.3)
@@ -29,18 +29,22 @@ func setup(p_level: Level, at: Vector2) -> void:
 	title = TITLE
 	short_name = "Hel"
 	subtitle = "Every hunt ends at her table"
-	end_title = title
-	end_subtitle = subtitle
 	call_text = "Hel empties her hall!"
 	summoned = 8
-	max_health *= HEL_HEALTH
-	health = max_health
-	damage *= HEL_DAMAGE
 	is_end = true
 	_calls = END_CALLS
 	_summons_left = END_CALLS
 	radius = 32.0
 	bar_height = 298.0
+
+
+## She has no numbers of her own: they are the seer's, and more.
+func take_numbers() -> void:
+	var hers := Bare.in_round(Bare.numbers_of(&"seer"), Bare.stage_from(self))
+	health = hers.x * HEL_HEALTH * (health / max_health)
+	max_health = hers.x * HEL_HEALTH
+	damage = hers.y * HEL_DAMAGE
+	_speed = hers.z
 
 
 func _process(delta: float) -> void:

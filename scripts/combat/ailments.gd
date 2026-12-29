@@ -10,6 +10,9 @@ const CHILL_SLOW := 0.3
 const SHOCK_DURATION := 2.5
 const SHOCK_MAX := 0.5
 
+## Whether hits leave burns, chill and shock behind. Off: a blow is felt when it lands, and not after. The checks turn it on.
+static var on := false
+
 var shock: float = 0.0
 var _shock_left: float = 0.0
 var _chill_left: float = 0.0

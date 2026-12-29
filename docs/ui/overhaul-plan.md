@@ -10,6 +10,7 @@ Reviewed against the code by a second reader on 2026-12-26; this version has the
 
 ## Decisions
 
+- **The older hunt is gone** (2026-12-29): its map, merchant, omens, rest sites, blessings, oaths, orbs, gold and the Gear and Stats tabs. Tasks and notes below that name them are history.
 - **Upgrades between runs stay** (2026-12-26). A run pays out currencies; they are spent at home on upgrades that make the next run easier, as in Vampire Survivors, Megabonk and Hades. What he carries is lost on death; what he bought at home is not.
   - **Well:** souls for permanent boons. Fits as it is. UI rework only.
   - **Rune stone:** permanent rune unlocks and the starting skill. Fits as it is. UI rework only.

@@ -7,9 +7,6 @@ extends Draugr
 ## Columns of the sprite sheet, made by tools/make_dead.gd. The gallop starts at RUN.
 enum Frame { STAND, RUN, RUN_2, RUN_3, RUN_4, CROUCH, LEAP }
 
-const FRAILER := 0.6
-const FASTER := 1.5
-const HARDER := 1.8
 ## How far from the player it runs in circles.
 const CIRCLE := 185.0
 const POUNCE_FROM := 250.0
@@ -43,10 +40,6 @@ func setup(p_level: Level, at: Vector2) -> void:
 	tip = "They leap at where you are heading. Turn when they crouch."
 	kind_name = Lore.WOLF
 	cry = &"wolf_hurt"
-	max_health *= FRAILER
-	health = max_health
-	damage *= HARDER
-	_speed *= FASTER
 	bar_height = 62.0
 	shard_count = 6
 	# He ends up on his back.

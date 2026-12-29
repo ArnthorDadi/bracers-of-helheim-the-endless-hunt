@@ -1,13 +1,9 @@
 class_name Bare
 extends RefCounted
-## The bare run: is the fight fun on its own? One skill, the dead, their bosses and the places they stand in.
-## A room shuts behind him until it is cleared, and what falls there leaves experience for his levels. No loot, and
-## the run itself is not saved: a fall starts it over. What he earns in it, and buys with that in the start menu, is.
-## This is the hunt that New hunt starts. The older one, with its map, has no way in but the scripted runs.
-## The rest of the game is only switched off here, so a system comes back by taking its check of `on` away.
+## The run: one skill, the dead, their bosses and the places they stand in, and every number of it that can be turned.
+## A room shuts behind him until it is cleared, and what falls there leaves experience for his levels. The
+## run itself is not saved: a fall starts it over. What he earns in it, and buys with that in the start menu, is.
 
-## True while a bare run is played, and in the start menu. Main and Title set it as they start.
-static var on := false
 
 ## Three rounds of three stages, which he is told are phases: in each, every place once. The third stage of each is a
 ## fight with all the bosses so far.
@@ -44,7 +40,7 @@ static var shock := 3.0
 static var touch_reach := 18.0
 static var touch_share := 50.0
 static var boss_touch := 2.0
-## How long a boss's attacks show before they land, in percent of a hunt's: those of his own body, and those that reach far.
+## How long a boss's attacks show before they land, in percent of what stands in their own scripts: those of his own body, and those that reach far.
 static var boss_near := 70.0
 static var boss_far := 50.0
 ## How many patches of mud, ice, water and lava lie on a stage, and how many spike plates in a barrow.
@@ -102,7 +98,7 @@ const SPRING_LOW := 0.1
 const NO_RUNES: Array[StringName] = [&"oath", &"mercy", &"fang", &"volley", &"barb", &"lance"]
 ## Nothing hurts him. Never saved.
 static var deathless := false
-## The dead leave experience and he chooses a rise at each level, as in a hunt.
+## The dead leave experience and he chooses a rise at each level.
 static var level_ups := true
 
 ## What the dev menu turns: [name here, group, words, least, most, step]. What each is worth at first is what it says above.
@@ -226,11 +222,9 @@ const SKILLS: Array[Array] = [
 ]
 
 
-## The map of a stage: its place, and nothing that makes it harder or pays for that.
-static func offer(stage: int) -> MapOffer:
-	var plain := MapOffer.new()
-	plain.biome = BIOMES[(stage - 1) % BIOMES.size()]
-	return plain
+## The place a stage lies in.
+static func realm_of(stage: int) -> Biome.Kind:
+	return BIOMES[(stage - 1) % BIOMES.size()]
 
 
 ## Times what a blow of an element does to one who is soaked.
@@ -429,10 +423,6 @@ static func dress(inventory: Inventory, main: StringName, keep := false) -> void
 	RuneLibrary.main = main
 	var bracer := inventory.bracer
 	bracer.sockets.fill(null)
-	# A plain bracer: no name that promises something, and its grade gives nothing, however many sockets open.
-	bracer.title = "Worn Bracer"
-	bracer.full = []
-	bracer.mods.clear()
 	bracer.sockets[0] = RuneLibrary.find(main)
 	bracer.sockets[0].level = levels[0] + grown.get(main, 0)
 	_worn[main] = levels[0]
@@ -450,7 +440,6 @@ static func dress(inventory: Inventory, main: StringName, keep := false) -> void
 			rune.level = grown[id]
 			bracer.sockets[bracer.socket_count] = rune
 			bracer.socket_count += 1
-	bracer.pack_links()
 	inventory.artifacts.held.assign(artifacts)
 	for id: StringName in relics:
 		if not artifacts.has(id):
@@ -486,7 +475,7 @@ static func told(main: StringName) -> String:
 ## file would hold on to it when the game ships with another.
 static func written() -> String:
 	var lines: PackedStringArray = [
-		"; The numbers of the bare run. The dev menu (P or F1) reads this file and writes it.",
+		"; The numbers of the run. The dev menu (P or F1) reads this file and writes it.",
 		"; It holds over the numbers in the scripts. Can be edited by hand while the game is closed.",
 		"; A line that begins with ; is what the game ships with. Take the ; away and change the number to turn it.",
 		"", "[numbers]"]
@@ -606,7 +595,7 @@ static func _read(from: String) -> bool:
 		if relics is Array:
 			for id: Variant in relics:
 				var relic := StringName(str(id))
-				if not Artifacts.row(relic).is_empty() and Artifacts.is_here(relic) and not list[1].has(relic):
+				if not Artifacts.row(relic).is_empty() and not Artifacts.LEFT_OUT.has(relic) and not list[1].has(relic):
 					list[1].append(relic)
 	for row: Array in KINDS:
 		var own: Variant = file.get_value("enemies", row[0], {})

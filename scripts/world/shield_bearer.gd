@@ -9,8 +9,6 @@ const LET_THROUGH := 0.12
 const TURN := 2.4
 ## How squarely a blow must come from the front: the cosine of half the covered arc.
 const FRONT := 0.3
-const TOUGHER := 1.3
-const SLOWER := 0.85
 const SHIELD: Texture2D = preload("res://assets/sprites/shield.png")
 const SHIELD_SIZE := 44.0
 
@@ -27,9 +25,6 @@ func setup(p_level: Level, at: Vector2) -> void:
 	tip = "They block from the front. Strike as they swing, or get behind."
 	kind_name = "Shield-bearer"
 	shard_worth = Growth.RARE
-	max_health *= TOUGHER
-	health = max_health
-	_speed *= SLOWER
 	knockback_taken = 0.6
 	_shield.draw.connect(_draw_shield)
 	_shield.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS

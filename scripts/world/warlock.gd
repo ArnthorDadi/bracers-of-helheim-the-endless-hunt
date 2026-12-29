@@ -23,8 +23,6 @@ const FIRST := 2
 const JUMPS := 3
 ## Of each one's full health, a mending.
 const MEND_SHARE := 0.3
-const FRAILER := 0.75
-const HARDER := 1.4
 const GLOW := Color(0.55, 1.25, 0.7)
 const AIM_COLOR := Color(0.4, 1.0, 0.5)
 
@@ -40,9 +38,6 @@ func setup(p_level: Level, at: Vector2) -> void:
 	tip = "They mend the others and cast at you. Kill them first."
 	kind_name = "Seidkona"
 	shard_worth = Growth.RARE
-	max_health *= FRAILER
-	health = max_health
-	damage *= HARDER
 	_bolt_left = randf_range(0.6, 1.8)
 	_mend_left = randf_range(2.0, MEND_REST)
 	_aim_line.z_index = -1

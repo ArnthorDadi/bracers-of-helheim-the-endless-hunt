@@ -52,9 +52,9 @@ func is_wild() -> bool:
 	return visible and _wild > 0.0
 
 
-## In a hunt or a run while he lives, and over no screen but the one where he chooses.
+## While he lives, and over no screen but the one where he chooses.
 func _has_place() -> bool:
-	if hud.level.is_home or hud.player.is_dead() or (Bare.on and not Bare.level_ups):
+	if hud.player.is_dead() or not Bare.level_ups:
 		return false
 	if DevMenu.shown:
 		return false

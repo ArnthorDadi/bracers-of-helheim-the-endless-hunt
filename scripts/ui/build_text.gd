@@ -1,19 +1,18 @@
 class_name BuildText
 extends RefCounted
-## Words for the hover card: what a rune, link or bracer does in the build the player has now.
+## Words for the hover card: what a rune does in the build the player has now.
 
 const BETTER := "8cf08c"
 const WORSE := "ff8a73"
 ## Palette.QUIET, as rich text wants it.
 const QUIET := "9eb8cc"
-const RARITIES: Array[String] = ["Normal", "Magic", "Rare", "Mythic"]
 const NEEDS := {&"projectile": "a skill that throws", &"area": "a skill that hits an area", &"chain": "a skill that can jump between enemies"}
 
 
 ## `hint` says what the mouse and keys do with it, when that is not the usual.
 static func rune(p_rune: Rune, socket: int, p_bracer: Bracer, hint := "") -> String:
 	var lines: PackedStringArray = [
-		quiet("%s, level %d" % ["Skill" if p_rune.is_skill() else "Support for linked skills", p_rune.level]),
+		quiet("%s, level %d" % ["Skill" if p_rune.is_skill() else "Support", p_rune.level]),
 		p_rune.description, ""]
 	if p_rune.is_skill():
 		lines.append_array(skill(p_rune, socket, p_bracer))
@@ -24,59 +23,6 @@ static func rune(p_rune: Rune, socket: int, p_bracer: Bracer, hint := "") -> Str
 	elif hint == "":
 		hint = "Click or drag to put it in" if p_bracer.first_empty() >= 0 else "Drag onto a socket to swap it in"
 	lines.append(quiet("\n" + hint))
-	return "\n".join(lines)
-
-
-static func link(p_link: Vector2i, p_bracer: Bracer) -> String:
-	var lines: PackedStringArray = []
-	for flow: Array in p_bracer.flows():
-		if flow[0] == p_link:
-			lines.append("%s helps %s" % [_name(p_bracer.sockets[flow[1]]), _name(p_bracer.sockets[flow[2]])])
-	if lines.is_empty():
-		lines.append("Does nothing now.")
-		lines.append(quiet("A link lets support runes help skill runes. They also reach through other linked sockets."))
-	return "\n".join(lines)
-
-
-## `next` is the bracer as it would be with the player's runes in it.
-static func bracer(next: Bracer, worn: Bracer, lost: int, hint: String) -> String:
-	var lines := _bonuses(next)
-	lines.append("")
-	lines.append(change("Attack power", roundi(worn.power()), roundi(next.power())))
-	if lost > 0:
-		lines.append(colored("%d of your runes won't fit and are destroyed" % lost, WORSE))
-	lines.append(quiet("\nYou wear: %s" % worn.title))
-	for mod: StatMod in worn.mods:
-		lines.append(quiet(mod.describe()))
-	lines.append(quiet("\n" + hint))
-	return "\n".join(lines)
-
-
-static func worn_bracer(worn: Bracer) -> String:
-	var lines := _bonuses(worn)
-	lines.append(quiet("\nYou wear this. Drag another bracer here to swap."))
-	return "\n".join(lines)
-
-
-## On a stage: what it does, and that it waits until he makes ready.
-static func orb_waiting(p_orb: Orb) -> String:
-	return "\n".join([quiet("You have %d" % p_orb.count), Orb.TEXTS[p_orb.kind], "", colored(BracerScreen.NO_CRAFTING, WORSE)])
-
-
-static func orb(p_orb: Orb, hint := "Right click or Esc puts it back") -> String:
-	return "\n".join([quiet("You have %d" % p_orb.count), Orb.TEXTS[p_orb.kind], "",
-		"Right click, then left click a bracer.", "Hold Shift to use several.", quiet("\n" + hint)])
-
-
-## What the orb on the mouse would do to a bracer.
-static func orb_use(p_orb: Orb, target: Gear) -> String:
-	var lines := _bonuses(target as Bracer)
-	var trouble := p_orb.problem(target)
-	lines.append("")
-	if trouble == "":
-		lines.append(colored("Click: %s" % Orb.SHORTS[p_orb.kind].to_lower(), p_orb.color().to_html(false)))
-	else:
-		lines.append(colored(trouble, WORSE))
 	return "\n".join(lines)
 
 
@@ -107,25 +53,6 @@ static func change(label: String, before: Variant, after: Variant) -> String:
 	if before == after:
 		return "%s: %s, the same as now" % [label, before]
 	return "%s: %s to %s" % [label, before, colored(str(after), BETTER if after > before else WORSE)]
-
-
-## Why a support in the bracer helps nothing, or "" when it does help.
-static func problem(socket: int, p_bracer: Bracer) -> String:
-	var main := p_bracer.main_rune()
-	if main == null:
-		return "No skill"
-	if not p_bracer.supports().has(p_bracer.sockets[socket]):
-		return "Too many"
-	return "" if p_bracer.sockets[socket].supports(main) else "Wrong skill"
-
-
-static func _bonuses(p_bracer: Bracer) -> PackedStringArray:
-	var lines: PackedStringArray = [quiet("%s bracer, %d sockets, %d linked" % [RARITIES[p_bracer.rarity], p_bracer.socket_count, p_bracer.linked_sockets()])]
-	for mod: StatMod in p_bracer.mods:
-		lines.append(mod.describe())
-	if p_bracer.mods.is_empty():
-		lines.append("No bonuses")
-	return lines
 
 
 static func quiet(text: String) -> String:
