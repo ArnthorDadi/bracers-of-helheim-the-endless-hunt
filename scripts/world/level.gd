@@ -5,6 +5,8 @@ extends Node2D
 ## A portal has taken the player. `finished` follows when he is through.
 signal leaving
 signal finished
+## One of the bosses of a bare run is down: his place in Bare.BOSSES.
+signal boss_felled(kind: int)
 ## The boss is down.
 signal cleared
 ## The boss is down and nothing else is left either. Once per map.
@@ -146,7 +148,7 @@ var is_home := false
 var offer := MapOffer.new()
 ## The oaths that lie on this map (Oaths.ALL). None before a hunt or in the practice yard.
 var oaths: Array[int] = []
-## Kills count towards these. None while sparring.
+## Kills count towards these. None in a bare run.
 var deeds: Deeds
 ## What this map is made of.
 var biome := Biome.of(Biome.Kind.BARROW)
@@ -771,6 +773,8 @@ func on_enemy_died(enemy: Draugr) -> void:
 	if not is_guard(enemy):
 		return
 	guards.erase(enemy)
+	if Bare.on and enemy is Boss:
+		boss_felled.emit(Bare.BOSSES.find(enemy.kind))
 	if enemy == boss:
 		boss = null
 		# Whoever of them still stands is the one his name and health are shown for.

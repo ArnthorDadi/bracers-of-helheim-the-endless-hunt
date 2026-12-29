@@ -55,7 +55,7 @@ func _show_list() -> void:
 	if _on_map and not Bare.on:
 		menu.add_item("Give up the hunt", _ask_give_up)
 	if _can_leave:
-		menu.add_item("Back to the title" if Bare.on else "Save and leave", left.emit)
+		menu.add_item("Back to the menu" if Bare.on else "Save and leave", left.emit)
 	else:
 		menu.add_heading("Choose first, then you can save and leave.", 16)
 	if _on_map and not Bare.on:

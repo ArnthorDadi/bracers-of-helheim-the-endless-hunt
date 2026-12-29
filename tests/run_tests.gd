@@ -525,9 +525,6 @@ func _test_old_save() -> void:
 	var seen := SaveFile.peek(path)
 	_check("a menu can tell of a save without loading it", [seen["depth"], seen["gold"], seen["bracer"], seen["runes"], seen["color"], seen["age"] < 60],
 		[6, 1240, "Old", 2, Gear.COLORS[0], true])
-	_check("how long ago is said in the largest whole unit", [SaveFile.ago(0), SaveFile.ago(59), SaveFile.ago(60), SaveFile.ago(7300), SaveFile.ago(86400), SaveFile.ago(400000)],
-		["just now", "just now", "1 minute ago", "2 hours ago", "1 day ago", "4 days ago"])
-	_check("numbers are grouped in threes", [Title.grouped(0), Title.grouped(999), Title.grouped(1240), Title.grouped(1000000)], ["0", "999", "1,240", "1,000,000"])
 	DirAccess.remove_absolute(path)
 	_check("no save tells nothing", [SaveFile.peek(path), SaveFile.peek_depth(path)], [{}, 0])
 
@@ -1170,16 +1167,12 @@ func _test_home() -> void:
 		[quick.cooldown < bare.cooldown, quick.crit_chance > bare.crit_chance, quick.hit_damage() < bare.hit_damage(),
 			is_equal_approx(heavy.hit_damage(), bare.hit_damage() * 1.25), heavy.cooldown > bare.cooldown, RuneArt.PICTURES.has(&"gold"), RuneArt.PICTURES.has(&"rage")],
 		[true, true, true, true, true, true, true])
-	_check("the rune stone's list says when it runs on, and its window leaves a row for Done",
-		[RuneStoneView.more_words(0.0, 0.0), RuneStoneView.more_words(0.0, 44.0), RuneStoneView.more_words(44.0, 44.0), RuneStoneView.more_words(20.0, 44.0),
-			RuneStoneView.list_room(18.0, 2.0) < RuneStoneView.ROOM - 18.0, RuneStoneView.list_room(46.0, 6.0)],
-		["", "More runes below", "More runes above", "More runes above and below", true, RuneStoneView.ROOM - 52.0])
-	var stone_order := RuneStoneView.in_order(RuneLibrary.all())
+	var stone_order := CollectionView.runes()
 	var first_support := stone_order.find(stone_order.filter(func(rune: Rune) -> bool: return not rune.is_skill())[0])
-	_check("the rune stone lists the skills first and loses no rune",
-		[stone_order.size() == RuneLibrary.all().size(), stone_order.slice(0, first_support).all(func(rune: Rune) -> bool: return rune.is_skill()),
+	_check("the collection has the skills first, and every rune a hunt has a use for",
+		[stone_order.size() == RuneLibrary.all().size() - Bare.NO_RUNES.size(), stone_order.slice(0, first_support).all(func(rune: Rune) -> bool: return rune.is_skill()),
 			stone_order.slice(first_support).any(func(rune: Rune) -> bool: return rune.is_skill()), stone_order[first_support - 1].id],
-		[true, true, false, &"lance"])
+		[true, true, false, &"hrim"])
 	var lesson_harm: Dictionary[String, float] = {"a draugr": 0.4, "a Draugr Archer": 1.9}
 	var lesson_tips: Dictionary[String, String] = {"a Draugr Archer": "Archers: Step off the red line before they loose."}
 	var plain_harm: Dictionary[String, float] = {"a draugr": 0.9}
@@ -1767,10 +1760,6 @@ func _test_home() -> void:
 			Artifacts.fits(&"claw", [&"mjolnir"] as Array[StringName]), Artifacts.fits(&"claw", [&"surtr"] as Array[StringName]), Artifacts.fits(&"bargain", [&"surtr"] as Array[StringName]),
 			RuneArt.PICTURES.has(&"relic_claw"), RuneArt.PICTURES.has(&"relic_bargain")],
 		[4, true, true, true, true, true, false, true, true, true])
-	_check("the rune stone stands in one column while the rows fit, in two when one would scroll, and past what two hold the list scrolls and says so",
-		[RuneStoneView.columns(4), RuneStoneView.columns(16), RuneStoneView.columns(24), RuneStoneView.columns(RuneLibrary.all().size()),
-			RuneStoneView.more_words(0.0, 40.0) == "More runes below"],
-		[1, 1, 2, 2, true])
 	_check("the stop before a stage says which stage it is and the numbers he weighs his orbs by, and why to use them now",
 		[BracerScreen.ready_words(4), BracerScreen.READY_HINT.contains("orbs"),
 			BracerScreen.ready_rows(86.6, 112.0, 0.85, 0.2, 263.0, 2, 1.5).map(func(row: PackedStringArray) -> String: return " = ".join(row))],
@@ -2056,12 +2045,13 @@ func _test_stash() -> void:
 	_check("the early stages are as they were, and the late ones harder each time", [Run.late_health(1), Run.late_health(3), Run.late_damage(3), snappedf(Run.late_health(4), 0.01), snappedf(Run.late_health(10), 0.01), snappedf(Run.late_damage(10), 0.01), Run.late_health(11) > Run.late_health(10)], [1.0, 1.0, 1.0, 1.18, 3.19, 1.23, true])
 	_check("late draugr run faster each stage", [Run.late_haste(3), snappedf(Run.late_haste(4), 0.001), snappedf(Run.late_haste(10), 0.01)], [1.0, 1.025, 1.19])
 	var bolt_rune := RuneLibrary.find(&"storm")
-	var most_rows := RuneLibrary.all().size() - RuneLibrary.STARTING.size() + 1
-	var tight := RuneStoneView.row_fit(most_rows)
-	_check("the rune stone's rows stand closer when there are many, down to the closest they go, after which the list scrolls",
-		[RuneStoneView.row_fit(5), most_rows * (tight.x + RuneStoneView.gap_fit(most_rows)) <= RuneStoneView.ROOM or tight.x == 18, tight.y >= 14],
-		[Vector2i(46, 26), true, true])
-	_check("the rune stone says what stands between him and a rune", [RuneStoneView.price_line(bolt_rune, 8), RuneStoneView.price_line(bolt_rune, 12)], ["4 more renown carves it", "Click to carve it for 12 renown"])
+	var carve_bag := Inventory.new()
+	carve_bag.renown = 8
+	var carve_short := CollectionView.rune_line(bolt_rune, carve_bag)
+	carve_bag.renown = 12
+	_check("the collection says what stands between him and a rune, and what a click on one he knows does",
+		[carve_short, CollectionView.rune_line(bolt_rune, carve_bag), CollectionView.rune_line(RuneLibrary.find(&"mjolnir"), carve_bag), CollectionView.rune_line(RuneLibrary.find(&"jotunn"), carve_bag), CollectionView.rune_line(RuneLibrary.find(&"reach"), carve_bag)],
+		["4 more renown carves it", "Click to carve it for 12 renown", "Your main rune: every hunt begins with it", "Click to make it your main rune", "You know it: a hunt can turn it up"])
 	var curse_bag := Inventory.new()
 	curse_bag.renown = 0
 	curse_bag.take_trophy(2)
@@ -2433,10 +2423,10 @@ func _test_stash() -> void:
 	_check("only the road with two dangers is watched by the gods twice", roads.map(func(road: MapOffer) -> int: return road.gifts()), [1, 1, 2])
 	_check("and its card says so, on the way only", [MapTableView._describe(roads[2], true).contains("The gods give twice"), MapTableView._describe(roads[2]).contains("give twice"), MapTableView._describe(roads[1], true).contains("give twice")], [true, false, false])
 	var poor := Inventory.new()
-	_check("far from anything, the end says how far", FallView.next_steps(poor), ["6 more renown carves Leaping Bolt.", "2 more souls pay for Vigor, under Upgrades."] as Array[String])
+	_check("far from anything, the end says how far", FallView.next_steps(poor), ["6 more renown carves Leaping Bolt.", "2 more souls pay for Vigor, in the Collection."] as Array[String])
 	poor.renown = 6
 	poor.souls = 1
-	_check("within reach, it says so", FallView.next_steps(poor), ["Your renown can carve Leaping Bolt now, under Runes.", "1 more soul pays for Vigor, under Upgrades."] as Array[String])
+	_check("within reach, it says so", FallView.next_steps(poor), ["Your renown can carve Leaping Bolt now, in the Collection.", "1 more soul pays for Vigor, in the Collection."] as Array[String])
 	_check("the gifts of a hunt are named once each", [FallView.gifts_text("Gifts lost", [0, 5, 0] as Array[int]), FallView.gifts_text("Gifts lost", [] as Array[int])], ["Gifts lost: Thor's Fury x2, Loki's Step", ""])
 	poor.end_run(3, false)
 	var first_deep := poor.went_deeper
@@ -2606,17 +2596,26 @@ func _test_stash() -> void:
 	well_bag.boons.ranks[1] = 5
 	well_bag.boons.ranks[6] = 2
 	well_bag.boons.ranks[7] = 1
-	var well_rows := WellView.new()
+	var well_rows := CollectionView.new()
 	well_rows.inventory = well_bag
-	_check("a row of the well says how far a boon is and what he has of it once that is more than one rank",
+	_check("an upgrade says how far a boon is and what he has of it once that is more than one rank",
 		[well_rows.gives_text(0), well_rows.gives_text(1), well_rows.gives_text(6), well_rows.gives_text(7), well_rows.gives_text(8)],
 		["2 of 5   +15 max health, you have +30", "5 of 5   +0.4 health a second, you have +2",
 			"2 of 2   Thrown things pass through 1 more, you have 2", "1 of 1   +1 dodge", "0 of 5   +3% chance of a critical hit"])
 	well_bag.souls = 0
-	_check("and at its end why he cannot have the next rank: he has it in full, or is short of souls",
-		[well_rows.locked_text(1), well_rows.locked_text(0), well_rows.locked_text(8)], ["Full", "%d, need %d more" % [well_bag.boons.cost(0), well_bag.boons.cost(0)], "%d, need %d more" % [well_bag.boons.cost(8), well_bag.boons.cost(8)]])
+	_check("and why he cannot have the next rank: he has it in full, or is short of souls",
+		[well_rows.soul_line(1), well_rows.soul_line(0)], ["You have it in full", "%d more souls buy it" % well_bag.boons.cost(0)])
 	well_bag.souls = 100
-	_check("with the souls for it, nothing stands in his way", well_rows.locked_text(0), "")
+	_check("with the souls for it, a click buys it", well_rows.soul_line(0), "Click to buy it for %d souls" % well_bag.boons.cost(0))
+	var bare_before := Bare.on
+	Bare.on = true
+	_check("in a bare run Vigor is worth less, and what heals for nothing or shoots through is neither sold nor felt",
+		[Boons.gives(0), well_bag.boons.mods().map(func(mod: StatMod) -> StringName: return mod.stat), well_bag.boons.mods()[0].value, Boons.offered()],
+		["+3 max health", [&"max_health", &"dodges"], 6.0, [0, 2, 3, 4, 5, 7, 8]])
+	RuneLibrary.known = [&"mjolnir", &"reach", &"oath"] as Array[StringName]
+	_check("and a hunt turns up only the runes he knows", RuneLibrary.pool().map(func(rune: Rune) -> StringName: return rune.id), [&"mjolnir", &"reach"])
+	RuneLibrary.known = [] as Array[StringName]
+	Bare.on = bare_before
 	well_rows.free()
 	_check("every place has its dead and its line, and a name gets the right article",
 		[Lore.FOLK.size(), Lore.LINES.size(), Biome.Kind.size(), Lore.a("Eldthrall"), Lore.a("Hrimthrall Archer"), Lore.a(Lore.WOLF),
@@ -3046,10 +3045,6 @@ func _test_carved_letters() -> void:
 				var missing := RuneTitle.missing(text.replace("%d", "1").replace("%s", "A").to_upper())
 				if missing != "":
 					lost.append("%s: %s" % [text, missing])
-	# The sparring menu's rows are the kinds' names.
-	for kind: Array in Sparring.KINDS:
-		if RuneTitle.missing(str(kind[0]).to_upper()) != "":
-			lost.append(str(kind[0]))
 	_check("no carved label in the scripts loses a character", lost, [])
 	_check("and the search finds the labels", seen >= 30, true)
 
@@ -3451,7 +3446,6 @@ func _test_button_note() -> void:
 	var font := ThemeDB.fallback_font
 	var needs := 250.0 + font.get_string_size(row.note, HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.BODY).x + 16.0 + font.get_string_size(row.locked, HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.BODY).x + CarvedButton.MARGIN
 	_check("a row with a note is wide enough that the note never runs under the words at its end", row.custom_minimum_size.x >= needs, true)
-	_check("the well's longest row fits the well", needs <= WellView.WIDTH, true)
 	row.free()
 
 

@@ -238,14 +238,14 @@ static func next_steps(inventory: Inventory) -> Array[String]:
 			cheapest = rune
 	if cheapest != null:
 		var short := Inventory.rune_price(cheapest) - inventory.renown
-		steps.append("Your renown can carve %s now, under Runes." % cheapest.title if short <= 0 else "%d more renown carves %s." % [short, cheapest.title])
+		steps.append("Your renown can carve %s now, in the Collection." % cheapest.title if short <= 0 else "%d more renown carves %s." % [short, cheapest.title])
 	var boon := -1
 	for i: int in Boons.COUNT:
 		if inventory.boons.cost(i) > 0 and (boon < 0 or inventory.boons.cost(i) < inventory.boons.cost(boon)):
 			boon = i
 	if boon >= 0:
 		var lacking := inventory.boons.cost(boon) - inventory.souls
-		steps.append("Your souls can buy %s now, under Upgrades." % Boons.ALL[boon][0] if lacking <= 0 else "%d more %s for %s, under Upgrades." % [lacking, "soul pays" if lacking == 1 else "souls pay", Boons.ALL[boon][0]])
+		steps.append("Your souls can buy %s now, in the Collection." % Boons.ALL[boon][0] if lacking <= 0 else "%d more %s for %s, in the Collection." % [lacking, "soul pays" if lacking == 1 else "souls pay", Boons.ALL[boon][0]])
 	return steps
 
 

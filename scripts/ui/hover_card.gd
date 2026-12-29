@@ -19,6 +19,7 @@ var _hung := false
 var _told_of: Control
 ## Every control it watches, and whether the mouse is on it now.
 var _watched: Dictionary[Control, bool] = {}
+var _tells: Dictionary[Control, Callable] = {}
 
 
 func _init() -> void:
@@ -82,6 +83,7 @@ func watch(control: Control, tell: Callable) -> void:
 	if _watched.has(control):
 		return
 	_watched[control] = false
+	_tells[control] = tell
 	# Methods of the card, not lambdas: the engine drops them when either side is freed.
 	control.mouse_entered.connect(_on_reached.bind(control, tell, true))
 	control.focus_entered.connect(_on_reached.bind(control, tell, false))
@@ -94,6 +96,12 @@ func watch(control: Control, tell: Callable) -> void:
 func put_away() -> void:
 	visible = false
 	_told_of = null
+
+
+## What `control` has to tell has changed under the card that tells of it.
+func tell_again(control: Control) -> void:
+	if _told_of == control and _tells.has(control):
+		_on_reached(control, _tells[control], false)
 
 
 func _on_reached(control: Control, tell: Callable, by_mouse: bool) -> void:
@@ -125,6 +133,7 @@ func _on_left(control: Control, by_mouse: bool) -> void:
 func _on_gone(control: Control, freed: bool) -> void:
 	if freed:
 		_watched.erase(control)
+		_tells.erase(control)
 	elif control.is_visible_in_tree():
 		return
 	else:

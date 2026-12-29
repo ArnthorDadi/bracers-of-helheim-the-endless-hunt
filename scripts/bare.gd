@@ -1,11 +1,12 @@
 class_name Bare
 extends RefCounted
 ## The bare run: is the fight fun on its own? One skill, the dead, their bosses and the places they stand in.
-## A room shuts behind him until it is cleared, and what falls there leaves experience for his levels. No loot, no
-## upgrades from the menu, and nothing is saved. A fall starts it over.
+## A room shuts behind him until it is cleared, and what falls there leaves experience for his levels. No loot, and
+## the run itself is not saved: a fall starts it over. What he earns in it, and buys with that in the start menu, is.
+## This is the hunt that New hunt starts. The older one, with its map, has no way in but the scripted runs.
 ## The rest of the game is only switched off here, so a system comes back by taking its check of `on` away.
 
-## True while a bare run is played. Main sets it as it starts.
+## True while a bare run is played, and in the start menu. Main and Title set it as they start.
 static var on := false
 
 ## Three rounds of three stages, which he is told are phases: in each, every place once. The third stage of each is a

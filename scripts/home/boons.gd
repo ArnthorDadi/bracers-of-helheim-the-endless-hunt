@@ -1,6 +1,6 @@
 class_name Boons
 extends RefCounted
-## What Mimir's well has given him for good. Souls buy ranks, and no fall takes them back.
+## What souls have bought him for good. Souls buy ranks, and no fall takes them back.
 
 ## Name, what one rank gives, stat, kind, value a rank, most ranks, souls for the first rank.
 const ALL: Array[Array] = [
@@ -18,6 +18,11 @@ const ALL: Array[Array] = [
 	["Keen eye", "+3% chance of a critical hit", &"crit_chance", StatMod.Kind.FLAT, 0.03, 5, 3],
 ]
 const COUNT := 9
+## A bare run has less health and gives none back for nothing, and ranged attacks lock on there: a rank of Vigor is
+## worth less, and Mending and Piercing are neither sold nor felt.
+const VIGOR := 0
+const BARE_VIGOR := 3.0
+const NOT_IN_BARE: Array[int] = [1, 6]
 
 var ranks: Array[int] = []
 
@@ -25,6 +30,22 @@ var ranks: Array[int] = []
 func _init() -> void:
 	ranks.resize(COUNT)
 	ranks.fill(0)
+
+
+## Those the start menu sells.
+static func offered() -> Array[int]:
+	var all: Array[int] = []
+	all.assign(range(COUNT).filter(func(boon: int) -> bool: return not NOT_IN_BARE.has(boon)))
+	return all
+
+
+## What one rank is worth, and the words for it.
+static func worth(boon: int) -> float:
+	return BARE_VIGOR if Bare.on and boon == VIGOR else float(ALL[boon][4])
+
+
+static func gives(boon: int) -> String:
+	return "+%d max health" % int(BARE_VIGOR) if Bare.on and boon == VIGOR else ALL[boon][1]
 
 
 static func most(boon: int) -> int:
@@ -40,8 +61,8 @@ func cost(boon: int) -> int:
 func mods() -> Array[StatMod]:
 	var all: Array[StatMod] = []
 	for boon: int in COUNT:
-		if ranks[boon] > 0:
-			all.append(StatMod.make(ALL[boon][2], ALL[boon][3], float(ALL[boon][4]) * ranks[boon]))
+		if ranks[boon] > 0 and not (Bare.on and NOT_IN_BARE.has(boon)):
+			all.append(StatMod.make(ALL[boon][2], ALL[boon][3], worth(boon) * ranks[boon]))
 	return all
 
 

@@ -738,7 +738,6 @@ func choose_rune(at: int, id: StringName) -> void:
 	else:
 		main.bare = id
 		Bare.skill = id
-		BareMenu.last = -1
 		var worn := RuneLibrary.find(id)
 		for i: int in Bare.supports.size():
 			if Bare.supports[i] != &"" and not RuneLibrary.find(Bare.supports[i]).supports(worn):
