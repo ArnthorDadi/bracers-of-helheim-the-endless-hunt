@@ -99,6 +99,8 @@ const AMBUSHES := 4 * DungeonMap.AREA
 const AMBUSH_SIZE := 5
 ## Seconds a map must stay empty before it counts as swept.
 const SWEEP_WAIT := 0.6
+## With so few left in a room that is shut, the next wave climbs out.
+const WAVE_AT := 3
 ## So far in from every door, in cells, he is in a room and not on its threshold.
 const ROOM_DEEP := 2.5
 ## Of a finale: the share of a boss's health at which the next one joins, how long his circle shows first, and how far
@@ -207,9 +209,15 @@ var plates: Array[SpikePlate] = []
 ## What a map of rooms has besides: a thing to know each room by, what the side rooms hold, and the lights in the ways.
 var landmarks: Array[Landmark] = []
 var springs: Array[Wellspring] = []
+## The chest that wants blood.
+var shrine: Chest
 ## Whether one of the side rooms of this stage holds a spring. There are only as many side rooms as there is something to hold.
 var has_spring := false
 var doorlights: Array[Doorlight] = []
+## Whether another holds a shrine of Hel, and the rooms he knows of: those he has been in, and those one way from them.
+var has_shrine := false
+var been: Array[RoomPlan.Room] = []
+var known: Array[RoomPlan.Room] = []
 ## Steps to the player from nearby cells. Enemies follow it around corners.
 var player_field: PackedInt32Array = []
 var rng := RandomNumberGenerator.new()
@@ -238,6 +246,7 @@ func _process(delta: float) -> void:
 	if cell != _player_cell:
 		_player_cell = cell
 		player_field = map.distance_field(cell, HUNT_LIMIT if Menace.hunted else FIELD_LIMIT)
+		_come_into(map.room_at(cell))
 	if locks and not sealed and is_guarded() and not is_home and map.deep_in_arena(player.ground):
 		seal_arena()
 	_tick_room(delta)
@@ -266,7 +275,7 @@ func _process(delta: float) -> void:
 ## The clock runs on a hunt's map while its boss and the hunter both live, and with Menace.endless on
 ## after the boss's fall too: who stays to reap the waves stays on the clock.
 func is_timed() -> bool:
-	return timed and not is_home and (is_guarded() or is_endless()) and not player.is_dead()
+	return timed and stage_time() > 0.0 and not is_home and (is_guarded() or is_endless()) and not player.is_dead()
 
 
 ## The boss of this map has fallen and the dead keep coming.
@@ -277,7 +286,7 @@ func is_endless() -> bool:
 ## How long a stage's clock runs: longer with what he holds for it.
 func stage_time() -> float:
 	if Bare.on:
-		return Bare.minutes * 60.0 + (player.inventory.stat(&"stage_time", 0.0) if player != null else 0.0)
+		return Bare.minutes * 60.0 + (player.inventory.stat(&"stage_time", 0.0) if player != null else 0.0) if Bare.minutes > 0.0 else 0.0
 	return STAGE_TIME + (player.inventory.stat(&"stage_time", 0.0) if player != null else 0.0)
 
 
@@ -344,7 +353,10 @@ func _clear(p_depth: int, map_seed: int) -> void:
 	time_left = stage_time()
 	# He still has the health he left the last stage with: a spring is a little likelier for one who is nearly done.
 	has_spring = Bare.on and not is_home and Bare.finds_spring(depth, player.health / player.max_health(), map_seed)
-	map = DungeonMap.new(map_seed, Bare.on, Bare.chests + int(has_spring))
+	has_shrine = Bare.on and not is_home and Bare.finds_shrine(map_seed)
+	map = DungeonMap.new(map_seed, Bare.on, Bare.chests + int(has_spring) + int(has_shrine), Bare.fights_on(depth))
+	been.clear()
+	known.clear()
 	for child: Node in actors.get_children():
 		if child != player:
 			actors.remove_child(child)
@@ -851,6 +863,9 @@ func _call_pack(caller: Draugr) -> void:
 func first_packs(packs: Array[Vector2i]) -> Array[Vector2i]:
 	if depth > 1:
 		return []
+	# On a floor of rooms he may take any door first: behind each of them it is as easy.
+	if map.plan != null:
+		return packs.filter(func(spot: Vector2i) -> bool: return map.room_at(spot).far == 1)
 	var nearest := packs.duplicate()
 	nearest.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return (a - map.start).length_squared() < (b - map.start).length_squared())
 	return nearest.slice(0, FIRST_PACKS)
@@ -1096,6 +1111,23 @@ func kept_in(from: Vector2, to: Vector2) -> Vector2:
 	return from
 
 
+## He is in this room, or in a way when it is null: from now on he knows it, and what lies one way from it.
+func _come_into(room: RoomPlan.Room) -> void:
+	if room == null or been.has(room):
+		return
+	been.append(room)
+	for near: RoomPlan.Room in [room] + map.plan.beside(room):
+		if not known.has(near):
+			known.append(near)
+	if shrine != null and _in_room(room, shrine.ground):
+		tip.emit("Shrine of Hel", "Her chest costs %d%% of your health. Touch it to pay." % roundi(Bare.shrine_price))
+
+
+## Whether he knows of the room this lies in. Always on a map without rooms.
+func knows(at: Vector2) -> bool:
+	return map.plan == null or known.has(map.room_at(DungeonMap.to_cell(at)))
+
+
 func _in_room(room: RoomPlan.Room, at: Vector2) -> bool:
 	return map.room_at(DungeonMap.to_cell(at)) == room
 
@@ -1120,22 +1152,32 @@ func _tick_room(delta: float) -> void:
 		else:
 			_shut(here)
 		return
-	if graves > 0 or not foes_in(shut_room).is_empty():
+	var here := foes_in(shut_room).size()
+	if graves > 0 or here > 0:
 		_room_empty_for = 0.0
+		# The next come while the last of these still stand, so the fight does not stop to wait for them.
+		if graves == 0 and here <= WAVE_AT:
+			_next_wave()
 		return
 	# A split elite's twins come a moment after it dies.
 	_room_empty_for += delta
 	if _room_empty_for < SWEEP_WAIT:
 		return
 	_room_empty_for = 0.0
-	# An ambush he has not walked into is the room's last wave.
+	if not _next_wave():
+		_open_room()
+
+
+## Those who still lie under this room climb out. False when there are none.
+func _next_wave() -> bool:
 	var waiting := _ambushes_in(shut_room)
-	if not waiting.is_empty():
-		ambushes.erase(waiting[0])
-		_spring_ambush()
-		if graves > 0:
-			return
-	_open_room()
+	if waiting.is_empty():
+		return false
+	ambushes.erase(waiting[0])
+	_spring_ambush()
+	if graves > 0:
+		message.emit("More of them rise", Seal.ROOM.lightened(0.35))
+	return graves > 0
 
 
 func _ambushes_in(room: RoomPlan.Room) -> Array[Vector2]:
@@ -1205,7 +1247,8 @@ func call_sleeper() -> Draugr:
 func _wake_nearby() -> void:
 	if player.is_dead():
 		return
-	for spot: Vector2 in ambushes:
+	# In a room they are a wave of its fight, and wait for that.
+	for spot: Vector2 in ambushes if map.plan == null else []:
 		if spot.distance_to(player.ground) < AMBUSH_RANGE and map.has_line(spot, player.ground):
 			ambushes.erase(spot)
 			_spring_ambush()
@@ -1340,22 +1383,28 @@ func _populate() -> void:
 			if room != null and not _in_room(room, enemy.ground):
 				enemy.ground = map.constrain(pack_at.lerp(enemy.ground, 0.4), Draugr.RADIUS)
 				enemy.position = Iso.to_screen(enemy.ground)
-	var wanted := roundi(AMBUSHES * offer.times(MapOffer.Danger.GRAVES, 2.0) * (ROOMS_LITTER if map.plan != null else 1.0))
+	if map.plan != null:
+		_plan_waves()
+		return
+	var wanted := roundi(AMBUSHES * offer.times(MapOffer.Danger.GRAVES, 2.0))
 	# Closer together when there are twice as many, or they would not fit.
 	for spot: Vector2i in map.spread_spots(wanted * 4, AMBUSH_GAP * AMBUSHES / wanted, SAFE_CELLS, rng):
-		var holds := map.room_at(spot)
-		if holds != null and holds.kind == RoomPlan.Kind.SIDE:
-			continue
 		if ambushes.size() < wanted and not packs.any(func(other: Vector2i) -> bool: return Vector2(spot - other).length() < AMBUSH_GAP):
 			ambushes.append(DungeonMap.to_ground(Vector2(spot)))
-	if Bare.on:
-		return
 	# Side places always hold a chest, so they are worth the walk.
 	var chests := map.nooks.duplicate()
 	chests.append_array(map.spread_spots(CHESTS - chests.size(), PACK_GAP, SAFE_CELLS, rng))
 	# The first of them is the map's hoard: in the side place when there is one.
 	for spot: Vector2i in chests:
 		add_effect(Chest.create(self, DungeonMap.to_ground(Vector2(spot)), spot == chests[0]))
+
+
+## The rooms next to the start are one fight each. In those further in more rise when the first are nearly slain, and in the
+## great room twice.
+func _plan_waves() -> void:
+	for room: RoomPlan.Room in map.plan.of_kind(RoomPlan.Kind.FIGHT):
+		for wave: int in 0 if room.far < 2 else 2 if room.half.x == 5 and room.half.y == 5 else 1:
+			ambushes.append(DungeonMap.to_ground(Vector2(room.middle())))
 
 
 func _build_walls() -> void:
@@ -1381,6 +1430,7 @@ func _build_walls() -> void:
 func _dress_rooms() -> void:
 	landmarks.clear()
 	springs.clear()
+	shrine = null
 	doorlights.clear()
 	if map.plan == null:
 		return
@@ -1399,13 +1449,20 @@ func _dress_rooms() -> void:
 		var side: RoomPlan.Room = sides.pop_front()
 		var chest := Chest.create(self, DungeonMap.to_ground(Vector2(side.middle())), true)
 		actors.add_child(chest)
-		_light_way(map.plan.door_of(side), Vector2(side.middle()), Artifacts.COLOR, func() -> bool: return is_instance_valid(chest) and not chest.opened)
+		_light_way(map.plan.door_of(side), Vector2(side.middle()), Artifacts.COLOR, &"chest", func() -> bool: return is_instance_valid(chest) and not chest.opened)
+	if has_shrine and not sides.is_empty():
+		var side: RoomPlan.Room = sides.pop_front()
+		var altar := Chest.create(self, DungeonMap.to_ground(Vector2(side.middle())))
+		altar.wants_blood = true
+		shrine = altar
+		actors.add_child(altar)
+		_light_way(map.plan.door_of(side), Vector2(side.middle()), Chest.BLOOD, &"blood", func() -> bool: return is_instance_valid(altar) and not altar.opened)
 	for side: RoomPlan.Room in sides:
 		var spring := Wellspring.create(self, DungeonMap.to_ground(Vector2(side.middle())))
 		springs.append(spring)
 		map.props.append(spring.ground)
 		actors.add_child(spring)
-		_light_way(map.plan.door_of(side), Vector2(side.middle()), Wellspring.COLOR, func() -> bool: return is_instance_valid(spring) and not spring.spent)
+		_light_way(map.plan.door_of(side), Vector2(side.middle()), Wellspring.COLOR, &"spring", func() -> bool: return is_instance_valid(spring) and not spring.spent)
 	for way: Vector2i in map.plan.ways:
 		for ends: Vector2i in [way, Vector2i(way.y, way.x)]:
 			if map.plan.rooms[ends.x].kind == RoomPlan.Kind.BOSS:
@@ -1413,7 +1470,7 @@ func _dress_rooms() -> void:
 				var toward := Vector2(map.plan.rooms[ends.y].at - map.plan.rooms[ends.x].at)
 				toward = Vector2(signf(toward.x), 0) if absf(toward.x) > absf(toward.y) else Vector2(0, signf(toward.y))
 				var gate := Vector2(map.arena) + Vector2(0.5, 0.5) + toward * (DungeonMap.ARENA + DungeonMap.ARENA_WALL) * DungeonMap.BLOCK
-				_light_way(gate, Vector2(map.arena), Seal.COLOR, func() -> bool: return is_guarded() and not sealed)
+				_light_way(gate, Vector2(map.arena), Seal.COLOR, &"boss", func() -> bool: return is_guarded() and not sealed)
 
 
 ## Up to `count` rooms of the way, no two of them next to each other while there are others.
@@ -1432,10 +1489,10 @@ func _rooms_apart(count: int, dice: RandomNumberGenerator) -> Array[RoomPlan.Roo
 
 
 ## A light across a way at `at`, a place on the grid. The way leads to `to`.
-func _light_way(at: Vector2, to: Vector2, color: Color, holds: Callable) -> void:
+func _light_way(at: Vector2, to: Vector2, color: Color, holds_what: StringName, holds: Callable) -> void:
 	var way := (to - at).abs()
 	var across := (Vector2(0, 1) if way.x > way.y else Vector2(1, 0)) * (RoomPlan.WAY * DungeonMap.BLOCK / 2.0 - 0.3)
-	var light := Doorlight.create(DungeonMap.to_ground(at), DungeonMap.to_ground(across), color, holds)
+	var light := Doorlight.create(DungeonMap.to_ground(at), DungeonMap.to_ground(across), color, holds_what, holds)
 	doorlights.append(light)
 	actors.add_child(light)
 

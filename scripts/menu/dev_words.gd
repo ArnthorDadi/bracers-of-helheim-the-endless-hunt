@@ -32,7 +32,7 @@ const NUMBERS: Dictionary[StringName, String] = {
 	&"lords_most": "The most bosses that stand at once on stages 3, 6 and 9. The next joins when the last to come is at half health, or when fewer than two are left, but never past this number.",
 	&"champion_health": "The health of each champion, before what the phase adds. Their damage and speed are those of their elite on the enemy page.",
 	&"patches": "How many patches lie on the floor of each stage. Mud and some water in barrows, lava and some mud in forges, ice and some water in the ice. On ice you slide straight on and cannot turn until you are off it or hit a wall. Water slows to 75%, carries lightning and soaks you and enemies. 0 is none.",
-	&"chests": "In how many side rooms of a stage a golden chest stands, with a pink light in the way there. You take one of three artifacts from it and keep it until the run ends. A stage has as many side rooms as it has chests, and one more when it has a healing spring. 0 is none.",
+	&"chests": "In how many side rooms of a stage a golden chest stands, with a pink light in the way there. You take one of three artifacts from it and keep it until the run ends. A stage has as many side rooms as it has chests, and one more for a healing spring and for a shrine. 0 is none.",
 	&"boss_runes": "How many support runes a fallen boss lays out. You take one and it goes into your bracer until the run ends. With four supports it takes the place of one, and a rune you have already gains levels. After champions you choose an artifact instead. 0 is none.",
 	&"monuments": "In how many rooms of a stage a great monument stands, like a skull, a tree or a statue. They are only to look at and to know a room by, but nobody walks through one. The first room has none. 0 is none.",
 	&"plates": "How many spike plates lie on the floor of a barrow. They hurt whoever steps on them, enemies most. 0 is none.",
@@ -46,7 +46,11 @@ const NUMBERS: Dictionary[StringName, String] = {
 	&"soak_time": "How many seconds you and enemies stay soaked after leaving water. Blue drops show who is. Lightning does more to the soaked and fire does less. 0 is only while standing in it.",
 	&"soak_lightning": "How much more damage lightning does to anyone soaked, in percent. 50 is half as much again. Of what hurts you, lightning in the water you stand in counts.",
 	&"soak_fire": "How much less damage fire does to anyone soaked, in percent. 100 is none at all. Of what hurts you, lava and the burst of a Volatile elite count.",
-	&"minutes": "How long you have on each stage. When the time is up you die.",
+	&"minutes": "How long you have on each stage. When the time is up you die. 0 is no clock at all.",
+	&"fights": "How many rooms of each stage hold enemies in phase 1. A stage has more rooms than these: the first one, the boss's, and one for each chest, shrine and spring. You need not clear them all to reach the boss.",
+	&"round_fights": "How many more rooms with enemies each phase adds.",
+	&"shrine_chance": "How likely each stage is to have a shrine of Hel, in a side room with a red light in the way there. Her chest offers three artifacts for some of your health. 0 is never.",
+	&"shrine_price": "How much of your full health the chest in a shrine of Hel takes when you open it, in percent. With too little left you cannot open it, so it never kills you.",
 	&"spring_share": "How much of your full health the Spring of Eir gives back, in percent. It stands in a side room with a green light in the way there, and works once. 30 is what a rest gives in Slay the Spire 2.",
 	&"spring_chance": "How likely each stage of phase 2 and 3 is to have a healing spring. At 33 a run has two on average, and about one run in eleven has none. Phase 1 never has one.",
 	&"spring_more": "How much is added to that chance when you come to a stage with less than a tenth of your health. 0 is the same chance for everyone.",
@@ -234,7 +238,15 @@ static func number_now(main: Main, id: StringName) -> String:
 			var burn := hurt(main, Bare.lava_damage)
 			return "Lava takes %s of your %d health every %s seconds: %s a second.\nIn it you run at %d instead of %d." % [_amount(burn), roundi(player.max_health()), _short(Bare.lava_wait), _amount(burn / Bare.lava_wait), roundi(player.run_speed() * Bare.lava_speed / 100.0), roundi(player.run_speed())]
 		&"minutes":
+			if not level.is_timed():
+				return "No clock runs."
 			return "%s left on this stage. The next lasts %s." % [_clock(level.time_left), _clock(level.stage_time())]
+		&"fights", &"round_fights":
+			return "Phases 1, 2 and 3 have %d, %d and %d rooms with enemies." % [Bare.fights_on(1), Bare.fights_on(Bare.ROUND + 1), Bare.fights_on(Bare.ROUND * 2 + 1)]
+		&"shrine_chance":
+			return "This stage has %s." % ("none" if level.shrine == null else "one, %s" % ("used" if level.shrine.opened else "not used yet"))
+		&"shrine_price":
+			return "It takes %s of your %d health." % [_amount(player.max_health() * Bare.shrine_price / 100.0), roundi(player.max_health())]
 		&"spring_share":
 			return "It would give you %s of your %d health." % [_amount(Wellspring.gives(player)), roundi(player.max_health())]
 		&"spring_chance", &"spring_more":

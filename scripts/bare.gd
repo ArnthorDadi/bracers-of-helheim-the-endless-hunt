@@ -53,6 +53,13 @@ static var plates := 4
 ## for him to take one of.
 static var chests := 1
 static var boss_runes := 3
+## How many rooms of a stage hold the dead, and how many more with each round.
+static var fights := 5
+static var round_fights := 1
+## The shrine of Hel in a side room: the chance of one on a stage, in percent, and what its chest costs him of his whole
+## health, in percent. It never takes the last of it.
+static var shrine_chance := 40.0
+static var shrine_price := 20.0
 ## In how many rooms of a stage a monument stands.
 static var monuments := 2
 ## What mud does to him: the share of his speed and of a dodge's length he keeps, in percent, and the seconds both
@@ -71,8 +78,8 @@ static var lava_speed := 55.0
 static var soak_time := 10.0
 static var soak_lightning := 50.0
 static var soak_fire := 50.0
-## The minutes a stage lasts.
-static var minutes := 5.0
+## The minutes a stage lasts. None: he looks through a floor of rooms as long as he likes.
+static var minutes := 0.0
 ## Hrimnir's Spear (Spear): how far a thrust reaches, what the third of them and a spin deal in percent of its damage,
 ## seconds of winding up for the spin and how far around him it hits, and what each way of a throw deals and how far it goes.
 static var spear_reach := 135.0
@@ -129,6 +136,10 @@ const NUMBERS: Array[Array] = [
 	[&"boss_near", "Stages", "Boss windup: melee (%)", 20.0, 200.0, 5.0],
 	[&"boss_far", "Stages", "Boss windup: ranged (%)", 20.0, 200.0, 5.0],
 	[&"plates", "Stages", "Spike plates *", 0, 20, 1],
+	[&"fights", "Stages", "Rooms with enemies *", 4, 12, 1],
+	[&"round_fights", "Stages", "Each phase: rooms + *", 0, 4, 1],
+	[&"shrine_chance", "Stages", "Shrine: chance (%) *", 0.0, 100.0, 1.0],
+	[&"shrine_price", "Stages", "Shrine: costs health (%)", 0.0, 90.0, 5.0],
 	[&"chests", "Stages", "Artifact chests *", 0, 2, 1],
 	[&"boss_runes", "Stages", "Runes from a boss", 0, 3, 1],
 	[&"monuments", "Stages", "Monuments *", 0, 5, 1],
@@ -143,7 +154,7 @@ const NUMBERS: Array[Array] = [
 	[&"soak_time", "Stages", "Soaked (s)", 0.0, 60.0, 1.0],
 	[&"soak_lightning", "Stages", "Soaked: lightning +%", 0.0, 500.0, 5.0],
 	[&"soak_fire", "Stages", "Soaked: fire -%", 0.0, 100.0, 5.0],
-	[&"minutes", "Stages", "Minutes *", 1.0, 30.0, 0.5],
+	[&"minutes", "Stages", "Minutes *", 0.0, 30.0, 0.5],
 	[&"spring_chance", "Stages", "Spring: chance (%) *", 0.0, 100.0, 1.0],
 	[&"spring_more", "Stages", "Spring: chance when low +% *", 0.0, 100.0, 1.0],
 	[&"spring_share", "Stages", "Spring: heals (%)", 0.0, 100.0, 5.0],
@@ -234,6 +245,18 @@ static func finds_spring(stage: int, share: float, map_seed: int) -> bool:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = map_seed * 47 + 811
 	return dice.randf() * 100.0 < spring_chance + (spring_more if share < SPRING_LOW else 0.0)
+
+
+## How many rooms of a stage hold the dead.
+static func fights_on(stage: int) -> int:
+	return fights + round_fights * (round_of(stage) - 1)
+
+
+## Whether a stage has a shrine of Hel. Its own dice too.
+static func finds_shrine(map_seed: int) -> bool:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = map_seed * 59 + 337
+	return dice.randf() * 100.0 < shrine_chance
 
 
 ## Which round a stage belongs to, from 1.
