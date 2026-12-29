@@ -33,7 +33,7 @@ const SIDE_DAMAGE := 2.0
 const SIDE_WAIT := 2.625
 
 const LENGTH := 86.0
-const HAND := Vector2(0, -30)
+const HAND := Vector2(0, -42)
 const THRUST_TIME := 0.2
 const SPIN_TIME := 0.3
 const EDGE := Color(0.04, 0.07, 0.14, 0.95)
@@ -397,9 +397,9 @@ func _draw() -> void:
 			if charge > TAP:
 				_draw_wind_up(spec)
 				return
-			# Carried slanting over his shoulder, point up.
+			# Carried in his free hand, slanting outward, point up.
 			var side := -1.0 if player._facing.x < 0.0 else 1.0
-			paint(self, Vector2(side * 30.0, -78.0), Vector2(side * 0.5, -1.0).angle(), parts)
+			paint(self, Vector2(side * 47.0, -112.0), Vector2(side * 0.5, -1.0).angle(), parts)
 
 
 func _draw_wind_up(spec: SkillSpec) -> void:

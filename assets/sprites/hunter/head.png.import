@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://n1mhrhnehvqq"
-path="res://.godot/imported/viking_back.png-9f5673ec8676f1d3bf46a112cf38cc18.ctex"
+uid="uid://ba6odkkktbt3y"
+path="res://.godot/imported/head.png-90ec6cfd7fc0d8615c9da18cfd43fce1.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/viking_back.png"
-dest_files=["res://.godot/imported/viking_back.png-9f5673ec8676f1d3bf46a112cf38cc18.ctex"]
+source_file="res://assets/sprites/hunter/head.png"
+dest_files=["res://.godot/imported/head.png-90ec6cfd7fc0d8615c9da18cfd43fce1.ctex"]
 
 [params]
 
@@ -24,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

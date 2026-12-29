@@ -103,6 +103,8 @@ func _process(delta: float) -> void:
 
 func _refresh() -> void:
 	_card.put_away()
+	var main := inventory.bracer.main_rune()
+	_body.light_bracer(main.color if main != null else VikingBody.GLOW_COLOR)
 	for row: Row in _rows:
 		row.free()
 	_rows.clear()

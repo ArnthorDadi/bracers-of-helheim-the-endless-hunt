@@ -96,7 +96,7 @@ func _ready() -> void:
 	viewport.add_child(_painting)
 	add_child(_holder)
 	_viking = VIKING.instantiate()
-	_viking.scale = Vector2(4, 4)
+	_viking.scale = Vector2(3.4, 3.4)
 	_holder.add_child(_viking)
 	for layer: Control in [_over, _after]:
 		layer.mouse_filter = Control.MOUSE_FILTER_IGNORE

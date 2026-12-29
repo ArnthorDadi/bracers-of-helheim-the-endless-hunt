@@ -56,8 +56,8 @@ const HARDEST_BLOW := 0.5
 ## Seconds after a blow in which no other lands: what a swarm can do to him at its worst. A quarter second let
 ## a pack on the second map land four blows a second, full to dead in about four seconds; lone enemies strike slower than this.
 const HIT_GRACE := 0.4
-## Over the horns.
-const BAR_HEIGHT := 108.0
+## Over his hood.
+const BAR_HEIGHT := 138.0
 ## With this many draugr standing over him a mark is drawn above them all, at his feet and over his head:
 ## thin bodies still add up, and a hunter who cannot be found cannot be played.
 const BEACON_FROM := 4
@@ -297,10 +297,6 @@ func _draw() -> void:
 	# Burns in the color of a kill streak.
 	var tier := KillStreak.tier_of(level.streak.count)
 	draw_arc(Vector2.ZERO, 24.0, 0.0, TAU, 32, Color(KillStreak.color_of(level.streak.count, Color(0.5, 0.85, 1.0)), 0.65 + 0.1 * tier), 3.0 + tier)
-	# A pale glow, so the black figure stands out from dark walls.
-	for i: int in 6:
-		draw_set_transform(Vector2(0, -44), 0.0, Vector2(0.62, 1.0))
-		draw_circle(Vector2.ZERO, 62.0 - i * 8.0, Color(0.6, 0.8, 1.0, 0.07))
 	draw_set_transform(Vector2.ZERO)
 	if soaked_left > 0.0:
 		Mire.drip(self, 86.0, 24.0, _drip_age)
@@ -530,7 +526,7 @@ func ascend() -> void:
 	spear.hide()
 	_bar.hide()
 	camera.look_ahead(Vector2.ZERO, 0.0)
-	_play_last(Valkyrie.take(self, _body), 0.3, 80.0)
+	_play_last(Valkyrie.take(self, _body), 0.3, 105.0)
 
 
 ## The world all but stops, the view closes in on him, and what was only for the fight is gone.
@@ -992,6 +988,8 @@ func _refresh() -> void:
 	if Bare.on:
 		for spec: SkillSpec in skills:
 			spec.crit_chance += Bare.crit
+	var main := inventory.bracer.main_rune()
+	_body.light_bracer(main.color if main != null else VikingBody.GLOW_COLOR)
 	cooldowns.resize(skills.size())
 	for i: int in skills.size():
 		cooldowns[i] = minf(running.get(skills[i].rune.id, 0.0), skills[i].cooldown)

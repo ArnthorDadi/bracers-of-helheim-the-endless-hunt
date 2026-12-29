@@ -19,7 +19,7 @@ const DONE := 2.5
 ## Half the width and half the height of the hole, on the screen.
 const HOLE := Vector2(66.0, 31.0)
 ## How far down he must go for his raised hands to be gone too.
-const DEEP := 122.0
+const DEEP := 162.0
 
 const COLD := Color(0.36, 1.0, 0.84)
 const LAYERS: Array[Color] = [Color(0.2, 0.24, 0.29), Color(0.09, 0.16, 0.19), Color(0.05, 0.3, 0.31), Color(0.12, 0.6, 0.54), Color(0.5, 1.0, 0.86)]
@@ -35,11 +35,11 @@ const STONE: Array[Color] = [Color(0.5, 0.56, 0.63), Color(0.36, 0.42, 0.5), Col
 ## how large it is, how its arm bends, and whether it is in front of him.
 const HANDS: Array[Dictionary] = [
 	{"from": Vector2(-26, 15), "to": Vector2(-15, -6), "at": 0.76, "size": 0.95, "bend": -14.0, "front": true},
-	{"from": Vector2(34, 12), "to": Vector2(21, -20), "at": 0.98, "size": 1.0, "bend": 18.0, "front": true},
-	{"from": Vector2(-46, 2), "to": Vector2(-27, -36), "at": 1.08, "size": 1.0, "bend": -18.0, "front": true},
-	{"from": Vector2(42, -9), "to": Vector2(29, -62), "at": 1.18, "size": 1.0, "bend": 20.0, "front": false},
-	{"from": Vector2(-30, -14), "to": Vector2(-26, -76), "at": 1.3, "size": 1.0, "bend": -24.0, "front": false},
-	{"from": Vector2(8, 19), "to": Vector2(15, -58), "at": 1.62, "size": 1.1, "bend": 26.0, "front": true},
+	{"from": Vector2(34, 12), "to": Vector2(21, -26), "at": 0.98, "size": 1.0, "bend": 18.0, "front": true},
+	{"from": Vector2(-46, 2), "to": Vector2(-25, -46), "at": 1.08, "size": 1.0, "bend": -18.0, "front": true},
+	{"from": Vector2(42, -9), "to": Vector2(24, -80), "at": 1.18, "size": 1.0, "bend": 20.0, "front": false},
+	{"from": Vector2(-30, -14), "to": Vector2(-22, -98), "at": 1.3, "size": 1.0, "bend": -24.0, "front": false},
+	{"from": Vector2(8, 19), "to": Vector2(13, -76), "at": 1.62, "size": 1.1, "bend": 26.0, "front": true},
 ]
 ## Hands that only hold on to the edge and hoist themselves: where along it, and when.
 const CLIMBERS: Array[Vector2] = [Vector2(2.5, 0.7), Vector2(0.55, 0.82), Vector2(3.5, 0.9), Vector2(5.9, 1.0)]
