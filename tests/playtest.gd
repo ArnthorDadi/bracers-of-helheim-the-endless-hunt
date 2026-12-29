@@ -4714,6 +4714,14 @@ func _check_title() -> void:
 				(button as Button).grab_focus()
 		for i: int in 40:
 			await process_frame
+	var sheets := scene._picture._sheets
+	var in_order := true
+	for i: int in range(1, sheets.size()):
+		in_order = in_order and sheets[i].turn >= sheets[i - 1].turn
+	_expect("the gate is a stack of paper, laid from the farthest to the nearest, and every sheet is cut", in_order and sheets.size() > 15
+		and sheets.all(func(sheet: GatePicture.Sheet) -> bool: return not sheet._corners.is_empty() or sheet.get_child_count() > 0))
+	_expect("he stands on the causeway's sheet, under the nearest ones", scene._picture.get_index() < scene._holder.get_index() and scene._holder.get_index() < scene._picture.front.get_index()
+		and scene._picture.spot(Vector2(0.0, 0.5), 1.0).distance_to(scene.size / 2.0) >= scene._picture.spot(Vector2(0.0, 0.5), 0.1).distance_to(scene.size / 2.0))
 	await chosen.call("Collection")
 	_expect("the collection's row says what he has to spend", scene._note.text.begins_with("%d soul" % earned.souls) and scene._note.text.contains("%d renown" % earned.renown))
 	await chosen.call("Quit")
