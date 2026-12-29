@@ -317,7 +317,7 @@ func _the_shade(sheet: Sheet) -> void:
 	_shade = Cut.new()
 	_shade.use_parent_material = true
 	sheet.add_child(_shade)
-	_piece(_shade, _horned(1.2, 300.0), LIGHT[3].darkened(0.78), 2.0, 9.0)
+	_piece(_shade, _horned(1.2, 300.0), LIGHT[3].darkened(0.78), 2.0, 9.0, true)
 	_shade_eyes = Cut.new()
 	_shade_eyes.use_parent_material = true
 	_shade.add_child(_shade_eyes)
