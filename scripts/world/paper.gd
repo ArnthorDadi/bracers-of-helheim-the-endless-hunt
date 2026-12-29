@@ -17,7 +17,10 @@ const AROUND: Array[Vector2] = [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), V
 ## The edge of a drawn thing, in pixels of the screen.
 const DRAWN_EDGE := 1.5
 
+const CARD: Shader = preload("res://shaders/paper_card.gdshader")
+
 static var _flat: ShaderMaterial
+static var _card: ShaderMaterial
 ## Half the side of the sheet of grain that follows him.
 const SHEET := 2400.0
 
@@ -72,6 +75,14 @@ static func flat() -> ShaderMaterial:
 		_flat.shader = FLAT
 		_flat.set_shader_parameter(&"edge", EDGE)
 	return _flat
+
+
+## What the rooms are painted with: coloured card with a marker run over it, one for all. None with the look off.
+static func card() -> ShaderMaterial:
+	if on and _card == null:
+		_card = ShaderMaterial.new()
+		_card.shader = CARD
+	return _card if on else null
 
 
 ## The pale edge of a thing that draws itself: four copies behind it, one to each side, each painted by

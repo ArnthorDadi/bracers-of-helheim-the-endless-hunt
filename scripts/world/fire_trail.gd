@@ -5,7 +5,7 @@ extends Node2D
 const LIFE := 2.0
 const TICK := 0.4
 const WIDTH := 34.0
-const COLOR := Color(1.0, 0.5, 0.15)
+const COLOR := Element.COLORS[&"fire"]
 
 var _level: Level
 var _damage: float

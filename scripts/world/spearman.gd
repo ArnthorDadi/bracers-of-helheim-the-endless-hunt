@@ -20,11 +20,8 @@ const OPEN_TIME := 0.85
 const REST := 0.9
 ## On the whole map, about to thrust at once.
 const MOST_THRUSTING := 3
-const WOOD := Color(0.42, 0.29, 0.18)
-const IRON := Color(0.78, 0.84, 0.88)
-const BINDING := Color(0.62, 0.2, 0.16)
+const SPEAR: Texture2D = preload("res://assets/sprites/spear.png")
 
-static var _picture: ImageTexture
 
 var _from := Vector2.ZERO
 var _way := Vector2.RIGHT
@@ -44,22 +41,11 @@ func setup(p_level: Level, at: Vector2) -> void:
 
 
 func _ready() -> void:
-	_spear.texture = _spear_picture()
+	_spear.texture = SPEAR
+	_spear.scale = _legs.scale
+	_spear.material = Draugr.unlit()
 	_body.add_child(_spear)
 	super()
-
-
-## Drawn once, in a frame as large as those of his body: that is what his paper edge is cut for.
-static func _spear_picture() -> ImageTexture:
-	if _picture == null:
-		var image := Image.create(32, 32, false, Image.FORMAT_RGBA8)
-		image.fill_rect(Rect2i(0, 15, 25, 2), WOOD)
-		image.fill_rect(Rect2i(21, 14, 3, 4), BINDING)
-		image.fill_rect(Rect2i(24, 13, 3, 6), IRON)
-		image.fill_rect(Rect2i(27, 14, 3, 4), IRON)
-		image.fill_rect(Rect2i(30, 15, 2, 2), IRON)
-		_picture = ImageTexture.create_from_image(image)
-	return _picture
 
 
 func is_thrusting() -> bool:

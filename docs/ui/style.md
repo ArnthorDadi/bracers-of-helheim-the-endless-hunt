@@ -121,3 +121,15 @@ The title dims its picture on the left, fading to clear at 0.62 of the width. Ot
 - Headings are `ice`, carved, at one size. Not gold, and not a colour per screen. A screen's own colour (the merchant's purple, the rest site's green) goes on a small mark beside the heading.
 - Eight type sizes, where about seventeen are in use.
 - A dimmed colour that can still be read.
+
+## The world: cut paper
+
+The hunter, the dead and every icon are pieces of cut paper on a dark page.
+
+- **The dead** are cut by `tools/make_dead.gd` (`godot --audio-driver Dummy --script tools/make_dead.gd`), each kind with an outline of its own. To change one, change it there and run it again.
+- **The rooms** are coloured card too (`Paper.card`, `shaders/paper_card.gdshader`): every stone is cut a little crooked, with ink between and a marker run over it its own way.
+- **The surface of a body** (strokes, fibres, raised edges) is painted into its picture by `MARKER` in `tools/make_hunter_pieces.gd`, so it costs nothing while playing. Run both tools after changing it.
+- **Light falls on the room only.** Hunter and dead are unlit (`Draugr.unlit`), so the room can be dark and they are not.
+- **Edges tell rank:** pale paper for the crowd, the elite's own colour for a named one, gold for a boss. A named one is also printed on foil (`shaders/foil.gdshader`).
+- **Elements** have one colour and one shape everywhere (`Element`): fire an orange tongue, ice a pale blue splinter, lightning a yellow bolt, a plain blow a bone-white cut.
+- **Icons** are still written as 12 by 12 letters in `RuneArt`, which cuts them smooth and inks them.

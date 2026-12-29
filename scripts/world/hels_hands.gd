@@ -133,8 +133,8 @@ func _pose() -> void:
 		_body.visible = false
 	else:
 		# Once they have him his arms go up, and stay up to the last.
-		_body.taken_down(smoothstep(KNEEL, KNEEL + 0.2, _age), sunk * DEEP, _tilt(), _age > FIRST_GRIP + 0.1,
-			Vector4(position.x, position.y, HOLE.x * 0.92, HOLE.y * 0.9 * open) if open > 0.0 else Vector4.ZERO)
+		_body.taken_down(smoothstep(KNEEL, KNEEL + 0.2, _age), sunk * DEEP * Player.TALL, _tilt(), _age > FIRST_GRIP + 0.1,
+			Vector4(position.x, position.y, HOLE.x * 0.92 * Player.TALL, HOLE.y * 0.9 * open * Player.TALL) if open > 0.0 else Vector4.ZERO)
 		_body.modulate = Color.WHITE.lerp(Color(0.75, 1.0, 1.02), smoothstep(OPENS, 1.4, _age)).lerp(STRUCK, 1.0 - smoothstep(0.1, 0.35, _age))
 
 

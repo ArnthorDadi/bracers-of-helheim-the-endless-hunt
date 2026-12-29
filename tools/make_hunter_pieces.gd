@@ -56,15 +56,30 @@ const PIECES: Dictionary[StringName, Array] = {
 		[[[4,-290,2,-262,4,-236], "2d3548", 3], [[-10,-240,-12,-262,-6,-278], "6d7c9c", 3], [[13,-274,14,-244], "2d3548", 3]]]],
 	&"eyes": [[[-3,-255, 5,-250, 4,-246, -2,-248], "f4fbff", 0.0, []], [[16,-256, 9,-250, 10,-246, 15,-249], "f4fbff", 0.0, []]],
 }
-## The marker shows its strokes and the paper its grain.
+## The surface of the card: the marker's strokes, fibres, a mottled face, and each piece a little raised: lit along the
+## edge that faces the light, up to the left, and shaded along the other. Never on the ink.
 const MARKER := """shader_type canvas_item;
 float hash(vec2 p) { p = fract(p * vec2(123.3, 456.2)); p += dot(p, p + 45.3); return fract(p.x * p.y); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+float inked(vec4 c) { return 1.0 - smoothstep(0.08, 0.17, dot(c.rgb, vec3(0.3, 0.59, 0.11)) * c.a); }
 void fragment() {
 	vec2 p = UV / TEXTURE_PIXEL_SIZE;
-	COLOR.rgb *= 0.88 + 0.2 * noise(vec2(p.x + p.y * 0.8, (p.y - p.x * 0.8) * 0.12) * vec2(0.35, 0.5));
-	COLOR.rgb += (hash(floor(p / 1.5)) - 0.5) * 0.05;
+	vec4 own = COLOR;
+	float dry = 1.0 - inked(own);
+	float stroke = noise(vec2(p.x + p.y * 0.8, (p.y - p.x * 0.8) * 0.12) * vec2(0.35, 0.5));
+	float mottle = noise(p / 9.0) * 0.6 + noise(p / 3.5 + 20.0) * 0.4;
+	float fibre = smoothstep(0.76, 0.9, noise(vec2(p.x * 0.16 - p.y * 0.05, p.y * 0.62 + p.x * 0.12) + 7.0));
+	float thread = smoothstep(0.78, 0.92, noise(vec2(p.x * 0.6 + p.y * 0.2, p.y * 0.13) + 31.0));
+	vec3 card = own.rgb * (0.80 + 0.24 * stroke + 0.16 * mottle);
+	card += (0.13 * fibre - 0.10 * thread) * (0.35 + own.rgb);
+	card += (hash(floor(p / 1.5)) - 0.5) * 0.07;
+	vec2 d = TEXTURE_PIXEL_SIZE * 2.2;
+	float lit = inked(texture(TEXTURE, UV - d));
+	float shaded = inked(texture(TEXTURE, UV + d));
+	card = mix(card, card * 1.25 + 0.1, lit * 0.75);
+	card = mix(card, card * 0.66, shaded * (1.0 - lit) * 0.8);
+	COLOR.rgb = mix(own.rgb + (hash(floor(p / 1.5)) - 0.5) * 0.03, card, dry);
 }"""
 
 var _dice := RandomNumberGenerator.new()

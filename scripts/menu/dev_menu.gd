@@ -571,7 +571,7 @@ func _stand(frame: Icon, kind: StringName, side: float) -> void:
 		# Held out in front, where his own steps would put it.
 		(enemy as ShieldBearer)._shield.position = Vector2(0.0, -27.0)
 	var legs := enemy.get_node(^"Body/Legs") as Sprite2D
-	var tall := maxf(legs.texture.get_height() / float(legs.vframes), legs.texture.get_width() / float(legs.hframes)) * absf(enemy._body.scale.y)
+	var tall := maxf(legs.texture.get_height() / float(legs.vframes), legs.texture.get_width() / float(legs.hframes)) * absf(enemy._body.scale.y) * legs.scale.y
 	enemy.position = Vector2(side * 0.5, side * 0.98)
 	enemy.scale = Vector2.ONE * side / tall * 1.15
 

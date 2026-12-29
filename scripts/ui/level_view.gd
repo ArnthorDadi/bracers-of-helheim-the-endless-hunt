@@ -6,6 +6,8 @@ extends ChoiceScreen
 
 signal rise_chosen(rise: int)
 
+## A fist, a hide, an eye, the wind, a boot, a drop of blood, an anvil and a widening ring, in the order of Growth.RISES.
+const RISE_PICTURES: Array[StringName] = [&"rage", &"relic_hide", &"eye", &"gale", &"relic_boot", &"oath", &"relic_anvil", &"reach"]
 const QUIET := Palette.QUIET
 ## The stops under the three cards, for `cursor` and `press`.
 const REROLL := Growth.OFFERED
@@ -75,9 +77,8 @@ func _fill() -> void:
 		shown.body = _growth.words(rise)
 		shown.color = Growth.color(rise)
 		shown.held = held_text(rise, _growth.held(rise), _growth.worth(rise))
-		# A side weapon shows its rune's picture where a rise shows its arrow.
-		shown.picture = RuneArt.texture(side) if side != null else null
-		shown.draw_picture = Callable() if side != null else _draw_arrow
+		# A side weapon shows its rune, a rise the picture of what it is called.
+		shown.picture = RuneArt.texture(side) if side != null else RuneArt.picture(RISE_PICTURES[Growth.kind(rise)], shown.color)
 		# A rise rarer than common says so beside its name.
 		shown.tag = String(Growth.TIERS[rarity][0]) if side == null and rarity > 0 else ""
 		shown.tag_color = Growth.TIERS[rarity][2]
@@ -85,11 +86,6 @@ func _fill() -> void:
 	_reroll.trailing = "%d left this hunt" % left if left > 0 else ""
 	_reroll.locked = "" if left > 0 else "None left this hunt"
 	_skip.trailing = "+%d exp, no rise" % _growth.skip_xp()
-
-
-## A rise's mark: an arrow up, in the rise's own colour.
-func _draw_arrow(on: ChoiceCard, middle: Vector2, color: Color) -> void:
-	on.draw_colored_polygon([middle + Vector2(0, -22), middle + Vector2(20, 2), middle + Vector2(8, 2), middle + Vector2(8, 22), middle + Vector2(-8, 22), middle + Vector2(-8, 2), middle + Vector2(-20, 2)], color)
 
 
 ## The foot of a card: what he has of this rise now and what choosing it makes it, in the rise's own number ("Now +6, with this +12.").

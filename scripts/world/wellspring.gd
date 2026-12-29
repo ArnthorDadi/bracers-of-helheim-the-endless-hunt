@@ -22,6 +22,7 @@ static func create(level: Level, at: Vector2) -> Wellspring:
 	spring.ground = at
 	spring.position = Iso.to_screen(at)
 	spring.scale = Vector2.ONE * 1.5
+	spring.material = Paper.card()
 	Paper.copies(spring, spring._paint)
 	spring._halo = Glow.halo(COLOR, 90.0, 0.5)
 	spring._halo.position = Vector2(0, -14)

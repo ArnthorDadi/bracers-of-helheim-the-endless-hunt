@@ -11,8 +11,8 @@ const TURN := 2.4
 const FRONT := 0.3
 const TOUGHER := 1.3
 const SLOWER := 0.85
-const WOOD := Color(0.42, 0.27, 0.16)
-const IRON := Color(0.72, 0.75, 0.8)
+const SHIELD: Texture2D = preload("res://assets/sprites/shield.png")
+const SHIELD_SIZE := 44.0
 
 var _facing := Vector2.DOWN
 var _shield := Node2D.new()
@@ -32,6 +32,8 @@ func setup(p_level: Level, at: Vector2) -> void:
 	_speed *= SLOWER
 	knockback_taken = 0.6
 	_shield.draw.connect(_draw_shield)
+	_shield.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_shield.material = Draugr.unlit()
 	add_child(_shield)
 
 
@@ -84,11 +86,6 @@ func _process(delta: float) -> void:
 
 
 func _draw_shield() -> void:
-	_shield.draw_circle(Vector2.ZERO, 17.0, Color(0.1, 0.08, 0.08))
-	_shield.draw_circle(Vector2.ZERO, 15.0, WOOD)
-	_shield.draw_line(Vector2(-10, -11), Vector2(-10, 11), WOOD.darkened(0.3), 2.0)
-	_shield.draw_line(Vector2(0, -15), Vector2(0, 15), WOOD.darkened(0.3), 2.0)
-	_shield.draw_line(Vector2(10, -11), Vector2(10, 11), WOOD.darkened(0.3), 2.0)
-	_shield.draw_arc(Vector2.ZERO, 14.0, 0.0, TAU, 24, IRON, 2.5)
-	_shield.draw_circle(Vector2.ZERO, 5.0, IRON)
-	_shield.draw_circle(Vector2(-1, -1), 2.0, IRON.lightened(0.5))
+	for step: Vector2 in Paper.AROUND if Paper.on else ([] as Array[Vector2]):
+		_shield.draw_circle(step * Paper.DRAWN_EDGE, SHIELD_SIZE * 0.49, Paper.EDGE)
+	_shield.draw_texture_rect(SHIELD, Rect2(-Vector2.ONE * SHIELD_SIZE / 2.0, Vector2.ONE * SHIELD_SIZE), false)

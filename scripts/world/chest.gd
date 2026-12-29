@@ -76,6 +76,7 @@ static func create(level: Level, at: Vector2, p_hoard := false) -> Chest:
 	chest._light.material = Iso.glow()
 	chest._light.draw.connect(chest._draw_light)
 	chest.add_child(chest._light)
+	chest.material = Paper.card()
 	if Paper.on:
 		# Cut from paper: four flat copies of it lie behind it, one to each side, and show as its pale edge.
 		for way: Vector2 in Paper.AROUND:

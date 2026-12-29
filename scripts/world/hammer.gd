@@ -114,12 +114,12 @@ func _draw() -> void:
 		draw_colored_polygon(PackedVector2Array([Vector2(5, -7), Vector2(27, 0), Vector2(5, 7)]), Color(0.8, 0.95, 1.0) if icy else Color(0.86, 0.86, 0.9))
 		draw_line(Vector2(7, 0), Vector2(24, 0), Color(0.45, 0.75, 1.0) if icy else Color(0.55, 0.56, 0.64), 2.0)
 		if _spec.parts.has(&"fire"):
-			draw_circle(Vector2(10, 0), 4.0, Color(1.0, 0.5, 0.15))
+			draw_circle(Vector2(10, 0), 4.0, Element.COLORS[&"fire"])
 		return
 	draw_line(Vector2(0, -3), Vector2(0, 14), Color(0.55, 0.36, 0.2), 4.0)
 	draw_rect(Rect2(-10, -11, 20, 10), Color(0.75, 0.85, 1.0))
 	if _spec.parts.has(&"fire"):
-		draw_circle(Vector2(0, -6), 5.0, Color(1.0, 0.5, 0.15))
+		draw_circle(Vector2(0, -6), 5.0, Element.COLORS[&"fire"])
 	if _spec.parts.has(&"ice"):
 		draw_rect(Rect2(-10, -11, 20, 10), Color(0.6, 1.0, 1.0), false, 3.0)
 

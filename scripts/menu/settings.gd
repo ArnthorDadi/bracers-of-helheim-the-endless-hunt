@@ -87,4 +87,4 @@ static func apply_to_window(window: Window) -> void:
 
 ## Light in the dungeon away from the player.
 static func darkness() -> Color:
-	return Color(0.12, 0.15, 0.24).lerp(Color(0.48, 0.53, 0.68), brightness)
+	return Color(0.1, 0.12, 0.2).lerp(Color(0.34, 0.38, 0.51), brightness)

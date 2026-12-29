@@ -32,10 +32,17 @@ func _begin(player: Player, body: VikingBody, light: Color, wide: float) -> void
 	_body = body
 	_light = Glow.halo(light, wide, 0.0)
 	position = Iso.to_screen(player.ground)
+	# Drawn around him at the size his pieces were cut for.
+	scale = Vector2.ONE * Player.TALL
 	z_index = OVER
 	player.z_index = OVER + 2
 	# His shadow goes: he does not stay on this floor.
 	player.self_modulate.a = 0.0
+
+
+## How much closer the view comes for him to fill as much of it as `closer` would show of him at full size.
+static func near(closer: float) -> float:
+	return (1.0 + closer) / Player.TALL - 1.0
 
 
 ## Real seconds until the words come.
@@ -62,8 +69,8 @@ func _ready() -> void:
 	_paint.shader = DRAINED
 	_sheet.material = _paint
 	_sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_sheet.position = Vector2(-2400, -2400)
-	_sheet.size = Vector2(4800, 4800)
+	_sheet.position = Vector2(-3800, -3800)
+	_sheet.size = Vector2(7600, 7600)
 	add_child(_sheet)
 	# The light falls on the floor and the dead around him, not on what comes for him.
 	_light.z_index = 1

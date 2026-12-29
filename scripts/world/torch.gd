@@ -54,6 +54,7 @@ static func create(player: Player, side: float, color: Color) -> Torch:
 	torch._flame.material = Iso.glow()
 	torch._flame.draw.connect(torch._draw_flame)
 	torch.add_child(torch._flame)
+	torch.material = Paper.card()
 	Paper.copies(torch, torch._paint)
 	return torch
 

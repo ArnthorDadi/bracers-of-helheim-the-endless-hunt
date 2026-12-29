@@ -4310,7 +4310,7 @@ func _check_travel() -> void:
 		await process_frame
 		if portal.taken_share() > 0.8:
 			break
-	_expect("the portal pulls him in and the view closes", player.ground.distance_to(portal.ground) < 1.0 and player._body.scale.y < 2.0 and view.visible and view._hole() < 0.3)
+	_expect("the portal pulls him in and the view closes", player.ground.distance_to(portal.ground) < 1.0 and player._body.scale.y < 1.3 and view.visible and view._hole() < 0.3)
 	_expect("no trace of the last hit", player._body.modulate.b > 2.0)
 	_main.toggle_bracer()
 	for i: int in 60:

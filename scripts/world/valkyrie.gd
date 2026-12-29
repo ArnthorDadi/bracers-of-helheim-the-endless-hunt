@@ -63,7 +63,7 @@ func _tell() -> void:
 			3:
 				Sound.play(&"valkyrie_wing")
 				_player.camera.shake(9.0)
-				_player.camera.look(position + Vector2(0, -90), 0.3, 60.0)
+				_player.camera.look(position + Vector2(0, -90) * Player.TALL, near(0.3), 60.0)
 				level.add_effect(_over(Shards.create(_player.ground, 12, [WHITE, CREAM, GOLD] as Array[Color], Vector2.ZERO, 10.0)))
 			_:
 				Sound.play(&"valkyrie_wing", 5.0)
@@ -99,7 +99,7 @@ func _pose() -> void:
 		_body.visible = false
 	else:
 		var held := smoothstep(GRIPS, GRIPS + 0.1, _age)
-		_body.taken_down(0.0, -_risen(), sin(_age * 6.0) * 0.05 * held, _age > HERE, Vector4.ZERO)
+		_body.taken_down(0.0, -_risen() * Player.TALL, sin(_age * 6.0) * 0.05 * held, _age > HERE, Vector4.ZERO)
 		_body.modulate = Color.WHITE.lerp(Color(1.25, 1.15, 0.95), beam)
 
 

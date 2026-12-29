@@ -48,6 +48,8 @@ func setup(p_level: Level, at: Vector2) -> void:
 func _ready() -> void:
 	_sword.texture = SWORD
 	_sword.hframes = 2
+	_sword.scale = _legs.scale
+	_sword.material = Draugr.unlit()
 	_body.add_child(_sword)
 	var halo := Glow.halo(Mire.LAVA_LIGHT, 58.0, 0.28)
 	halo.position = Vector2(0, -bar_height * 0.45)

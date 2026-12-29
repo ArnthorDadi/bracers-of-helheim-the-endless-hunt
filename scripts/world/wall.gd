@@ -4,7 +4,7 @@ extends Node2D
 ## Height of a row of stones, about.
 const COURSE := 18.0
 ## Half the gap between two stones, as a share of the face.
-const JOINT := 0.018
+const JOINT := 0.026
 ## Of the top that is a slab, inside its rim.
 const SLAB := 0.86
 ## Of tall faces that have a vent in them, and that have a chain down them.
@@ -25,6 +25,7 @@ static func create(cell: Vector2i, height: float, biome: Biome) -> Wall:
 	var wall := Wall.new()
 	wall.position = Iso.to_screen(DungeonMap.to_ground(Vector2(cell)))
 	wall._height = height
+	wall.material = Paper.card()
 	wall._biome = biome
 	wall._tint = float(posmod(cell.x * 7 + cell.y * 13, 5)) * 0.012
 	if biome.vents.a > 0.0:
@@ -119,7 +120,7 @@ func _add_face(shape: Triangles, from: Vector2, to: Vector2, color: Color, dice:
 		return
 	var courses := maxi(1, roundi(_height / COURSE))
 	var tall := _height / courses
-	shape.add_quad([from, to, to + Vector2(0, -_height), from + Vector2(0, -_height)], color.darkened(0.55))
+	shape.add_quad([from, to, to + Vector2(0, -_height), from + Vector2(0, -_height)], color.darkened(0.82))
 	for course: int in courses:
 		var ends: PackedFloat32Array = [0.0, 0.5, 1.0]
 		if _biome.masonry == Biome.Masonry.FIELDSTONE:
@@ -130,8 +131,8 @@ func _add_face(shape: Triangles, from: Vector2, to: Vector2, color: Color, dice:
 			ends[-1] = 1.0
 		elif course % 2 == 1:
 			ends = [0.0, 0.25, 0.75, 1.0]
-		var low := Vector2(0, -tall * course - 1.0)
-		var high := Vector2(0, -tall * (course + 1) + 1.0)
+		var low := Vector2(0, -tall * course - 1.4)
+		var high := Vector2(0, -tall * (course + 1) + 1.4)
 		# Damp and dark near the floor.
 		var base := color.darkened(0.16 * (1.0 - float(course) / courses))
 		for i: int in ends.size() - 1:
@@ -140,9 +141,11 @@ func _add_face(shape: Triangles, from: Vector2, to: Vector2, color: Color, dice:
 			var stone := base.lightened(dice.randf_range(0.0, 0.1)) if dice.randf() < 0.5 else base.darkened(dice.randf_range(0.0, 0.14))
 			if course == 0 and dice.randf() < 0.3:
 				stone = stone.lerp(_biome.patch, 0.35)
-			shape.add_quad([a + low, b + low, b + high, a + high], stone)
-			# The upper edge catches the light.
-			shape.add_quad([a + high + Vector2(0, 2.5), b + high + Vector2(0, 2.5), b + high, a + high], stone.lightened(0.14))
+			# Cut by hand, so no edge of it is quite level, and its upper edge shows the pale inside of the card.
+			var a_high := a + high + Vector2(0, dice.randf_range(0.0, 2.4))
+			var b_high := b + high + Vector2(0, dice.randf_range(0.0, 2.4))
+			shape.add_quad([a + low - Vector2(0, dice.randf_range(0.0, 1.8)), b + low - Vector2(0, dice.randf_range(0.0, 1.8)), b_high, a_high], stone)
+			shape.add_quad([a_high + Vector2(0, 1.8), b_high + Vector2(0, 1.8), b_high, a_high], stone.lerp(Paper.EDGE, 0.25))
 
 
 ## One face of ice: upright facets of different shades, light caught in some, a crack here and there, frost at the foot.
@@ -160,7 +163,7 @@ func _add_sheer(shape: Triangles, from: Vector2, to: Vector2, color: Color, dice
 		shape.add_quad([a, b, b + up * 0.45, a + up * 0.45], facet.darkened(0.14))
 		shape.add_quad([a + up * 0.45, b + up * 0.45, b + up, a + up], facet)
 		# The edge between two facets.
-		shape.add_quad([a, a + Vector2(1.5, 0), a + Vector2(1.5, 0) + up, a + up], facet.darkened(0.3))
+		shape.add_quad([a, a + Vector2(1.5, 0), a + Vector2(1.5, 0) + up, a + up], facet.darkened(0.7))
 		if dice.randf() < 0.5 and _height > 30.0:
 			var low := a.lerp(b, dice.randf_range(0.2, 0.5)) + up * dice.randf_range(0.15, 0.4)
 			var high := low + (b - a) * 0.3 + up * dice.randf_range(0.3, 0.45)

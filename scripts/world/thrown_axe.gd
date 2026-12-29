@@ -11,7 +11,7 @@ const CATCH_RANGE := 30.0
 const SPIN := 15.0
 ## Drawn above the ground, at the height of his hands.
 const LIFT := Vector2(0, -44)
-const SIZE := 3.4
+const SIZE := 0.66
 const GHOSTS := 4
 ## Turned between two of the shapes that follow it.
 const GHOST_TURN := 0.35
@@ -39,7 +39,7 @@ static func create(level: Level, thrower: Jarl, target: Vector2, damage: float) 
 	axe._damage = damage
 	axe.position = Iso.to_screen(axe._ground)
 	axe.material = Iso.glow()
-	axe.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	axe.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	return axe
 
 

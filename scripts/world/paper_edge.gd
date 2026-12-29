@@ -16,6 +16,8 @@ static var _paints := {}
 var _parts: Array[Sprite2D] = []
 var _copies: Array[Sprite2D] = []
 var _frames: Array[int] = []
+## How many pixels of the pictures go to one of the body's own: the finer they are, the wider the edge is in them.
+var _fine := 1.0
 var _margin := 4.0
 var _frame := Vector2(32, 32)
 ## How the body lay on the screen when the shadow's way was last worked out.
@@ -25,7 +27,6 @@ var _rim := Paper.EDGE
 
 
 func _ready() -> void:
-	_margin = clampf(ceilf(maxf(DROP.x, DROP.y) / maxf(absf(global_scale.y), 0.5)) + 1.0, 2.0, 12.0)
 	for part: Node in get_parent().get_children():
 		var sprite := part as Sprite2D
 		if sprite == null or sprite.texture == null or not sprite.centered:
@@ -38,6 +39,8 @@ func _ready() -> void:
 		_copies.append(copy)
 		_frames.append(-1)
 		_frame = sprite.texture.get_size() / Vector2(sprite.hframes, sprite.vframes)
+		_fine = 1.0 / maxf(absf(sprite.scale.y), 0.01)
+	_margin = clampf(ceilf(maxf(DROP.x, DROP.y) / maxf(absf(global_scale.y), 0.5)) + 1.0, 2.0, 12.0) * _fine
 	_process(0.0)
 
 
@@ -77,7 +80,7 @@ func rest() -> void:
 
 
 func _paint_for() -> ShaderMaterial:
-	var key := "%.2f %.2f %.2f %s %s %s" % [global_rotation, global_scale.x, global_scale.y, _frame, _margin, _rim.to_html(false)]
+	var key := "%.2f %.2f %.2f %s %s %s %s" % [global_rotation, global_scale.x, global_scale.y, _frame, _margin, _fine, _rim.to_html(false)]
 	var paint: ShaderMaterial = _paints.get(key)
 	if paint == null:
 		paint = ShaderMaterial.new()
@@ -87,8 +90,8 @@ func _paint_for() -> ShaderMaterial:
 		paint.set_shader_parameter(&"rim", _rim)
 		paint.set_shader_parameter(&"frame", _frame)
 		# The shadow falls down and to the right on the screen however the body is turned or mirrored.
-		paint.set_shader_parameter(&"drop", global_transform.affine_inverse().basis_xform(DROP))
-		paint.set_shader_parameter(&"width", WIDTH / maxf(absf(global_scale.y), 0.01))
+		paint.set_shader_parameter(&"drop", global_transform.affine_inverse().basis_xform(DROP) * _fine)
+		paint.set_shader_parameter(&"width", WIDTH * _fine / maxf(absf(global_scale.y), 0.01))
 		# A falling body turns through many angles: those paints are not worth keeping.
 		if absf(global_rotation) < 0.005 and _paints.size() < 256:
 			_paints[key] = paint

@@ -388,7 +388,9 @@ const PICTURES := {
 		"..soooood..d", "..sooooodd.d", "..soooood.dd", "..soooood...", "..ssssssd...", "............"],
 }
 
-static var _textures: Dictionary[StringName, ImageTexture] = {}
+## How far the ink reaches out around a picture, in the pixels it is painted at.
+const INK_WIDTH := 5.0
+static var _textures: Dictionary[StringName, Texture2D] = {}
 
 
 ## What each resource is drawn in, wherever it is counted.
@@ -440,6 +442,8 @@ static func price_tag(row: Button, id: StringName, dimmed := false) -> TextureRe
 	tag.name = "PriceTag"
 	tag.texture = picture(id, RESOURCE_COLORS[id])
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Its size is ours to say, not the picture's.
+	tag.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tag.stretch_mode = TextureRect.STRETCH_SCALE
 	tag.size = Vector2(side, side)
 	tag.modulate.a = 0.45 if dimmed else 1.0
@@ -454,22 +458,66 @@ static func price_tag(row: Button, id: StringName, dimmed := false) -> TextureRe
 	return tag
 
 
-static func texture(rune: Rune) -> ImageTexture:
+static func texture(rune: Rune) -> Texture2D:
 	return picture(rune.id, rune.color)
 
 
-static func picture(id: StringName, color: Color) -> ImageTexture:
+static func picture(id: StringName, color: Color) -> Texture2D:
 	var key := StringName(String(id) + color.to_html())
 	if not _textures.has(key):
 		_textures[key] = _paint(PICTURES[id], color)
 	return _textures[key]
 
 
-static func _paint(rows: Array, color: Color) -> ImageTexture:
+## Cut from coloured paper like all else in the game: its steps are smoothed to slanted cuts, and ink runs around it.
+static func _paint(rows: Array, color: Color) -> Texture2D:
 	var colors := {"o": color, "w": color.lerp(Color.WHITE, 0.75), "d": color.darkened(0.5), "s": Color(0.62, 0.42, 0.26)}
-	var image := Image.create(SIDE, SIDE, false, Image.FORMAT_RGBA8)
-	for y: int in SIDE:
-		for x: int in SIDE:
-			if colors.has(rows[y][x]):
-				image.set_pixel(x, y, colors[rows[y][x]])
-	return ImageTexture.create_from_image(image)
+	# A cell of room on every side, for the ink.
+	var cells: Array[String] = [".".repeat(SIDE + 2)]
+	for row: String in rows:
+		cells.append(".%s." % row)
+	cells.append(".".repeat(SIDE + 2))
+	cells = _smoother(_smoother(cells))
+	var wide := cells.size()
+	var cut := Image.create(wide, wide, false, Image.FORMAT_RGBA8)
+	var ink := Image.create(wide, wide, false, Image.FORMAT_RGBA8)
+	for y: int in wide:
+		for x: int in wide:
+			if colors.has(cells[y][x]):
+				cut.set_pixel(x, y, colors[cells[y][x]])
+				ink.set_pixel(x, y, Palette.DARK)
+	var size := wide * 2
+	cut.resize(size, size, Image.INTERPOLATE_BILINEAR)
+	ink.resize(size, size, Image.INTERPOLATE_BILINEAR)
+	var whole := Rect2i(0, 0, size, size)
+	var picture_of := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	for i: int in 12:
+		picture_of.blend_rect(ink, whole, Vector2i((Vector2.from_angle(TAU * i / 12.0) * INK_WIDTH).round()))
+	picture_of.blend_rect(cut, whole, Vector2i.ZERO)
+	picture_of.generate_mipmaps()
+	# Drawn small in many places, by nodes that keep hard pixels: the texture says itself how it is to be read.
+	var painted := CanvasTexture.new()
+	painted.diffuse_texture = ImageTexture.create_from_image(picture_of)
+	painted.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	return painted
+
+
+## Twice as fine, each corner of a stair cut off (the Scale2x rule).
+static func _smoother(cells: Array[String]) -> Array[String]:
+	var most := cells.size() - 1
+	var finer: Array[String] = []
+	for y: int in cells.size():
+		var top := ""
+		var bottom := ""
+		for x: int in cells.size():
+			var own := cells[y][x]
+			var up := cells[maxi(y - 1, 0)][x]
+			var down := cells[mini(y + 1, most)][x]
+			var left := cells[y][maxi(x - 1, 0)]
+			var right := cells[y][mini(x + 1, most)]
+			var cuts := up != down and left != right
+			top += (left if cuts and left == up else own) + (right if cuts and up == right else own)
+			bottom += (left if cuts and left == down else own) + (right if cuts and down == right else own)
+		finer.append(top)
+		finer.append(bottom)
+	return finer

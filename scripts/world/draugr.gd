@@ -4,7 +4,7 @@ extends Node2D
 
 enum State { CHASE, WINDUP, RECOVER }
 ## Columns of the head and chest in the sprite sheet, from the front and then from behind. Made by
-## tools/make_draugr_frames.gd. The Jarl lifts his axe and smashes, the others claw.
+## tools/make_dead.gd. The Jarl lifts his axe and smashes, the others claw.
 enum Pose { STAND, COIL, CLAW, LIFT, SMASH }
 
 const RADIUS := 16.0
@@ -88,7 +88,7 @@ const TOUCH_SLACK := 3.0
 var _touch_wait := 0.0
 var radius := RADIUS
 var knockback_taken := 1.0
-var bar_height := 80.0
+var bar_height := 98.0
 ## How white a hit turns the body.
 var hit_flash := 1.0
 ## What he cries when a blow hurts him and he still stands. The larger he is, the deeper.
@@ -218,7 +218,7 @@ func make_fodder() -> void:
 		take_numbers()
 
 
-## An elite's lit edge is its own colour, a boss's is gold: they are told from the crowd at a glance.
+## A named one is printed on foil (foil.gdshader), one material for them all. An elite's lit edge is its own colour, a boss's is gold: they are told from the crowd at a glance.
 func _light_rim() -> void:
 	var drawn := (_body.get_node_or_null(^"Edge") as PaperEdge) if is_node_ready() else null
 	if drawn == null:
@@ -227,6 +227,12 @@ func _light_rim() -> void:
 		drawn.light(BOSS_RIM)
 	elif elite_name != "":
 		drawn.light(elite_color.lightened(0.25))
+		if _foil == null:
+			_foil = ShaderMaterial.new()
+			_foil.shader = FOIL
+		for part: Node in _body.get_children():
+			if part is Sprite2D:
+				(part as Sprite2D).material = _foil
 
 
 func make_elite(index: int) -> void:
@@ -262,7 +268,24 @@ func make_elite(index: int) -> void:
 	queue_redraw()
 
 
+const FOIL: Shader = preload("res://shaders/foil.gdshader")
+static var _paint: CanvasItemMaterial
+static var _foil: ShaderMaterial
+
+
+## What every cut-out is painted with, one for all: no light of the room falls on it, so the room can be dark and he not.
+## Lit by the room, the dead were grey on grey a few steps from the hunter.
+static func unlit() -> CanvasItemMaterial:
+	if _paint == null:
+		_paint = CanvasItemMaterial.new()
+		_paint.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	return _paint
+
+
 func _ready() -> void:
+	for part: Node in _body.get_children():
+		if part is Sprite2D:
+			(part as Sprite2D).material = unlit()
 	Paper.edge(_body)
 	_light_rim()
 	_full_scale = _body.scale
@@ -383,9 +406,9 @@ func _draw() -> void:
 		# A shield in front of the chest.
 		draw_arc(Vector2(0, -bar_height * 0.45), radius * 1.3, -PI * 0.75, -PI * 0.25, 10, Color(Chanter.COLOR, 0.8), 3.0)
 	for i: int in ailments.burn_stacks():
-		draw_circle(Vector2(-14 + i * 7, -bar_height - 6.0), 2.5, Color(1.0, 0.5, 0.15))
+		Element.draw_mark(self, &"fire", Vector2(-14 + i * 8, -bar_height - 8.0), 5.0)
 	if ailments.shock > 0.0:
-		draw_circle(Vector2(10, -bar_height - 6.0), 2.5, Color(0.5, 0.75, 1.0))
+		Element.draw_mark(self, &"lightning", Vector2(12, -bar_height - 9.0), 6.0)
 	if _marks.x >= 2:
 		Mire.drip(self, bar_height, radius)
 
@@ -419,7 +442,8 @@ func take_hit(parts: Dictionary, knockback: Vector2, fling := knockback, crit :=
 	_knockback += knockback * knockback_taken
 	_flash = hit_flash
 	level.sound(&"hit", ground)
-	_show_hit(dealt, fling, Chanter.COLOR if ward_left > 0.0 else _strongest_color(parts), crit)
+	var element := Element.strongest(parts)
+	_show_hit(dealt, fling, Chanter.COLOR if ward_left > 0.0 else Element.COLORS[element], crit, element)
 	_lose_health(dealt, fling)
 	# One who falls has his death cry instead.
 	if health > 0.0 and dealt > 0.0 and _cry_left <= 0.0:
@@ -455,13 +479,13 @@ func can_be_culled() -> bool:
 
 
 ## Harder hits, measured against full health, look bigger.
-func _show_hit(dealt: float, push: Vector2, color: Color, crit := false) -> void:
+func _show_hit(dealt: float, push: Vector2, color: Color, crit := false, element: StringName = &"physical") -> void:
 	var weight := clampf(dealt / max_health, 0.0, 1.0)
 	var direction := Iso.to_screen(push).normalized()
 	_recoil = maxf(_recoil, lerpf(0.5, 1.0, weight) * recoil_taken)
 	if direction.x != 0.0:
 		_recoil_side = signf(direction.x)
-	level.add_effect(Sparks.create(position, _body.position + Vector2(0, -bar_height * 0.45) - direction * radius * 0.6, direction, color, lerpf(0.7, 1.3, weight)))
+	level.add_effect(Sparks.create(position, _body.position + Vector2(0, -bar_height * 0.45) - direction * radius * 0.6, direction, color, lerpf(0.7, 1.3, weight), element))
 	level.add_effect(DamageNumber.create(position + Vector2(0, 10.0 - bar_height), dealt, color, lerpf(0.8, 1.25, weight), crit))
 	if crit:
 		# Heard and felt apart from a plain hit. The stop is a plain one, so a volley of them cannot stutter.
@@ -701,7 +725,7 @@ func _animate() -> void:
 	_stretch_body(0.14 * thrust)
 	if _rising > 0.0:
 		_body.scale.y *= 1.0 - _rising / RISE_TIME
-	var tint := Color(0.55, 0.85, 1.25) if ailments.is_chilled() else elite_color
+	var tint := Color(0.55, 0.85, 1.25) if ailments.is_chilled() else elite_color.lerp(Color.WHITE, 0.0 if self is Boss else 0.6)
 	tint = tint.lerp(tint * ANGER, maxf(0.0, -thrust))
 	_body.modulate = tint.lerp(Color(4, 4, 4), _flash)
 	# Standing in front of the hunter and over him, he goes thin as tracing paper: a man under a pile
@@ -788,13 +812,3 @@ func _thrust() -> float:
 ## Taller and thinner above 0, lower and wider below.
 func _stretch_body(amount: float) -> void:
 	_body.scale *= Vector2(1.0 - amount, 1.0 + amount)
-
-
-func _strongest_color(parts: Dictionary) -> Color:
-	var colors := {&"lightning": Color(0.6, 0.8, 1.0), &"ice": Color(0.65, 1.0, 1.0),
-		&"fire": Color(1.0, 0.55, 0.2), &"physical": Color(1.0, 0.95, 0.85)}
-	var best: StringName = &"physical"
-	for element: StringName in parts:
-		if float(parts[element]) > float(parts.get(best, 0.0)):
-			best = element
-	return colors[best]

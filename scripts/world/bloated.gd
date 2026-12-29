@@ -28,7 +28,7 @@ func setup(p_level: Level, at: Vector2) -> void:
 	damage *= HARDER
 	_speed *= SLOWER
 	radius = 22.0
-	bar_height = 90.0
+	bar_height = 100.0
 	knockback_taken = 0.35
 	shard_count = 14
 

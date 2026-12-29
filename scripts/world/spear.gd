@@ -33,7 +33,7 @@ const SIDE_DAMAGE := 2.0
 const SIDE_WAIT := 2.625
 
 const LENGTH := 86.0
-const HAND := Vector2(0, -42)
+const HAND := Vector2(0, -30)
 const THRUST_TIME := 0.2
 const SPIN_TIME := 0.3
 const EDGE := Color(0.04, 0.07, 0.14, 0.95)
@@ -399,7 +399,7 @@ func _draw() -> void:
 				return
 			# Carried in his free hand, slanting outward, point up.
 			var side := -1.0 if player._facing.x < 0.0 else 1.0
-			paint(self, Vector2(side * 47.0, -112.0), Vector2(side * 0.5, -1.0).angle(), parts)
+			paint(self, Vector2(side * 32.0, -92.0), Vector2(side * 0.5, -1.0).angle(), parts)
 
 
 func _draw_wind_up(spec: SkillSpec) -> void:
@@ -428,7 +428,7 @@ static func paint(canvas: CanvasItem, tip: Vector2, angle: float, parts: Diction
 	canvas.draw_colored_polygon(PackedVector2Array([Vector2(0, 0), Vector2(-14, -7), Vector2(-28, 0)]), ICE.lerp(Color.WHITE, shine))
 	canvas.draw_colored_polygon(PackedVector2Array([Vector2(0, 0), Vector2(-28, 0), Vector2(-14, 7)]), ICE_DARK.lerp(ICE, shine))
 	if parts.has(&"fire"):
-		canvas.draw_circle(Vector2(-16, 0), 4.0, Color(1.0, 0.5, 0.15))
+		canvas.draw_circle(Vector2(-16, 0), 4.0, Element.COLORS[&"fire"])
 	if parts.has(&"lightning"):
-		canvas.draw_line(Vector2(-20, -3), Vector2(-8, 2), Color(1.0, 0.95, 0.5), 2.0)
+		canvas.draw_line(Vector2(-20, -3), Vector2(-8, 2), Element.COLORS[&"lightning"], 2.0)
 	canvas.draw_set_transform(Vector2.ZERO)
