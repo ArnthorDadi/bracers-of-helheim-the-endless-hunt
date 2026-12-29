@@ -99,6 +99,21 @@ The title has two, and both stay, each for its own case.
 
 **A card** is a row in a column: marked, its edge turns `lit` and the diamond stands before its name. No second frame, no white box.
 
+**A collectable card** (`DealtCard`, level up and the hoard) is a piece of paper held in the hand: name, picture in a window, what it is, what it does. Marked, it rises, its edge turns `lit`, and it tilts towards the mouse; under the keys it sways. The others step back in the hoard. The `screen effects` setting scales the tilt, and at 0 it lies still. Its words are `INK` on paper, a colour on it goes through `Palette.inked`.
+
+How rare it is shows in the ground behind the picture, always with the word printed under it where a thing has a rarity:
+
+| Rank | Ground | Rim |
+|---|---|---|
+| Common | The thing's own colour, dark | Paper |
+| Rare | The same, brighter | Blue |
+| Epic | A night with clouds at two depths | Violet |
+| Legendary | The night with cosmos foil: three sheets of shapes, the deeper sliding more, the tilt picking each one's colour, and sparks | All colours, shifting |
+
+**Its way in** is the reward, so it is never plain. On a level up the cards are thrown in face down and slapped on the table, then turn over one by one, the plainest first and the best last. An epic or legendary one trembles and shines through its back before it turns (0.4 and 0.72 s). Turned, each bursts with light, sparks and a jolt of the screen, more the rarer it is, and `card_rare`, `card_epic` or `card_legendary` sounds. In the hoard the cards fly out of the chest and burst as their reels land. A deal takes 1.2 s when all are plain, 2 s with one legendary and 3.4 s with three, and accept or a click ends it at once without taking a card. `Screen effects` scales the spin, the trembling and the jolt.
+
+Only a level's rises have a rarity. In the hoard it is a look alone (`HoardView.rank_of`): an artifact with a boon and a price is legendary, a rune is epic, the rest are plain.
+
 ## Motion
 
 | What | Value | From |

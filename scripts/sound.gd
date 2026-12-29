@@ -81,6 +81,13 @@ const EFFECTS := {
 	&"shrine": [-8.0, 0.0, 0.5],
 	&"cairn": [-8.0, 0.0, 0.5],
 	&"victory": [-5.0, 0.0, 1.0],
+	&"card_deal": [-14.0, 0.08, 0.05],
+	&"card_slap": [-8.0, 0.03, 0.05],
+	&"card_flip": [-9.0, 0.03, 0.05],
+	&"card_charge": [-11.0, 0.0, 0.2],
+	&"card_rare": [-9.0, 0.0, 0.1],
+	&"card_epic": [-7.0, 0.0, 0.1],
+	&"card_legendary": [-4.0, 0.0, 0.2],
 }
 const MUSIC: Array[StringName] = [&"title", &"dungeon", &"boss"]
 ## A track's fight layer: as long as the track and in its key, started with it and silent until a fight is on.

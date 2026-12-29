@@ -2983,20 +2983,19 @@ func _check_hoard() -> void:
 	_expect("no key but his choice closes it", hoard_view.visible and paused)
 	await hoard_press.call(&"ui_right")
 	_expect("right of the last reel is the first", hoard_view._cursor == 0)
-	# The prizes stand as a column of cards, each saying what it is and does, with the way out below them.
+	# The prizes stand side by side as cards, each saying what it is and does, with the way out below them.
 	var cards: Array = [hoard_view._card(0), hoard_view._card(1), hoard_view._card(2)]
-	await hoard_press.call(&"ui_up")
-	var top := hoard_view._cursor
+	await hoard_press.call(&"ui_left")
+	var last_card := hoard_view._cursor
 	await hoard_press.call(&"ui_down")
-	var round_again := hoard_view._cursor
-	for i: int in 3:
-		await hoard_press.call(&"ui_down")
-	var bottom := hoard_view._cursor
-	for i: int in 3:
-		await hoard_press.call(&"ui_up")
-	_expect("the prizes are a column of cards that up and down walk, round by way of Leave them all, and every card names its kind and says what it does",
-		cards[0].position.x == cards[1].position.x and cards[1].position.y > cards[0].end.y and cards[2].position.y > cards[1].end.y and cards[2].end.y < hoard_view.leave_rect().position.y
-		and cards[0].size.x > 3.0 * cards[0].size.y and top == 3 and round_again == 0 and bottom == 3 and hoard_view._cursor == 0
+	var way_out := hoard_view._cursor
+	await hoard_press.call(&"ui_up")
+	var back_on := hoard_view._cursor
+	await hoard_press.call(&"ui_right")
+	_expect("the prizes stand side by side as cards that left and right walk, up and down go to Leave them all and back, and every card names its kind and says what it does: %s" % [[last_card, way_out, back_on, hoard_view._cursor]],
+		cards[0].position.y == cards[1].position.y and cards[1].position.x > cards[0].end.x and cards[2].position.x > cards[1].end.x and cards[2].end.y < hoard_view.leave_rect().position.y
+		and cards[0].size.y > cards[0].size.x and last_card == 2 and way_out == 3 and back_on == 2 and hoard_view._cursor == 0
+		and range(3).all(func(i: int) -> bool: return hoard_view._cards[i].title == hoard_view._prizes[i].title() and hoard_view._cards[i].is_marked() == (i == 0) and hoard_view._cards[i].says_all())
 		and hoard_view._prizes.all(func(prize: Loot) -> bool: return HoardView.tag(prize) != "" and HoardView.card_words(prize) != ""))
 	var hoard_taken: Loot = hoard_view._prizes[0]
 	# The ring of the chest's opening stands still while the choice holds the fight, so count from there.
@@ -6734,21 +6733,29 @@ func _check_levels() -> void:
 	await press.call(&"ui_accept")
 	_expect("it hears nothing at first: he was hammering keys in a fight", not view.is_listening() and view.visible and growth.waiting == 1)
 	view.deaf = 0.0
+	var face_down := not view.is_settled()
+	await press.call(&"ui_accept")
+	_expect("the cards are dealt face down, and accept turns them all over at once and takes none", face_down and view.is_settled() and view.visible and growth.waiting == 1)
 	await press.call(&"skill_1")
 	_expect("no key but his choice closes it", view.visible and paused and growth.waiting == 1)
 	_expect("the HUD and the map are away while he chooses, and the mark starts on the middle card", not _main.hud.visible and not _main.minimap.visible and view.cursor == 1)
+	# The rises stand side by side as cards with the two buttons under them: left and right walk the cards, round the
+	# ends, and up and down take the row and each button in turn.
 	await press.call(&"ui_left")
-	# The rises stand as a column of cards with the two buttons under them: up and down walk it, round the ends.
-	await press.call(&"ui_up")
-	var rise_top := view.cursor
-	for i: int in 4:
-		await press.call(&"ui_down")
-	var rise_bottom := view.cursor
-	await press.call(&"ui_right")
-	var on_skip := view.cursor
+	var rise_first := view.cursor
+	await press.call(&"ui_left")
+	var rise_last := view.cursor
 	await press.call(&"ui_down")
-	_expect("the rises are a column of wide cards that up and down walk, with the two buttons under them: %d, %d" % [rise_bottom, on_skip], on_skip == LevelView.SKIP and view.card_rect(0).position.x == view.card_rect(1).position.x and view.card_rect(1).position.y > view.card_rect(0).end.y
-		and view.card_rect(2).position.y > view.card_rect(1).end.y and view.card_rect(0).size.x > 3.0 * view.card_rect(0).size.y and rise_top == 0 and rise_bottom == LevelView.SKIP and view.cursor == 0)
+	await press.call(&"ui_down")
+	var on_skip := view.cursor
+	await press.call(&"ui_right")
+	var stays := view.cursor
+	await press.call(&"ui_down")
+	var rise_back := view.cursor
+	await press.call(&"ui_right")
+	_expect("the rises are cards side by side that left and right walk, with the two buttons under them: %s" % [[rise_first, rise_last, on_skip, stays, rise_back, view.cursor]], on_skip == LevelView.SKIP and view.card_rect(0).position.y == view.card_rect(1).position.y and view.card_rect(1).position.x > view.card_rect(0).end.x
+		and view.card_rect(2).position.x > view.card_rect(1).end.x and view.card_rect(LevelView.REROLL).position.y > view.card_rect(0).end.y and view.card_rect(LevelView.SKIP).end.y < view.size.y - ScreenFrame.BOTTOM
+		and view.card_rect(0).size.y > view.card_rect(0).size.x and rise_first == 0 and rise_last == 2 and stays == LevelView.SKIP and rise_back == 2 and view.cursor == 0)
 	# Esc does not skip the choice: it pauses over it, without the row that would lose it, and comes back to it.
 	await press.call(&"ui_cancel")
 	var paused_over := _main.pause_menu.visible and view.visible and paused

@@ -20,7 +20,7 @@ At a glance, without reading the body text:
 - **Sub-line:** one sentence under the heading, quiet colour. Says what to do here, not a story. Optional.
 - **Purse:** on the heading's line, at the right edge of the box. Only the currencies this screen spends. *Today: five different places.*
 - **Hint line:** bottom right of the box, quiet colour, on every screen: `Arrows  choose    Enter  select    Esc  back`. A screen adds its own keys to the left of these. A screen with no way back leaves "Esc back" out. *Today: three forms, and none on the screens that stop a fight.*
-- **Choices:** in the middle. Cards in one column, lists in one column.
+- **Choices:** in the middle. Lists in one column, and cards in one column too, but for the collectable cards (`DealtCard`: level up and the hoard), which stand side by side, three at most.
 
 ## How many choices
 
@@ -34,12 +34,13 @@ The same on every screen. He can change the keys; these are the actions.
 
 | Action | Keys as shipped | Does |
 |---|---|---|
-| Move | Arrows, and the move keys (W A S D) | Next choice. Up and down in a column. Left and right change a slider, or step between buttons side by side. |
+| Move | Arrows, and the move keys (W A S D) | Next choice. Up and down in a column. Left and right change a slider, or step between buttons or collectable cards side by side. |
 | Accept | Enter, Space, left click | Takes the marked choice. This is the engine's fixed accept action; the dodge key does not accept. *Today: the hoard also takes the dodge key.* |
 | Back | Esc | One step back: sub-page to page, page to game. |
 | Tab left, tab right | Q, E | On tabbed screens only. |
 
 - **The mouse marks what it is over** and a click takes it. Keys and mouse always agree on which choice is marked.
+- **A row of collectable cards:** left and right walk it round the ends. Down goes to the buttons under it, one by one, and then back to the card he was on.
 - **Lists and columns wrap:** down from the last is the first. Where buttons stand under the cards, cards and buttons are one loop: down from the last card is the left button, down from a button is the first card, up from the first card is the left button. Left and right step between buttons side by side and do nothing on a card. *Today: menus wrap; choice screens stop on up and down, and left and right walk the cards round.*
 - **A choice he cannot take stays visible**, dimmed, says why ("12 more gold"), and can be marked but not taken. Accept on it plays the deny sound. *Today: menus skip a row he cannot take.*
 

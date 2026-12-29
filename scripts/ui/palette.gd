@@ -28,6 +28,8 @@ const BETTER := Color(0.55, 0.94, 0.55)
 const WORSE := Color(1.0, 0.54, 0.45)
 const SOUL := Color(0.55, 0.95, 0.85)
 const RENOWN := Color(0.35, 0.85, 1.0)
+## Words printed on paper: the face of a collectable card.
+const INK := Color(0.09, 0.08, 0.11)
 
 ## Every colour words are written in. Each must be readable on a panel and on the dimmed game.
 const WORDS: Array[Color] = [ICE, TEXT, IDLE, QUIET, DIMMED, LIT, GOLD, DANGER, BETTER, WORSE, SOUL, RENOWN]
@@ -47,6 +49,14 @@ static func faded(color: Color, seen: float) -> Color:
 ## What lies over the game behind a full screen.
 static func dim() -> Color:
 	return Color(DARK, DIM_ALPHA)
+
+
+## A colour dark enough to be read on pale paper, still its own hue, with some to spare for light that falls on it.
+static func inked(color: Color, page: Color) -> Color:
+	var made := color
+	while contrast(made, page) < LEAST_CONTRAST + 1.5:
+		made = made.darkened(0.08)
+	return made
 
 
 ## How far two colours stand apart, 1 to 21, as WCAG counts it. Both are taken as solid: lay a see-through one

@@ -38,6 +38,9 @@ func _initialize() -> void:
 	_test_screen_frame()
 	_test_choice_card()
 	_test_choice_screen()
+	_test_dealt_card()
+	_test_choice_row()
+	_test_card_entrance()
 	_test_hover_card()
 	_test_button_note()
 	_test_low_cards()
@@ -48,7 +51,7 @@ func _initialize() -> void:
 
 
 ## How many colours each folder of menu scripts still writes out itself. Lower it when one moves to Palette; never raise it.
-const COLORS_WRITTEN := {"ui": 161, "home": 70, "menu": 21}
+const COLORS_WRITTEN := {"ui": 154, "home": 70, "menu": 21}
 
 
 func _check(label: String, actual: Variant, expected: Variant) -> void:
@@ -3175,6 +3178,154 @@ func _test_choice_card() -> void:
 	card.mark_quietly()
 	_check("marked quietly, it takes the focus without a sound", [card.has_focus(), UiSound.heard.size(), card.process_mode], [true, 0, Node.PROCESS_MODE_ALWAYS])
 	card.queue_free()
+
+
+## The collectable card of the level up and the hoard: it leans to the mouse, sways under the keys, says all it has to.
+func _test_dealt_card() -> void:
+	var card := DealtCard.new()
+	root.add_child(card)
+	card.title = "Megingjord"
+	_check("a dealt card stands upright, and its name is in the tree for a reader", [card.get_combined_minimum_size(), card.text, DealtCard.FACE.y > DealtCard.FACE.x], [DealtCard.FACE, "Megingjord", true])
+	for i: int in 30:
+		card._process(1.0 / 60.0)
+	_check("unmarked it lies flat", [card.is_marked(), card.tilt()], [false, Vector2.ZERO])
+	card.position = -card.get_global_mouse_position() - Vector2(4000, 4000)
+	card.mark_quietly()
+	for i: int in 30:
+		card._process(1.0 / 60.0)
+	var swayed := card.tilt().length()
+	_check("marked by the keys it sways", [card.is_marked(), swayed > 0.05, swayed < 0.6], [true, true, true])
+	card.position = card.get_global_mouse_position() - DealtCard.FACE * Vector2(0.95, 0.1)
+	card.position = card.position + card.get_local_mouse_position() - DealtCard.FACE * Vector2(0.95, 0.1)
+	for i: int in 60:
+		card._process(1.0 / 60.0)
+	_check("under the mouse it leans that way: right and up", [card.tilt().x > 0.8, card.tilt().y < -0.7], [true, true])
+	var effects := Settings.screen_effects
+	Settings.screen_effects = 0.0
+	for i: int in 90:
+		card._process(1.0 / 60.0)
+	_check("with screen effects off it lies still", card.tilt().length() < 0.01, true)
+	Settings.screen_effects = effects
+	var said: Array[String] = []
+	card.chosen.connect(said.append.bind("chosen"))
+	card.refused.connect(said.append.bind("refused"))
+	card.pressed.emit()
+	card.locked = "Not yet"
+	card.pressed.emit()
+	_check("it is taken and refused as every card", said, ["chosen", "refused"])
+	card.locked = ""
+	# Nothing it has to say is cut: every artifact and rune in the hoard's size, every rise and side weapon in the level's.
+	var cut: PackedStringArray = []
+	for one: Array in Artifacts.ALL:
+		card.body = Artifacts.says(one[0])
+		if not card.says_all():
+			cut.append(one[1])
+	for rune: Rune in RuneLibrary.all():
+		card.body = rune.short
+		if not card.says_all():
+			cut.append(rune.title)
+	card.queue_free()
+	var large := DealtCard.new(LevelView.CARD)
+	root.add_child(large)
+	var growth := Growth.new()
+	for rise: int in range(Growth.RISES.size()) + range(Growth.SIDE_BASE, Growth.SIDE_BASE + Growth.SIDE.size()):
+		for held: int in [0, 3]:
+			growth.taken.clear()
+			for i: int in held:
+				growth.taken.append(rise)
+			large.body = growth.words(rise)
+			large.held = LevelView.held_text(rise, growth.held(rise), growth.worth(rise))
+			if not large.says_all():
+				cut.append(Growth.title(rise))
+	large.queue_free()
+	_check("nothing a dealt card has to say is cut", cut, PackedStringArray())
+	_check("a prize with a boon and a price looks legendary, a rune epic, the rest plain",
+		[HoardView.rank_of(Loot.of_artifact(&"gungnir")), HoardView.rank_of(Loot.of_artifact(&"whetstone")), HoardView.rank_of(Loot.of_rune(RuneLibrary.find(&"haste"))), HoardView.rank_of(Loot.of_gold(5))], [3, 0, 2, 0])
+	var faint: PackedStringArray = []
+	for tint: Color in Palette.WORDS + [Growth.TIERS[1][2], Growth.TIERS[2][2], Growth.TIERS[3][2]]:
+		if Palette.contrast(Palette.inked(tint, Paper.EDGE), Paper.EDGE) < Palette.LEAST_CONTRAST:
+			faint.append(tint.to_html())
+	_check("every colour inked onto paper can be read on it", faint, PackedStringArray())
+
+
+## Dealt face down, a card flies in, trembles if it is rare, turns over and bursts; or all at once for who will not wait.
+func _test_card_entrance() -> void:
+	var run := func(card: DealtCard, time: float) -> void:
+		for i: int in roundi(time * 60.0):
+			card._process(1.0 / 60.0)
+	var plain := DealtCard.new()
+	var great := DealtCard.new()
+	great.rank = 3
+	for card: DealtCard in [plain, great]:
+		root.add_child(card)
+	_check("a card nobody dealt lies still", [plain.is_settled(), plain._sparks.size()], [true, 0])
+	var jolts: Array[float] = []
+	great.jolted.connect(jolts.append)
+	great.enter(0.1, Vector2(0, 400), 0, 1.4)
+	great.mark_quietly()
+	_check("dealt, it is not seen until its turn", [great.is_settled(), great._paper.visible], [false, false])
+	run.call(great, 0.6)
+	_check("it slaps down on its place, its back up, without its light", [great._paper.visible, great._paper.position.length() < 1.0, jolts.size(), great._charge < 0.05, great.tilt()], [true, true, 1, true, Vector2.ZERO])
+	run.call(great, 0.7)
+	_check("a legendary one trembles before it turns", [great._charge > 0.6, great._sparks.size()], [true, 0])
+	run.call(great, 0.5)
+	_check("and turned, it bursts and lies face up", [great.is_settled(), great._sparks.size() > 40, jolts.size(), jolts.max() > 8.0], [true, true, 2, true])
+	run.call(great, 3.0)
+	_check("its sparks go out, and a little shine stays", [great._sparks.size(), great._charge > 0.2], [0, true])
+	plain.enter(0.0, Vector2(0, 400), 0, 0.6)
+	plain.settle()
+	_check("one who will not wait sees it all at once, burst and all", [plain.is_settled(), plain._sparks.size()], [true, DealtCard.SPARKS[0]])
+	_check("the rarer, the more of it", [DealtCard.SPARKS, DealtCard.JOLT, DealtCard.RAYS, DealtCard.CHARGE].all(func(steps: Array) -> bool:
+		return range(3).all(func(i: int) -> bool: return steps[i] <= steps[i + 1])), true)
+	plain.queue_free()
+	great.queue_free()
+	var before := paused
+	var screen := ChoiceScreen.new()
+	root.add_child(screen)
+	screen.in_row = true
+	for rank: int in [3, 0, 2]:
+		var card := DealtCard.new()
+		card.rank = rank
+		screen.add_card(card)
+	screen.open()
+	var turns: Array = range(3).map(func(i: int) -> float: return (screen.card(i) as DealtCard)._turns_at)
+	_check("the plainest turns first and the best last, the whole deal under three seconds", [turns[1] < turns[2], turns[2] < turns[0], turns[0] < 3.0, screen.is_settled()], [true, true, true, false])
+	screen.settle()
+	_check("a deal is ended at once", screen.is_settled(), true)
+	screen.close()
+	screen.queue_free()
+	paused = before
+
+
+## Cards side by side: left and right walk them, up and down go to the buttons and back to the card he was on.
+func _test_choice_row() -> void:
+	var before := paused
+	var screen := ChoiceScreen.new()
+	root.add_child(screen)
+	screen.in_row = true
+	screen.deaf = 0.0
+	for i: int in 3:
+		screen.add_card(DealtCard.new())
+	for label: String in ["Again", "Skip"]:
+		screen.add_button(CarvedButton.new(label))
+	screen.start = 1
+	screen.open()
+	var to := func(from: int, side: Side) -> int:
+		var stop := screen._stops[from]
+		return screen._stops.find(stop.get_node(stop.get_focus_neighbor(side)))
+	_check("left and right walk a row of cards, round the ends", [to.call(1, SIDE_LEFT), to.call(1, SIDE_RIGHT), to.call(0, SIDE_LEFT), to.call(2, SIDE_RIGHT)], [0, 2, 2, 0])
+	screen.cursor = 2
+	_check("down goes to the buttons, one by one, and back to the card he was on", [to.call(2, SIDE_BOTTOM), to.call(3, SIDE_BOTTOM), to.call(4, SIDE_BOTTOM), to.call(2, SIDE_TOP), to.call(3, SIDE_TOP)], [3, 4, 2, 4, 3 - 1])
+	var walked: Array[int] = []
+	for i: int in 3:
+		screen.step(1)
+		walked.append(screen.cursor)
+	screen.step(-1)
+	walked.append(screen.cursor)
+	_check("W and S walk the same way", walked, [3, 4, 2, 4] as Array[int])
+	screen.close()
+	screen.queue_free()
+	paused = before
 
 
 func _test_choice_screen() -> void:

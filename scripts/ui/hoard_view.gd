@@ -1,9 +1,9 @@
 class_name HoardView
 extends Control
 ## The opening of a hoard, the one golden chest of a map, as a gamble: the fight stands still, the lid flies,
-## and three cards stand in a column over the chest, each with a reel at its left end. Two spin and land on a prize each. The third stays dark unless the
+## and three collectable cards (DealtCard) stand side by side over the chest, each with a reel in its window. Two spin and land on a prize each. The third stays dark unless the
 ## hoard is a rich one or a king's: then it catches light and spins too. Then he takes ONE of what they
-## landed on, each card saying what its prize is and does: the mouse or up and down pick a card, a click or the accept key takes it. Any key lands
+## landed on, each card saying what its prize is and does: the mouse or left and right pick a card, a click or the accept key takes it. Any key lands
 ## every reel at once before that. There is no way out but to choose.
 
 signal chosen(prize: Loot)
@@ -25,12 +25,13 @@ const QUIET := Palette.QUIET
 const DEAF := 0.3
 const RAYS: Array[int] = [8, 12, 18]
 const COINS: Array[int] = [26, 44, 80]
-## A prize's card: the reel's window stands at its left end, its words beside it. The cards stand in a column.
-const REEL := 88.0
-const REEL_GAP := 12.0
-const CARD_WIDE := 600.0
-## The column stands left of the middle, so what a bracer or a rune would change has room beside it.
-const CARD_SHIFT := 110.0
+## The cards stand side by side, right of the middle: his bracer and numbers are left of them, and what a prize
+## does in full stands on their right.
+const CARD_GAP := 18.0
+const CARD_SHIFT := 26.0
+## A picture in a card's window, and how far apart two of them run.
+const PICTURE := 112.0
+const RUN := 150.0
 ## A support he may give up, and what lies between two of them.
 const SWAP_LINE := 38.0
 const SWAP_GAP := 10.0
@@ -75,16 +76,22 @@ var _strips: Array[Array] = []
 var _age := 0.0
 ## How many reels have landed, and the picture each showed last, for their sounds.
 var _landed := 0
+## How far the cards shake now, in pixels.
+var _shake := 0.0
+## What each card says now, so it is printed only when that changes.
+var _told: Array[Loot] = [null, null, null]
 var _ticked: Array[int] = [0, 0, 0]
 var _opened := false
 var _lit := false
 ## The reel whose prize he is about to take.
 var _cursor := 0
+## The card he left for "Leave them all".
+var _from := 0
 ## Each is [place, speed, size], thrown when the lid flies.
 var _coins: Array[Array] = []
 var _dice := RandomNumberGenerator.new()
-## One for each reel: it cuts off the pictures that run through it.
-var _windows: Array[Control] = []
+## One for each reel, which runs in its window.
+var _cards: Array[DealtCard] = []
 
 
 func _init() -> void:
@@ -92,12 +99,14 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	for reel: int in REELS:
-		var window := Control.new()
-		window.clip_contents = true
-		window.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		window.draw.connect(_draw_strip.bind(reel))
-		add_child(window)
-		_windows.append(window)
+		var card := DealtCard.new()
+		# This view walks them itself.
+		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.focus_mode = Control.FOCUS_NONE
+		card.draw_window = _draw_strip.bind(reel)
+		card.jolted.connect(func(far: float) -> void: _shake = maxf(_shake, far))
+		add_child(card)
+		_cards.append(card)
 	_compare.bbcode_enabled = true
 	_compare.fit_content = true
 	_compare.scroll_active = false
@@ -261,7 +270,7 @@ func _draw_his(font: Font) -> void:
 ## Where the chest stood, a fallen boss leaves his crown in a red light.
 func _draw_crown(at: Vector2, since: float) -> void:
 	var risen := clampf(since / 0.4, 0.0, 1.0) if _opened else 0.0
-	var side := 132.0
+	var side := 92.0
 	var bob := sin(_age * 2.2) * 4.0 * risen
 	var place := Rect2(at + Vector2(-side / 2.0, -side - 10.0 - 26.0 * risen + bob), Vector2(side, side))
 	draw_set_transform(at, 0.0, Vector2(1.0, 0.4))
@@ -272,19 +281,19 @@ func _draw_crown(at: Vector2, since: float) -> void:
 	draw_texture_rect(RuneArt.picture(&"cuff" if wakes else &"crown", _hue().lerp(Color.WHITE if wakes else GOLD, 0.5 * risen)), place, false, Color(1, 1, 1, 0.55 + 0.45 * risen))
 
 
-## Where a prize's card stands: one under the other.
+## Where a prize's card stands: side by side.
 func _card(reel: int) -> Rect2:
-	return Rect2((size.x - CARD_WIDE) / 2.0 - CARD_SHIFT, size.y * 0.245 + reel * (REEL + REEL_GAP), CARD_WIDE, REEL)
+	var wide := REELS * DealtCard.FACE.x + (REELS - 1) * CARD_GAP
+	return Rect2(Vector2((size.x - wide) / 2.0 - CARD_SHIFT + reel * (DealtCard.FACE.x + CARD_GAP), size.y * 0.245), DealtCard.FACE)
 
 
-## Where a reel's window stands: the left end of its card.
-func _window(reel: int) -> Rect2:
-	return Rect2(_card(reel).position, Vector2(REEL, REEL))
-
-
-## The pictures that run down through a window: the one in it slides out below while the next comes in from above.
-func _draw_strip(reel: int) -> void:
-	if not _opened or reel >= _prizes.size() or (reel == 2 and not _lit):
+## The pictures that run down through a card's window: the one in it slides out below while the next comes in from
+## above. The third, not yet lit, is barred.
+func _draw_strip(canvas: CanvasItem, hole: Rect2, reel: int) -> void:
+	if not _opened:
+		return
+	if reel >= _prizes.size() or (reel == 2 and not _lit):
+		_draw_bars(canvas, hole)
 		return
 	var place := _place(reel)
 	var strip: Array = _strips[reel]
@@ -292,7 +301,69 @@ func _draw_strip(reel: int) -> void:
 	var slid := place - first
 	for step: int in 2:
 		if first + step < strip.size():
-			_draw_prize(_windows[reel], strip[first + step], Rect2(Vector2.ZERO, Vector2(REEL, REEL)).grow(-REEL * 0.16), Vector2(0.0, (slid - step) * REEL))
+			_draw_picture(canvas, strip[first + step], Rect2(hole.get_center() - Vector2.ONE * PICTURE / 2.0 + Vector2(0.0, (slid - step) * RUN), Vector2.ONE * PICTURE))
+
+
+## Shut. While the others spin it flickers: it may yet light.
+func _draw_bars(canvas: CanvasItem, hole: Rect2) -> void:
+	var teasing := _age >= LANDS[1] and _age < TEASE_ENDS
+	var flicker := 0.5 + 0.5 * sin(_age * 38.0) if teasing else 0.0
+	for bar: int in 3:
+		canvas.draw_rect(Rect2(hole.size.x * (0.25 + 0.25 * bar) - 4.0, 12.0, 8.0, hole.size.y - 24.0), GOLD.darkened(0.6).lerp(GOLD, flicker))
+
+
+## A prize on a card: its picture alone. The ground behind it is the card's.
+func _draw_picture(canvas: CanvasItem, prize: Loot, rect: Rect2) -> void:
+	match prize.kind:
+		Loot.Kind.RUNE:
+			canvas.draw_texture_rect(RuneArt.texture(prize.rune), rect, false)
+			if prize.rune.level > 1:
+				ItemArt.draw_count(canvas, rect, prize.rune.level)
+		Loot.Kind.ARTIFACT:
+			canvas.draw_texture_rect(RuneArt.picture(StringName("relic_%s" % prize.artifact), Artifacts.tint(prize.artifact)), rect, false)
+		_:
+			_draw_prize(canvas, prize, rect)
+
+
+## How rare a prize's card looks, by the places of Growth.TIERS. Prizes have no rarity of their own: it is a look and
+## nothing more. An artifact with a great boon and a price is legendary, a rune is epic, the rest are plain.
+static func rank_of(prize: Loot) -> int:
+	match prize.kind:
+		Loot.Kind.ARTIFACT:
+			return 3 if Artifacts.has_price(prize.artifact) else 0
+		Loot.Kind.RUNE:
+			return 2
+	return 0
+
+
+## Makes the cards say what is known: nothing while a reel spins, all of it once it has landed.
+func _tell_cards() -> void:
+	for reel: int in REELS:
+		var card := _cards[reel]
+		card.visible = _opened and _swap == null
+		card.position = _card(reel).position + (Vector2(sin(_age * 90.0), cos(_age * 71.0)) * _shake * Settings.screen_effects).round()
+		var has := reel < _prizes.size()
+		var done := has and _age >= LANDS[reel]
+		card.spinning = _opened and not done and (has or _age < TEASE_ENDS)
+		card.lit = has and is_choosing() and reel == _cursor
+		card.aside = (reel == 2 and not _lit) or (is_choosing() and not card.lit)
+		var rank := rank_of(_prizes[reel]) if has else 0
+		if has and not done and DealtCard.CHARGE[rank] > 0.0 and _age > LANDS[reel] - DealtCard.CHARGE[rank]:
+			# It is slowing down on something great.
+			card.tremble(1.0 - (LANDS[reel] - _age) / DealtCard.CHARGE[rank], rank)
+		var said := _prizes[reel] if done else null
+		if said == _told[reel]:
+			continue
+		_told[reel] = said
+		card.title = said.title() if done else ""
+		card.body = card_words(said) if done else ""
+		# A support that would not feed his skill says so on the card itself, in the Gear screen's own words and
+		# colour. So does a rune he has already, and a skill rune that would take the place of the skill he casts.
+		var corner := corner_of(said) if done else ["", QUIET]
+		card.note = corner[0]
+		card.note_color = corner[1]
+		card.color = said.color() if done else GOLD.darkened(0.3)
+		card.rank = rank if done else 0
 
 
 ## Spins for these prizes, the least of them first, so the best lands last.
@@ -307,12 +378,15 @@ func open(prizes: Array[Loot], p_tier: int) -> void:
 	_lit = false
 	# On the best of them, which landed last.
 	_cursor = _prizes.size() - 1
+	_from = _cursor
 	_swap = null
 	replaced = null
 	_compared = null
 	_compare.hide()
 	_coins.clear()
 	_dice.seed = 7 + tier
+	for card: DealtCard in _cards:
+		card.hide()
 	_strips.clear()
 	for reel: int in _prizes.size():
 		var strip: Array[Loot] = []
@@ -412,21 +486,23 @@ func handle(event: InputEvent) -> void:
 				leave()
 			return
 		for reel: int in _prizes.size():
-			if _card(reel).grow(REEL_GAP / 2.0).has_point((event as InputEventMouse).position):
+			if _card(reel).grow(CARD_GAP / 2.0).has_point((event as InputEventMouse).position):
 				if _cursor != reel:
 					_cursor = reel
 					UiSound.move()
 				if event is InputEventMouseButton and event.is_pressed() and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 					take(reel)
 		return
-	# The cards stand in a column with "Leave them all" below: up and down walk it, round the ends as every list.
-	# Left and right walk the cards too, round and round, as they did when the reels stood side by side.
+	# The cards stand side by side with "Leave them all" below: left and right walk the cards, round and round, and
+	# up or down goes to the way out and back to the card he was on.
 	for way: int in [-1, 1]:
 		if event.is_action_pressed(&"ui_up" if way < 0 else &"ui_down") or event.is_action_pressed(&"move_up" if way < 0 else &"move_down"):
-			var next := posmod(_cursor + way, _prizes.size() + 1)
-			if next != _cursor:
-				_cursor = next
-				UiSound.move()
+			if _cursor < _prizes.size():
+				_from = _cursor
+				_cursor = _prizes.size()
+			else:
+				_cursor = clampi(_from, 0, _prizes.size() - 1)
+			UiSound.move()
 			return
 		if event.is_action_pressed(&"ui_left" if way < 0 else &"ui_right") or event.is_action_pressed(&"move_left" if way < 0 else &"move_right"):
 			# From the way out under them, left is the last card and right the first.
@@ -437,7 +513,7 @@ func handle(event: InputEvent) -> void:
 		take(_cursor)
 
 
-## Where "Leave them all" stands, under the column of cards.
+## Where "Leave them all" stands, under the cards.
 func leave_rect() -> Rect2:
 	return Rect2(size.x / 2.0 - CARD_SHIFT - 110.0, size.y - 58.0, 220.0, 36.0)
 
@@ -456,8 +532,8 @@ func is_swapping() -> bool:
 
 ## Where a support he may give up stands: one line each, a list where the reels were.
 func swap_rect(choice: int) -> Rect2:
-	var wide := _card(0).size.x
-	return Rect2(_window(0).position.x, _window(0).position.y + choice * (SWAP_LINE + SWAP_GAP), wide, SWAP_LINE)
+	var first := _card(0)
+	return Rect2(first.position.x, first.position.y + choice * (SWAP_LINE + SWAP_GAP), _card(REELS - 1).end.x - first.position.x, SWAP_LINE)
 
 
 ## He gives up this support for the rune he took.
@@ -553,8 +629,8 @@ func _refresh_compare() -> void:
 	_compared = prize
 	_compare.text = compare_words(prize)
 	_compare.visible = _compare.text != ""
-	_compare.position = Vector2(_card(0).end.x + 30.0, _card(0).position.y)
-	_compare.size = Vector2(maxf(200.0, size.x - _compare.position.x - 24.0), 0.0)
+	_compare.position = Vector2(_card(REELS - 1).end.x + 24.0, _card(0).position.y)
+	_compare.size = Vector2(maxf(200.0, size.x - _compare.position.x - 16.0), 0.0)
 
 
 ## He takes the prize of this reel, and the rest is gone.
@@ -585,9 +661,13 @@ func _process(delta: float) -> void:
 
 func _step(delta: float) -> void:
 	_age += delta
+	_shake = maxf(0.0, _shake * exp(-9.0 * delta) - delta)
 	if not _opened and _age >= SHAKE:
 		_opened = true
 		Sound.play(&"equip")
+		# The cards fly out of it, their reels already running.
+		for reel: int in REELS:
+			_cards[reel].enter(reel * 0.08, Vector2(size.x / 2.0 - CARD_SHIFT, size.y * 0.84) - _card(reel).get_center(), reel)
 		for i: int in COINS[tier]:
 			_coins.append([Vector2(_dice.randf_range(-60.0, 60.0), 0.0), Vector2(_dice.randf_range(-260.0, 260.0), _dice.randf_range(-760.0, -360.0)), _dice.randf_range(4.0, 7.0)])
 	for coin: Array in _coins:
@@ -603,13 +683,14 @@ func _step(delta: float) -> void:
 			_ticked[reel] = at
 			Sound.play(&"ui_move", -6.0, 0.9 + 0.5 * _turned(reel))
 	while _landed < _prizes.size() and _age >= LANDS[_landed]:
-		Sound.play(&"pickup_rare" if _prizes[_landed].is_special() else &"pickup", 0.0, pow(2.0, Drop.SCALE[_landed * 2] / 12.0))
+		# A card that shines has a sound of its own. The rest climb.
+		var rank := rank_of(_prizes[_landed])
+		if DealtCard.SHOWN[rank] == &"":
+			Sound.play(&"pickup_rare" if _prizes[_landed].is_special() else &"pickup", 0.0, pow(2.0, Drop.SCALE[_landed * 2] / 12.0))
+		_cards[_landed].settle()
+		_cards[_landed].burst(rank)
 		_landed += 1
-	for reel: int in REELS:
-		_windows[reel].visible = _swap == null
-		_windows[reel].position = _window(reel).position
-		_windows[reel].size = _window(reel).size
-		_windows[reel].queue_redraw()
+	_tell_cards()
 	queue_redraw()
 
 
@@ -650,8 +731,6 @@ func _draw() -> void:
 	if _swap != null:
 		_draw_swap(font)
 		return
-	if _opened:
-		_draw_reels(font)
 	# Its name comes last, once it is known how rich it was.
 	var known := _age - shown_after()
 	if known >= 0.0:
@@ -752,59 +831,8 @@ func _draw_chest(at: Vector2, since: float) -> void:
 		draw_rect(Rect2(corner + Vector2(0, -2.0), Vector2(wide * BLOCK, 4.0)), Color(GOLD, _age / SHAKE))
 
 
-## The three windows: their boards, frames, and what each landed on. The pictures themselves are drawn by the
-## windows (_draw_strip), which cut them off at their edges.
-func _draw_reels(font: Font) -> void:
-	for reel: int in REELS:
-		var card := _card(reel)
-		var window := _window(reel)
-		Paper.sheet(self, card)
-		draw_rect(card, PANEL)
-		var has := reel < _prizes.size()
-		var done := has and _age >= LANDS[reel]
-		var color := GOLD.darkened(0.3)
-		if done:
-			var prize := _prizes[reel]
-			color = prize.color()
-			var flash := maxf(0.0, 1.0 - (_age - LANDS[reel]) / 0.25)
-			if prize.is_special():
-				# A wash of its colour across the card, as rare loot has a pillar on the ground.
-				var pulse := 0.75 + sin(_age * 4.0 + reel) * 0.25
-				draw_rect(Rect2(window.end.x, card.position.y, card.size.x - REEL, card.size.y), Color(color, 0.07 * pulse))
-			draw_rect(card.grow(6.0 * flash), Color(color, 0.5 * flash))
-			# Everything he needs to choose stands on the card: its name, what kind of thing it is, what it does.
-			var left := window.end.x + 20.0
-			var wide := card.end.x - left - 16.0
-			# A support that would not feed his skill says so on the card itself, in the Gear screen's own words and colour.
-			# So does a rune he has already, and a skill rune that would take the place of the skill he casts.
-			var corner := corner_of(prize)
-			draw_rect(window, Color(color, 0.16))
-			_say(font, Vector2(left, card.position.y + 32.0), prize.title(), TypeScale.LEAD, color, HORIZONTAL_ALIGNMENT_LEFT, wide - TAG_ROOM)
-			_say(font, Vector2(card.end.x - 16.0 - TAG_ROOM, card.position.y + 28.0), corner[0], TypeScale.SMALL, corner[1], HORIZONTAL_ALIGNMENT_RIGHT, TAG_ROOM)
-			draw_multiline_string_outline(font, Vector2(left, card.position.y + 57.0), card_words(prize), HORIZONTAL_ALIGNMENT_LEFT, wide, TypeScale.BODY, 2, TypeScale.outline_of(TypeScale.BODY), Palette.outline())
-			draw_multiline_string(font, Vector2(left, card.position.y + 57.0), card_words(prize), HORIZONTAL_ALIGNMENT_LEFT, wide, TypeScale.BODY, 2, Palette.TEXT)
-		elif reel == 2 and not _lit:
-			# Dark, and shut. While the others spin it flickers: it may yet light.
-			var teasing := _age >= LANDS[1] and _age < TEASE_ENDS
-			var flicker := 0.5 + 0.5 * sin(_age * 38.0) if teasing else 0.0
-			draw_rect(card, Color(0.0, 0.0, 0.0, 0.62 - 0.3 * flicker))
-			color = GOLD.darkened(0.3).lerp(GOLD, flicker) if teasing else Color(0.3, 0.3, 0.36)
-			for bar: int in 3:
-				draw_rect(Rect2(window.position + Vector2(REEL * (0.25 + 0.25 * bar) - 3.0, 10.0), Vector2(6.0, REEL - 20.0)), Color(color, 0.5))
-		var marked := has and is_choosing() and reel == _cursor and _cursor < _prizes.size()
-		if done:
-			# Landed, it wears the frame every card wears: the thing's colour stays on its name and its square.
-			_frame(card, marked)
-		else:
-			draw_rect(window, color, false, 3.0)
-			draw_rect(card, color, false, 3.0)
-		if has and is_choosing() and not marked:
-			# The others step back a little, still readable.
-			draw_rect(card, Color(0.0, 0.0, 0.0, 0.28))
-
-
-## Room in a card's corner for its tag: the longest is the one below.
-const TAG_ROOM := 170.0
+## Room on a card for what kind of thing it is: the longest is the one below.
+const TAG_ROOM := 196.0
 const MISFIT := "Doesn't fit your skill"
 
 

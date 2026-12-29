@@ -327,6 +327,23 @@ def arpeggio(notes, gap, length, bright=1.6):
     return mixed(*[(i * gap, pluck(note(n), length, bright), 1.0) for i, n in enumerate(notes)])
 
 
+def glitter(rng, length, count):
+    """Small high bells at random, thinning out: all in the key."""
+    notes = (36, 40, 43, 48, 52, 55, 60)
+    return mixed(*[(at, ring([note(rng.choice(notes)), note(rng.choice(notes)) * 2.01], 0.4, 13), 1.0 - 0.7 * at / length) for at in np.sort(rng.uniform(0, 1, count) ** 1.4) * length])
+
+
+def charge(rng, length):
+    """A held breath: two tones and air climbing an octave, trembling ever faster, cut off at the top."""
+    t = seconds(length)
+    p = t / length
+    tremble = 0.55 + 0.45 * np.sin(2 * np.pi * np.cumsum(9 + 26 * p * p) / RATE)
+    phase = 2 * np.pi * np.cumsum(note(0) * 2 ** (p ** 1.4)) / RATE
+    tone = sum(np.sin(phase * h * k) / h for h in (1, 2, 3, 4) for k in (1.0, 1.498))
+    air = band(rng.standard_normal(len(t)), 1200, 7000) * p ** 2 * 1.6
+    return (tone + air) * tremble * (0.08 + 0.92 * p ** 1.8)
+
+
 def whoosh(rng, length, low, high):
     t = seconds(length)
     return band(rng.standard_normal(len(t)), low, high) * np.sin(np.pi * t / length) ** 2
@@ -424,6 +441,22 @@ EFFECTS = {
     "cairn": lambda r: mixed(*[(at, mixed((0, drum(r, low, 0.16, 0.7), 1.0), (0, hiss(r, 0.05, 900, 3600, 60), 0.5)), gain)
                                for at, low, gain in ((0, 150, 0.7), (0.13, 120, 0.8), (0.3, 95, 0.9))],
                              (0.5, arpeggio((0, 7, 12, 16), 0.09, 1.3, 1.2), 0.55), (0.5, ring([392, 587, 784], 1.4, 3.0), 0.22)),
+    # Cards. One thrown through the air, one slapped on the table, one turned over.
+    "card_deal": lambda r: mixed((0, whoosh(r, 0.2, 900, 6500), 1.0), (0.03, whoosh(r, 0.13, 3000, 11000), 0.6)),
+    "card_slap": lambda r: mixed((0, hiss(r, 0.09, 700, 9000, 70), 1.5), (0, drum(r, 105, 0.22, 0.7), 1.0), (0.012, hiss(r, 0.14, 250, 1600, 32), 0.9)),
+    "card_flip": lambda r: mixed(*[(i * 0.013, hiss(r, 0.035, 1800, 9500, 130), 0.4 + 0.12 * i) for i in range(6)], (0.085, hiss(r, 0.1, 500, 5000, 48), 1.3),
+                                 (0.085, pluck(note(12), 0.3), 0.35)),
+    # Something is in it: a tremble that climbs and quickens until the card turns.
+    "card_charge": lambda r: charge(r, 0.75),
+    # What was on it, each greater than the last: three bells; a chord on a drum with voices; and the great one, a blow, a
+    # run up two octaves, a choir and a long rain of glitter.
+    "card_rare": lambda r: mixed((0, ring([1175, 2350, 3525], 0.9, 5), 0.5), (0.06, arpeggio((12, 19, 24), 0.055, 0.9, 2.0), 0.7)),
+    "card_epic": lambda r: mixed((0, drum(r, 62, 0.7, 0.35), 1.0), (0, ring([587, 1175, 1760, 2350], 1.7, 2.6), 0.4), (0.03, arpeggio((12, 16, 19, 24, 28), 0.06, 1.4, 2.2), 0.6),
+                                 (0.02, choir(r, note(12), 0.6, 0.12, 0.8), 0.1), (0.25, glitter(r, 1.1, 16), 0.22)),
+    "card_legendary": lambda r: mixed((0, drum(r, 44, 1.3, 0.6), 1.5), (0, hiss(r, 0.7, 200, 5000, 7), 0.8), (0, ring([587, 1175, 1760, 2350, 3525], 2.7, 1.6), 0.45),
+                                      (0.05, arpeggio((0, 4, 7, 12, 16, 19, 24, 28, 31, 36), 0.055, 1.8, 2.4), 0.75),
+                                      (0.04, choir(r, note(0), 1.3, 0.15, 1.2), 0.13), (0.04, choir(r, note(7), 1.3, 0.15, 1.2), 0.1), (0.04, choir(r, note(16), 1.3, 0.2, 1.2), 0.09),
+                                      (0.6, ring([1760, 2217, 2637, 3520], 2.0, 2.2), 0.4), (0.3, glitter(r, 2.1, 46), 0.3)),
 }
 MUSIC = {"title": (title, -19), "dungeon": (dungeon, -23), "dungeon_fight": (dungeon_fight, -21), "boss": (boss, -17)}
 
