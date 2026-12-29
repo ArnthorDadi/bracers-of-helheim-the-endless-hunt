@@ -143,6 +143,7 @@ The hunter, the dead and every icon are pieces of cut paper on a dark page.
 
 - **The dead** are cut by `tools/make_dead.gd` (`godot --audio-driver Dummy --script tools/make_dead.gd`), each kind with an outline of its own. To change one, change it there and run it again.
 - **The rooms** are coloured card too (`Paper.card`, `shaders/paper_card.gdshader`): every stone is cut a little crooked, with ink between and a marker run over it its own way.
+- **The title** is a stack of sheets (`GatePicture`), from the sky at the bottom to the pillars on top. A sheet is one number, `near`: how far it slides with the pointer and how much it grows as he goes in. To add to the picture, lay the piece on the sheet at its depth with `_piece` (shadow, pale edge, face) or `_flat` (stuck on). Warm light is only at the fires, cold light only from the gate.
 - **The surface of a body** (strokes, fibres, raised edges) is painted into its picture by `MARKER` in `tools/make_hunter_pieces.gd`, so it costs nothing while playing. Run both tools after changing it.
 - **Light falls on the room only.** Hunter and dead are unlit (`Draugr.unlit`), so the room can be dark and they are not.
 - **Edges tell rank:** pale paper for the crowd, the elite's own colour for a named one, gold for a boss. A named one is also printed on foil (`shaders/foil.gdshader`).

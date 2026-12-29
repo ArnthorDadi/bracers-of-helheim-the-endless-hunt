@@ -18,11 +18,11 @@ The small pictures under Pieces are cut from the big ones by hand (`sips -c`); t
 
 | Screen | Picture | Code |
 |---|---|---|
-| Title | ![](shots/01_title.jpg) | `menu/title.gd`, `menu/title_gate.gd` |
+| Title | ![](shots/01_title.jpg) | `menu/title.gd`, `menu/title_gate.gd`, `world/gate_picture.gd` |
 | Settings | ![](shots/02_title_settings.jpg) | `menu/settings_menu.gd` |
 | Controls | ![](shots/03_title_controls.jpg) | `menu/controls_menu.gd` |
 | "Delete all your progress?" | ![](shots/06_title_delete.jpg) | `menu/title.gd` |
-| Title, after some hunts | ![](shots/07_title_after_hunts.jpg) | `menu/title.gd`, `menu/title_gate.gd` |
+| Title, after some hunts | ![](shots/07_title_after_hunts.jpg) | `menu/title.gd`, `menu/title_gate.gd`, `world/gate_picture.gd` |
 
 ### Pause: the same menus, another look
 

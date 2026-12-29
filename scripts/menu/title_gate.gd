@@ -1,14 +1,11 @@
 class_name TitleGate
 extends Control
-## The living picture of the title: the gate of Helheim, him small in front of it, and the choices one under
-## another on its left. The gate answers the chosen row.
+## The living picture of the title: the gate of Helheim in cut paper (GatePicture), him small in front of it, and the
+## choices one under another on its left. The gate answers the chosen row.
 
 ## He is through the gate and the light has taken the screen: time to start the game.
 signal entered
 
-## Painted small and scaled up, which gives the picture its pixels.
-const SHRINK := 3
-const GATE: Shader = preload("res://shaders/title_gate.gdshader")
 const VIKING: PackedScene = preload("res://scenes/viking_body.tscn")
 ## What the picture does about the row that is chosen. CALM is for when another page is open.
 enum Mood { CALM, READY, MARKS, LEAVE }
@@ -51,9 +48,9 @@ var _open := 0.0
 var _flood := 0.0
 ## Seconds since he set off through the gate, or -1.
 var _entering := -1.0
-var _gate := ShaderMaterial.new()
-var _painting := ColorRect.new()
-var _frame := SubViewportContainer.new()
+var _picture := GatePicture.new()
+## The light that takes the screen as he goes in.
+var _flooded := ColorRect.new()
 var _holder := Node2D.new()
 var _viking: VikingBody
 var _over := Control.new()
@@ -85,22 +82,16 @@ var _under_width := RuneTitle.width_of(UNDER_NAME, UNDER_HEIGHT)
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_gate.shader = GATE
-	_frame.stretch = true
-	_frame.stretch_shrink = SHRINK
-	_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_frame.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(_frame)
-	var viewport := SubViewport.new()
-	_frame.add_child(viewport)
-	_painting.material = _gate
-	_painting.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	viewport.add_child(_painting)
+	_picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_picture)
 	add_child(_holder)
 	_viking = VIKING.instantiate()
 	_viking.scale = Vector2(3.4, 3.4)
 	_holder.add_child(_viking)
+	add_child(_picture.front)
+	_flooded.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_flooded.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_flooded)
 	for layer: Control in [_over, _after]:
 		layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -297,38 +288,37 @@ func _process(delta: float) -> void:
 			entered.emit()
 	# The doors are heavy: they start slowly. Quit slams them, and the first opening is brisk.
 	_open = lerpf(_open, goal, 1.0 - exp(-(5.0 if quits else (3.2 if _age < 2.5 else 1.6)) * delta))
-	_gate.set_shader_parameter(&"size", _painting.size)
-	_gate.set_shader_parameter(&"drift", _drift)
-	_gate.set_shader_parameter(&"open", _open)
-	_gate.set_shader_parameter(&"flood", _flood)
-	_gate.set_shader_parameter(&"flood_color", FLOOD_DARK.lerp(FLOOD_LIGHT, Settings.screen_effects))
-	_gate.set_shader_parameter(&"fires", _fires)
-	_gate.set_shader_parameter(&"shade", smoothstep(0.0, 1.0, _shade))
-	_gate.set_shader_parameter(&"marks", _marks)
-	_gate.set_shader_parameter(&"depth", float(depth))
-	_gate.set_shader_parameter(&"flash", _light())
-	_gate.set_shader_parameter(&"bolt_x", _bolt_x)
-	_gate.set_shader_parameter(&"pointer", Vector2((pointer.x - size.x / 2.0) / size.y, pointer.y / size.y))
+	_picture.age = _age
+	# It sways a little by itself too, for whoever plays without a mouse.
+	_picture.drift = (_drift + Vector2(sin(_age * 0.45), sin(_age * 0.31)) * 0.09) * Settings.screen_effects
+	_picture.open = _open
+	_picture.fires = _fires
+	_picture.shade = smoothstep(0.0, 1.0, _shade)
+	_picture.marks = _marks
+	_picture.depth = depth
+	_picture.flash = _light()
+	_picture.bolt_x = _bolt_x
+	_picture.pointer = Vector2((pointer.x - size.x / 2.0) / size.y, pointer.y / size.y)
 	# The eyes in the dark open one by one once the name is cut, and shut when he goes in.
-	_gate.set_shader_parameter(&"watchers", clampf((_age - 2.0) / 2.5, 0.0, 1.0) * (1.0 - clampf(_entering * 3.0, 0.0, 1.0)))
+	_picture.watchers = clampf((_age - 2.0) / 2.5, 0.0, 1.0) * (1.0 - clampf(_entering * 3.0, 0.0, 1.0))
+	_flooded.color = FLOOD_DARK.lerp(FLOOD_LIGHT, Settings.screen_effects)
+	_flooded.color.a = _flood
 	for i: int in _rows.size():
 		_rows[i].lit = lerpf(_rows[i].lit, 1.0 if i == _picked else 0.0, 1.0 - exp(-14.0 * delta))
 	# He walks up the causeway into the light, smaller as he goes, and gives a little ground when the shade
 	# comes to look.
 	var at := (STANDS + Vector2(0.0, 0.014) * smoothstep(0.3, 1.0, _shade) * (1.0 - walked)).lerp(Vector2(0.0, 0.69), walked)
-	_gate.set_shader_parameter(&"him", at)
-	_holder.modulate = Color(1, 1, 1, 1.0 - smoothstep(0.75, 1.0, walked))
+	# He is there once the stones he stands on are laid.
+	_holder.modulate = Color(1, 1, 1, smoothstep(0.7, 1.0, _age) * (1.0 - smoothstep(0.75, 1.0, walked)))
 	# The picture leans in while he waits at a row that starts the hunt, and rushes the gate when he goes.
 	var push := 0.035 * smoothstep(1.0, 9.0, _waited) if hunting else 0.0
 	if going:
 		push = 0.035 + 0.5 * pow(clampf(_entering / 1.3, 0.0, 1.0), 2.5)
 	_zoom = 1.0 + push * Settings.screen_effects
-	var middle := Vector2(size.x / 2.0, size.y * 0.5)
-	_frame.pivot_offset = middle
-	_frame.scale = Vector2.ONE * _zoom
-	_frame.position = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * 7.0 * _shake * Settings.screen_effects
-	_holder.position = middle + (Vector2(size.x / 2.0 + at.x * size.y, at.y * size.y) - middle) * _zoom
-	_holder.scale = Vector2.ONE * _zoom * lerpf(1.0, 0.55, walked)
+	_picture.zoom = _zoom
+	_picture.shake = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * 7.0 * _shake * Settings.screen_effects
+	_holder.position = _picture.spot(at, GatePicture.STAND)
+	_holder.scale = Vector2.ONE * _picture.grown(GatePicture.STAND) * lerpf(1.0, 0.55, walked)
 	# Quit: he turns his back on the gate and looks at you. Else he keeps an eye on the pointer.
 	var facing := Vector2(0.2, -1)
 	var toward := pointer - (_holder.position + Vector2(0, -40))
@@ -371,7 +361,8 @@ func _draw_over() -> void:
 	if veiled > 0.0:
 		var dark := Color(0.0, 0.01, 0.03, 0.88 * veiled)
 		var clear := Color(0.0, 0.01, 0.03, 0.0)
-		c.draw_polygon([Vector2(0, 124), Vector2(size.x * VEIL, 124), Vector2(size.x * VEIL, size.y), Vector2(0, size.y)], [dark, clear, clear, dark])
+		c.draw_polygon([Vector2(0, 124), Vector2(size.x * VEIL, 124), Vector2(size.x * VEIL, 260), Vector2(0, 260)], [clear, clear, clear, dark])
+		c.draw_polygon([Vector2(0, 260), Vector2(size.x * VEIL, 260), Vector2(size.x * VEIL, size.y), Vector2(0, size.y)], [dark, clear, clear, dark])
 	for i: int in _rows.size():
 		var row := _rows[i]
 		var y := _row_y(i)
