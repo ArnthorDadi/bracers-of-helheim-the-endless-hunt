@@ -76,6 +76,8 @@ var _strips: Array[Array] = []
 var _age := 0.0
 ## How many reels have landed, and the picture each showed last, for their sounds.
 var _landed := 0
+## How far the cards shake now, in pixels.
+var _shake := 0.0
 ## What each card says now, so it is printed only when that changes.
 var _told: Array[Loot] = [null, null, null]
 var _ticked: Array[int] = [0, 0, 0]
@@ -102,6 +104,7 @@ func _init() -> void:
 		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.focus_mode = Control.FOCUS_NONE
 		card.draw_window = _draw_strip.bind(reel)
+		card.jolted.connect(func(far: float) -> void: _shake = maxf(_shake, far))
 		add_child(card)
 		_cards.append(card)
 	_compare.bbcode_enabled = true
@@ -338,12 +341,16 @@ func _tell_cards() -> void:
 	for reel: int in REELS:
 		var card := _cards[reel]
 		card.visible = _opened and _swap == null
-		card.position = _card(reel).position
+		card.position = _card(reel).position + (Vector2(sin(_age * 90.0), cos(_age * 71.0)) * _shake * Settings.screen_effects).round()
 		var has := reel < _prizes.size()
 		var done := has and _age >= LANDS[reel]
 		card.spinning = _opened and not done and (has or _age < TEASE_ENDS)
 		card.lit = has and is_choosing() and reel == _cursor
 		card.aside = (reel == 2 and not _lit) or (is_choosing() and not card.lit)
+		var rank := rank_of(_prizes[reel]) if has else 0
+		if has and not done and DealtCard.CHARGE[rank] > 0.0 and _age > LANDS[reel] - DealtCard.CHARGE[rank]:
+			# It is slowing down on something great.
+			card.tremble(1.0 - (LANDS[reel] - _age) / DealtCard.CHARGE[rank], rank)
 		var said := _prizes[reel] if done else null
 		if said == _told[reel]:
 			continue
@@ -356,8 +363,7 @@ func _tell_cards() -> void:
 		card.note = corner[0]
 		card.note_color = corner[1]
 		card.color = said.color() if done else GOLD.darkened(0.3)
-		card.rank = rank_of(said) if done else 0
-		card.struck = float(done)
+		card.rank = rank if done else 0
 
 
 ## Spins for these prizes, the least of them first, so the best lands last.
@@ -655,9 +661,13 @@ func _process(delta: float) -> void:
 
 func _step(delta: float) -> void:
 	_age += delta
+	_shake = maxf(0.0, _shake * exp(-9.0 * delta) - delta)
 	if not _opened and _age >= SHAKE:
 		_opened = true
 		Sound.play(&"equip")
+		# The cards fly out of it, their reels already running.
+		for reel: int in REELS:
+			_cards[reel].enter(reel * 0.08, Vector2(size.x / 2.0 - CARD_SHIFT, size.y * 0.84) - _card(reel).get_center(), reel)
 		for i: int in COINS[tier]:
 			_coins.append([Vector2(_dice.randf_range(-60.0, 60.0), 0.0), Vector2(_dice.randf_range(-260.0, 260.0), _dice.randf_range(-760.0, -360.0)), _dice.randf_range(4.0, 7.0)])
 	for coin: Array in _coins:
@@ -673,7 +683,12 @@ func _step(delta: float) -> void:
 			_ticked[reel] = at
 			Sound.play(&"ui_move", -6.0, 0.9 + 0.5 * _turned(reel))
 	while _landed < _prizes.size() and _age >= LANDS[_landed]:
-		Sound.play(&"pickup_rare" if _prizes[_landed].is_special() else &"pickup", 0.0, pow(2.0, Drop.SCALE[_landed * 2] / 12.0))
+		# A card that shines has a sound of its own. The rest climb.
+		var rank := rank_of(_prizes[_landed])
+		if DealtCard.SHOWN[rank] == &"":
+			Sound.play(&"pickup_rare" if _prizes[_landed].is_special() else &"pickup", 0.0, pow(2.0, Drop.SCALE[_landed * 2] / 12.0))
+		_cards[_landed].settle()
+		_cards[_landed].burst(rank)
 		_landed += 1
 	_tell_cards()
 	queue_redraw()

@@ -27,6 +27,11 @@ uniform float lift = 0.0;
 uniform float marked = 0.0;
 uniform float flash = 0.0;
 uniform float dim = 0.0;
+// How far it is turned about its upright, in radians: half a turn and its back is seen.
+uniform float spin = 0.0;
+// 0 to 1: what is in it shines out through its edge, in the colour of its rank.
+uniform float charge = 0.0;
+uniform vec3 aura : source_color = vec3(1.0);
 // Which piece of paper it is: no two are cut alike.
 uniform float cut = 0.0;
 
@@ -64,12 +69,17 @@ float clouds(vec2 p) {
 // Where on the card's own plane the eye looks through this point of the screen.
 vec2 under(vec2 q) {
 	float ax = tilt.y * LEAN;
-	float ay = -tilt.x * LEAN;
+	float ay = -tilt.x * LEAN + spin;
 	vec3 u = vec3(cos(ay), 0.0, -sin(ay));
 	vec3 v = vec3(sin(ax) * sin(ay), cos(ax), sin(ax) * cos(ay));
 	vec3 n = cross(u, v);
 	vec3 ray = vec3(q, EYE);
-	vec3 hit = vec3(0.0, 0.0, -EYE) + ray * (EYE * n.z / dot(n, ray));
+	float far = EYE * n.z / dot(n, ray);
+	// Edge on, or behind the eye: nothing of it is seen.
+	if (abs(n.z) < 0.02 || far <= 0.0) {
+		return vec2(100000.0);
+	}
+	vec3 hit = vec3(0.0, 0.0, -EYE) + ray * far;
 	return vec2(dot(hit, u), dot(hit, v));
 }
 
@@ -152,12 +162,36 @@ vec3 ground(vec2 p) {
 	return made;
 }
 
+float triangle(vec2 p, float r) {
+	p.y = -p.y;
+	return max(abs(p.x) * 0.866 + p.y * 0.5, -p.y) - r * 0.5;
+}
+
+// The back every card shares: night-blue paper, a lattice, and three locked triangles that glow when it is charged.
+vec3 back(vec2 p) {
+	vec2 q = p - size * 0.5;
+	vec3 blue = night * 1.7 + 0.03;
+	vec2 cell = abs(fract(vec2(p.x + p.y, p.x - p.y) / 22.0) - 0.5);
+	vec3 made = mix(blue, blue * 1.7, smoothstep(0.44, 0.49, max(cell.x, cell.y)));
+	float round_it = length(q) - 58.0;
+	made = mix(made, blue * 0.55, smoothstep(1.0, -1.0, round_it));
+	vec3 gold = mix(mark * 0.8, mix(aura, vec3(1.0), 0.45), charge);
+	made = mix(made, gold, smoothstep(2.0, 0.8, abs(round_it)));
+	float knot = min(abs(triangle(q - vec2(0.0, -15.0), 24.0)), min(abs(triangle(q - vec2(-14.0, 9.0), 24.0)), abs(triangle(q - vec2(14.0, 9.0), 24.0))));
+	made = mix(made, gold, smoothstep(2.6, 1.4, knot));
+	made += aura * charge * (exp(-knot * 0.16) * 0.55 + exp(-dot(q, q) / 5200.0) * 0.5);
+	vec4 frame = vec4(vec2(16.0), size - 32.0);
+	made = mix(made, gold, in_box(p, frame, 0.0) - in_box(p, frame, -2.0));
+	return made;
+}
+
 void fragment() {
 	vec2 q = (at - size * 0.5) / (1.0 + 0.05 * lift);
 	vec2 p = under(q) + size * 0.5;
 	float paper = smoothstep(0.7, -0.7, outside(p));
 
-	vec4 print = printed(p);
+	bool turned = cos(-tilt.x * LEAN + spin) < 0.0;
+	vec4 print = turned ? vec4(0.0) : printed(p);
 	// The paper: its rim, a line of ink inside it, and the page the words stand on.
 	vec3 rim = edge;
 	if (rank == 3) {
@@ -168,7 +202,11 @@ void fragment() {
 	vec3 made = mix(rim, ink, in_box(p, inner, wobble));
 	made = mix(made, page, in_box(p, inner, wobble - 2.2));
 	made = mix(made, ink, in_box(p, window, 2.2 + wobble));
-	float open = in_box(p, window, wobble);
+	float open = turned ? 0.0 : in_box(p, window, wobble);
+	if (turned) {
+		made = mix(mix(page, aura, charge * 0.8), ink, in_box(p, inner, wobble));
+		made = mix(made, back(p), in_box(p, inner, wobble - 2.2));
+	}
 	if (open > 0.0) {
 		vec3 behind = ground(p);
 		// What is in the window is a cut-out of its own: a pale edge around it and a shadow on the ground.
@@ -194,5 +232,8 @@ void fragment() {
 	float thrown = smoothstep(4.0, -4.0, outside(under(q - vec2(7.0, 9.0) * (0.7 + lift)) + size * 0.5)) * 0.5;
 	float glow = smoothstep(5.2, 4.0, outside(p)) * marked;
 	vec4 below = vec4(mix(vec3(0.0), mark, glow), max(thrown, glow));
+	float off = outside(p);
+	float halo = off < 1000.0 ? exp(-max(off, 0.0) * 0.075) * charge * 0.9 : 0.0;
+	below = vec4(mix(below.rgb, mix(aura, vec3(1.0), halo * 0.4), max(halo - glow, 0.0)), max(below.a, halo));
 	COLOR = vec4(mix(below.rgb, made, paper), mix(below.a, 1.0, paper));
 }

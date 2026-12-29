@@ -46,6 +46,13 @@ var in_row := false:
 			_list.add_child(_row)
 			_list.move_child(_row, 0)
 
+## Seconds until the first of a row turns over, and from one to the next. Each waits for its own rank besides.
+const FIRST_TURN := 0.56
+const NEXT_TURN := 0.2
+const FLY_DELAY := 0.09
+
+## How far the screen shakes now, in pixels.
+var _shake := 0.0
 var _list := VBoxContainer.new()
 var _row := HBoxContainer.new()
 var _stops: Array[Button] = []
@@ -77,6 +84,8 @@ func add_card(card: ChoiceCard) -> ChoiceCard:
 	holder.add_child(card)
 	if in_row:
 		card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		if card is DealtCard:
+			(card as DealtCard).jolted.connect(func(far: float) -> void: _shake = maxf(_shake, far))
 		_row.custom_minimum_size.y = maxf(_row.custom_minimum_size.y, card.custom_minimum_size.y + ROW_UNDER)
 	holder.move_child(card, number)
 	card.chosen.connect(func() -> void: chosen.emit(number))
@@ -163,8 +172,38 @@ func deal(wait := true) -> void:
 		_opened_at = _dealt_at
 	for dealt: ChoiceCard in _cards:
 		dealt.reveal = 0.0
+	_deal_row()
 	if start >= 0 and start < _stops.size():
 		_mark_quietly(_stops[start])
+
+
+## A row is thrown face down and turned over one by one: the plainest first, so the best is waited for.
+func _deal_row() -> void:
+	var row: Array[DealtCard] = []
+	for one: ChoiceCard in _cards:
+		if one is DealtCard:
+			row.append(one as DealtCard)
+	var turning := row.duplicate()
+	turning.sort_custom(func(a: DealtCard, b: DealtCard) -> bool: return a.rank < b.rank if a.rank != b.rank else a.get_index() < b.get_index())
+	var at := FIRST_TURN
+	for i: int in turning.size():
+		var turned := turning[i] as DealtCard
+		at += DealtCard.CHARGE[turned.rank]
+		var place := row.find(turned)
+		turned.enter(place * FLY_DELAY, Vector2((1 - place) * 180.0 - 260.0, 520.0), i, at)
+		at += NEXT_TURN
+
+
+## Whether every card lies face up.
+func is_settled() -> bool:
+	return _cards.all(func(one: ChoiceCard) -> bool: return not one is DealtCard or (one as DealtCard).is_settled())
+
+
+## Turns them all over at once, for one who will not wait.
+func settle() -> void:
+	for one: ChoiceCard in _cards:
+		if one is DealtCard:
+			(one as DealtCard).settle()
 
 
 ## The pause menu closed over it: the mark returns, and it does not listen for a moment again.
@@ -234,6 +273,14 @@ func _process(delta: float) -> void:
 	super(delta)
 	if not visible:
 		return
+	if in_row:
+		# The buttons come when the last card lies face up.
+		var there := is_settled()
+		for i: int in range(_cards.size(), _stops.size()):
+			_stops[i].modulate.a = move_toward(_stops[i].modulate.a, float(there), delta * (6.0 if there else 20.0))
+	if _shake > 0.0:
+		_shake = maxf(0.0, _shake * exp(-9.0 * delta) - delta)
+		content.position = box().position + Vector2(SIDE, TOP + CONTENT_AT) + (Vector2(sin(Time.get_ticks_msec() * 0.09), cos(Time.get_ticks_msec() * 0.071)) * _shake * Settings.screen_effects).round()
 	# Real time: a kill may have slowed the world.
 	var age := (Time.get_ticks_msec() - _dealt_at) / 1000.0
 	for i: int in _cards.size():
@@ -252,6 +299,13 @@ func _input(event: InputEvent) -> void:
 	if not is_listening():
 		# Deaf to what would choose or move. Esc still reaches Main, which pauses over it.
 		# Everything but the mouse moving: a key, a click, a pad, and an action sent by code.
+		if not event is InputEventMouseMotion and not event.is_action(&"ui_cancel"):
+			get_viewport().set_input_as_handled()
+		return
+	if not is_settled():
+		# Still being dealt: accept or a click turns them all over, and takes none. Nothing else is heard but Esc.
+		if event.is_action_pressed(&"ui_accept") or (event is InputEventMouseButton and event.is_pressed()):
+			settle()
 		if not event is InputEventMouseMotion and not event.is_action(&"ui_cancel"):
 			get_viewport().set_input_as_handled()
 		return

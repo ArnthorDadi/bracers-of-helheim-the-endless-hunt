@@ -40,6 +40,7 @@ func _initialize() -> void:
 	_test_choice_screen()
 	_test_dealt_card()
 	_test_choice_row()
+	_test_card_entrance()
 	_test_hover_card()
 	_test_button_note()
 	_test_low_cards()
@@ -3245,6 +3246,55 @@ func _test_dealt_card() -> void:
 		if Palette.contrast(Palette.inked(tint, Paper.EDGE), Paper.EDGE) < Palette.LEAST_CONTRAST:
 			faint.append(tint.to_html())
 	_check("every colour inked onto paper can be read on it", faint, PackedStringArray())
+
+
+## Dealt face down, a card flies in, trembles if it is rare, turns over and bursts; or all at once for who will not wait.
+func _test_card_entrance() -> void:
+	var run := func(card: DealtCard, time: float) -> void:
+		for i: int in roundi(time * 60.0):
+			card._process(1.0 / 60.0)
+	var plain := DealtCard.new()
+	var great := DealtCard.new()
+	great.rank = 3
+	for card: DealtCard in [plain, great]:
+		root.add_child(card)
+	_check("a card nobody dealt lies still", [plain.is_settled(), plain._sparks.size()], [true, 0])
+	var jolts: Array[float] = []
+	great.jolted.connect(jolts.append)
+	great.enter(0.1, Vector2(0, 400), 0, 1.4)
+	great.mark_quietly()
+	_check("dealt, it is not seen until its turn", [great.is_settled(), great._paper.visible], [false, false])
+	run.call(great, 0.6)
+	_check("it slaps down on its place, its back up, without its light", [great._paper.visible, great._paper.position.length() < 1.0, jolts.size(), great._charge < 0.05, great.tilt()], [true, true, 1, true, Vector2.ZERO])
+	run.call(great, 0.7)
+	_check("a legendary one trembles before it turns", [great._charge > 0.6, great._sparks.size()], [true, 0])
+	run.call(great, 0.5)
+	_check("and turned, it bursts and lies face up", [great.is_settled(), great._sparks.size() > 40, jolts.size(), jolts.max() > 8.0], [true, true, 2, true])
+	run.call(great, 3.0)
+	_check("its sparks go out, and a little shine stays", [great._sparks.size(), great._charge > 0.2], [0, true])
+	plain.enter(0.0, Vector2(0, 400), 0, 0.6)
+	plain.settle()
+	_check("one who will not wait sees it all at once, burst and all", [plain.is_settled(), plain._sparks.size()], [true, DealtCard.SPARKS[0]])
+	_check("the rarer, the more of it", [DealtCard.SPARKS, DealtCard.JOLT, DealtCard.RAYS, DealtCard.CHARGE].all(func(steps: Array) -> bool:
+		return range(3).all(func(i: int) -> bool: return steps[i] <= steps[i + 1])), true)
+	plain.queue_free()
+	great.queue_free()
+	var before := paused
+	var screen := ChoiceScreen.new()
+	root.add_child(screen)
+	screen.in_row = true
+	for rank: int in [3, 0, 2]:
+		var card := DealtCard.new()
+		card.rank = rank
+		screen.add_card(card)
+	screen.open()
+	var turns: Array = range(3).map(func(i: int) -> float: return (screen.card(i) as DealtCard)._turns_at)
+	_check("the plainest turns first and the best last, the whole deal under three seconds", [turns[1] < turns[2], turns[2] < turns[0], turns[0] < 3.0, screen.is_settled()], [true, true, true, false])
+	screen.settle()
+	_check("a deal is ended at once", screen.is_settled(), true)
+	screen.close()
+	screen.queue_free()
+	paused = before
 
 
 ## Cards side by side: left and right walk them, up and down go to the buttons and back to the card he was on.

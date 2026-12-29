@@ -6733,6 +6733,9 @@ func _check_levels() -> void:
 	await press.call(&"ui_accept")
 	_expect("it hears nothing at first: he was hammering keys in a fight", not view.is_listening() and view.visible and growth.waiting == 1)
 	view.deaf = 0.0
+	var face_down := not view.is_settled()
+	await press.call(&"ui_accept")
+	_expect("the cards are dealt face down, and accept turns them all over at once and takes none", face_down and view.is_settled() and view.visible and growth.waiting == 1)
 	await press.call(&"skill_1")
 	_expect("no key but his choice closes it", view.visible and paused and growth.waiting == 1)
 	_expect("the HUD and the map are away while he chooses, and the mark starts on the middle card", not _main.hud.visible and not _main.minimap.visible and view.cursor == 1)

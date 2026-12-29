@@ -7,6 +7,9 @@ extends ChoiceCard
 ## itself. How rare it is shows in the ground behind its picture (`rank`): epic has a night sky, legendary has
 ## cosmos foil and sparks on it (dealt_card.gdshader). The word for it is printed too.
 ##
+## It is dealt face down (`enter`): it spins in, slaps down, and turns over. A rare one shines and trembles through its
+## back first, and bursts when it turns, more the rarer it is, with a sound to match. `settle` ends all that at once.
+##
 ## It is walked, taken and refused as every ChoiceCard. `low`, `cost`, `mark` and `sold` are not printed on it.
 
 const FACE := Vector2(232, 340)
@@ -27,7 +30,19 @@ const TURN := 11.0
 const SWAY := 0.42
 ## The foil stirs this much on its own, so that it lives while nothing touches it.
 const STIR := 0.12
-const DEAL_FROM := 44.0
+## Its way in: the flight, the bounce as it lands, the turn, and how long a rank trembles before it turns.
+const FLY := 0.3
+const BOUNCE := 0.22
+const TURN_OVER := 0.24
+const CHARGE: Array[float] = [0.0, 0.0, 0.4, 0.72]
+## What a rank throws about when it is shown: sparks, how far its rays reach, how hard the screen shakes.
+const SPARKS: Array[int] = [7, 18, 38, 90]
+const RAYS: Array[float] = [0.0, 90.0, 210.0, 400.0]
+const JOLT: Array[float] = [0.0, 1.5, 5.0, 11.0]
+const SHOWN: Array[StringName] = [&"", &"card_rare", &"card_epic", &"card_legendary"]
+## A card of high rank keeps a little of its shine.
+const EMBERS: Array[float] = [0.0, 0.0, 0.22, 0.4]
+const RAYS_FADE := 1.5
 
 ## 0 common, 1 rare, 2 epic, 3 legendary: the places of Growth.TIERS.
 var rank := 0:
@@ -49,6 +64,29 @@ var spinning := false:
 ## Struck by light, 1 at the most. It fades by itself.
 var struck := 0.0
 
+## It struck the table or was shown, and the screen should shake this many pixels.
+signal jolted(far: float)
+
+## Seconds since it was dealt; -1 when it lies where it belongs.
+var _since := -1.0
+var _wait := 0.0
+var _turns_at := -1.0
+var _order := 0
+var _from := Vector2.ZERO
+var _landed := true
+var _charging := false
+var _bounce := 0.0
+var _shaken := 0.0
+var _charge := 0.0
+## Each is [place, speed, life left, whole life, size, colour].
+var _sparks: Array[Array] = []
+var _rays := 0.0
+var _ring := 1.0
+var _burst_rank := 0
+## Its own dice, so a card never changes how a hunt rolls.
+var _dice := RandomNumberGenerator.new()
+var _light := Control.new()
+var _sparkle := Control.new()
 var _paper := Control.new()
 var _paint := ShaderMaterial.new()
 var _view := SubViewport.new()
@@ -81,10 +119,21 @@ func _init(face := FACE) -> void:
 	_art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_art.draw.connect(_draw_art)
 	_view.add_child(_art)
+	var glowing := CanvasItemMaterial.new()
+	glowing.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	for lights: Control in [_light, _sparkle]:
+		lights.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lights.material = glowing
+	_light.draw.connect(_draw_light)
+	_sparkle.draw.connect(_draw_sparks)
+	# Over the cards beside it.
+	_sparkle.z_index = 1
+	add_child(_light)
 	_paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_paper.material = _paint
 	_paper.draw.connect(func() -> void: _paper.draw_rect(Rect2(Vector2.ZERO, size).grow(ROOM), Palette.TEXT))
 	add_child(_paper)
+	add_child(_sparkle)
 	resized.connect(_lay_out)
 	_lay_out()
 
@@ -96,6 +145,198 @@ func _ready() -> void:
 
 func is_marked() -> bool:
 	return lit or has_focus()
+
+
+## Deals it: after `wait` it comes from `from`, spinning, and slaps down. Face down, it turns over at `turns_at`; with
+## none it comes face up. `order` is its place among those dealt: each sounds a step higher.
+func enter(wait: float, from: Vector2, order: int, turns_at := -1.0) -> void:
+	_since = 0.0
+	_wait = wait
+	_from = from
+	_order = order
+	_turns_at = turns_at
+	_landed = false
+	_charging = false
+	_charge = 0.0
+	_shaken = 0.0
+	_sparks.clear()
+	_rays = 0.0
+	_ring = 1.0
+	_place_paper()
+
+
+## Whether it lies still, face up.
+func is_settled() -> bool:
+	return _since < 0.0
+
+
+## All of its way in at once. It still bursts if it had not been shown.
+func settle() -> void:
+	if is_settled():
+		return
+	var unseen := _turns_at >= 0.0 and _since < _turns_at + TURN_OVER / 2.0
+	_since = -1.0
+	_landed = true
+	_charging = false
+	_shaken = 0.0
+	if unseen:
+		burst(rank)
+
+
+## Seconds from being dealt until it lies face up.
+static func time_of(wait: float, turns_at: float) -> float:
+	return (turns_at + TURN_OVER) if turns_at >= 0.0 else wait + FLY
+
+
+## It trembles and shines, `near` 0 to 1, with what it is about to show.
+func tremble(near: float, of_rank: int) -> void:
+	if near > 0.0 and not _charging:
+		_charging = true
+		_burst_rank = of_rank
+		Sound.play(&"card_charge", 0.0, 0.75 / maxf(0.2, CHARGE[of_rank]))
+	_charge = near
+	_shaken = near * near
+
+
+## It is shown: light, sparks and a sound by its rank.
+func burst(of_rank: int) -> void:
+	_charging = false
+	_shaken = 0.0
+	_burst_rank = of_rank
+	struck = 1.0
+	_bounce = BOUNCE
+	_rays = 1.0
+	_ring = 0.0
+	for i: int in SPARKS[of_rank]:
+		var way := Vector2.from_angle(_dice.randf() * TAU)
+		var life := _dice.randf_range(0.35, 0.75 + 0.25 * of_rank)
+		# From its edge outwards, so its face stays clear.
+		_sparks.append([size / 2.0 + way * size * 0.42, way * _dice.randf_range(90.0, 230.0 + 130.0 * of_rank) + Vector2(0.0, -60.0), life, life, _dice.randf_range(1.5, 3.0 + 0.6 * of_rank), _hue_of(of_rank, _dice.randf())])
+	if SHOWN[of_rank] != &"":
+		Sound.play(SHOWN[of_rank])
+	jolted.emit(JOLT[of_rank])
+
+
+func _step_up() -> float:
+	return pow(2.0, Drop.SCALE[mini(_order * 2, Drop.SCALE.size() - 1)] / 12.0)
+
+
+static func _hue_of(of_rank: int, die: float) -> Color:
+	if of_rank == 3:
+		return Color.from_hsv(die, 0.45, 1.0)
+	return Paper.EDGE if of_rank == 0 else (Growth.TIERS[of_rank][2] as Color).lerp(Palette.TEXT, die * 0.5)
+
+
+## One frame of its way in, and where its paper is for it.
+func _come_in(delta: float) -> void:
+	var before := _since
+	_since += delta
+	if before <= _wait and _since > _wait:
+		Sound.play(&"card_deal", 0.0, _step_up())
+	if not _landed and _since >= _wait + FLY:
+		_landed = true
+		_bounce = BOUNCE
+		Sound.play(&"card_slap", 0.0, 0.9 + 0.08 * _order)
+		jolted.emit(2.0)
+	if _turns_at < 0.0:
+		if _landed:
+			_since = -1.0
+		return
+	var hold := CHARGE[rank]
+	if hold > 0.0 and _since >= _turns_at - hold and _since < _turns_at:
+		tremble((_since - _turns_at + hold) / hold, rank)
+	if before < _turns_at and _since >= _turns_at:
+		Sound.play(&"card_flip", 0.0, _step_up())
+	var shown_at := _turns_at + TURN_OVER / 2.0
+	if before < shown_at and _since >= shown_at:
+		if rank == 0:
+			Sound.play(&"pickup", -3.0, _step_up())
+		burst(rank)
+	if _since >= _turns_at + TURN_OVER:
+		_since = -1.0
+
+
+func _place_paper() -> void:
+	var moves := Settings.screen_effects
+	var at := Vector2(0.0, -RISE * _lift)
+	var grown := 1.0
+	var turned := 0.0
+	var lean := 0.0
+	var seen := true
+	if not is_settled():
+		var flown := clampf((_since - _wait) / FLY, 0.0, 1.0)
+		seen = _since > _wait
+		# Fast in, and slapped down: it falls onto the table from close to the eye.
+		var left := pow(1.0 - flown, 2.2)
+		at += _from * left + Vector2(0.0, -90.0 * sin(flown * PI))
+		grown += 0.55 * sin(flown * PI) + left * -0.45
+		lean = left * (0.9 if _from.x < 0.0 else -0.9) * moves
+		if _turns_at >= 0.0:
+			var over := clampf((_since - _turns_at) / TURN_OVER, 0.0, 1.0)
+			turned = PI * (1.0 - smoothstep(0.0, 1.0, over))
+			grown += 0.16 * sin(over * PI)
+			# Face down it spins flat and only rocks: it must not show what it is.
+			lean += signf(lean) * TAU * left * moves
+			turned += 1.1 * sin(flown * TAU) * moves * float(not _landed)
+		else:
+			turned += TAU * left * moves
+	if _bounce > 0.0:
+		# Pressed flat, then up past its size and back.
+		var spring := 1.0 - _bounce / BOUNCE
+		grown += sin(spring * TAU) * (1.0 - spring) * -(0.07 + 0.03 * _burst_rank)
+	if _shaken > 0.0:
+		at += Vector2(_dice.randf_range(-1.0, 1.0), _dice.randf_range(-1.0, 1.0)) * 5.0 * _shaken * moves
+		lean += _dice.randf_range(-0.03, 0.03) * _shaken * moves
+		grown += 0.07 * _shaken
+	_paper.visible = seen
+	_paper.position = at
+	_paper.pivot_offset = size / 2.0
+	_paper.scale = Vector2.ONE * grown
+	_paper.rotation = lean
+	_paint.set_shader_parameter(&"spin", turned)
+
+
+## Rays behind it and a ring running out, as it is shown.
+func _draw_light() -> void:
+	var middle := size / 2.0
+	if _rays > 0.0 and RAYS[_burst_rank] > 0.0:
+		var strength := _rays * _rays * 0.5
+		var reach := size.y * 0.5 + RAYS[_burst_rank] * (1.0 - pow(1.0 - minf(1.0, (1.0 - _rays) * 6.0), 2.0))
+		var count := 10 + 4 * _burst_rank
+		for i: int in count:
+			var angle := i * TAU / count + _age * 0.5
+			var half := TAU / count * 0.24
+			var tint := Palette.faded(_hue_of(_burst_rank, float(i) / count), strength)
+			var none := Palette.faded(tint, 0.0)
+			_light.draw_polygon([middle, middle + Vector2.from_angle(angle - half) * reach, middle + Vector2.from_angle(angle + half) * reach], [tint, none, none])
+	if _ring < 1.0:
+		var out := 1.0 - pow(1.0 - _ring, 3.0)
+		_light.draw_arc(middle, size.y * 0.35 + (70.0 + 80.0 * _burst_rank) * out, 0.0, TAU, 64, Palette.faded(Paper.EDGE if _burst_rank == 0 else Growth.TIERS[_burst_rank][2], (1.0 - _ring) * 0.8), 2.0 + 5.0 * (1.0 - _ring))
+
+
+func _draw_sparks() -> void:
+	for spark: Array in _sparks:
+		var left: float = spark[2] / spark[3]
+		var tint := Palette.faded(spark[5], left)
+		var long: float = spark[4] * (1.0 + 1.6 * left)
+		# A four-pointed glint.
+		_sparkle.draw_line(spark[0] - Vector2(long, 0.0), spark[0] + Vector2(long, 0.0), tint, 1.6)
+		_sparkle.draw_line(spark[0] - Vector2(0.0, long), spark[0] + Vector2(0.0, long), tint, 1.6)
+		_sparkle.draw_circle(spark[0], spark[4] * 0.6 * left, tint)
+
+
+func _live_light(delta: float) -> void:
+	if _rays <= 0.0 and _ring >= 1.0 and _sparks.is_empty():
+		return
+	_rays = maxf(0.0, _rays - delta / RAYS_FADE)
+	_ring = minf(1.0, _ring + delta / 0.45)
+	for spark: Array in _sparks:
+		spark[1] = spark[1] * exp(-2.2 * delta) + Vector2(0.0, 260.0) * delta
+		spark[0] += spark[1] * delta
+		spark[2] -= delta
+	_sparks = _sparks.filter(func(spark: Array) -> bool: return spark[2] > 0.0)
+	_light.queue_redraw()
+	_sparkle.queue_redraw()
 
 
 ## Where the picture stands in the card.
@@ -137,7 +378,7 @@ func _print() -> void:
 
 ## Where he turns it: towards the mouse when that is on it, else a slow sway while it is marked.
 func _leaning() -> Vector2:
-	if not is_marked():
+	if not is_marked() or not is_settled():
 		return Vector2.ZERO
 	var mouse := get_local_mouse_position()
 	if Rect2(Vector2.ZERO, size).has_point(mouse):
@@ -153,7 +394,7 @@ func _process(delta: float) -> void:
 	var moves := Settings.screen_effects
 	var follow := 1.0 - exp(-TURN * delta)
 	_tilt = _tilt.lerp(_leaning() * moves, follow)
-	_lift = lerpf(_lift, float(is_marked()), follow)
+	_lift = lerpf(_lift, float(is_marked() and is_settled()), follow)
 	_dim = lerpf(_dim, float(aside or not is_open()), follow)
 	struck = maxf(0.0, struck - delta * FLASH_FADE)
 	if spinning:
@@ -164,8 +405,15 @@ func _process(delta: float) -> void:
 	_paint.set_shader_parameter(&"marked", _lift)
 	_paint.set_shader_parameter(&"dim", _dim)
 	_paint.set_shader_parameter(&"flash", maxf(struck, _flash))
-	# Dealt from below, and raised when marked.
-	_paper.position.y = DEAL_FROM * pow(1.0 - reveal, 3.0) - RISE * _lift
+	if not is_settled():
+		_come_in(delta)
+	_bounce = maxf(0.0, _bounce - delta)
+	if not _charging:
+		_charge = lerpf(_charge, EMBERS[rank] * (0.8 + 0.2 * sin(_age * 2.4)) if is_settled() else 0.0, 1.0 - exp(-4.0 * delta))
+	_paint.set_shader_parameter(&"charge", _charge)
+	_paint.set_shader_parameter(&"aura", Growth.TIERS[_burst_rank if _charging else rank][2])
+	_place_paper()
+	_live_light(delta)
 
 
 ## A change to anything it says comes here, as on every ChoiceCard: the words go onto the paper, not the button.
