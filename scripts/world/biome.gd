@@ -6,7 +6,7 @@ enum Kind { BARROW, ICE, FORGE }
 ## How the floor is laid.
 enum Ground { FLAGSTONES, ICE }
 ## How a wall is built: even courses, stones of all sizes as they were found, one sheer face, or upright staves between beams.
-enum Masonry { COURSES, FIELDSTONE, SHEER, TIMBER }
+enum Masonry { COURSES, FIELDSTONE, SHEER }
 ## Small things that lie flat on the floor.
 enum Litter { BONES, RUBBLE, SNOW, SHARDS, EMBERS }
 
@@ -42,8 +42,6 @@ var roots := Color(0, 0, 0, 0)
 var vents := Color(0, 0, 0, 0)
 ## Chains that hang down some walls. None when clear.
 var chains := Color(0, 0, 0, 0)
-## Round shields hung on some walls, each painted in two of these. None when empty.
-var shields: Array[Color] = []
 ## Fire that shows in the joints of the floor where it runs hot, and in coals. None when clear.
 var fire := Color(0, 0, 0, 0)
 ## Multiplies the light away from the player.
@@ -57,35 +55,12 @@ var mote_drift := Vector2.ONE
 var map_floor := Color(0.45, 0.55, 0.68, 0.85)
 
 static var _all: Array[Biome] = []
-static var _hall: Biome
 
 
 static func of(wanted: Kind) -> Biome:
 	if _all.is_empty():
 		_all = [_barrow(), _ice(), _forge()]
 	return _all[wanted]
-
-
-## The hall between maps: a longhouse of upright staves between beams, shields on its walls, smoke under the roof. Never on the map table.
-static func hall() -> Biome:
-	if _hall == null:
-		_hall = Biome.new()
-		_hall.noun = "hall"
-		_hall.floor_low = Color(0.27, 0.33, 0.4)
-		_hall.floor_high = Color(0.42, 0.48, 0.54)
-		_hall.patch = Color(0.2, 0.14, 0.1)
-		_hall.masonry = Masonry.TIMBER
-		_hall.wall_left = Color(0.5, 0.37, 0.25)
-		_hall.wall_right = Color(0.33, 0.24, 0.17)
-		_hall.wall_top = Color(0.13, 0.09, 0.07)
-		# Turf on the wall heads, as on the roof.
-		_hall.wall_slab = Color(0.2, 0.27, 0.15)
-		_hall.wall_line = Color(0.66, 0.48, 0.28)
-		_hall.shields = [Color(0.62, 0.16, 0.13), Color(0.82, 0.74, 0.56), Color(0.16, 0.3, 0.46), Color(0.78, 0.58, 0.18), Color(0.12, 0.12, 0.14)]
-		_hall.props = [Prop.Kind.BARREL, Prop.Kind.BARREL, Prop.Kind.FURS, Prop.Kind.SACKS]
-		_hall.mist = Color(0.62, 0.52, 0.42)
-		_hall.mist_strength = 0.22
-	return _hall
 
 
 ## A burial mound: old flagstones that the earth is taking back, between walls of stacked fieldstone with roots coming through.

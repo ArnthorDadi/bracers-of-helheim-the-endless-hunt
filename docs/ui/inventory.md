@@ -22,7 +22,9 @@ The small pictures under Pieces are cut from the big ones by hand (`sips -c`); t
 | Settings | ![](shots/02_title_settings.jpg) | `menu/settings_menu.gd` |
 | Controls | ![](shots/03_title_controls.jpg) | `menu/controls_menu.gd` |
 | Sparring picker | ![](shots/04_title_sparring.jpg) | `menu/spar_menu.gd` |
-| "Start over?" | ![](shots/05_title_start_over.jpg) | `menu/title.gd` |
+| "Give up the hunt you are on?" | ![](shots/05_title_new_hunt.jpg) | `menu/title.gd` |
+| "Delete all your progress?" | ![](shots/06_title_delete.jpg) | `menu/title.gd` |
+| Title, after some hunts | ![](shots/07_title_after_hunts.jpg) | `menu/title.gd`, `menu/title_gate.gd` |
 
 ### Pause: the same menus, another look
 
@@ -30,19 +32,19 @@ The small pictures under Pieces are cut from the big ones by hand (`sips -c`); t
 |---|---|---|
 | Pause on a hunt | ![](shots/40_pause_hunt.jpg) | `menu/pause_menu.gd` |
 | "Give up?" | ![](shots/41_pause_give_up.jpg) | `menu/pause_menu.gd` |
-| Pause at home | ![](shots/15_pause_home.jpg) | `menu/pause_menu.gd` |
 | Settings from pause | ![](shots/16_pause_settings.jpg) | `menu/settings_menu.gd` |
 | Controls from pause | ![](shots/17_pause_controls.jpg) | `menu/controls_menu.gd` |
 
-### Home
+### Between hunts: pages of the start menu
 
 | Screen | Picture | Code |
 |---|---|---|
-| The hall | ![](shots/10_home_hall.jpg) | `home/station.gd`, `ui/hud.gd` |
-| Map table | ![](shots/11_station_map_table.jpg) | `home/map_table_view.gd` |
-| Forge | ![](shots/12_station_forge.jpg) | `home/forge_view.gd` |
-| Rune stone | ![](shots/13_station_rune_stone.jpg) | `home/rune_stone_view.gd` |
-| Mimir's well | ![](shots/14_station_mimirs_well.jpg) | `home/well_view.gd` |
+| Upgrades | ![](shots/10_upgrades.jpg) | `home/well_view.gd` |
+| Runes | ![](shots/11_runes.jpg) | `home/rune_stone_view.gd` |
+| Collection | ![](shots/12_collection.jpg) | `home/collection_view.gd`, `home/prey_mark.gd` |
+| The hunt's map, before a hunt | ![](shots/15_hunt_map.jpg) | `home/map_table_view.gd` |
+
+The hall he walked in between hunts was taken out on 2026-12-28, and its forge with it.
 
 ### Tabs, open anywhere
 
@@ -159,6 +161,5 @@ The choice screens on a hunt have no hint line at all.
 Against [overhaul-plan.md](overhaul-plan.md):
 
 - Every screen above has a rollout task.
-- **Not in the plan, found here:** the hall itself (station names floating in the world, the "Choose your next map" line). It is world text; see the scope note below.
 - **The tab bar shows Q and E as bare key boxes** at its ends, with no word or arrow. They step one tab left and right. Task 25 should make that readable.
-- **World-space text** (damage numbers, enemy health bars, enemy name tags, station labels, drop labels): out of scope for the overhaul. They are part of the fight, not of a menu, and are read in a different way. One exception: they should take their colours from `Palette` in task 28, so gold is the same gold everywhere.
+- **World-space text** (damage numbers, enemy health bars, enemy name tags, drop labels): out of scope for the overhaul. They are part of the fight, not of a menu, and are read in a different way. One exception: they should take their colours from `Palette` in task 28, so gold is the same gold everywhere.

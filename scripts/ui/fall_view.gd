@@ -26,7 +26,7 @@ const FOOT := 104.0
 ## The least room over the title's line.
 const TITLE_ROOM := 48.0
 const FALL_WORDS := "All you carried is lost."
-const WIN_WORDS := "Press any key to begin a new hunt"
+const WIN_WORDS := "Press any key to go to the menu"
 const STIRS: Array[String] = ["Something stirs below the last map.", "Win again to find the way down."]
 const HEL_STORY: Array[String] = [
 	"The queen of the dead lies still, and her hall is quiet.",
@@ -223,13 +223,13 @@ func age() -> float:
 
 ## What no end of a hunt takes from him.
 func _add_kept(inventory: Inventory) -> void:
-	_rows.append(["Souls kept", inventory.souls, "", Station.SOUL, &"soul"])
-	_rows.append(["Renown kept", inventory.renown, "", Station.RUNE, &"renown"])
+	_rows.append(["Souls kept", inventory.souls, "", Palette.SOUL, &"soul"])
+	_rows.append(["Renown kept", inventory.renown, "", Palette.RENOWN, &"renown"])
 	_inventory = inventory
 	_next = next_steps(inventory)
 
 
-## What his souls and renown can buy at home, or how far off the cheapest thing is. A reason to go again.
+## What his souls and renown can buy in the start menu, or how far off the cheapest thing is. A reason to go again.
 static func next_steps(inventory: Inventory) -> Array[String]:
 	var steps: Array[String] = []
 	var cheapest: Rune = null
@@ -238,14 +238,14 @@ static func next_steps(inventory: Inventory) -> Array[String]:
 			cheapest = rune
 	if cheapest != null:
 		var short := Inventory.rune_price(cheapest) - inventory.renown
-		steps.append("The rune stone can carve %s now." % cheapest.title if short <= 0 else "%d more renown carves %s." % [short, cheapest.title])
+		steps.append("Your renown can carve %s now, under Runes." % cheapest.title if short <= 0 else "%d more renown carves %s." % [short, cheapest.title])
 	var boon := -1
 	for i: int in Boons.COUNT:
 		if inventory.boons.cost(i) > 0 and (boon < 0 or inventory.boons.cost(i) < inventory.boons.cost(boon)):
 			boon = i
 	if boon >= 0:
 		var lacking := inventory.boons.cost(boon) - inventory.souls
-		steps.append("Mimir's well will give %s for your souls now." % Boons.ALL[boon][0] if lacking <= 0 else "%d more %s for %s at the well." % [lacking, "soul pays" if lacking == 1 else "souls pay", Boons.ALL[boon][0]])
+		steps.append("Your souls can buy %s now, under Upgrades." % Boons.ALL[boon][0] if lacking <= 0 else "%d more %s for %s, under Upgrades." % [lacking, "soul pays" if lacking == 1 else "souls pay", Boons.ALL[boon][0]])
 	return steps
 
 

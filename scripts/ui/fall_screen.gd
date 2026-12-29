@@ -3,7 +3,7 @@ extends Control
 ## The end of a hunt as a screen of its own: what `FallView` sums up, and under a fall the ways on
 ## from it as carved buttons, so the keys and the mouse both have something to choose.
 
-## He goes back to the hall.
+## He goes back to the start menu.
 signal home
 ## He hunts again at once, through the quiet door.
 signal again
@@ -54,7 +54,7 @@ func fell(level: Level, killer: String, sparring: bool) -> void:
 		_offer_page()
 		return
 	view.show(level, killer)
-	_offer([["Again", &"restart", home]] if sparring else [["Back to the hall", &"restart", home], ["Hunt again at once", &"use", again]])
+	_offer([["Again", &"restart", home]] if sparring else [["Back to the menu", &"restart", home], ["Hunt again at once", &"use", again]])
 
 
 ## The hunt is won. Any key goes on, so it has no button.

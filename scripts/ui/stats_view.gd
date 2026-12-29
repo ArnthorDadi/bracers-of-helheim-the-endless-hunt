@@ -411,7 +411,7 @@ func _origin(stat: StringName, base: String, note: String) -> String:
 				lines.append("%s: %s" % [BuildText.colored(gear.title, gear.color().to_html(false)), mod.describe()])
 	for mod: StatMod in inventory.boons.mods():
 		if mod.stat == stat:
-			lines.append("%s: %s" % [BuildText.colored("Mimir's well", Station.SOUL.to_html(false)), mod.describe()])
+			lines.append("%s: %s" % [BuildText.colored("Upgrades", Palette.SOUL.to_html(false)), mod.describe()])
 	for mod: StatMod in inventory.blessings.mods():
 		if mod.stat == stat:
 			lines.append("%s: %s" % [BuildText.colored("Gifts of the gods", Palette.GOLD.to_html(false)), mod.describe()])

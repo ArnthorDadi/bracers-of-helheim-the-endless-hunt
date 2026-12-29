@@ -48,9 +48,40 @@ func _title_flow() -> void:
 	title.show_sparring()
 	await _frames(150)
 	await _shot("04_title_sparring")
-	title.ask_new_game({"depth": 4, "gold": 1250, "bracer": "Rare bracer of the wolf", "color": Color(1.0, 0.85, 0.4)})
+	title.ask_new_hunt({"depth": 4, "gold": 1250})
 	await _frames(60)
-	await _shot("05_title_start_over")
+	await _shot("05_title_new_hunt")
+	title.ask_wipe()
+	await _frames(60)
+	await _shot("06_title_delete")
+	title.show_menu()
+	# A hunter with some hunts behind him.
+	var bag := Inventory.new()
+	bag.name_bracer()
+	bag.souls = 60
+	bag.renown = 40
+	bag.trophies.assign([2, 1, 0])
+	bag.cursed_trophies.assign([1, 0, 0])
+	bag.records = {"kills": 412, "streak": 57, "time": 143, "runs": 9, "wins": 3, "deepest": 10}
+	for id: StringName in [&"gungnir", &"whetstone", &"gleipnir", &"coal", &"tear", &"pelt", &"claw", &"ring", &"horn"]:
+		bag.seen.append(id)
+	bag.found.assign([14, 16])
+	SaveFile.write(save, bag, 1)
+	title.show_menu()
+	await _frames(60)
+	await _shot("07_title_after_hunts")
+	title.show_upgrades()
+	await _frames(60)
+	await _shot("10_upgrades")
+	ScreenFrame.close_all()
+	title.show_runes()
+	await _frames(60)
+	await _shot("11_runes")
+	ScreenFrame.close_all()
+	title.show_collection()
+	await _frames(60)
+	await _shot("12_collection")
+	ScreenFrame.close_all()
 	title.queue_free()
 	await _frames(2)
 	DirAccess.remove_absolute(save)
@@ -58,39 +89,16 @@ func _title_flow() -> void:
 
 func _home() -> void:
 	await _open()
-	await _frames(40)
-	await _shot("10_home_hall")
-	var bag := _main.player.inventory
-	bag.gold = 480
-	bag.souls = 60
-	bag.renown = 40
-	bag.add_orbs(Orb.Kind.EMBER, 3)
-	# The hunt's map, as the shipped game shows it at the table.
-	var roads_were := _main.roads
 	_main.roads = true
-	_main.open_station(Station.Kind.MAPS)
-	await _frames(50)
-	await _shot("18_station_hunt_map")
+	_main.shows_way = true
+	_main.go_home(1)
+	_main._open_way()
+	await _frames(60)
+	await _shot("15_hunt_map")
+	_main._at_map = false
 	_main.map_view.close()
-	_main.roads = roads_were
-	await _frames(4)
-	for kind: Station.Kind in [Station.Kind.MAPS, Station.Kind.FORGE, Station.Kind.RUNES, Station.Kind.WELL]:
-		_main.open_station(kind)
-		await _frames(50)
-		await _shot("1%d_station_%s" % [kind + 1, Station.NAMES[kind].to_snake_case().replace("'", "")])
-		if kind == Station.Kind.WELL:
-			_main.well_view.close()
-		elif kind == Station.Kind.RUNES:
-			_main.rune_view.close()
-		elif kind == Station.Kind.FORGE:
-			_main.forge_view.close()
-		else:
-			_main.map_view.close()
-		await _frames(4)
 	_main.pause_menu.open(false)
 	paused = true
-	await _frames(40)
-	await _shot("15_pause_home")
 	_main.pause_menu._show_settings()
 	await _frames(150)
 	await _shot("16_pause_settings")
@@ -211,7 +219,7 @@ func _ends() -> void:
 	await _close()
 
 	await _open()
-	# A won hunt is shown over the hall, where nothing can fell him under it.
+	# A won hunt is shown once no stage stands: nothing can fell him under it.
 	_main.go_home(1)
 	await _frames(30)
 	_main.fall_screen.show_ending(false, true)
@@ -231,6 +239,7 @@ func _open() -> void:
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_main.save_path = ""
 	_main.run_log_path = ""
+	_main.shows_way = false
 	root.add_child(_main)
 	await process_frame
 	_main.player.use_mouse = false

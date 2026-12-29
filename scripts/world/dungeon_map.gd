@@ -26,10 +26,10 @@ const ARENA_WALL := 2.0
 const ROCKS := 18 * AREA
 ## How much of the drawn grid a shape spans, from its middle.
 const SPAN := 0.68
-## Instead of a seed: the hall he calls home. Always the same.
-const HALL := -1
-const HALL_FLOOR := Rect2i(40, 40, 12, 11)
-## How far things in the hall keep the player from their middle.
+## Instead of a seed: the small empty floor he waits on before a hunt. Always the same.
+const NOWHERE := -1
+const NOWHERE_FLOOR := Rect2i(40, 40, 12, 11)
+## How far things that stand on the floor keep the player from their middle.
 const PROP_RADIUS := 40.0
 ## Room for a walker beside one of them.
 const PROP_BERTH := 16.0
@@ -61,8 +61,8 @@ var _floor: PackedByteArray = []
 
 func _init(map_seed: int, in_rooms := false, side_rooms := 2) -> void:
 	_floor.resize(SIZE * SIZE)
-	if map_seed == HALL:
-		_lay_hall()
+	if map_seed == NOWHERE:
+		_lay_nowhere()
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = map_seed
@@ -275,9 +275,9 @@ func follow(field: PackedInt32Array, ground: Vector2) -> Vector2:
 	return ground.direction_to(to_ground(Vector2(best if best != cell else behind)))
 
 
-func _lay_hall() -> void:
-	for x: int in range(HALL_FLOOR.position.x, HALL_FLOOR.end.x):
-		for y: int in range(HALL_FLOOR.position.y, HALL_FLOOR.end.y):
+func _lay_nowhere() -> void:
+	for x: int in range(NOWHERE_FLOOR.position.x, NOWHERE_FLOOR.end.x):
+		for y: int in range(NOWHERE_FLOOR.position.y, NOWHERE_FLOOR.end.y):
 			_floor[y * SIZE + x] = 1
 	start = Vector2i(48, 48)
 	# Off the map, since nobody fights here.

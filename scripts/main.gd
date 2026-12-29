@@ -1,6 +1,6 @@
 class_name Main
 extends Node
-## The loop: choose a map at home, clear it, bring the loot home, go one map deeper.
+## A hunt: choose a stage on its map, clear it, go one deeper, until he falls or is out. Between hunts is the start menu.
 
 const GOLD_SAVE_TIME := 3.0
 const HEL_COLOR := Color(0.6, 0.88, 1.0)
@@ -26,6 +26,8 @@ var _stage_seconds := 0.0
 var _hunt_seconds := 0.0
 ## Set before the scene enters the tree to spar against that kind of enemy instead of playing.
 var spar := ""
+## Set before the scene enters the tree when he wants a new hunt though one is half done: that one is given up.
+var anew := false
 ## Set before the scene enters the tree to play a bare run (Bare) with this skill instead of a hunt.
 var bare: StringName = &""
 ## The fighting of the bare run so far, in seconds.
@@ -43,9 +45,6 @@ var sparring: Sparring
 @onready var _travel_view: TravelView = $Interface/TravelView
 @onready var map_view := MapTableView.new()
 ## The first station on the new frame, which stops the game itself.
-@onready var well_view := WellView.new()
-@onready var rune_view := RuneStoneView.new()
-@onready var forge_view := ForgeView.new()
 @onready var fall_screen := FallScreen.new()
 @onready var stats_view := StatsView.new()
 @onready var blessing_view := BlessingView.new()
@@ -59,17 +58,20 @@ var exp_bar: ExpBar
 @onready var menu_tabs := MenuTabs.new()
 @onready var _darkness: CanvasModulate = $Level/Darkness
 
-## What the map table offers on this visit, and what he chose.
+## The doors he chooses from on the hunt's map.
 var _offers: Array[MapOffer] = []
 ## The stage he is choosing a room for, between two maps of a hunt. 0 when he is not.
 var _next_stage := 0
 var _map: HuntMap
 ## Whether the roads of the hunt's map bind him. The scripted hunts switch it off: three fresh doors before every stage, as before the map.
 var roads := true
-var _chosen: MapOffer
+## True while the hunt's map lies open before a hunt goes on: closing it without a choice leads back to the start menu.
+var _at_map := false
+## Whether the hunt's map is opened by itself when a hunt begins or goes on. The scripted hunts switch it off.
+var shows_way := true
 ## Seconds since he took gold that is not saved yet, or -1. Coins come too fast to save each.
 var _gold_age := -1.0
-## He has fallen and not yet stood up in the hall. What he carries is already lost.
+## He has fallen, and the next hunt has not begun. What he carries is already lost.
 var _run_over := false
 ## The door he picked on the way, and the stage behind it, while he chooses a blessing.
 var _door: MapOffer
@@ -143,7 +145,7 @@ func _ready() -> void:
 			ScreenFrame.top().resumed())
 	pause_menu.left.connect(leave)
 	pause_menu.dev_wanted.connect(open_dev)
-	# Under the pause menu the map table hears no keys, wheel or drag of its own.
+	# Under the pause menu the hunt's map hears no keys, wheel or drag of its own.
 	pause_menu.visibility_changed.connect(func() -> void: map_view.set_process_input(not pause_menu.visible))
 	pause_menu.gave_up.connect(_give_up)
 	# Under every menu, over the game's own words.
@@ -162,15 +164,9 @@ func _ready() -> void:
 		view.inventory = player.inventory
 		view.closed.connect(func() -> void: get_tree().paused = false)
 		$Interface.add_child(view)
-	well_view.inventory = player.inventory
-	$Interface.add_child(well_view)
-	rune_view.inventory = player.inventory
-	$Interface.add_child(rune_view)
-	forge_view.inventory = player.inventory
 	map_view.inventory = player.inventory
 	$Interface.add_child(map_view)
 	add_child(Deep.create(level))
-	$Interface.add_child(forge_view)
 	# Over both screens it belongs to.
 	$Interface.add_child(menu_tabs)
 	for screen: Control in [bracer_screen, stats_view]:
@@ -311,11 +307,21 @@ func _ready() -> void:
 		player.inventory.gold_changed.connect(func() -> void: _gold_age = maxf(_gold_age, 0.0))
 	if loaded["result"] != SaveFile.Result.LOADED:
 		player.inventory.name_bracer()
+	if anew and loaded["result"] == SaveFile.Result.LOADED:
+		# He left a hunt half done and wants another: it ends as one given up does.
+		level.depth = loaded["depth"]
+		_log_hunt("abandoned")
+		player.inventory.end_run(loaded["depth"], false)
+		player.inventory.new_run()
+		loaded["depth"] = 1
 	go_home(loaded["depth"])
 	if loaded["result"] == SaveFile.Result.BROKEN:
 		hud.show_message("Save could not be read. It was set aside and a new game started.", Palette.DANGER)
 	if spar != "":
 		start_sparring(spar)
+		return
+	# Once the title is gone: it opens over a game that stands still.
+	_open_way.call_deferred()
 
 
 ## A bare run from its first stage: his skill, and nothing else.
@@ -582,7 +588,9 @@ func _input(event: InputEvent) -> void:
 	if fall_screen.is_ending() and fall_screen.page == null:
 		# Not at once, so the key that was held when the hunt ended does not skip it.
 		if event.is_pressed() and not event.is_echo() and fall_screen.ending_age() > ENDING_WAIT:
+			# The next hunt is started from the menu, where what he won can be spent.
 			fall_screen.close_ending()
+			leave()
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed(&"ui_cancel"):
@@ -612,11 +620,6 @@ func _input(event: InputEvent) -> void:
 		restart()
 	elif event.is_action_pressed(&"use") and (player.is_dead() or fall_screen.page != null) and sparring == null:
 		hunt_again()
-	elif event.is_action_pressed(&"use") and level.is_home and not (level.portal != null and level.portal.is_taking()):
-		var station := level.station_near()
-		if station != null:
-			open_station(station.kind)
-			get_viewport().set_input_as_handled()
 
 
 ## Keys while the gear or stats are open. The key of the open tab closes it.
@@ -720,11 +723,11 @@ func start_map(depth: int, map_seed: int = randi(), offer := MapOffer.new()) -> 
 	_save()
 
 
-## The hall, with three new maps on the table. `depth` is how deep they are.
+## No stage: he waits on an empty floor, and the doors into `depth` are drawn. `_open_way` shows them.
 func go_home(depth: int) -> void:
 	level.build_home(depth)
 	_apply_settings()
-	_chosen = null
+	_at_map = false
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	_offers = _way_offers(depth, rng)
@@ -735,20 +738,14 @@ func go_home(depth: int) -> void:
 	_save()
 
 
-func open_station(kind: Station.Kind) -> void:
-	if kind == Station.Kind.MAPS:
-		map_view.set_map(hunt_map() if roads and level.depth <= Run.LENGTH else null, _path_to(level.depth))
-		map_view.set_offers(_offers, level.depth)
+## The hunt's map before a hunt begins or goes on: here he swears his oaths and takes the first stage.
+func _open_way() -> void:
+	if not shows_way or is_queued_for_deletion() or not level.is_home:
+		return
+	map_view.set_map(hunt_map() if roads and level.depth <= Run.LENGTH else null, _path_to(level.depth))
+	map_view.set_offers(_offers, level.depth)
+	_at_map = true
 	Sound.play(&"open")
-	if kind == Station.Kind.WELL:
-		well_view.open()
-		return
-	if kind == Station.Kind.RUNES:
-		rune_view.open()
-		return
-	if kind == Station.Kind.FORGE:
-		forge_view.open()
-		return
 	map_view.open()
 
 
@@ -785,10 +782,9 @@ func _pay_for_boss() -> void:
 func _reward(deed: Deeds.Deed) -> void:
 	player.inventory.earn_renown(deed.renown)
 	Sound.play(&"streak")
-	hud.show_message("Deed done: %s   +%d renown" % [deed.text(), deed.renown], Station.RUNE)
+	hud.show_message("Deed done: %s   +%d renown" % [deed.text(), deed.renown], Palette.RENOWN)
 
 
-## Between two stages there is no hall: three doors, and he must take one.
 ## The hunt's map, drawn the first time it is asked for and again when the hunt is another.
 func hunt_map() -> HuntMap:
 	var inventory := player.inventory
@@ -874,10 +870,14 @@ func _choose_next(stage: int) -> void:
 	map_view.open()
 
 
-## Esc closes any station, but here it would leave him nowhere.
+## The map was closed. On the way he must choose, so it opens again. Before a hunt goes on it was Esc: back to the start menu.
 func _keep_choosing() -> void:
-	if _next_stage > 0 and not is_queued_for_deletion():
+	if is_queued_for_deletion():
+		return
+	if _next_stage > 0:
 		map_view.open()
+	elif _at_map:
+		leave()
 
 
 ## The room's own reward, when it is not something that lies on the ground.
@@ -1193,15 +1193,17 @@ func _after_room() -> void:
 	if level.is_home:
 		_site_after = 0
 		go_home(after)
+		_open_way()
 	else:
 		_choose_next(after)
 
 
-## He can still change his mind until he walks in.
+## The stage he takes on the hunt's map.
 func _choose(offer: MapOffer) -> void:
+	_at_map = false
 	if offer.site and (_next_stage > 0 or level.is_home):
 		# A rest site: no fight, no gift of the gods. The stage is behind him once he has chosen there.
-		# From the hall too, where a hunt taken up again may find one among its doors.
+		# So too when a hunt is taken up again: one may stand among its doors.
 		var stage := _next_stage if _next_stage > 0 else level.depth
 		_walk(stage, offer)
 		_site_after = stage + 1
@@ -1243,10 +1245,14 @@ func _choose(offer: MapOffer) -> void:
 		if not _offer_gift():
 			_make_ready()
 		return
-	_chosen = offer
+	# The first stage of a hunt, or the one it is taken up again at: no gift before it, but time to make ready.
 	_walk(level.depth, offer)
-	level.open_portal()
-	hud.show_message("The portal leads to a %s" % offer.title().to_lower(), offer.color())
+	_door = offer
+	_door_stage = level.depth
+	if level.depth > 1:
+		_make_ready()
+	else:
+		_go_through()
 
 
 ## Shows the next gift that waits behind the door. False when there is none left to give.
@@ -1332,11 +1338,18 @@ func _ready_done() -> void:
 
 
 func _go_through() -> void:
+	if _door != null and level.is_home:
+		# No road led here, so he met no one on it.
+		var first := _door
+		_door = null
+		start_map(_door_stage, randi(), first)
+		hud.announce(Run.title(level.depth), first.title(), first.color(), player.position + Vector2.DOWN)
+		return
 	if _door != null:
 		var stage := _door_stage
 		var offer := _door
 		_door = null
-		# Wounds go with him through the door. Only the hall makes him whole.
+		# Wounds go with him through the door. Only a new hunt makes him whole.
 		var wounds := player.max_health() - player.health
 		start_map(stage, randi(), offer)
 		if _rested >= 1.0:
@@ -1386,10 +1399,7 @@ func _travel() -> void:
 			_start_bare_stage(level.depth + 1, true)
 		return
 	# A point below the player puts the words above him.
-	if level.is_home:
-		start_map(level.depth, randi(), _chosen)
-		hud.announce(Run.title(level.depth), _chosen.title(), _chosen.color(), player.position + Vector2.DOWN)
-	else:
+	if not level.is_home:
 		if _next_depth() > level.depth:
 			player.inventory.deeds.cleared(level.offer)
 			if Run.is_last(level.depth):
@@ -1408,13 +1418,13 @@ func _travel() -> void:
 				var road := player.inventory.road.duplicate()
 				var reached := player.inventory.growth.level()
 				var relics := player.inventory.artifacts.held.duplicate()
-				_begin_anew("Hel has fallen" if below else "The hunt is won", HEL_COLOR if below else Palette.GOLD)
+				_begin_anew()
 				fall_screen.show_ending(below, not below and not won_before, gifts, road, reached, relics)
 				return
 			_choose_next(_next_depth())
 			return
 		go_home(_next_depth())
-		hud.announce("Home", "%s awaits" % Run.title(level.depth), Color(1.0, 0.8, 0.45), player.position + Vector2.DOWN)
+		_open_way()
 
 
 func _give_up() -> void:
@@ -1436,7 +1446,8 @@ func _give_up() -> void:
 	_log_stage("abandoned")
 	_log_hunt("abandoned")
 	player.inventory.end_run(level.depth, false)
-	_begin_anew("The hunt is abandoned", Color(0.8, 0.9, 1.0))
+	_begin_anew()
+	leave()
 
 
 func toggle_bracer() -> void:
@@ -1474,7 +1485,7 @@ func leave() -> void:
 	queue_free()
 
 
-## Death costs the map, never the loot.
+## After a fall, back to the start menu: what he earned is spent there, and the next hunt begins there.
 func restart() -> void:
 	if Bare.on:
 		leave()
@@ -1482,10 +1493,9 @@ func restart() -> void:
 	if sparring != null:
 		sparring.again()
 		return
-	_begin_anew("A new hunt", Color(1.0, 0.8, 0.45))
+	leave()
 
 
-## The hunt is over and counted. He stands in the hall with what a new hunter has.
 ## The hunt is won, and he has won before: the way down opens. Wounds go with him.
 func _descend() -> void:
 	var wounds := player.max_health() - player.health
@@ -1495,27 +1505,32 @@ func _descend() -> void:
 	hud.announce(Run.title(Run.DEPTHS), "The hunt is won. Its queen is not.", HEL_COLOR, player.position + Vector2.DOWN)
 
 
-## From a fall straight into the next hunt: no walk through the hall. He takes the quiet door, under the oaths he had sworn.
+## From a fall straight into the next hunt: no way round by the menu. He takes the quiet door, under the oaths he had sworn.
 func hunt_again() -> void:
 	if Bare.on:
 		_start_bare()
 		return
-	_begin_anew("A new hunt", Color(1.0, 0.8, 0.45))
+	_begin_anew()
 	var sworn := player.inventory.oaths
-	_chosen = _offers[0]
-	start_map(1, randi(), _chosen)
+	# On the hunt's map the doors stand shuffled, so it is looked for.
+	var quiet := _offers[0]
+	for door: MapOffer in _offers:
+		if door.dangers.size() < quiet.dangers.size():
+			quiet = door
+	_walk(1, quiet)
+	start_map(1, randi(), quiet)
 	var under := "" if sworn.is_empty() else ", sworn: %s" % Oaths.names(sworn)
-	hud.announce("A new hunt", "%s%s" % [_chosen.title(), under], _chosen.color(), player.position + Vector2.DOWN)
+	hud.announce("A new hunt", "%s%s" % [quiet.title(), under], quiet.color(), player.position + Vector2.DOWN)
 
 
-func _begin_anew(title: String, color: Color) -> void:
+## The hunt is over and counted. He has what a new hunter has, and no stage is built.
+func _begin_anew() -> void:
 	_run_over = false
 	_stage = {}
 	_hunt_seconds = 0.0
 	player.inventory.new_run()
 	player.harm.clear()
 	go_home(1)
-	hud.announce(title, "%s awaits" % Run.title(1), color, player.position + Vector2.DOWN)
 
 
 ## From here on nothing is saved: the gear he came with is what the file keeps.

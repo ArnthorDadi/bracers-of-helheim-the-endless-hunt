@@ -1,6 +1,6 @@
 class_name Level
 extends Node2D
-## One generated map: floor, walls, enemies, chests, drops and the way out. Or the hall between maps.
+## One generated map: floor, walls, enemies, chests, drops and the way out. Or the empty floor under the hunt's map, before a hunt begins.
 
 ## A portal has taken the player. `finished` follows when he is through.
 signal leaving
@@ -117,10 +117,6 @@ const CHESTS := 3
 const PACK_GAP := 10.0
 ## No pack within this many cells from the start, so none is awake or in plain view there.
 const SAFE_CELLS := 16.0
-## Cells in the hall.
-const STATIONS := {Station.Kind.FORGE: Vector2(41.6, 46), Station.Kind.RUNES: Vector2(46.5, 41.6), Station.Kind.MAPS: Vector2(49, 44), Station.Kind.WELL: Vector2(41.8, 49)}
-const HEARTH := Vector2(45, 45)
-const HALL_PORTAL := Vector2(42, 42)
 ## Share of the cells in front of a wall where something stands, and how far from the start the first may be.
 const PROPPED := 0.16
 const PROP_FREE := 3.0
@@ -135,25 +131,23 @@ const MIRE_TRIES := 400 * DungeonMap.AREA
 const PLATES := 6 * DungeonMap.AREA
 ## Rooms have less floor than one wide space: this share of the mud and the plates lies in them.
 const ROOMS_LITTER := 0.35
-## The same for the hall, which is small and lived in, and how much room a station keeps to itself, in cells.
-const FURNISHED := 0.4
-const STATION_ROOM := 2.2
+## How much room a landmark keeps to itself, in cells.
+const LANDMARK_ROOM := 2.2
 
 @export var player: Player
 
-## In the hall, the depth of the next map.
+## Before a hunt, the depth of the map it goes on with.
 var depth := 1
+## True while no stage is built: he stands on an empty floor under the hunt's map, and nothing can happen to him.
 var is_home := false
 ## The choice this map came from.
 var offer := MapOffer.new()
-## The oaths that lie on this map (Oaths.ALL). None in the hall or the practice yard.
+## The oaths that lie on this map (Oaths.ALL). None before a hunt or in the practice yard.
 var oaths: Array[int] = []
 ## Kills count towards these. None while sparring.
 var deeds: Deeds
-## What this map is made of. The hall is always the same.
-var biome := Biome.hall()
-## Only at home.
-var stations: Array[Station] = []
+## What this map is made of.
+var biome := Biome.of(Biome.Kind.BARROW)
 var map: DungeonMap
 ## The seed the map was built from, so a playtest can name a map to look at again.
 var map_seed_used := 0
@@ -311,7 +305,7 @@ func _lay_floor() -> void:
 			# Most of the grid is solid rock, and a square of it has nothing to draw.
 			if not _has_floor(Rect2i(x, y, FloorTiles.CELLS, FloorTiles.CELLS)):
 				continue
-			var tiles := FloorTiles.create(map, Vector2i(x, y), noise, is_home, biome)
+			var tiles := FloorTiles.create(map, Vector2i(x, y), noise, biome)
 			_floor.append(tiles)
 			add_child(tiles)
 
@@ -323,52 +317,18 @@ func build(p_depth: int, map_seed: int, p_offer := MapOffer.new()) -> void:
 	_populate()
 
 
-## The hall. `p_depth` is the depth of the next map.
+## The empty floor he waits on while he looks at the hunt's map. `p_depth` is the depth of the next stage.
 func build_home(p_depth: int) -> void:
 	offer = MapOffer.new()
 	oaths = []
-	_clear(p_depth, DungeonMap.HALL)
-	for kind: Station.Kind in STATIONS:
-		var station := Station.create(self, kind, DungeonMap.to_ground(STATIONS[kind]))
-		stations.append(station)
-		map.props.append(station.ground)
-		add_effect(station)
-	# The end bosses he has slain, where he sees them before every hunt.
-	for ender: int in TrophyPost.CELLS.size():
-		add_effect(TrophyPost.create(self, ender))
-	var hearth := Hearth.create(DungeonMap.to_ground(HEARTH))
-	map.props.append(DungeonMap.to_ground(HEARTH))
-	add_effect(hearth)
-	var fire := Torch.create(player, 0.0, Torch.FIRE)
-	fire.position = Vector2(0, -4)
-	fire.scale = Vector2(1.9, 1.9)
-	hearth.add_child(fire)
-	torches.append(fire)
-
-
-## Opens the way from the hall to a map.
-func open_portal() -> void:
-	if portal == null:
-		portal = Portal.create(self, DungeonMap.to_ground(HALL_PORTAL), 0.4)
-		add_effect(portal)
-		Sound.play(&"portal")
-
-
-## The closest station he can reach, or null.
-func station_near() -> Station:
-	var nearest: Station = null
-	for station: Station in stations:
-		if station.is_near() and (nearest == null or station.ground.distance_to(player.ground) < nearest.ground.distance_to(player.ground)):
-			nearest = station
-	return nearest
+	_clear(p_depth, DungeonMap.NOWHERE)
 
 
 ## Takes away the old map and lays the floor and walls of the next.
 func _clear(p_depth: int, map_seed: int) -> void:
 	depth = p_depth
-	is_home = map_seed == DungeonMap.HALL
-	biome = Biome.hall() if is_home else Biome.of(offer.biome)
-	stations.clear()
+	is_home = map_seed == DungeonMap.NOWHERE
+	biome = Biome.of(offer.biome)
 	hit_stop.cancel()
 	_boss_pick_in = 0.0
 	_win_in = 0.0
@@ -837,7 +797,7 @@ func on_enemy_died(enemy: Draugr) -> void:
 	Sound.play(&"portal")
 	Sound.play(&"victory")
 	Sound.play_music(&"dungeon")
-	message.emit("The way on is open" if Bare.on else "The way home is open", Color(0.5, 0.9, 1.0))
+	message.emit("The way on is open", Color(0.5, 0.9, 1.0))
 	if Bare.on:
 		_call_shards()
 		_bare_spoils(enemy)
@@ -1481,12 +1441,9 @@ func _light_way(at: Vector2, to: Vector2, color: Color, holds: Callable) -> void
 ## Their own dice: looks never change how a map plays.
 func _stand_props() -> void:
 	props.clear()
-	if biome.props.is_empty():
+	if is_home or biome.props.is_empty():
 		return
 	var kept: Array[Vector2] = []
-	if is_home:
-		kept.assign(STATIONS.values())
-		kept.append(HALL_PORTAL)
 	for mark: Landmark in landmarks:
 		kept.append(DungeonMap.to_grid(mark.ground))
 	var dice := RandomNumberGenerator.new()
@@ -1500,9 +1457,9 @@ func _stand_props() -> void:
 				if not map.is_floor(cell + side):
 					back += Vector2(side)
 			dice.seed = hash(cell) + rng.seed
-			if back == Vector2.ZERO or dice.randf() > (FURNISHED if is_home else PROPPED):
+			if back == Vector2.ZERO or dice.randf() > PROPPED:
 				continue
-			if kept.any(func(place: Vector2) -> bool: return place.distance_to(Vector2(cell)) < STATION_ROOM):
+			if kept.any(func(place: Vector2) -> bool: return place.distance_to(Vector2(cell)) < LANDMARK_ROOM):
 				continue
 			var kind := biome.props[dice.randi() % biome.props.size()]
 			var prop := Prop.create(kind, DungeonMap.to_ground(Vector2(cell) + back * 0.22), biome, dice.randi())
@@ -1522,7 +1479,7 @@ func _apart(attempt: int) -> float:
 	return BARE_APART[attempt / MIRE_TRIES] if Bare.on else MIRE_APART
 
 
-## Mud, here and there on a stage's floor: never at his start, in the boss's arena, at home, or against a wall.
+## Mud, here and there on a stage's floor: never at his start, in the boss's arena, or against a wall.
 ## Its own dice, so the map is built the same with or without it.
 func _lay_mires() -> void:
 	for old: Mire in mires:

@@ -1,6 +1,6 @@
 class_name WellView
 extends ChoiceScreen
-## Mimir's well: souls for boons that outlast every hunt. A row a boon: its name, how far it is and what a rank
+## Upgrades, from Mimir's well: souls for boons that outlast every hunt. A row a boon: its name, how far it is and what a rank
 ## gives, and at the end what the next rank costs, or why he cannot have it.
 
 const SOUL := Palette.SOUL
@@ -15,7 +15,7 @@ var _done := CarvedButton.new("Done")
 
 func _init() -> void:
 	super()
-	heading = "Mimir's well"
+	heading = "Upgrades"
 	line = "The souls of the bosses you fell buy what no fall can take from you."
 	# He walked up and asked: nothing to guard against.
 	deaf = 0.0
@@ -32,7 +32,7 @@ func _init() -> void:
 	start = Boons.COUNT
 
 
-## Opens on Done, as every station does: Enter held from the walk buys nothing.
+## Opens on Done: Enter held from the menu buys nothing.
 func open() -> void:
 	_refresh()
 	super()

@@ -21,7 +21,7 @@ const ACTIONS: Array[Array] = [
 	[&"skill_3", "In a menu: tab to the left"],
 	[&"skill_4", "In a menu: tab to the right"],
 	[&"map", "Map"],
-	[&"restart", "After a fall: to the hall"]]
+	[&"restart", "After a fall: to the menu"]]
 const MOUSE_LONG := {MOUSE_BUTTON_LEFT: "Left click", MOUSE_BUTTON_RIGHT: "Right click", MOUSE_BUTTON_MIDDLE: "Middle click"}
 const MOUSE_SHORT := {MOUSE_BUTTON_LEFT: "LMB", MOUSE_BUTTON_RIGHT: "RMB", MOUSE_BUTTON_MIDDLE: "MMB"}
 ## The wheel turns, it is not held, so it cannot be a key.

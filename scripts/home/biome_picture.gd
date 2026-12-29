@@ -1,6 +1,6 @@
 class_name BiomePicture
 extends Control
-## A corner of a map as it will look: its floor, its walls and what marks it out. For the map table.
+## A corner of a map as it will look: its floor, its walls and what marks it out. For the cards on the hunt's map.
 
 const TILE := Vector2(26, 13)
 const CELLS := 8

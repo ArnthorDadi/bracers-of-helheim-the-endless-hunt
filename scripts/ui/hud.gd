@@ -155,8 +155,9 @@ static func top_line(stage: String, kills: int, opened: int, chests: int) -> Str
 
 func _draw() -> void:
 	# The summary after a fall has its own count, which no longer changes.
-	if not player.is_dead():
-		_text("Home" if level.is_home else top_line(Run.title(level.depth), level.kills, level.chests_opened, level.chests_here), Vector2(EDGE, 36 + UNDER_EXP), TypeScale.LEAD)
+	# Nor before a hunt, when no stage stands under him.
+	if not player.is_dead() and not level.is_home:
+		_text(top_line(Run.title(level.depth), level.kills, level.chests_opened, level.chests_here), Vector2(EDGE, 36 + UNDER_EXP), TypeScale.LEAD)
 		if level.shut_room != null:
 			var here := level.foes_in(level.shut_room).size()
 			if here > 0:
@@ -194,9 +195,6 @@ func _draw() -> void:
 		_draw_skills()
 	if _boss_awake() and not over:
 		_draw_boss_bar()
-	# The ending has the middle of the screen to itself.
-	if level.is_home and not _ending():
-		_centered("Choose your next map at the map table" if level.portal == null else "Walk into the portal", size.y - 116, TypeScale.LEAD, TIP_COLOR)
 	for i: int in _messages.size():
 		var message := _messages[_messages.size() - 1 - i]
 		_text(message[0], Vector2(EDGE, size.y - 128 - i * 24), TypeScale.LIST, Color(message[1], minf(1.0, message[2])))

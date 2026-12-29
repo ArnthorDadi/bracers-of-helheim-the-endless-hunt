@@ -218,6 +218,7 @@ func _run() -> void:
 		await _check_save()
 	if _part == "title":
 		await _check_title()
+		await _check_menu_pages()
 	if _part == "quit":
 		await _open_title("")
 		await _choose("Quit")
@@ -231,6 +232,8 @@ func _open(save_path: String = "", bare: StringName = &"") -> void:
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_main.save_path = save_path
 	_main.bare = bare
+	# The hunt's map opens by itself before a hunt: only its own checks let it.
+	_main.shows_way = false
 	root.add_child(_main)
 	await process_frame
 	_main.player.use_mouse = false
@@ -251,7 +254,7 @@ func _open(save_path: String = "", bare: StringName = &"") -> void:
 	_main.ready_stop = false
 	# The roads of the hunt's map leave one to three doors, by its own dice: only their own checks walk them.
 	_main.roads = false
-	# The hall he woke in drew its doors from the map before this was said.
+	# The doors were drawn from the map before this was said.
 	var fresh_doors := RandomNumberGenerator.new()
 	fresh_doors.randomize()
 	_main._offers = MapOffer.doors(_main.level.depth, fresh_doors)
@@ -271,6 +274,26 @@ func _close() -> void:
 	for action: StringName in [&"move_left", &"move_right", &"move_up", &"move_down", &"skill_1", &"dodge"]:
 		Input.action_release(action)
 	_main.queue_free()
+	await process_frame
+
+
+## The start menu stands, and the game behind it is gone.
+func _at_menu() -> bool:
+	return root.find_children("*", "Main", false, false).is_empty() and root.find_children("*", "Title", false, false).size() == 1
+
+
+func _close_menu() -> void:
+	for title: Node in root.find_children("*", "Title", false, false):
+		title.queue_free()
+	await process_frame
+
+
+## The hunt's map as it opens before a hunt, but closing it leads nowhere.
+func _open_way() -> void:
+	_main.shows_way = true
+	_main._open_way()
+	_main.shows_way = false
+	_main._at_map = false
 	await process_frame
 
 
@@ -306,7 +329,7 @@ func _check_bodies(runes: Array) -> void:
 	if _main.level.depth == 1:
 		return
 	_expect("bodies on the cleared map: %d" % _bodies, _bodies < 10 if runes.has(&"nifl") or runes.has(&"rime") else _bodies > 0)
-	_expect("bodies are gone at home", not _main.level.actors.get_children().any(func(node: Node) -> bool: return node is Corpse))
+	_expect("bodies are gone once no stage stands", not _main.level.actors.get_children().any(func(node: Node) -> bool: return node is Corpse))
 
 
 ## A finished map must have made these sounds.
@@ -2275,7 +2298,7 @@ func _check_hit_stops() -> void:
 	player._grace_left = 0.0
 	_kill(player)
 	_expect("the player dies in slow motion", player.is_dead() and frozen.call())
-	_main.restart()
+	_main._begin_anew()
 	_expect("a restart runs at full speed", not frozen.call())
 	await _close()
 
@@ -3314,7 +3337,7 @@ func _check_hunt_again() -> void:
 	await process_frame
 	await process_frame
 	var again_now: Inventory = _main.player.inventory
-	_expect("a fall offers the hall or a new hunt at once: %s" % again_words, again_words.contains("Back to the hall") and again_words.contains("Hunt again at once") and not again_words.contains("?"))
+	_expect("a fall offers the menu or a new hunt at once: %s" % again_words, again_words.contains("Back to the menu") and again_words.contains("Hunt again at once") and not again_words.contains("?"))
 	_expect("hunt again starts stage 1 at once, with his oaths and nothing else", not _main.player.is_dead() and not _main.level.is_home and _main.level.depth == 1
 		and again_now.oaths == ([1] as Array[int]) and again_now.blessings.taken.is_empty() and _main.player.harm.is_empty()
 		and _main.level.offer.sworn == ([MapOffer.Danger.HASTE] as Array[MapOffer.Danger]) and _main.level.offer.dangers.is_empty())
@@ -3355,15 +3378,13 @@ func _check_who_waits() -> void:
 		_main.start_map(early_stage, 11)
 		_expect("and on the way too: %s" % _main.level.boss.title, _main.level.boss.title == Level.waits(early_stage, MapOffer.new()))
 	_main.go_home(Run.LENGTH)
-	_main.open_station(Station.Kind.MAPS)
-	await process_frame
+	await _open_way()
 	var end_table: MapTableView = _main.map_view
 	var named: Array = end_table._cards.map(func(card: Button) -> String: return (card.get_node("BossTag") as Label).text.strip_edges())
 	_expect("the cards of the last doors name three different bosses: %s" % [named], named.size() == 3 and named[0] != named[1] and named[1] != named[2] and named[0] != named[2])
 	end_table.close()
 	_main.player.inventory.trophies[Level.END_TITLES.find(named[0])] = 2
-	_main.open_station(Station.Kind.MAPS)
-	await process_frame
+	await _open_way()
 	var worth: Array = end_table._cards.map(func(card: Button) -> String: return (card.get_node("TrophyTag") as Label).text.strip_edges())
 	_expect("each last door says what its boss is worth: %s" % [worth], # The third door is the cursed one, which pays for both trophies at once.
 		worth == ["Slain 2 times", "Never slain: +3 renown", "Never slain: +8 renown"])
@@ -3376,14 +3397,16 @@ func _check_who_waits() -> void:
 
 ## At the rune stone a locked rune shows what it would do, and how far off it is.
 func _check_stone_teasers() -> void:
-	await _open()
-	_main.go_home(1)
-	var carver := _main.player.inventory
-	carver.renown = 8
-	_main.open_station(Station.Kind.RUNES)
+	var shelf := Inventory.new()
+	shelf.renown = 8
+	shelf.souls = shelf.boons.cost(0) + 1
+	var path := "user://playtest_teasers_%d.json" % OS.get_process_id()
+	SaveFile.write(path, shelf, 1)
+	await _open_title(path)
+	await _choose("Runes")
 	await process_frame
-	var stone: RuneStoneView = _main.rune_view
-	await process_frame
+	var stone := root.find_children("*", "RuneStoneView", true, false)[0] as RuneStoneView
+	var carver := stone.inventory
 	var locked_rows := stone._shown.keys().filter(func(row: Button) -> bool: return stone.locked(row))
 	var open_rows := stone._shown.keys().filter(func(row: Button) -> bool: return not stone.locked(row))
 	_expect("with 8 renown skills are out of reach and supports are not: %d and %d" % [locked_rows.size(), open_rows.size()], locked_rows.size() > 0 and open_rows.size() > 0)
@@ -3400,15 +3423,14 @@ func _check_stone_teasers() -> void:
 		stone._card._text.text.contains("Click to carve it for 6 renown") and not stone._card.get_global_rect().intersects(stone._scroll.get_global_rect()))
 	stone._done.stops()[0].grab_focus()
 	await process_frame
-	_expect("the card goes when he looks away, and the game is stopped with the HUD away", not stone._card.visible and paused and not _main.hud.visible)
+	_expect("the card goes when he looks away", not stone._card.visible)
 	stone.close()
 	await process_frame
-	# Mimir's well, on the shared screen: keys alone buy a boon and leave.
-	var well := _main.well_view
-	carver.souls = carver.boons.cost(0) + 1
-	_main.open_station(Station.Kind.WELL)
+	# The upgrades, on the shared screen: keys alone buy one and leave.
+	await _choose("Upgrades")
 	await process_frame
-	await process_frame
+	var well := root.find_children("*", "WellView", true, false)[0] as WellView
+	carver = well.inventory
 	var press := func(action: StringName) -> void:
 		for down: bool in [true, false]:
 			var key := InputEventAction.new()
@@ -3417,7 +3439,7 @@ func _check_stone_teasers() -> void:
 			Input.parse_input_event(key)
 			await process_frame
 			await process_frame
-	_expect("the well opens with the game stopped, the HUD away and the mark on Done", well.visible and paused and not _main.hud.visible and well.cursor == Boons.COUNT)
+	_expect("the upgrades open with the mark on Done and the menu's rows away", well.visible and well.cursor == Boons.COUNT and not _has_button("Sparring"))
 	await press.call(&"ui_down")
 	var wrapped := well.cursor
 	await press.call(&"ui_accept")
@@ -3426,8 +3448,13 @@ func _check_stone_teasers() -> void:
 	await press.call(&"ui_accept")
 	_expect("one he cannot pay for refuses, with a sound and the reason on its row", carver.boons.ranks[0] == 1 and carver.souls == 1 and UiSound.heard == ([&"deny"] as Array[StringName]) and well.cursor == 0 and well._rows[0].is_locked() and well._rows[0].locked == well.locked_text(0) and well.locked_text(0).contains("need"))
 	await press.call(&"ui_cancel")
-	_expect("Esc leaves the well and the game goes on", not well.visible and not paused and not _main.pause_menu.visible and _main.hud.visible)
-	await _close()
+	await process_frame
+	var kept := Inventory.new()
+	SaveFile.read(path, kept)
+	_expect("Esc leaves for the menu, on the row it was opened from, and what he bought is saved", not is_instance_valid(well) and not paused and _has_button("Sparring") and (root.gui_get_focus_owner() as Button).text == "Upgrades"
+		and kept.boons.ranks[0] == 1 and kept.souls == 1)
+	await _close_menu()
+	DirAccess.remove_absolute(path)
 
 
 ## However hard a blow, it leaves a hale man standing, and the next can still kill him.
@@ -3635,18 +3662,14 @@ func _check_cursed_door() -> void:
 	var deeds_before: Array = pilgrim.inventory.deeds.active.map(func(deed: Deeds.Deed) -> String: return deed.progress())
 	_main.pause_menu.open(true, false)
 	await process_frame
+	var given_up := pilgrim.inventory
 	_main._give_up()
 	await process_frame
 	await process_frame
-	_expect("giving up over the way on ends the hunt at home, with the map put away and no deed counted again",
-		_main.level.is_home and not chart.visible and not ScreenFrame.any_open() and not paused and _main._next_stage == 0
-		and pilgrim.inventory.deeds.active.map(func(deed: Deeds.Deed) -> String: return deed.progress()) == deeds_before)
-	_main.roads = false
-	_main.smith_odds = 0.0
-	_main._map = null
-	pilgrim.inventory.hunt_seed = 0
-	pilgrim.inventory.hunt_path.clear()
-	await _close()
+	_expect("giving up over the way on ends the hunt at the start menu, with the map put away and no deed counted again",
+		_at_menu() and not ScreenFrame.any_open() and not paused
+		and given_up.deeds.active.map(func(deed: Deeds.Deed) -> String: return deed.progress()) == deeds_before)
+	await _close_menu()
 
 
 ## A critical hit is heard and felt apart from a plain one, and so is the moment a crowned boss turns.
@@ -3723,10 +3746,12 @@ func _check_endings() -> void:
 	_expect("the ending holds the screen at first", _main.fall_screen.is_ending() and not _main.bracer_screen.visible)
 	_main.fall_screen.view._age = Main.ENDING_WAIT + 0.1
 	await _press(&"bracer")
-	_expect("then any key closes it, and does nothing else", not _main.fall_screen.is_ending() and not _main.bracer_screen.visible)
-	await _press(&"bracer")
-	_expect("after that keys work again", _main.bracer_screen.visible)
-	await _press(&"bracer")
+	await process_frame
+	_expect("then any key leads to the start menu, and does nothing else", _at_menu() and not paused)
+	await _close_menu()
+	await _open()
+	ended_bag = _main.player.inventory
+	ended_bag.souls = 3
 	_main.start_map(2, 4)
 	_main.player.has_last_stand = false
 	_main.player._grace_left = 0.0
@@ -4108,7 +4133,7 @@ func _check_skill_bar() -> void:
 	_expect("a rune put back doesn't flash", bar._flashes[id] == 0.0)
 	player._cast(skill)
 	await process_frame
-	_main.restart()
+	_main._begin_anew()
 	for i: int in 5:
 		await process_frame
 	_expect("a new map doesn't flash", bar._flashes.values().max() == 0.0)
@@ -4193,21 +4218,27 @@ func _check_fall() -> void:
 		await process_frame
 	_expect("under the bracer screen the ways on are no stops, so no key of its presses one; they are back when it closes", under_menu and not _main.bracer_screen.visible and screen.is_armed())
 	_expect("then the ways on stand under it as buttons, the mark on the first, side by side and on the screen",
-		screen.is_armed() and ways.size() == 2 and root.gui_get_focus_owner() == ways[0] and ways[0].text == "Back to the hall" and ways[1].text == "Hunt again at once"
+		screen.is_armed() and ways.size() == 2 and root.gui_get_focus_owner() == ways[0] and ways[0].text == "Back to the menu" and ways[1].text == "Hunt again at once"
 		and screen.get_global_rect().encloses(ways[0].get_global_rect()) and screen.get_global_rect().encloses(ways[1].get_global_rect()) and ways[0].get_global_rect().end.x <= ways[1].get_global_rect().position.x)
 	await _press(&"ui_right")
 	var on_second: bool = root.gui_get_focus_owner() == ways[1]
 	await _press(&"ui_left")
 	await _press(&"ui_accept")
 	await process_frame
-	_expect("the arrows walk them, and Enter on the first takes him to the hall", on_second and not player.is_dead() and level.is_home and not screen.visible)
+	await process_frame
+	_expect("the arrows walk them, and Enter on the first takes him to the start menu", on_second and _at_menu() and not paused)
+	await _close_menu()
+	await _open()
+	level = _main.level
+	player = _main.player
+	fall = _main.fall_screen.view
 	_main.start_map(3, 11)
 	await process_frame
 	player._grace_left = 0.0
 	_kill(player)
 	for i: int in 150:
 		await process_frame
-	_main.restart()
+	_main._begin_anew()
 	await process_frame
 	player._grace_left = 0.0
 	_kill(player)
@@ -4215,7 +4246,7 @@ func _check_fall() -> void:
 	for i: int in 60:
 		await process_frame
 	var press := InputEventAction.new()
-	press.action = &"restart"
+	press.action = &"use"
 	press.pressed = true
 	Input.parse_input_event(press)
 	await process_frame
@@ -4262,7 +4293,7 @@ func _check_kill_streak() -> void:
 	_expect("and leaves the screen", not view.is_shown())
 	await slay.call(11)
 	_expect("the next streak reaches its tier anew", view._count == 12 and view._tier_pop > 0.0)
-	_main.restart()
+	_main._begin_anew()
 	_expect("a new map ends it, but not in silence", level.streak.count == 0 and not view.is_shown()
 		and _main.hud._messages.any(func(message: Array) -> bool: return message[0] == "Bloodlust: 12 kills in a row"))
 	await _close()
@@ -4329,8 +4360,8 @@ func _check_travel() -> void:
 	for i: int in 60:
 		await process_frame
 	_expect("whole again", not view.visible and is_equal_approx(player.self_modulate.a, 1.0) and player._body.modulate == Color.WHITE and absf(player._body.rotation) < 0.2)
-	_main.restart()
-	_expect("a new hunt is announced in the hall", _main.hud._card.is_shown() and level.is_home)
+	_main._begin_anew()
+	_expect("after a hunt no stage stands, and the next is the first", level.is_home and level.depth == 1)
 	await process_frame
 	_kill(player)
 	for i: int in 30:
@@ -4438,7 +4469,7 @@ func _check_viking_moves() -> void:
 	await wait.call(4)
 	_kill(player)
 	_expect("he falls flat, not squashed", is_equal_approx(body.rotation, PI / 2.0) and body.position == Vector2.ZERO and is_equal_approx(absf(body.scale.x), body.scale.y))
-	_main.restart()
+	_main._begin_anew()
 	await wait.call(3)
 	_expect("he gets up without a trace of it", body.modulate == Color.WHITE and absf(body.rotation) < 0.01)
 	# From behind he is turned about, so the bracer changes sides: his legs once ran the other way with it.
@@ -4511,12 +4542,6 @@ func _check_title() -> void:
 	Settings.path = "user://playtest_settings_%d.cfg" % OS.get_process_id()
 	DirAccess.remove_absolute(path)
 	DirAccess.remove_absolute(Settings.path)
-	await _open_title("")
-	_expect("the menu offers the bare run alone: no hunt, no sparring", _has_button("Play") and not _has_button("New game") and not _has_button("Continue") and not _has_button("Sparring"))
-	await _screenshot("title_bare")
-	root.find_children("*", "Title", false, false)[0].queue_free()
-	await process_frame
-	Title.whole = true
 	await _open_title(path)
 	_expect("title music plays", Sound.music_playing == &"title" and Sound._node._music != null and Sound._node._music.playing)
 	_expect("no Continue without a save", not _has_button("Continue"))
@@ -4538,7 +4563,8 @@ func _check_title() -> void:
 	await _choose("Back")
 
 	await process_frame
-	_expect("the first page is a row under the gate, not a list", _main_menu_page() == null and _has_button("New game") and _has_button("Quit"))
+	_expect("the first page is two rows under the gate, not a list", _main_menu_page() == null and ["New hunt", "Bare run", "Sparring", "Upgrades", "Runes", "Collection", "Settings", "Quit"].all(_has_button))
+	await _check_menu_rows()
 	# The lists are the pages opened from it. Sparring has plain rows, and starts on its first.
 	SparMenu.last = 0
 	await _choose("Sparring")
@@ -4566,7 +4592,7 @@ func _check_title() -> void:
 	await process_frame
 	_expect("back from a page, the row is there again, on the choice it was left at", (root.gui_get_focus_owner() as Button).text == "Sparring")
 	await _check_lightning()
-	(root.find_children("*", "Button", true, false).filter(func(button: Node) -> bool: return (button as Button).text == "New game")[0] as Button).grab_focus()
+	(root.find_children("*", "Button", true, false).filter(func(button: Node) -> bool: return (button as Button).text == "New hunt")[0] as Button).grab_focus()
 	await process_frame
 
 	# Keys only.
@@ -4574,9 +4600,20 @@ func _check_title() -> void:
 	var art := (root.find_children("*", "Title", true, false).back() as Title)._art
 	for i: int in 15:
 		await process_frame
-	_expect("the picture rushes the gate, under lightning", art.zoom() > 1.0 and art._light() > 0.0 and not _has_button("New game"))
+	_expect("the picture rushes the gate, under lightning", art.zoom() > 1.0 and art._light() > 0.0 and not _has_button("New hunt"))
 	_main = await _wait_for_main()
-	_expect("New game starts at home, with the keyboard", _main != null and _main.level.is_home and _main.level.depth == 1)
+	await process_frame
+	_expect("New hunt opens the hunt's map at once, with the keyboard", _main != null and _main.level.is_home and _main.level.depth == 1 and _main.map_view.visible and paused)
+	await _press(&"ui_cancel")
+	await process_frame
+	_expect("Esc on it leads back to the menu, and no hunt is begun", _at_menu() and not paused and not _has_button("Continue"))
+	await _choose("New hunt")
+	_main = await _wait_for_main()
+	await process_frame
+	await _press(&"ui_accept")
+	await process_frame
+	_expect("Enter on it is the first stage of the hunt", not _main.level.is_home and _main.level.depth == 1 and not paused and not _main.map_view.visible and _main.player.inventory.hunt_path.size() == 1)
+	_main.shows_way = false
 	_main.start_map(1)
 	var number := DamageNumber.create(Vector2.ZERO, 5.0, Color.WHITE)
 	_expect("dungeon music takes over", Sound.music_playing == &"dungeon")
@@ -4614,18 +4651,24 @@ func _check_title() -> void:
 	_expect("title music returns", Sound.music_playing == &"title")
 	_expect("leaving shows the title, unpaused", not paused and _has_button("Continue") and _note_shown("Stage 3"))
 
-	await _choose("New game")
+	await _choose("New hunt")
 	for i: int in 30:
 		await process_frame
 	await _screenshot("title_confirm")
-	await _choose("Keep my save")
-	_expect("keeping the save keeps it", SaveFile.peek_depth(path) == 3)
+	await _choose("Keep my hunt")
+	_expect("keeping the hunt keeps it", SaveFile.peek_depth(path) == 3 and _has_button("Continue"))
 	for i: int in 220:
 		await process_frame
 	await _screenshot("title_continue")
 	await _choose("Continue")
 	_main = await _wait_for_main()
 	_expect("Continue restores the game", _main != null and _main.level.depth == 3 and _orbs(Orb.Kind.EMBER) == 1)
+	await process_frame
+	_expect("on the hunt's map, where he left it", _main.map_view.visible and _main.level.is_home and paused)
+	_main.map_view._open_nodes()[0].pressed.emit()
+	await process_frame
+	var plain_stage := not _main._offers.any(func(offer: MapOffer) -> bool: return offer.site)
+	_expect("and he may make ready before the stage he takes", _main._readying or not _main.level.is_home or not plain_stage)
 	_main.leave()
 	await process_frame
 	var scene := (root.find_children("*", "Title", true, false).back() as Title)._art
@@ -4654,19 +4697,150 @@ func _check_title() -> void:
 	for i: int in 150:
 		await process_frame
 	_expect("another row ends the practice, and lights the marks round the doorway", scene._strokes == strokes and scene._marks == 1.0)
-	await _choose("New game")
+	await _choose("New hunt")
 	_expect("another page calms the picture", scene.mood() == TitleGate.Mood.CALM)
-	_expect("the warning says what would be lost, and starts on the safe row", _note_shown("Stage 3") and (root.gui_get_focus_owner() as Button).text == "Keep my save")
-	await _choose("Delete it")
+	_expect("the warning says what would be lost, and starts on the safe row", _note_shown("Stage %d" % SaveFile.peek_depth(path)) and (root.gui_get_focus_owner() as Button).text == "Keep my hunt")
+	var runs_before: int = _read(path).records["runs"]
+	await _choose("Give it up")
 	_main = await _wait_for_main()
-	_expect("starting over is a clean game", _main != null and _main.level.depth == 1 and _orbs(Orb.Kind.EMBER) == 0)
-	_expect("the old game is set aside, not destroyed", SaveFile.peek_depth(path + Title.OLD) == 3)
-	await _close()
+	_expect("a new hunt starts at the first stage with nothing from the last, which counts as a hunt", _main != null and _main.level.depth == 1 and _orbs(Orb.Kind.EMBER) == 0 and _main.player.inventory.records["runs"] == runs_before + 1)
+	_main.leave()
+	await process_frame
+	await _choose("Settings")
+	await _choose("Delete my progress")
+	_expect("deleting asks first, on the safe row", (root.gui_get_focus_owner() as Button).text == "Keep it" and FileAccess.file_exists(path))
+	await _choose("Keep it")
+	_expect("which leads back", _has_button("Delete my progress") and FileAccess.file_exists(path))
+	await _choose("Delete my progress")
+	await _choose("Delete it")
+	_expect("the old progress is set aside, not destroyed", not FileAccess.file_exists(path) and FileAccess.file_exists(path + Title.OLD) and _has_button("New hunt") and not _has_button("Continue"))
+	await _choose("Settings")
+	_expect("and with nothing to delete the row is gone", not _has_button("Delete my progress"))
+	await _close_menu()
 	DirAccess.remove_absolute(path)
 	DirAccess.remove_absolute(path + Title.OLD)
 	# The game the title starts keeps a log of its hunts beside its save.
 	DirAccess.remove_absolute(RunLog.beside(path))
 	DirAccess.remove_absolute(Settings.path)
+
+
+func _read(path: String) -> Inventory:
+	var bag := Inventory.new()
+	SaveFile.read(path, bag)
+	return bag
+
+
+## The two rows of the menu by keys alone: along a row and round it, and across to the nearest of the other.
+func _check_menu_rows() -> void:
+	(root.find_children("*", "Button", true, false).filter(func(button: Node) -> bool: return (button as Button).text == "New hunt")[0] as Button).grab_focus()
+	var on := func() -> String: return (root.gui_get_focus_owner() as Button).text
+	var walked: Array[String] = [on.call()]
+	for step: StringName in [&"ui_right", &"ui_right", &"ui_right", &"ui_left", &"ui_down", &"ui_down", &"ui_up"]:
+		await _press(step)
+		walked.append(on.call())
+	_expect("the keys walk both rows: %s" % [walked], walked.slice(0, 5) == (["New hunt", "Bare run", "Sparring", "New hunt", "Sparring"] as Array[String])
+		and walked[5] in ["Collection", "Settings"] and walked[6] == "Sparring" and walked[7] == walked[5])
+	await _press(&"ui_up")
+	await _press(&"ui_right")
+
+
+## The menu's pages: what he spends and chooses there is saved, and the collection shows what he has found.
+func _check_menu_pages() -> void:
+	var path := "user://playtest_pages_%d.json" % OS.get_process_id()
+	var first := Inventory.new()
+	first.take_trophy(1)
+	first.renown = Inventory.SKILL_PRICE
+	first.found.append(14)
+	first.seen.append(&"whetstone")
+	SaveFile.write(path, first, 1)
+	await _open_title(path)
+	await _choose("Runes")
+	await process_frame
+	var stone := root.find_children("*", "RuneStoneView", true, false)[0] as RuneStoneView
+	var bag := stone.inventory
+	_expect("the page lists the runes he does not know", stone.visible and bag.known.size() == RuneLibrary.STARTING.size()
+		and stone._shown.size() == RuneLibrary.all().size() - RuneLibrary.STARTING.size()
+		and stone._done.stops().size() == 1 and stone.content.get_global_rect().encloses(stone._done.get_global_rect()))
+	await process_frame
+	# With the price of a skill every rune can be carved, so every row is a stop.
+	var stone_left := stone._menu.stops()
+	var stone_right: Array[Control] = stone._menu2.stops() if stone._menu2 != null else ([] as Array[Control])
+	_expect("on the stone's two columns down stays in the column, right crosses to the row beside, and the last row of each leads to Done",
+		stone_right.size() >= 2 and stone_left.size() >= 2
+		and stone_right[0].get_node(stone_right[0].focus_neighbor_bottom) == stone_right[1]
+		and stone_left[1].get_node(stone_left[1].focus_neighbor_right) == stone_right[1]
+		and stone_right[1].get_node(stone_right[1].focus_neighbor_left) == stone_left[1]
+		and stone_left[-1].get_node(stone_left[-1].focus_neighbor_bottom) == stone._done.stops()[0]
+		and stone_right[-1].get_node(stone_right[-1].focus_neighbor_bottom) == stone._done.stops()[0])
+	await _choose(RuneStoneView.text_of(RuneLibrary.find(&"nifl"), stone._menu2 != null))
+	var pool_ids := func() -> Array: return RuneLibrary.pool().map(func(rune: Rune) -> StringName: return rune.id)
+	_expect("renown carves a skill rune: it joins the row he chooses his main rune from, and no hunt turns it up while another is his main rune",
+		bag.known.has(&"nifl") and bag.renown == 0 and stone._main_of.values().any(func(rune: Rune) -> bool: return rune.id == &"nifl")
+		and not pool_ids.call().has(&"nifl") and not pool_ids.call().has(&"oath"))
+	var frost_pick: Button = stone._main_of.keys().filter(func(pick: Button) -> bool: return stone._main_of[pick].id == &"nifl")[0]
+	frost_pick.grab_focus()
+	await process_frame
+	var frost_says: String = stone._card._text.text
+	frost_pick.pressed.emit()
+	await process_frame
+	var frost_pool: Array = pool_ids.call()
+	_expect("a click on a known skill rune makes it his main rune: the bracer holds it, and a hunt turns up it and the supports that feed it, no other skill: %s" % [frost_pool],
+		frost_says.contains("Click to make it your main rune") and bag.main_rune == &"nifl" and bag.bracer.main_rune().id == &"nifl" and RuneLibrary.main == &"nifl"
+		and frost_pool.has(&"nifl") and frost_pool.has(&"reach") and not frost_pool.has(&"mjolnir") and not frost_pool.has(&"jotunn") and not frost_pool.has(&"splinter"))
+	await _screenshot("home_main_rune")
+	bag.choose_main(&"mjolnir")
+	stone._refresh()
+	await process_frame
+	await _press(&"ui_cancel")
+	await process_frame
+	var kept := _read(path)
+	_expect("Esc leaves for the menu, and what he carved and chose is saved", _has_button("Collection") and not ScreenFrame.any_open() and not paused and kept.known.has(&"nifl") and kept.renown == 0 and kept.main_rune == &"mjolnir")
+
+	await _choose("Collection")
+	await process_frame
+	var shelf := root.find_children("*", "CollectionView", true, false)[0] as CollectionView
+	var things := shelf.content.get_children().filter(func(child: Node) -> bool: return child is CollectionView.Thing)
+	_expect("the collection has every boss, artifact, rune and joined gift, all inside the page: %d" % things.size(),
+		things.size() == Level.END_TITLES.size() + CollectionView.artifacts().size() + RuneLibrary.all().size() + Blessings.JOINED.size()
+		and things.all(func(thing: Control) -> bool: return shelf.content.get_global_rect().encloses(thing.get_global_rect()) and not thing.get_global_rect().intersects(shelf._done.get_global_rect())))
+	_expect("and only what he has slain, held or carved is lit", things.filter(func(thing: CollectionView.Thing) -> bool: return thing.lit).size() == 1 + 1 + bag.known.size() + 1)
+	var reached := {}
+	var at_line := shelf._done as Control
+	for line: int in shelf._lines.size():
+		await _press(&"ui_down")
+		at_line = root.gui_get_focus_owner()
+		reached[at_line] = true
+		await _press(&"ui_right")
+		await _press(&"ui_left")
+		reached[root.gui_get_focus_owner()] = true
+	_expect("the keys reach every line of it and come round to Done", reached.size() == shelf._lines.size() and root.gui_get_focus_owner() == shelf._done)
+	var unseen := things.filter(func(thing: CollectionView.Thing) -> bool: return not thing.lit)
+	(unseen[2] as Control).grab_focus()
+	await process_frame
+	_expect("one not found says so and keeps its name to itself", shelf._card.visible and shelf._card._text.text.contains("Chests, bosses"))
+	await _screenshot("title_collection")
+	await _press(&"ui_cancel")
+	await process_frame
+	_expect("Esc leaves for the menu", _has_button("Collection") and not ScreenFrame.any_open())
+	await _close_menu()
+
+	# On a hunt the bracer holds the skill it began with.
+	first.known.append(&"nifl")
+	SaveFile.write(path, first, 3)
+	await _open_title(path)
+	await _choose("Runes")
+	await process_frame
+	stone = root.find_children("*", "RuneStoneView", true, false)[0] as RuneStoneView
+	var other: Button = stone._main_of.keys().filter(func(pick: Button) -> bool: return stone._main_of[pick].id == &"nifl")[0]
+	other.grab_focus()
+	await process_frame
+	var refusal: bool = stone._card._text.text.contains("once this hunt is over")
+	other.pressed.emit()
+	await process_frame
+	_expect("while a hunt is under way the main rune stands, and the page says why", refusal and stone.inventory.main_rune == &"mjolnir" and _read(path).main_rune == &"mjolnir")
+	await _press(&"ui_cancel")
+	await _close_menu()
+	DirAccess.remove_absolute(path)
 
 
 ## Pressing during natural lightning must not add up to more than three flashes.
@@ -4751,45 +4925,30 @@ func _check_save() -> void:
 	DirAccess.remove_absolute(path)
 
 
-## The way around: table, portal, map, portal, home. And what each station does.
+## The way around: the hunt's map, a stage, the doors after it, and the start menu when a hunt is over.
 func _check_home() -> void:
-	await _open()
+	var path := "user://playtest_home_%d.json" % OS.get_process_id()
+	DirAccess.remove_absolute(path)
+	await _open(path)
 	var level := _main.level
 	var player := _main.player
-	var bag := player.inventory
-	_expect("the game starts at home, in peace", level.is_home and level.enemies.is_empty() and level.ambushes.is_empty() and level.stations.size() == Station.Kind.size())
-	for i: int in 40:
-		await process_frame
-	await _screenshot("home")
-	_expect("he can walk to every station", level.stations.all(func(station: Station) -> bool:
-		return range(16).any(func(i: int) -> bool:
-			var at := station.ground + Vector2.from_angle(TAU * i / 16.0) * 70.0
-			return level.map.constrain(at, Player.RADIUS).distance_to(at) < 1.0)))
-	player.place(level.map.start_at())
-	await _press(&"use")
-	_expect("nothing opens away from a station", _main._open_view() == null and not paused)
-	# Straight at the fire, which stands in the way.
-	var fire := DungeonMap.to_ground(Level.HEARTH)
-	_walk(player.ground.direction_to(fire))
-	for i: int in 90:
-		await process_frame
-	_walk(Vector2.ZERO)
-	_expect("he can't stand in the fire", player.ground.distance_to(fire) >= DungeonMap.PROP_RADIUS + Player.RADIUS - 1.0)
-
-	await _go_to(Station.Kind.MAPS)
-	await _press(&"use")
+	_expect("before a hunt no stage stands, and nothing waits", level.is_home and level.enemies.is_empty() and level.ambushes.is_empty() and level.props.is_empty() and level.portal == null)
+	_main._step_back()
+	_expect("there is nothing to give up before a hunt", _main.pause_menu.visible and not _has_button("Give up"))
+	await _press(&"ui_cancel")
+	await _open_way()
 	var table: MapTableView = _main.map_view
-	_expect("the table opens and pauses", table.visible and paused and table._cards.size() == 3)
+	_expect("the hunt's map opens and pauses", table.visible and paused and table._cards.size() == 3)
 	var pictured := 0
 	for card: Button in table._cards:
 		for child: Node in card.get_children():
 			if child is BiomePicture and Rect2(Vector2.ZERO, card.size).encloses((child as BiomePicture).get_rect()):
 				pictured += 1
 	_expect("every card shows a picture of its place, inside the card", pictured == 3)
-	_expect("no map is counted up at home", not _main.hud._clear.is_shown())
+	_expect("no map is counted up before a hunt", not _main.hud._clear.is_shown())
 	var deeds := _main.player.inventory.deeds
 	var tagged := table._cards.filter(func(card: Button) -> bool: return card.has_node("DeedTag")).size()
-	_expect("three deeds wait at the table, and %d of the maps count for one" % tagged, deeds.active.size() == 3 and tagged >= 2)
+	_expect("three deeds wait on it, and %d of the maps count for one" % tagged, deeds.active.size() == 3 and tagged >= 2)
 	var purse := _main.player.inventory.gold
 	var slay := deeds.active[0]
 	for i: int in slay.need:
@@ -4799,21 +4958,11 @@ func _check_home() -> void:
 	slay.have = 0
 	await _press(&"bracer")
 	_expect("the bracer stays shut meanwhile", not _main.bracer_screen.visible)
-	await _press(&"ui_cancel")
-	_expect("Esc closes it without a choice", not table.visible and not paused and not _main.pause_menu.visible and level.portal == null)
-	await _press(&"use")
 	await _screenshot("home_maps")
-	await _click(table._cards[0])
-	_expect("a choice opens the portal", not table.visible and not paused and level.portal != null)
-	await _press(&"use")
+	var offer := _main._offers[2]
 	await _click(table._cards[2])
-	_expect("he can change his mind", _main._chosen == _main._offers[2] and _main._chosen.dangers.size() == 2)
-	var offer := _main._chosen
-	var path := "user://playtest_home_%d.json" % OS.get_process_id()
-	_main.save_path = path
-	await _enter_portal()
-	_expect("the portal leads to the map he chose", not level.is_home and level.offer == offer and level.depth == 1 and not level.enemies.is_empty() and level.stations.is_empty())
-	_expect("the way out is not a cleared map", SaveFile.peek_depth(path) == 1)
+	_expect("a choice is the first stage at once", not table.visible and not paused and not level.is_home and level.offer == offer and offer.dangers.size() == 2 and level.depth == 1 and not level.enemies.is_empty())
+	_expect("the first stage is not a cleared one", SaveFile.peek_depth(path) == 1)
 
 	level.wake(level.boss)
 	player._grace_left = 100.0
@@ -4823,7 +4972,7 @@ func _check_home() -> void:
 	level.portal._age = Portal.DELAY
 	await _enter_portal()
 	var doors: MapTableView = _main.map_view
-	_expect("a cleared map leads to three doors, not home, and the next stage is saved", not level.is_home and doors.visible and paused and _main._next_stage == 2 and SaveFile.peek_depth(path) == 2)
+	_expect("a cleared map leads to three doors, and the next stage is saved", not level.is_home and doors.visible and paused and _main._next_stage == 2 and SaveFile.peek_depth(path) == 2)
 	doors.close()
 	await process_frame
 	await process_frame
@@ -4862,7 +5011,13 @@ func _check_home() -> void:
 	await process_frame
 	_expect("a fall is saved at once, so leaving does not undo it", SaveFile.peek_depth(path) == 1)
 	await _press(&"restart")
-	_expect("death leads home, to the first stage of a new hunt", level.is_home and level.depth == 1 and not player.is_dead() and SaveFile.peek_depth(path) == 1)
+	await process_frame
+	_expect("a fall leads to the start menu, and the next hunt is at its first stage", _at_menu() and SaveFile.peek_depth(path) == 1 and _has_button("New hunt") and not _has_button("Continue"))
+	await _close_menu()
+	await _open(path)
+	level = _main.level
+	player = _main.player
+	doors = _main.map_view
 	_main.start_map(2)
 	level.portal = Portal.create(level, player.ground)
 	level.add_effect(level.portal)
@@ -4882,7 +5037,13 @@ func _check_home() -> void:
 	await _choose("Give up the hunt")
 	# It asks once more.
 	await _choose("Give up")
-	_expect("giving up on the map ends the hunt", level.is_home and level.depth == 1 and not paused and not _main.pause_menu.visible and SaveFile.peek_depth(path) == 1)
+	await process_frame
+	_expect("giving up on the map ends the hunt, at the start menu", _at_menu() and not paused and SaveFile.peek_depth(path) == 1 and not _has_button("Continue"))
+	await _close_menu()
+	await _open(path)
+	level = _main.level
+	player = _main.player
+	doors = _main.map_view
 	var hunts_ended: int = player.inventory.records["runs"]
 	player.inventory.add_gold(77)
 	_main.start_map(Run.LENGTH)
@@ -4893,96 +5054,29 @@ func _check_home() -> void:
 	await process_frame
 	_expect("clearing the last stage wins the hunt, and a new one begins with nothing", level.is_home and level.depth == 1 and player.inventory.gold == 0 and player.inventory.records["wins"] == 1 and player.inventory.records["runs"] == hunts_ended + 1 and player.inventory.records["deepest"] == Run.LENGTH)
 	_expect("a first win ends on its own screen, which hints at what is below", _main.fall_screen.is_ending() and _main.fall_screen.view._title == "The hunt is won" and _main.fall_screen.view._story == FallView.STIRS)
-	_main.fall_screen.close_ending()
-	await _press(&"ui_cancel")
-	_expect("there is nothing to give up at home", _main.pause_menu.visible and not _has_button("Give up"))
-	await _press(&"ui_cancel")
-	_main.save_path = ""
-	DirAccess.remove_absolute(path)
-
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 8
-	bag.add_orbs(Orb.Kind.EMBER, 11)
-	await _go_to(Station.Kind.FORGE)
+	for i: int in int(Main.ENDING_WAIT * 60.0) + 30:
+		await process_frame
 	await _press(&"use")
-	await _screenshot("home_forge")
-	_expect("the forge breaks nothing down, for there is no bag of spare gear: it opens on Done", not _has_button("Break down") and (root.gui_get_focus_owner() as Button).text == "Done")
-	_expect("the forge sells no socket: a socket opens with the support rune that fills it", not _has_button("Add a socket") and not _has_button("Buy an awl") and bag.bracer.socket_count == 2)
-	var forge_purse := bag.gold
-	bag.gold = 0
-	_main.forge_view._refresh()
 	await process_frame
-	var ember_row := _button("Buy an ember") as CarvedButton
-	var had_none := _orbs(Orb.Kind.EMBER)
-	var ember_heard: Array[String] = []
-	var hear_chosen := func() -> void: ember_heard.append("chosen")
-	var hear_refused := func() -> void: ember_heard.append("refused")
-	ember_row.chosen.connect(hear_chosen)
-	ember_row.refused.connect(hear_refused)
-	ember_row.pressed.emit()
-	ember_row.chosen.disconnect(hear_chosen)
-	ember_row.refused.disconnect(hear_refused)
-	_expect("without gold there is nothing to buy: the row says what he lacks and a press is refused", ember_row.locked.contains("need") and ember_heard == ["refused"] and _orbs(Orb.Kind.EMBER) == had_none and _main.forge_view.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return button.text.contains("thread")).is_empty())
-	bag.gold = Inventory.ORB_PRICES[Orb.Kind.EMBER]
-	_main.forge_view._refresh()
-	await process_frame
-	var had_embers := _orbs(Orb.Kind.EMBER)
-	await _choose("Buy an ember")
-	_expect("gold buys an ember at the forge", _orbs(Orb.Kind.EMBER) == had_embers + 1 and bag.gold == 0 and (_button("Buy an ember") as CarvedButton).locked != "")
-	bag.find_orb(Orb.Kind.EMBER).count = had_embers
-	bag.gold = forge_purse
-	_main.forge_view._refresh()
-	await process_frame
-	await _choose("Done")
-	_expect("Done leaves", not _main.forge_view.visible and not ScreenFrame.any_open() and not paused)
+	_expect("a key leads from it to the start menu", _at_menu() and _has_button("New hunt") and not _has_button("Continue"))
+	await _close_menu()
 
-	# Runes he carries that he never carved: set straight in place, for the stone must not count them as known.
-	for id: StringName in [&"splinter", &"leap", &"nifl"]:
-		bag.slots[bag.slots.find(null)] = RuneLibrary.find(id)
-	bag.find_rune(&"leap").level = 3
-	await _go_to(Station.Kind.RUNES)
-	await _press(&"use")
-	var stone: RuneStoneView = _main.rune_view
-	_expect("the stone lists the runes he does not know, ", stone.visible and paused and bag.known.size() == RuneLibrary.STARTING.size()
-		and stone._shown.size() == RuneLibrary.all().size() - RuneLibrary.STARTING.size()
-		and stone._done.stops().size() == 1 and stone.content.get_global_rect().encloses(stone._done.get_global_rect()))
-	bag.renown = Inventory.SKILL_PRICE
-	stone._refresh()
-	await process_frame
-	await _screenshot("home_runes")
-	await process_frame
-	# With the price of a skill every rune can be carved, so every row is a stop.
-	var stone_left := stone._menu.stops()
-	var stone_right: Array[Control] = stone._menu2.stops() if stone._menu2 != null else ([] as Array[Control])
-	_expect("on the stone's two columns down stays in the column, right crosses to the row beside, and the last row of each leads to Done",
-		stone_right.size() >= 2 and stone_left.size() >= 2
-		and stone_right[0].get_node(stone_right[0].focus_neighbor_bottom) == stone_right[1]
-		and stone_left[1].get_node(stone_left[1].focus_neighbor_right) == stone_right[1]
-		and stone_right[1].get_node(stone_right[1].focus_neighbor_left) == stone_left[1]
-		and stone_left[-1].get_node(stone_left[-1].focus_neighbor_bottom) == stone._done.stops()[0]
-		and stone_right[-1].get_node(stone_right[-1].focus_neighbor_bottom) == stone._done.stops()[0])
-	await _choose(RuneStoneView.text_of(RuneLibrary.find(&"nifl"), stone._menu2 != null))
-	var pool_ids := func() -> Array: return RuneLibrary.pool().map(func(rune: Rune) -> StringName: return rune.id)
-	_expect("renown carves a skill rune: it joins the row he chooses his main rune from, and no hunt turns it up while another is his main rune",
-		bag.known.has(&"nifl") and bag.renown == 0 and stone._main_of.values().any(func(rune: Rune) -> bool: return rune.id == &"nifl")
-		and not pool_ids.call().has(&"nifl") and not pool_ids.call().has(&"oath"))
-	var frost_pick: Button = stone._main_of.keys().filter(func(pick: Button) -> bool: return stone._main_of[pick].id == &"nifl")[0]
-	frost_pick.grab_focus()
-	await process_frame
-	var frost_says: String = stone._card._text.text
-	frost_pick.pressed.emit()
-	await process_frame
-	var frost_pool: Array = pool_ids.call()
-	_expect("a click on a known skill rune makes it his main rune: the bracer holds it, and a hunt turns up it and the supports that feed it, no other skill: %s" % [frost_pool],
-		frost_says.contains("Click to make it your main rune") and bag.main_rune == &"nifl" and bag.bracer.main_rune().id == &"nifl" and RuneLibrary.main == &"nifl"
-		and frost_pool.has(&"nifl") and frost_pool.has(&"reach") and not frost_pool.has(&"mjolnir") and not frost_pool.has(&"jotunn") and not frost_pool.has(&"splinter"))
-	await _screenshot("home_main_rune")
-	bag.choose_main(&"mjolnir")
-	stone._refresh()
-	await process_frame
-	await _press(&"ui_cancel")
-	_expect("Esc leaves the stone", not stone.visible and not ScreenFrame.any_open() and not paused)
+	# A save from before the collection: nothing of it is lost, and what he holds counts as found.
+	var bag := Inventory.new()
+	bag.take_artifact(&"whetstone")
+	bag.souls = 7
+	bag.take_trophy(2)
+	SaveFile.write(path, bag, 4)
+	var old: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	old.erase("seen")
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(old))
+	file.close()
+	await _open(path)
+	var loaded := _main.player.inventory
+	_expect("an older save goes on where it was, with what he owned", _main.level.depth == 4 and loaded.souls == 7 and loaded.trophies[2] == 1 and loaded.artifacts.held.has(&"whetstone") and loaded.seen == ([&"whetstone"] as Array[StringName]))
 	await _close()
+	DirAccess.remove_absolute(path)
 
 
 ## The sheet must notice every bonus that gear can have, and tell which item it comes from.
@@ -5044,7 +5138,7 @@ func _check_stats() -> void:
 
 	var minimap := _main.minimap
 	await _press(&"map")
-	_expect("no map at home", not minimap.large)
+	_expect("no map before a hunt", not minimap.large)
 	_main.start_map(1, 11)
 	for i: int in 30:
 		await process_frame
@@ -5065,9 +5159,9 @@ func _check_stats() -> void:
 	_expect("and back", minimap.get_rect().is_equal_approx(corner) and is_equal_approx(minimap.modulate.a, 1.0))
 	_main.go_home(1)
 
-	_main.open_station(Station.Kind.FORGE)
+	await _open_way()
 	await _press(&"stats")
-	_expect("C does nothing at the forge", not sheet.visible)
+	_expect("C does nothing over the hunt's map", not sheet.visible)
 	await _press(&"ui_cancel")
 
 	var show := func() -> Dictionary:
@@ -5132,15 +5226,10 @@ func _check_stats() -> void:
 	await _close()
 
 
-## The nearest station answers, and gold is saved soon after it is found.
+## Gold is saved soon after it is found.
 func _check_gold() -> void:
 	await _open()
 	var bag := _main.player.inventory
-	var forge := DungeonMap.to_ground(Level.STATIONS[Station.Kind.FORGE])
-	var well := DungeonMap.to_ground(Level.STATIONS[Station.Kind.WELL])
-	_main.player.ground = forge.lerp(well, 0.53)
-	_expect("F opens the closest station", _main.level.station_near() != null and _main.level.station_near().kind == Station.Kind.WELL)
-
 	var path := "user://playtest_gold_%d.json" % OS.get_process_id()
 	await _close()
 	await _open(path)
@@ -5382,7 +5471,7 @@ func _check_offers() -> void:
 	var better: int = rares.call(lucky)
 	_expect("%s: %d to %d" % [MapOffer.PRIZES[MapOffer.Prize.FORTUNE], usual, better], better > usual * 1.25)
 	var stone_light := _main._darkness.color
-	_expect("a barrow is lit warmer than the hall", level.biome.kind == Biome.Kind.BARROW and stone_light.r > Settings.darkness().r and stone_light.b < Settings.darkness().b)
+	_expect("a barrow is lit warmer than plain darkness", level.biome.kind == Biome.Kind.BARROW and stone_light.r > Settings.darkness().r and stone_light.b < Settings.darkness().b)
 	var cold := MapOffer.new()
 	cold.biome = Biome.Kind.ICE
 	_main.start_map(1, 11, cold)
@@ -5416,22 +5505,8 @@ func _check_offers() -> void:
 	_expect("an ember forge has fire in %d pieces of its floor, and its own things by the walls" % alight, level.biome.kind == Biome.Kind.FORGE and alight > 5 and level.props.size() > 15 and level.props.all(fits))
 	_main.go_home(2)
 	await process_frame
-	var room := func(prop: Prop) -> bool:
-		var cell := DungeonMap.to_cell(Iso.to_ground(prop.position))
-		return Level.STATIONS.values().all(func(place: Vector2) -> bool: return place.distance_to(Vector2(cell)) >= Level.STATION_ROOM - 1.0)
-	_expect("nothing of a map is left standing in the hall: its %d things are its own, clear of the stations" % level.props.size(), not level.props.is_empty() and level.props.all(func(prop: Prop) -> bool: return Biome.hall().props.has(prop.kind) and room.call(prop)) and level.actors.get_children().filter(func(node: Node) -> bool: return node is Prop).size() == level.props.size())
-	_expect("no shield hangs where a torch does", level.torches.all(func(torch: Torch) -> bool: return not torch.get_parent() is Wall or (torch.get_parent() as Wall).bare))
-	_expect("the hall is the hall, whatever map he came from", level.biome == Biome.hall() and _main._darkness.color.is_equal_approx(Settings.darkness()))
+	_expect("nothing of a stage is left standing once it is gone", level.props.is_empty() and not level.actors.get_children().any(func(node: Node) -> bool: return node is Prop))
 	await _close()
-
-
-## Puts him within reach of a station.
-func _go_to(kind: Station.Kind) -> void:
-	var level := _main.level
-	for station: Station in level.stations:
-		if station.kind == kind:
-			_main.player.place(level.map.constrain(station.ground + Vector2(0, 60), Player.RADIUS))
-	await process_frame
 
 
 ## Walks into the open portal and waits until he is through.
@@ -5520,8 +5595,8 @@ func _check_screen() -> void:
 	_kill(_main.player)
 	await process_frame
 	_expect("player dies", _main.player.is_dead())
-	_main.restart()
-	_expect("a fall ends the hunt: he rises in the hall with nothing he found", not _main.player.is_dead() and _main.level.is_home and _main.level.depth == 1 and bag.owned_runes().size() == 1 and bag.records["runs"] == 1)
+	_main._begin_anew()
+	_expect("a fall ends the hunt: he rises with nothing he found", not _main.player.is_dead() and _main.level.is_home and _main.level.depth == 1 and bag.owned_runes().size() == 1 and bag.records["runs"] == 1)
 	await _close()
 
 
@@ -5887,7 +5962,7 @@ func _check_sparring() -> void:
 	spar.step(-1)
 	_expect("and back", spar.title() == "Shield-bearers" and level.depth == 6 and _main.hud.banner.contains("Shield-bearers"))
 	_main.restart()
-	_expect("after a fall he spars again, not home", not level.is_home and spar.title() == "Shield-bearers")
+	_expect("after a fall he spars again", not level.is_home and spar.title() == "Shield-bearers")
 	_expect("nothing was saved meanwhile", FileAccess.get_file_as_string(path) == saved)
 	_expect("an unknown kind starts at the first", Sparring.find("nothing") == 0 and Sparring.find("") == 0 and Sparring.find("GARM") == Sparring.KINDS.size() - 1)
 	_main.save_path = ""
@@ -5897,7 +5972,7 @@ func _check_sparring() -> void:
 	await _choose("Sparring")
 	_expect("sparring asks who to fight, every kind and a way back", Sparring.KINDS.all(func(kind: Array) -> bool: return _has_button(kind[0])) and _has_button("Back"))
 	await _choose("Back")
-	_expect("back leads to the menu", _has_button("New game") and not _has_button("Hexers"))
+	_expect("back leads to the menu", _has_button("New hunt") and not _has_button("Hexers"))
 	await _choose("Sparring")
 	await _choose("Hexers")
 	for i: int in 150:
@@ -6724,7 +6799,7 @@ func _check_settings_rows() -> void:
 func _check_pointer() -> void:
 	await _open()
 	await process_frame
-	var hall: int = Pointer.kind
+	var before: int = Pointer.kind
 	_main.start_map(2, 11)
 	for frame: int in 3:
 		await process_frame
@@ -6734,8 +6809,8 @@ func _check_pointer() -> void:
 		await process_frame
 	var held: int = Pointer.kind
 	paused = false
-	_expect("the arrowhead in the hall, the aiming ring in a hunt, the arrowhead again while the hunt is paused: %s" % [[hall, hunt, held]],
-		[hall, hunt, held] == [Pointer.Kind.ARROW, Pointer.Kind.AIM, Pointer.Kind.ARROW])
+	_expect("the arrowhead before a hunt, the aiming ring in a hunt, the arrowhead again while the hunt is paused: %s" % [[before, hunt, held]],
+		[before, hunt, held] == [Pointer.Kind.ARROW, Pointer.Kind.AIM, Pointer.Kind.ARROW])
 	await _close()
 
 
@@ -7600,7 +7675,7 @@ func _check_pointers() -> void:
 
 func _check_clock() -> void:
 	await _open()
-	_expect("no clock in the hall", not _main.level.is_timed())
+	_expect("no clock before a hunt", not _main.level.is_timed())
 	_main.start_map(3, 11)
 	await process_frame
 	var level := _main.level
@@ -7879,7 +7954,7 @@ func _check_boss_pick() -> void:
 	await _close()
 
 
-## Orbs change gear in the hall, between two stages, and nowhere else.
+## Orbs change gear between two stages, and nowhere else.
 func _check_crafting_stop() -> void:
 	await _open()
 	var bag := _main.player.inventory
@@ -7904,8 +7979,7 @@ func _check_crafting_stop() -> void:
 		await process_frame
 	ember = screen._bag_tiles[Orb.Kind.EMBER]
 	await _click(ember, MOUSE_BUTTON_RIGHT)
-	_expect("in the hall, between two stages, he takes it up as before, and the forge stands there", _main.level.is_home and screen.can_craft() and screen._held != null
-		and _main.level.stations.any(func(station: Station) -> bool: return station.kind == Station.Kind.FORGE))
+	_expect("between two stages he takes it up as before", _main.level.is_home and screen.can_craft() and screen._held != null)
 	screen.put_back()
 	_main.toggle_bracer()
 	await _close()
@@ -8000,8 +8074,7 @@ func _check_keys_alone() -> void:
 	await _open()
 	_main.roads = true
 	_main._map = null
-	_main.open_station(Station.Kind.MAPS)
-	await process_frame
+	await _open_way()
 	await process_frame
 	var chart: MapTableView = _main.map_view
 	var open_nodes := chart._open_nodes()
@@ -8431,17 +8504,6 @@ func _check_paper_look() -> void:
 	_main.start_map(4, 11)
 	await process_frame
 	_expect("switched off, enemies of the next stage are as they were drawn before", _main.level.enemies.all(func(enemy: Draugr) -> bool: return not wrapped.call(enemy)))
-	# The hall: what stands in it is cut from the same paper.
-	Paper.on = true
-	_main.go_home(1)
-	await process_frame
-	var stood := 0
-	var edged := 0
-	for thing: Node in _main.level.actors.get_children():
-		if thing is Station or thing is Hearth or thing is TrophyPost:
-			stood += 1
-			edged += int(thing.get_children().filter(func(child: Node) -> bool: return child is Node2D and (child as Node2D).material == Paper.flat()).size() == 4)
-	_expect("in the hall the stations, the hearth and the trophy posts have a paper edge: %d of %d" % [edged, stood], stood >= 6 and edged == stood)
 	Paper.on = was
 	await _close()
 

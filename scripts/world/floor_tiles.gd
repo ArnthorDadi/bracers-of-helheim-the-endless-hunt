@@ -14,7 +14,6 @@ const SPLITS: Array[Array] = [
 	[Rect2(0, 0, 0.6, 0.5), Rect2(0.6, 0, 0.4, 0.5), Rect2(0, 0.5, 0.35, 0.5), Rect2(0.35, 0.5, 0.65, 0.5)],
 	[Rect2(0, 0, 0.55, 1), Rect2(0.55, 0, 0.45, 0.45), Rect2(0.55, 0.45, 0.45, 0.55)],
 ]
-const PLANKS := 3
 ## Of a cell: the gap between stones, and the lit and shaded edges inside it.
 const GAP := 0.014
 const EDGE := 0.026
@@ -40,19 +39,17 @@ const SHADE := Color(0.0, 0.0, 0.02, 0.3)
 var _map: DungeonMap
 var _from: Vector2i
 var _noise: FastNoiseLite
-var _is_home: bool
 var _biome: Biome
 ## What shines at full strength in the dark, drawn over the floor.
 var _shine: Triangles
 var _shining := Node2D.new()
 
 
-static func create(map: DungeonMap, from: Vector2i, noise: FastNoiseLite, is_home: bool, biome: Biome) -> FloorTiles:
+static func create(map: DungeonMap, from: Vector2i, noise: FastNoiseLite, biome: Biome) -> FloorTiles:
 	var tiles := FloorTiles.new()
 	tiles._map = map
 	tiles._from = from
 	tiles._noise = noise
-	tiles._is_home = is_home
 	tiles._biome = biome
 	# Under everything else in the level.
 	tiles.show_behind_parent = true
@@ -72,10 +69,6 @@ func _draw() -> void:
 		for y: int in range(_from.y, mini(_from.y + CELLS, DungeonMap.SIZE)):
 			var cell := Vector2i(x, y)
 			if not _map.is_floor(cell):
-				continue
-			if _is_home:
-				var grain := clampf(0.5 + _noise.get_noise_2d(x * 9.0, y) * 0.9, 0.0, 1.0)
-				_add_planks(shape, cell, Color(0.34, 0.22, 0.14).lerp(Color(0.5, 0.34, 0.21), grain))
 				continue
 			var shade := clampf(0.5 + _noise.get_noise_2d(x, y) * 0.8, 0.0, 1.0)
 			var color := _biome.floor_low.lerp(_biome.floor_high, shade)
@@ -291,18 +284,6 @@ static func _add_spot(shape: Triangles, cell: Vector2i, at: Vector2, half: float
 static func _add_stick(shape: Triangles, cell: Vector2i, from: Vector2, to: Vector2, wide_from: float, wide_to: float, color: Color) -> void:
 	var across := (to - from).orthogonal().normalized()
 	shape.add_quad([_point(cell, from - across * wide_from), _point(cell, from + across * wide_from), _point(cell, to + across * wide_to), _point(cell, to - across * wide_to)], color)
-
-
-static func _add_planks(shape: Triangles, cell: Vector2i, color: Color) -> void:
-	var dice := RandomNumberGenerator.new()
-	dice.seed = hash(cell)
-	for i: int in PLANKS:
-		var part := Rect2(0, float(i) / PLANKS, 1, 1.0 / PLANKS)
-		# They run on over several cells, and end in a different place in each row.
-		var row := cell.y * PLANKS + i
-		var ends := posmod(cell.x + row * 2, 5) == 0
-		var plank := color.lightened(0.05 * float(posmod(row * 7 + (cell.x + row * 2) / 5 * 3, 4)))
-		_add_block(shape, cell, part, plank, ends)
 
 
 ## Lit along the far edges and shaded along the near ones.

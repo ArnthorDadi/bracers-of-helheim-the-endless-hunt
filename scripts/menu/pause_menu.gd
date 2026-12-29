@@ -20,7 +20,7 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Palette.dim())
 
 
-## `on_map` is false at home, where there is nothing to give up. `can_leave` is false over a choice he must
+## `on_map` is false before a hunt, where there is nothing to give up. `can_leave` is false over a choice he must
 ## make first: leaving would lose it.
 func open(on_map := true, can_leave := true) -> void:
 	_on_map = on_map
@@ -59,7 +59,7 @@ func _show_list() -> void:
 	else:
 		menu.add_heading("Choose first, then you can save and leave.", 16)
 	if _on_map and not Bare.on:
-		menu.add_heading("Giving up ends the hunt: all you carry is lost. Leaving keeps it, and you come back to the hall.", 16)
+		menu.add_heading("Giving up ends the hunt: all you carry is lost. Leaving keeps it: Continue takes it up again at this stage.", 16)
 	_swap(menu)
 
 

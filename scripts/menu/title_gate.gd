@@ -17,6 +17,8 @@ const OPEN := {Mood.CALM: 0.26, Mood.READY: 0.62, Mood.SPAR: 0.34, Mood.MARKS: 0
 const STANDS := Vector2(0.0, 0.8)
 const ROW_HEIGHT := 21.0
 const ROW_GAP := 54.0
+## Between two lines of rows.
+const LINE_GAP := 44.0
 ## Seconds between his practice strokes on the sparring row.
 const STROKE_REST := 1.5
 ## Seconds from the press to the game starting.
@@ -38,6 +40,7 @@ const FLOOD_DARK := Color(0.0, 0.01, 0.03)
 var depth := 0
 
 var _rows: Array[Row] = []
+var _lines := 1
 var _picked := 0
 var _rows_shown := true
 var _mood := Mood.CALM
@@ -140,21 +143,42 @@ func add_row(text: String, action: Callable, answer: Mood, note := "", note_colo
 	row.note_color = note_color
 	row.lit_color = lit_color
 	row.width = RuneTitle.width_of(text.to_upper(), ROW_HEIGHT)
+	row.line = _lines - 1
 	add_child(row.button)
 	_rows.append(row)
-	# Left and right walk the row, and so do up and down. It goes round at the ends.
-	for i: int in _rows.size():
-		var before := _rows[wrapi(i - 1, 0, _rows.size())].button.get_path()
-		var after := _rows[wrapi(i + 1, 0, _rows.size())].button.get_path()
-		var button := _rows[i].button
-		button.focus_neighbor_left = before
-		button.focus_neighbor_top = before
-		button.focus_previous = before
-		button.focus_neighbor_right = after
-		button.focus_neighbor_bottom = after
-		button.focus_next = after
 	_place_rows()
+	_link_rows()
 	return row.button
+
+
+## The rows added from here on stand on a line of their own, under those before.
+func next_line() -> void:
+	_lines += 1
+
+
+## Left and right walk a line, round at its ends. Up and down go to the nearest on the other line, or walk too
+## when there is one line only.
+func _link_rows() -> void:
+	for row: Row in _rows:
+		var own := _rows.filter(func(other: Row) -> bool: return other.line == row.line)
+		var at := own.find(row)
+		var before: NodePath = (own[wrapi(at - 1, 0, own.size())] as Row).button.get_path()
+		var after: NodePath = (own[wrapi(at + 1, 0, own.size())] as Row).button.get_path()
+		row.button.focus_neighbor_left = before
+		row.button.focus_neighbor_right = after
+		row.button.focus_neighbor_top = before if _lines == 1 else _nearest(row, row.line - 1)
+		row.button.focus_neighbor_bottom = after if _lines == 1 else _nearest(row, row.line + 1)
+		var all := _rows.find(row)
+		row.button.focus_previous = _rows[wrapi(all - 1, 0, _rows.size())].button.get_path()
+		row.button.focus_next = _rows[wrapi(all + 1, 0, _rows.size())].button.get_path()
+
+
+func _nearest(row: Row, line: int) -> NodePath:
+	var best := row
+	for other: Row in _rows:
+		if other.line == wrapi(line, 0, _lines) and other != row and (best == row or absf(other.at + other.width / 2.0 - row.at - row.width / 2.0) < absf(best.at + best.width / 2.0 - row.at - row.width / 2.0)):
+			best = other
+	return best.button.get_path()
 
 
 func clear_rows() -> void:
@@ -162,6 +186,7 @@ func clear_rows() -> void:
 		# At once: a row on its way out could still be found and pressed.
 		row.button.free()
 	_rows.clear()
+	_lines = 1
 
 
 ## The row of choices gives way to a page opened over the picture, and comes back when the page shuts.
@@ -348,22 +373,24 @@ func _process(delta: float) -> void:
 		_after.queue_redraw()
 
 
-func _row_y() -> float:
-	return size.y - 112.0
+func _row_y(line: int) -> float:
+	return size.y - 112.0 - LINE_GAP * (_lines - 1) / 2.0 + LINE_GAP * line
 
 
 ## Each row's words in a line across the middle, and its button on them with room round for the pointer.
 func _place_rows() -> void:
-	var total := -ROW_GAP
-	for row: Row in _rows:
-		total += row.width + ROW_GAP
-	var at := (size.x - total) / 2.0
-	for row: Row in _rows:
-		row.at = at
-		row.button.position = Vector2(at - 14.0, _row_y() - 16.0)
-		row.button.size = Vector2(row.width + 28.0, ROW_HEIGHT + 32.0)
-		at += row.width + ROW_GAP
-	_note.position = Vector2(0.0, _row_y() + 44.0)
+	for line: int in _lines:
+		var own := _rows.filter(func(row: Row) -> bool: return row.line == line)
+		var total := -ROW_GAP
+		for row: Row in own:
+			total += row.width + ROW_GAP
+		var at := (size.x - total) / 2.0
+		for row: Row in own:
+			row.at = at
+			row.button.position = Vector2(at - 14.0, _row_y(line) - 10.0)
+			row.button.size = Vector2(row.width + 28.0, ROW_HEIGHT + 20.0)
+			at += row.width + ROW_GAP
+	_note.position = Vector2(0.0, _row_y(_lines - 1) + 40.0)
 	_note.size = Vector2(size.x, 22.0)
 
 
@@ -381,9 +408,9 @@ func _draw_over() -> void:
 		var dark := Color(0.0, 0.01, 0.03, 0.88 * _veil)
 		var clear := Color(0.0, 0.01, 0.03, 0.0)
 		c.draw_polygon([Vector2(0, 124), Vector2(size.x * VEIL, 124), Vector2(size.x * VEIL, size.y), Vector2(0, size.y)], [dark, clear, clear, dark])
-	var y := _row_y()
 	for i: int in _rows.size():
 		var row := _rows[i]
+		var y := _row_y(row.line)
 		# One after another, rising into place.
 		var arrived := (1.0 - pow(1.0 - clampf((_age - 1.5 - i * 0.06) / 0.3, 0.0, 1.0), 3.0)) * (1.0 - _veil)
 		if arrived <= 0.0:
@@ -440,3 +467,5 @@ class Row:
 	## Where its words start, and how wide they are.
 	var at := 0.0
 	var width := 0.0
+	## Which line of the rows it stands on, from the top.
+	var line := 0

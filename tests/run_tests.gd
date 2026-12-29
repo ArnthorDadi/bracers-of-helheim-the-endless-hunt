@@ -48,7 +48,7 @@ func _initialize() -> void:
 
 
 ## How many colours each folder of menu scripts still writes out itself. Lower it when one moves to Palette; never raise it.
-const COLORS_WRITTEN := {"ui": 164, "home": 110, "menu": 21}
+const COLORS_WRITTEN := {"ui": 161, "home": 70, "menu": 21}
 
 
 func _check(label: String, actual: Variant, expected: Variant) -> void:
@@ -407,8 +407,8 @@ func _test_inventory() -> void:
 		[true, true, &"mjolnir", [&"mjolnir"] as Array[StringName]])
 
 	var target := BracerForge.roll(Bracer.Rarity.RARE, 5, bag.rng)
-	_check("there is no orb for links or for sockets any more: a thread or an awl found or held is an ember, and none can be used or bought",
-		[bag.find_orb(Orb.Kind.THREAD), bag.find_orb(Orb.Kind.AWL), bag.find_orb(Orb.Kind.EMBER).count, Orb.create(Orb.Kind.THREAD).problem(target) != "", Orb.create(Orb.Kind.AWL).problem(target) != "", bag.buy_orb(Orb.Kind.THREAD), bag.buy_orb(Orb.Kind.AWL)], [null, null, 5, true, true, false, false])
+	_check("there is no orb for links or for sockets any more: a thread or an awl found or held is an ember, and none can be used",
+		[bag.find_orb(Orb.Kind.THREAD), bag.find_orb(Orb.Kind.AWL), bag.find_orb(Orb.Kind.EMBER).count, Orb.create(Orb.Kind.THREAD).problem(target) != "", Orb.create(Orb.Kind.AWL).problem(target) != ""], [null, null, 5, true, true])
 	_check("embers need a bracer with bonuses", bag.use_orb(Orb.Kind.EMBER, small, 5), false)
 	var tight := Bracer.new()
 	tight.socket_count = 2
@@ -458,7 +458,7 @@ func _test_inventory() -> void:
 		[rolled.any(func(one: Loot) -> bool: return one.kind == Loot.Kind.ARMOR), rolled.any(func(one: Loot) -> bool: return one.kind == Loot.Kind.ARTIFACT)], [false, true])
 	_check("picked up, a rune goes into the bracer, a second opens a socket of its own, and a worse bracer is not taken: nothing is laid in a bag",
 		[picked, bagless.bracer.sockets[1].id, bagless.bracer.socket_count, bagless.slots.count(null)], [[true, "A socket opens for Ymir's Reach", ""], &"splinter", 3, Inventory.SLOTS])
-	_check("the awl is no loot any more, though its number stays for old saves", [Orb.USED, Orb.Kind.size() == Orb.TITLES.size() and Orb.Kind.size() == Orb.PICTURES.size() and Orb.Kind.size() == Inventory.ORB_PRICES.size()], [[Orb.Kind.EMBER] as Array[Orb.Kind], true])
+	_check("the awl is no loot any more, though its number stays for old saves", [Orb.USED, Orb.Kind.size() == Orb.TITLES.size() and Orb.Kind.size() == Orb.PICTURES.size()], [[Orb.Kind.EMBER] as Array[Orb.Kind], true])
 	small.mods = [StatMod.make(&"max_health", StatMod.Kind.FLAT, -40.0)]
 	_check("mythic drawback lowers health", bag.stat(&"max_health", 100.0), 60.0)
 	var mythic_dice := RandomNumberGenerator.new()
@@ -897,9 +897,9 @@ func _test_reading() -> void:
 
 
 func _test_home() -> void:
-	var hall := DungeonMap.new(DungeonMap.HALL)
-	var reached := hall.distance_field(hall.start)
-	_check("the hall is one room", range(DungeonMap.SIZE * DungeonMap.SIZE).filter(func(i: int) -> bool: return reached[i] != DungeonMap.UNREACHED).size(), DungeonMap.HALL_FLOOR.get_area())
+	var nowhere := DungeonMap.new(DungeonMap.NOWHERE)
+	var reached := nowhere.distance_field(nowhere.start)
+	_check("before a hunt he stands in one empty room", range(DungeonMap.SIZE * DungeonMap.SIZE).filter(func(i: int) -> bool: return reached[i] != DungeonMap.UNREACHED).size(), DungeonMap.NOWHERE_FLOOR.get_area())
 	var rng := RandomNumberGenerator.new()
 	var fair := true
 	var mixed := true
@@ -919,7 +919,7 @@ func _test_home() -> void:
 			for prize: MapOffer.Prize in offer.prizes:
 				prizes[prize] = true
 	_check("each danger brings a prize", fair, true)
-	_check("the table never offers three of the same kind of place", mixed, true)
+	_check("the map never offers three of the same kind of place", mixed, true)
 	_check("every biome turns up", places.size(), Biome.Kind.size())
 	var looks := {}
 	for kind: int in Biome.Kind.size():
@@ -934,8 +934,6 @@ func _test_home() -> void:
 	var cell_shape := Geometry2D.convex_hull(FloorTiles._quad(Vector2i(3, 4), Vector2(-0.001, -0.001), Vector2(1.001, 1.001)))
 	_check("snow at the edge of a drift stays inside its cell", Array(lobe._points).all(func(point: Vector2) -> bool: return Geometry2D.is_point_in_polygon(point, cell_shape)), true)
 	_check("only the ember forge has vents and chains in its walls", range(Biome.Kind.size()).filter(func(kind: int) -> bool: return Biome.of(kind).vents.a > 0.0 and Biome.of(kind).chains.a > 0.0), [Biome.Kind.FORGE])
-	_check("only the hall is built of timber, with shields on its walls", [Biome.hall().masonry == Biome.Masonry.TIMBER, Biome.hall().shields.size() > 2, range(Biome.Kind.size()).any(func(kind: int) -> bool: return Biome.of(kind).masonry == Biome.Masonry.TIMBER or not Biome.of(kind).shields.is_empty())], [true, true, false])
-	_check("the hall is none of them, has nothing lying about, and is furnished with its own things", [Biome.hall().noun, Biome.hall().litter.size(), Biome.hall().roots.a, Biome.hall().props.has(Prop.Kind.BARREL), range(Biome.Kind.size()).any(func(kind: int) -> bool: return Biome.of(kind).props.any(func(prop: Prop.Kind) -> bool: return Biome.hall().props.has(prop)))], ["hall", 0, 0.0, true, false])
 	for kind: int in Biome.Kind.size():
 		var biome := Biome.of(kind as Biome.Kind)
 		var littered := 0
@@ -1772,7 +1770,7 @@ func _test_home() -> void:
 			["Health = 87 / 112", "Damage you take = 85%", "Critical hits = 20%", "Run speed = 263", "Dodges = 2", "Health a second = 1.5"]])
 	_check("gold, souls and renown each have a picture in their own colour, and it stands before the count on the line of the words",
 		[RuneArt.PICTURES.has(&"coin") and RuneArt.PICTURES.has(&"soul") and RuneArt.PICTURES.has(&"renown"),
-			RuneArt.RESOURCE_COLORS[&"coin"] == Loot.GOLD_COLOR and RuneArt.RESOURCE_COLORS[&"soul"] == Station.SOUL and RuneArt.RESOURCE_COLORS[&"renown"] == Station.RUNE,
+			RuneArt.RESOURCE_COLORS[&"coin"] == Loot.GOLD_COLOR and RuneArt.RESOURCE_COLORS[&"soul"] == Palette.SOUL and RuneArt.RESOURCE_COLORS[&"renown"] == Palette.RENOWN,
 			RuneArt.count_place(Vector2(24, 62), 17), RuneArt.count_room(17)],
 		[true, true, Rect2(24, 45, 20, 20), 25.0])
 	var hunt_map := HuntMap.build(77)
@@ -1937,18 +1935,6 @@ func _test_stash() -> void:
 	bag.slots[0] = armor
 	bag.slots[3] = Bracer.new()
 	bag.add_orbs(Orb.Kind.EMBER, 5)
-	var buyer := Inventory.new()
-	buyer.gold = Inventory.ORB_PRICES[Orb.Kind.EMBER] - 1
-	_check("an orb must be paid for", [buyer.buy_orb(Orb.Kind.EMBER), buyer.find_orb(Orb.Kind.EMBER) == null, buyer.gold], [false, true, Inventory.ORB_PRICES[Orb.Kind.EMBER] - 1])
-	buyer.gold = Inventory.ORB_PRICES[Orb.Kind.EMBER] * 2 + 5
-	_check("gold buys embers, one at a time, and no orb for sockets", [buyer.buy_orb(Orb.Kind.AWL), buyer.buy_orb(Orb.Kind.EMBER), buyer.buy_orb(Orb.Kind.EMBER), buyer.find_orb(Orb.Kind.AWL), buyer.find_orb(Orb.Kind.EMBER).count, buyer.gold], [false, true, true, null, 2, 5])
-	var full := Inventory.new()
-	for i: int in Inventory.SLOTS:
-		if full.slots[i] == null:
-			full.slots[i] = Bracer.new()
-	full.gold = 500
-	_check("with no room for it, the gold stays", [full.buy_orb(Orb.Kind.EMBER), full.gold], [false, 500])
-
 	var path := "user://stash_save_%d.json" % OS.get_process_id()
 	_check("a kind of enemy is met once", [bag.meet("Wolves"), bag.meet("Wolves"), bag.met], [true, false, ["Wolves"] as Array[String]])
 	SaveFile.write(path, bag, 2)
@@ -2103,10 +2089,8 @@ func _test_stash() -> void:
 	var post_bag := Inventory.new()
 	post_bag.take_trophy(0)
 	post_bag.take_trophy(2, true)
-	var post_hall := DungeonMap.new(DungeonMap.HALL)
-	_check("the hall's trophy posts show what has been slain, and stand on its floor clear of where he arrives", [TrophyPost.state(post_bag, 0), TrophyPost.state(post_bag, 1), TrophyPost.state(post_bag, 2), TrophyPost.state(null, 0),
-		TrophyPost.CELLS.size() == Level.END_TITLES.size(), TrophyPost.CELLS.all(func(cell: Vector2) -> bool: return post_hall.is_floor(Vector2i(cell.round())) and cell.distance_to(Vector2(48, 48)) > 2.0)],
-		[TrophyPost.State.SLAIN, TrophyPost.State.NONE, TrophyPost.State.CURSED, TrophyPost.State.NONE, true, true])
+	_check("the marks of the end bosses tell who was slain, and who behind a cursed door", [PreyMark.state(post_bag, 0), PreyMark.state(post_bag, 1), PreyMark.state(post_bag, 2), PreyMark.state(null, 0)],
+		[PreyMark.State.SLAIN, PreyMark.State.NONE, PreyMark.State.CURSED, PreyMark.State.NONE])
 	var oath_bag := Inventory.new()
 	oath_bag.renown = 0
 	oath_bag.swear(0)
@@ -2174,9 +2158,8 @@ func _test_stash() -> void:
 	var plaque_bag := Inventory.new()
 	plaque_bag.trophies = [0, 1, 3] as Array[int]
 	plaque_bag.cursed_trophies = [0, 0, 2] as Array[int]
-	_check("a trophy post says whose it is and how often he fell", [TrophyPost.words(plaque_bag, 0), TrophyPost.words(plaque_bag, 1), TrophyPost.words(plaque_bag, 2)],
-		[["Hrodvar, King Under the Barrow", "Not yet slain"] as Array[String], ["Gullveig, Thrice Burned", "Slain once"] as Array[String], ["Garm, Unchained", "Slain 3 times, 2 times behind a cursed door"] as Array[String]])
-	_check("only the post he stands nearest to speaks, and none from across the hall", [TrophyPost.nearest(DungeonMap.to_ground(TrophyPost.CELLS[1] + Vector2(-0.4, 0.2))), TrophyPost.nearest(DungeonMap.to_ground(TrophyPost.CELLS[2] + Vector2(-0.9, 0.5))), TrophyPost.nearest(DungeonMap.to_ground(Vector2(44, 48)))], [1, 2, -1])
+	_check("a boss's plaque says whose it is and how often he fell", [PreyMark.words(plaque_bag, 0), PreyMark.words(plaque_bag, 1), PreyMark.words(plaque_bag, 2)],
+		[["Hrodvar, King Under the Barrow", "Not yet slain"] as Array[String], ["Gullveig, Thrice Burned", "Slain once"] as Array[String], ["Garm, Unchained", "Slain 3 times, 2 of them cursed"] as Array[String]])
 	_check("the breath after a blow caps a swarm at 2.5 blows a second and never slows a lone draugr", [Player.HIT_GRACE, Player.HIT_GRACE < Draugr.WINDUP + Draugr.RECOVER], [0.4, true])
 	var first_blow_bag := Inventory.new()
 	_check("the first rune's hammer fells a plain draugr of the first map in one blow", (first_blow_bag.bracer.resolve()[0] as SkillSpec).hit_damage() >= Draugr.FIRST_HEALTH, true)
@@ -2421,10 +2404,10 @@ func _test_stash() -> void:
 	_check("only the road with two dangers is watched by the gods twice", roads.map(func(road: MapOffer) -> int: return road.gifts()), [1, 1, 2])
 	_check("and its card says so, on the way only", [MapTableView._describe(roads[2], true).contains("The gods give twice"), MapTableView._describe(roads[2]).contains("give twice"), MapTableView._describe(roads[1], true).contains("give twice")], [true, false, false])
 	var poor := Inventory.new()
-	_check("far from anything, the end says how far", FallView.next_steps(poor), ["6 more renown carves Leaping Bolt.", "2 more souls pay for Vigor at the well."] as Array[String])
+	_check("far from anything, the end says how far", FallView.next_steps(poor), ["6 more renown carves Leaping Bolt.", "2 more souls pay for Vigor, under Upgrades."] as Array[String])
 	poor.renown = 6
 	poor.souls = 1
-	_check("within reach, it says so", FallView.next_steps(poor), ["The rune stone can carve Leaping Bolt now.", "1 more soul pays for Vigor at the well."] as Array[String])
+	_check("within reach, it says so", FallView.next_steps(poor), ["Your renown can carve Leaping Bolt now, under Runes.", "1 more soul pays for Vigor, under Upgrades."] as Array[String])
 	_check("the gifts of a hunt are named once each", [FallView.gifts_text("Gifts lost", [0, 5, 0] as Array[int]), FallView.gifts_text("Gifts lost", [] as Array[int])], ["Gifts lost: Thor's Fury x2, Loki's Step", ""])
 	poor.end_run(3, false)
 	var first_deep := poor.went_deeper
@@ -2835,8 +2818,6 @@ func _test_slices() -> void:
 	_check("slices lie side by side", picture.get_size(), Vector2i(10, 5))
 	_check("a hollow stays open", picture.get_pixel(2, 2).a, 0.0)
 	_check("the side towards the light is brighter", picture.get_pixel(0, 2).v > picture.get_pixel(4, 2).v, true)
-	for kind: Station.Kind in Level.STATIONS:
-		_check("%s is built from slices, or is drawn by hand" % Station.NAMES[kind], StationModels.of(kind) == null, kind in [Station.Kind.RUNES, Station.Kind.WELL])
 
 
 func _test_draugr_poses() -> void:

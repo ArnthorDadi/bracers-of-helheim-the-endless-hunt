@@ -1,6 +1,6 @@
 class_name Oaths
 extends RefCounted
-## Hardships he may swear at the map table before a hunt begins. Each lies on every map of that hunt,
+## Hardships he may swear on the hunt's map before a hunt begins. Each lies on every map of that hunt,
 ## on top of whatever the doors hold, and pays renown if the hunt is won. Nothing is lost by breaking one but the hunt.
 
 ## The oaths that are no danger of a door: they change how he must fight, not how long.

@@ -10,11 +10,9 @@ signal gold_changed
 
 ## In the bag.
 const SLOTS := 24
-## Gold for one orb at the forge, by Orb.Kind.
 const WIN_SOULS := 5
 const SKILL_PRICE := 12
 const SUPPORT_PRICE := 6
-const ORB_PRICES: Array[int] = [40, 60, 90]
 
 ## The worn one. There always is one, so it can only be swapped.
 var bracer := Bracer.new():
@@ -38,6 +36,8 @@ const TROPHY_RENOWN := 3
 var trophies: Array[int] = [0, 0, 0]
 ## The joined gifts he has held on any hunt, in the order he first found them. No fall takes the memory.
 var found: Array[int] = []
+## The artifacts he has held on any hunt, in the order he first did. No fall takes the memory of these either.
+var seen: Array[StringName] = []
 ## The end boss of the hunt he won last, and whether that was its first fall. For the win screen; not saved.
 ## Oaths sworn for this hunt, as rows of Oaths.ALL, and the most ever kept in one won hunt.
 var oaths: Array[int] = []
@@ -63,7 +63,7 @@ const CURSED_RENOWN := 5
 ## Whether the last win took such a trophy.
 var trophy_is_cursed := false
 var records := {"kills": 0, "streak": 0, "time": 0, "runs": 0, "wins": 0, "deepest": 0}
-## Taken from the bosses he fells, and spent at the well. They outlast every hunt.
+## Taken from the bosses he fells, and spent on upgrades in the start menu. They outlast every hunt.
 var souls := 0
 ## What the souls have bought. They outlast every hunt too.
 var boons := Boons.new()
@@ -147,6 +147,8 @@ func take_artifact(id: StringName) -> String:
 	if artifacts.has(id) or Artifacts.row(id).is_empty():
 		return ""
 	artifacts.take(id)
+	if not seen.has(id):
+		seen.append(id)
 	bless()
 	changed.emit()
 	return "%s is yours" % Artifacts.title(id)
@@ -261,7 +263,7 @@ static func rune_price(rune: Rune) -> int:
 	return SKILL_PRICE if rune.is_skill() else SUPPORT_PRICE
 
 
-## Makes a skill rune he knows the one his hunts begin with. Done in the hall, where the bracer of the
+## Makes a skill rune he knows the one his hunts begin with. Done in the start menu, when the bracer of the
 ## next hunt holds nothing but its main rune: that rune is changed for the new one.
 func choose_main(id: StringName) -> bool:
 	var rune := RuneLibrary.find(id)
@@ -451,9 +453,10 @@ func after_run() -> Inventory:
 	next.records = records
 	next.trophies = trophies
 	next.found = found
+	next.seen = seen
 	next.last_trophy = last_trophy
 	next.trophy_is_new = trophy_is_new
-	# Oaths stand from hunt to hunt until he takes them back at the map table.
+	# Oaths stand from hunt to hunt until he takes them back before one begins.
 	next.oaths = oaths.duplicate()
 	next.most_oaths = most_oaths
 	next.oaths_kept = oaths_kept
@@ -529,16 +532,6 @@ func spend_gold(amount: int) -> bool:
 	if amount < 0 or gold < amount:
 		return false
 	gold -= amount
-	gold_changed.emit()
-	changed.emit()
-	return true
-
-
-## One orb for gold. False when he cannot pay, or has no room for it.
-func buy_orb(kind: Orb.Kind) -> bool:
-	if not Orb.USED.has(kind) or gold < ORB_PRICES[kind] or not add_orbs(kind, 1):
-		return false
-	gold -= ORB_PRICES[kind]
 	gold_changed.emit()
 	changed.emit()
 	return true

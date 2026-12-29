@@ -124,7 +124,7 @@ func _input(event: InputEvent) -> void:
 func set_offers(offers: Array[MapOffer], depth: int, on_the_way := false) -> void:
 	_depth = depth
 	_on_the_way = on_the_way
-	heading = "The way on" if on_the_way else "Map table"
+	heading = "The way on" if on_the_way or depth > 1 else "A new hunt"
 	# On the way a door must be taken: Esc pauses over the doors and never leaves them.
 	closable = not on_the_way
 	_says = "Choose where the hunt goes next" if on_the_way else ""
@@ -141,7 +141,7 @@ func set_offers(offers: Array[MapOffer], depth: int, on_the_way := false) -> voi
 		var card := _add_card(offers[i], CARD_AT if _map != null else Vector2(80 + i * (CARD.x + GAP), 156), on_the_way, who)
 		# Over the map one card shows at a time: that of the stage he points at.
 		card.visible = _map == null or i == 0
-		# How the one behind this door fights, under the cards while it is pointed at. In the hall the footer says how to leave.
+		# How the one behind this door fights, under the cards while it is pointed at. 
 		if on_the_way and Level.way_of(who) != "":
 			var says := func() -> void:
 				_says = "%s: %s" % [who.get_slice(",", 0), Level.way_of(who)]
@@ -207,7 +207,7 @@ func _draw_board() -> void:
 		var at := Vector2(700, DEEDS_AT + row * DEED_HEIGHT)
 		TitleCard.draw_text(self, deed.text(), at, TypeScale.BODY, Palette.TEXT, TypeScale.outline_of(TypeScale.BODY))
 		TitleCard.draw_text(self, deed.progress(), at + Vector2(300, 0), TypeScale.BODY, QUIET, TypeScale.outline_of(TypeScale.BODY))
-		RuneArt.draw_count(self, &"renown", "%d renown" % deed.renown, at + Vector2(400, 0), TypeScale.BODY, Station.RUNE, TypeScale.outline_of(TypeScale.BODY))
+		RuneArt.draw_count(self, &"renown", "%d renown" % deed.renown, at + Vector2(400, 0), TypeScale.BODY, Palette.RENOWN, TypeScale.outline_of(TypeScale.BODY))
 		row += 1
 	if _map != null:
 		# A darker ground under the map: the game's own words behind it would read as part of it.
