@@ -24,8 +24,6 @@ const DODGE_FILLING := Color(0.09, 0.25, 0.31)
 
 ## Each is [text, color, seconds left].
 var _messages: Array[Array] = []
-## A line that stays at the top of the screen, as while sparring. Empty for none.
-var banner := ""
 ## Each is [title, text]. The first is on screen; the rest wait their turn.
 var _tips: Array[Array] = []
 var _tip_left := 0.0
@@ -164,7 +162,7 @@ func _draw() -> void:
 				_text("%d left in this room" % here, Vector2(EDGE, 88 + UNDER_EXP), TypeScale.LIST, TIP_COLOR)
 		elif level.sealed and level.boss == null and not level.guards.is_empty():
 			_text("%d champion%s left" % [level.guards.size(), "" if level.guards.size() == 1 else "s"], Vector2(EDGE, 88 + UNDER_EXP), TypeScale.LIST, TIP_COLOR)
-		elif not level.is_home and level.left() <= FEW_LEFT and (level.left() > 0 or level.hidden() > 0) and banner == "":
+		elif not level.is_home and level.left() <= FEW_LEFT and (level.left() > 0 or level.hidden() > 0):
 			# Only near the end, when it is a reason to stay and not a chore.
 			var ambushes := "" if level.hidden() == 0 else "%s%d ambush%s" % ["" if level.left() == 0 else "  +  ", level.hidden(), "" if level.hidden() == 1 else "es"]
 			_text("%s%s" % ["" if level.left() == 0 else "%d left" % level.left(), ambushes], Vector2(EDGE, 88 + UNDER_EXP), TypeScale.LIST, TIP_COLOR)
@@ -200,9 +198,6 @@ func _draw() -> void:
 		_text(message[0], Vector2(EDGE, size.y - 128 - i * 24), TypeScale.LIST, Color(message[1], minf(1.0, message[2])))
 	if not _tips.is_empty() and not player.is_dead() and not _card.is_shown():
 		_draw_tip()
-	if banner != "":
-		# Under the gold, clear of the boss bar.
-		_text(banner, Vector2(EDGE, 114 + UNDER_EXP), TypeScale.BODY, TIP_COLOR)
 	if not player.is_dead():
 		# Under the minimap.
 		_streak.draw(self, Vector2(size.x - EDGE, 250 + UNDER_EXP))

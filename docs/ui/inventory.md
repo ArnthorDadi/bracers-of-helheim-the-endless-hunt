@@ -21,8 +21,6 @@ The small pictures under Pieces are cut from the big ones by hand (`sips -c`); t
 | Title | ![](shots/01_title.jpg) | `menu/title.gd`, `menu/title_gate.gd` |
 | Settings | ![](shots/02_title_settings.jpg) | `menu/settings_menu.gd` |
 | Controls | ![](shots/03_title_controls.jpg) | `menu/controls_menu.gd` |
-| Sparring picker | ![](shots/04_title_sparring.jpg) | `menu/spar_menu.gd` |
-| "Give up the hunt you are on?" | ![](shots/05_title_new_hunt.jpg) | `menu/title.gd` |
 | "Delete all your progress?" | ![](shots/06_title_delete.jpg) | `menu/title.gd` |
 | Title, after some hunts | ![](shots/07_title_after_hunts.jpg) | `menu/title.gd`, `menu/title_gate.gd` |
 
@@ -39,12 +37,14 @@ The small pictures under Pieces are cut from the big ones by hand (`sips -c`); t
 
 | Screen | Picture | Code |
 |---|---|---|
-| Upgrades | ![](shots/10_upgrades.jpg) | `home/well_view.gd` |
-| Runes | ![](shots/11_runes.jpg) | `home/rune_stone_view.gd` |
 | Collection | ![](shots/12_collection.jpg) | `home/collection_view.gd`, `home/prey_mark.gd` |
 | The hunt's map, before a hunt | ![](shots/15_hunt_map.jpg) | `home/map_table_view.gd` |
 | The hunt's map, the second place just reached | ![](shots/18_hunt_map_second_place.jpg) | `home/map_table_view.gd`, `world/realm.gd`, `world/realm_picture.gd` |
 | The hunt's map, at the way out | ![](shots/19_hunt_map_way_out.jpg) | `home/map_table_view.gd` |
+
+Upgrades, Runes and Collection became one page on 2026-12-29, and New hunt starts the run of rooms at once. Nothing in the game leads to
+the hunt's map any more: its code stays only for the older hunt, which the play tests still walk. The pictures of the title and the
+collection are from before that.
 
 The hall he walked in between hunts was taken out on 2026-12-28, and its forge with it.
 
@@ -78,7 +78,6 @@ The hall he walked in between hunts was taken out on 2026-12-28, and its forge w
 | Stage cleared tally | ![](shots/50_map_clear.jpg) | `ui/clear_view.gd` |
 | Fall | ![](shots/51_fall.jpg) | `ui/fall_view.gd` |
 | Win | ![](shots/52_win.jpg) | `ui/fall_view.gd` |
-| Sparring | ![](shots/53_sparring.jpg) | `sparring.gd`, `ui/hud.gd` |
 
 ## Pieces
 

@@ -1,7 +1,7 @@
 class_name Title
 extends Control
-## The start menu, and all there is between two hunts: start one, spend what the last one earned, look at what
-## he has found, spar, change settings or quit.
+## The start menu, and all there is between two hunts: start one, look at what he has found and
+## spend what he earned, change settings or quit.
 
 const MENU_AT := Vector2(78, 372)
 ## Of a row that destroys something.
@@ -12,17 +12,10 @@ const OLD := ".old"
 ## Set before the scene enters the tree. Empty means no save, as scripted playtests need.
 var save_path := "user://save.json"
 
-## True once this run of the game has gone sparring, so that leaving it comes back to the menu.
-static var _sparred := false
-
-## Set when Sparring is chosen from the menu.
-var _spar_chosen := ""
-## The skill chosen for a bare run. Empty when it is not that.
-var _bare_chosen: StringName = &""
-## He wants a new hunt though one is half done.
-var _anew := false
 ## What the save holds, for the pages that show and spend it.
 var _bag: Inventory
+## What the save says of a hunt from before there were rooms: kept as it is.
+var _depth := 1
 var _page: MenuList
 var _leaving := false
 var _art := TitleGate.new()
@@ -31,6 +24,10 @@ var _curtain := ColorRect.new()
 
 func _ready() -> void:
 	Settings.load_once()
+	# Every hunt from here is a bare run: what the pages say is said with its numbers.
+	Bare.on = true
+	# Anew each time: the file may have been changed by hand.
+	Bare.load_now()
 	Settings.apply_to_window(get_window())
 	Sound.apply_settings()
 	Pointer.use(Pointer.Kind.ARROW)
@@ -48,20 +45,6 @@ func _ready() -> void:
 	if version != "":
 		add_child(_foot("v%s" % version, Vector2(-28.0, -12.0)))
 	show_menu()
-	if _spar_request() != "":
-		# Asked for on the command line: straight in, without the walk through the gate.
-		_leaving = true
-		# Not now: the tree is still being built, and cannot take the game as a new child yet.
-		_start.call_deferred()
-
-
-## The kind asked for with `-- spar [kind]` on the command line. Empty when none was, or it is done.
-func _spar_request() -> String:
-	var args := OS.get_cmdline_user_args()
-	var at := args.find("spar")
-	if at < 0 or _sparred:
-		return ""
-	return args[at + 1] if at + 1 < args.size() else "draugr"
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -89,71 +72,42 @@ func _foot(text: String, offset: Vector2) -> Label:
 	return label
 
 
-## 1240 as "1,240".
-static func grouped(number: int) -> String:
-	var digits := str(number)
-	var out := ""
-	for i: int in digits.length():
-		if i > 0 and (digits.length() - i) % 3 == 0:
-			out += ","
-		out += digits[i]
-	return out
-
-
-## The first page is no list: its choices lie in two rows under the gate, and the gate answers the chosen one.
-## The upper row starts something, the lower is what he owns and the rest.
+## The first page is no list: its choices stand beside the gate, and the gate answers the chosen one.
 func show_menu() -> void:
 	if _page != null:
 		_page.queue_free()
 		_page = null
 	_art.clear_rows()
-	var saved := SaveFile.peek(save_path)
-	var depth: int = saved.get("depth", 0)
-	var begun: bool = saved.get("begun", false)
-	_art.depth = depth
-	if begun:
-		var note := "Stage %d   ·   %s gold   ·   saved %s" % [depth, grouped(saved["gold"]), SaveFile.ago(saved["age"])]
-		var color := MenuList.NOTE
-		if saved["bracer"] != "":
-			var runes: int = saved["runes"]
-			note += "   ·   %s   ·   %d rune%s" % [saved["bracer"], runes, "" if runes == 1 else "s"]
-			color = (saved["color"] as Color).lerp(MenuList.NOTE, 0.25)
-		_art.add_row("Continue", play, TitleGate.Mood.READY, note, color)
-	var broken := saved.is_empty() and save_path != "" and FileAccess.file_exists(save_path)
-	_art.add_row("New hunt", ask_new_hunt.bind(saved) if begun else play, TitleGate.Mood.READY,
-		"Your save cannot be read. It is set aside, and you start with nothing" if broken else "Hunt your way out of Hel: %d stages" % Run.LENGTH, DANGER if broken else MenuList.NOTE)
-	_art.add_row("Bare run", show_bare, TitleGate.Mood.READY, "One skill, nine stages. Nothing is saved")
-	_art.add_row("Sparring", show_sparring, TitleGate.Mood.SPAR, "Fight one kind of enemy")
-	_art.next_line()
+	var broken := save_path != "" and FileAccess.file_exists(save_path) and SaveFile.peek(save_path).is_empty()
 	_read_bag()
-	_art.add_row("Upgrades", show_upgrades, TitleGate.Mood.MARKS, "%d %s to spend on what no fall can take" % [_bag.souls, "soul" if _bag.souls == 1 else "souls"], Palette.SOUL)
-	_art.add_row("Runes", show_runes, TitleGate.Mood.MARKS, "%d renown to carve new runes. Your hunts begin with %s" % [_bag.renown, RuneLibrary.find(_bag.main_rune).title], Palette.RENOWN)
-	_art.add_row("Collection", show_collection, TitleGate.Mood.MARKS, "Bosses, artifacts, runes and gifts you have found")
+	_art.depth = _bag.records["deepest"]
+	var note := "Hunt your way out of Hel: %d stages, beginning with %s" % [Bare.length, RuneLibrary.find(first_skill()).title]
+	if broken:
+		note = "Your save cannot be read. It is set aside, and you start with nothing"
+	elif Bare.unreadable:
+		note = "balance.cfg cannot be read. Playing with the shipped numbers"
+	elif Bare.is_tuned():
+		note += ". Your changes from balance.cfg are on"
+	_art.add_row("New hunt", play, TitleGate.Mood.READY, note, DANGER if broken or Bare.unreadable else MenuList.NOTE)
+	_art.add_row("Collection", show_collection, TitleGate.Mood.MARKS, "%d %s and %d renown to spend on upgrades and runes" % [_bag.souls, "soul" if _bag.souls == 1 else "souls", _bag.renown])
 	_art.add_row("Settings", show_settings, TitleGate.Mood.MARKS, "Sound, screen and controls")
 	_art.add_row("Quit", get_tree().quit, TitleGate.Mood.LEAVE, "They will wait", MenuList.NOTE, DANGER)
 	_art.show_rows(true)
 
 
-## Reads the save anew. A broken one is left where it is: the game sets it aside when a hunt begins.
+## Reads the save anew. A broken one is set aside.
 func _read_bag() -> void:
 	_bag = Inventory.new()
-	if save_path != "" and not SaveFile.peek(save_path).is_empty():
-		SaveFile.read(save_path, _bag)
+	_depth = 1
+	if save_path != "":
+		_depth = SaveFile.read(save_path, _bag)["depth"]
 	RuneLibrary.known = _bag.known
 	RuneLibrary.main = _bag.main_rune
 
 
-func show_upgrades() -> void:
-	var page := WellView.new()
-	page.inventory = _bag
-	_open_screen(page)
-
-
-func show_runes() -> void:
-	var page := RuneStoneView.new()
-	page.inventory = _bag
-	page.on_hunt = SaveFile.peek(save_path).get("begun", false)
-	_open_screen(page)
+## The skill a hunt begins with: his main rune, or the first where that one has no place in a bare run.
+func first_skill() -> StringName:
+	return _bag.main_rune if Bare.SKILLS.any(func(row: Array) -> bool: return row[0] == _bag.main_rune) else Bare.SKILLS[0][0]
 
 
 func show_collection() -> void:
@@ -168,10 +122,9 @@ func _open_screen(page: ScreenFrame) -> void:
 	# The name over the gate would show through beside the page's heading.
 	_art.modulate = Color.WHITE.darkened(0.7)
 	add_child(page)
-	var depth: int = SaveFile.peek(save_path).get("depth", 1)
 	var keep := func() -> void:
 		if save_path != "":
-			SaveFile.write(save_path, page.get("inventory"), depth)
+			SaveFile.write(save_path, _bag, _depth)
 	_bag.changed.connect(keep)
 	page.closed.connect(func() -> void:
 		page.queue_free()
@@ -198,26 +151,11 @@ func show_controls() -> void:
 	_open(menu)
 
 
-## `saved` is what SaveFile.peek told of the hunt that would end.
-func ask_new_hunt(saved: Dictionary) -> void:
-	var menu := MenuList.new()
-	menu.carved = true
-	menu.add_heading("Give up the hunt you are on?", 24)
-	menu.add_note("Stage %d   ·   %s gold   ·   all you found on it" % [saved["depth"], grouped(saved["gold"])], Palette.TEXT)
-	menu.add_note("Souls, renown, upgrades and runes stay yours.")
-	menu.add_note("").custom_minimum_size.y = 6
-	menu.add_item("Keep my hunt", show_menu)
-	menu.tint(menu.add_item("Give it up and hunt anew", func() -> void:
-		_anew = true
-		play()), DANGER.darkened(0.15), DANGER)
-	_open(menu)
-
-
 func ask_wipe() -> void:
 	var menu := MenuList.new()
 	menu.carved = true
 	menu.add_heading("Delete all your progress?", 24)
-	menu.add_note("Souls, renown, upgrades, runes, your collection and the hunt you are on.", Palette.TEXT)
+	menu.add_note("Souls, renown, upgrades, runes and all you have found.", Palette.TEXT)
 	menu.add_note("").custom_minimum_size.y = 6
 	menu.add_item("Keep it", show_settings)
 	menu.tint(menu.add_item("Delete it", func() -> void:
@@ -227,54 +165,19 @@ func ask_wipe() -> void:
 	_open(menu)
 
 
-## Fights against one kind of enemy at a time, with the saved gear. Nothing is saved there.
-func spar(kind: String) -> void:
-	_spar_chosen = kind
-	play()
-
-
-func show_sparring() -> void:
-	var menu := SparMenu.new()
-	menu.carved = true
-	menu.closed.connect(show_menu)
-	menu.chosen.connect(spar)
-	_open(menu)
-
-
-## The fight alone, with this skill. His save is neither read nor written.
-func fight_bare(rune: StringName) -> void:
-	_bare_chosen = rune
-	play()
-
-
-func show_bare() -> void:
-	var menu := BareMenu.new()
-	menu.carved = true
-	menu.closed.connect(show_menu)
-	menu.chosen.connect(fight_bare)
-	_open(menu)
-
-
-## Loads the save if there is one, else starts at depth 1. First he walks through the gate.
+## A new hunt with his main rune. First he walks through the gate.
 func play() -> void:
 	if _leaving:
 		return
 	_leaving = true
-	if _page != null:
-		_page.queue_free()
-		_page = null
-	var depth: int = 1 if _anew else SaveFile.peek(save_path).get("depth", 0)
 	_art.entered.connect(_start, CONNECT_ONE_SHOT)
-	_art.enter("Bare run" if _bare_chosen != &"" else "Sparring" if _spar_chosen != "" else "Stage %s" % TitleGate.roman(maxi(depth, 1)))
+	_art.enter("New hunt")
 
 
 func _start() -> void:
 	var main: Main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	main.save_path = save_path
-	main.bare = _bare_chosen
-	main.anew = _anew
-	main.spar = _spar_chosen if _spar_chosen != "" else _spar_request()
-	_sparred = _sparred or main.spar != ""
+	main.bare = first_skill()
 	get_tree().root.add_child(main)
 	get_tree().current_scene = main
 	queue_free()

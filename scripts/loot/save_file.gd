@@ -175,15 +175,6 @@ static func peek(path: String) -> Dictionary:
 	}
 
 
-## "just now", "3 hours ago", "2 days ago".
-static func ago(seconds: int) -> String:
-	for unit: Array in [[86400, "day"], [3600, "hour"], [60, "minute"]]:
-		var count: int = seconds / (unit[0] as int)
-		if count > 0:
-			return "%d %s%s ago" % [count, unit[1], "" if count == 1 else "s"]
-	return "just now"
-
-
 ## Empty when the file is missing or damaged.
 static func _parse(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):

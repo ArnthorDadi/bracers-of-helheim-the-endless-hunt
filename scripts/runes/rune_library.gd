@@ -174,7 +174,7 @@ static func shipped() -> Array[Rune]:
 ## Everything, while nobody has said what he knows.
 static func pool() -> Array[Rune]:
 	if Bare.on:
-		return all().filter(func(rune: Rune) -> bool: return not Bare.NO_RUNES.has(rune.id))
+		return all().filter(func(rune: Rune) -> bool: return not Bare.NO_RUNES.has(rune.id) and (known.is_empty() or known.has(rune.id)))
 	if known.is_empty():
 		return all()
 	var skill := find(main) if main != &"" else null

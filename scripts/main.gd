@@ -24,18 +24,18 @@ var run_log_path := "auto"
 var _stage := {}
 var _stage_seconds := 0.0
 var _hunt_seconds := 0.0
-## Set before the scene enters the tree to spar against that kind of enemy instead of playing.
-var spar := ""
-## Set before the scene enters the tree when he wants a new hunt though one is half done: that one is given up.
-var anew := false
 ## Set before the scene enters the tree to play a bare run (Bare) with this skill instead of a hunt.
 var bare: StringName = &""
+## What a boss of a bare run pays each time but the first.
+const BOSS_RENOWN := 1
 ## The fighting of the bare run so far, in seconds.
 var _bare_seconds := 0.0
 ## Turns the numbers of a bare run. Null in a hunt.
 var dev_menu: DevMenu
-## Not null while sparring. Then nothing is saved.
-var sparring: Sparring
+## In a bare run: what outlasts it. His souls and renown, what they bought, and what he has slain and found. The run
+## itself is never saved.
+var keep := Inventory.new()
+var _kept_depth := 1
 
 @onready var level: Level = $Level
 @onready var player: Player = $Level/Actors/Player
@@ -129,10 +129,10 @@ func _ready() -> void:
 	Bare.on = bare != &""
 	if Bare.on:
 		Bare.load_once()
+		_read_keep()
 	Settings.load_once()
-	# From here on, a hunt only turns up the runes this player knows.
-	# Every support can turn up in a bare run: nothing is earned between runs that could open them.
-	RuneLibrary.known = ([] as Array[StringName]) if Bare.on else player.inventory.known
+	# From here on, a hunt only turns up the runes this player knows. With no save, as in a scripted run, a bare run has them all.
+	RuneLibrary.known = player.inventory.known if not Bare.on else keep.known if save_path != "" else ([] as Array[StringName])
 	RuneLibrary.main = player.inventory.main_rune
 	Sound.apply_settings()
 	_apply_settings()
@@ -159,7 +159,7 @@ func _ready() -> void:
 	$Interface.add_child(fall_screen)
 	$Interface.move_child(fall_screen, hud.get_index() + 1)
 	hud.fall = fall_screen
-	player.died.connect(func() -> void: fall_screen.fell(level, player.last_hit_by, sparring != null))
+	player.died.connect(func() -> void: fall_screen.fell(level, player.last_hit_by))
 	stats_view.player = player
 	blessing_view.inventory = player.inventory
 	$Interface.add_child(blessing_view)
@@ -256,10 +256,9 @@ func _ready() -> void:
 	level.message.connect(hud.show_message)
 	level.deeds = player.inventory.deeds
 	level.cleared.connect(func() -> void:
-		if sparring == null:
-			if not Bare.on:
-				_pay_for_boss()
-			hud.show_clear())
+		if not Bare.on:
+			_pay_for_boss()
+		hud.show_clear())
 	level.swept.connect(_sweep)
 	level.cleared.connect(_give_reward)
 	map_view.closed.connect(_keep_choosing.call_deferred)
@@ -277,14 +276,13 @@ func _ready() -> void:
 	# Deferred, because the portal that asks for the next map is part of the old one.
 	level.finished.connect(_travel, CONNECT_DEFERRED)
 	player.died.connect(func() -> void:
-		if sparring == null:
-			# At once, so leaving the game on the way down does not save him.
-			_run_over = true
-			_log_stage("died")
-			_log_hunt("died")
-			player.inventory.raise_cairn(level.depth, player.last_hit_by)
-			player.inventory.end_run(level.depth, false)
-			_save()
+		# At once, so leaving the game on the way down does not save him.
+		_run_over = true
+		_log_stage("died")
+		_log_hunt("died")
+		player.inventory.raise_cairn(level.depth, player.last_hit_by)
+		player.inventory.end_run(level.depth, false)
+		_save()
 		Sound.play(&"death")
 		if Bare.on:
 			_show_game_screen()
@@ -302,6 +300,10 @@ func _ready() -> void:
 		run_intro = RunIntro.new()
 		run_intro.finished.connect(_end_intro)
 		$Interface.add_child(run_intro)
+		level.boss_felled.connect(_keep_trophy)
+		level.cleared.connect(_keep_souls)
+		player.died.connect(func() -> void: keep.end_run(level.depth, false))
+		player.inventory.changed.connect(_keep_finds)
 		_start_bare()
 		return
 	if run_log_path == "auto":
@@ -313,21 +315,48 @@ func _ready() -> void:
 		player.inventory.gold_changed.connect(func() -> void: _gold_age = maxf(_gold_age, 0.0))
 	if loaded["result"] != SaveFile.Result.LOADED:
 		player.inventory.name_bracer()
-	if anew and loaded["result"] == SaveFile.Result.LOADED:
-		# He left a hunt half done and wants another: it ends as one given up does.
-		level.depth = loaded["depth"]
-		_log_hunt("abandoned")
-		player.inventory.end_run(loaded["depth"], false)
-		player.inventory.new_run()
-		loaded["depth"] = 1
 	go_home(loaded["depth"])
 	if loaded["result"] == SaveFile.Result.BROKEN:
 		hud.show_message("Save could not be read. It was set aside and a new game started.", Palette.DANGER)
-	if spar != "":
-		start_sparring(spar)
-		return
 	# Once the title is gone: it opens over a game that stands still.
 	_open_way.call_deferred()
+
+
+## What he owns between hunts, read from his save. From here on every change of it is written at once.
+func _read_keep() -> void:
+	if save_path != "":
+		var loaded := SaveFile.read(save_path, keep)
+		_kept_depth = loaded["depth"]
+		keep.changed.connect(func() -> void:
+			if not SaveFile.write(save_path, keep, _kept_depth):
+				hud.show_message("Could not save the game!", Palette.DANGER))
+	player.inventory.boons = keep.boons
+
+
+## A boss of a bare run pays renown: a handful the first time he falls, and a little every time after.
+func _keep_trophy(kind: int) -> void:
+	var before := keep.renown
+	if not keep.take_trophy(kind):
+		keep.earn_renown(BOSS_RENOWN)
+	player.tally.renown += keep.renown - before
+	hud.show_message("+ %d renown" % (keep.renown - before), Palette.RENOWN)
+
+
+func _keep_souls() -> void:
+	var souls := Inventory.souls_for(level.depth) + (Inventory.WIN_SOULS if Bare.is_last(level.depth) else 0)
+	keep.earn_souls(souls)
+	player.tally.souls += souls
+	hud.show_message("+ %d %s" % [souls, "soul" if souls == 1 else "souls"], Palette.SOUL)
+	if Bare.is_last(level.depth):
+		keep.end_run(level.depth, true)
+
+
+## An artifact held for the first time is in his collection from then on.
+func _keep_finds() -> void:
+	var fresh := player.inventory.artifacts.held.filter(func(id: StringName) -> bool: return not keep.seen.has(id))
+	if not fresh.is_empty():
+		keep.seen.append_array(fresh)
+		keep.changed.emit()
 
 
 ## A bare run from its first stage: his skill, and nothing else.
@@ -424,7 +453,7 @@ func _open_hoard(prizes: Array[Loot], tier: int, at: Vector2, golden := true, ti
 		# All that could be in it is his already, or switched off in the dev menu.
 		hud.show_message("The chest is empty", Palette.QUIET)
 		return
-	if not ceremonies or sparring != null or player.is_dead():
+	if not ceremonies or player.is_dead():
 		var best := HoardView.best(prizes)
 		# One handed a rune he has no socket for takes the room's own prize instead: nothing is forgone for nothing.
 		if best.kind == Loot.Kind.RUNE and prizes[0].kind == Loot.Kind.ROOM and player.inventory.why_left(best) != "":
@@ -497,7 +526,7 @@ const WAKE_SLOW := 1.2
 
 
 func _wake_bracer() -> void:
-	if sparring != null or not player.inventory.bracer.is_asleep() or not player.inventory.grant_socket():
+	if not player.inventory.bracer.is_asleep() or not player.inventory.grant_socket():
 		level.pick_done()
 		return
 	var bracer := player.inventory.bracer
@@ -653,7 +682,7 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"restart") and (player.is_dead() or fall_screen.page != null):
 		restart()
-	elif event.is_action_pressed(&"use") and (player.is_dead() or fall_screen.page != null) and sparring == null:
+	elif event.is_action_pressed(&"use") and (player.is_dead() or fall_screen.page != null):
 		hunt_again()
 
 
@@ -725,7 +754,7 @@ func _close_tab() -> void:
 ## Once a hunt, the first time he sets foot in a place, a line says whose dead walk there.
 func _tell_realm(depth: int) -> void:
 	# Under the opening scene no one would read it: it is told when that is over.
-	if sparring != null or run_intro != null and run_intro.visible:
+	if run_intro != null and run_intro.visible:
 		return
 	if depth <= 1:
 		_realms_told.clear()
@@ -739,18 +768,13 @@ func _tell_realm(depth: int) -> void:
 
 func start_map(depth: int, map_seed: int = randi(), offer := MapOffer.new()) -> void:
 	_site_after = 0
-	# What he swore lies on every map of the hunt, not in the practice yard.
-	offer.sworn = Oaths.dangers(player.inventory.oaths) if sparring == null else ([] as Array[MapOffer.Danger])
-	var held: Array[int] = []
-	if sparring == null:
-		held = player.inventory.oaths.duplicate()
-	level.oaths = held
+	# What he swore lies on every map of the hunt.
+	offer.sworn = Oaths.dangers(player.inventory.oaths)
+	level.oaths = player.inventory.oaths.duplicate()
 	level.build(depth, map_seed, offer)
 	player.lowest = 1.0
-	_stage = {}
-	if sparring == null:
-		_stage = {"health_start": roundi(player.health), "harm": player.harm.duplicate(), "hits": 0, "boss_at": -1.0}
-		_stage_seconds = 0.0
+	_stage = {"health_start": roundi(player.health), "harm": player.harm.duplicate(), "hits": 0, "boss_at": -1.0}
+	_stage_seconds = 0.0
 	_apply_settings()
 	_arrive()
 	Sound.play_music(&"dungeon")
@@ -767,8 +791,7 @@ func go_home(depth: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	_offers = _way_offers(depth, rng)
-	if sparring == null:
-		player.inventory.deeds.refill(depth, rng)
+	player.inventory.deeds.refill(depth, rng)
 	_arrive()
 	Sound.play_music(&"title")
 	_save()
@@ -800,8 +823,6 @@ func _open_view() -> StatsView:
 
 ## Nothing is left on the map: the count of the map says so. Its gold is paid at the boss's fall.
 func _sweep() -> void:
-	if sparring != null:
-		return
 	hud.show_swept()
 	hud.show_message("Map swept", Color(1.0, 0.8, 0.45))
 
@@ -918,7 +939,7 @@ func _keep_choosing() -> void:
 
 ## The room's own reward, when it is not something that lies on the ground.
 func _give_reward() -> void:
-	if sparring != null or Bare.on:
+	if Bare.on:
 		return
 	# A map won from the edge of death pays a soul of its own: the close call is remembered as a win, not a fright.
 	var thread := Player.thread_words(player.lowest)
@@ -935,7 +956,7 @@ func _give_reward() -> void:
 	if level.offer.renown() > 0:
 		player.inventory.earn_renown(level.offer.renown())
 		words += "    + %d renown" % level.offer.renown()
-	var color := WellView.SOUL
+	var color := Palette.SOUL
 	match level.offer.reward:
 		MapOffer.Reward.REST:
 			# Held back when its boss offers a support rune beside it: he takes one of the two (_settle_room).
@@ -1424,9 +1445,6 @@ func _travel() -> void:
 	# The player may have left for the title in the same frame.
 	if is_queued_for_deletion():
 		return
-	if sparring != null:
-		sparring.again()
-		return
 	if Bare.on:
 		if player.won:
 			fall_screen.show_bare_ending(level)
@@ -1470,9 +1488,6 @@ func _give_up() -> void:
 	_next_stage = 0
 	ScreenFrame.close_all()
 	get_tree().paused = false
-	if sparring != null:
-		sparring.again()
-		return
 	# Given up over a choice, the stage behind him is counted already: travelling again would count it twice
 	# and ask the way on anew.
 	if not choosing and _next_depth() > level.depth:
@@ -1523,12 +1538,6 @@ func leave() -> void:
 
 ## After a fall, back to the start menu: what he earned is spent there, and the next hunt begins there.
 func restart() -> void:
-	if Bare.on:
-		leave()
-		return
-	if sparring != null:
-		sparring.again()
-		return
 	leave()
 
 
@@ -1569,17 +1578,6 @@ func _begin_anew() -> void:
 	go_home(1)
 
 
-## From here on nothing is saved: the gear he came with is what the file keeps.
-func start_sparring(kind: String) -> void:
-	_save()
-	level.deeds = null
-	sparring = Sparring.new()
-	sparring.main = self
-	sparring.index = Sparring.find(kind)
-	add_child(sparring)
-	sparring.again()
-
-
 ## Esc closes whatever is open. With nothing open, it pauses.
 func _step_back() -> void:
 	if bracer_screen.visible:
@@ -1612,5 +1610,5 @@ func _save() -> void:
 	if Bare.on:
 		return
 	var kept := player.inventory.after_run() if _run_over else player.inventory
-	if sparring == null and save_path != "" and not SaveFile.write(save_path, kept, 1 if _run_over else _next_depth()):
+	if save_path != "" and not SaveFile.write(save_path, kept, 1 if _run_over else _next_depth()):
 		hud.show_message("Could not save the game!", Palette.DANGER)

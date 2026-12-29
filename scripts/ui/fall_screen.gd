@@ -45,8 +45,8 @@ func _ready() -> void:
 	visible = false
 
 
-## He fell. A sparring bout has one way on: again.
-func fell(level: Level, killer: String, sparring: bool) -> void:
+## He fell.
+func fell(level: Level, killer: String) -> void:
 	_ending = false
 	if Bare.on:
 		page = RunPage.new()
@@ -54,7 +54,7 @@ func fell(level: Level, killer: String, sparring: bool) -> void:
 		_offer_page()
 		return
 	view.show(level, killer)
-	_offer([["Again", &"restart", home]] if sparring else [["Back to the menu", &"restart", home], ["Hunt again at once", &"use", again]])
+	_offer([["Back to the menu", &"restart", home], ["Hunt again at once", &"use", again]])
 
 
 ## The hunt is won. Any key goes on, so it has no button.
@@ -74,7 +74,7 @@ func show_bare_ending(level: Level) -> void:
 
 func _offer_page() -> void:
 	Sound.hush(true)
-	_offer([["Fight again", &"use", again], ["Back to the title", &"restart", home]])
+	_offer([["Hunt again", &"use", again], ["Back to the menu", &"restart", home]])
 
 
 ## A key while he is taken, or over the words, takes him on to the page. The keys he moves with do not: he is
