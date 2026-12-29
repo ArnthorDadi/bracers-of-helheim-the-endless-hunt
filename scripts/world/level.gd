@@ -1260,9 +1260,12 @@ static func waits(stage: int, door: MapOffer) -> String:
 	return END_TITLES[door.ender] if door.ender >= 0 else ""
 
 
-## Which of BOSSES waits on this map. They take turns on the way, and the map decides who ends the hunt.
+## Which of BOSSES waits on this map. On the way each place of the hunt has its own order (Realm), and the map decides who ends it.
+## A bare run goes through no such places: there they take turns.
 static func boss_of(stage: int, map_seed: int) -> int:
-	return posmod(map_seed if Run.is_last(stage) else stage - 1, BOSSES.size())
+	if Run.is_last(stage):
+		return posmod(map_seed, BOSSES.size())
+	return posmod(stage - 1, BOSSES.size()) if Bare.on else Realm.BOSSES[maxi(stage, 1) - 1]
 
 
 ## Named ones around the middle of the arena, no two alike.

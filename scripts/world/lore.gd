@@ -17,6 +17,15 @@ const LINES := {
 	Biome.Kind.FORGE: ["Muspelheim's edge", "Thralls of Muspel's sons. Surtr's fire still burns in them."],
 }
 
+## What a place says when the way into it opens, by Realm: the first as the hunt begins, each of the others over the body
+## of the one who kept its door.
+const PLACES_SAY: Array[String] = [
+	"Cold keeps what it is given. No one has asked for you back.",
+	"So the hound is quiet. Come in from the cold. We burn all night.",
+	"She burned three times, and still you came. Your grave is dug here.",
+	"Past this one there is wind, and grass, and morning.",
+]
+
 ## Why the gods give to a dead man: said over the first gift of a hunt.
 const WHY_GODS := "The dead who rise threaten the gods too. So they arm the one who hunts them."
 ## Why Hel bargains: said over her card.

@@ -51,6 +51,14 @@ static func draw_mark(on: CanvasItem, kind: int, middle: Vector2, times: float, 
 		on.draw_colored_polygon(placed, ink)
 
 
+## Struck through: he is dead.
+static func strike(on: CanvasItem, middle: Vector2, reach: float) -> void:
+	for lean: float in [-1.0, 1.0]:
+		var half := Vector2(reach, reach * 0.8 * lean)
+		on.draw_line(middle - half, middle + half, Palette.DARK, 5.0, true)
+		on.draw_line(middle - half, middle + half, Palette.DANGER, 2.5, true)
+
+
 static func shapes(kind: int) -> Array[PackedVector2Array]:
 	match kind:
 		0:

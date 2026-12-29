@@ -1,7 +1,7 @@
 class_name HuntMap
 extends RefCounted
-## The whole hunt laid out before it begins: a row of stages for every step of the way, the end boss alone at the top,
-## and the roads between them. He may only step to a stage a road leads to from where he stands.
+## The whole hunt laid out before it begins: a row of stages for every step of the way, three rows to a place (Realm),
+## the end boss alone at the top, and the roads between them. He may only step to a stage a road leads to from where he stands.
 
 ## How many stages stand side by side in every row but the last.
 const COLUMNS := 3
@@ -36,6 +36,11 @@ static func build(from_seed: int, smith := MapOffer.SMITH_ODDS, shrine := MapOff
 			doors[i] = doors[other]
 			doors[other] = held
 		map.rows.append(doors)
+	# Every stage of a place is of that place, whatever ground the dice laid: they are thrown all the same, so a seed's
+	# dangers, prizes and roads stay as they were.
+	for row: int in map.rows.size() - 1:
+		for door: MapOffer in map.rows[row]:
+			door.biome = Realm.BIOMES[Realm.of(row + 1)]
 	for row: int in map.rows.size() - 1:
 		var next_size := map.rows[row + 1].size()
 		var out: Array[Array] = []

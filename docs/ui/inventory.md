@@ -43,6 +43,8 @@ The small pictures under Pieces are cut from the big ones by hand (`sips -c`); t
 | Runes | ![](shots/11_runes.jpg) | `home/rune_stone_view.gd` |
 | Collection | ![](shots/12_collection.jpg) | `home/collection_view.gd`, `home/prey_mark.gd` |
 | The hunt's map, before a hunt | ![](shots/15_hunt_map.jpg) | `home/map_table_view.gd` |
+| The hunt's map, the second place just reached | ![](shots/18_hunt_map_second_place.jpg) | `home/map_table_view.gd`, `world/realm.gd`, `world/realm_picture.gd` |
+| The hunt's map, at the way out | ![](shots/19_hunt_map_way_out.jpg) | `home/map_table_view.gd` |
 
 The hall he walked in between hunts was taken out on 2026-12-28, and its forge with it.
 
