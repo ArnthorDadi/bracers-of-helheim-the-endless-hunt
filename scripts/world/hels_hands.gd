@@ -1,21 +1,28 @@
 class_name HelsHands
 extends LastScene
-## How a run ends him. The colour goes out of the world, he drops to his knees, the ground opens under him, and
-## the hands of Hel's dead pull him down through it. It shuts, and his bracer is all that is left lying there.
+## How a run ends him, in four beats with room between them. The blow lands and everything stops, he still on his
+## feet. The colour goes out of the world and he sinks to his knees. He kneels there a while, breathing, and nothing
+## comes. Then the ground opens under him and the hands of Hel's dead pull him down through it. It shuts, and his
+## bracer is all that is left lying there.
 
-## When each thing happens, in real seconds since he fell.
-const KNEEL := 0.12
-const OPENS := 0.5
-const OPEN_TIME := 0.24
-const FIRST_GRIP := 0.92
+## When each thing happens, in real seconds since he fell. Until KNEEL he stands as the blow left him.
+const KNEEL := 0.5
+## He takes this long to go down on his knees, and then kneels until the floor opens.
+const KNEEL_TIME := 0.55
+const OPENS := 2.0
+const OPEN_TIME := 0.3
+const FIRST_GRIP := OPENS + 0.5
 ## Each heave pulls him this much of the way under.
-const HEAVES: Array[Vector2] = [Vector2(1.28, 0.16), Vector2(1.6, 0.46), Vector2(1.94, 1.0)]
-const HEAVE_TIME := 0.17
-const BRACER_FLIES := 1.9
-const SHUTS := 2.28
+const HEAVES: Array[Vector2] = [Vector2(OPENS + 0.94, 0.16), Vector2(OPENS + 1.32, 0.46), Vector2(OPENS + 1.73, 1.0)]
+const HEAVE_TIME := 0.2
+const BRACER_FLIES := OPENS + 1.68
+const SHUTS := OPENS + 2.14
 const SHUT_TIME := 0.09
 ## The words come when it has shut.
-const DONE := 2.5
+const DONE := OPENS + 2.4
+## On his knees his chest rises and falls: so often a second, and so far he leans with it.
+const BREATH := 0.55
+const BREATH_LEAN := 0.022
 ## Half the width and half the height of the hole, on the screen.
 const HOLE := Vector2(66.0, 31.0)
 ## How far down he must go for his raised hands to be gone too.
@@ -31,18 +38,18 @@ const STRUCK := Color(3.0, 0.6, 0.6)
 const NAIL := Color(0.12, 0.17, 0.2)
 const STONE: Array[Color] = [Color(0.5, 0.56, 0.63), Color(0.36, 0.42, 0.5), Color(0.24, 0.29, 0.36)]
 
-## The hands: where each comes out of the hole, where on him it takes hold (from his feet, up is less), when it comes,
-## how large it is, how its arm bends, and whether it is in front of him.
+## The hands: where each comes out of the hole, where on him it takes hold (from his feet, up is less), how long after
+## the floor opens it comes, how large it is, how its arm bends, and whether it is in front of him.
 const HANDS: Array[Dictionary] = [
-	{"from": Vector2(-26, 15), "to": Vector2(-15, -6), "at": 0.76, "size": 0.95, "bend": -14.0, "front": true},
-	{"from": Vector2(34, 12), "to": Vector2(21, -26), "at": 0.98, "size": 1.0, "bend": 18.0, "front": true},
-	{"from": Vector2(-46, 2), "to": Vector2(-25, -46), "at": 1.08, "size": 1.0, "bend": -18.0, "front": true},
-	{"from": Vector2(42, -9), "to": Vector2(24, -80), "at": 1.18, "size": 1.0, "bend": 20.0, "front": false},
-	{"from": Vector2(-30, -14), "to": Vector2(-22, -98), "at": 1.3, "size": 1.0, "bend": -24.0, "front": false},
-	{"from": Vector2(8, 19), "to": Vector2(13, -76), "at": 1.62, "size": 1.1, "bend": 26.0, "front": true},
+	{"from": Vector2(-26, 15), "to": Vector2(-15, -6), "at": 0.31, "size": 0.95, "bend": -14.0, "front": true},
+	{"from": Vector2(34, 12), "to": Vector2(21, -26), "at": 0.58, "size": 1.0, "bend": 18.0, "front": true},
+	{"from": Vector2(-46, 2), "to": Vector2(-25, -46), "at": 0.7, "size": 1.0, "bend": -18.0, "front": true},
+	{"from": Vector2(42, -9), "to": Vector2(24, -80), "at": 0.82, "size": 1.0, "bend": 20.0, "front": false},
+	{"from": Vector2(-30, -14), "to": Vector2(-22, -98), "at": 0.96, "size": 1.0, "bend": -24.0, "front": false},
+	{"from": Vector2(8, 19), "to": Vector2(13, -76), "at": 1.34, "size": 1.1, "bend": 26.0, "front": true},
 ]
-## Hands that only hold on to the edge and hoist themselves: where along it, and when.
-const CLIMBERS: Array[Vector2] = [Vector2(2.5, 0.7), Vector2(0.55, 0.82), Vector2(3.5, 0.9), Vector2(5.9, 1.0)]
+## Hands that only hold on to the edge and hoist themselves: where along it, and how long after it opens.
+const CLIMBERS: Array[Vector2] = [Vector2(2.5, 0.24), Vector2(0.55, 0.38), Vector2(3.5, 0.48), Vector2(5.9, 0.6)]
 
 ## How far each point of the hole's edge is out, against a clean one.
 var _jags: PackedFloat32Array = []
@@ -116,16 +123,22 @@ func _sunk() -> float:
 	return sunk
 
 
-## Leans to where he is pulled, more with each heave.
+## How far down on his knees he is, 0 to 1.
+func _knelt() -> float:
+	return smoothstep(KNEEL, KNEEL + KNEEL_TIME, _age)
+
+
+## On his knees he sways with his breath. Once they have him he leans to where he is pulled, more with each heave.
 func _tilt() -> float:
 	if _age < FIRST_GRIP:
-		return 0.0
+		return sin((_age - KNEEL) * TAU * BREATH) * BREATH_LEAN * _knelt()
 	return sin((_age - FIRST_GRIP) * 11.0) * 0.1 - 0.06
 
 
 func _pose() -> void:
 	super()
-	_paint.set_shader_parameter(&"share", smoothstep(0.05, 0.7, _age))
+	# The colour goes out of the world as he goes down.
+	_paint.set_shader_parameter(&"share", smoothstep(KNEEL * 0.4, KNEEL + KNEEL_TIME, _age))
 	var open := _open()
 	_light.modulate.a = open * (0.55 + 0.08 * sin(_age * 17.0)) if _age < SHUTS else open
 	var sunk := _sunk()
@@ -133,9 +146,10 @@ func _pose() -> void:
 		_body.visible = false
 	else:
 		# Once they have him his arms go up, and stay up to the last.
-		_body.taken_down(smoothstep(KNEEL, KNEEL + 0.2, _age), sunk * DEEP * Player.TALL, _tilt(), _age > FIRST_GRIP + 0.1,
+		_body.taken_down(_knelt(), sunk * DEEP * Player.TALL, _tilt(), _age > FIRST_GRIP + 0.1,
 			Vector4(position.x, position.y, HOLE.x * 0.92 * Player.TALL, HOLE.y * 0.9 * open * Player.TALL) if open > 0.0 else Vector4.ZERO)
-		_body.modulate = Color.WHITE.lerp(Color(0.75, 1.0, 1.02), smoothstep(OPENS, 1.4, _age)).lerp(STRUCK, 1.0 - smoothstep(0.1, 0.35, _age))
+		# The red of the blow stays on him while everything stands still, and leaves him as he goes down.
+		_body.modulate = Color.WHITE.lerp(Color(0.75, 1.0, 1.02), smoothstep(OPENS, OPENS + 1.0, _age)).lerp(STRUCK, 1.0 - smoothstep(KNEEL * 0.6, KNEEL + 0.25, _age))
 
 
 ## A line that breaks across the floor where the hole was.
@@ -201,7 +215,7 @@ func _on_him(at: Vector2) -> Vector2:
 
 ## An arm that shoots out, closes on him and goes down with him.
 func _draw_hand(canvas: Node2D, hand: Dictionary) -> void:
-	var out := clampf((_age - float(hand["at"])) / 0.17, 0.0, 1.0)
+	var out := clampf((_age - OPENS - float(hand["at"])) / 0.2, 0.0, 1.0)
 	if out <= 0.0:
 		return
 	# Past him a little, then back onto him.
@@ -222,7 +236,7 @@ func _draw_hand(canvas: Node2D, hand: Dictionary) -> void:
 
 ## One who only got as far as the edge. When it shuts he is still there.
 func _draw_climber(climber: Vector2) -> void:
-	var out := smoothstep(climber.y, climber.y + 0.22, _age)
+	var out := smoothstep(OPENS + climber.y, OPENS + climber.y + 0.26, _age)
 	if out <= 0.0:
 		return
 	var edge := Vector2.from_angle(climber.x) * HOLE * Vector2(1.0, _open())

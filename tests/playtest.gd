@@ -3279,7 +3279,11 @@ func _check_hands() -> void:
 	_expect("time all but stops, the music is out and nothing else is on the screen", Engine.time_scale < 0.2 and Sound.hushed and _main.hud.modulate.a == 0.0 and screen.page != null)
 	await _press(&"skill_1")
 	_expect("the key he fought with takes him nowhere", screen.page != null and screen.page.page_age() < 0.0 and hands._age < HelsHands.OPENS)
-	while hands._age < 1.0:
+	_expect("at the blow he is not on his knees yet, and the floor is shut", hands._knelt() < 1.0 and hands._open() == 0.0 and hands._told == 0)
+	while hands._age < HelsHands.KNEEL + HelsHands.KNEEL_TIME + 0.5:
+		await process_frame
+	_expect("then he kneels a while, and nothing has come for him yet", hands._knelt() == 1.0 and hands._open() == 0.0 and hands._told == 0 and hands._tilt() != 0.0 and player._body.visible)
+	while hands._age < HelsHands.FIRST_GRIP + 0.05:
 		await process_frame
 	_expect("the floor is open, and he is still seen", hands._open() == 1.0 and player._body.visible and hands._told == 2)
 	await _press(&"move_left")
@@ -4725,6 +4729,8 @@ func _check_seer() -> void:
 			seer.ground = home
 			player.place(home + Vector2(0, 260))
 			player.health = player.max_health()
+			# Standing still may have killed him. He is put back on his feet, so time must run again too.
+			level.hit_stop.cancel()
 			seer._begin_attack(attack)
 			for i: int in 230:
 				seer._timer = minf(seer._timer, 5.0) if seer._state == Draugr.State.WINDUP else 5.0

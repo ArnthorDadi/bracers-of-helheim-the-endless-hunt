@@ -457,7 +457,8 @@ func _die() -> void:
 	spear.hide()
 	_bar.hide()
 	camera.look_ahead(Vector2.ZERO, 0.0)
-	level.hit_stop.strike(0.14, HelsHands.DONE)
+	# Everything stops for as long as he still stands.
+	level.hit_stop.strike(HelsHands.KNEEL, HelsHands.DONE)
 	_play_last(HelsHands.take(self, _body), 0.55, 20.0)
 	died.emit()
 
