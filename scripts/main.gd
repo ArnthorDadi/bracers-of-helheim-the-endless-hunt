@@ -288,6 +288,14 @@ func _process(delta: float) -> void:
 		_undodged = 0
 
 
+## The run starts anew as a first hunt, with nothing told: every lesson, card and hint comes again.
+func teach_again() -> void:
+	forget_lessons()
+	teaches = true
+	level.cards = true
+	_start_bare(false)
+
+
 ## Everything he has been told of is told again: the cards, the lines, and from the next hunt the lessons.
 func forget_lessons() -> void:
 	keep.met.clear()
