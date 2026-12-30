@@ -40,7 +40,7 @@ func setup(p_level: Level, at: Vector2) -> void:
 	super(p_level, at)
 	kind_name = "Son of Muspel"
 	tip_title = "Sons of Muspel"
-	tip = "Their swords sweep wide and leave fire. Step back, let it burn out, then strike."
+	tip = Bestiary.tip(tip_title)
 	_rest = randf_range(0.1, 0.8)
 	_age = randf()
 

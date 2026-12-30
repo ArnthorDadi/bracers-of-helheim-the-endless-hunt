@@ -19,7 +19,7 @@ func setup(p_level: Level, at: Vector2) -> void:
 	tip_title = "Bloated draugr"
 	kind_name = "Bloated %s" % kind_name
 	shard_worth = Growth.RARE
-	tip = "They burst when they die. Stand back, or kill them chilled."
+	tip = Bestiary.tip(tip_title)
 	radius = 22.0
 	bar_height = 100.0
 	knockback_taken = 0.35

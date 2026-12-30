@@ -22,7 +22,7 @@ var _age := 0.0
 func setup(p_level: Level, at: Vector2) -> void:
 	super(p_level, at)
 	tip_title = "Chanters"
-	tip = "They shield the draugr inside their ring. Kill them first."
+	tip = Bestiary.tip(tip_title)
 	kind_name = "Chanter"
 	shard_worth = Growth.RARE
 	_ring.z_index = -1

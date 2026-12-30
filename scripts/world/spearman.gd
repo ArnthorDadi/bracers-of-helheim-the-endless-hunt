@@ -36,7 +36,7 @@ func setup(p_level: Level, at: Vector2) -> void:
 	super(p_level, at)
 	kind_name = "%s Spearman" % kind_name
 	tip_title = "Spearmen"
-	tip = "They thrust straight ahead. Step to the side, then strike."
+	tip = Bestiary.tip(tip_title)
 	_rest = randf_range(0.1, 0.8)
 
 

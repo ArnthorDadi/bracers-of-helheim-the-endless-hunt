@@ -29,7 +29,7 @@ var _ring: LandingRing
 func setup(p_level: Level, at: Vector2) -> void:
 	super(p_level, at)
 	tip_title = "Leapers"
-	tip = "They jump to where you stand. Step out of the ring."
+	tip = Bestiary.tip(tip_title)
 	kind_name = "%s Leaper" % kind_name
 	# The first comes a little later, so a pack does not open with it.
 	_rest = randf_range(0.4, 1.6)

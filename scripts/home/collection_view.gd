@@ -1,8 +1,8 @@
 class_name CollectionView
 extends ScreenFrame
-## A page of the start menu: the bosses he has slain, the upgrades his souls buy, the runes his renown carves and
-## the artifacts he has found. What he lacks is a dim shape. A click buys an upgrade or a rune, and makes a skill rune
-## he knows his main rune, which every hunt begins with.
+## A page of the start menu, in sections from the top: the upgrades his souls buy, the main and the support runes his
+## renown carves, the artifacts and the secondary weapons he has held, and the enemies he has met. What he lacks is a
+## dim shape. A click buys an upgrade or a rune, and makes a main rune he knows the one every hunt begins with.
 
 const CELL := 42.0
 const GAP := 4.0
@@ -11,22 +11,31 @@ const ACROSS := 24
 const LABEL := 24.0
 ## Between two kinds of things.
 const APART := 10.0
-const BOSS := Vector2(360, 64)
-const BOSS_GAP := 20.0
-const PLAQUE := 21.0
+## Where the second section of a line begins, in things from the left, and how many of the first stand side by side:
+## the support runes beside the main ones, the secondary weapons beside the artifacts.
+const SUPPORTS_AT := 7
+const SIDES_AT := 18
+const BESIDE := 17
+## One of the dead gets a larger box than a rune: he is a figure, not a sign.
+const ENEMY_CELL := 56.0
 const UPGRADE_HEIGHT := 78.0
 const UPGRADE_GAP := 8.0
 ## Under a rune he does not know: what it costs.
 const PRICE := 16.0
 
 var inventory: Inventory
-## Rows of things the mark walks, from the top: the bosses, the upgrades, the runes, the artifacts, "Done".
+## Rows of things the mark walks, from the top to "Done". Two sections side by side share their rows.
 var _lines: Array[Array] = []
+var _rows: Dictionary[float, Array] = {}
 ## Over each kind: what says its words, and where they stand.
 var _labels: Array[Array] = []
 var _things: Array[Thing] = []
 var _upgrades: Dictionary[int, Thing] = {}
 var _runes: Dictionary[StringName, Thing] = {}
+var _relics: Dictionary[StringName, Thing] = {}
+var _sides: Dictionary[StringName, Thing] = {}
+## By name: the kinds of the dead, then the bosses.
+var _enemies: Dictionary[String, Thing] = {}
 var _card := HoverCard.new()
 var _done := CarvedButton.new("Done")
 
@@ -35,6 +44,7 @@ func _init() -> void:
 	super()
 	heading = "Collection"
 	line = "Souls buy upgrades and renown carves runes. No fall takes what is here."
+	content.clip_contents = false
 	_done.chosen.connect(close)
 	content.add_child(_done)
 	add_child(_card)
@@ -50,18 +60,8 @@ func open() -> void:
 
 
 func _build() -> void:
-	var bosses: Array[Control] = []
-	for kind: int in Level.BOSS_TITLES.size():
-		var boss := Thing.new()
-		boss.position = Vector2(kind * (BOSS.x + BOSS_GAP), 0)
-		boss.size = BOSS
-		boss.boss = kind
-		boss.inventory = inventory
-		_add(boss, _tell_boss.bind(kind))
-		bosses.append(boss)
-	_lines.append(bosses)
-	var at := BOSS.y + APART
-	_labels.append([func() -> String: return "Upgrades", at + LABEL - 8.0])
+	var at := 0.0
+	_labels.append([func() -> String: return "Upgrades", Vector2(0, at + LABEL - 8.0)])
 	var offered := Boons.offered()
 	var wide := (content.size.x + UPGRADE_GAP) / offered.size() - UPGRADE_GAP
 	var upgrades: Array[Control] = []
@@ -75,23 +75,51 @@ func _build() -> void:
 		_add(upgrade, _tell_upgrade.bind(offered[i]))
 		_upgrades[offered[i]] = upgrade
 		upgrades.append(upgrade)
-	_lines.append(upgrades)
+	_rows[at + LABEL] = upgrades
 	at += LABEL + UPGRADE_HEIGHT + APART
+
 	var all := runes()
-	at = _lay(func() -> String: return "Runes   %d of %d        Main rune: %s" % [all.filter(func(rune: Rune) -> bool: return inventory.known.has(rune.id)).size(), all.size(), RuneLibrary.find(inventory.main_rune).title],
-		all.map(func(rune: Rune) -> Callable: return _tell_rune.bind(rune)), at, PRICE)
-	for i: int in all.size():
-		var thing := _things[_things.size() - all.size() + i]
-		thing.pressed.connect(press_rune.bind(all[i].id))
-		_runes[all[i].id] = thing
+	var mains := all.filter(func(rune: Rune) -> bool: return rune.is_skill())
+	var supports := all.filter(func(rune: Rune) -> bool: return not rune.is_skill())
+	var knows := func(some: Array) -> int: return some.filter(func(rune: Rune) -> bool: return inventory.known.has(rune.id)).size()
+	var made := _lay(func() -> String: return "Main runes   %d of %d" % [knows.call(mains), mains.size()],
+		mains.map(func(rune: Rune) -> Callable: return _tell_rune.bind(rune)), Vector2(0, at), SUPPORTS_AT - 1, PRICE)
+	var beside := SUPPORTS_AT * (CELL + GAP)
+	made += _lay(func() -> String: return "Support runes   %d of %d" % [knows.call(supports), supports.size()],
+		supports.map(func(rune: Rune) -> Callable: return _tell_rune.bind(rune)), Vector2(beside, at), BESIDE, PRICE)
+	var ordered: Array = mains + supports
+	for i: int in ordered.size():
+		made[i].pressed.connect(press_rune.bind(ordered[i].id))
+		_runes[ordered[i].id] = made[i]
+	at = _under_all(made, PRICE)
+
 	var relics := artifacts()
-	_lay(func() -> String: return "Artifacts   %d of %d" % [relics.filter(func(id: StringName) -> bool: return inventory.seen.has(id)).size(), relics.size()],
-		relics.map(func(id: StringName) -> Callable: return _tell_artifact.bind(id)), at)
+	made = _lay(func() -> String: return "Artifacts   %d of %d" % [relics.filter(func(id: StringName) -> bool: return inventory.seen.has(id)).size(), relics.size()],
+		relics.map(func(id: StringName) -> Callable: return _tell_artifact.bind(id)), Vector2(0, at), BESIDE)
 	for i: int in relics.size():
-		var thing := _things[_things.size() - relics.size() + i]
-		thing.lit = inventory.seen.has(relics[i])
-		thing.picture = RuneArt.picture(StringName("relic_%s" % relics[i]), Artifacts.tint(relics[i]) if thing.lit else Palette.DIMMED)
+		_relics[relics[i]] = made[i]
+	var sides := Growth.SIDE
+	var held := _lay(func() -> String: return "Secondary weapons   %d of %d" % [sides.filter(has_held).size(), sides.size()],
+		Array(sides).map(func(id: StringName) -> Callable: return _tell_side.bind(id)), Vector2(SIDES_AT * (CELL + GAP), at), ACROSS - SIDES_AT)
+	for i: int in sides.size():
+		_sides[sides[i]] = held[i]
+	at = _under_all(made + held)
+
+	var names := enemies()
+	made = _lay(func() -> String: return "Enemies   %d of %d" % [names.filter(has_met).size(), names.size()],
+		names.map(func(title: String) -> Callable: return _tell_enemy.bind(title)), Vector2(0, at), ACROSS, 0.0, ENEMY_CELL)
+	for i: int in names.size():
+		_enemies[names[i]] = made[i]
+		made[i].pieces = Bestiary.picture(scene_of(names[i]))
+		made[i].tint = Bestiary.tint(names[i])
+
 	_done.position = Vector2(0, content.size.y - _done.get_combined_minimum_size().y)
+	var heights := _rows.keys()
+	heights.sort()
+	for height: float in heights:
+		var row: Array[Control] = []
+		row.assign(_rows[height])
+		_lines.append(row)
 	_lines.append([_done] as Array[Control])
 	_link()
 
@@ -100,6 +128,32 @@ func _build() -> void:
 static func runes() -> Array[Rune]:
 	var here := RuneLibrary.all().filter(func(rune: Rune) -> bool: return not Bare.NO_RUNES.has(rune.id))
 	return here.filter(func(rune: Rune) -> bool: return rune.is_skill()) + here.filter(func(rune: Rune) -> bool: return not rune.is_skill())
+
+
+## Every enemy there is to meet, by name: the kinds of the dead with a way of their own, then the bosses.
+static func enemies() -> Array[String]:
+	var names: Array[String] = []
+	for kind: Array in Bestiary.KINDS:
+		names.append(kind[0])
+	return names + Level.BOSS_TITLES
+
+
+static func scene_of(title: String) -> String:
+	var boss := Level.BOSS_TITLES.find(title)
+	if boss >= 0:
+		return Level.BOSSES[boss].resource_path
+	return Bestiary.KINDS.filter(func(kind: Array) -> bool: return kind[0] == title)[0][1]
+
+
+## Whether he has seen this enemy. A boss he has slain he has met, whatever his save says of it.
+func has_met(title: String) -> bool:
+	var boss := Level.BOSS_TITLES.find(title)
+	return inventory.met.has(title) or (boss >= 0 and inventory.trophies[boss] > 0)
+
+
+## Whether he has ever held this side weapon.
+func has_held(id: StringName) -> bool:
+	return inventory.met.has(Inventory.SIDE + id)
 
 
 ## The artifacts a hunt can turn up.
@@ -111,22 +165,30 @@ static func artifacts() -> Array[StringName]:
 	return ids
 
 
-## A label and a thing for each of `tells` under it, from `at` down, with `foot` free under every line of them.
-## Returns where the next kind begins.
-func _lay(says: Callable, tells: Array, at: float, foot := 0.0) -> float:
-	_labels.append([says, at + LABEL - 8.0])
-	var tall := CELL + GAP + foot
-	var row: Array[Control] = []
+## A label at `at` and a thing for each of `tells` under it, `across` side by side, with `foot` free under every line
+## of them. Returns the things.
+func _lay(says: Callable, tells: Array, at: Vector2, across: int, foot := 0.0, cell := CELL) -> Array[Thing]:
+	_labels.append([says, at + Vector2(0, LABEL - 8.0)])
+	var tall := cell + GAP + foot
+	var made: Array[Thing] = []
 	for i: int in tells.size():
 		var thing := Thing.new()
-		thing.position = Vector2((i % ACROSS) * (CELL + GAP), at + LABEL + (i / ACROSS) * tall)
-		thing.size = Vector2(CELL, CELL)
+		thing.position = at + Vector2((i % across) * (cell + GAP), LABEL + (i / across) * tall)
+		thing.size = Vector2(cell, cell)
 		_add(thing, tells[i])
-		row.append(thing)
-		if row.size() == ACROSS or i == tells.size() - 1:
-			_lines.append(row)
-			row = []
-	return at + LABEL + ceilf(tells.size() / float(ACROSS)) * tall + APART - GAP
+		made.append(thing)
+		if not _rows.has(thing.position.y):
+			_rows[thing.position.y] = []
+		_rows[thing.position.y].append(thing)
+	return made
+
+
+## Where the next section begins under these.
+func _under_all(things: Array, foot := 0.0) -> float:
+	var lowest := 0.0
+	for thing: Thing in things:
+		lowest = maxf(lowest, thing.position.y + thing.size.y)
+	return lowest + foot + APART
 
 
 func _add(thing: Thing, tell: Callable) -> void:
@@ -177,8 +239,14 @@ func _refresh() -> void:
 		thing.pays_with = &"renown"
 		thing.within_reach = inventory.renown >= thing.price
 		thing.picture = RuneArt.picture(id, rune.color if thing.lit else Palette.QUIET if thing.within_reach else Palette.DIMMED)
-	for kind: int in Level.BOSS_TITLES.size():
-		_things[kind].lit = inventory.trophies[kind] > 0
+	for id: StringName in _relics:
+		_relics[id].lit = inventory.seen.has(id)
+		_relics[id].picture = RuneArt.picture(StringName("relic_%s" % id), Artifacts.tint(id) if _relics[id].lit else Palette.DIMMED)
+	for id: StringName in _sides:
+		_sides[id].lit = has_held(id)
+		_sides[id].picture = RuneArt.picture(id, RuneLibrary.find(id).color if _sides[id].lit else Palette.DIMMED)
+	for title: String in _enemies:
+		_enemies[title].lit = has_met(title)
 	for thing: Thing in _things:
 		thing.queue_redraw()
 	queue_redraw()
@@ -210,9 +278,22 @@ func _bought(thing: Thing) -> void:
 	_card.tell_again(thing)
 
 
-func _tell_boss(kind: int) -> Dictionary:
-	var said := PreyMark.words(inventory, kind)
-	return {"title": said[0], "color": Palette.LIT if inventory.trophies[kind] > 0 else Palette.QUIET, "text": "%s\n\n%s" % [said[1], Level.BOSS_WAYS[kind]]}
+func _tell_enemy(title: String) -> Dictionary:
+	if not has_met(title):
+		return {"title": "Not yet met", "color": Palette.QUIET, "text": "You will know it when you see it."}
+	var boss := Level.BOSS_TITLES.find(title)
+	if boss < 0:
+		return {"title": title, "color": Palette.LIT, "text": Bestiary.tip(title)}
+	return {"title": title, "color": Palette.LIT, "text": "%s\n\n%s" % [PreyMark.words(inventory, boss)[1], Level.BOSS_WAYS[boss]]}
+
+
+func _tell_side(id: StringName) -> Dictionary:
+	if not has_held(id):
+		return {"title": "Not yet held", "color": Palette.QUIET, "text": "A level can offer a secondary weapon. It strikes by itself."}
+	var rune := RuneLibrary.find(id)
+	var grown: Array = Growth.EVOLVED[Growth.SIDE.find(id)]
+	return {"title": rune.title, "color": rune.color, "picture": RuneArt.texture(rune),
+		"text": "Strikes by itself at whatever is near, beside your main rune.\n\nAt its highest level it can become %s: %s" % [grown[0], str(grown[2]).to_lower()]}
 
 
 func _tell_upgrade(boon: int) -> Dictionary:
@@ -281,20 +362,20 @@ func _draw() -> void:
 	if inventory == null:
 		return
 	for label: Array in _labels:
-		TitleCard.draw_text(self, (label[0] as Callable).call(), content.position + Vector2(0, label[1]), TypeScale.BODY, Palette.ICE, TypeScale.outline_of(TypeScale.BODY))
+		TitleCard.draw_text(self, (label[0] as Callable).call(), content.position + (label[1] as Vector2), TypeScale.BODY, Palette.ICE, TypeScale.outline_of(TypeScale.BODY))
 	var records := record_words(inventory.records)
 	TitleCard.draw_text(self, records, content.position + Vector2(content.size.x - TitleCard.width_of(records, TypeScale.BODY), content.size.y - 12.0), TypeScale.BODY, Palette.GOLD, TypeScale.outline_of(TypeScale.BODY))
 
 
-## One thing of the collection: a boss with his plaque and his words, an upgrade with its ranks and its price, or a
-## picture in a box.
+## One thing of the collection: an upgrade with its ranks and its price, one of the dead as he stands, or a picture
+## in a box.
 class Thing:
 	extends Button
 	var picture: Texture2D
 	var lit := false
-	## Which boss, or -1 for anything else.
-	var boss := -1
-	var inventory: Inventory
+	## One of the dead: the pieces of him (Bestiary.picture), and his colour if he is an elite.
+	var pieces: Array[Array] = []
+	var tint := Color.WHITE
 	## An upgrade's name, how many ranks it has and how many of them are his.
 	var title := ""
 	var ranks := 0
@@ -323,8 +404,8 @@ class Thing:
 		var box := Rect2(Vector2.ZERO, size)
 		draw_rect(box, Palette.PANEL)
 		draw_rect(box.grow(-1.0), Palette.LIT if has_focus() else Palette.GOLD if chosen else Palette.faded(Palette.BORDER, 1.0 if lit or price > 0 and within_reach else 0.45), false, 2.0)
-		if boss >= 0:
-			_draw_boss()
+		if not pieces.is_empty():
+			_draw_dead()
 		elif ranks > 0:
 			_draw_upgrade()
 		elif picture != null:
@@ -333,11 +414,14 @@ class Thing:
 				_draw_price(size.y + PRICE - 3.0, TypeScale.SMALL)
 
 
-	func _draw_boss() -> void:
-		PreyMark.draw_plaque(self, boss, inventory != null and inventory.trophies[boss] > 0, Vector2.ONE * size.y / 2.0, PLAQUE)
-		var said := PreyMark.words(inventory, boss)
-		_words(said[0], Vector2(size.y + 4.0, 28.0), TypeScale.BODY, Palette.LIT if lit else Palette.QUIET)
-		_words(said[1], Vector2(size.y + 4.0, 48.0), TypeScale.SMALL, Palette.TEXT if lit else Palette.QUIET)
+	## As he stands, as large as the box allows. One not met is his shape and no more.
+	func _draw_dead() -> void:
+		var frame: Vector2 = (pieces[0][1] as Rect2).size
+		var room := size - Vector2(4, 4)
+		var drawn := frame * minf(room.x / frame.x, room.y / frame.y)
+		var into := Rect2((size - drawn) / 2.0, drawn)
+		for piece: Array in pieces:
+			draw_texture_rect_region(piece[0], into, piece[1], tint if lit else Palette.faded(Palette.DARK, 0.7))
 
 
 	func _draw_upgrade() -> void:

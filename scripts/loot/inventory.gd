@@ -7,6 +7,8 @@ signal changed
 
 const WIN_SOULS := 5
 const SKILL_PRICE := 12
+## Before a side weapon's rune among what he has met: the collection shows those he has held.
+const SIDE := "side: "
 const SUPPORT_PRICE := 6
 ## Renown for the first time a boss falls.
 const TROPHY_RENOWN := 3
@@ -157,6 +159,8 @@ func buy_boon(boon: int) -> bool:
 ## He chooses a rise for a level he reached.
 func take_rise(rise: int) -> void:
 	growth.take(rise)
+	if Growth.is_side(rise):
+		meet(SIDE + Growth.SIDE[rise - Growth.SIDE_BASE])
 	bless()
 	changed.emit()
 

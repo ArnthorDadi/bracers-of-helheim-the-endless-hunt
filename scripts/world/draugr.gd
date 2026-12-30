@@ -216,12 +216,9 @@ func make_elite(index: int) -> void:
 	elite_color = elite[1]
 	_light_rim()
 	elite_trait = elite[3]
-	if elite_trait == &"bursts":
-		tip_title = "Volatile elites"
-		tip = "They burst a moment after they die. Step back, or kill them chilled."
-	elif elite_trait == &"splits":
-		tip_title = "Twin-souled elites"
-		tip = "Two more rise where they fall."
+	if Bestiary.elite_title(elite_trait) != "":
+		tip_title = Bestiary.elite_title(elite_trait)
+		tip = Bestiary.tip(tip_title)
 	_full_scale *= float(elite[2])
 	_body.scale = _full_scale
 	take_numbers()

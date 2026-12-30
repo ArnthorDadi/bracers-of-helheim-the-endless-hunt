@@ -3753,6 +3753,7 @@ func _check_menu_pages() -> void:
 	first.renown = Inventory.SKILL_PRICE
 	first.souls = first.boons.cost(VIGOR) + 1
 	first.seen.append(&"whetstone")
+	first.met.assign(["Spearmen", "lesson: move", Inventory.SIDE + "nifl"])
 	SaveFile.write(path, first)
 	await _open_title(path)
 	await _choose("Collection")
@@ -3763,11 +3764,25 @@ func _check_menu_pages() -> void:
 	var overlap := false
 	for i: int in things.size():
 		overlap = overlap or range(i).any(func(other: int) -> bool: return things[other].get_global_rect().intersects(things[i].get_global_rect()))
-	_expect("the collection has every boss, upgrade, rune and artifact of a hunt, all inside the page and none over another: %d" % things.size(),
-		things.size() == Level.BOSS_TITLES.size() + Boons.offered().size() + CollectionView.runes().size() + CollectionView.artifacts().size()
+	_expect("the collection has every upgrade, rune, artifact, secondary weapon and enemy of a hunt, all inside the page and none over another: %d" % things.size(),
+		things.size() == Boons.offered().size() + CollectionView.runes().size() + CollectionView.artifacts().size() + Growth.SIDE.size() + CollectionView.enemies().size()
 		and things.all(func(thing: Control) -> bool: return shelf.content.get_global_rect().encloses(thing.get_global_rect()) and not thing.get_global_rect().intersects(shelf._done.get_global_rect()))
 		and not overlap)
-	_expect("and only what he has slain, bought, carved or held is lit", things.filter(func(thing: CollectionView.Thing) -> bool: return thing.lit).size() == 1 + 0 + bag.known.size() + 1)
+	_expect("and only what he has slain, bought, carved, held or met is lit", things.filter(func(thing: CollectionView.Thing) -> bool: return thing.lit).size() == 1 + 0 + bag.known.size() + 1 + 1 + 1)
+	_expect("its sections stand in their order: upgrades, main and support runes, artifacts and secondary weapons, enemies: %s" % [shelf._labels.map(func(label: Array) -> String: return ((label[0] as Callable).call() as String).split("   ")[0])],
+		shelf._labels.map(func(label: Array) -> String: return ((label[0] as Callable).call() as String).split("   ")[0]) == ["Upgrades", "Main runes", "Support runes", "Artifacts", "Secondary weapons", "Enemies"]
+		and shelf._runes[&"mjolnir"].position.y == shelf._runes[CollectionView.runes()[-1].id].position.y - (CollectionView.CELL + CollectionView.GAP + CollectionView.PRICE)
+		and shelf._sides[&"nifl"].position.x > shelf._relics[&"whetstone"].position.x and shelf._enemies["Spearmen"].position.y > shelf._relics[&"whetstone"].position.y)
+	(shelf._enemies["Spearmen"] as Control).grab_focus()
+	await process_frame
+	_expect("an enemy he has met says what to do about it", shelf._card._title.text == "Spearmen" and shelf._card._text.text.contains("thrust"))
+	(shelf._enemies["Archers"] as Control).grab_focus()
+	await process_frame
+	_expect("one he has not is a shape with no name", not shelf._enemies["Archers"].lit and shelf._card._title.text == "Not yet met" and not shelf._enemies["Archers"].pieces.is_empty())
+	(shelf._sides[&"nifl"] as Control).grab_focus()
+	await process_frame
+	_expect("a secondary weapon he has held says what it becomes", shelf._sides[&"nifl"].lit and not shelf._sides[&"storm"].lit and shelf._card._text.text.contains("Fimbulwinter"))
+	shelf._done.mark_quietly()
 	_expect("it opens with the mark on Done, so a held Enter buys nothing", root.gui_get_focus_owner() == shelf._done and not _has_button("New hunt"))
 	var reached := {}
 	for line: int in shelf._lines.size():
@@ -3778,7 +3793,7 @@ func _check_menu_pages() -> void:
 		reached[root.gui_get_focus_owner()] = true
 	_expect("the keys reach every line of it and come round to Done", reached.size() == shelf._lines.size() and root.gui_get_focus_owner() == shelf._done)
 	await _screenshot("title_collection")
-	var unseen := things.slice(-CollectionView.artifacts().size()).filter(func(thing: CollectionView.Thing) -> bool: return not thing.lit)
+	var unseen := shelf._relics.values().filter(func(thing: CollectionView.Thing) -> bool: return not thing.lit)
 	(unseen[2] as Control).grab_focus()
 	await process_frame
 	_expect("an artifact not found says so and keeps its name to itself", shelf._card.visible and shelf._card._title.text == "Not yet found")
