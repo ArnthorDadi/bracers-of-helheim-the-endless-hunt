@@ -1,127 +1,224 @@
 class_name CollectionView
 extends ScreenFrame
-## A page of the start menu, in sections from the top: the upgrades his souls buy, the main and the support runes his
-## renown carves, the artifacts and the secondary weapons he has held, and the enemies he has met. What he lacks is a
-## dim shape. A click buys an upgrade or a rune, and makes a main rune he knows the one every hunt begins with.
+## A page of the start menu, in six tabs, and every thing on it a collectable card (DealtCard): the upgrades his souls
+## buy, the main and the support runes his renown carves, the artifacts and the secondary weapons he has held, and the
+## enemies he has met. Q and E go between the tabs. The cards of a tab lie side by side, as large as they all fit,
+## and the one the mark is on is shown at its full size beside them, with a line under it for what a click does.
+## What he has never found, held or met lies face down. A rune he does not know is shown, dimmed, with its price.
+## A click buys an upgrade or a rune, and makes a main rune he knows the one every hunt begins with.
 
-const CELL := 42.0
-const GAP := 4.0
-## So many stand side by side.
-const ACROSS := 24
-const LABEL := 24.0
-## Between two kinds of things.
-const APART := 10.0
-## Where the second section of a line begins, in things from the left, and how many of the first stand side by side:
-## the support runes beside the main ones, the secondary weapons beside the artifacts.
-const SUPPORTS_AT := 7
-const SIDES_AT := 18
-const BESIDE := 17
-## One of the dead gets a larger box than a rune: he is a figure, not a sign.
-const ENEMY_CELL := 56.0
-const UPGRADE_HEIGHT := 78.0
-const UPGRADE_GAP := 8.0
-## Under a rune he does not know: what it costs.
-const PRICE := 16.0
+enum Tab { UPGRADES, MAINS, SUPPORTS, ARTIFACTS, SIDES, ENEMIES }
+
+const TITLES: Array[String] = ["Upgrades", "Main skills", "Support skills", "Artifacts", "Secondary weapons", "Enemies"]
+## Under the heading while a tab is open: what its cards are and how he comes by them.
+const LINES: Array[String] = [
+	"Souls buy these, and no fall takes them.",
+	"Every hunt begins with one. Renown carves those you do not know.",
+	"A hunt can turn up those you know. Renown carves the rest.",
+	"Chests and champions have them. Those you have found are shown.",
+	"A level can offer one. It strikes by itself, beside your main rune.",
+	"The dead you have met, and what to do about each.",
+]
+## A card among the others is never smaller than this share either: a tab with more of them than fit is scrolled.
+const LEAST := 0.36
+## How fast the cards follow the mark when a tab is scrolled.
+const SCROLL := 14.0
+## Room around the cards that is not cut off: for what leans out of one, and the label of a case.
+const SHELF_ROOM := 30.0
+## Between two cards, and between the tabs and the cards.
+const GAP := 12.0
+## A card among the others is never larger than this share of its full size.
+const LARGEST := 0.6
+## The column at the right for the card the mark is on.
+const SHOWN_WIDE := 300.0
+## A picture for each upgrade: one of RuneArt's.
+const UPGRADE_PICTURES: Array[StringName] = [&"rest", &"mercy", &"relic_hide", &"rage", &"reach", &"tide", &"awl", &"relic_cloak", &"eye"]
+## An upgrade's card is rarer the more of its ranks he has: none, some, half, all.
+const UPGRADE_RANKS: Array[float] = [0.0, 0.01, 0.5, 1.0]
 
 var inventory: Inventory
-## Rows of things the mark walks, from the top to "Done". Two sections side by side share their rows.
+var tabs := MenuTabs.new(TITLES, 0.0)
+## The cards lie on a sheet that slides under a window, where there are more of them than fit.
+var _shelf := Control.new()
+var _sheet := Control.new()
+var _scroll := 0.0
+var _scroll_most := 0.0
+var _row_tall := 0.0
+var _tab := -1
+## The cards of the open tab, and what each is: an upgrade's place, a rune's or an artifact's id, an enemy's name.
+var _cards: Array[DealtCard] = []
+var _keys: Array = []
+## Rows of things the mark walks, from the top to "Done".
 var _lines: Array[Array] = []
-var _rows: Dictionary[float, Array] = {}
-## Over each kind: what says its words, and where they stand.
-var _labels: Array[Array] = []
-var _things: Array[Thing] = []
-var _upgrades: Dictionary[int, Thing] = {}
-var _runes: Dictionary[StringName, Thing] = {}
-var _relics: Dictionary[StringName, Thing] = {}
-var _sides: Dictionary[StringName, Thing] = {}
-## By name: the kinds of the dead, then the bosses.
-var _enemies: Dictionary[String, Thing] = {}
-var _card := HoverCard.new()
+## The card the mark is on, at full size, and what a click on it does.
+var _shown := DealtCard.new()
+var _says := Label.new()
+var _on := 0
 var _done := CarvedButton.new("Done")
 
 
 func _init() -> void:
 	super()
 	heading = "Collection"
-	line = "Souls buy upgrades and renown carves runes. No fall takes what is here."
 	content.clip_contents = false
+	tabs.chosen.connect(show_tab)
+	tabs.stepped.connect(step)
+	content.add_child(tabs)
+	_shelf.clip_contents = true
+	_shelf.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_shelf.add_child(_sheet)
+	content.add_child(_shelf)
+	_shown.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_shown.focus_mode = Control.FOCUS_NONE
+	_shown.lit = true
+	content.add_child(_shown)
+	_says.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_says.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_says.add_theme_font_size_override(&"font_size", TypeScale.BODY)
+	_says.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content.add_child(_says)
 	_done.chosen.connect(close)
 	content.add_child(_done)
-	add_child(_card)
 
 
 ## Opens on Done: Enter held from the menu buys nothing.
 func open() -> void:
-	if _lines.is_empty():
-		_build()
-	_refresh()
 	super()
+	_done.position = Vector2(0, content.size.y - _done.get_combined_minimum_size().y)
+	show_tab(maxi(_tab, 0), false)
 	_done.mark_quietly()
 
 
-func _build() -> void:
-	var at := 0.0
-	_labels.append([func() -> String: return "Upgrades", Vector2(0, at + LABEL - 8.0)])
-	var offered := Boons.offered()
-	var wide := (content.size.x + UPGRADE_GAP) / offered.size() - UPGRADE_GAP
-	var upgrades: Array[Control] = []
-	for i: int in offered.size():
-		var upgrade := Thing.new()
-		upgrade.position = Vector2(i * (wide + UPGRADE_GAP), at + LABEL)
-		upgrade.size = Vector2(wide, UPGRADE_HEIGHT)
-		upgrade.title = Boons.ALL[offered[i]][0]
-		upgrade.ranks = Boons.most(offered[i])
-		upgrade.pressed.connect(buy.bind(offered[i]))
-		_add(upgrade, _tell_upgrade.bind(offered[i]))
-		_upgrades[offered[i]] = upgrade
-		upgrades.append(upgrade)
-	_rows[at + LABEL] = upgrades
-	at += LABEL + UPGRADE_HEIGHT + APART
+## One tab to the left or right, round at the ends.
+func step(way: int) -> void:
+	show_tab(wrapi(_tab + way, 0, TITLES.size()))
 
-	var all := runes()
-	var mains := all.filter(func(rune: Rune) -> bool: return rune.is_skill())
-	var supports := all.filter(func(rune: Rune) -> bool: return not rune.is_skill())
-	var knows := func(some: Array) -> int: return some.filter(func(rune: Rune) -> bool: return inventory.known.has(rune.id)).size()
-	var made := _lay(func() -> String: return "Main runes   %d of %d" % [knows.call(mains), mains.size()],
-		mains.map(func(rune: Rune) -> Callable: return _tell_rune.bind(rune)), Vector2(0, at), SUPPORTS_AT - 1, PRICE)
-	var beside := SUPPORTS_AT * (CELL + GAP)
-	made += _lay(func() -> String: return "Support runes   %d of %d" % [knows.call(supports), supports.size()],
-		supports.map(func(rune: Rune) -> Callable: return _tell_rune.bind(rune)), Vector2(beside, at), BESIDE, PRICE)
-	var ordered: Array = mains + supports
-	for i: int in ordered.size():
-		made[i].pressed.connect(press_rune.bind(ordered[i].id))
-		_runes[ordered[i].id] = made[i]
-	at = _under_all(made, PRICE)
 
-	var relics := artifacts()
-	made = _lay(func() -> String: return "Artifacts   %d of %d" % [relics.filter(func(id: StringName) -> bool: return inventory.seen.has(id)).size(), relics.size()],
-		relics.map(func(id: StringName) -> Callable: return _tell_artifact.bind(id)), Vector2(0, at), BESIDE)
-	for i: int in relics.size():
-		_relics[relics[i]] = made[i]
-	var sides := Growth.SIDE
-	var held := _lay(func() -> String: return "Secondary weapons   %d of %d" % [sides.filter(has_held).size(), sides.size()],
-		Array(sides).map(func(id: StringName) -> Callable: return _tell_side.bind(id)), Vector2(SIDES_AT * (CELL + GAP), at), ACROSS - SIDES_AT)
-	for i: int in sides.size():
-		_sides[sides[i]] = held[i]
-	at = _under_all(made + held)
+func _unhandled_input(event: InputEvent) -> void:
+	super(event)
+	if not visible:
+		return
+	for at: int in 2:
+		if event.is_action_pressed([&"skill_3", &"skill_4"][at]):
+			step(-1 if at == 0 else 1)
+			get_viewport().set_input_as_handled()
 
-	var names := enemies()
-	made = _lay(func() -> String: return "Enemies   %d of %d" % [names.filter(has_met).size(), names.size()],
-		names.map(func(title: String) -> Callable: return _tell_enemy.bind(title)), Vector2(0, at), ACROSS, 0.0, ENEMY_CELL)
-	for i: int in names.size():
-		_enemies[names[i]] = made[i]
-		made[i].pieces = Bestiary.picture(scene_of(names[i]))
-		made[i].tint = Bestiary.tint(names[i])
 
-	_done.position = Vector2(0, content.size.y - _done.get_combined_minimum_size().y)
-	var heights := _rows.keys()
-	heights.sort()
-	for height: float in heights:
-		var row: Array[Control] = []
-		row.assign(_rows[height])
-		_lines.append(row)
+## The wheel moves the cards a row at a time.
+func _input(event: InputEvent) -> void:
+	var wheel := event as InputEventMouseButton
+	if visible and wheel != null and wheel.pressed and _scroll_most > 0.0 and wheel.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		_scroll = clampf(_scroll + (_row_tall if wheel.button_index == MOUSE_BUTTON_WHEEL_DOWN else -_row_tall), 0.0, _scroll_most)
+
+
+func _process(delta: float) -> void:
+	super(delta)
+	_sheet.position.y = lerpf(_sheet.position.y, SHELF_ROOM - _scroll, 1.0 - exp(-SCROLL * delta))
+
+
+## Lays out the cards of a tab. `marked` puts the mark on its first card.
+func show_tab(tab: int, marked := true) -> void:
+	_tab = tab
+	tabs.show_tab(tab)
+	for card: DealtCard in _cards:
+		_sheet.remove_child(card)
+		card.queue_free()
+	_cards.clear()
+	_keys = keys_of(tab)
+	var top := MenuTabs.HEIGHT + GAP + DealtCard.LABEL * 0.5
+	var room := Vector2(content.size.x - SHOWN_WIDE - GAP, _done.position.y - GAP - top)
+	var laid := fit(_keys.size(), room)
+	var share: float = laid[0]
+	var across: int = laid[1]
+	var cell := DealtCard.FACE * share + Vector2(GAP, GAP)
+	_shelf.position = Vector2(-SHELF_ROOM, top - SHELF_ROOM)
+	# Nothing shows under the last whole line: Done stands there.
+	_shelf.size = room + Vector2(SHELF_ROOM * 2.0, SHELF_ROOM + GAP / 2.0)
+	_row_tall = cell.y
+	_scroll = 0.0
+	_scroll_most = maxf(0.0, ceili(_keys.size() / float(across)) * cell.y - GAP - room.y)
+	_sheet.position = Vector2(SHELF_ROOM, SHELF_ROOM)
+	hint = "More below: scroll, or walk down" if _scroll_most > 0.0 else ""
+	_lines.clear()
+	for i: int in _keys.size():
+		var card := DealtCard.new()
+		card.scale = Vector2.ONE * share
+		card.position = Vector2(i % across, i / across) * cell
+		card.focus_entered.connect(_mark.bind(i))
+		card.chosen.connect(press.bind(i))
+		_sheet.add_child(card)
+		_cards.append(card)
+		if i % across == 0:
+			_lines.append([] as Array[Control])
+		_lines[-1].append(card)
 	_lines.append([_done] as Array[Control])
+	_shown.position = Vector2(content.size.x - (SHOWN_WIDE + DealtCard.FACE.x) / 2.0, MenuTabs.HEIGHT + GAP + DealtCard.LABEL)
+	_says.position = Vector2(content.size.x - SHOWN_WIDE, _shown.position.y + DealtCard.FACE.y + GAP)
+	_says.size = Vector2(SHOWN_WIDE, 0)
 	_link()
+	_on = 0
+	_refresh()
+	if marked and not _cards.is_empty():
+		_cards[0].mark_quietly()
+
+
+## How large `count` cards can lie in `room`, and how many of them side by side: [share of full size, across].
+static func fit(count: int, room: Vector2) -> Array:
+	var best := [0.0, 1]
+	# Too many to lie here all at once: as many side by side as fit at the least size, and the rest further down.
+	var least := maxi(1, floori((room.x + GAP) / (DealtCard.FACE.x * LEAST + GAP)))
+	if ceili(count / float(least)) * (DealtCard.FACE.y * LEAST + GAP) - GAP > room.y:
+		return [LEAST, least]
+	for across: int in range(1, maxi(count, 1) + 1):
+		var rows := ceili(maxi(count, 1) / float(across))
+		var share := minf(minf((room.x + GAP) / across - GAP, DealtCard.FACE.x * LARGEST) / DealtCard.FACE.x,
+			minf((room.y + GAP) / rows - GAP, DealtCard.FACE.y * LARGEST) / DealtCard.FACE.y)
+		if share > best[0] + 0.001:
+			best = [share, across]
+	return best
+
+
+## What a tab holds, in its order.
+func keys_of(tab: int) -> Array:
+	match tab:
+		Tab.UPGRADES:
+			return Array(Boons.offered())
+		Tab.MAINS:
+			return runes().filter(func(rune: Rune) -> bool: return rune.is_skill()).map(func(rune: Rune) -> StringName: return rune.id)
+		Tab.SUPPORTS:
+			return runes().filter(func(rune: Rune) -> bool: return not rune.is_skill()).map(func(rune: Rune) -> StringName: return rune.id)
+		Tab.ARTIFACTS:
+			return Array(artifacts())
+		Tab.SIDES:
+			return Array(Growth.SIDE)
+	return Array(enemies())
+
+
+## The card of the open tab for this thing, or null.
+func card(key: Variant) -> DealtCard:
+	var at := _keys.find(key)
+	return _cards[at] if at >= 0 else null
+
+
+## Whether he has this thing of a tab: an upgrade's first rank, a rune he knows, an artifact found, a weapon held, an
+## enemy met.
+func has(tab: int, key: Variant) -> bool:
+	match tab:
+		Tab.UPGRADES:
+			return inventory.boons.ranks[key] > 0
+		Tab.MAINS, Tab.SUPPORTS:
+			return inventory.known.has(key)
+		Tab.ARTIFACTS:
+			return inventory.seen.has(key)
+		Tab.SIDES:
+			return has_held(key)
+	return has_met(key)
+
+
+## How many of a tab's things are his.
+func count(tab: int) -> int:
+	return keys_of(tab).filter(func(key: Variant) -> bool: return has(tab, key)).size()
 
 
 ## The runes a hunt has a use for, the skills first.
@@ -165,38 +262,6 @@ static func artifacts() -> Array[StringName]:
 	return ids
 
 
-## A label at `at` and a thing for each of `tells` under it, `across` side by side, with `foot` free under every line
-## of them. Returns the things.
-func _lay(says: Callable, tells: Array, at: Vector2, across: int, foot := 0.0, cell := CELL) -> Array[Thing]:
-	_labels.append([says, at + Vector2(0, LABEL - 8.0)])
-	var tall := cell + GAP + foot
-	var made: Array[Thing] = []
-	for i: int in tells.size():
-		var thing := Thing.new()
-		thing.position = at + Vector2((i % across) * (cell + GAP), LABEL + (i / across) * tall)
-		thing.size = Vector2(cell, cell)
-		_add(thing, tells[i])
-		made.append(thing)
-		if not _rows.has(thing.position.y):
-			_rows[thing.position.y] = []
-		_rows[thing.position.y].append(thing)
-	return made
-
-
-## Where the next section begins under these.
-func _under_all(things: Array, foot := 0.0) -> float:
-	var lowest := 0.0
-	for thing: Thing in things:
-		lowest = maxf(lowest, thing.position.y + thing.size.y)
-	return lowest + foot + APART
-
-
-func _add(thing: Thing, tell: Callable) -> void:
-	content.add_child(thing)
-	_things.append(thing)
-	_card.watch(thing, tell)
-
-
 ## Left and right walk a line, round at its ends. Up and down go to what stands nearest on the line above or below.
 func _link() -> void:
 	for l: int in _lines.size():
@@ -211,45 +276,159 @@ func _link() -> void:
 
 static func _nearest(from: Control, others: Array) -> Control:
 	var best: Control = others[0]
-	var middle := from.position.x + from.size.x / 2.0
+	var middle := from.position.x + from.size.x * from.scale.x / 2.0
 	for other: Control in others:
-		if absf(other.position.x + other.size.x / 2.0 - middle) < absf(best.position.x + best.size.x / 2.0 - middle):
+		if absf(other.position.x + other.size.x * other.scale.x / 2.0 - middle) < absf(best.position.x + best.size.x * best.scale.x / 2.0 - middle):
 			best = other
 	return best
 
 
-## Makes everything that can be bought say what he owns now.
+func _mark(at: int) -> void:
+	_on = at
+	# The line the mark is on comes into the window.
+	var top := _cards[at].position.y
+	_scroll = clampf(_scroll, top + _row_tall - GAP - (_shelf.size.y - SHELF_ROOM - GAP / 2.0), top)
+	_scroll = clampf(_scroll, 0.0, _scroll_most)
+	_show()
+
+
+## Prints every card of the tab anew, and what he owns beside the heading.
 func _refresh() -> void:
 	clear_purse()
 	add_purse(&"soul", "%d %s" % [inventory.souls, "soul" if inventory.souls == 1 else "souls"], Palette.SOUL)
 	add_purse(&"renown", "%d renown" % inventory.renown, Palette.RENOWN)
-	for boon: int in _upgrades:
-		var thing := _upgrades[boon]
-		thing.rank = inventory.boons.ranks[boon]
-		thing.lit = thing.rank > 0
-		thing.price = inventory.boons.cost(boon)
-		thing.pays_with = &"soul"
-		thing.within_reach = inventory.souls >= thing.price
-	for id: StringName in _runes:
-		var thing := _runes[id]
-		var rune := RuneLibrary.find(id)
-		thing.lit = inventory.known.has(id)
-		thing.chosen = id == inventory.main_rune
-		thing.price = 0 if thing.lit else Inventory.rune_price(rune)
-		thing.pays_with = &"renown"
-		thing.within_reach = inventory.renown >= thing.price
-		thing.picture = RuneArt.picture(id, rune.color if thing.lit else Palette.QUIET if thing.within_reach else Palette.DIMMED)
-	for id: StringName in _relics:
-		_relics[id].lit = inventory.seen.has(id)
-		_relics[id].picture = RuneArt.picture(StringName("relic_%s" % id), Artifacts.tint(id) if _relics[id].lit else Palette.DIMMED)
-	for id: StringName in _sides:
-		_sides[id].lit = has_held(id)
-		_sides[id].picture = RuneArt.picture(id, RuneLibrary.find(id).color if _sides[id].lit else Palette.DIMMED)
-	for title: String in _enemies:
-		_enemies[title].lit = has_met(title)
-	for thing: Thing in _things:
-		thing.queue_redraw()
+	for i: int in _cards.size():
+		dress(_cards[i], _tab, _keys[i])
+	line = "%d of %d.  %s" % [count(_tab), _keys.size(), LINES[_tab]]
+	_show()
 	queue_redraw()
+
+
+## The card the mark is on, at full size, and the line under it.
+func _show() -> void:
+	_shown.visible = not _keys.is_empty()
+	if _keys.is_empty():
+		_says.text = ""
+		return
+	dress(_shown, _tab, _keys[_on])
+	var said := says(_tab, _keys[_on])
+	_says.text = said[0]
+	_says.add_theme_color_override(&"font_color", said[1])
+
+
+## Makes a card say all of one thing: which game it is of, its name, picture and words, and how rare it looks.
+func dress(shown: DealtCard, tab: int, key: Variant) -> void:
+	var mine := has(tab, key)
+	shown.face_down = not mine and tab >= Tab.ARTIFACTS
+	shown.aside = not mine and tab < Tab.ARTIFACTS
+	shown.kept = DealtCard.Kept.PLAINLY
+	shown.tag = ""
+	shown.held = ""
+	shown.draw_window = Callable()
+	match tab:
+		Tab.UPGRADES:
+			var boon: int = key
+			var rank: int = inventory.boons.ranks[boon]
+			var price := inventory.boons.cost(boon)
+			shown.suit = DealtCard.Suit.RISE
+			shown.title = Boons.ALL[boon][0]
+			shown.body = Boons.gives(boon)
+			shown.note = "Upgrade"
+			shown.note_color = Palette.QUIET
+			shown.color = Palette.SOUL
+			shown.picture = RuneArt.picture(UPGRADE_PICTURES[boon], Palette.SOUL)
+			shown.held = "%d of %d      %s" % [rank, Boons.most(boon), "Full" if price == 0 else "%d %s" % [price, "soul" if price == 1 else "souls"]]
+			var share := float(rank) / Boons.most(boon)
+			shown.rank = UPGRADE_RANKS.filter(func(from: float) -> bool: return share >= from).size() - 1
+			shown.aside = false
+		Tab.MAINS, Tab.SUPPORTS:
+			var rune := RuneLibrary.find(key)
+			var prize := Loot.of_rune(rune)
+			var chosen: bool = key == inventory.main_rune
+			shown.suit = DealtCard.Suit.RUNE
+			shown.title = rune.title
+			shown.body = rune.description
+			shown.note = HoardView.tag(prize)
+			shown.note_color = Palette.QUIET
+			shown.color = rune.color
+			shown.picture = RuneArt.texture(rune)
+			shown.held = "Your main rune" if chosen else "" if mine else "%d renown" % Inventory.rune_price(rune)
+			# The one every hunt begins with lies in a case.
+			shown.rank = 3 if chosen else 2 if mine else 0
+		Tab.ARTIFACTS:
+			var prize := Loot.of_artifact(key)
+			shown.suit = DealtCard.Suit.ARTIFACT
+			shown.title = Artifacts.title(key) if mine else ""
+			shown.body = Artifacts.says(key) if mine else ""
+			shown.note = HoardView.tag(prize) if mine else ""
+			shown.note_color = Palette.QUIET
+			shown.color = Artifacts.tint(key)
+			shown.picture = RuneArt.picture(StringName("relic_%s" % key), Artifacts.tint(key)) if mine else null
+			shown.rank = HoardView.rank_of(prize) if mine else 0
+		Tab.SIDES:
+			var rune := RuneLibrary.find(key)
+			var grown: Array = Growth.EVOLVED[Growth.SIDE.find(key)]
+			shown.suit = DealtCard.Suit.WEAPON
+			shown.title = rune.title if mine else ""
+			shown.body = "Strikes by itself at whatever is near. At its highest level it can become %s." % grown[0] if mine else ""
+			shown.tag = "Weapon" if mine else ""
+			shown.tag_color = rune.color
+			shown.color = rune.color
+			shown.picture = RuneArt.texture(rune) if mine else null
+			shown.rank = 0
+		Tab.ENEMIES:
+			var title: String = key
+			var boss := Level.BOSS_TITLES.find(title)
+			var elite := Bestiary.tint(title) != Color.WHITE
+			# One of the dead is a creature of the game the runes are from.
+			shown.suit = DealtCard.Suit.RUNE
+			shown.title = title if mine else ""
+			shown.body = (Level.BOSS_WAYS[boss] if boss >= 0 else Bestiary.tip(title)) if mine else ""
+			shown.note = ("Boss" if boss >= 0 else "Elite" if elite else "Enemy") if mine else ""
+			shown.note_color = Palette.QUIET
+			shown.color = Palette.GOLD if boss >= 0 else Bestiary.tint(title) if elite else Palette.ICE
+			shown.picture = null
+			if mine:
+				shown.draw_window = _draw_dead.bind(Bestiary.picture(scene_of(title)), Bestiary.tint(title))
+			shown.held = PreyMark.words(inventory, boss)[1] if mine and boss >= 0 else ""
+			shown.rank = (2 if boss >= 0 else 1 if elite else 0) if mine else 0
+	shown.queue_redraw()
+
+
+## One of the dead in a card's window: as he stands, as large as it allows.
+static func _draw_dead(canvas: CanvasItem, hole: Rect2, pieces: Array[Array], tint: Color) -> void:
+	if pieces.is_empty():
+		return
+	var frame: Vector2 = (pieces[0][1] as Rect2).size
+	var room := hole.size - Vector2(12, 12)
+	var drawn := frame * minf(room.x / frame.x, room.y / frame.y)
+	var into := Rect2(hole.get_center() - drawn / 2.0, drawn)
+	for piece: Array in pieces:
+		canvas.draw_texture_rect_region(piece[0], into, piece[1], tint)
+
+
+## The line under the card the mark is on, and its colour: what a click does, or how he comes by it.
+func says(tab: int, key: Variant) -> Array:
+	match tab:
+		Tab.UPGRADES:
+			return ["%s\n%s" % [gives_text(key), soul_line(key)], Palette.SOUL]
+		Tab.MAINS, Tab.SUPPORTS:
+			return [rune_line(RuneLibrary.find(key), inventory), Palette.RENOWN]
+		Tab.ARTIFACTS:
+			return ["" if has(tab, key) else "Not yet found. Chests and champions have artifacts.", Palette.QUIET]
+		Tab.SIDES:
+			var grown: Array = Growth.EVOLVED[Growth.SIDE.find(key)]
+			return ["%s: %s" % [grown[0], str(grown[2]).to_lower()] if has(tab, key) else "Not yet held. A level can offer a secondary weapon.", Palette.QUIET]
+	return ["" if has(tab, key) else "Not yet met. You will know it when you see it.", Palette.QUIET]
+
+
+## A click on a card of the open tab: buys an upgrade, carves a rune or makes it his main rune. The rest only tell.
+func press(at: int) -> void:
+	match _tab:
+		Tab.UPGRADES:
+			buy(_keys[at])
+		Tab.MAINS, Tab.SUPPORTS:
+			press_rune(_keys[at])
 
 
 func buy(boon: int) -> void:
@@ -257,7 +436,7 @@ func buy(boon: int) -> void:
 		UiSound.deny()
 		return
 	Sound.play(&"equip")
-	_bought(_upgrades[boon])
+	_bought(boon)
 
 
 ## Carves a rune he does not know, or makes a skill he knows his main rune.
@@ -269,36 +448,16 @@ func press_rune(id: StringName) -> void:
 	elif id == inventory.main_rune or not inventory.choose_main(id):
 		return
 	Sound.play(&"power_up")
-	_bought(_runes[id])
+	_bought(id)
 
 
-func _bought(thing: Thing) -> void:
+## Its card says the new price, or what he can do with it now, and is struck by light.
+func _bought(key: Variant) -> void:
 	_refresh()
-	# Its card says the new price, or what he can do with it now.
-	_card.tell_again(thing)
-
-
-func _tell_enemy(title: String) -> Dictionary:
-	if not has_met(title):
-		return {"title": "Not yet met", "color": Palette.QUIET, "text": "You will know it when you see it."}
-	var boss := Level.BOSS_TITLES.find(title)
-	if boss < 0:
-		return {"title": title, "color": Palette.LIT, "text": Bestiary.tip(title)}
-	return {"title": title, "color": Palette.LIT, "text": "%s\n\n%s" % [PreyMark.words(inventory, boss)[1], Level.BOSS_WAYS[boss]]}
-
-
-func _tell_side(id: StringName) -> Dictionary:
-	if not has_held(id):
-		return {"title": "Not yet held", "color": Palette.QUIET, "text": "A level can offer a secondary weapon. It strikes by itself."}
-	var rune := RuneLibrary.find(id)
-	var grown: Array = Growth.EVOLVED[Growth.SIDE.find(id)]
-	return {"title": rune.title, "color": rune.color, "picture": RuneArt.texture(rune),
-		"text": "Strikes by itself at whatever is near, beside your main rune.\n\nAt its highest level it can become %s: %s" % [grown[0], str(grown[2]).to_lower()]}
-
-
-func _tell_upgrade(boon: int) -> Dictionary:
-	return {"title": Boons.ALL[boon][0], "color": Palette.SOUL, "text": "%s\n\n%s" % [gives_text(boon), soul_line(boon)],
-		"hung": true, "beside": _under(_upgrades[boon])}
+	var bought := card(key)
+	if bought != null:
+		bought.burst(bought.rank)
+	_shown.struck = 1.0
 
 
 ## How far a boon is and what a rank gives, and what he has of it once that is more than one rank.
@@ -321,18 +480,6 @@ func soul_line(boon: int) -> String:
 	return "%d more %s it" % [short, "soul buys" if short == 1 else "souls buy"]
 
 
-func _tell_rune(rune: Rune) -> Dictionary:
-	var known := inventory.known.has(rune.id)
-	return {"title": rune.title, "color": rune.color if known else Palette.QUIET, "picture": RuneArt.texture(rune),
-		"text": BuildText.rune(rune, -1, inventory.bracer, rune_line(rune, inventory)),
-		"hung": true, "beside": _under(_runes[rune.id], PRICE)}
-
-
-## Where a card hangs that tells of one of a line: under it, so those beside it can still be read.
-func _under(thing: Thing, foot := 0.0) -> Rect2:
-	return Rect2(content.position + thing.position + Vector2(-HoverCard.GAP, thing.size.y + foot + 6.0), Vector2(thing.size.x + HoverCard.GAP, 0.0) if thing.position.x > content.size.x / 2.0 else Vector2.ZERO)
-
-
 ## What a click on this rune does, or what stands between him and it.
 static func rune_line(rune: Rune, bag: Inventory) -> String:
 	if bag.known.has(rune.id):
@@ -341,12 +488,6 @@ static func rune_line(rune: Rune, bag: Inventory) -> String:
 		return "Your main rune: every hunt begins with it" if rune.id == bag.main_rune else "Click to make it your main rune"
 	var price := Inventory.rune_price(rune)
 	return "Click to carve it for %d renown" % price if bag.renown >= price else "%d more renown carves it" % (price - bag.renown)
-
-
-func _tell_artifact(id: StringName) -> Dictionary:
-	if not inventory.seen.has(id):
-		return {"title": "Not yet found", "color": Palette.QUIET, "text": "Chests and champions have artifacts."}
-	return {"title": Artifacts.title(id), "color": Artifacts.tint(id), "text": Artifacts.says(id), "picture": RuneArt.picture(StringName("relic_%s" % id), Artifacts.tint(id))}
 
 
 ## His records in one line. Only those he has.
@@ -359,88 +500,8 @@ static func record_words(records: Dictionary) -> String:
 
 func _draw() -> void:
 	super()
-	if inventory == null:
+	if inventory == null or _tab < 0:
 		return
-	for label: Array in _labels:
-		TitleCard.draw_text(self, (label[0] as Callable).call(), content.position + (label[1] as Vector2), TypeScale.BODY, Palette.ICE, TypeScale.outline_of(TypeScale.BODY))
+	# Beside Done: the card at the right has the corner to itself.
 	var records := record_words(inventory.records)
-	TitleCard.draw_text(self, records, content.position + Vector2(content.size.x - TitleCard.width_of(records, TypeScale.BODY), content.size.y - 12.0), TypeScale.BODY, Palette.GOLD, TypeScale.outline_of(TypeScale.BODY))
-
-
-## One thing of the collection: an upgrade with its ranks and its price, one of the dead as he stands, or a picture
-## in a box.
-class Thing:
-	extends Button
-	var picture: Texture2D
-	var lit := false
-	## One of the dead: the pieces of him (Bestiary.picture), and his colour if he is an elite.
-	var pieces: Array[Array] = []
-	var tint := Color.WHITE
-	## An upgrade's name, how many ranks it has and how many of them are his.
-	var title := ""
-	var ranks := 0
-	var rank := 0
-	## What it costs, 0 when there is nothing to buy, in what, and whether he has it.
-	var price := 0
-	var pays_with := &"soul"
-	var within_reach := false
-	## His main rune.
-	var chosen := false
-
-
-	func _init() -> void:
-		flat = true
-		for state: String in ["normal", "hover", "pressed", "focus"]:
-			add_theme_stylebox_override(state, StyleBoxEmpty.new())
-		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		mouse_entered.connect(grab_focus)
-		focus_entered.connect(func() -> void:
-			UiSound.move()
-			queue_redraw())
-		focus_exited.connect(queue_redraw)
-
-
-	func _draw() -> void:
-		var box := Rect2(Vector2.ZERO, size)
-		draw_rect(box, Palette.PANEL)
-		draw_rect(box.grow(-1.0), Palette.LIT if has_focus() else Palette.GOLD if chosen else Palette.faded(Palette.BORDER, 1.0 if lit or price > 0 and within_reach else 0.45), false, 2.0)
-		if not pieces.is_empty():
-			_draw_dead()
-		elif ranks > 0:
-			_draw_upgrade()
-		elif picture != null:
-			draw_texture_rect(picture, Rect2((size - Vector2(32, 32)) / 2.0, Vector2(32, 32)), false, Palette.faded(Color.WHITE, 1.0 if lit else 0.7 if price > 0 and within_reach else 0.35))
-			if price > 0:
-				_draw_price(size.y + PRICE - 3.0, TypeScale.SMALL)
-
-
-	## As he stands, as large as the box allows. One not met is his shape and no more.
-	func _draw_dead() -> void:
-		var frame: Vector2 = (pieces[0][1] as Rect2).size
-		var room := size - Vector2(4, 4)
-		var drawn := frame * minf(room.x / frame.x, room.y / frame.y)
-		var into := Rect2((size - drawn) / 2.0, drawn)
-		for piece: Array in pieces:
-			draw_texture_rect_region(piece[0], into, piece[1], tint if lit else Palette.faded(Palette.DARK, 0.7))
-
-
-	func _draw_upgrade() -> void:
-		_words(title, Vector2((size.x - TitleCard.width_of(title, TypeScale.BODY)) / 2.0, 23.0), TypeScale.BODY, Palette.LIT if lit else Palette.TEXT)
-		# A pip for each rank, filled for those he has.
-		for i: int in ranks:
-			var pip := Rect2(size.x / 2.0 + (i - ranks / 2.0) * 14.0 + 2.0, 34.0, 10.0, 7.0)
-			draw_rect(pip, Palette.SOUL if i < rank else Palette.DARK)
-			draw_rect(pip, Palette.BORDER, false, 1.0)
-		if price > 0:
-			_draw_price(size.y - 12.0, TypeScale.BODY)
-		else:
-			_words("Full", Vector2((size.x - TitleCard.width_of("Full", TypeScale.BODY)) / 2.0, size.y - 12.0), TypeScale.BODY, Palette.SOUL)
-
-
-	func _draw_price(y: float, font_size: int) -> void:
-		var wide := RuneArt.count_room(font_size) + TitleCard.width_of(str(price), font_size)
-		RuneArt.draw_count(self, pays_with, str(price), Vector2((size.x - wide) / 2.0, y), font_size, RuneArt.RESOURCE_COLORS[pays_with] if within_reach else Palette.QUIET, TypeScale.outline_of(font_size))
-
-
-	func _words(text: String, at: Vector2, font_size: int, color: Color) -> void:
-		TitleCard.draw_text(self, text, at, font_size, color, TypeScale.outline_of(font_size))
+	TitleCard.draw_text(self, records, content.position + Vector2(_done.size.x + 40.0, content.size.y - 12.0), TypeScale.BODY, Palette.GOLD, TypeScale.outline_of(TypeScale.BODY))

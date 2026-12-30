@@ -91,6 +91,8 @@ var kept := Kept.PLAINLY:
 	set(value):
 		kept = value
 		_print()
+## It lies with its back up and shows nothing of what it is: a thing not yet found, in a collection.
+var face_down := false
 ## Marked by a screen that walks its cards itself and never gives them the focus.
 var lit := false
 ## Steps back while another is marked.
@@ -331,7 +333,7 @@ func _place_paper() -> void:
 	_paper.pivot_offset = size / 2.0
 	_paper.scale = Vector2.ONE * grown
 	_paper.rotation = lean
-	_paint.set_shader_parameter(&"spin", turned)
+	_paint.set_shader_parameter(&"spin", PI if face_down and is_settled() else turned)
 
 
 ## Rays behind it and a ring running out, as it is shown.
@@ -482,7 +484,7 @@ func is_cased() -> bool:
 
 ## Whether its sheets may be seen: not while it lies face down.
 func is_shown() -> bool:
-	return is_settled() or _turns_at < 0.0 or _since >= _turns_at + TURN_OVER / 2.0
+	return not face_down and (is_settled() or _turns_at < 0.0 or _since >= _turns_at + TURN_OVER / 2.0)
 
 
 ## Where he turns it: towards the mouse when that is on it, else a slow sway while it is marked.

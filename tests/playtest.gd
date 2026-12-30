@@ -3777,30 +3777,44 @@ func _check_menu_pages() -> void:
 	await process_frame
 	var shelf := root.find_children("*", "CollectionView", true, false)[0] as CollectionView
 	var bag := shelf.inventory
-	var things := shelf._things
-	var overlap := false
-	for i: int in things.size():
-		overlap = overlap or range(i).any(func(other: int) -> bool: return things[other].get_global_rect().intersects(things[i].get_global_rect()))
-	_expect("the collection has every upgrade, rune, artifact, secondary weapon and enemy of a hunt, all inside the page and none over another: %d" % things.size(),
-		things.size() == Boons.offered().size() + CollectionView.runes().size() + CollectionView.artifacts().size() + Growth.SIDE.size() + CollectionView.enemies().size()
-		and things.all(func(thing: Control) -> bool: return shelf.content.get_global_rect().encloses(thing.get_global_rect()) and not thing.get_global_rect().intersects(shelf._done.get_global_rect()))
-		and not overlap)
-	_expect("and only what he has slain, bought, carved, held or met is lit", things.filter(func(thing: CollectionView.Thing) -> bool: return thing.lit).size() == 1 + 0 + bag.known.size() + 1 + 1 + 1)
-	_expect("its sections stand in their order: upgrades, main and support runes, artifacts and secondary weapons, enemies: %s" % [shelf._labels.map(func(label: Array) -> String: return ((label[0] as Callable).call() as String).split("   ")[0])],
-		shelf._labels.map(func(label: Array) -> String: return ((label[0] as Callable).call() as String).split("   ")[0]) == ["Upgrades", "Main runes", "Support runes", "Artifacts", "Secondary weapons", "Enemies"]
-		and shelf._runes[&"mjolnir"].position.y == shelf._runes[CollectionView.runes()[-1].id].position.y - (CollectionView.CELL + CollectionView.GAP + CollectionView.PRICE)
-		and shelf._sides[&"nifl"].position.x > shelf._relics[&"whetstone"].position.x and shelf._enemies["Spearmen"].position.y > shelf._relics[&"whetstone"].position.y)
-	(shelf._enemies["Spearmen"] as Control).grab_focus()
+	var tabs := CollectionView.Tab
+	_expect("it opens on the first of six tabs with the mark on Done, so a held Enter buys nothing: %s" % [shelf.tabs.titles],
+		shelf._tab == tabs.UPGRADES and shelf.tabs.titles == (["Upgrades", "Main skills", "Support skills", "Artifacts", "Secondary weapons", "Enemies"] as Array[String])
+		and root.gui_get_focus_owner() == shelf._done and not _has_button("New hunt"))
+	var skills := CollectionView.runes().filter(func(rune: Rune) -> bool: return rune.is_skill()).size()
+	var holds: Array[int] = [Boons.offered().size(), skills, CollectionView.runes().size() - skills, CollectionView.artifacts().size(), Growth.SIDE.size(), CollectionView.enemies().size()]
+	var suits: Array[int] = [DealtCard.Suit.RISE, DealtCard.Suit.RUNE, DealtCard.Suit.RUNE, DealtCard.Suit.ARTIFACT, DealtCard.Suit.WEAPON, DealtCard.Suit.RUNE]
+	var his := 0
+	var laid := true
+	var scrolled := 0
+	for tab: int in holds.size():
+		shelf.show_tab(tab)
+		await process_frame
+		his += shelf.count(tab)
+		scrolled += int(shelf._scroll_most > 0.0)
+		var cards := shelf._cards
+		var window := shelf._shelf.get_global_rect()
+		laid = laid and cards.size() == holds[tab] and shelf.tabs.current == tab and root.gui_get_focus_owner() == cards[0]
+		for at: int in cards.size():
+			var here := cards[at].get_global_rect()
+			laid = laid and cards[at].suit == suits[tab] and cards[at].scale.x >= CollectionView.LEAST - 0.001 and cards[at].scale.x <= CollectionView.LARGEST + 0.001
+			laid = laid and here.position.x >= window.position.x and here.end.x <= window.end.x and (shelf._scroll_most > 0.0 or window.encloses(here))
+			laid = laid and cards[at].face_down == (tab >= tabs.ARTIFACTS and not shelf.has(tab, shelf._keys[at]))
+			laid = laid and not range(at).any(func(other: int) -> bool: return cards[other].get_global_rect().intersects(here))
+	_expect("every tab holds all of its kind as cards of its game, side by side and none over another, and the two with the most are scrolled: %s" % [holds],
+		laid and scrolled == 2)
+	_expect("only what he has bought, carved, found, held or met is his; the rest of what a hunt turns up lies face down: %d" % his, his == 0 + bag.known.size() + 1 + 1 + 2)
+	await _press(&"skill_4")
+	var stepped := shelf._tab == tabs.UPGRADES
+	await _press(&"skill_3")
+	_expect("Q and E go between the tabs, round at the ends", stepped and shelf._tab == tabs.ENEMIES)
+	(shelf.card("Spearmen") as Control).grab_focus()
 	await process_frame
-	_expect("an enemy he has met says what to do about it", shelf._card._title.text == "Spearmen" and shelf._card._text.text.contains("thrust"))
-	(shelf._enemies["Archers"] as Control).grab_focus()
+	_expect("an enemy he has met is shown large and says what to do about it", shelf._shown.title == "Spearmen" and shelf._shown.body.contains("thrust") and not shelf._shown.face_down and shelf._shown.draw_window.is_valid())
+	(shelf.card("Archers") as Control).grab_focus()
 	await process_frame
-	_expect("one he has not is a shape with no name", not shelf._enemies["Archers"].lit and shelf._card._title.text == "Not yet met" and not shelf._enemies["Archers"].pieces.is_empty())
-	(shelf._sides[&"nifl"] as Control).grab_focus()
-	await process_frame
-	_expect("a secondary weapon he has held says what it becomes", shelf._sides[&"nifl"].lit and not shelf._sides[&"storm"].lit and shelf._card._text.text.contains("Fimbulwinter"))
+	_expect("one he has not lies face down with no name", shelf.card("Archers").face_down and shelf._shown.face_down and shelf._shown.title == "" and shelf._says.text.begins_with("Not yet met"))
 	shelf._done.mark_quietly()
-	_expect("it opens with the mark on Done, so a held Enter buys nothing", root.gui_get_focus_owner() == shelf._done and not _has_button("New hunt"))
 	var reached := {}
 	for line: int in shelf._lines.size():
 		await _press(&"ui_down")
@@ -3808,34 +3822,48 @@ func _check_menu_pages() -> void:
 		await _press(&"ui_right")
 		await _press(&"ui_left")
 		reached[root.gui_get_focus_owner()] = true
-	_expect("the keys reach every line of it and come round to Done", reached.size() == shelf._lines.size() and root.gui_get_focus_owner() == shelf._done)
+	_expect("the keys reach every line of a tab and come round to Done", reached.size() == shelf._lines.size() and root.gui_get_focus_owner() == shelf._done)
+	shelf.show_tab(tabs.SIDES)
+	(shelf.card(&"nifl") as Control).grab_focus()
+	await process_frame
+	_expect("a secondary weapon he has held says what it becomes", not shelf.card(&"nifl").face_down and shelf.card(&"storm").face_down and shelf._shown.body.contains("Fimbulwinter") and shelf._says.text.contains("Fimbulwinter"))
+	shelf.show_tab(tabs.SUPPORTS)
+	(shelf._cards[-1] as Control).grab_focus()
+	for frame: int in 30:
+		await process_frame
+	_expect("the mark on a card further down brings its line into the window", shelf._scroll > 0.0 and shelf._shelf.get_global_rect().encloses(shelf._cards[-1].get_global_rect()))
 	await _screenshot("title_collection")
-	var unseen := shelf._relics.values().filter(func(thing: CollectionView.Thing) -> bool: return not thing.lit)
+	shelf.show_tab(tabs.ARTIFACTS)
+	var unseen := shelf._cards.filter(func(card: DealtCard) -> bool: return card.face_down)
 	(unseen[2] as Control).grab_focus()
 	await process_frame
-	_expect("an artifact not found says so and keeps its name to itself", shelf._card.visible and shelf._card._title.text == "Not yet found")
+	_expect("an artifact not found says so and keeps its name to itself", shelf._shown.face_down and shelf._shown.title == "" and shelf._says.text.begins_with("Not yet found") and not shelf.card(&"whetstone").face_down)
 
-	var vigor := shelf._upgrades[VIGOR]
+	shelf.show_tab(tabs.UPGRADES)
+	var vigor := shelf.card(VIGOR)
 	vigor.grab_focus()
 	await _press(&"ui_accept")
-	_expect("accept on an upgrade buys a rank, and its card says so at once", bag.boons.ranks[VIGOR] == 1 and bag.souls == 1 and vigor.rank == 1 and shelf._card._text.text.contains("1 of 5   +3 max health") and shelf._card._text.text.contains("3 more souls buy it"))
+	_expect("accept on an upgrade buys a rank, and the line under its card says so at once", bag.boons.ranks[VIGOR] == 1 and bag.souls == 1 and vigor.rank == 1 and vigor.held.begins_with("1 of 5")
+		and shelf._says.text.contains("1 of 5   +3 max health") and shelf._says.text.contains("3 more souls buy it"))
 	UiSound.heard.clear()
 	await _press(&"ui_accept")
 	_expect("one he cannot pay for refuses, with a sound", bag.boons.ranks[VIGOR] == 1 and bag.souls == 1 and UiSound.heard.has(&"deny"))
 
-	var frost := shelf._runes[&"nifl"]
+	shelf.show_tab(tabs.MAINS)
+	var frost := shelf.card(&"nifl")
 	frost.grab_focus()
 	await process_frame
-	var frost_price: bool = shelf._card._text.text.contains("Click to carve it for 12 renown")
+	var frost_price: bool = shelf._says.text.contains("Click to carve it for 12 renown") and frost.aside and frost.held == "12 renown"
 	await _press(&"ui_accept")
-	var frost_known: bool = bag.known.has(&"nifl") and bag.renown == 0 and bag.main_rune == &"mjolnir" and shelf._card._text.text.contains("Click to make it your main rune")
+	var frost_known: bool = bag.known.has(&"nifl") and bag.renown == 0 and bag.main_rune == &"mjolnir" and shelf._says.text.contains("Click to make it your main rune") and not frost.aside
 	await _press(&"ui_accept")
-	_expect("renown carves a rune, and one more press on a skill makes it his main rune", frost_price and frost_known and bag.main_rune == &"nifl" and frost.chosen and not shelf._runes[&"mjolnir"].chosen)
-	shelf._runes[&"storm"].grab_focus()
+	_expect("renown carves a rune, and one more press on a skill makes it his main rune, which lies in a case", frost_price and frost_known and bag.main_rune == &"nifl" and frost.is_cased() and not shelf.card(&"mjolnir").is_cased())
+	shelf.show_tab(tabs.MAINS if RuneLibrary.find(&"storm").is_skill() else tabs.SUPPORTS)
+	shelf.card(&"storm").grab_focus()
 	await process_frame
 	await _press(&"ui_accept")
 	_expect("a rune out of reach says what it does and how far off it is, and a press carves nothing",
-		shelf._card.visible and shelf._card._text.text.contains("12 more renown carves it") and shelf._card._text.text.contains("damage") and not bag.known.has(&"storm"))
+		shelf._says.text.contains("12 more renown carves it") and shelf._shown.body != "" and shelf._shown.title != "" and not bag.known.has(&"storm"))
 	await _press(&"ui_cancel")
 	await process_frame
 	var kept := _read(path)
