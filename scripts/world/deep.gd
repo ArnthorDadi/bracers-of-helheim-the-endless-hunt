@@ -17,9 +17,9 @@ const APART := 2.3
 ## The dark there is at least between a pair and the rooms, in pixels of the screen.
 const SPACE := 20.0
 ## How far a pair reaches from its middle, in sizes of its own, up to its far corner and down: as shaders/deep_eyes.gdshader
-## draws it. And Odin's, with the band of his patch.
-const PAIR := Rect2(-2.5, -0.65, 5.0, 1.3)
-const PATCHED := Rect2(-3.1, -1.5, 6.2, 2.6)
+## draws it. And Odin's, with the cord of his patch.
+const PAIR := Rect2(-2.5, -0.9, 5.0, 1.8)
+const PATCHED := Rect2(-3.8, -1.3, 6.3, 2.6)
 ## At most this share of the pairs on a map are Odin.
 const ODIN := 0.1
 ## They look him in the chest, this far above his feet.
@@ -95,7 +95,7 @@ func _place(map: DungeonMap) -> void:
 			if _is_clear(ground, size, PAIR) and not pairs.any(func(pair: Array) -> bool: return (pair[0] as Vector2).distance_to(ground) < APART * DungeonMap.BLOCK * DungeonMap.SIDE):
 				pairs.append([ground, size, own_time, false])
 				break
-	# The places came in no order, so the first with room for the band are as good as any.
+	# The places came in no order, so the first with room for the cord are as good as any.
 	var left := floori(pairs.size() * ODIN)
 	for pair: Array in pairs:
 		if left > 0 and _is_clear(pair[0], pair[1], PATCHED):
@@ -189,9 +189,8 @@ func _process(delta: float) -> void:
 	_small_look.set_shader_parameter(&"pace", Settings.screen_effects)
 	if level.biome != null:
 		var colors: Array = COLORS.get(level.biome.kind, COLORS[Biome.Kind.BARROW])
-		for look: ShaderMaterial in [_look, _small_look]:
-			look.set_shader_parameter(&"low", colors[0])
-			look.set_shader_parameter(&"high", colors[1])
+		_small_look.set_shader_parameter(&"low", colors[0])
+		_small_look.set_shader_parameter(&"high", colors[1])
 		_small_look.set_shader_parameter(&"dark", colors[2])
 
 
