@@ -10,8 +10,8 @@ render_mode unshaded;
 //
 // What kind of thing it is shows in which game its card seems to come from (`suit`), the oldest first: an artifact
 // is an old woodcut card, stained, with an arched window; a rise is a sports card on white stock, its picture
-// printed in dots; a rune is from a game of spells, black-bordered, its frame of stone; a side weapon is new, dark and
-// glossy, its picture run to the edge. The plates and words of each are printed on `face` (DealtCard).
+// printed in dots; a rune is from a game of spells, black-bordered, its frame of stone; a side weapon is new, on cold white
+// stock with a corner struck off, its picture run nearly to the edge and cut on a slant. The plates and words of each are printed on `face` (DealtCard).
 // The rarer, the more paper, whatever the game: a sheet under the card for each step above common, fanned out, a
 // gem for each, and one more cut of its sign in the ground.
 
@@ -235,8 +235,8 @@ vec3 ground(vec2 p) {
 			plain = mix(page * 0.3, page * 0.62, lines) + tint * 0.07;
 		} else if (suit == 3) {
 			float across = (mid.x / window.z + mid.y / window.w) * 0.5 + 0.5;
-			plain = mix(tint * 0.75, night * 0.7, across) + tint * glare * 0.3;
-			plain += tint * 0.16 * band((mid.x + mid.y * 0.6) / 46.0 + shine.x * 0.2, 0.06);
+			plain = mix(tint * 0.5, tint * 0.14 + night * 0.4, across) + tint * glare * 0.2;
+			plain += tint * 0.14 * band((mid.x + mid.y * 0.6) / 46.0 + shine.x * 0.2, 0.06);
 		}
 		return plain + tint * 0.2 * sign_of(mid - shine * 12.0, 1.0) * float(rank);
 	}
@@ -311,8 +311,6 @@ void fragment() {
 	} else if (suit == 2) {
 		// Old: stained, and darker towards its edge.
 		stock = page * (1.0 - 0.2 * smoothstep(0.45, 0.8, clouds(p * 0.03 + cut))) * (1.0 - 0.22 * smoothstep(-36.0, -4.0, cut_of(p)));
-	} else if (suit == 3) {
-		stock = page + 0.03 * band((p.x + p.y) / 6.0, 0.25);
 	}
 	vec3 made = mix(edging, ink, within(p, rim - wobble) * lined);
 	made = mix(made, stock, within(p, rim + 2.2 * lined - wobble));
@@ -350,8 +348,8 @@ void fragment() {
 	float streak = dot(p / size - 0.5, vec2(0.8, 0.6)) - dot(shine, vec2(0.7, 0.5));
 	made += vec3(0.16) * exp(-streak * streak * 26.0) * marked;
 	if (suit == 3 && !turned) {
-		// New cards shine in colours whether they are rare or not; the rarer, the more.
-		made += hue(streak * 1.3 + p.y * 0.002) * exp(-streak * streak * 9.0) * (0.045 + 0.05 * float(rank));
+		// New cards shine in colours once they are rare; the rarer, the more.
+		made += hue(streak * 1.3 + p.y * 0.002) * exp(-streak * streak * 9.0) * 0.045 * float(rank);
 	}
 	made = mix(made, vec3(1.0), flash * 0.8);
 	made *= 1.0 - 0.32 * dim;

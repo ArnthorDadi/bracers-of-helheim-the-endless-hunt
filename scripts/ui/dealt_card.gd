@@ -11,8 +11,8 @@ extends ChoiceCard
 ## first. An artifact is an old woodcut card: stained, ruled twice, its name on a scroll under an arched window, its
 ## words set in the middle. A rise is a sports card: white stock, a panel in its colour, its name on a slanted ribbon,
 ## what it does in a ruled box. A rune is from a game of spells: a black border, a frame of stone, a plate for its
-## name, one for its kind and a box for its words. A side weapon is new: dark and glossy, its picture run to the edge
-## and cut on a slant, its name large in capitals over a line of light.
+## name, one for its kind and a box for its words. A side weapon is new, on cold white stock: its picture run
+## nearly to the edge and cut on a slant, a corner struck off, its name large in capitals over a rule of ink.
 ## The rarer, the more paper, whatever the game: sheets fanned out under it and gems on it, one for each step above
 ## common.
 ##
@@ -35,13 +35,13 @@ const FINE := 2
 const ROOM := 56.0
 const MARGIN := 18.0
 ## Each game's window, by Suit: how far from the card's sides and top, and its share of the card's height.
-const WINDOW_SIDE: Array[float] = [22.0, 18.0, 26.0, 0.0]
-const WINDOW_TOP: Array[float] = [38.0, 46.0, 26.0, 0.0]
-const WINDOW_TALL: Array[float] = [0.42, 0.41, 0.44, 0.54]
+const WINDOW_SIDE: Array[float] = [22.0, 18.0, 26.0, 10.0]
+const WINDOW_TOP: Array[float] = [38.0, 46.0, 26.0, 10.0]
+const WINDOW_TALL: Array[float] = [0.42, 0.41, 0.44, 0.52]
 ## Each game's rim, whether a line of ink runs inside it, and how far the scissors slipped cutting it.
-const RIMS: Array[float] = [5.0, 9.0, 8.0, 3.0]
+const RIMS: Array[float] = [5.0, 9.0, 8.0, 5.0]
 const LINED: Array[float] = [0.0, 0.0, 1.0, 0.0]
-const ROUGH: Array[float] = [1.0, 0.8, 1.5, 0.35]
+const ROUGH: Array[float] = [1.0, 0.8, 1.5, 0.8]
 const PICTURE := 112.0
 ## How far a marked card rises.
 const RISE := 8.0
@@ -422,18 +422,18 @@ static func page_of(of_suit: Suit) -> Color:
 		Suit.ARTIFACT:
 			return Paper.EDGE.lerp(Palette.LIT, 0.22).darkened(0.08)
 		Suit.WEAPON:
-			return Palette.INK
+			return Paper.EDGE.lerp(Palette.ICE, 0.45)
 	return Paper.EDGE
 
 
-## What its words are written in.
-static func words_of(of_suit: Suit) -> Color:
-	return Palette.TEXT if of_suit == Suit.WEAPON else Palette.INK
+## What its words are written in: ink, in every game.
+static func words_of(_of_suit: Suit) -> Color:
+	return Palette.INK
 
 
-## A colour as it is printed on a card of this game: darkened until it can be read on pale paper, as it is on dark.
+## A colour as it is printed on a card of this game: darkened until it can be read on its paper.
 static func printed(tint: Color, of_suit: Suit) -> Color:
-	return tint if of_suit == Suit.WEAPON else Palette.inked(tint, page_of(of_suit))
+	return Palette.inked(tint, page_of(of_suit))
 
 
 ## The card itself, under its plates: a rune's is stone in the rune's colour.
@@ -445,8 +445,6 @@ func _rim() -> Color:
 	match suit:
 		Suit.RUNE:
 			return Palette.INK
-		Suit.WEAPON:
-			return Palette.INK.lerp(Palette.BORDER, 0.5)
 	return page()
 
 
@@ -460,7 +458,7 @@ func _gems() -> Vector2:
 			return Vector2(size.x - 27.0 - half, window().end.y + 15.5)
 		Suit.ARTIFACT:
 			return Vector2(size.x / 2.0, window().position.y)
-	return Vector2(size.x - 46.0 - half, 22.0)
+	return Vector2(size.x - 50.0 - half, 24.0)
 
 
 ## Whether its sheets may be seen: not while it lies face down.
@@ -650,20 +648,21 @@ func _print_woodcut(kind: String, kind_tint: Color) -> void:
 	_words_on.draw_string(ThemeDB.fallback_font, Vector2(22.0, top + 44.0), fit(kind, TypeScale.SMALL, size.x - 44.0), HORIZONTAL_ALIGNMENT_CENTER, size.x - 44.0, TypeScale.SMALL, printed(kind_tint, suit))
 
 
-## A new card: its kind on a dark tab over the picture, its name large in capitals, a line of light in its colour.
+## A new card, on the same paper as the old ones: its kind on a tab of ink over the picture, its name large in
+## capitals, ruled under in ink with a bar of its colour.
 func _print_chrome(kind: String, kind_tint: Color) -> void:
 	var font := _type(0.7, 0.0, 1.0)
 	var hole := window()
 	var shown_kind := fit(kind.to_upper(), TypeScale.SMALL, size.x - 110.0)
-	_words_on.draw_rect(Rect2(12.0, 12.0, _wide(font, shown_kind, TypeScale.SMALL) + 16.0, 21.0), Palette.faded(Palette.INK, 0.82))
-	_words_on.draw_string(font, Vector2(20.0, 27.5), shown_kind, HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.SMALL, kind_tint)
+	_words_on.draw_rect(Rect2(6.0, 16.0, _wide(font, shown_kind, TypeScale.SMALL) + 20.0, 21.0), Palette.INK)
+	_words_on.draw_string(font, Vector2(16.0, 31.5), shown_kind, HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.SMALL, page().lerp(kind_tint, 0.5))
 	var wide := size.x - 32.0
 	var shown := title.to_upper()
 	var name_size := _name_size(font, shown, wide, [TypeScale.LEAD, TypeScale.LIST, TypeScale.BODY, TypeScale.SMALL])
-	_words_on.draw_string(font, Vector2(16.0, hole.end.y + 26.0), fit(shown, name_size, wide), HORIZONTAL_ALIGNMENT_LEFT, -1, name_size, Palette.TEXT)
+	_words_on.draw_string(font, Vector2(16.0, hole.end.y + 26.0), fit(shown, name_size, wide), HORIZONTAL_ALIGNMENT_LEFT, -1, name_size, Palette.INK)
 	var under := hole.end.y + 34.0
-	_words_on.draw_line(Vector2(16.0, under), Vector2(size.x - 16.0, under), color, 1.5)
-	_words_on.draw_rect(Rect2(16.0, under - 2.0, 34.0, 4.0), color)
+	_words_on.draw_line(Vector2(16.0, under), Vector2(size.x - 16.0, under), Palette.INK, 1.5)
+	_plate(Rect2(16.0, under - 3.0, 38.0, 6.0), printed(color, suit))
 
 
 ## The fallback font made heavier, slanted, or spaced out: each game sets its names its own way.
