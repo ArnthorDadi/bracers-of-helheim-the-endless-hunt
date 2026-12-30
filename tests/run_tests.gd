@@ -39,6 +39,7 @@ func _initialize() -> void:
 	_test_dealt_card()
 	_test_choice_row()
 	_test_card_entrance()
+	_test_keeping()
 	_test_hover_card()
 	_test_button_note()
 	_test_low_cards()
@@ -1664,10 +1665,12 @@ func _test_dealt_card() -> void:
 	card.locked = ""
 	# Nothing it has to say is cut: every artifact and rune in the hoard's size, every rise and side weapon in the level's.
 	var cut: PackedStringArray = []
+	card.suit = DealtCard.Suit.ARTIFACT
 	for one: Array in Artifacts.ALL:
 		card.body = Artifacts.says(one[0])
 		if not card.says_all():
 			cut.append(one[1])
+	card.suit = DealtCard.Suit.RUNE
 	for rune: Rune in RuneLibrary.all():
 		card.body = rune.short
 		if not card.says_all():
@@ -1681,6 +1684,7 @@ func _test_dealt_card() -> void:
 			growth.taken.clear()
 			for i: int in held:
 				growth.taken.append(rise)
+			large.suit = DealtCard.Suit.WEAPON if Growth.is_side(rise) else DealtCard.Suit.RISE
 			large.body = growth.words(rise)
 			large.held = LevelView.held_text(rise, growth.held(rise), growth.worth(rise))
 			if not large.says_all():
@@ -1689,9 +1693,88 @@ func _test_dealt_card() -> void:
 	_check("nothing a dealt card has to say is cut", cut, PackedStringArray())
 	var faint: PackedStringArray = []
 	for tint: Color in Palette.WORDS + [Growth.TIERS[1][2], Growth.TIERS[2][2], Growth.TIERS[3][2]]:
-		if Palette.contrast(Palette.inked(tint, Paper.EDGE), Paper.EDGE) < Palette.LEAST_CONTRAST:
-			faint.append(tint.to_html())
-	_check("every colour inked onto paper can be read on it", faint, PackedStringArray())
+		for suit: DealtCard.Suit in DealtCard.Suit.values():
+			var page := DealtCard.page_of(suit)
+			if Palette.contrast(DealtCard.printed(tint, suit), page) < Palette.LEAST_CONTRAST:
+				faint.append("%s on %s" % [tint.to_html(), DealtCard.Suit.keys()[suit]])
+	_check("every colour inked onto paper can be read on it, whatever kind of card it is", faint, PackedStringArray())
+	var pages := {}
+	for suit: DealtCard.Suit in DealtCard.Suit.values():
+		pages[DealtCard.page_of(suit)] = true
+		if Palette.contrast(DealtCard.words_of(suit), DealtCard.page_of(suit)) < 10.0:
+			faint.append("words on %s" % DealtCard.Suit.keys()[suit])
+	_check("a rise, a rune, an artifact and a side weapon are each of a game of its own, and its words stand out on each", [pages.size(), faint], [4, PackedStringArray()])
+	var dealt := DealtCard.new()
+	root.add_child(dealt)
+	dealt.rank = 3
+	dealt.enter(0.0, Vector2(-300, 0), 0, 1.0)
+	for i: int in 30:
+		dealt._process(1.0 / 60.0)
+	var hidden := dealt._fan
+	dealt.settle()
+	for i: int in 60:
+		dealt._process(1.0 / 60.0)
+	var fanned := dealt._fan
+	dealt.rank = 1
+	_check("its sheets stay hidden while it lies face down, fan out once shown, and anew when its rank changes", [hidden, fanned > 0.95, dealt._fan], [0.0, true, 0.0])
+	_check("a card is kept plainly unless told otherwise, and one in a case says all it said before", [dealt.kept, DealtCard.Kept.size()], [DealtCard.Kept.PLAINLY, 3])
+	dealt.kept = DealtCard.Kept.CASED
+	dealt.body = "Strikes harder."
+	var lesser := dealt.is_cased()
+	dealt.rank = 3
+	var great := dealt.is_cased()
+	dealt.kept = DealtCard.Kept.BADLY
+	_check("only a legendary card lies in a case, and not one kept badly", [lesser, great, dealt.is_cased()], [false, true, false])
+	dealt.kept = DealtCard.Kept.CASED
+	_check("a case takes no room from its words", [dealt.says_all(), dealt.window().position.y], [true, DealtCard.WINDOW_TOP[DealtCard.Suit.RISE]])
+	dealt.queue_free()
+
+
+## How a card was kept changes what it gives, whatever it shows: a rise, a side weapon, an artifact, a rune.
+func _test_keeping() -> void:
+	var worn := Growth.kept_as(1 + Growth.TIER_STEP, Keeping.WORN)
+	var mint := Growth.kept_as(Growth.SIDE_BASE + 1, Keeping.MINT)
+	_check("a rise kept badly is the rise it was, as rare as it was, and worth three quarters; a plain one is the number it always was",
+		[Growth.kind(worn), Growth.tier(worn), Growth.kept(worn), Growth.is_rise(worn), is_equal_approx(Growth.tier_times(worn), 1.5 * 0.75), Growth.kept_as(7, Keeping.PLAIN), Growth.kept(Growth.SKIP)],
+		[1, 1, Keeping.WORN, true, true, 7, Keeping.PLAIN])
+	var bag := Growth.new()
+	bag.waiting = 3
+	bag.take(worn)
+	bag.take(mint)
+	bag.take(Growth.SIDE_BASE + 1)
+	_check("he holds what he took by its kind, and a side weapon from a case fires harder: %s" % bag.side_share(mint),
+		[bag.held(1), is_equal_approx(bag.worth(1), 1.125), Growth.is_side(mint), bag.sides(), bag.held(Growth.SIDE_BASE + 1), is_equal_approx(bag.side_share(mint), Growth.SIDE_SHARE * 1.25 + Growth.SIDE_STEP),
+			bag.words(worn) == StatMod.scaled(Growth.says(1), 1.125)],
+		[1, true, true, [Growth.SIDE_BASE + 1] as Array[int], 2, true, true])
+	var seen := [0, 0, 0]
+	var lucky := 0
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 7
+	for i: int in 4000:
+		seen[Keeping.roll(dice)] += 1
+		lucky += int(Keeping.roll(dice, 2.0) == Keeping.MINT)
+	_check("most cards are plain, a quarter worn, a tenth in a case, and luck finds more cases: %s, %d" % [seen, lucky],
+		[seen[0] > seen[1], seen[1] > seen[2], absf(seen[1] / 4000.0 - Keeping.CHANCE_WORN) < 0.03, absf(seen[2] / 4000.0 - Keeping.CHANCE_MINT) < 0.03, lucky > seen[2] * 1.5],
+		[true, true, true, true, true])
+	var stone := Artifacts.gives_kept(&"whetstone", Keeping.MINT)
+	var splinter := Artifacts.gives_kept(&"gungnir", Keeping.MINT)
+	var held := Artifacts.new()
+	held.take(&"whetstone", Keeping.WORN)
+	_check("an artifact from a case gives more; one with a price gives its whole thing and costs less; the horn and the cauldron are as they are",
+		[is_equal_approx(stone[0].value, 0.15 * 1.25), splinter[0].value, is_equal_approx(splinter[1].value, -0.2), Artifacts.says_kept(&"whetstone", Keeping.WORN), Artifacts.says_kept(&"gungnir", Keeping.MINT),
+			Artifacts.keeps(&"horn"), Artifacts.gives_kept(&"kettle", Keeping.WORN)[0].value, is_equal_approx(held.mods()[0].value, 0.15 * 0.75), Artifacts.says_kept(&"whetstone", Keeping.PLAIN) == Artifacts.says(&"whetstone")],
+		[true, 1.0, true, "+11.25% damage", "Throws 1 more of whatever you throw. Each hit is 20% softer.", false, 50.0, true, true])
+	var purse := Inventory.new()
+	purse.new_run()
+	var rune := Loot.fresh(purse.bracer.main_rune(), purse.owned_runes())[0].duplicate() as Rune
+	var prize := Loot.of_rune(rune)
+	prize.kept = Keeping.MINT
+	var said := purse.take_rune(prize)
+	_check("a rune from a case is a quarter of a level ahead, and its card says so: %s" % prize.says(),
+		[said != "", is_equal_approx(rune.grade, 0.25), is_equal_approx(rune.level_mod().value, 0.25 * rune.per_level), prize.says().contains("Mint: "), Loot.of_rune(rune).says() == rune.short],
+		[true, true, true, true, true])
+	_check("the words for it: %s, %s" % [Keeping.named(Keeping.WORN, "Rare"), Keeping.named(Keeping.MINT, "")], [Keeping.named(Keeping.WORN, "Rare"), Keeping.named(Keeping.MINT, ""), Keeping.named(Keeping.PLAIN, "Rare"), Keeping.look(Keeping.MINT)],
+		["Worn rare", "Mint", "Rare", DealtCard.Kept.CASED])
 
 
 ## Dealt face down, a card flies in, trembles if it is rare, turns over and bursts; or all at once for who will not wait.

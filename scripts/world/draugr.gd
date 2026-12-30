@@ -216,12 +216,9 @@ func make_elite(index: int) -> void:
 	elite_color = elite[1]
 	_light_rim()
 	elite_trait = elite[3]
-	if elite_trait == &"bursts":
-		tip_title = "Volatile elites"
-		tip = "They burst a moment after they die. Step back, or kill them chilled."
-	elif elite_trait == &"splits":
-		tip_title = "Twin-souled elites"
-		tip = "Two more rise where they fall."
+	if Bestiary.elite_title(elite_trait) != "":
+		tip_title = Bestiary.elite_title(elite_trait)
+		tip = Bestiary.tip(tip_title)
 	_full_scale *= float(elite[2])
 	_body.scale = _full_scale
 	take_numbers()
@@ -328,7 +325,8 @@ func _process(delta: float) -> void:
 	_recoil = maxf(0.0, _recoil - delta * 5.0)
 	_animate()
 	# Only the hurt, the elites and the bosses carry a bar: in a swarm the bars of the unhurt buried him.
-	_bar.visible = _rising <= 0.0 and (health < max_health or elite_name != "" or self is Boss)
+	# On a card nobody strikes him, and a bar that sank by itself would say otherwise.
+	_bar.visible = _rising <= 0.0 and (health < max_health or elite_name != "" or self is Boss) and not level.is_show
 	_bar.update(health, max_health, delta)
 	_lava_left -= delta
 	if _lava_left <= 0.0 and _rising <= 0.0 and not _in_air():
@@ -461,6 +459,11 @@ func _show_hit(dealt: float, push: Vector2, color: Color, crit := false, element
 		level.player.camera.shake(CRIT_SHAKE)
 		_flash = hit_flash * 1.8
 		level.add_effect(Sparks.create(position, _body.position + Vector2(0, -bar_height * 0.45), -direction, DamageNumber.CRIT_COLOR, 1.5))
+
+
+## Whether he is between two attacks.
+func is_idle() -> bool:
+	return _state == State.CHASE
 
 
 func _think(delta: float) -> void:

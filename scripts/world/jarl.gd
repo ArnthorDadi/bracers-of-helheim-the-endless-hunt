@@ -109,12 +109,24 @@ func _think(delta: float) -> void:
 
 
 func _choose(gap: float) -> Attack:
+	if level.is_show:
+		return _next_shown()
 	if has_learned() and gap < QUAKE_REACH and _attack != Attack.QUAKE and randf() < QUAKE_CHANCE:
 		return Attack.QUAKE
 	# Not twice in a row, so there is always something else to watch for.
 	if _summons_left < 2 and gap > THROW_FROM and _attack != Attack.THROW and randf() < THROW_CHANCE:
 		return Attack.THROW
 	return Attack.LEAP if gap > 150.0 or randf() < 0.25 else Attack.SLAM
+
+
+## On a card he does each thing he can in turn, so none of it is left to the dice.
+func _next_shown() -> Attack:
+	var can: Array[Attack] = [Attack.SLAM, Attack.LEAP]
+	if _summons_left < 2:
+		can.append(Attack.THROW)
+	if has_learned():
+		can.append(Attack.QUAKE)
+	return can[(can.find(_attack) + 1) % can.size()]
 
 
 func _begin_attack(attack: Attack) -> void:

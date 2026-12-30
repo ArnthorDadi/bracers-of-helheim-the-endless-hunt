@@ -470,13 +470,13 @@ static func artifact_index(point: Vector2, count: int) -> int:
 
 
 ## Its name, and what it gives.
-static func artifact_words(id: StringName) -> Array[String]:
-	return [Artifacts.title(id), Artifacts.says(id)]
+static func artifact_words(id: StringName, kept := Keeping.PLAIN) -> Array[String]:
+	return [Artifacts.title(id) if kept == Keeping.PLAIN else "%s, %s" % [Artifacts.title(id), Keeping.word(kept).to_lower()], Artifacts.says_kept(id, kept)]
 
 
 ## Under the rows of pictures, so no picture is covered, with a frame around the one it tells of.
 func _draw_artifact_words(id: StringName, index: int, count: int) -> void:
-	var words := artifact_words(id)
+	var words := artifact_words(id, player.inventory.artifacts.kept.get(id, Keeping.PLAIN))
 	var font := ThemeDB.fallback_font
 	var top := artifact_rect(count - 1).end.y + 6.0
 	var wide := maxf(font.get_string_size(words[0], HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.LIST).x, font.get_string_size(words[1], HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.SMALL).x)

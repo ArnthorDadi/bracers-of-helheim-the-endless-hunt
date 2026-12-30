@@ -34,7 +34,7 @@ func setup(p_level: Level, at: Vector2) -> void:
 	super(p_level, at)
 	tip_title = "Archers"
 	kind_name = "%s Archer" % kind_name
-	tip = "Step off the red line before they loose."
+	tip = Bestiary.tip(tip_title)
 	_reload_left = randf_range(0.2, RELOAD * 0.6)
 	_aim_line.z_index = -1
 	_aim_line.material = Iso.glow()

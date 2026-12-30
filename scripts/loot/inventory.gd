@@ -7,6 +7,8 @@ signal changed
 
 const WIN_SOULS := 5
 const SKILL_PRICE := 12
+## Before a side weapon's rune among what he has met: the collection shows those he has held.
+const SIDE := "side: "
 const SUPPORT_PRICE := 6
 ## Renown for the first time a boss falls.
 const TROPHY_RENOWN := 3
@@ -56,10 +58,10 @@ func why_left(loot: Loot) -> String:
 
 
 ## An artifact is his for the whole run: nothing is replaced, and his skills have it at once.
-func take_artifact(id: StringName) -> String:
+func take_artifact(id: StringName, kept := Keeping.PLAIN) -> String:
 	if artifacts.has(id) or Artifacts.row(id).is_empty():
 		return ""
-	artifacts.take(id)
+	artifacts.take(id, kept)
 	if not seen.has(id):
 		seen.append(id)
 	bless()
@@ -72,7 +74,7 @@ func take_artifact(id: StringName) -> String:
 func take_found(loot: Loot) -> String:
 	if why_left(loot) != "":
 		return ""
-	return take_artifact(loot.artifact) if loot.kind == Loot.Kind.ARTIFACT else take_rune(loot)
+	return take_artifact(loot.artifact, loot.kept) if loot.kind == Loot.Kind.ARTIFACT else take_rune(loot)
 
 
 ## A run ended at `stage`, which he had cleared or not. Only what he has learned is counted here;
@@ -157,6 +159,8 @@ func buy_boon(boon: int) -> bool:
 ## He chooses a rise for a level he reached.
 func take_rise(rise: int) -> void:
 	growth.take(rise)
+	if Growth.is_side(rise):
+		meet(SIDE + Growth.SIDE[Growth.kind(rise) - Growth.SIDE_BASE])
 	bless()
 	changed.emit()
 
@@ -171,7 +175,7 @@ func side_specs() -> Array[SkillSpec]:
 		if rune == null or (worn != null and worn.id == rune.id):
 			continue
 		var spec := SkillSpec.build(rune, [] as Array[Rune], bracer.skill_mods() + growth.evolved_mods(rise))
-		var share := Growth.EVOLVED_POWER if growth.is_evolved(rise) else Growth.side_power(growth.held(rise))
+		var share := Growth.EVOLVED_POWER if growth.is_evolved(rise) else growth.side_share(rise)
 		# Held back at the most a side weapon may gain from what he holds (Growth.SIDE_GAIN_MOST).
 		var most := rune.damage * (1.0 + Growth.number(&"side", &"gain"))
 		var kept := minf(1.0, most / spec.hit_damage()) if spec.hit_damage() > 0.0 else 1.0
@@ -240,10 +244,13 @@ func swap_choices(rune: Rune) -> Array[Rune]:
 ## (the lowest of them when none is named). "" when there is no socket for it.
 func take_rune(loot: Loot, replaced: Rune = null) -> String:
 	var owned := find_rune(loot.rune.id)
+	# How its card was kept goes with the rune: a part of a level more or less.
 	if owned != null:
 		owned.level += loot.rune.level
+		owned.grade += Keeping.times(loot.kept) - 1.0
 		changed.emit()
 		return "%s is now level %d!" % [owned.title, owned.level]
+	loot.rune.grade = Keeping.times(loot.kept) - 1.0
 	var cast := bracer.main_rune()
 	if loot.rune.is_skill() and cast != null:
 		bracer.sockets[bracer.sockets.find(cast)] = loot.rune

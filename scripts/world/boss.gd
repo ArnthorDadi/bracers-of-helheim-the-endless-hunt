@@ -138,7 +138,7 @@ func _warn(warning: Node2D) -> void:
 
 
 func _call_the_dead() -> void:
-	if _summons_left <= 0 or health >= max_health * _summons_left / (_calls + 1.0):
+	if _summons_left <= 0 or health >= max_health * next_call_at():
 		return
 	_summons_left -= 1
 	if summoned == 0:
@@ -151,6 +151,15 @@ func _call_the_dead() -> void:
 		if level.map.has_line(ground, at):
 			level.add_effect(Burst.create(at, 40.0, Color(0.4, 1.0, 0.6)))
 			_raise(at)
+
+
+## How many times he has yet to call the dead, and the share of his health under which he calls next.
+func calls_left() -> int:
+	return _summons_left
+
+
+func next_call_at() -> float:
+	return _summons_left / (_calls + 1.0)
 
 
 func _raise(at: Vector2) -> void:

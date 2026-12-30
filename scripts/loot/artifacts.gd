@@ -81,6 +81,8 @@ const SHAPED: Dictionary = {
 
 ## The ids of those he holds, in the order he took them.
 var held: Array[StringName] = []
+## How the card of each he holds was kept, as Keeping counts it. One not here is plain.
+var kept: Dictionary[StringName, int] = {}
 ## Kills since Eldhrimnir last fed him, and the max health it has given him in this run.
 var fed := 0
 var grown := 0
@@ -108,6 +110,36 @@ static func gives(id: StringName) -> Array[StatMod]:
 	if has_price(id):
 		all.append(StatMod.make(one[6], one[7], Tuning.worth(Tuning.Of.ARTIFACT, id, one[6], one[8])))
 	return all
+
+
+## Whether how its card was kept changes it. Not one that gives a whole thing and has no price to weigh: the horn
+## shows ambushes or it does not, and the cauldron counts kills.
+static func keeps(id: StringName) -> bool:
+	return id != &"horn" and id != &"kettle"
+
+
+## What it changes when its card was kept so. One with a price gives its boon whole, a whole thing often, and its
+## price is what gives way: smaller from a card in a case, larger from one kept badly. One without gives more or less.
+static func gives_kept(id: StringName, keeping: int) -> Array[StatMod]:
+	var all := gives(id)
+	if not keeps(id):
+		return all
+	if has_price(id):
+		all[1].value /= Keeping.times(keeping)
+	else:
+		all[0].value *= Keeping.times(keeping)
+	return all
+
+
+## Its words with the number that gives way changed to match.
+static func says_kept(id: StringName, keeping: int) -> String:
+	var words := says(id)
+	if keeping == Keeping.PLAIN or not keeps(id):
+		return words
+	if not has_price(id):
+		return StatMod.scaled(words, Keeping.times(keeping))
+	var cut := words.find(". ")
+	return words if cut < 0 else words.substr(0, cut + 2) + StatMod.scaled(words.substr(cut + 2), 1.0 / Keeping.times(keeping))
 
 
 ## Whether it changes a second thing, to his cost.
@@ -181,9 +213,11 @@ func feast() -> bool:
 	return true
 
 
-func take(id: StringName) -> void:
+func take(id: StringName, keeping := Keeping.PLAIN) -> void:
 	if not row(id).is_empty() and not has(id):
 		held.append(id)
+		if keeping != Keeping.PLAIN:
+			kept[id] = keeping
 
 
 ## Those that can be found and he does not hold, and that are none of `taken`.
@@ -198,7 +232,7 @@ func open(taken: Array[StringName] = []) -> Array[StringName]:
 func mods() -> Array[StatMod]:
 	var all: Array[StatMod] = []
 	for id: StringName in held:
-		all.append_array(gives(id))
+		all.append_array(gives_kept(id, kept.get(id, Keeping.PLAIN)))
 	if grown > 0:
 		all.append(StatMod.make(&"max_health", StatMod.Kind.FLAT, float(grown)))
 	# A skill holds back what artifacts add to its hit past SkillSpec.ARTIFACT_GAIN_MOST, so it must know them.

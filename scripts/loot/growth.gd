@@ -39,6 +39,8 @@ const TIERS: Array[Array] = [["Common", 1.0, Color("c9d2e0")], ["Rare", 1.5, Col
 const TIER_CHANCE: Array[float] = [0.0, 0.25, 0.11, 0.04]
 ## A rise he took is kept as its place in RISES plus this for each step of rarity: a plain one is the number it always was.
 const TIER_STEP := 1000
+## And plus this for how it was kept (Keeping): a plain one is the number it always was. A side weapon has one too.
+const KEPT_STEP := 10000
 ## What each side weapon evolves into, in the order of SIDE: its new name, the rise he must hold for it, what it
 ## does that the weapon did not, and the stat that makes it so. A side weapon at its highest level, whose rise he
 ## holds, evolves when he next opens a chest or a boss's spoils.
@@ -178,15 +180,26 @@ static func kind(rise: int) -> int:
 
 
 static func tier(rise: int) -> int:
-	return clampi(rise / TIER_STEP, 0, TIERS.size() - 1) if rise >= 0 else 0
+	return clampi(rise % KEPT_STEP / TIER_STEP, 0, TIERS.size() - 1) if rise >= 0 else 0
 
 
+## How the card of this rise or side weapon was kept, as Keeping counts it.
+static func kept(rise: int) -> int:
+	return rise / KEPT_STEP if rise >= 0 and rise != SKIP else Keeping.PLAIN
+
+
+## The same rise or side weapon, kept so.
+static func kept_as(rise: int, keeping: int) -> int:
+	return rise % KEPT_STEP + keeping * KEPT_STEP
+
+
+## How many plain rises this one is worth: by how rare it is and by how its card was kept.
 static func tier_times(rise: int) -> float:
-	return number(&"rarity", StringName("times_%d" % tier(rise)))
+	return number(&"rarity", StringName("times_%d" % tier(rise))) * Keeping.times(kept(rise))
 
 
 static func is_rise(rise: int) -> bool:
-	return rise >= 0 and kind(rise) < RISES.size() and rise / TIER_STEP < TIERS.size()
+	return rise >= 0 and kind(rise) < RISES.size() and rise % KEPT_STEP / TIER_STEP < TIERS.size() and kept(rise) < Keeping.TIMES.size()
 
 
 ## How many times he chose this rise or side weapon, of whatever rarity.
@@ -234,6 +247,9 @@ func offer() -> Array[int]:
 				found = step
 				break
 		picked[card] += found * TIER_STEP
+	# And kept as its own roll has it, a side weapon too. Rolled last, so what is offered is what it was before.
+	for card: int in picked.size():
+		picked[card] = kept_as(picked[card], Keeping.roll(dice, luck))
 	return picked
 
 
@@ -262,22 +278,39 @@ func take(rise: int) -> void:
 		# Never a whole level: a skip does not chain into the next choice.
 		xp = mini(xp + gift, need(level()) - 1)
 		return
-	if waiting > 0 and (is_rise(rise) or side_offers().has(rise)):
+	if waiting > 0 and (is_rise(rise) or (is_side(rise) and side_offers().has(rise % KEPT_STEP))):
 		waiting -= 1
 		taken.append(rise)
 
 
 static func is_side(rise: int) -> bool:
-	return rise >= SIDE_BASE and rise < SIDE_BASE + SIDE.size()
+	return rise >= 0 and rise % KEPT_STEP >= SIDE_BASE and rise % KEPT_STEP < SIDE_BASE + SIDE.size() and kept(rise) < Keeping.TIMES.size()
 
 
 static func side_rune(rise: int) -> Rune:
-	return RuneLibrary.find(SIDE[rise - SIDE_BASE]) if is_side(rise) else null
+	return RuneLibrary.find(SIDE[kind(rise) - SIDE_BASE]) if is_side(rise) else null
 
 
 ## The share of its power a side weapon of this level fires with.
 static func side_power(p_level: int) -> float:
 	return number(&"side", &"share") + number(&"side", &"grows") * (clampi(p_level, 1, side_most()) - 1)
+
+
+## The share of its power his side weapon fires with: each card he took of it adds its step, less from one kept badly
+## and more from one in a case.
+func side_share(rise: int) -> float:
+	var share := 0.0
+	var first := true
+	for one: int in taken:
+		if is_side(one) and kind(one) == kind(rise):
+			share += number(&"side", &"share" if first else &"grows") * Keeping.times(kept(one))
+			first = false
+	return share
+
+
+## What its next card would bring it to.
+func side_share_with(rise: int) -> float:
+	return side_share(rise) + number(&"side", &"share" if held(rise) == 0 else &"grows") * Keeping.times(kept(rise))
 
 
 ## The highest level of a side weapon, and how many he can hold.
@@ -303,24 +336,24 @@ static func says(rise: int) -> String:
 func sides() -> Array[int]:
 	var found: Array[int] = []
 	for rise: int in taken:
-		if is_side(rise) and not found.has(rise):
-			found.append(rise)
+		if is_side(rise) and not found.has(rise % KEPT_STEP):
+			found.append(rise % KEPT_STEP)
 	return found
 
 
 func is_evolved(rise: int) -> bool:
-	return is_side(rise) and evolved.has(rise - SIDE_BASE)
+	return is_side(rise) and evolved.has(kind(rise) - SIDE_BASE)
 
 
 ## The rise a side weapon needs to evolve.
 static func evolves_with(rise: int) -> int:
-	return EVOLVED[rise - SIDE_BASE][1] if is_side(rise) else -1
+	return EVOLVED[kind(rise) - SIDE_BASE][1] if is_side(rise) else -1
 
 
 ## The side weapon a chest would evolve now, or -1: one at its highest level whose rise he holds.
 func ripe() -> int:
 	for rise: int in sides():
-		if not is_evolved(rise) and SIDE[rise - SIDE_BASE] != main and held(rise) >= side_most() and held(evolves_with(rise)) > 0:
+		if not is_evolved(rise) and SIDE[kind(rise) - SIDE_BASE] != main and held(rise) >= side_most() and held(evolves_with(rise)) > 0:
 			return rise
 	return -1
 
@@ -329,25 +362,25 @@ func ripe() -> int:
 func evolve() -> int:
 	var rise := ripe()
 	if rise >= 0:
-		evolved.append(rise - SIDE_BASE)
+		evolved.append(kind(rise) - SIDE_BASE)
 	return rise
 
 
 ## What an evolved side weapon does that it did not, in words, and as what its skill is built with.
 static func evolved_words(rise: int) -> String:
-	return EVOLVED[rise - SIDE_BASE][2] if is_side(rise) else ""
+	return EVOLVED[kind(rise) - SIDE_BASE][2] if is_side(rise) else ""
 
 
 func evolved_mods(rise: int) -> Array[StatMod]:
 	var mods: Array[StatMod] = []
 	if is_evolved(rise):
-		mods.append(StatMod.make(EVOLVED[rise - SIDE_BASE][3], StatMod.Kind.FLAT, EVOLVED[rise - SIDE_BASE][4]))
+		mods.append(StatMod.make(EVOLVED[kind(rise) - SIDE_BASE][3], StatMod.Kind.FLAT, EVOLVED[kind(rise) - SIDE_BASE][4]))
 	return mods
 
 
 ## What a side weapon is called now.
 func side_title(rise: int) -> String:
-	return EVOLVED[rise - SIDE_BASE][0] if is_evolved(rise) else side_rune(rise).title
+	return EVOLVED[kind(rise) - SIDE_BASE][0] if is_evolved(rise) else side_rune(rise).title
 
 
 ## The side weapons a level could offer now: new ones while he has room, and those he holds that can still rise.
@@ -373,8 +406,8 @@ func words(rise: int) -> String:
 	if not is_side(rise):
 		return StatMod.scaled(says(rise), tier_times(rise))
 	if held(rise) == 0:
-		return "Fires alone at %d%% power, no supports. Evolves with %s." % [roundi(side_power(1) * 100.0), RISES[evolves_with(rise)][0]]
-	return "Fires alone at %d%% power, up from %d%%. Evolves with %s." % [roundi(side_power(held(rise) + 1) * 100.0), roundi(side_power(held(rise)) * 100.0), RISES[evolves_with(rise)][0]]
+		return "Fires alone at %d%% power, no supports. Evolves with %s." % [roundi(side_share_with(rise) * 100.0), RISES[evolves_with(rise)][0]]
+	return "Fires alone at %d%% power, up from %d%%. Evolves with %s." % [roundi(side_share_with(rise) * 100.0), roundi(side_share(rise) * 100.0), RISES[evolves_with(rise)][0]]
 
 
 static func color(rise: int) -> Color:

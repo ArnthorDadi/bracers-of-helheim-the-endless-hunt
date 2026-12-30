@@ -37,7 +37,7 @@ var _lane: Lane
 func setup(p_level: Level, at: Vector2) -> void:
 	super(p_level, at)
 	tip_title = "Wolves"
-	tip = "They leap at where you are heading. Turn when they crouch."
+	tip = Bestiary.tip(tip_title)
 	kind_name = Lore.WOLF
 	cry = &"wolf_hurt"
 	bar_height = 62.0

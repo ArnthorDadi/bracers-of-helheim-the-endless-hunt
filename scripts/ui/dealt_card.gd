@@ -7,21 +7,52 @@ extends ChoiceCard
 ## itself. How rare it is shows in the ground behind its picture (`rank`): epic has a night sky, legendary has
 ## cosmos foil and sparks on it (dealt_card.gdshader). The word for it is printed too.
 ##
+## What kind of thing it is shows in which game its card seems to come from (`suit`), each of another time, the oldest
+## first. An artifact is an old woodcut card: stained, ruled twice, its name on a scroll under an arched window, its
+## words set in the middle. A rise is a sports card: white stock, a panel in its colour, its name on a slanted ribbon,
+## what it does in a ruled box. A rune is from a game of spells: a black border, a frame of stone, a plate for its
+## name, one for its kind and a box for its words. A side weapon is new, on cold white stock: its picture run
+## nearly to the edge and cut on a slant, its corners round, its name large in capitals over a rule of ink.
+## The rarer, the more paper, whatever the game: sheets fanned out under it and gems on it, one for each step above
+## common.
+##
 ## It is dealt face down (`enter`): it spins in, slaps down, and turns over. A rare one shines and trembles through its
 ## back first, and bursts when it turns, more the rarer it is, with a sound to match. `settle` ends all that at once.
 ##
 ## It is walked, taken and refused as every ChoiceCard. `low`, `cost`, `mark` and `sold` are not printed on it.
 
+## What kind of thing a card shows.
+enum Suit { RISE, RUNE, ARTIFACT, WEAPON }
+## How a card was kept: badly, as cards are, or in a clear case with its grade on a label.
+enum Kept { BADLY, PLAINLY, CASED }
+
 const FACE := Vector2(232, 340)
+## The better a card, the cleaner it is cut: a common one this many times as rough as its game cuts, the best this.
+const ROUGHEST := 1.7
+const CLEANEST := 0.15
+## The print reaches this far above the card, for the label of a case.
+const LABEL := 46.0
+## What a case's label says of the card in it.
+const GRADER := "Graded in Hel"
+const GRADE := "GEM MINT"
+const GRADE_OF := "10"
+## The sheets under it fan out this fast, and further while it is marked.
+const FAN := 7.0
+const FAN_MARKED := 0.4
 const SHADER: Shader = preload("res://shaders/dealt_card.gdshader")
 ## The face is drawn at this many times its size, so its words stay sharp when it leans.
 const FINE := 2
 ## Room around the card for what leans out of it, its shadow and its mark.
-const ROOM := 56.0
+const ROOM := 66.0
 const MARGIN := 18.0
-const WINDOW_TOP := 48.0
-## The window's share of the card's height.
-const WINDOW_TALL := 0.44
+## Each game's window, by Suit: how far from the card's sides and top, and its share of the card's height.
+const WINDOW_SIDE: Array[float] = [22.0, 18.0, 26.0, 10.0]
+const WINDOW_TOP: Array[float] = [38.0, 46.0, 26.0, 10.0]
+const WINDOW_TALL: Array[float] = [0.42, 0.41, 0.44, 0.52]
+## Each game's rim, whether a line of ink runs inside it, and how far the scissors slipped cutting it.
+const RIMS: Array[float] = [5.0, 9.0, 8.0, 5.0]
+const LINED: Array[float] = [0.0, 0.0, 1.0, 0.0]
+const ROUGH: Array[float] = [1.0, 0.8, 1.5, 0.8]
 const PICTURE := 112.0
 ## How far a marked card rises.
 const RISE := 8.0
@@ -47,7 +78,18 @@ const RAYS_FADE := 1.5
 ## 0 common, 1 rare, 2 epic, 3 legendary: the places of Growth.TIERS.
 var rank := 0:
 	set(value):
+		if rank != value:
+			# Its sheets fan out anew.
+			_fan = 0.0
 		rank = value
+		_print()
+var suit := Suit.RISE:
+	set(value):
+		suit = value
+		_print()
+var kept := Kept.PLAINLY:
+	set(value):
+		kept = value
 		_print()
 ## Marked by a screen that walks its cards itself and never gives them the focus.
 var lit := false
@@ -94,6 +136,7 @@ var _words_on := Control.new()
 var _art := Control.new()
 var _tilt := Vector2.ZERO
 var _lift := 0.0
+var _fan := 0.0
 var _dim := 0.0
 var _age := 0.0
 
@@ -113,12 +156,13 @@ func _init(face := FACE) -> void:
 	add_child(_view)
 	_words_on.size = face
 	_words_on.draw.connect(_draw_words)
-	_view.add_child(_words_on)
 	_art.clip_contents = true
 	# The pictures are small and square-edged: they stay so.
 	_art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_art.draw.connect(_draw_art)
 	_view.add_child(_art)
+	# Over the picture: a ribbon or a scroll may lie on the window's edge.
+	_view.add_child(_words_on)
 	var glowing := CanvasItemMaterial.new()
 	glowing.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	for lights: Control in [_light, _sparkle]:
@@ -341,7 +385,7 @@ func _live_light(delta: float) -> void:
 
 ## Where the picture stands in the card.
 func window() -> Rect2:
-	return Rect2(MARGIN - 4.0, WINDOW_TOP, size.x - 2.0 * MARGIN + 8.0, roundf(size.y * WINDOW_TALL))
+	return Rect2(WINDOW_SIDE[suit], WINDOW_TOP[suit], size.x - 2.0 * WINDOW_SIDE[suit], roundf(size.y * WINDOW_TALL[suit]))
 
 
 ## How far it leans now, -1 to 1 each way.
@@ -350,14 +394,13 @@ func tilt() -> Vector2:
 
 
 func _lay_out() -> void:
-	_view.size = Vector2i(size) * FINE
-	_view.size_2d_override = Vector2i(size)
+	var printed_on := size + Vector2(0.0, LABEL)
+	_view.size = Vector2i(printed_on) * FINE
+	_view.size_2d_override = Vector2i(printed_on)
+	_words_on.position = Vector2(0.0, LABEL)
 	_words_on.size = size
-	_art.position = window().position
-	_art.size = window().size
 	_paint.set_shader_parameter(&"size", size)
-	var hole := window()
-	_paint.set_shader_parameter(&"window", Vector4(hole.position.x, hole.position.y, hole.size.x, hole.size.y))
+	_paint.set_shader_parameter(&"label", LABEL)
 	_paper.queue_redraw()
 	_print()
 
@@ -368,12 +411,84 @@ func _print() -> void:
 	_art.queue_redraw()
 	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if spinning else SubViewport.UPDATE_ONCE
 	_paint.set_shader_parameter(&"rank", rank)
+	_paint.set_shader_parameter(&"suit", suit)
+	_paint.set_shader_parameter(&"kept", Kept.CASED if is_cased() else Kept.PLAINLY if kept == Kept.CASED else kept)
 	_paint.set_shader_parameter(&"tint", color)
-	_paint.set_shader_parameter(&"page", Paper.EDGE)
+	_paint.set_shader_parameter(&"page", _stock())
 	_paint.set_shader_parameter(&"ink", Palette.INK)
 	_paint.set_shader_parameter(&"mark", Palette.LIT)
-	_paint.set_shader_parameter(&"edge", Paper.EDGE if rank == 0 else Paper.EDGE.lerp(Growth.TIERS[rank][2], 0.75))
+	_paint.set_shader_parameter(&"edge", _rim() if rank == 0 else _rim().lerp(Growth.TIERS[rank][2], 0.75))
+	_paint.set_shader_parameter(&"rim", RIMS[suit])
+	_paint.set_shader_parameter(&"lined", LINED[suit])
+	_paint.set_shader_parameter(&"rough", ROUGH[suit] * lerpf(ROUGHEST, CLEANEST, clampf((rank + int(kept == Kept.CASED)) / 3.0, 0.0, 1.0)))
+	_paint.set_shader_parameter(&"gems", _gems())
+	var hole := window()
+	_art.position = hole.position + Vector2(0.0, LABEL)
+	_art.size = hole.size
+	_paint.set_shader_parameter(&"window", Vector4(hole.position.x, hole.position.y, hole.size.x, hole.size.y))
 	_paint.set_shader_parameter(&"cut", float(absi(title.hash()) % 97))
+
+
+## What its words stand on, by its game.
+func page() -> Color:
+	return page_of(suit)
+
+
+static func page_of(of_suit: Suit) -> Color:
+	match of_suit:
+		Suit.RISE:
+			return Paper.EDGE.lerp(Palette.TEXT, 0.6)
+		Suit.ARTIFACT:
+			return Paper.EDGE.lerp(Palette.LIT, 0.22).darkened(0.08)
+		Suit.WEAPON:
+			return Paper.EDGE.lerp(Palette.ICE, 0.45)
+	return Paper.EDGE
+
+
+## What its words are written in: ink, in every game.
+static func words_of(_of_suit: Suit) -> Color:
+	return Palette.INK
+
+
+## A colour as it is printed on a card of this game: darkened until it can be read on its paper.
+static func printed(tint: Color, of_suit: Suit) -> Color:
+	return Palette.inked(tint, page_of(of_suit))
+
+
+## The card itself, under its plates: a rune's is stone in the rune's colour.
+func _stock() -> Color:
+	return Palette.INK.lerp(color, 0.5) if suit == Suit.RUNE else page()
+
+
+func _rim() -> Color:
+	match suit:
+		Suit.RUNE:
+			return Palette.INK
+	return page()
+
+
+## The middle of its row of gems.
+func _gems() -> Vector2:
+	var half := 7.5 * maxi(0, rank - 1)
+	match suit:
+		Suit.RISE:
+			return Vector2(size.x - 24.0 - half, 25.0)
+		Suit.RUNE:
+			return Vector2(size.x - 27.0 - half, window().end.y + 15.5)
+		Suit.ARTIFACT:
+			return Vector2(size.x / 2.0, window().position.y)
+	return Vector2(size.x - 30.0 - half, 26.0)
+
+
+## Whether it lies in a case with its grade: only a legendary card does, and not one kept badly. A lesser card kept
+## as well is cut cleaner and no more.
+func is_cased() -> bool:
+	return rank == 3 and kept != Kept.BADLY
+
+
+## Whether its sheets may be seen: not while it lies face down.
+func _is_shown() -> bool:
+	return is_settled() or _turns_at < 0.0 or _since >= _turns_at + TURN_OVER / 2.0
 
 
 ## Where he turns it: towards the mouse when that is on it, else a slow sway while it is marked.
@@ -396,6 +511,8 @@ func _process(delta: float) -> void:
 	_tilt = _tilt.lerp(_leaning() * moves, follow)
 	_lift = lerpf(_lift, float(is_marked() and is_settled()), follow)
 	_dim = lerpf(_dim, float(aside or not is_open()), follow)
+	_fan = lerpf(_fan, float(_is_shown()), 1.0 - exp(-FAN * delta)) if _is_shown() else 0.0
+	_paint.set_shader_parameter(&"fan", _fan * (1.0 + FAN_MARKED * _lift * moves))
 	struck = maxf(0.0, struck - delta * FLASH_FADE)
 	if spinning:
 		_art.queue_redraw()
@@ -430,44 +547,192 @@ func _draw_art() -> void:
 		_art.draw_texture_rect(picture, Rect2(hole.get_center() - Vector2(side, side) / 2.0, Vector2(side, side)), false)
 
 
+## The plates of its game and all it says.
 func _draw_words() -> void:
-	var font := ThemeDB.fallback_font
-	var wide := size.x - 2.0 * MARGIN
-	# The largest size its whole name fits in.
-	var name_size := TypeScale.SMALL
-	for one: int in [TypeScale.LEAD, TypeScale.LIST, TypeScale.BODY]:
-		if _wide(font, title, one) <= wide:
-			name_size = one
-			break
-	_words_on.draw_string(font, Vector2(MARGIN, WINDOW_TOP - 14.0), fit(title, name_size, wide), HORIZONTAL_ALIGNMENT_LEFT, -1, name_size, Palette.INK)
-	var at := Vector2(MARGIN, window().end.y + 20.0)
-	# What it is: how rare, or what kind of thing.
 	var kind := tag.to_upper() if tag != "" else note
-	if kind != "":
-		_words_on.draw_string(font, at, fit(kind, TypeScale.SMALL, wide), HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.SMALL, Palette.inked(tag_color if tag != "" else note_color, Paper.EDGE))
-	at.y += 8.0
-	# At the foot what he holds of it, or why he cannot have it.
-	var foot := _paragraph(locked if locked != "" else held, TypeScale.SMALL, wide, 2)
-	var foot_top := size.y - MARGIN - foot.get_size().y
-	if locked != "" or held != "":
-		foot.draw(_words_on.get_canvas_item(), Vector2(MARGIN, foot_top), Palette.inked(Palette.WORSE if locked != "" else Palette.QUIET, Paper.EDGE))
-	else:
-		foot_top = size.y - MARGIN
-	var line_tall := font.get_height(TypeScale.BODY)
-	var said := _paragraph(body, TypeScale.BODY, wide, maxi(1, int((foot_top - at.y) / line_tall)))
-	said.draw(_words_on.get_canvas_item(), at, Palette.INK)
+	var kind_tint := tag_color if tag != "" else note_color
+	match suit:
+		Suit.RISE:
+			_print_sports(kind)
+		Suit.RUNE:
+			_print_spell(kind, kind_tint)
+		Suit.ARTIFACT:
+			_print_woodcut(kind, kind_tint)
+		Suit.WEAPON:
+			_print_chrome(kind, kind_tint)
+	if is_cased():
+		_print_label()
+	var box := _text_box()
+	var pen := words_of(suit)
+	var middle := suit == Suit.ARTIFACT
+	var foot_words := locked if locked != "" else held
+	var foot_top := box.end.y
+	if foot_words != "":
+		var foot := _paragraph(foot_words, TypeScale.SMALL, box.size.x, 2, middle)
+		foot_top -= foot.get_size().y
+		foot.draw(_words_on.get_canvas_item(), Vector2(box.position.x, foot_top), printed(Palette.WORSE if locked != "" else Palette.QUIET, suit))
+		foot_top -= _foot_gap()
+		if suit == Suit.RISE:
+			# Ruled off, as a line of a table.
+			_words_on.draw_line(Vector2(box.position.x - 6.0, foot_top + 3.0), Vector2(box.end.x + 6.0, foot_top + 3.0), pen, 1.5)
+	var line_tall := ThemeDB.fallback_font.get_height(TypeScale.BODY)
+	var said := _paragraph(body, TypeScale.BODY, box.size.x, maxi(1, int((foot_top - box.position.y) / line_tall)), middle)
+	said.draw(_words_on.get_canvas_item(), box.position, pen)
+
+
+func _foot_gap() -> float:
+	return 6.0 if suit == Suit.RISE else 0.0
+
+
+## Where its body and its foot are written.
+func _text_box() -> Rect2:
+	var hole := window()
+	match suit:
+		Suit.RISE:
+			return Rect2(20.0, hole.end.y + 38.0, size.x - 40.0, size.y - 20.0 - hole.end.y - 38.0)
+		Suit.RUNE:
+			return Rect2(22.0, hole.end.y + 34.0, size.x - 44.0, size.y - 20.0 - hole.end.y - 34.0)
+		Suit.ARTIFACT:
+			return Rect2(22.0, hole.end.y + 36.0, size.x - 44.0, size.y - 19.0 - hole.end.y - 36.0)
+	return Rect2(16.0, hole.end.y + 42.0, size.x - 32.0, size.y - 16.0 - hole.end.y - 42.0)
+
+
+## The label of its case, above the card: who graded it and what it is at the left, its grade at the right.
+func _print_label() -> void:
+	var font := _type(0.6, 0.0, 1.0)
+	var paper := Rect2(-3.0, 5.0 - LABEL, size.x + 6.0, LABEL - 11.0)
+	_words_on.draw_rect(paper, Paper.EDGE.lerp(Palette.TEXT, 0.7))
+	_words_on.draw_rect(Rect2(paper.position, Vector2(paper.size.x, 5.0)), printed(Palette.DANGER, Suit.RISE))
+	_words_on.draw_rect(paper, Palette.INK, false, 1.5)
+	var grade_wide := _wide(font, GRADE_OF, TypeScale.LEAD)
+	var right := paper.end.x - 8.0
+	_words_on.draw_string(font, Vector2(right - grade_wide, paper.end.y - 5.0), GRADE_OF, HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.LEAD, Palette.INK)
+	var small := 11
+	var word_wide := _wide(font, GRADE, small)
+	_words_on.draw_string(font, Vector2(right - grade_wide - 8.0 - word_wide, paper.end.y - 6.0), GRADE, HORIZONTAL_ALIGNMENT_LEFT, -1, small, Palette.INK)
+	var room := paper.size.x - grade_wide - word_wide - 32.0
+	_words_on.draw_string(font, Vector2(paper.position.x + 8.0, paper.position.y + 17.0), fit(GRADER.to_upper(), small, room), HORIZONTAL_ALIGNMENT_LEFT, -1, small, Palette.INK)
+	_words_on.draw_string(ThemeDB.fallback_font, Vector2(paper.position.x + 8.0, paper.end.y - 6.0), fit(title, small, room), HORIZONTAL_ALIGNMENT_LEFT, -1, small, Palette.INK)
+
+
+## The largest of `sizes` the name fits `wide` in.
+func _name_size(font: Font, words: String, wide: float, sizes: Array[int]) -> int:
+	for one: int in sizes:
+		if _wide(font, words, one) <= wide:
+			return one
+	return sizes[-1]
+
+
+func _plate(rect: Rect2, fill: Color) -> void:
+	_words_on.draw_rect(rect, fill)
+	_words_on.draw_rect(rect, Palette.INK, false, 2.0)
+
+
+## A sports card: a panel in its colour about the picture, its kind in a corner, its name on a ribbon laid aslant over
+## the picture's foot, and a ruled box for what it does.
+func _print_sports(kind: String) -> void:
+	var font := _type(0.9, 0.18, 0.0)
+	var hole := window()
+	var team := Palette.INK.lerp(color, 0.62)
+	var panel := Rect2(12.0, 12.0, size.x - 24.0, hole.end.y + 22.0 - 12.0)
+	# About the window, not over it.
+	for part: Rect2 in [Rect2(panel.position, Vector2(panel.size.x, hole.position.y - panel.position.y)), Rect2(panel.position.x, hole.end.y, panel.size.x, panel.end.y - hole.end.y),
+			Rect2(panel.position.x, hole.position.y, hole.position.x - panel.position.x, hole.size.y), Rect2(hole.end.x, hole.position.y, panel.end.x - hole.end.x, hole.size.y)]:
+		_words_on.draw_rect(part, team)
+	_words_on.draw_rect(panel, Palette.INK, false, 2.0)
+	_words_on.draw_string(font, Vector2(20.0, 31.0), fit(kind.to_upper(), TypeScale.SMALL, size.x - 100.0), HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.SMALL, page())
+	var top := hole.end.y - 12.0
+	var ribbon: PackedVector2Array = [Vector2(6.0, top + 8.0), Vector2(size.x - 6.0, top), Vector2(size.x - 6.0, top + 28.0), Vector2(6.0, top + 36.0)]
+	_words_on.draw_colored_polygon(ribbon, Palette.INK)
+	_words_on.draw_polyline(ribbon + PackedVector2Array([ribbon[0]]), page(), 1.5)
+	var wide := size.x - 44.0
+	var name_size := _name_size(font, title, wide, [TypeScale.LEAD, TypeScale.LIST, TypeScale.BODY, TypeScale.SMALL])
+	_words_on.draw_set_transform(Vector2(18.0, top + 26.0), atan2(-8.0, size.x - 12.0))
+	_words_on.draw_string(font, Vector2.ZERO, fit(title, name_size, wide), HORIZONTAL_ALIGNMENT_LEFT, -1, name_size, page())
+	_words_on.draw_set_transform(Vector2.ZERO)
+	var box := _text_box().grow_individual(6.0, 6.0, 6.0, 4.0)
+	_words_on.draw_rect(box, Palette.INK, false, 1.5)
+
+
+## A card from a game of spells: a plate for its name, one for its kind, and a box of parchment for its words.
+func _print_spell(kind: String, kind_tint: Color) -> void:
+	var font := ThemeDB.fallback_font
+	var hole := window()
+	var plate := Rect2(15.0, 15.0, size.x - 30.0, 26.0)
+	_plate(plate, Paper.EDGE)
+	var wide := plate.size.x - 14.0
+	var name_size := _name_size(font, title, wide, [TypeScale.LIST, TypeScale.BODY, TypeScale.SMALL])
+	_words_on.draw_string(font, Vector2(plate.position.x + 7.0, plate.position.y + 19.0), fit(title, name_size, wide), HORIZONTAL_ALIGNMENT_LEFT, -1, name_size, Palette.INK)
+	_words_on.draw_rect(hole.grow(3.0), Palette.INK, false, 2.0)
+	var line := Rect2(15.0, hole.end.y + 5.0, size.x - 30.0, 21.0)
+	_plate(line, Paper.EDGE.darkened(0.1))
+	_words_on.draw_string(font, Vector2(line.position.x + 7.0, line.position.y + 15.5), fit(kind, TypeScale.SMALL, line.size.x - 60.0), HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.SMALL, Palette.inked(kind_tint, Paper.EDGE.darkened(0.1)))
+	_plate(_text_box().grow_individual(7.0, 5.0, 7.0, 5.0), Paper.EDGE)
+
+
+## An old card: ruled a second time inside its rim with a lozenge in each corner, its name in spaced capitals on a
+## scroll over the window's foot, its kind under that.
+func _print_woodcut(kind: String, kind_tint: Color) -> void:
+	var font := _type(0.2, 0.0, 2.0)
+	var hole := window()
+	var ruled := Rect2(Vector2.ZERO, size).grow(-14.0)
+	_words_on.draw_rect(ruled, Palette.INK, false, 1.0)
+	for corner: Vector2 in [ruled.position, Vector2(ruled.end.x, ruled.position.y), ruled.end, Vector2(ruled.position.x, ruled.end.y)]:
+		_words_on.draw_colored_polygon([corner + Vector2(0, -5), corner + Vector2(5, 0), corner + Vector2(0, 5), corner + Vector2(-5, 0)], Palette.INK)
+	var top := hole.end.y - 13.0
+	var left := 17.0
+	var right := size.x - 17.0
+	# Its two ends are cut as a swallow's tail.
+	var scroll: PackedVector2Array = [Vector2(left, top), Vector2(right, top), Vector2(right - 7.0, top + 13.0), Vector2(right, top + 26.0), Vector2(left, top + 26.0), Vector2(left + 7.0, top + 13.0)]
+	_words_on.draw_colored_polygon(scroll, Paper.EDGE)
+	_words_on.draw_polyline(scroll + PackedVector2Array([scroll[0]]), Palette.INK, 2.0)
+	var wide := right - left - 26.0
+	var shown := title.to_upper()
+	var name_size := _name_size(font, shown, wide, [TypeScale.LIST, TypeScale.BODY, TypeScale.SMALL, 12])
+	_words_on.draw_string(font, Vector2(left + 13.0, top + 13.0 + name_size * 0.36), fit(shown, name_size, wide), HORIZONTAL_ALIGNMENT_CENTER, wide, name_size, Palette.INK)
+	_words_on.draw_string(ThemeDB.fallback_font, Vector2(22.0, top + 44.0), fit(kind, TypeScale.SMALL, size.x - 44.0), HORIZONTAL_ALIGNMENT_CENTER, size.x - 44.0, TypeScale.SMALL, printed(kind_tint, suit))
+
+
+## A new card, on the same paper as the old ones: its kind on a tab of ink over the picture, its name large in
+## capitals, ruled under in ink with a bar of its colour.
+func _print_chrome(kind: String, kind_tint: Color) -> void:
+	var font := _type(0.7, 0.0, 1.0)
+	var hole := window()
+	var shown_kind := fit(kind.to_upper(), TypeScale.SMALL, size.x - 110.0)
+	_words_on.draw_rect(Rect2(6.0, 16.0, _wide(font, shown_kind, TypeScale.SMALL) + 20.0, 21.0), Palette.INK)
+	_words_on.draw_string(font, Vector2(16.0, 31.5), shown_kind, HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.SMALL, page().lerp(kind_tint, 0.5))
+	var wide := size.x - 32.0
+	var shown := title.to_upper()
+	var name_size := _name_size(font, shown, wide, [TypeScale.LEAD, TypeScale.LIST, TypeScale.BODY, TypeScale.SMALL])
+	_words_on.draw_string(font, Vector2(16.0, hole.end.y + 26.0), fit(shown, name_size, wide), HORIZONTAL_ALIGNMENT_LEFT, -1, name_size, Palette.INK)
+	var under := hole.end.y + 34.0
+	_words_on.draw_line(Vector2(16.0, under), Vector2(size.x - 16.0, under), Palette.INK, 1.5)
+	_plate(Rect2(16.0, under - 3.0, 38.0, 6.0), printed(color, suit))
+
+
+## The fallback font made heavier, slanted, or spaced out: each game sets its names its own way.
+static func _type(heavy: float, slant: float, spaced: float) -> Font:
+	var made := FontVariation.new()
+	made.base_font = ThemeDB.fallback_font
+	made.variation_embolden = heavy
+	made.variation_transform = Transform2D(Vector2(1.0, 0.0), Vector2(-slant, 1.0), Vector2.ZERO)
+	made.set_spacing(TextServer.SPACING_GLYPH, roundi(spaced))
+	return made
 
 
 ## Whether all of its body is printed, not cut with "…".
 func says_all() -> bool:
-	var room := size.y - MARGIN - window().end.y - 28.0
-	if held != "":
-		room -= _paragraph(held, TypeScale.SMALL, size.x - 2.0 * MARGIN, 2).get_size().y
-	return _paragraph(body, TypeScale.BODY, size.x - 2.0 * MARGIN, 99).get_size().y <= room
+	var box := _text_box()
+	var room := box.size.y
+	var foot_words := locked if locked != "" else held
+	if foot_words != "":
+		room -= _paragraph(foot_words, TypeScale.SMALL, box.size.x, 2).get_size().y + _foot_gap()
+	return _paragraph(body, TypeScale.BODY, box.size.x, 99).get_size().y <= room
 
 
-func _paragraph(words: String, font_size: int, wide: float, most: int) -> TextParagraph:
+func _paragraph(words: String, font_size: int, wide: float, most: int, middle := false) -> TextParagraph:
 	var lines := TextParagraph.new()
+	lines.alignment = HORIZONTAL_ALIGNMENT_CENTER if middle else HORIZONTAL_ALIGNMENT_LEFT
 	lines.width = wide
 	lines.max_lines_visible = most
 	lines.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

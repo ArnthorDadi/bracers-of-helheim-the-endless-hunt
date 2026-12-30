@@ -494,7 +494,7 @@ var open_pick := -1
 func rune_prizes() -> Array[Loot]:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = hash([map_seed_used, Vector2i(_boss_pick_at), depth])
-	return Loot.rune_choices(player.inventory.bracer.main_rune(), player.inventory.owned_runes(), dice).slice(0, Bare.boss_runes)
+	return Loot.keep(Loot.rune_choices(player.inventory.bracer.main_rune(), player.inventory.owned_runes(), dice).slice(0, Bare.boss_runes), dice, player.inventory.stat(&"find", 1.0))
 
 
 ## Three artifacts for him to take one of, by the dice of the place. `great` are only those with a larger boon and a price.
@@ -512,7 +512,7 @@ func relic_prizes(at: Vector2, great: bool) -> Array[Loot]:
 	var prizes: Array[Loot] = []
 	while prizes.size() < 3 and not open.is_empty():
 		prizes.append(Loot.of_artifact(open.pop_at(dice.randi() % open.size())))
-	return prizes
+	return Loot.keep(prizes, dice, player.inventory.stat(&"find", 1.0))
 
 
 ## A boss leaves a choice of support runes, champions one of great artifacts. The last of the run leaves
