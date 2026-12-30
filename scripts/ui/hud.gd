@@ -27,6 +27,8 @@ var _messages: Array[Array] = []
 ## Each is [title, text]. The first is on screen; the rest wait their turn.
 var _tips: Array[Array] = []
 var _tip_left := 0.0
+## What a lesson says for as long as it lasts: [title, text], where a tip stands. Empty for none.
+var _lesson: Array = []
 ## How far above the bottom a tip stands.
 const TIP_UP := 196.0
 ## The clock's line, and how far the boss's name and bar stand under where they would without it.
@@ -75,6 +77,15 @@ func show_tip(title: String, text: String) -> void:
 	_tips.append([title, text])
 	if _tips.size() == 1:
 		_tip_left = TIP_TIME
+
+
+## A line that stays until he has done what it says: teach("", "") takes it away.
+func teach(title: String, text: String) -> void:
+	_lesson = [] if text == "" else [title, text]
+
+
+func lesson_words() -> String:
+	return "" if _lesson.is_empty() else _lesson[1]
 
 
 func _ending() -> bool:
@@ -186,7 +197,9 @@ func _draw() -> void:
 		var message := _messages[_messages.size() - 1 - i]
 		_text(message[0], Vector2(EDGE, size.y - 128 - i * 24), TypeScale.LIST, Color(message[1], minf(1.0, message[2])))
 	if not _tips.is_empty() and not player.is_dead() and not _card.is_shown():
-		_draw_tip()
+		_draw_tip(_tips[0], minf(1.0, minf(_tip_left, TIP_TIME - _tip_left) * 3.0))
+	elif not _lesson.is_empty() and not player.is_dead() and not _card.is_shown():
+		_draw_tip(_lesson, 1.0)
 	if not player.is_dead():
 		# Under the minimap.
 		_clear.draw(self, Vector2(size.x - 30, 330 + UNDER_EXP))
@@ -194,19 +207,18 @@ func _draw() -> void:
 
 
 ## One line low in the middle, on a dark band so it reads over a fight.
-func _draw_tip() -> void:
+func _draw_tip(said: Array, alpha: float) -> void:
 	var font := ThemeDB.fallback_font
-	var title: String = _tips[0][0] + "  "
+	var title: String = said[0] + "  "
 	var title_width := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, TIP_SIZE).x
-	var width := title_width + font.get_string_size(_tips[0][1], HORIZONTAL_ALIGNMENT_LEFT, -1, TIP_SIZE).x
-	var alpha := minf(1.0, minf(_tip_left, TIP_TIME - _tip_left) * 3.0)
+	var width := title_width + font.get_string_size(said[1], HORIZONTAL_ALIGNMENT_LEFT, -1, TIP_SIZE).x
 	var left := (size.x - width) / 2.0
 	# Above the lines of messages on the left, which reach the middle when they are long.
 	var y := size.y - TIP_UP
 	draw_rect(Rect2(left - 18, y - 24, width + 36, 36), Color(Palette.SHADE, Palette.SHADE.a * alpha))
 	draw_rect(Rect2(left - 18, y - 24, 4, 36), Color(TIP_COLOR, alpha))
 	_text(title, Vector2(left, y), TIP_SIZE, Color(TIP_COLOR, alpha))
-	_text(_tips[0][1], Vector2(left + title_width, y), TIP_SIZE, Color(Palette.TEXT, alpha))
+	_text(said[1], Vector2(left + title_width, y), TIP_SIZE, Color(Palette.TEXT, alpha))
 
 
 ## What the clock shows, as minutes and seconds.

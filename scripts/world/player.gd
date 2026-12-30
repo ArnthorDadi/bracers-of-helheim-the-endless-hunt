@@ -102,6 +102,9 @@ var hand := &""
 var last_scene: LastScene
 ## The last of the run lies dead: nothing hurts him any more.
 var won := false
+## A stand-in on a stage that shows an enemy off (ShowStage): no key moves him, he throws nothing, and a blow only
+## reddens him.
+var puppet := false
 
 var _facing := Vector2.RIGHT
 var _face_aim_left := 0.0
@@ -184,11 +187,11 @@ func _process(delta: float) -> void:
 	_beacon.visible = _beacon.modulate.a > 0.0
 	if use_mouse:
 		aim = Iso.to_ground(level.get_local_mouse_position())
-	var move := Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
+	var move := Vector2.ZERO if puppet else Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
 	dodges = minf(max_dodges(), dodges + delta / dodge_refill())
 	heal(inventory.stat(&"regen", 0.0) * delta)
 	# The key press that closed a menu is not a dodge.
-	if Input.is_action_just_pressed(&"dodge") and Engine.get_process_frames() != _unpaused_at:
+	if not puppet and Input.is_action_just_pressed(&"dodge") and Engine.get_process_frames() != _unpaused_at:
 		_start_dodge(move)
 	if is_dodging():
 		_dodge(delta)
@@ -197,7 +200,7 @@ func _process(delta: float) -> void:
 		if is_instance_valid(_dash):
 			_dash.hold_to(ground)
 	var prey: Draugr = level.nearest_enemy(ground, AUTO_RANGE) if Settings.auto_fire else null
-	for i: int in skills.size():
+	for i: int in 0 if puppet else skills.size():
 		cooldowns[i] = maxf(0.0, cooldowns[i] - delta)
 		if Spear.wields(skills[i].rune):
 			spear.wield(i, delta, prey)
@@ -213,7 +216,7 @@ func _process(delta: float) -> void:
 				aim = mark.ground
 				_auto_casts += 1
 				_cast(i, mark)
-	for i: int in side_skills.size():
+	for i: int in 0 if puppet else side_skills.size():
 		side_cooldowns[i] = maxf(0.0, side_cooldowns[i] - delta)
 		if side_cooldowns[i] > 0.0:
 			continue
@@ -238,7 +241,7 @@ func _process(delta: float) -> void:
 	_body.animate(delta, _dodge_way * 2.5 if is_dodging() else move * (1.0 + sprint()), _facing)
 	_body.dash(Iso.to_screen(_dodge_way).normalized(), _dodge_left / _dodge_time)
 	spear.pose(delta)
-	_bar.visible = _arrive_left <= 0.0
+	_bar.visible = _arrive_left <= 0.0 and not puppet
 	_bar.update(health, max_health(), delta)
 	queue_redraw()
 	if _arrive_left > 0.0:
@@ -405,6 +408,12 @@ func heading() -> Vector2:
 func take_damage(amount: float, heavy := false, attacker := "", element := &"") -> void:
 	if is_dead() or _taken or won or _grace_left > 0.0 or is_dodging() or Bare.deathless:
 		return
+	if puppet:
+		_grace_left = HIT_GRACE
+		_body.modulate = Color(3.0, 0.6, 0.6)
+		_hurt_tint = create_tween()
+		_hurt_tint.tween_property(_body, "modulate", Color.WHITE, 0.2)
+		return
 	_grace_left = HIT_GRACE
 	_lose(amount, heavy, attacker, element)
 
@@ -412,7 +421,7 @@ func take_damage(amount: float, heavy := false, attacker := "", element := &"") 
 ## Fire under him. It burns whether or not something has just hit him, and it spares him nothing that comes after:
 ## else he would be safe from the dead in it. Returns whether it did.
 func burn(amount: float, whose: String) -> bool:
-	if amount <= 0.0 or is_dead() or _taken or won or is_dodging() or _arrive_left > 0.0 or Bare.deathless:
+	if amount <= 0.0 or is_dead() or _taken or won or is_dodging() or _arrive_left > 0.0 or Bare.deathless or puppet:
 		return false
 	var sparks := Dust.create(ground, 6, Vector2.ZERO)
 	sparks.color = Mire.LAVA_HOT

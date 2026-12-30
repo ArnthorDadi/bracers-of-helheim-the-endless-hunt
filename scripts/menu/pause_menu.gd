@@ -7,6 +7,8 @@ signal left
 signal settings_changed
 ## The page that turns the run's numbers.
 signal dev_wanted
+## He asked in the settings to be told everything again.
+signal hints_wanted
 
 var _page: MenuList
 var _in_settings := false
@@ -63,6 +65,7 @@ func _show_settings() -> void:
 	menu.closed.connect(back)
 	menu.controls_wanted.connect(_show_controls)
 	menu.changed.connect(settings_changed.emit)
+	menu.hints_wanted.connect(hints_wanted.emit)
 	_swap(menu)
 
 
