@@ -157,6 +157,8 @@ func _run() -> void:
 		await _check_finds()
 	if _part == "rounds":
 		await _check_rounds()
+	if _part == "learn":
+		await _check_first_hunt()
 	if _part == "rooms":
 		await _check_shut_rooms()
 		await _check_shrine_and_waves()
@@ -437,6 +439,138 @@ func _open_floor(blocks := 7) -> void:
 
 func _wait_real(seconds: float) -> void:
 	await _frames(roundi(seconds * 60.0))
+
+
+## Into a room he has not been in, a few steps from its middle.
+func _step_into(room: RoomPlan.Room) -> void:
+	_main.player.ground = DungeonMap.to_ground(Vector2(room.middle())) + Vector2(0, 230)
+	await _frames(8)
+
+
+func _fell_room(room: RoomPlan.Room) -> void:
+	for foe: Draugr in _main.level.foes_in(room):
+		foe.take_hit({&"physical": 1e9}, Vector2.ZERO)
+	await _frames(100)
+
+
+func _next_fight() -> RoomPlan.Room:
+	var level := _main.level
+	return level.map.plan.rooms.filter(func(one: RoomPlan.Room) -> bool: return one.kind == RoomPlan.Kind.FIGHT and not level.been.has(one))[0]
+
+
+## A first hunt teaches itself: keys on the floor, three rooms that each hold one lesson, a card for whoever he has not
+## met, and none of it twice.
+func _check_first_hunt() -> void:
+	seed(11)
+	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	_main.save_path = ""
+	_main.shows_intro = false
+	_main.teaches = true
+	root.add_child(_main)
+	await process_frame
+	_main.start_map(1, 11)
+	var level := _main.level
+	var player := _main.player
+	var hud := _main.hud
+	var met := _main.keep.met
+	player.use_mouse = false
+	level.levels = false
+	Bare.deathless = true
+	Settings.auto_fire = false
+	await _frames(30)
+	_expect("a first hunt has four lessons to give: %s" % [level.lessons], level.lessons == Main.LESSONS)
+	var move: FloorSign = level._signs.get(&"move")
+	_expect("the keys he moves with lie on the floor where he starts", move != null and move.keys().size() == 4 and level.map.room_at(DungeonMap.to_cell(Iso.to_ground(move.position))).kind == RoomPlan.Kind.START
+		and level.sees(move))
+	_expect("nothing is said, and nothing stops", hud.lesson_words() == "" and not paused and not _main.meet_view.visible)
+	var first := _next_fight()
+	await _step_into(first)
+	_expect("he has moved: that lesson is done, and its keys go", met.has("lesson: move") and not level.lessons.has(&"move") and move._fading)
+	_expect("the first room of the dead holds one of them: %d" % level.foes_in(first).size(), level.lesson == &"hammer" and level.foes_in(first).size() == 1 and level.foes_in(first)[0].kind == &"draugr" and level._ambushes_in(first).is_empty())
+	_expect("and a line says how he strikes: %s" % hud.lesson_words(), hud.lesson_words().contains("Strike") and level.shut_room == first)
+	await _frames(60)
+	_expect("no card for one who has no trick", not _main.meet_view.visible and not paused)
+	await _fell_room(first)
+	_expect("it falls, the room opens, and the line is gone", level.shut_room == null and met.has("lesson: hammer") and hud.lesson_words() == "")
+	var second := _next_fight()
+	await _step_into(second)
+	var spearman := level.foes_in(second)[0] if level.foes_in(second).size() == 1 else null
+	_expect("the second holds one spearman who stands more than one blow", level.lesson == &"dodge" and spearman is Spearman and spearman.health == Level.LESSON_HEALTH)
+	var dodge: FloorSign = level._signs.get(&"dodge")
+	_expect("the key he dodges with lies on its floor, and a line names it", dodge != null and dodge.keys().size() == 1 and level.map.room_at(DungeonMap.to_cell(Iso.to_ground(dodge.position))) == second
+		and hud.lesson_words().contains("Dodge"))
+	await _frames(50)
+	var card := _main.meet_view
+	_expect("a moment later the fight stands still, and a card says who he is: %s" % card.heading, card.visible and paused and card.heading == "Spearmen" and card._said.text.contains("thrust") and card.line.contains("New"))
+	var shown := card._stage.shown
+	_expect("on the card stands one like him, and a hunter no key moves", shown is Spearman and shown != spearman and card._stage.level.player.puppet and card._stage.level.is_show)
+	var stood := spearman.ground
+	var thrusts := 0
+	Input.action_press(&"move_right")
+	var stand_in := card._stage.level.player.ground
+	for frame: int in 300:
+		await process_frame
+		thrusts += int((shown as Spearman).is_thrusting())
+	Input.action_release(&"move_right")
+	_expect("there he does what he does, again and again: %d frames of it" % thrusts, thrusts > 30)
+	_expect("while the real one waits, and nothing is taken from the hunter on the card", spearman.ground == stood and card._stage.level.player.ground == stand_in and player.health == player.max_health())
+	card.go_on()
+	await _frames(3)
+	_expect("Enter, and the fight goes on", not card.visible and not paused and card._stage.level == null)
+	_expect("he is not shown again", met.has("Spearmen"))
+	Input.action_press(&"dodge")
+	await _frames(3)
+	Input.action_release(&"dodge")
+	await _frames(40)
+	_expect("he dodges: that lesson is done, its line and its key go", met.has("lesson: dodge") and hud.lesson_words() == "" and (not is_instance_valid(dodge) or dodge._fading))
+	await _fell_room(second)
+	var third := _next_fight()
+	await _step_into(third)
+	_expect("the third holds a small horde, and no words: %d" % level.foes_in(third).size(), level.lesson == &"horde" and level.foes_in(third).size() == Level.LESSON_HORDE and hud.lesson_words() == "")
+	await _fell_room(third)
+	_expect("with that he has learned it all: %s" % [met], level.lessons.is_empty() and Main.LESSONS.all(func(which: StringName) -> bool: return met.has(Main.LESSON + which)) and _main.lessons_left().is_empty())
+	var fourth := _next_fight()
+	await _step_into(fourth)
+	_expect("the next room is as the dice made it: %d" % level.foes_in(fourth).size(), level.lesson == &"" and level.foes_in(fourth).size() >= 4)
+	card.close()
+	paused = false
+	# The boss has a card too, once.
+	_main.start_map(1, 11)
+	await _frames(20)
+	_expect("the next hunt has no lessons, and no keys on the floor", level.lessons.is_empty() and level._signs.is_empty() and level.foes_in(_next_fight()).size() >= 4)
+	player.ground = level.map.boss_at() + Vector2(0, 150)
+	await _frames(60)
+	_expect("before a boss the fight stands still too: %s" % card.heading, card.visible and paused and card.heading == Level.BOSS_TITLES[0] and card.line.contains("boss") and card._said.text == Level.BOSS_WAYS[0] and card._stage.shown is Jarl)
+	card.go_on()
+	await _frames(3)
+	_main.start_map(1, 11)
+	await _frames(20)
+	player.ground = level.map.boss_at() + Vector2(0, 150)
+	await _frames(60)
+	_expect("but not the second time", not card.visible and not paused and level.awake.has(level.boss))
+	_main.start_map(4, 11)
+	await _frames(20)
+	player.ground = level.map.boss_at() + Vector2(0, 150)
+	await _frames(60)
+	_expect("in the next phase he has learned something, and the card says only that: %s" % card._said.text, card.visible and card._said.text == Level.LEARNED_WAYS[0])
+	card.go_on()
+	await _frames(3)
+	# Asked for in the settings, all of it comes again.
+	_main.forget_lessons()
+	_expect("Show hints again: everything is told anew", met.is_empty() and _main.lessons_left() == Main.LESSONS)
+	# The first fall says what is not lost.
+	Bare.deathless = false
+	player.fall_now("a test")
+	await _frames(5)
+	_expect("the first fall says that souls stay", _main.fall_screen.lesson.contains("Souls") and met.has("lesson: fall"))
+	_main.hunt_again()
+	await _frames(20)
+	_expect("and a hunt after it gives the lessons he has not done", level.lessons == Main.LESSONS)
+	player.fall_now("a test")
+	await _frames(5)
+	_expect("the second fall does not", _main.fall_screen.lesson == "")
+	Bare.deathless = false
+	await _close()
 
 
 ## Three rounds: the dead grow, the bosses learn, champions hold two arenas, and all three bosses end it together.

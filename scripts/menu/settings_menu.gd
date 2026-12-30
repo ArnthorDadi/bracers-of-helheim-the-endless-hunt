@@ -6,6 +6,8 @@ signal closed
 signal changed
 ## He asked what the keys do.
 signal controls_wanted
+## He wants to be told everything again: the lessons of a first hunt, and who each of the dead is.
+signal hints_wanted
 ## He wants all of his progress gone.
 signal wipe_wanted
 
@@ -52,6 +54,10 @@ func _ready() -> void:
 		Settings.brightness = value
 		_commit())
 	add_item("Controls", controls_wanted.emit)
+	var again := add_item("Show hints again")
+	again.pressed.connect(func() -> void:
+		hints_wanted.emit()
+		again.text = "Hints will show again")
 	add_item("Reset to defaults", _reset)
 	if can_wipe:
 		tint(add_item("Delete my progress", wipe_wanted.emit), Palette.DANGER.darkened(0.15), Palette.DANGER)

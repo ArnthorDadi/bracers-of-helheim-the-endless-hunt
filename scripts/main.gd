@@ -34,6 +34,24 @@ var _realms_told: Array[Biome.Kind] = []
 var ceremonies := true
 ## Where the hoard stands whose prize he is choosing.
 var _hoard_at := Vector2.ZERO
+## Whether the game teaches itself to him: cards for whom he meets, and the lessons of a first hunt. The start menu
+## turns it on. Scripted runs leave it off.
+var teaches := false
+## Seconds he sees one he has not met before its card stops the fight.
+const MEET_WAIT := 0.45
+var meet_view := MeetView.new()
+## Those whose card is still to come, each [enemy, title, words], and in how long.
+var _to_meet: Array[Array] = []
+var _meet_in := 0.0
+## How many names he knew when his save was last written.
+var _met_kept := 0
+## The lessons of a first hunt, in the order they are given, and the name each is kept under once he has done it.
+const LESSONS: Array[StringName] = [&"move", &"hammer", &"dodge", &"horde"]
+const LESSON := "lesson: "
+## Blows he may take without dodging before he is told the key once more.
+const UNDODGED := 3
+const FALL_LESSON := "Souls and renown outlast every fall. Spend them under Collection in the menu."
+var _undodged := 0
 
 @onready var level: Level = $Level
 @onready var player: Player = $Level/Actors/Player
@@ -69,6 +87,7 @@ func _ready() -> void:
 			ScreenFrame.top().resumed())
 	pause_menu.left.connect(leave)
 	pause_menu.dev_wanted.connect(open_dev)
+	pause_menu.hints_wanted.connect(forget_lessons)
 	# Under every menu, over the game's own words.
 	fall_screen.player = player
 	fall_screen.clock = func() -> float: return level.hit_stop.real_delta
@@ -82,6 +101,15 @@ func _ready() -> void:
 	hoard_view.chosen.connect(_take_prize)
 	$Interface.add_child(hoard_view)
 	$Interface.add_child(level_view)
+	$Interface.add_child(meet_view)
+	level.cards = teaches
+	level.lesson_began.connect(_begin_lesson)
+	level.lesson_done.connect(_end_lesson)
+	player.hurt.connect(_count_blow)
+	level.met.connect(func(enemy: Draugr, title: String, words: Array[String]) -> void:
+		if _to_meet.is_empty():
+			_meet_in = MEET_WAIT
+		_to_meet.append([enemy, title, words]))
 	# Over it, for it stays while he chooses.
 	exp_bar = ExpBar.create(hud, level_view)
 	$Interface.add_child(exp_bar)
@@ -106,6 +134,8 @@ func _ready() -> void:
 	level.finished.connect(_travel, CONNECT_DEFERRED)
 	player.died.connect(func() -> void:
 		fall_screen.fell(level, player.last_hit_by)
+		# The first fall is a lesson too: what he earned is not lost.
+		fall_screen.lesson = FALL_LESSON if teaches and player.inventory.meet(LESSON + "fall") else ""
 		# At once, so leaving the game on the way down does not undo it.
 		keep.end_run(level.depth, false)
 		Sound.play(&"death")
@@ -123,6 +153,9 @@ func _read_keep() -> void:
 			if not SaveFile.write(save_path, keep):
 				hud.show_message("Could not save the game!", Palette.DANGER))
 	player.inventory.boons = keep.boons
+	# What he has been told of is one list, his for good.
+	player.inventory.met = keep.met
+	_met_kept = keep.met.size()
 
 
 ## A boss pays renown: a handful the first time he falls, and a little every time after.
@@ -146,8 +179,9 @@ func _keep_souls() -> void:
 ## An artifact held for the first time is in his collection from then on.
 func _keep_finds() -> void:
 	var fresh := player.inventory.artifacts.held.filter(func(id: StringName) -> bool: return not keep.seen.has(id))
-	if not fresh.is_empty():
+	if not fresh.is_empty() or keep.met.size() != _met_kept:
 		keep.seen.append_array(fresh)
+		_met_kept = keep.met.size()
 		keep.changed.emit()
 
 
@@ -164,6 +198,8 @@ func _take_prize(prize: Loot) -> void:
 			# One that lengthens the clock does so for the stage he stands in too.
 			var clock := level.stage_time()
 			hud.show_message(player.inventory.take_artifact(prize.artifact), prize.color())
+			if teaches and player.inventory.meet("Artifacts"):
+				hud.show_tip("Artifacts", "Yours until this hunt ends. They stand at the top left.")
 			if level.is_timed():
 				level.time_left += level.stage_time() - clock
 			Sound.play(&"equip")
@@ -171,6 +207,8 @@ func _take_prize(prize: Loot) -> void:
 			# One he has grows, and a support goes into a socket of its own or replaces the one he chose.
 			var opens := player.inventory.opens_socket(prize.rune)
 			hud.show_message(player.inventory.take_rune(prize, hoard_view.replaced), prize.color())
+			if teaches and player.inventory.meet("Runes"):
+				hud.show_tip("Runes", "They change how your skill strikes, until this hunt ends.")
 			Sound.play(&"socket")
 			if opens:
 				_socket_opens()
@@ -239,6 +277,67 @@ func _process(delta: float) -> void:
 	if not get_tree().paused and not player.is_dead() and not fall_screen.is_ending():
 		_bare_seconds += delta
 		player.tally.seconds = _bare_seconds
+	_tick_meetings()
+	if player.is_dodging():
+		_undodged = 0
+
+
+## Everything he has been told of is told again: the cards, the lines, and from the next hunt the lessons.
+func forget_lessons() -> void:
+	keep.met.clear()
+	_met_kept = 0
+	keep.changed.emit()
+
+
+## The lessons he has not done yet. They are given on the first stage of a hunt, until each is done.
+func lessons_left() -> Array[StringName]:
+	var left: Array[StringName] = []
+	if teaches:
+		left.assign(LESSONS.filter(func(which: StringName) -> bool: return not keep.met.has(LESSON + which)))
+	return left
+
+
+func _begin_lesson(which: StringName) -> void:
+	var skill := player.inventory.bracer.main_rune()
+	match which:
+		&"hammer":
+			# The spear is swung by hand, and says so itself.
+			if skill != null and not Spear.wields(skill):
+				if Settings.auto_fire:
+					hud.teach(skill.title, "strikes by itself. Stay near them.")
+				else:
+					hud.teach(Keys.name_of(&"skill_1"), "Strike with %s. Aim with the pointer." % skill.title)
+		&"dodge":
+			hud.teach(Keys.name_of(&"dodge"), "Dodge. Nothing hurts you while you roll.")
+
+
+func _end_lesson(which: StringName) -> void:
+	player.inventory.meet(LESSON + which)
+	if which != &"move":
+		hud.teach("", "")
+
+
+## One who is hit again and again and never rolls is told the key once more, while he is still learning.
+func _count_blow(_share: float) -> void:
+	if not teaches or keep.met.has(LESSON + "horde") or player.is_dead():
+		return
+	_undodged += 1
+	if _undodged == UNDODGED:
+		hud.show_tip(Keys.name_of(&"dodge"), "Dodge. Nothing hurts you while you roll.")
+
+
+## The cards of those he has just seen for the first time, a moment after he saw them, and not over another screen.
+func _tick_meetings() -> void:
+	if _to_meet.is_empty() or get_tree().paused:
+		return
+	_meet_in -= level.hit_stop.real_delta
+	if _meet_in > 0.0:
+		return
+	if not player.is_dead():
+		for one: Array in _to_meet:
+			# One who fell in that moment is still told of: his card stands empty.
+			meet_view.meet(level, one[0] if is_instance_valid(one[0]) else null, one[1], one[2])
+	_to_meet.clear()
 
 
 ## The fight stands still while the hoard's reels spin and he takes one prize. Without the ceremony he is
@@ -404,6 +503,10 @@ func _tell_realm(depth: int) -> void:
 
 
 func start_map(depth: int, map_seed := randi(), realm := Biome.Kind.BARROW) -> void:
+	level.lessons = lessons_left() if depth == 1 else ([] as Array[StringName])
+	# Whoever he met a moment ago is gone with the old stage.
+	_to_meet.clear()
+	hud.teach("", "")
 	level.build(depth, map_seed, realm)
 	_apply_settings()
 	_arrive()

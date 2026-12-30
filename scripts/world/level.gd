@@ -22,6 +22,8 @@ signal hoard_opened(prizes: Array[Loot], at: Vector2, golden: bool, title: Strin
 ## Big words across the screen, about something at `at` on the screen plane.
 ## A few words about a kind of enemy the player meets for the first time.
 signal tip(title: String, text: String)
+## He sees one of these for the first time: who, under what name, and in a line or two what to do about it.
+signal met(enemy: Draugr, title: String, words: Array[String])
 signal announced(title: String, line: String, color: Color, at: Vector2)
 
 const DRAUGR: PackedScene = preload("res://scenes/draugr.tscn")
@@ -92,6 +94,26 @@ const LANDMARK_ROOM := 2.2
 @export var player: Player
 
 var depth := 1
+## Whether one he meets for the first time is shown on a card of its own (`met`). Without it, in a line (`tip`).
+var cards := false
+## The lessons of a first hunt that this stage still gives, in the order he gets them (Main sets them before it is built):
+## &"move" in the room he starts in, and the rest one each in the rooms of the dead as he comes into them, whichever way
+## he goes. Such a room holds only what its lesson needs.
+var lessons: Array[StringName] = []
+## The lesson of the room that is shut, or &"".
+var lesson := &""
+## Those the rooms of this stage have yet to give. A room gives the next, whether or not he did what the last asked.
+var _to_give: Array[StringName] = []
+## A lesson has been put before him, and he has done what it asks.
+signal lesson_began(which: StringName)
+signal lesson_done(which: StringName)
+## What is drawn on the floor for a lesson, by the lesson.
+var _signs: Dictionary[StringName, FloorSign] = {}
+## The one spearman of the dodge lesson stands this much: the hammer would fell him before he ever thrust.
+const LESSON_HEALTH := 110.0
+const LESSON_HORDE := 6
+## A stage that only shows something off (ShowStage): no rooms, no sound, and nothing in it counts.
+var is_show := false
 
 ## What this map is made of.
 var biome := Biome.of(Biome.Kind.BARROW)
@@ -180,7 +202,7 @@ var _kills_this_frame := 0
 
 
 func _process(delta: float) -> void:
-	if map == null:
+	if map == null or is_show:
 		return
 	# Draugr awake: the music's fight layer is heard.
 	Sound.set_fight(not awake.is_empty())
@@ -192,6 +214,7 @@ func _process(delta: float) -> void:
 	if locks and not sealed and is_guarded() and map.in_arena(cell):
 		seal_arena()
 	_tick_room(delta)
+	_tick_lessons()
 	_tick_finale(delta)
 	if not is_swept and not is_guarded() and portal != null and left() == 0 and hidden() == 0:
 		_empty_for += delta
@@ -262,6 +285,12 @@ func build(p_depth: int, map_seed: int, realm := Biome.Kind.BARROW) -> void:
 	_populate()
 	for enemy: Draugr in enemies:
 		enemy.unseen = _waits_in_room(enemy)
+	_signs.clear()
+	lesson = &""
+	_to_give = lessons.filter(func(which: StringName) -> bool: return which != &"move")
+	if lessons.has(&"move"):
+		_lay_sign(&"move", map.start_at() + Vector2(0, 120))
+		lesson_began.emit(&"move")
 	_veil.hide_things()
 	_come_into(map.plan.of_kind(RoomPlan.Kind.START)[0])
 
@@ -368,6 +397,7 @@ func wake(enemy: Draugr) -> void:
 		enemy.wake()
 		_call_pack(enemy)
 		if enemy is Boss and is_guard(enemy):
+			_meet_boss(enemy as Boss)
 			Sound.play_music(&"boss")
 			player.camera.shake(8.0)
 			# Not in the middle of a fight with another.
@@ -377,7 +407,27 @@ func wake(enemy: Draugr) -> void:
 		else:
 			sound(&"draugr_wake", enemy.ground)
 		if enemy.tip != "" and player.inventory.meet(enemy.tip_title):
-			tip.emit(enemy.tip_title, enemy.tip)
+			if cards:
+				met.emit(enemy, enemy.tip_title, [enemy.tip] as Array[String])
+			else:
+				tip.emit(enemy.tip_title, enemy.tip)
+
+
+## What is said of a boss under this name is not said again: his way of fighting, and what he has learned since.
+const LEARNED := "learned: "
+
+
+## The first time he stands before a boss, and the first time before one who has learned something, a card says how he fights.
+func _meet_boss(lord: Boss) -> void:
+	if not cards or is_show:
+		return
+	var words: Array[String] = []
+	if player.inventory.meet(lord.title):
+		words.append(way_of(lord.title))
+	if lord.has_learned() and BOSS_TITLES.has(lord.title) and player.inventory.meet(LEARNED + lord.title):
+		words.append(LEARNED_WAYS[BOSS_TITLES.find(lord.title)])
+	if not words.is_empty():
+		met.emit(lord, lord.title, words)
 
 
 ## Whether this is on the screen, and not in a room he has not come into.
@@ -411,6 +461,8 @@ func nearest_enemy(at: Vector2, radius: float, skip: Array[Draugr] = []) -> Drau
 
 
 func sound(id: StringName, at: Vector2, pitch: float = 1.0) -> void:
+	if is_show:
+		return
 	Sound.play_at(id, at, player.ground, pitch)
 
 
@@ -845,12 +897,74 @@ func _come_into(room: RoomPlan.Room) -> void:
 	if room == null or been.has(room):
 		return
 	been.append(room)
+	if room.kind == RoomPlan.Kind.FIGHT and not _to_give.is_empty():
+		_teach(room)
 	_veil.open(room, player.ground, room.kind == RoomPlan.Kind.START)
 	for near: RoomPlan.Room in [room] + map.plan.beside(room):
 		if not known.has(near):
 			known.append(near)
+	if room.kind == RoomPlan.Kind.SIDE and not (shrine != null and _in_room(room, shrine.ground)) and chests_here > 0 and cards and player.inventory.meet("Chests"):
+		tip.emit("Chests", "Walk into it, and take one of what it holds.")
 	if shrine != null and _in_room(room, shrine.ground):
 		tip.emit("Shrine of Hel", "Her chest costs %d%% of your health. Touch it to pay." % roundi(Bare.shrine_price))
+
+
+## This room is a lesson: whoever waited in it is gone, and it holds what the lesson needs. Before the room comes to
+## light, so he never sees the others.
+func _teach(room: RoomPlan.Room) -> void:
+	lesson = _to_give.pop_front()
+	for enemy: Draugr in enemies.duplicate():
+		if _in_room(room, enemy.ground) and not is_guard(enemy):
+			_veil.show_thing(enemy)
+			enemies.erase(enemy)
+			awake.erase(enemy)
+			enemy.pack.clear()
+			enemy.hide()
+			enemy.queue_free()
+	for spot: Vector2 in _ambushes_in(room):
+		ambushes.erase(spot)
+	var middle := DungeonMap.to_ground(Vector2(room.middle()))
+	match lesson:
+		&"hammer":
+			spawn(DRAUGR, middle)
+		&"dodge":
+			var one := spawn(SPEARMAN, middle)
+			one.max_health = LESSON_HEALTH
+			one.health = LESSON_HEALTH
+			_lay_sign(&"dodge", middle.lerp(player.ground, 0.55))
+		&"horde":
+			var horde: Array[Draugr] = []
+			for i: int in LESSON_HORDE:
+				horde.append(spawn(DRAUGR, middle + Vector2.from_angle(TAU * i / LESSON_HORDE) * 110.0))
+			for enemy: Draugr in horde:
+				enemy.pack = horde
+	lesson_began.emit(lesson)
+
+
+func _lay_sign(which: StringName, at: Vector2) -> void:
+	var laid := FloorSign.create(which, map.constrain(at, 60.0))
+	_signs[which] = laid
+	actors.add_child(laid)
+
+
+## He has done what a lesson asks: it is not given again.
+func _learn(which: StringName) -> void:
+	if not lessons.has(which):
+		return
+	lessons.erase(which)
+	if _signs.has(which) and is_instance_valid(_signs[which]):
+		_signs[which].fade()
+	lesson_done.emit(which)
+
+
+func _tick_lessons() -> void:
+	if lessons.is_empty():
+		return
+	if lessons.has(&"move") and map.room_at(_player_cell) != map.plan.of_kind(RoomPlan.Kind.START)[0]:
+		_learn(&"move")
+	# Wherever he first does it, once it has been put before him.
+	if lessons.has(&"dodge") and _signs.has(&"dodge") and player.is_dodging():
+		_learn(&"dodge")
 
 
 ## Whether he knows of the room this lies in.
@@ -932,6 +1046,10 @@ func _shut(room: RoomPlan.Room) -> void:
 
 
 func _open_room() -> void:
+	# He has dodged or he has not: the room is won either way, and the next lesson is the next room's.
+	if lesson != &"" and lesson != &"dodge":
+		_learn(lesson)
+	lesson = &""
 	cleared_rooms.append(shut_room)
 	shut_room = null
 	for seal: Seal in seals:

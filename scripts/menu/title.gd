@@ -136,6 +136,9 @@ func show_settings() -> void:
 	menu.closed.connect(show_menu)
 	menu.controls_wanted.connect(show_controls)
 	menu.wipe_wanted.connect(ask_wipe)
+	menu.hints_wanted.connect(func() -> void:
+		_bag.met.clear()
+		_bag.changed.emit())
 	_open(menu)
 
 
@@ -171,6 +174,7 @@ func play() -> void:
 
 func _start() -> void:
 	var main: Main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	main.teaches = true
 	main.save_path = save_path
 	main.bare = first_skill()
 	get_tree().root.add_child(main)

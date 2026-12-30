@@ -11,6 +11,8 @@ const REST := 0.35
 
 ## Real length of this frame. Dividing by the time scale later in the frame goes wrong when a stop starts in between.
 var real_delta := 0.0
+## On a stage that only shows something off, time is left alone.
+var muted := false
 ## All in real seconds.
 var _freeze_left := 0.0
 var _slow_left := 0.0
@@ -28,7 +30,7 @@ func _init() -> void:
 ## Time freezes, then speeds back up over `slow` seconds.
 ## Call it from _process or a timer. Earlier in the frame, the freeze comes out too short.
 func strike(freeze: float, slow: float = 0.0) -> void:
-	if slow <= 0.0 and _rest_left > 0.0:
+	if muted or (slow <= 0.0 and _rest_left > 0.0):
 		return
 	_freeze_left = maxf(_freeze_left, freeze)
 	_slow_left = maxf(_slow_left, slow)

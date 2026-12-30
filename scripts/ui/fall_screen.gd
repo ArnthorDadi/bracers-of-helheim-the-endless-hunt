@@ -22,6 +22,8 @@ var page: RunPage
 var _ending := false
 var _buttons := HBoxContainer.new()
 var _armed := false
+## A line over the buttons for one who falls for the first time. Empty for none.
+var lesson := ""
 ## A menu lies over this: it is not seen, and its buttons are no stops, so no key of the menu's presses one.
 var covered := false:
 	set(value):
@@ -182,3 +184,9 @@ func _heard() -> bool:
 func _draw() -> void:
 	if page != null:
 		page.draw(self, size)
+		if lesson != "" and not _ending and _heard():
+			var font := ThemeDB.fallback_font
+			var wide := font.get_string_size(lesson, HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.LIST).x
+			var at := Vector2((size.x - wide) / 2.0, size.y - FOOT - 28.0)
+			draw_string_outline(font, at, lesson, HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.LIST, TypeScale.outline_of(TypeScale.LIST), Palette.outline())
+			draw_string(font, at, lesson, HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.LIST, Palette.LIT)
