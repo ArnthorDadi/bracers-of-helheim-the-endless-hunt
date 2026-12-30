@@ -17,6 +17,11 @@ const CHANCE_WORN := 0.25
 const CHANCE_MINT := 0.1
 
 
+## How good a keeping is, to compare two: worn under plain under mint.
+static func worth(kept: int) -> int:
+	return [1, 0, 2][clampi(kept, 0, 2)]
+
+
 static func times(kept: int) -> float:
 	return TIMES[clampi(kept, 0, TIMES.size() - 1)]
 

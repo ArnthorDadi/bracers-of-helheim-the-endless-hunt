@@ -5,7 +5,10 @@ extends ScreenFrame
 ## enemies he has met. Q and E go between the tabs. The cards of a tab lie side by side, as large as they all fit,
 ## and the one the mark is on is shown at its full size beside them, with a line under it for what a click does.
 ## What he has never found, held or met lies face down. A rune he does not know is shown, dimmed, with its price.
-## A click buys an upgrade or a rune, and makes a main rune he knows the one every hunt begins with.
+## A rune, an artifact and a secondary weapon are shown as the best of that card he has held on any hunt: worn,
+## plain or mint (Inventory.best).
+## A click on a card, or the button under the shown one, buys an upgrade or a rune, and makes a main rune he knows
+## the one every hunt begins with.
 
 enum Tab { UPGRADES, MAINS, SUPPORTS, ARTIFACTS, SIDES, ENEMIES }
 
@@ -55,6 +58,8 @@ var _shown := DealtCard.new()
 var _says := Label.new()
 var _on := 0
 var _done := CarvedButton.new("Done")
+## Under the shown card: buys it, carves it or makes it his main rune. Hidden where there is nothing to do.
+var _buy := CarvedButton.new("Buy")
 
 
 func _init() -> void:
@@ -80,6 +85,9 @@ func _init() -> void:
 	content.add_child(_says)
 	_done.chosen.connect(close)
 	content.add_child(_done)
+	_buy.height = TypeScale.CARVED_LIST
+	_buy.chosen.connect(func() -> void: press(_on))
+	content.add_child(_buy)
 
 
 ## Opens on Done: Enter held from the menu buys nothing.
@@ -152,11 +160,10 @@ func show_tab(tab: int, marked := true) -> void:
 		if i % across == 0:
 			_lines.append([] as Array[Control])
 		_lines[-1].append(card)
-	_lines.append([_done] as Array[Control])
+	_lines.append([_done, _buy] as Array[Control])
 	_shown.position = Vector2(content.size.x - (SHOWN_WIDE + DealtCard.FACE.x) / 2.0, MenuTabs.HEIGHT + GAP + DealtCard.LABEL)
 	_says.position = Vector2(content.size.x - SHOWN_WIDE, _shown.position.y + DealtCard.FACE.y + GAP)
 	_says.size = Vector2(SHOWN_WIDE, 0)
-	_link()
 	_on = 0
 	_refresh()
 	if marked and not _cards.is_empty():
@@ -265,7 +272,7 @@ static func artifacts() -> Array[StringName]:
 ## Left and right walk a line, round at its ends. Up and down go to what stands nearest on the line above or below.
 func _link() -> void:
 	for l: int in _lines.size():
-		var row: Array = _lines[l]
+		var row: Array = _lines[l].filter(func(stop: Control) -> bool: return stop.visible)
 		for i: int in row.size():
 			var stop: Control = row[i]
 			stop.focus_neighbor_left = stop.get_path_to(row[wrapi(i - 1, 0, row.size())])
@@ -276,9 +283,13 @@ func _link() -> void:
 
 static func _nearest(from: Control, others: Array) -> Control:
 	var best: Control = others[0]
+	for other: Control in others:
+		if other.visible:
+			best = other
+			break
 	var middle := from.position.x + from.size.x * from.scale.x / 2.0
 	for other: Control in others:
-		if absf(other.position.x + other.size.x * other.scale.x / 2.0 - middle) < absf(best.position.x + best.size.x * best.scale.x / 2.0 - middle):
+		if other.visible and absf(other.position.x + other.size.x * other.scale.x / 2.0 - middle) < absf(best.position.x + best.size.x * best.scale.x / 2.0 - middle):
 			best = other
 	return best
 
@@ -307,6 +318,8 @@ func _refresh() -> void:
 ## The card the mark is on, at full size, and the line under it.
 func _show() -> void:
 	_shown.visible = not _keys.is_empty()
+	_offer()
+	_link()
 	if _keys.is_empty():
 		_says.text = ""
 		return
@@ -314,6 +327,40 @@ func _show() -> void:
 	var said := says(_tab, _keys[_on])
 	_says.text = said[0]
 	_says.add_theme_color_override(&"font_color", said[1])
+
+
+## What the button under the shown card does now: [its word, the price beside it, why he cannot], or [] for none.
+func offer(tab: int, key: Variant) -> Array:
+	match tab:
+		Tab.UPGRADES:
+			var price := inventory.boons.cost(key)
+			if price == 0:
+				return []
+			var short := price - inventory.souls
+			return ["Buy a rank", "%d %s" % [price, "soul" if price == 1 else "souls"], "Need %d more %s" % [short, "soul" if short == 1 else "souls"] if short > 0 else ""]
+		Tab.MAINS, Tab.SUPPORTS:
+			var rune := RuneLibrary.find(key)
+			if not inventory.known.has(key):
+				var short := Inventory.rune_price(rune) - inventory.renown
+				return ["Carve it", "%d renown" % Inventory.rune_price(rune), "Need %d more renown" % short if short > 0 else ""]
+			if rune.is_skill() and key != inventory.main_rune:
+				return ["Make it your main rune", "", ""]
+	return []
+
+
+func _offer() -> void:
+	var offered := offer(_tab, _keys[_on]) if not _keys.is_empty() else []
+	var marked := _buy.has_focus()
+	_buy.visible = not offered.is_empty()
+	if not offered.is_empty():
+		_buy.custom_minimum_size = Vector2.ZERO
+		_buy.trailing = offered[1] if offered[2] == "" else ""
+		_buy.locked = offered[2]
+		_buy.set_label(offered[0])
+		_buy.size = _buy.get_combined_minimum_size()
+		_buy.position = Vector2(content.size.x - SHOWN_WIDE / 2.0 - _buy.get_combined_minimum_size().x / 2.0, _done.position.y + (_done.size.y - _buy.get_combined_minimum_size().y) / 2.0)
+	elif marked:
+		_cards[_on].mark_quietly()
 
 
 ## Makes a card say all of one thing: which game it is of, its name, picture and words, and how rare it looks.
@@ -353,14 +400,17 @@ func dress(shown: DealtCard, tab: int, key: Variant) -> void:
 			shown.color = rune.color
 			shown.picture = RuneArt.texture(rune)
 			shown.held = "Your main rune" if chosen else "" if mine else "%d renown" % Inventory.rune_price(rune)
-			# The one every hunt begins with lies in a case.
-			shown.rank = 3 if chosen else 2 if mine else 0
+			shown.rank = 2 if mine else 0
+			shown.kept = Keeping.look(inventory.best_of(Inventory.BEST_RUNE + key)) if mine else DealtCard.Kept.PLAINLY
+			shown.note = Keeping.named(inventory.best_of(Inventory.BEST_RUNE + key), shown.note) if mine else shown.note
 		Tab.ARTIFACTS:
 			var prize := Loot.of_artifact(key)
 			shown.suit = DealtCard.Suit.ARTIFACT
 			shown.title = Artifacts.title(key) if mine else ""
-			shown.body = Artifacts.says(key) if mine else ""
-			shown.note = HoardView.tag(prize) if mine else ""
+			var keeping := inventory.best_of(Inventory.BEST_ARTIFACT + key)
+			shown.body = Artifacts.says_kept(key, keeping) if mine else ""
+			shown.note = Keeping.named(keeping, HoardView.tag(prize)) if mine else ""
+			shown.kept = Keeping.look(keeping) if mine else DealtCard.Kept.PLAINLY
 			shown.note_color = Palette.QUIET
 			shown.color = Artifacts.tint(key)
 			shown.picture = RuneArt.picture(StringName("relic_%s" % key), Artifacts.tint(key)) if mine else null
@@ -371,7 +421,9 @@ func dress(shown: DealtCard, tab: int, key: Variant) -> void:
 			shown.suit = DealtCard.Suit.WEAPON
 			shown.title = rune.title if mine else ""
 			shown.body = "Strikes by itself at whatever is near. At its highest level it can become %s." % grown[0] if mine else ""
-			shown.tag = "Weapon" if mine else ""
+			var keeping := inventory.best_of(Inventory.SIDE + key)
+			shown.tag = Keeping.named(keeping, "Weapon") if mine else ""
+			shown.kept = Keeping.look(keeping) if mine else DealtCard.Kept.PLAINLY
 			shown.tag_color = rune.color
 			shown.color = rune.color
 			shown.picture = RuneArt.texture(rune) if mine else null
@@ -411,15 +463,21 @@ static func _draw_dead(canvas: CanvasItem, hole: Rect2, pieces: Array[Array], ti
 func says(tab: int, key: Variant) -> Array:
 	match tab:
 		Tab.UPGRADES:
-			return ["%s\n%s" % [gives_text(key), soul_line(key)], Palette.SOUL]
+			# The button under it says the price: only one in full has a line for it here.
+			return [gives_text(key) if not offer(tab, key).is_empty() else "%s\n%s" % [gives_text(key), soul_line(key)], Palette.SOUL]
 		Tab.MAINS, Tab.SUPPORTS:
-			return [rune_line(RuneLibrary.find(key), inventory), Palette.RENOWN]
+			return ["" if not offer(tab, key).is_empty() else rune_line(RuneLibrary.find(key), inventory), Palette.RENOWN]
 		Tab.ARTIFACTS:
-			return ["" if has(tab, key) else "Not yet found. Chests and champions have artifacts.", Palette.QUIET]
+			return [best_words(Inventory.BEST_ARTIFACT + key) if has(tab, key) else "Not yet found. Chests and champions have artifacts.", Palette.QUIET]
 		Tab.SIDES:
 			var grown: Array = Growth.EVOLVED[Growth.SIDE.find(key)]
-			return ["%s: %s" % [grown[0], str(grown[2]).to_lower()] if has(tab, key) else "Not yet held. A level can offer a secondary weapon.", Palette.QUIET]
+			return ["%s\n%s: %s" % [best_words(Inventory.SIDE + key), grown[0], str(grown[2]).to_lower()] if has(tab, key) else "Not yet held. A level can offer a secondary weapon.", Palette.QUIET]
 	return ["" if has(tab, key) else "Not yet met. You will know it when you see it.", Palette.QUIET]
+
+
+## Which keeping of a card is the best he has held, in words.
+func best_words(key: String) -> String:
+	return "The best you have held: %s." % ["plain", "worn", "mint"][inventory.best_of(key)]
 
 
 ## A click on a card of the open tab: buys an upgrade, carves a rune or makes it his main rune. The rest only tell.

@@ -1020,6 +1020,21 @@ func _test_saves() -> void:
 		if left.begins_with(path.get_file() + ".broken"):
 			DirAccess.remove_absolute("user://" + left)
 	_check("no file is no save", [SaveFile.read(path, untouched), SaveFile.can_read(path)], [SaveFile.Result.MISSING, false])
+	var graded := Inventory.new()
+	graded.take_artifact(&"whetstone", Keeping.WORN)
+	graded.note_best(Inventory.BEST_RUNE + "leap", Keeping.MINT)
+	graded.note_best(Inventory.BEST_RUNE + "leap", Keeping.WORN)
+	graded.new_run()
+	graded.take_artifact(&"whetstone", Keeping.PLAIN)
+	SaveFile.write(path, graded)
+	var regraded := Inventory.new()
+	var spoiled: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	_check("the best keeping he has held of a card outlasts the run and the save: plain beats worn, and nothing beats mint",
+		[SaveFile.read(path, regraded), regraded.best_of(Inventory.BEST_ARTIFACT + "whetstone"), regraded.best_of(Inventory.BEST_RUNE + "leap"), regraded.best_of(Inventory.BEST_RUNE + "reach")],
+		[SaveFile.Result.LOADED, Keeping.PLAIN, Keeping.MINT, Keeping.PLAIN])
+	spoiled["best"] = {"rune: leap": 9, "rune: reach": "x", "artifact: whetstone": 2}
+	_write_text(path, JSON.stringify(spoiled))
+	_check("a keeping that is none is left out of what is read", [SaveFile.read(path, regraded), regraded.best], [SaveFile.Result.LOADED, {"artifact: whetstone": 2}])
 	# As the game wrote it while a run was saved too.
 	var old := good.duplicate(true)
 	old.merge({"version": 12, "depth": 6, "gold": 300, "orbs": [1, 2, 3, 4, 5, 6], "slots": [null], "armor": [null, null, null], "artifacts": ["whetstone", "gone_thing"], "blessings": [1, 3], "oaths": [0],

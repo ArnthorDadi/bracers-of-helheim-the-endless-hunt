@@ -45,6 +45,7 @@ var _to_meet: Array[Array] = []
 var _meet_in := 0.0
 ## How many names he knew when his save was last written.
 var _met_kept := 0
+var _best_kept := 0
 ## The lessons of a first hunt, in the order they are given, and the name each is kept under once he has done it.
 const LESSONS: Array[StringName] = [&"move", &"hammer", &"dodge", &"horde"]
 const LESSON := "lesson: "
@@ -162,6 +163,9 @@ func _read_keep() -> void:
 	# What he has been told of is one list, his for good.
 	player.inventory.met = keep.met
 	_met_kept = keep.met.size()
+	# So is the best keeping he has held of each card.
+	player.inventory.best = keep.best
+	_best_kept = keep.best.hash()
 
 
 ## A boss pays renown: a handful the first time he falls, and a little every time after.
@@ -185,9 +189,10 @@ func _keep_souls() -> void:
 ## An artifact held for the first time is in his collection from then on.
 func _keep_finds() -> void:
 	var fresh := player.inventory.artifacts.held.filter(func(id: StringName) -> bool: return not keep.seen.has(id))
-	if not fresh.is_empty() or keep.met.size() != _met_kept:
+	if not fresh.is_empty() or keep.met.size() != _met_kept or keep.best.hash() != _best_kept:
 		keep.seen.append_array(fresh)
 		_met_kept = keep.met.size()
+		_best_kept = keep.best.hash()
 		keep.changed.emit()
 
 

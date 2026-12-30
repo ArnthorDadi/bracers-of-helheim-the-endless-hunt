@@ -3844,7 +3844,7 @@ func _check_menu_pages() -> void:
 	vigor.grab_focus()
 	await _press(&"ui_accept")
 	_expect("accept on an upgrade buys a rank, and the line under its card says so at once", bag.boons.ranks[VIGOR] == 1 and bag.souls == 1 and vigor.rank == 1 and vigor.held.begins_with("1 of 5")
-		and shelf._says.text.contains("1 of 5   +3 max health") and shelf._says.text.contains("3 more souls buy it"))
+		and shelf._says.text.contains("1 of 5   +3 max health") and shelf._buy.visible and shelf._buy.locked == "Need 3 more souls")
 	UiSound.heard.clear()
 	await _press(&"ui_accept")
 	_expect("one he cannot pay for refuses, with a sound", bag.boons.ranks[VIGOR] == 1 and bag.souls == 1 and UiSound.heard.has(&"deny"))
@@ -3853,17 +3853,28 @@ func _check_menu_pages() -> void:
 	var frost := shelf.card(&"nifl")
 	frost.grab_focus()
 	await process_frame
-	var frost_price: bool = shelf._says.text.contains("Click to carve it for 12 renown") and frost.aside and frost.held == "12 renown"
+	var frost_price: bool = shelf._buy.text == "Carve it" and shelf._buy.trailing == "12 renown" and shelf._buy.locked == "" and frost.aside and frost.held == "12 renown"
+	# The button under the shown card does what a click on the card does.
+	shelf._buy.grab_focus()
 	await _press(&"ui_accept")
-	var frost_known: bool = bag.known.has(&"nifl") and bag.renown == 0 and bag.main_rune == &"mjolnir" and shelf._says.text.contains("Click to make it your main rune") and not frost.aside
+	var frost_known: bool = bag.known.has(&"nifl") and bag.renown == 0 and bag.main_rune == &"mjolnir" and shelf._buy.text == "Make it your main rune" and not frost.aside and root.gui_get_focus_owner() == shelf._buy
 	await _press(&"ui_accept")
-	_expect("renown carves a rune, and one more press on a skill makes it his main rune, which lies in a case", frost_price and frost_known and bag.main_rune == &"nifl" and frost.is_cased() and not shelf.card(&"mjolnir").is_cased())
+	_expect("the button under a card carves a rune for renown, then makes a skill his main rune, and goes when there is no more to do",
+		frost_price and frost_known and bag.main_rune == &"nifl" and frost.held == "Your main rune" and not shelf._buy.visible and root.gui_get_focus_owner() == frost)
+	bag.note_best(Inventory.BEST_RUNE + "nifl", Keeping.WORN)
+	bag.note_best(Inventory.BEST_RUNE + "nifl", Keeping.MINT)
+	bag.note_best(Inventory.BEST_RUNE + "nifl", Keeping.PLAIN)
+	bag.note_best(Inventory.BEST_ARTIFACT + "whetstone", Keeping.WORN)
+	shelf._refresh()
+	shelf.show_tab(tabs.ARTIFACTS)
+	_expect("a card is shown as the best of it he has held: a mint rune stays mint after a plain one, a worn artifact is worn",
+		bag.best_of(Inventory.BEST_RUNE + "nifl") == Keeping.MINT and shelf.card(&"whetstone").kept == DealtCard.Kept.BADLY and shelf.card(&"whetstone").note.begins_with("Worn") and not shelf._buy.visible)
 	shelf.show_tab(tabs.MAINS if RuneLibrary.find(&"storm").is_skill() else tabs.SUPPORTS)
 	shelf.card(&"storm").grab_focus()
 	await process_frame
 	await _press(&"ui_accept")
 	_expect("a rune out of reach says what it does and how far off it is, and a press carves nothing",
-		shelf._says.text.contains("12 more renown carves it") and shelf._shown.body != "" and shelf._shown.title != "" and not bag.known.has(&"storm"))
+		shelf._buy.locked == "Need 12 more renown" and shelf._shown.body != "" and shelf._shown.title != "" and not bag.known.has(&"storm"))
 	await _press(&"ui_cancel")
 	await process_frame
 	var kept := _read(path)

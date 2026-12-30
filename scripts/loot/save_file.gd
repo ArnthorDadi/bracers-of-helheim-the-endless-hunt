@@ -23,6 +23,7 @@ static func write(path: String, inventory: Inventory) -> bool:
 		"records": inventory.records,
 		"trophies": inventory.trophies,
 		"seen": inventory.seen.map(func(id: StringName) -> String: return String(id)),
+		"best": inventory.best,
 		"souls": inventory.souls,
 		"boons": inventory.boons.ranks,
 		"renown": inventory.renown,
@@ -60,6 +61,12 @@ static func read(path: String, inventory: Inventory) -> Result:
 		for id: Variant in data[list] if data.get(list) is Array else []:
 			if id is String and not Artifacts.row(StringName(id)).is_empty() and not inventory.seen.has(StringName(id)):
 				inventory.seen.append(StringName(id))
+	# Saves from before the best keeping of a card was remembered have none. In place: a hunt notes into this very one.
+	inventory.best.clear()
+	var best: Variant = data.get("best")
+	for key: Variant in best if best is Dictionary else {}:
+		if key is String and _in_range(best[key], 0, Keeping.TIMES.size() - 1):
+			inventory.best[key] = int(best[key])
 	inventory.souls = int(data["souls"])
 	inventory.boons.unpack(data["boons"])
 	inventory.renown = int(data["renown"])

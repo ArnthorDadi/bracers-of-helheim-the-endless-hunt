@@ -28,6 +28,11 @@ var met: Array[String] = []
 var trophies: Array[int] = [0, 0, 0]
 ## The artifacts he has held on any run, in the order he first did. No fall takes the memory of these either.
 var seen: Array[StringName] = []
+## The best keeping he has held of a card on any run (Keeping), by BEST_RUNE, BEST_ARTIFACT or SIDE and its id. One
+## not here he has only held plain, or never. No fall takes these.
+const BEST_RUNE := "rune: "
+const BEST_ARTIFACT := "artifact: "
+var best: Dictionary = {}
 ## How many runs ended, how many were won, and the deepest stage cleared.
 var records := {"runs": 0, "wins": 0, "deepest": 0}
 ## Taken from the bosses he fells, and spent on upgrades in the start menu. They outlast every run.
@@ -62,6 +67,7 @@ func take_artifact(id: StringName, kept := Keeping.PLAIN) -> String:
 	if artifacts.has(id) or Artifacts.row(id).is_empty():
 		return ""
 	artifacts.take(id, kept)
+	note_best(BEST_ARTIFACT + id, kept)
 	if not seen.has(id):
 		seen.append(id)
 	bless()
@@ -71,6 +77,17 @@ func take_artifact(id: StringName, kept := Keeping.PLAIN) -> String:
 
 ## Takes a thing from the ground: a rune grows one he has or goes into the bracer. "" when it is left where it lies:
 ## see `why_left`.
+## He holds a card kept so: remembered when it is the best of that card he has held.
+func note_best(key: String, kept: int) -> void:
+	if not best.has(key) or Keeping.worth(kept) > Keeping.worth(best[key]):
+		best[key] = kept
+
+
+## The best keeping he has held of a card. Plain for one never noted.
+func best_of(key: String) -> int:
+	return int(best.get(key, Keeping.PLAIN))
+
+
 func take_found(loot: Loot) -> String:
 	if why_left(loot) != "":
 		return ""
@@ -161,6 +178,7 @@ func take_rise(rise: int) -> void:
 	growth.take(rise)
 	if Growth.is_side(rise):
 		meet(SIDE + Growth.SIDE[Growth.kind(rise) - Growth.SIDE_BASE])
+		note_best(SIDE + Growth.SIDE[Growth.kind(rise) - Growth.SIDE_BASE], Growth.kept(rise))
 	bless()
 	changed.emit()
 
@@ -243,6 +261,7 @@ func swap_choices(rune: Rune) -> Array[Rune]:
 ## bracer; with no socket for it, it takes the place of `replaced`, one of his supports, which is destroyed
 ## (the lowest of them when none is named). "" when there is no socket for it.
 func take_rune(loot: Loot, replaced: Rune = null) -> String:
+	note_best(BEST_RUNE + loot.rune.id, loot.kept)
 	var owned := find_rune(loot.rune.id)
 	# How its card was kept goes with the rune: a part of a level more or less.
 	if owned != null:
