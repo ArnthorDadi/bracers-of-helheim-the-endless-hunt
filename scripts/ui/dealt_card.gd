@@ -680,7 +680,14 @@ func _print_woodcut(kind: String, kind_tint: Color) -> void:
 	_words_on.draw_polyline(scroll + PackedVector2Array([scroll[0]]), Palette.INK, 2.0)
 	var wide := right - left - 26.0
 	var shown := title.to_upper()
-	var name_size := _name_size(font, shown, wide, [TypeScale.LIST, TypeScale.BODY, TypeScale.SMALL, 12])
+	var sizes: Array[int] = [TypeScale.LIST, TypeScale.BODY, TypeScale.SMALL, 12, 11]
+	var name_size := _name_size(font, shown, wide, sizes)
+	# A long name is set closer before it is cut short.
+	for closer: float in [1.0, 0.0]:
+		if _wide(font, shown, name_size) <= wide:
+			break
+		font = _type(0.2, 0.0, closer)
+		name_size = _name_size(font, shown, wide, sizes)
 	_words_on.draw_string(font, Vector2(left + 13.0, top + 13.0 + name_size * 0.36), fit(shown, name_size, wide), HORIZONTAL_ALIGNMENT_CENTER, wide, name_size, Palette.INK)
 	_words_on.draw_string(ThemeDB.fallback_font, Vector2(22.0, top + 44.0), fit(kind, TypeScale.SMALL, size.x - 44.0), HORIZONTAL_ALIGNMENT_CENTER, size.x - 44.0, TypeScale.SMALL, printed(kind_tint, suit))
 
