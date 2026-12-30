@@ -77,8 +77,20 @@ These are my suggestions, not sourced facts.
 9. **Remember each hint separately.** Mark it done when the player does the thing, not when the text appears. Never show it again, and add "Show hints again" in settings.
 10. **Keep the lesson rooms honest and unlockable.** Real enemies with lower numbers, and doors that open even if he ignores the lesson. Then watch someone new play it without helping them.
 
+## Second pass, 30 December 2026
+
+The pages below refused the fetch tool. I opened them in a browser afterwards and read them in full.
+
+- **Josh Bycer, Game-Wisdom.** He praises Doom Eternal for introducing each new enemy type with its own tutorial at the moment it appears. A mechanic the player has from the start must be taught at the start, not an hour in. A fixed first run has two risks: the game feels held back, and the player expects every run to go the same way. Words are the enemy: be as short as possible. He also says much of the churn in roguelikes happens in the first run. [Game-Wisdom](https://game-wisdom.com/critical/onboarding)
+- **Greg Kasavin, Tom's Guide.** Nothing on tutorials. Their rule was "every run counts": no moment may feel like a game over, and the events after a death were ordered with care, with funny characters first to take the sting out. [Tom's Guide](https://www.tomsguide.com/features/hades-exclusive-interview-supergiant)
+- **Isaac's first room.** Giant Bomb's page shows it with the caption "The game's starting room, with all controls shown." [Giant Bomb](https://giantbomb.com/wiki/Games/The_Binding_of_Isaac)
+- **Hades wiki.** Patch notes confirm the practice courtyard gives tutorial objectives per weapon. Hades also teaches late: the fifth run starts with a forced Call boon from Poseidon, which the wiki reads as the tutorial for Calls. Button prompts in the first escape are still not confirmed. [Poseidon](https://hades.fandom.com/wiki/Poseidon), [Patch 029](https://hades.fandom.com/wiki/Patch_029)
+- **Isaac and Slay the Spire wikis.** Opened and searched. Neither has a page on the tutorial or the first room.
+
+What it changes: nothing in the suggestions above. It adds support for one thing we built that the first pass argued against. Principle 3 and suggestion 8 say never to stop a fight for a hint. The cards for new enemies do stop it, once per enemy, and Bycer names Doom Eternal's version of that as a good example.
+
 ## Could not open
 
-- Refused or blocked: Tom's Guide Kasavin interview (cut off), Inlander Kasavin interview, GameSpot and Giant Bomb pages on Isaac's first room, Fandom wikis for Isaac, Hades and Slay the Spire, TrueAchievements and Push Square Hades guides, Destructoid (Vampire Survivors guide, Caves of Qud tutorial), the inkl copy of a Guardian piece on Vampire Survivors, Game-Wisdom on onboarding, Steam reviews and forum search.
+- Still refused after the browser pass, behind a bot check I did not try to get around: Inlander Kasavin interview, TrueAchievements and Push Square Hades guides, Destructoid (Vampire Survivors guide, Caves of Qud tutorial). The inkl copy of the Guardian piece on Vampire Survivors shows two paragraphs and then asks for a sign-up. The GameSpot user review that describes Isaac's first room now redirects to the game's main page. Steam reviews and forum search were not retried.
 - Not watched, video only: George Fan's GDC talk (read through Game Developer's write-up), the Dead Cells and Slay the Spire GDC talks.
 - Searched for and not found: Luca Galante, vedinad, Thomas Gervraud, Chasing Carrots or Hopoo Games on why they do or do not have a tutorial.
