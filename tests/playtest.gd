@@ -1830,6 +1830,14 @@ func _check_dev() -> void:
 	menu.go_to_stage(3)
 	await process_frame
 	_expect("it goes to a stage, with the build", level.depth == 3 and not paused and player.skills[0].projectiles == 3)
+	player.inventory.meet("Draugr")
+	player.inventory.meet(Main.LESSON + "move")
+	_main.teaches = false
+	_main.teach_again()
+	await process_frame
+	_expect("the tutorial can be played again: nothing is met, every lesson is left, and he is on stage 1", player.inventory.met.is_empty() and _main.lessons_left() == Main.LESSONS and level.cards and level.depth == 1 and not paused)
+	_main.teaches = false
+	level.cards = false
 	_main.bare = &"jotunn"
 	_main._start_bare()
 	await process_frame

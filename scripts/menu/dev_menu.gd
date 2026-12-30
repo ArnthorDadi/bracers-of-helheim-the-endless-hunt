@@ -64,7 +64,7 @@ const PICTURES: Dictionary[StringName, Array] = {
 	&"length": [&"relic_boot", Palette.LIT], &"round_health": [&"rest", FOE_COLOR], &"round_damage": [&"relic_claw", FOE_COLOR], &"round_pack": [&"volley", FOE_COLOR], &"champions": [&"crown", STEEL], &"champion_health": [&"rest", Palette.GOLD], &"lords_most": [&"crown", FOE_COLOR], &"patches": [&"tide", STEEL], &"lava_damage": [&"pyre", HEALTH_COLOR], &"lava_foes": [&"pyre", FOE_COLOR], &"lava_wait": [&"haste", Palette.DANGER], &"lava_speed": [&"relic_horseshoe", Palette.DANGER], &"plates": [&"awl", STEEL], &"monuments": [&"relic_mask", STEEL], &"chests": [&"relic_draupnir", Palette.RENOWN], &"boss_runes": [&"crown", Palette.GOLD], &"fights": [&"volley", Palette.LIT], &"round_fights": [&"volley", STEEL], &"shrine_chance": [&"soul", FOE_COLOR], &"shrine_price": [&"mercy", Palette.DANGER], &"mud_speed": [&"relic_boot", Palette.WORSE], &"mud_dodge": [&"relic_cloak", Palette.WORSE], &"mud_time": [&"relic_hourglass", Palette.WORSE], &"soak_time": [&"relic_hourglass", STEEL], &"soak_lightning": [&"tide", Palette.GOLD], &"soak_fire": [&"tide", Palette.DANGER], &"minutes": [&"relic_hourglass", Palette.GOLD],
 	&"spring_share": [&"mercy", Palette.BETTER], &"spring_chance": [&"mercy", STEEL], &"spring_more": [&"mercy", HEALTH_COLOR],
 	&"go": [&"relic_boot", Palette.LIT], &"deathless": [&"relic_brisingamen", Palette.GOLD], &"level_ups": [&"relic_mead", Palette.GOLD],
-	&"heal": [&"mercy", HEALTH_COLOR], &"kill_all": [&"claim", FOE_COLOR], &"kill_boss": [&"crown", Palette.GOLD], &"crown": [&"renown", Palette.GOLD], &"restart": [&"recall", STEEL], &"copy": [&"renown", STEEL], &"reset": [&"maw", Palette.DANGER],
+	&"heal": [&"mercy", HEALTH_COLOR], &"kill_all": [&"claim", FOE_COLOR], &"kill_boss": [&"crown", Palette.GOLD], &"crown": [&"renown", Palette.GOLD], &"teach": [&"eye", Palette.LIT], &"restart": [&"recall", STEEL], &"copy": [&"renown", STEEL], &"reset": [&"maw", Palette.DANGER],
 }
 
 
@@ -864,6 +864,9 @@ func _fill_tools() -> void:
 		[&"restart", "Restart the run", "Back to stage 1 with all you have set here. This is how rows with a star take hold.", func() -> void:
 			close()
 			main._start_bare(false)],
+		[&"teach", "Play the tutorial again", "Forgets every lesson, every card for an enemy and every hint he has had, and starts the run anew at stage 1 as a first hunt: the lessons of the first rooms, a card for each new enemy and boss, the words at the first chest and the first fall. The Collection's enemies and secondary weapons go dark again until they are met. Upgrades, souls and runes he knows stay.", func() -> void:
+			close()
+			main.teach_again()],
 		[&"copy", "Copy my numbers", "Puts all you have changed on the clipboard as text, to paste to someone.", func() -> void:
 			DisplayServer.clipboard_set(Bare.told(main.bare))
 			_said.text = "Copied. Paste it anywhere."],
