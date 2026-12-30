@@ -2802,7 +2802,7 @@ func _check_hoard() -> void:
 		and cards[0].size.y > cards[0].size.x and last_card == 2 and way_out == 3 and back_on == 2 and hoard_view._cursor == 0
 		and range(3).all(func(i: int) -> bool: return hoard_view._cards[i].title == hoard_view._prizes[i].title() and hoard_view._cards[i].is_marked() == (i == 0) and hoard_view._cards[i].says_all())
 		and hoard_view._prizes.all(func(prize: Loot) -> bool: return HoardView.tag(prize) != "" and HoardView.card_words(prize) != ""))
-	_expect("each prize's card is cut as its kind: a rune as a stone, an artifact with bitten corners", range(3).all(func(i: int) -> bool:
+	_expect("a rune's card is from a game of spells and an artifact's is an old woodcut card", range(3).all(func(i: int) -> bool:
 		return hoard_view._cards[i].suit == (DealtCard.Suit.RUNE if hoard_view._prizes[i].kind == Loot.Kind.RUNE else DealtCard.Suit.ARTIFACT)))
 	var hoard_taken: Loot = hoard_view._prizes[0]
 	# The ring of the chest's opening stands still while the choice holds the fight, so count from there.
@@ -4916,7 +4916,7 @@ func _check_levels() -> void:
 	_expect("the rises are cards side by side that left and right walk, with the two buttons under them: %s" % [[rise_first, rise_last, on_skip, stays, rise_back, view.cursor]], on_skip == LevelView.SKIP and view.card_rect(0).position.y == view.card_rect(1).position.y and view.card_rect(1).position.x > view.card_rect(0).end.x
 		and view.card_rect(2).position.x > view.card_rect(1).end.x and view.card_rect(LevelView.REROLL).position.y > view.card_rect(0).end.y and view.card_rect(LevelView.SKIP).end.y < view.size.y - ScreenFrame.BOTTOM
 		and view.card_rect(0).size.y > view.card_rect(0).size.x and rise_first == 0 and rise_last == 2 and stays == LevelView.SKIP and rise_back == 2 and view.cursor == 0)
-	_expect("a rise's card is a plain card and a side weapon's a shield", range(view.offers().size()).all(func(i: int) -> bool:
+	_expect("a rise's card is a sports card and a side weapon's a new glossy one", range(view.offers().size()).all(func(i: int) -> bool:
 		return (view.card(i) as DealtCard).suit == (DealtCard.Suit.WEAPON if Growth.is_side(view.offers()[i]) else DealtCard.Suit.RISE)))
 	# Esc does not skip the choice: it pauses over it, without the row that would lose it, and comes back to it.
 	await press.call(&"ui_cancel")

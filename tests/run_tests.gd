@@ -1664,10 +1664,12 @@ func _test_dealt_card() -> void:
 	card.locked = ""
 	# Nothing it has to say is cut: every artifact and rune in the hoard's size, every rise and side weapon in the level's.
 	var cut: PackedStringArray = []
+	card.suit = DealtCard.Suit.ARTIFACT
 	for one: Array in Artifacts.ALL:
 		card.body = Artifacts.says(one[0])
 		if not card.says_all():
 			cut.append(one[1])
+	card.suit = DealtCard.Suit.RUNE
 	for rune: Rune in RuneLibrary.all():
 		card.body = rune.short
 		if not card.says_all():
@@ -1681,6 +1683,7 @@ func _test_dealt_card() -> void:
 			growth.taken.clear()
 			for i: int in held:
 				growth.taken.append(rise)
+			large.suit = DealtCard.Suit.WEAPON if Growth.is_side(rise) else DealtCard.Suit.RISE
 			large.body = growth.words(rise)
 			large.held = LevelView.held_text(rise, growth.held(rise), growth.worth(rise))
 			if not large.says_all():
@@ -1691,15 +1694,15 @@ func _test_dealt_card() -> void:
 	for tint: Color in Palette.WORDS + [Growth.TIERS[1][2], Growth.TIERS[2][2], Growth.TIERS[3][2]]:
 		for suit: DealtCard.Suit in DealtCard.Suit.values():
 			var page := DealtCard.page_of(suit)
-			if Palette.contrast(Palette.inked(tint, page), page) < Palette.LEAST_CONTRAST:
+			if Palette.contrast(DealtCard.printed(tint, suit), page) < Palette.LEAST_CONTRAST:
 				faint.append("%s on %s" % [tint.to_html(), DealtCard.Suit.keys()[suit]])
 	_check("every colour inked onto paper can be read on it, whatever kind of card it is", faint, PackedStringArray())
 	var pages := {}
 	for suit: DealtCard.Suit in DealtCard.Suit.values():
 		pages[DealtCard.page_of(suit)] = true
-		if Palette.contrast(Palette.INK, DealtCard.page_of(suit)) < 10.0:
-			faint.append("ink on %s" % DealtCard.Suit.keys()[suit])
-	_check("a rise, a rune, an artifact and a side weapon each have paper of their own, and ink stands out on all", [pages.size(), faint], [4, PackedStringArray()])
+		if Palette.contrast(DealtCard.words_of(suit), DealtCard.page_of(suit)) < 10.0:
+			faint.append("words on %s" % DealtCard.Suit.keys()[suit])
+	_check("a rise, a rune, an artifact and a side weapon are each of a game of its own, and its words stand out on each", [pages.size(), faint], [4, PackedStringArray()])
 	var dealt := DealtCard.new()
 	root.add_child(dealt)
 	dealt.rank = 3

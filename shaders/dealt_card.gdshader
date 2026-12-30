@@ -8,10 +8,12 @@ render_mode unshaded;
 // Legendary: the same night with cosmos foil on it. Three sheets of shapes, and the deeper a sheet, the further it
 // slides as the card tilts; the tilt picks each shape's one colour; specks flash at one tilt only.
 //
-// What kind of thing it is shows in how it is cut (`suit`): a rise is a plain card with a square window; a rune is a
-// stone with its corners struck off; an artifact has bitten corners and a round window; a side weapon is a shield.
-// Each has a sign of its own, cut into the ground behind its picture. The rarer, the more paper: a sheet under
-// the card for each step above common, fanned out, a gem on the window for each, and one more cut of the sign.
+// What kind of thing it is shows in which game its card seems to come from (`suit`), the oldest first: an artifact
+// is an old woodcut card, stained, with an arched window; a rise is a sports card on white stock, its picture
+// printed in dots; a rune is from a game of spells, black-bordered, its frame of stone; a side weapon is new, dark and
+// glossy, its picture run to the edge. The plates and words of each are printed on `face` (DealtCard).
+// The rarer, the more paper, whatever the game: a sheet under the card for each step above common, fanned out, a
+// gem for each, and one more cut of its sign in the ground.
 
 uniform sampler2D face : filter_linear;
 uniform vec2 size = vec2(232.0, 340.0);
@@ -28,6 +30,11 @@ uniform int rank = 0;
 uniform int suit = 0;
 // 0 to 1 and a little over: how far the sheets under it are fanned out.
 uniform float fan = 1.0;
+// How wide its rim is, whether a line of ink runs inside it, how far the scissors slipped, where its gems sit.
+uniform float rim = 8.0;
+uniform float lined = 1.0;
+uniform float rough = 1.0;
+uniform vec2 gems = vec2(116.0, 48.0);
 // How far it leans, -1 to 1 each way, and the same for the foil, which also stirs on its own.
 uniform vec2 tilt = vec2(0.0);
 uniform vec2 shine = vec2(0.0);
@@ -46,7 +53,6 @@ uniform float cut = 0.0;
 
 const float LEAN = 0.34;
 const float EYE = 760.0;
-const float RIM = 8.0;
 
 varying vec2 at;
 
@@ -92,27 +98,30 @@ vec2 under(vec2 q) {
 	return vec2(dot(hit, u), dot(hit, v));
 }
 
-// Below 0 on the card, as its kind is cut.
+float rounded(vec2 q, float r) {
+	return length(max(q + r, 0.0)) + min(max(q.x, q.y) + r, 0.0) - r;
+}
+
+// Below 0 on the card, as its game cuts them.
 float cut_of(vec2 p) {
 	vec2 q = abs(p - size * 0.5) - size * 0.5 + 2.0;
-	float d = max(q.x, q.y);
-	if (suit == 1) {
-		d = max(d, (q.x + q.y + 13.0) * 0.7071);
-	} else if (suit == 2) {
-		d = max(d, 13.0 - length(q));
-	} else if (suit == 3) {
-		d = max(d, p.y - size.y + 2.0 + 10.0 * abs(p.x / size.x * 2.0 - 1.0));
-		if (p.y < size.y * 0.5) {
-			d = max(d, (q.x + q.y + 10.0) * 0.7071);
-		}
+	if (suit == 0) {
+		return max(q.x, q.y);
 	}
-	return d;
+	if (suit == 1) {
+		return rounded(q, 10.0);
+	}
+	if (suit == 2) {
+		return rounded(q, 6.0);
+	}
+	// A corner struck off, as new cards are.
+	return max(rounded(q, 15.0), (p.x - size.x - p.y + 28.0) * 0.7071);
 }
 
 // Below 0 on the paper. The scissors went a little off.
 float outside(vec2 p) {
 	float slip = (noise(p * 0.07 + cut) - 0.5) * 3.6 + (noise(p * 0.3 + cut) - 0.5) * 1.2;
-	return cut_of(p) + slip;
+	return cut_of(p) + slip * rough;
 }
 
 // 1 on the card this far in from its rim.
@@ -125,20 +134,23 @@ float in_box(vec2 p, vec4 box, float grown) {
 	return smoothstep(0.6, -0.6, max(q.x, q.y));
 }
 
-// Below 0 in the picture's window, as its kind is cut: square, a stone, round, a shield.
+// Below 0 in the picture's window: rounded, square, arched, or run to the edge with a slanted foot.
 float hole(vec2 p) {
 	vec2 half = window.zw * 0.5;
 	vec2 r = p - window.xy - half;
 	vec2 q = abs(r) - half;
-	float d = max(q.x, q.y);
-	if (suit == 1) {
-		d = max(d, (q.x + q.y + 26.0) * 0.7071);
-	} else if (suit == 2) {
-		d = (length(r / half) - 1.0) * half.y;
-	} else if (suit == 3) {
-		d = max(d, r.y - half.y + 30.0 * abs(r.x) / half.x);
+	if (suit == 0) {
+		return rounded(q, 9.0);
 	}
-	return d;
+	if (suit == 1) {
+		return max(q.x, q.y);
+	}
+	if (suit == 2) {
+		float arch = half.x * 0.62;
+		float top = arch - half.y;
+		return r.y < top ? (length(vec2(r.x / half.x, (r.y - top) / arch)) - 1.0) * arch : max(q.x, q.y);
+	}
+	return max(q.x, max(-r.y - half.y, r.y - half.y + 26.0 * (r.x / half.x * 0.5 + 0.5)));
 }
 
 float in_hole(vec2 p, float grown) {
@@ -212,6 +224,20 @@ vec3 ground(vec2 p) {
 	vec2 mid = p - window.xy - window.zw * 0.5;
 	if (rank < 2) {
 		vec3 plain = tint * (0.16 + 0.05 * float(rank)) + tint * glare * (0.16 + 0.14 * float(rank)) + night * 0.3;
+		if (suit == 0) {
+			// Printed in dots, larger towards the top.
+			vec2 grid = vec2(mid.x + mid.y, mid.x - mid.y) / 9.0;
+			float wide = mix(0.12, 0.5, clamp(0.5 - mid.y / window.w, 0.0, 1.0));
+			plain = mix(tint * 0.5, tint * 0.8 + 0.1, smoothstep(wide + 0.06, wide - 0.06, length(fract(grid) - 0.5)));
+		} else if (suit == 2) {
+			// Cut in wood: lines of ink, closer in the shade.
+			float lines = band((p.y + sin(p.x * 0.06 + cut) * 2.5) / 5.0, 0.16 + 0.12 * glare);
+			plain = mix(page * 0.3, page * 0.62, lines) + tint * 0.07;
+		} else if (suit == 3) {
+			float across = (mid.x / window.z + mid.y / window.w) * 0.5 + 0.5;
+			plain = mix(tint * 0.75, night * 0.7, across) + tint * glare * 0.3;
+			plain += tint * 0.16 * band((mid.x + mid.y * 0.6) / 46.0 + shine.x * 0.2, 0.06);
+		}
 		return plain + tint * 0.2 * sign_of(mid - shine * 12.0, 1.0) * float(rank);
 	}
 	vec3 made = mix(night, night * 2.4 + 0.05, glare);
@@ -270,21 +296,30 @@ void fragment() {
 	float open = turned ? 0.0 : in_hole(p, 0.0);
 	// The picture keeps to its window, however that is cut.
 	vec2 boxed = abs(p - window.xy - window.zw * 0.5) - window.zw * 0.5;
-	if (max(boxed.x, boxed.y) < 1.0) {
+	if (max(boxed.x, boxed.y) < -1.0) {
 		print *= open;
 	}
 	// The paper: its rim, a line of ink inside it, and the page the words stand on.
-	vec3 rim = edge;
+	vec3 edging = edge;
 	if (rank == 3) {
-		rim = mix(page, hue(p.x * 0.0035 + p.y * 0.0026 + shine.x * 0.6 + shine.y * 0.4) * 0.6 + 0.5, 0.7);
+		edging = mix(page, hue(p.x * 0.0035 + p.y * 0.0026 + shine.x * 0.6 + shine.y * 0.4) * 0.6 + 0.5, 0.7);
 	}
 	float wobble = (noise(p * 0.12 + cut + 9.0) - 0.5) * 1.6;
-	vec3 made = mix(rim, ink, within(p, RIM - wobble));
-	made = mix(made, page, within(p, RIM + 2.2 - wobble));
+	vec3 stock = page;
+	if (suit == 1) {
+		stock = page * (0.72 + 0.6 * clouds(p * 0.045 + cut));
+	} else if (suit == 2) {
+		// Old: stained, and darker towards its edge.
+		stock = page * (1.0 - 0.2 * smoothstep(0.45, 0.8, clouds(p * 0.03 + cut))) * (1.0 - 0.22 * smoothstep(-36.0, -4.0, cut_of(p)));
+	} else if (suit == 3) {
+		stock = page + 0.03 * band((p.x + p.y) / 6.0, 0.25);
+	}
+	vec3 made = mix(edging, ink, within(p, rim - wobble) * lined);
+	made = mix(made, stock, within(p, rim + 2.2 * lined - wobble));
 	made = mix(made, ink, in_hole(p, 2.2 + wobble));
 	if (turned) {
-		made = mix(mix(page, aura, charge * 0.8), ink, within(p, RIM - wobble));
-		made = mix(made, back(p), within(p, RIM + 2.2 - wobble));
+		made = mix(mix(vec3(0.93, 0.89, 0.78), aura, charge * 0.8), ink, within(p, rim - wobble));
+		made = mix(made, back(p), within(p, rim + 2.2 - wobble));
 	}
 	if (open > 0.0) {
 		vec3 behind = ground(p);
@@ -299,21 +334,25 @@ void fragment() {
 		behind = mix(behind, page, smoothstep(0.3, 0.8, around));
 		made = mix(made, behind, open);
 	}
-	// A gem on the window's upper edge for each step above common.
+	made = made * (1.0 - print.a) + print.rgb;
+	// A gem for each step above common, over all that is printed.
 	if (!turned) {
 		for (int i = 0; i < rank; i++) {
-			vec2 d = abs(p - vec2(window.x + window.z * 0.5 + (float(i) - float(rank - 1) * 0.5) * 15.0, window.y));
+			vec2 d = abs(p - gems - vec2((float(i) - float(rank - 1) * 0.5) * 15.0, 0.0));
 			float gem = d.x + d.y * 0.8;
 			vec3 stone = rank == 3 ? mix(aura, hue(float(i) * 0.13 + shine.x * 0.6 + shine.y * 0.4), 0.3) : aura;
 			made = mix(made, ink, smoothstep(8.2, 7.2, gem) * min(fan, 1.0));
 			made = mix(made, stone * (0.75 + 0.5 * smoothstep(3.0, 0.0, d.x + d.y + shine.x * 3.0)), smoothstep(5.6, 4.6, gem) * min(fan, 1.0));
 		}
 	}
-	made = made * (1.0 - print.a) + print.rgb;
 	// The surface of card, and light that runs over it as it turns.
 	made *= 0.96 + 0.07 * noise(p * vec2(0.9, 0.35) + cut);
-	float band = dot(p / size - 0.5, vec2(0.8, 0.6)) - dot(shine, vec2(0.7, 0.5));
-	made += vec3(0.16) * exp(-band * band * 26.0) * marked;
+	float streak = dot(p / size - 0.5, vec2(0.8, 0.6)) - dot(shine, vec2(0.7, 0.5));
+	made += vec3(0.16) * exp(-streak * streak * 26.0) * marked;
+	if (suit == 3 && !turned) {
+		// New cards shine in colours whether they are rare or not; the rarer, the more.
+		made += hue(streak * 1.3 + p.y * 0.002) * exp(-streak * streak * 9.0) * (0.045 + 0.05 * float(rank));
+	}
 	made = mix(made, vec3(1.0), flash * 0.8);
 	made *= 1.0 - 0.32 * dim;
 

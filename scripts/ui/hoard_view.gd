@@ -325,6 +325,8 @@ func _tell_cards() -> void:
 		card.lit = has and is_choosing() and reel == _cursor
 		card.aside = (reel == 2 and not _lit) or (is_choosing() and not card.lit)
 		var rank := rank_of(_prizes[reel]) if has else 0
+		# A rune's card is of another game than an artifact's, from the first: only how rare it is stays hidden.
+		card.suit = DealtCard.Suit.RUNE if has and _prizes[reel].kind == Loot.Kind.RUNE else DealtCard.Suit.ARTIFACT
 		if has and not done and DealtCard.CHARGE[rank] > 0.0 and _age > LANDS[reel] - DealtCard.CHARGE[rank]:
 			# It is slowing down on something great.
 			card.tremble(1.0 - (LANDS[reel] - _age) / DealtCard.CHARGE[rank], rank)
@@ -341,8 +343,6 @@ func _tell_cards() -> void:
 		card.note_color = corner[1]
 		card.color = said.color() if done else GOLD.darkened(0.3)
 		card.rank = rank if done else 0
-		# While it spins it is any card: how it is cut would tell what is coming.
-		card.suit = DealtCard.Suit.RISE if not done else DealtCard.Suit.RUNE if said.kind == Loot.Kind.RUNE else DealtCard.Suit.ARTIFACT
 
 
 ## Spins for these prizes, the least of them first, so the best lands last.
