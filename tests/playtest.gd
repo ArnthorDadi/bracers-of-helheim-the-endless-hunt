@@ -503,7 +503,7 @@ func _check_first_hunt() -> void:
 	var card := _main.meet_view
 	_expect("a moment later the fight stands still, and a card says who he is: %s" % card.heading, card.visible and paused and card.heading == "Spearmen" and card._said.text.contains("thrust") and card.line.contains("New"))
 	var shown := card._stage.shown
-	_expect("on the card stands one like him, and a hunter no key moves", shown is Spearman and shown != spearman and card._stage.level.player.puppet and card._stage.level.is_show)
+	_expect("on the card stands one like him, alone: the hunter he goes at is not seen, and no key moves him", shown is Spearman and shown != spearman and card._stage.level.player.puppet and not card._stage.level.player.visible and card._stage.level.is_show)
 	var stood := spearman.ground
 	var thrusts := 0
 	Input.action_press(&"move_right")
@@ -541,6 +541,28 @@ func _check_first_hunt() -> void:
 	player.ground = level.map.boss_at() + Vector2(0, 150)
 	await _frames(60)
 	_expect("before a boss the fight stands still too: %s" % card.heading, card.visible and paused and card.heading == Level.BOSS_TITLES[0] and card.line.contains("boss") and card._said.text == Level.BOSS_WAYS[0] and card._stage.shown is Jarl)
+	# Left to himself he would only slam and leap: the rest he does when he is hurt. The card takes him through it.
+	var jarl := card._stage.shown as Jarl
+	var stood_before := level.enemies.size()
+	var did := {}
+	var called := 0
+	var axes := 0
+	for frame: int in 1100:
+		await process_frame
+		if not is_instance_valid(jarl) or card._stage.shown != jarl:
+			break
+		if jarl._state == Draugr.State.WINDUP:
+			did[jarl._attack] = true
+		called = maxi(called, card._stage.level.enemies.size() - 1)
+		axes += int(is_instance_valid(jarl._axe))
+	_expect("on his card he slams, leaps, calls the dead and throws his axe: %s, %d called, %d frames of the axe" % [did.keys(), called, axes],
+		did.has(Jarl.Attack.SLAM) and did.has(Jarl.Attack.LEAP) and did.has(Jarl.Attack.THROW) and called >= 4 and axes > 10)
+	_expect("and none of that is in the real fight", level.enemies.size() == stood_before and level.boss.health == level.boss.max_health and paused)
+	for frame: int in 900:
+		await process_frame
+		if card._stage.shown != jarl:
+			break
+	_expect("when he has done it all, it starts over", card._stage.shown != jarl and card._stage.shown is Jarl and card._stage.level.enemies.size() == 1)
 	card.go_on()
 	await _frames(3)
 	_main.start_map(1, 11)
