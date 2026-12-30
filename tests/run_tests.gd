@@ -39,6 +39,7 @@ func _initialize() -> void:
 	_test_dealt_card()
 	_test_choice_row()
 	_test_card_entrance()
+	_test_keeping()
 	_test_hover_card()
 	_test_button_note()
 	_test_low_cards()
@@ -1721,6 +1722,53 @@ func _test_dealt_card() -> void:
 	dealt.body = "Strikes harder."
 	_check("a case takes no room from its words", [dealt.says_all(), dealt.window().position.y], [true, DealtCard.WINDOW_TOP[DealtCard.Suit.RISE]])
 	dealt.queue_free()
+
+
+## How a card was kept changes what it gives, whatever it shows: a rise, a side weapon, an artifact, a rune.
+func _test_keeping() -> void:
+	var worn := Growth.kept_as(1 + Growth.TIER_STEP, Keeping.WORN)
+	var mint := Growth.kept_as(Growth.SIDE_BASE + 1, Keeping.MINT)
+	_check("a rise kept badly is the rise it was, as rare as it was, and worth three quarters; a plain one is the number it always was",
+		[Growth.kind(worn), Growth.tier(worn), Growth.kept(worn), Growth.is_rise(worn), is_equal_approx(Growth.tier_times(worn), 1.5 * 0.75), Growth.kept_as(7, Keeping.PLAIN), Growth.kept(Growth.SKIP)],
+		[1, 1, Keeping.WORN, true, true, 7, Keeping.PLAIN])
+	var bag := Growth.new()
+	bag.waiting = 3
+	bag.take(worn)
+	bag.take(mint)
+	bag.take(Growth.SIDE_BASE + 1)
+	_check("he holds what he took by its kind, and a side weapon from a case fires harder: %s" % bag.side_share(mint),
+		[bag.held(1), is_equal_approx(bag.worth(1), 1.125), Growth.is_side(mint), bag.sides(), bag.held(Growth.SIDE_BASE + 1), is_equal_approx(bag.side_share(mint), Growth.SIDE_SHARE * 1.25 + Growth.SIDE_STEP),
+			bag.words(worn) == StatMod.scaled(Growth.says(1), 1.125)],
+		[1, true, true, [Growth.SIDE_BASE + 1] as Array[int], 2, true, true])
+	var seen := [0, 0, 0]
+	var lucky := 0
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 7
+	for i: int in 4000:
+		seen[Keeping.roll(dice)] += 1
+		lucky += int(Keeping.roll(dice, 2.0) == Keeping.MINT)
+	_check("most cards are plain, a quarter worn, a tenth in a case, and luck finds more cases: %s, %d" % [seen, lucky],
+		[seen[0] > seen[1], seen[1] > seen[2], absf(seen[1] / 4000.0 - Keeping.CHANCE_WORN) < 0.03, absf(seen[2] / 4000.0 - Keeping.CHANCE_MINT) < 0.03, lucky > seen[2] * 1.5],
+		[true, true, true, true, true])
+	var stone := Artifacts.gives_kept(&"whetstone", Keeping.MINT)
+	var splinter := Artifacts.gives_kept(&"gungnir", Keeping.MINT)
+	var held := Artifacts.new()
+	held.take(&"whetstone", Keeping.WORN)
+	_check("an artifact from a case gives more; one with a price gives its whole thing and costs less; the horn and the cauldron are as they are",
+		[is_equal_approx(stone[0].value, 0.15 * 1.25), splinter[0].value, is_equal_approx(splinter[1].value, -0.2), Artifacts.says_kept(&"whetstone", Keeping.WORN), Artifacts.says_kept(&"gungnir", Keeping.MINT),
+			Artifacts.keeps(&"horn"), Artifacts.gives_kept(&"kettle", Keeping.WORN)[0].value, is_equal_approx(held.mods()[0].value, 0.15 * 0.75), Artifacts.says_kept(&"whetstone", Keeping.PLAIN) == Artifacts.says(&"whetstone")],
+		[true, 1.0, true, "+11.25% damage", "Throws 1 more of whatever you throw. Each hit is 20% softer.", false, 50.0, true, true])
+	var purse := Inventory.new()
+	purse.new_run()
+	var rune := Loot.fresh(purse.bracer.main_rune(), purse.owned_runes())[0].duplicate() as Rune
+	var prize := Loot.of_rune(rune)
+	prize.kept = Keeping.MINT
+	var said := purse.take_rune(prize)
+	_check("a rune from a case is a quarter of a level ahead, and its card says so: %s" % prize.says(),
+		[said != "", is_equal_approx(rune.grade, 0.25), is_equal_approx(rune.level_mod().value, 0.25 * rune.per_level), prize.says().contains("Mint: "), Loot.of_rune(rune).says() == rune.short],
+		[true, true, true, true, true])
+	_check("the words for it: %s, %s" % [Keeping.named(Keeping.WORN, "Rare"), Keeping.named(Keeping.MINT, "")], [Keeping.named(Keeping.WORN, "Rare"), Keeping.named(Keeping.MINT, ""), Keeping.named(Keeping.PLAIN, "Rare"), Keeping.look(Keeping.MINT)],
+		["Worn rare", "Mint", "Rare", DealtCard.Kept.CASED])
 
 
 ## Dealt face down, a card flies in, trembles if it is rare, turns over and bursts; or all at once for who will not wait.

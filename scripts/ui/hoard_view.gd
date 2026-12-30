@@ -339,7 +339,8 @@ func _tell_cards() -> void:
 		# A support that would not feed his skill says so on the card itself, in
 		# red. So does a rune he has already, and a skill rune that would take the place of the skill he casts.
 		var corner := corner_of(said) if done else ["", QUIET]
-		card.note = corner[0]
+		card.note = Keeping.named(said.kept, corner[0]) if done else ""
+		card.kept = Keeping.look(said.kept) if done else DealtCard.Kept.PLAINLY
 		card.note_color = corner[1]
 		card.color = said.color() if done else GOLD.darkened(0.3)
 		card.rank = rank if done else 0
@@ -573,7 +574,7 @@ func compare_words(prize: Loot) -> String:
 		return ""
 	if prize.kind == Loot.Kind.RUNE:
 		return "%s\n%s\n%s\n\n%s" % [BuildText.colored(prize.rune.title, prize.color().to_html(false)), BuildText.quiet("Skill rune" if prize.rune.is_skill() else "Support rune"), prize.rune.description, BuildText.quiet(inventory.rune_fate(prize.rune))]
-	return "%s\n%s\n%s\n\n%s" % [BuildText.colored(prize.title(), prize.color().to_html(false)), BuildText.quiet(tag(prize)), Artifacts.says(prize.artifact),
+	return "%s\n%s\n%s\n\n%s" % [BuildText.colored(prize.title(), prize.color().to_html(false)), BuildText.quiet(Keeping.named(prize.kept, tag(prize))), prize.says(),
 		BuildText.quiet("Yours for the whole run. It replaces nothing.")]
 
 
@@ -818,4 +819,4 @@ static func tag(prize: Loot) -> String:
 
 ## What a prize does, for its card: the tag beside its name already says what kind of thing it is.
 static func card_words(prize: Loot) -> String:
-	return prize.rune.short if prize.kind == Loot.Kind.RUNE else Artifacts.says(prize.artifact)
+	return prize.says()

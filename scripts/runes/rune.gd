@@ -15,6 +15,9 @@ enum Shape { NONE, PROJECTILE, SLAM, NOVA, BOLT }
 @export var level := 1
 ## More damage for each level past the first: his own for a skill, that of the skill it is linked to for a support.
 @export var per_level: float
+## Parts of a level more or less, by how the cards he found of it were kept (Keeping): a quarter less from one kept
+## badly, a quarter more from one in a case.
+@export var grade := 0.0
 @export var color: Color
 ## Line segments (pairs of points) in a 0..1 box.
 @export var glyph: PackedVector2Array
@@ -42,7 +45,7 @@ enum Shape { NONE, PROJECTILE, SLAM, NOVA, BOLT }
 
 ## Bonus from levels.
 func level_mod() -> StatMod:
-	return StatMod.make(&"damage", StatMod.Kind.MORE, (level - 1) * per_level)
+	return StatMod.make(&"damage", StatMod.Kind.MORE, (level - 1 + grade) * per_level)
 
 
 func is_skill() -> bool:
