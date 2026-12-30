@@ -122,6 +122,8 @@ var ward_left := 0.0
 ## empty once the call has gone out.
 var pack: Array[Draugr] = []
 
+## Waits in a room that has not shut behind the hunter: out of his sight and reach (Level.is_out_of_reach).
+var unseen := false
 var _asleep := true
 ## Seconds until a call reaches it. Below 0 nobody called.
 var _called := -1.0
@@ -392,7 +394,7 @@ func _place_bar() -> void:
 
 ## `fling` throws the body if this hit kills. It defaults to the knockback.
 func take_hit(parts: Dictionary, knockback: Vector2, fling := knockback, crit := false) -> void:
-	if health <= 0.0:
+	if health <= 0.0 or level.is_out_of_reach(self):
 		return
 	level.wake(self)
 	var dealt := 0.0

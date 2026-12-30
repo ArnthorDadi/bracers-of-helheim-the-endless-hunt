@@ -73,6 +73,11 @@ func _process(delta: float) -> void:
 	_flame.queue_redraw()
 
 
+## Whether it gives any light, be it on its way out.
+func shines() -> bool:
+	return _light.enabled
+
+
 func _draw() -> void:
 	_paint(self)
 

@@ -1435,6 +1435,26 @@ func _check_shut_rooms() -> void:
 	player.ground = DungeonMap.to_ground(Vector2(doors[2]))
 	await _frames(40)
 	_expect("on its threshold it is open, and they sleep", level.shut_room == null and level.awake.is_empty())
+	var waiting := level.foes_in(room)
+	_expect("from there he sees a blank sheet, and none of the dead", not level._veil.is_open(room) and level._veil.shows(room.middle() + Vector2i(2, 2)) and waiting.all(func(foe: Draugr) -> bool: return not level.sees(foe)))
+	var far_off: Array = level.map.plan.rooms.filter(func(one: RoomPlan.Room) -> bool: return not level.known.has(one))
+	_expect("and nothing at all of the rooms further off: %d" % far_off.size(), not far_off.is_empty() and far_off.all(func(one: RoomPlan.Room) -> bool: return not level._veil.shows(one.middle() + Vector2i(2, 2))))
+	player.aim = waiting[0].ground
+	_expect("nothing of his looks for them", level.nearest_enemy(player.ground, 3000.0) == null and level.enemies_within(waiting[0].ground, 500.0).is_empty() and player.locked() == null)
+	var whole := waiting[0].health
+	waiting[0].take_hit({&"physical": 1e6}, Vector2.ZERO)
+	_expect("and nothing strikes them", waiting[0].health == whole and level.awake.is_empty())
+	# One step further.
+	var step_in := Vector2.ZERO
+	for side: Vector2i in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]:
+		if level.map.is_floor(doors[2] + side) and room.has_block((doors[2] + side) / DungeonMap.BLOCK):
+			step_in = Vector2(side)
+	player.ground = DungeonMap.to_ground(Vector2(doors[2]) + step_in * 0.6)
+	await _frames(2)
+	_expect("with one step in it shuts, and they can be struck", level.shut_room == room and level._veil.is_open(room) and waiting.all(func(foe: Draugr) -> bool: return not level.is_out_of_reach(foe)))
+	await _frames(70)
+	_expect("all of it stands before him, at its full height", waiting.all(func(foe: Draugr) -> bool: return level.sees(foe)) and level._veil._coming.is_empty() and level._veil._going.is_empty()
+		and level.actors.get_children().all(func(node: Node) -> bool: return not node is Wall or (node as Wall).scale == Vector2.ONE))
 	level.ambushes.assign([DungeonMap.to_ground(Vector2(room.middle()))])
 	player.ground = level.map.constrain(DungeonMap.to_ground(Vector2(room.middle())) + Vector2(260, 0), Player.RADIUS)
 	await _frames(3)

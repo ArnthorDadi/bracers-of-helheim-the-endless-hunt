@@ -110,7 +110,7 @@ func _sweep(from: Vector2, to: Vector2) -> void:
 	var wide := _use.spec.radius
 	for enemy: Draugr in _spear.player.level.enemies.duplicate():
 		var near := Geometry2D.get_closest_point_to_segment(enemy.ground, from, to)
-		if not _hit.has(enemy) and near.distance_to(enemy.ground) <= wide + enemy.radius:
+		if not _hit.has(enemy) and not _spear.player.level.is_out_of_reach(enemy) and near.distance_to(enemy.ground) <= wide + enemy.radius:
 			_hit.append(enemy)
 			_spear._strike(_use, enemy, _direction, Bare.spear_throw / 100.0, Spear.PUSH)
 

@@ -228,6 +228,7 @@ func _test_rooms() -> void:
 	var bad_doors := 0
 	var bad_marks := 0
 	var bad_spots := 0
+	var near_door := INF
 	var shapes := {}
 	for map_seed: int in 60:
 		# As few as a floor may have and as many as the last stages do.
@@ -264,6 +265,9 @@ func _test_rooms() -> void:
 		rng.seed = map_seed
 		for spot: Vector2i in map.room_spots(rng):
 			bad_spots += int(not map.is_floor(spot) or map.room_at(spot) == null or map.room_at(spot).kind in [RoomPlan.Kind.START, RoomPlan.Kind.SIDE, RoomPlan.Kind.BOSS])
+			for door: Vector2i in map.doors_of(map.room_at(spot)) if map.room_at(spot) != null else []:
+				near_door = minf(near_door, Vector2(spot).distance_to(Vector2(door)))
+	_check("rooms: the dead do not wait right behind a door: %.1f cells" % near_door, near_door >= 4.0, true)
 	_check("rooms: every floor cell can be reached", unreachable, 0)
 	_check("rooms: as many fights and side rooms as were asked for, and one boss", odd_count, 0)
 	_check("rooms: one gate to the boss", bad_gates, 0)

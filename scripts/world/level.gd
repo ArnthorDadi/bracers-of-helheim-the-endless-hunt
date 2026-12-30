@@ -73,8 +73,6 @@ const AMBUSH_SIZE := 5
 const SWEEP_WAIT := 0.6
 ## With so few left in a room that is shut, the next wave climbs out.
 const WAVE_AT := 3
-## So far in from every door, in cells, he is in a room and not on its threshold.
-const ROOM_DEEP := 2.5
 ## Of a finale: the share of a boss's health at which the next one joins, how long his circle shows first, and how far
 ## from the hunter it lies.
 const JOIN_AT := 0.5
@@ -171,6 +169,7 @@ var time_left := 0.0
 var timed := true
 
 var _floor: Array[FloorTiles] = []
+var _veil: Veil
 var _player_cell := Vector2i(-1, -1)
 var _wake_left := 0.0
 var _kill_frame := -1
@@ -190,7 +189,7 @@ func _process(delta: float) -> void:
 		_player_cell = cell
 		player_field = map.distance_field(cell, FIELD_LIMIT)
 		_come_into(map.room_at(cell))
-	if locks and not sealed and is_guarded() and map.deep_in_arena(player.ground):
+	if locks and not sealed and is_guarded() and map.in_arena(cell):
 		seal_arena()
 	_tick_room(delta)
 	_tick_finale(delta)
@@ -247,9 +246,13 @@ func _lay_floor() -> void:
 			# Most of the grid is solid rock, and a square of it has nothing to draw.
 			if not _has_floor(Rect2i(x, y, FloorTiles.CELLS, FloorTiles.CELLS)):
 				continue
-			var tiles := FloorTiles.create(map, Vector2i(x, y), noise, biome)
+			var tiles := FloorTiles.create(map, Vector2i(x, y), noise, biome, _veil.shows)
 			_floor.append(tiles)
 			add_child(tiles)
+
+
+func floor_pieces() -> Array[FloorTiles]:
+	return _floor
 
 
 ## Builds a new stage in this realm and puts the player at its start.
@@ -257,6 +260,10 @@ func build(p_depth: int, map_seed: int, realm := Biome.Kind.BARROW) -> void:
 	biome = Biome.of(realm)
 	_clear(p_depth, map_seed)
 	_populate()
+	for enemy: Draugr in enemies:
+		enemy.unseen = _waits_in_room(enemy)
+	_veil.hide_things()
+	_come_into(map.plan.of_kind(RoomPlan.Kind.START)[0])
 
 
 ## Takes away the old map and lays the floor and walls of the next.
@@ -305,6 +312,10 @@ func _clear(p_depth: int, map_seed: int) -> void:
 	chests_opened = 0
 	_player_cell = Vector2i(-1, -1)
 	player.place(map.start_at())
+	if _veil == null:
+		_veil = Veil.create(self)
+		add_child(_veil)
+	_veil.cover(map)
 	_build_walls()
 	_lay_floor()
 	_dress_rooms()
@@ -351,6 +362,9 @@ func dig_up(at: Vector2) -> void:
 func wake(enemy: Draugr) -> void:
 	if not awake.has(enemy):
 		awake.append(enemy)
+		if enemy.unseen:
+			enemy.unseen = false
+			_veil.show_thing(enemy)
 		enemy.wake()
 		_call_pack(enemy)
 		if enemy is Boss and is_guard(enemy):
@@ -366,11 +380,21 @@ func wake(enemy: Draugr) -> void:
 			tip.emit(enemy.tip_title, enemy.tip)
 
 
+## Whether this is on the screen, and not in a room he has not come into.
+func sees(thing: Node) -> bool:
+	return not _veil.hides(thing)
+
+
+## In a room that has not shut behind him yet: nothing he does reaches in there, and nothing he throws looks for them.
+func is_out_of_reach(enemy: Draugr) -> bool:
+	return locks and enemy.unseen
+
+
 ## Enemies a circle touches, unless a wall is in between.
 func enemies_within(at: Vector2, radius: float) -> Array[Draugr]:
 	var found: Array[Draugr] = []
 	for enemy: Draugr in enemies:
-		if enemy.ground.distance_to(at) <= radius + enemy.radius and map.has_line(at, enemy.ground):
+		if enemy.ground.distance_to(at) <= radius + enemy.radius and not is_out_of_reach(enemy) and map.has_line(at, enemy.ground):
 			found.append(enemy)
 	return found
 
@@ -380,7 +404,7 @@ func nearest_enemy(at: Vector2, radius: float, skip: Array[Draugr] = []) -> Drau
 	var best_distance := radius
 	for enemy: Draugr in enemies:
 		var distance := enemy.ground.distance_to(at) - enemy.radius
-		if distance <= best_distance and not skip.has(enemy) and map.has_line(at, enemy.ground):
+		if distance <= best_distance and not is_out_of_reach(enemy) and not skip.has(enemy) and map.has_line(at, enemy.ground):
 			best = enemy
 			best_distance = distance
 	return best
@@ -821,6 +845,7 @@ func _come_into(room: RoomPlan.Room) -> void:
 	if room == null or been.has(room):
 		return
 	been.append(room)
+	_veil.open(room, player.ground, room.kind == RoomPlan.Kind.START)
 	for near: RoomPlan.Room in [room] + map.plan.beside(room):
 		if not known.has(near):
 			known.append(near)
@@ -841,7 +866,7 @@ func foes_in(room: RoomPlan.Room) -> Array[Draugr]:
 	return enemies.filter(func(enemy: Draugr) -> bool: return enemy.health > 0.0 and _in_room(room, enemy.ground))
 
 
-## Each room is a fight of its own: it shuts behind him, everyone in it wakes, and it opens when they are slain.
+## Each room is a fight of its own: it shuts behind him with his first step in, for that is when he sees it, everyone in it wakes, and it opens when they are slain.
 ## Whoever was drawn out of it before he came in does not keep it shut.
 func _tick_room(delta: float) -> void:
 	if not locks or player.is_dead():
@@ -849,8 +874,6 @@ func _tick_room(delta: float) -> void:
 	if shut_room == null:
 		var here := map.room_at(_player_cell)
 		if here == null or here.kind == RoomPlan.Kind.START or here.kind == RoomPlan.Kind.BOSS or cleared_rooms.has(here):
-			return
-		if map.doors_of(here).any(func(door: Vector2i) -> bool: return Vector2(door).distance_to(DungeonMap.to_grid(player.ground)) < ROOM_DEEP):
 			return
 		if foes_in(here).is_empty() and _ambushes_in(here).is_empty():
 			cleared_rooms.append(here)
@@ -901,6 +924,8 @@ func _shut(room: RoomPlan.Room) -> void:
 	var inside := foes_in(room)
 	inside.sort_custom(func(a: Draugr, b: Draugr) -> bool: return a.ground.distance_squared_to(player.ground) < b.ground.distance_squared_to(player.ground))
 	for enemy: Draugr in inside:
+		# Even one who gets up a moment later.
+		enemy.unseen = false
 		# The first of a pack calls the rest, a moment after each other.
 		if not awake.has(enemy) and not enemy.is_called():
 			wake(enemy)
@@ -924,7 +949,7 @@ func _call_shards() -> void:
 			(node as ExpShard).come()
 
 
-## Asleep in a room he has not come into: seen through the door, but not woken by it.
+## Asleep in a room he has not come into, and not woken from its door.
 func _waits_in_room(enemy: Draugr) -> bool:
 	if not locks:
 		return false

@@ -9,6 +9,7 @@ const MIST_MARGIN := 100.0
 ## The renderer takes 16 lights on one item, and the whole floor is one item.
 ## This leaves room for the player's light and for torches still fading out.
 const MOST_TORCHES := 12
+const MOST_LIGHTS := 15
 const CHOOSE_TIME := 0.2
 const MOTES := 34
 const MIST: Shader = preload("res://shaders/mist.gdshader")
@@ -72,11 +73,19 @@ func _process(delta: float) -> void:
 
 ## The nearest ones shine.
 func _choose_torches() -> void:
-	var nearest := level.torches.duplicate()
+	# Not those on walls he does not see yet.
+	var nearest := level.torches.filter(func(torch: Torch) -> bool: return level.sees(torch.get_parent()))
 	nearest.sort_custom(func(a: Torch, b: Torch) -> bool:
 		return a.global_position.distance_squared_to(position) < b.global_position.distance_squared_to(position))
+	# Those that still fade out take their place in the light too: a room that opens brings many at once.
+	var room := MOST_LIGHTS - nearest.filter(func(torch: Torch) -> bool: return torch.shines()).size()
 	for i: int in nearest.size():
-		nearest[i].lit = i < MOST_TORCHES
+		var torch: Torch = nearest[i]
+		var chosen := i < MOST_TORCHES
+		if chosen and not torch.shines() and not torch.lit:
+			chosen = room > 0
+			room -= 1
+		torch.lit = chosen
 
 
 func _draw_motes() -> void:

@@ -42,17 +42,20 @@ var _map: DungeonMap
 var _from: Vector2i
 var _noise: FastNoiseLite
 var _biome: Biome
+## Which cells he may see (Veil).
+var _shows: Callable
 ## What shines at full strength in the dark, drawn over the floor.
 var _shine: Triangles
 var _shining := Node2D.new()
 
 
-static func create(map: DungeonMap, from: Vector2i, noise: FastNoiseLite, biome: Biome) -> FloorTiles:
+static func create(map: DungeonMap, from: Vector2i, noise: FastNoiseLite, biome: Biome, shows := Callable()) -> FloorTiles:
 	var tiles := FloorTiles.new()
 	tiles._map = map
 	tiles._from = from
 	tiles._noise = noise
 	tiles._biome = biome
+	tiles._shows = shows
 	# Under everything else in the level.
 	tiles.show_behind_parent = true
 	tiles.material = Paper.card()
@@ -64,6 +67,16 @@ static func create(map: DungeonMap, from: Vector2i, noise: FastNoiseLite, biome:
 	return tiles
 
 
+## Which of the pieces it is, counted from the corner of the map.
+func place() -> Vector2i:
+	return _from / CELLS
+
+
+## On the ground.
+func middle() -> Vector2:
+	return DungeonMap.to_ground(Vector2(_from) + Vector2.ONE * CELLS / 2.0)
+
+
 func _draw() -> void:
 	# All stones in one go. One polygon each would cost the renderer thousands of draw calls a frame.
 	var shape := Triangles.new()
@@ -71,7 +84,7 @@ func _draw() -> void:
 	for x: int in range(_from.x, mini(_from.x + CELLS, DungeonMap.SIZE)):
 		for y: int in range(_from.y, mini(_from.y + CELLS, DungeonMap.SIZE)):
 			var cell := Vector2i(x, y)
-			if not _map.is_floor(cell):
+			if not _map.is_floor(cell) or _shows.is_valid() and not _shows.call(cell):
 				continue
 			var shade := clampf(0.5 + _noise.get_noise_2d(x, y) * 0.8, 0.0, 1.0)
 			var color := _biome.floor_low.lerp(_biome.floor_high, shade)
