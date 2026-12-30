@@ -76,11 +76,6 @@ func in_arena(cell: Vector2i) -> bool:
 	return is_floor(cell) and Vector2(cell / BLOCK - arena / BLOCK).length() <= ARENA
 
 
-## Well inside the arena, a block and more from its wall: past its gate, not on the threshold.
-func deep_in_arena(ground: Vector2) -> bool:
-	return (to_grid(ground) / BLOCK).distance_to(Vector2(arena / BLOCK)) <= ARENA - 1.5 and in_arena(to_cell(ground))
-
-
 ## The floor cells just outside the arena that touch it: its gates.
 func gates() -> Array[Vector2i]:
 	var found: Array[Vector2i] = []
@@ -272,17 +267,41 @@ func doors_of(room: RoomPlan.Room) -> Array[Vector2i]:
 
 
 ## Where the dead wait in each room: two groups in a room of the way, three in a great one. None where he
-## starts, nor in the arena, nor in a side room: what that holds is his for the walk.
+## starts, nor in the arena, nor in a side room: what that holds is his for the walk. And away from the doors, for he sees them only
+## as he steps in.
 func room_spots(rng: RandomNumberGenerator) -> Array[Vector2i]:
 	var spots: Array[Vector2i] = []
 	for room: RoomPlan.Room in plan.rooms:
 		if room.kind == RoomPlan.Kind.FIGHT:
-			var turn := rng.randf() * TAU
 			var count := 3 if room.half.x == 5 and room.half.y == 5 else 2
+			var turn := _clear_turn(room, count, rng.randf() * TAU)
 			for i: int in count:
 				var way := Vector2.from_angle(turn + TAU * i / count) * (mini(room.half.x, room.half.y) - 1.0) * BLOCK
 				spots.append(_nearest_floor(room.middle() + Vector2i(way.round())) if not is_floor(room.middle() + Vector2i(way.round())) else room.middle() + Vector2i(way.round()))
 	return spots
+
+
+## From `turn` on, the first way to stand `count` groups in a circle that keeps them all this far from every door, or the best.
+const DOOR_CLEAR := 5.5
+
+
+func _clear_turn(room: RoomPlan.Room, count: int, turn: float) -> float:
+	var doors := doors_of(room)
+	var best := turn
+	var most := 0.0
+	for i: int in 24:
+		var tried := turn + TAU * i / 24.0
+		var nearest := INF
+		for group: int in count:
+			var spot := Vector2(room.middle()) + Vector2.from_angle(tried + TAU * group / count) * (mini(room.half.x, room.half.y) - 1.0) * BLOCK
+			for door: Vector2i in doors:
+				nearest = minf(nearest, spot.distance_to(Vector2(door)))
+		if nearest > most:
+			most = nearest
+			best = tried
+		if most >= DOOR_CLEAR:
+			break
+	return best
 
 
 ## Whether mud or spikes may lie here: not in a way everyone must pass, nor where a side room keeps what it holds.

@@ -250,7 +250,7 @@ static func in_line(level: Level, from: Vector2, way: Vector2, reach: float, wid
 	for enemy: Draugr in level.enemies:
 		var to := enemy.ground - from
 		var along := clampf(to.dot(way), 0.0, reach)
-		if to.distance_to(way * along) <= wide + enemy.radius and level.map.has_line(from, enemy.ground):
+		if to.distance_to(way * along) <= wide + enemy.radius and not level.is_out_of_reach(enemy) and level.map.has_line(from, enemy.ground):
 			found.append(enemy)
 	found.sort_custom(func(a: Draugr, b: Draugr) -> bool: return a.ground.distance_squared_to(from) < b.ground.distance_squared_to(from))
 	return found

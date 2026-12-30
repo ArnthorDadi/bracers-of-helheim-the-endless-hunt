@@ -700,7 +700,7 @@ func lock_target(spec: SkillSpec) -> Draugr:
 	var nearest := INF
 	for enemy: Draugr in level.enemies:
 		var off := enemy.ground.distance_to(aim) - enemy.radius
-		if off < nearest and enemy.ground.distance_to(ground) - enemy.radius <= reach and level.map.has_line(ground, enemy.ground):
+		if off < nearest and enemy.ground.distance_to(ground) - enemy.radius <= reach and not level.is_out_of_reach(enemy) and level.map.has_line(ground, enemy.ground):
 			best = enemy
 			nearest = off
 	return best
@@ -728,7 +728,7 @@ func _marks(first: Draugr, count: int) -> Array[Draugr]:
 	if first == null:
 		return found
 	for enemy: Draugr in level.enemies:
-		if enemy != first and enemy.ground.distance_to(ground) - enemy.radius <= LOCK_RANGE and level.map.has_line(ground, enemy.ground):
+		if enemy != first and enemy.ground.distance_to(ground) - enemy.radius <= LOCK_RANGE and not level.is_out_of_reach(enemy) and level.map.has_line(ground, enemy.ground):
 			found.append(enemy)
 	found.sort_custom(func(a: Draugr, b: Draugr) -> bool: return a.ground.distance_squared_to(first.ground) < b.ground.distance_squared_to(first.ground))
 	found.push_front(first)

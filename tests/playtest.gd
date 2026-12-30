@@ -1238,6 +1238,26 @@ func _check_bare_rooms() -> void:
 	# It lies on the map: a place in it goes over the screen as the floor does.
 	_expect("the background goes with the map, under all of it", deep.follow_viewport_enabled and deep._sheet.get_rect().encloses(root.canvas_transform.affine_inverse() * root.get_visible_rect()) and deep._sheet.position.posmod(Deep.BLOCK) == Vector2.ZERO)
 	_expect("a boss's health stands in his bar: %s" % Hud.health_words(1119.2, 1568.0), Hud.health_words(1119.2, 1568.0) == "1,120 / 1,568" and Hud.health_words(-3.0, 450.0) == "0 / 450" and Hud.health_words(1234567.0, 1234567.0) == "1,234,567 / 1,234,567")
+	# By what the walls are drawn as, whatever Deep makes of them.
+	var touched := 0
+	for pair: Array in deep.pairs:
+		var shape := Deep.PATCHED if pair[3] else Deep.PAIR
+		var box := Rect2(Iso.to_screen(pair[0]) + shape.position * float(pair[1]), shape.size * float(pair[1])).grow(12.0)
+		var corners: PackedVector2Array = [box.position, box.position + Vector2(box.size.x, 0), box.end, box.position + Vector2(0, box.size.y)]
+		for node: Node in level.actors.get_children():
+			if node is Wall and (node as Wall).position.distance_to(box.get_center()) < 400.0:
+				var foot := (node as Wall).position
+				var tall := Vector2(0, -(node as Wall)._height)
+				var drawn: PackedVector2Array = [foot + Vector2(-44, 0), foot + Vector2(0, 22), foot + Vector2(44, 0), foot + Vector2(44, 0) + tall, foot + Vector2(0, -22) + tall, foot + Vector2(-44, 0) + tall]
+				touched += int(not Geometry2D.intersect_polygons(corners, drawn).is_empty())
+	_expect("there is dark all around each of them: %d touch a wall" % touched, touched == 0)
+	var patched := deep.pairs.filter(func(pair: Array) -> bool: return pair[3]).size()
+	_expect("Odin is among them, and never more than one in ten: %d of %d" % [patched, deep.pairs.size()], patched > 0 and patched <= deep.pairs.size() * 0.1)
+	_main.player.ground += Vector2(30, 0)
+	await process_frame
+	await process_frame
+	_expect("all of them watch him, wherever the mouse is", (deep._look.get_shader_parameter(&"hunter") as Vector2).distance_to(_main.player.position) < Deep.CHEST + 5.0)
+	_expect("his patch does not blink", Deep.there(3.0) == 1.0 and Deep.there(12.0) == 0.0)
 	_expect("they open, blink and go", Deep.lids(1.5) == 1.0 and Deep.lids(3.0) == 0.0 and Deep.lids(12.0) == 0.0)
 	var spring := Wellspring.create(level, player.ground + Vector2(30, 0))
 	level.add_effect(spring)
@@ -1435,6 +1455,26 @@ func _check_shut_rooms() -> void:
 	player.ground = DungeonMap.to_ground(Vector2(doors[2]))
 	await _frames(40)
 	_expect("on its threshold it is open, and they sleep", level.shut_room == null and level.awake.is_empty())
+	var waiting := level.foes_in(room)
+	_expect("from there he sees a blank sheet, and none of the dead", not level._veil.is_open(room) and level._veil.shows(room.middle() + Vector2i(2, 2)) and waiting.all(func(foe: Draugr) -> bool: return not level.sees(foe)))
+	var far_off: Array = level.map.plan.rooms.filter(func(one: RoomPlan.Room) -> bool: return not level.known.has(one))
+	_expect("and nothing at all of the rooms further off: %d" % far_off.size(), not far_off.is_empty() and far_off.all(func(one: RoomPlan.Room) -> bool: return not level._veil.shows(one.middle() + Vector2i(2, 2))))
+	player.aim = waiting[0].ground
+	_expect("nothing of his looks for them", level.nearest_enemy(player.ground, 3000.0) == null and level.enemies_within(waiting[0].ground, 500.0).is_empty() and player.locked() == null)
+	var whole := waiting[0].health
+	waiting[0].take_hit({&"physical": 1e6}, Vector2.ZERO)
+	_expect("and nothing strikes them", waiting[0].health == whole and level.awake.is_empty())
+	# One step further.
+	var step_in := Vector2.ZERO
+	for side: Vector2i in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]:
+		if level.map.is_floor(doors[2] + side) and room.has_block((doors[2] + side) / DungeonMap.BLOCK):
+			step_in = Vector2(side)
+	player.ground = DungeonMap.to_ground(Vector2(doors[2]) + step_in * 0.6)
+	await _frames(2)
+	_expect("with one step in it shuts, and they can be struck", level.shut_room == room and level._veil.is_open(room) and waiting.all(func(foe: Draugr) -> bool: return not level.is_out_of_reach(foe)))
+	await _frames(70)
+	_expect("all of it stands before him, at its full height", waiting.all(func(foe: Draugr) -> bool: return level.sees(foe)) and level._veil._coming.is_empty() and level._veil._going.is_empty()
+		and level.actors.get_children().all(func(node: Node) -> bool: return not node is Wall or (node as Wall).scale == Vector2.ONE))
 	level.ambushes.assign([DungeonMap.to_ground(Vector2(room.middle()))])
 	player.ground = level.map.constrain(DungeonMap.to_ground(Vector2(room.middle())) + Vector2(260, 0), Player.RADIUS)
 	await _frames(3)

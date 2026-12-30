@@ -942,6 +942,7 @@ func kill(boss: bool) -> int:
 	var felled := 0
 	for enemy: Draugr in main.level.enemies.duplicate():
 		if main.level.is_guard(enemy) == boss and enemy.health > 0.0:
+			enemy.unseen = false
 			enemy.take_hit({&"physical": enemy.max_health * 1000.0}, Vector2.ZERO)
 			felled += 1
 	return felled
