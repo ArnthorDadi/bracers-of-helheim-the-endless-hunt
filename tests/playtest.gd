@@ -2770,10 +2770,12 @@ func _check_hoard() -> void:
 	var hoard_worths: Array = hoard_view._prizes.map(func(prize: Loot) -> int: return HoardView.worth(prize))
 	var hoard_sorted := hoard_worths.duplicate()
 	hoard_sorted.sort()
-	_expect("the reels are set the least first, the best last", hoard_worths == hoard_sorted)
+	_expect("the cards are set the least first, the best last", hoard_worths == hoard_sorted)
 	for hoard_wait: int in 90:
 		await process_frame
-	_expect("the reels land one at a time, the third not before it has caught light: %d of %d after a second and a half" % [hoard_view.landed(), hoard_view._prizes.size()], hoard_view.landed() == 1 and not hoard_view._lit and not hoard_view.is_choosing())
+	var hoard_faces: Array = hoard_view._cards.map(func(card: DealtCard) -> bool: return card.is_shown())
+	_expect("the cards lie face down and are turned over one at a time, the third not before it has caught light: %d of %d after a second and a half, face up %s" % [hoard_view.landed(), hoard_view._prizes.size(), hoard_faces],
+		hoard_view.landed() == 1 and not hoard_view._lit and not hoard_view.is_choosing() and hoard_faces == [true, false, false] and Sound.play_counts.get(&"card_flip", 0) >= 1)
 	var hoard_press := func(action: StringName) -> void:
 		for hoard_down: bool in [true, false]:
 			var hoard_key := InputEventAction.new()
@@ -2783,7 +2785,8 @@ func _check_hoard() -> void:
 			await process_frame
 			await process_frame
 	await hoard_press.call(&"skill_1")
-	_expect("a key lands them all at once, and he is to take one: the best is marked", hoard_view.is_choosing() and hoard_view.landed() == 3 and hoard_view._lit and hoard_view._cursor == 2)
+	_expect("a key turns them all over at once, and he is to take one: the best is marked", hoard_view.is_choosing() and hoard_view.landed() == 3 and hoard_view._lit and hoard_view._cursor == 2
+		and hoard_view._cards.all(func(card: DealtCard) -> bool: return card.is_settled()))
 	await hoard_press.call(&"skill_1")
 	_expect("no key but his choice closes it", hoard_view.visible and paused)
 	await hoard_press.call(&"ui_right")

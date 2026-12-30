@@ -1,24 +1,26 @@
 class_name HoardView
 extends Control
 ## The opening of a chest or of a fallen boss's spoils, as a gamble: the fight stands still, the lid flies,
-## and three collectable cards (DealtCard) stand side by side over the chest, each with a reel in its window. Two spin and land on a prize each. The third stays dark at first,
-## and with a third prize it catches light and spins too. Then he takes ONE of what they
-## landed on, each card saying what its prize is and does: the mouse or left and right pick a card, a click or the accept key takes it. Any key lands
-## every reel at once before that. There is no way out but to choose.
+## and three collectable cards (DealtCard) fly out of it and lie face down side by side over the chest. Two are turned over, one after the other, each on a prize. The third stays dark at first,
+## and with a third prize it catches light and is turned over too; with none it stays as it lies. Then he takes ONE of what they
+## show, each card saying what its prize is and does: the mouse or left and right pick a card, a click or the accept key takes it. Any key turns
+## every card at once before that. There is no way out but to choose.
 
 signal chosen(prize: Loot)
 
 const GOLD := Palette.GOLD
 const TITLE_COLOR := Color(1.0, 0.92, 0.6)
 const REELS := 3
-## The chest shakes this long before its lid flies and the reels start.
+## The chest shakes this long before its lid flies and the cards come out of it.
 const SHAKE := 0.45
-## When each reel lands, in seconds from the start. The third waits for the second, then makes him wait.
+## When each card lies turned over, in seconds from the start. The third waits for the second, then makes him wait.
 const LANDS: Array[float] = [1.25, 1.95, 3.45]
-## Until then the third reel flickers: will it light?
+## Until then the third card stirs in the dark: will it light?
+const STIRS := 14.0
 const TEASE_ENDS := 2.5
-## Pictures that run past before a reel lands.
-const SPINS: Array[int] = [14, 20, 22]
+## A card is turned a moment before it counts as landed, so it is seen by then. One with no prize is never turned.
+const TURNS_EARLY := 0.05
+const NEVER := 1000000.0
 const QUIET := Palette.QUIET
 ## No key closes it sooner than this, so the blow that opened the chest does not skip it.
 const DEAF := 0.3
@@ -28,9 +30,8 @@ const COINS := 44
 ## does in full stands on their right.
 const CARD_GAP := 18.0
 const CARD_SHIFT := 26.0
-## A picture in a card's window, and how far apart two of them run.
+## A picture in a card's window.
 const PICTURE := 112.0
-const RUN := 150.0
 ## A support he may give up, and what lies between two of them.
 const SWAP_LINE := 38.0
 const SWAP_GAP := 10.0
@@ -67,8 +68,6 @@ var _prizes: Array[Loot] = []
 var _swap: Loot
 ## The support he chose to destroy for the rune he took, or null.
 var replaced: Rune
-## What runs past on each reel; its last picture is the prize.
-var _strips: Array[Array] = []
 var _age := 0.0
 ## How many reels have landed, and the picture each showed last, for their sounds.
 var _landed := 0
@@ -76,7 +75,8 @@ var _landed := 0
 var _shake := 0.0
 ## What each card says now, so it is printed only when that changes.
 var _told: Array[Loot] = [null, null, null]
-var _ticked: Array[int] = [0, 0, 0]
+## A hoard just opened: every card is printed anew, the one with no prize too.
+var _stale := true
 var _opened := false
 var _lit := false
 ## The reel whose prize he is about to take.
@@ -86,7 +86,7 @@ var _from := 0
 ## Each is [place, speed, size], thrown when the lid flies.
 var _coins: Array[Array] = []
 var _dice := RandomNumberGenerator.new()
-## One for each reel, which runs in its window.
+## One for each prize, and a third that may have none.
 var _cards: Array[DealtCard] = []
 
 
@@ -272,29 +272,10 @@ func _card(reel: int) -> Rect2:
 	return Rect2(Vector2((size.x - wide) / 2.0 - CARD_SHIFT + reel * (DealtCard.FACE.x + CARD_GAP), size.y * 0.245), DealtCard.FACE)
 
 
-## The pictures that run down through a card's window: the one in it slides out below while the next comes in from
-## above. The third, not yet lit, is barred.
+## What is in a card's window: its prize. Until the card is turned over, nobody sees it.
 func _draw_strip(canvas: CanvasItem, hole: Rect2, reel: int) -> void:
-	if not _opened:
-		return
-	if reel >= _prizes.size() or (reel == 2 and not _lit):
-		_draw_bars(canvas, hole)
-		return
-	var place := _place(reel)
-	var strip: Array = _strips[reel]
-	var first := mini(int(place), strip.size() - 1)
-	var slid := place - first
-	for step: int in 2:
-		if first + step < strip.size():
-			_draw_picture(canvas, strip[first + step], Rect2(hole.get_center() - Vector2.ONE * PICTURE / 2.0 + Vector2(0.0, (slid - step) * RUN), Vector2.ONE * PICTURE))
-
-
-## Shut. While the others spin it flickers: it may yet light.
-func _draw_bars(canvas: CanvasItem, hole: Rect2) -> void:
-	var teasing := _age >= LANDS[1] and _age < TEASE_ENDS
-	var flicker := 0.5 + 0.5 * sin(_age * 38.0) if teasing else 0.0
-	for bar: int in 3:
-		canvas.draw_rect(Rect2(hole.size.x * (0.25 + 0.25 * bar) - 4.0, 12.0, 8.0, hole.size.y - 24.0), GOLD.darkened(0.6).lerp(GOLD, flicker))
+	if _opened and reel < _prizes.size():
+		_draw_picture(canvas, _prizes[reel], Rect2(hole.get_center() - Vector2.ONE * PICTURE / 2.0, Vector2.ONE * PICTURE))
 
 
 ## A prize on a card: its picture alone. The ground behind it is the card's.
@@ -313,37 +294,35 @@ static func rank_of(prize: Loot) -> int:
 	return 2 if prize.kind == Loot.Kind.RUNE else 3 if Artifacts.has_price(prize.artifact) else 0
 
 
-## Makes the cards say what is known: nothing while a reel spins, all of it once it has landed.
+## Prints the cards: all of a prize from the first, since a card tells nothing until it is turned over.
 func _tell_cards() -> void:
 	for reel: int in REELS:
 		var card := _cards[reel]
 		card.visible = _opened and _swap == null
 		card.position = _card(reel).position + (Vector2(sin(_age * 90.0), cos(_age * 71.0)) * _shake * Settings.screen_effects).round()
 		var has := reel < _prizes.size()
-		var done := has and _age >= LANDS[reel]
-		card.spinning = _opened and not done and (has or _age < TEASE_ENDS)
 		card.lit = has and is_choosing() and reel == _cursor
-		card.aside = (reel == 2 and not _lit) or (is_choosing() and not card.lit)
+		var stirring := reel == 2 and _age >= LANDS[1] and _age < TEASE_ENDS and sin(_age * STIRS) > 0.0
+		card.aside = (reel == 2 and not _lit and not stirring) or (is_choosing() and not card.lit)
 		var rank := rank_of(_prizes[reel]) if has else 0
 		# A rune's card is of another game than an artifact's, from the first: only how rare it is stays hidden.
 		card.suit = DealtCard.Suit.RUNE if has and _prizes[reel].kind == Loot.Kind.RUNE else DealtCard.Suit.ARTIFACT
-		if has and not done and DealtCard.CHARGE[rank] > 0.0 and _age > LANDS[reel] - DealtCard.CHARGE[rank]:
-			# It is slowing down on something great.
-			card.tremble(1.0 - (LANDS[reel] - _age) / DealtCard.CHARGE[rank], rank)
-		var said := _prizes[reel] if done else null
-		if said == _told[reel]:
+		# All of it is printed from the first: the card lies face down, and tells nothing until it is turned.
+		var said := _prizes[reel] if has else null
+		if said == _told[reel] and not _stale:
 			continue
 		_told[reel] = said
-		card.title = said.title() if done else ""
-		card.body = card_words(said) if done else ""
+		card.title = said.title() if has else ""
+		card.body = card_words(said) if has else ""
 		# A support that would not feed his skill says so on the card itself, in
 		# red. So does a rune he has already, and a skill rune that would take the place of the skill he casts.
-		var corner := corner_of(said) if done else ["", QUIET]
-		card.note = Keeping.named(said.kept, corner[0]) if done else ""
-		card.kept = Keeping.look(said.kept) if done else DealtCard.Kept.PLAINLY
+		var corner := corner_of(said) if has else ["", QUIET]
+		card.note = Keeping.named(said.kept, corner[0]) if has else ""
+		card.kept = Keeping.look(said.kept) if has else DealtCard.Kept.PLAINLY
 		card.note_color = corner[1]
-		card.color = said.color() if done else GOLD.darkened(0.3)
-		card.rank = rank if done else 0
+		card.color = said.color() if has else GOLD.darkened(0.3)
+		card.rank = rank
+	_stale = false
 
 
 ## Spins for these prizes, the least of them first, so the best lands last.
@@ -352,7 +331,6 @@ func open(prizes: Array[Loot]) -> void:
 	_prizes.sort_custom(func(a: Loot, b: Loot) -> bool: return worth(a) < worth(b))
 	_age = 0.0
 	_landed = 0
-	_ticked = [0, 0, 0]
 	_opened = false
 	_lit = false
 	# On the best of them, which landed last.
@@ -366,14 +344,7 @@ func open(prizes: Array[Loot]) -> void:
 	_dice.seed = 8
 	for card: DealtCard in _cards:
 		card.hide()
-	_strips.clear()
-	for reel: int in _prizes.size():
-		var strip: Array[Loot] = []
-		for i: int in SPINS[reel]:
-			# What might have been.
-			strip.append(Loot.any(_dice))
-		strip.append(_prizes[reel])
-		_strips.append(strip)
+	_stale = true
 	show()
 	queue_redraw()
 
@@ -415,12 +386,12 @@ func _draw_swap(font: Font) -> void:
 	_button(leave_rect(), "Keep them", _cursor >= choices.size())
 
 
-## How many reels show their prize.
+## How many cards show their prize.
 func landed() -> int:
 	return _landed
 
 
-## Whether every reel has landed and he may take one.
+## Whether every card is turned over and he may take one.
 func is_choosing() -> bool:
 	return visible and _age >= shown_after()
 
@@ -430,7 +401,7 @@ func handle(event: InputEvent) -> void:
 	if _age < DEAF:
 		return
 	if not is_choosing():
-		# Any key or button lands every reel at once.
+		# Any key or button turns every card over at once.
 		if event.is_pressed() and not event.is_echo() and not event is InputEventMouseMotion:
 			_age = shown_after()
 			_step(0.0)
@@ -624,30 +595,24 @@ func _step(delta: float) -> void:
 	if not _opened and _age >= SHAKE:
 		_opened = true
 		Sound.play(&"equip")
-		# The cards fly out of it, their reels already running.
+		# The cards fly out of it face down. Each is turned over as its time comes: one with no prize never is.
+		_tell_cards()
 		for reel: int in REELS:
-			_cards[reel].enter(reel * 0.08, Vector2(size.x / 2.0 - CARD_SHIFT, size.y * 0.84) - _card(reel).get_center(), reel)
+			var turns := LANDS[reel] - _age - DealtCard.TURN_OVER / 2.0 - TURNS_EARLY if reel < _prizes.size() else NEVER
+			_cards[reel].enter(reel * 0.08, Vector2(size.x / 2.0 - CARD_SHIFT, size.y * 0.84) - _card(reel).get_center(), reel, turns)
 		for i: int in COINS:
 			_coins.append([Vector2(_dice.randf_range(-60.0, 60.0), 0.0), Vector2(_dice.randf_range(-260.0, 260.0), _dice.randf_range(-760.0, -360.0)), _dice.randf_range(4.0, 7.0)])
 	for coin: Array in _coins:
 		coin[1] += Vector2(0.0, 1500.0) * delta
 		coin[0] += coin[1] * delta
 	if not _lit and _prizes.size() >= REELS and _age >= TEASE_ENDS:
-		# The third reel catches light: the hoard is more than it seemed.
+		# The third card catches light: the hoard is more than it seemed.
 		_lit = true
 		Sound.play(&"anvil")
-	for reel: int in _prizes.size():
-		var at := int(_place(reel))
-		if at != _ticked[reel] and _age < LANDS[reel]:
-			_ticked[reel] = at
-			Sound.play(&"ui_move", -6.0, 0.9 + 0.5 * _turned(reel))
 	while _landed < _prizes.size() and _age >= LANDS[_landed]:
-		# A card that shines has a sound of its own. The rest climb.
-		var rank := rank_of(_prizes[_landed])
-		if DealtCard.SHOWN[rank] == &"":
-			Sound.play(&"pickup_rare", 0.0, pow(2.0, Drop.SCALE[_landed * 2] / 12.0))
-		_cards[_landed].settle()
-		_cards[_landed].burst(rank)
+		# Turned over by now, with its own light and sound, unless he would not wait: then it is shown at once.
+		if not _cards[_landed].is_shown():
+			_cards[_landed].settle()
 		_landed += 1
 	_tell_cards()
 	queue_redraw()
@@ -656,16 +621,6 @@ func _step(delta: float) -> void:
 ## When a reel starts to spin.
 func _starts(reel: int) -> float:
 	return TEASE_ENDS if reel == 2 else SHAKE
-
-
-## How far a reel has turned, from 0 to 1.
-func _turned(reel: int) -> float:
-	return clampf((_age - _starts(reel)) / (LANDS[reel] - _starts(reel)), 0.0, 1.0)
-
-
-## Which picture of its strip is in the window, with the fraction on its way out. Fast at first, then slower.
-func _place(reel: int) -> float:
-	return SPINS[reel] * (1.0 - pow(1.0 - _turned(reel), 3.0))
 
 
 func _draw() -> void:
