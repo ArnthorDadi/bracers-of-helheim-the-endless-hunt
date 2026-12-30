@@ -50,7 +50,7 @@ const LESSONS: Array[StringName] = [&"move", &"hammer", &"dodge", &"horde"]
 const LESSON := "lesson: "
 ## Blows he may take without dodging before he is told the key once more.
 const UNDODGED := 3
-const FALL_LESSON := "Souls and renown outlast every fall. Spend them under Collection in the menu."
+const FALL_LESSON := "Souls outlast every fall. Spend them on an upgrade under Collection in the menu."
 var _undodged := 0
 
 @onready var level: Level = $Level
@@ -133,9 +133,15 @@ func _ready() -> void:
 	# Deferred, because the portal that asks for the next stage is part of the old one.
 	level.finished.connect(_travel, CONNECT_DEFERRED)
 	player.died.connect(func() -> void:
+		# The first fall is a lesson too: what he earned is not lost, and it buys something. A first hunt that
+		# ended before its boss earned nothing, so Hel makes it up to the price of the cheapest upgrade.
+		var first := teaches and player.inventory.meet(LESSON + "fall")
+		if first and keep.souls < keep.boons.cheapest():
+			var gift := keep.boons.cheapest() - keep.souls
+			keep.earn_souls(gift)
+			player.tally.souls += gift
 		fall_screen.fell(level, player.last_hit_by)
-		# The first fall is a lesson too: what he earned is not lost.
-		fall_screen.lesson = FALL_LESSON if teaches and player.inventory.meet(LESSON + "fall") else ""
+		fall_screen.lesson = FALL_LESSON if first else ""
 		# At once, so leaving the game on the way down does not undo it.
 		keep.end_run(level.depth, false)
 		Sound.play(&"death")

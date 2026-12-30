@@ -52,6 +52,16 @@ func cost(boon: int) -> int:
 	return 0 if ranks[boon] >= most(boon) else int(ALL[boon][6]) * (ranks[boon] + 1)
 
 
+## What the cheapest rank still to be had costs. 0 once all are bought.
+func cheapest() -> int:
+	var least := 0
+	for boon: int in COUNT:
+		var price := cost(boon)
+		if price > 0 and not LEFT_OUT.has(boon) and (least == 0 or price < least):
+			least = price
+	return least
+
+
 ## Everything he has bought, as one change a stat.
 func mods() -> Array[StatMod]:
 	var all: Array[StatMod] = []

@@ -563,12 +563,14 @@ func _check_first_hunt() -> void:
 	player.fall_now("a test")
 	await _frames(5)
 	_expect("the first fall says that souls stay", _main.fall_screen.lesson.contains("Souls") and met.has("lesson: fall"))
+	var price := _main.keep.boons.cheapest()
+	_expect("and leaves him enough of them for one upgrade: %d of %d" % [_main.keep.souls, price], price > 0 and _main.keep.souls == price and player.tally.souls == price)
 	_main.hunt_again()
 	await _frames(20)
 	_expect("and a hunt after it gives the lessons he has not done", level.lessons == Main.LESSONS)
 	player.fall_now("a test")
 	await _frames(5)
-	_expect("the second fall does not", _main.fall_screen.lesson == "")
+	_expect("the second fall does not, and gives nothing", _main.fall_screen.lesson == "" and _main.keep.souls == price)
 	Bare.deathless = false
 	await _close()
 
