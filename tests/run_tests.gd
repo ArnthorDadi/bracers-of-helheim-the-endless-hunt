@@ -1716,6 +1716,10 @@ func _test_dealt_card() -> void:
 	var fanned := dealt._fan
 	dealt.rank = 1
 	_check("its sheets stay hidden while it lies face down, fan out once shown, and anew when its rank changes", [hidden, fanned > 0.95, dealt._fan], [0.0, true, 0.0])
+	_check("a card is kept plainly unless told otherwise, and one in a case says all it said before", [dealt.kept, DealtCard.Kept.size()], [DealtCard.Kept.PLAINLY, 3])
+	dealt.kept = DealtCard.Kept.CASED
+	dealt.body = "Strikes harder."
+	_check("a case takes no room from its words", [dealt.says_all(), dealt.window().position.y], [true, DealtCard.WINDOW_TOP[DealtCard.Suit.RISE]])
 	dealt.queue_free()
 
 

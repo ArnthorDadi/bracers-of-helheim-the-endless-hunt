@@ -23,8 +23,16 @@ extends ChoiceCard
 
 ## What kind of thing a card shows.
 enum Suit { RISE, RUNE, ARTIFACT, WEAPON }
+## How a card was kept: badly, as cards are, or in a clear case with its grade on a label.
+enum Kept { BADLY, PLAINLY, CASED }
 
 const FACE := Vector2(232, 340)
+## The print reaches this far above the card, for the label of a case.
+const LABEL := 46.0
+## What a case's label says of the card in it.
+const GRADER := "Graded in Hel"
+const GRADE := "GEM MINT"
+const GRADE_OF := "10"
 ## The sheets under it fan out this fast, and further while it is marked.
 const FAN := 7.0
 const FAN_MARKED := 0.4
@@ -32,7 +40,7 @@ const SHADER: Shader = preload("res://shaders/dealt_card.gdshader")
 ## The face is drawn at this many times its size, so its words stay sharp when it leans.
 const FINE := 2
 ## Room around the card for what leans out of it, its shadow and its mark.
-const ROOM := 56.0
+const ROOM := 66.0
 const MARGIN := 18.0
 ## Each game's window, by Suit: how far from the card's sides and top, and its share of the card's height.
 const WINDOW_SIDE: Array[float] = [22.0, 18.0, 26.0, 10.0]
@@ -75,6 +83,10 @@ var rank := 0:
 var suit := Suit.RISE:
 	set(value):
 		suit = value
+		_print()
+var kept := Kept.PLAINLY:
+	set(value):
+		kept = value
 		_print()
 ## Marked by a screen that walks its cards itself and never gives them the focus.
 var lit := false
@@ -379,10 +391,13 @@ func tilt() -> Vector2:
 
 
 func _lay_out() -> void:
-	_view.size = Vector2i(size) * FINE
-	_view.size_2d_override = Vector2i(size)
+	var printed_on := size + Vector2(0.0, LABEL)
+	_view.size = Vector2i(printed_on) * FINE
+	_view.size_2d_override = Vector2i(printed_on)
+	_words_on.position = Vector2(0.0, LABEL)
 	_words_on.size = size
 	_paint.set_shader_parameter(&"size", size)
+	_paint.set_shader_parameter(&"label", LABEL)
 	_paper.queue_redraw()
 	_print()
 
@@ -394,6 +409,7 @@ func _print() -> void:
 	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if spinning else SubViewport.UPDATE_ONCE
 	_paint.set_shader_parameter(&"rank", rank)
 	_paint.set_shader_parameter(&"suit", suit)
+	_paint.set_shader_parameter(&"kept", kept)
 	_paint.set_shader_parameter(&"tint", color)
 	_paint.set_shader_parameter(&"page", _stock())
 	_paint.set_shader_parameter(&"ink", Palette.INK)
@@ -404,7 +420,7 @@ func _print() -> void:
 	_paint.set_shader_parameter(&"rough", ROUGH[suit])
 	_paint.set_shader_parameter(&"gems", _gems())
 	var hole := window()
-	_art.position = hole.position
+	_art.position = hole.position + Vector2(0.0, LABEL)
 	_art.size = hole.size
 	_paint.set_shader_parameter(&"window", Vector4(hole.position.x, hole.position.y, hole.size.x, hole.size.y))
 	_paint.set_shader_parameter(&"cut", float(absi(title.hash()) % 97))
@@ -535,6 +551,8 @@ func _draw_words() -> void:
 			_print_woodcut(kind, kind_tint)
 		Suit.WEAPON:
 			_print_chrome(kind, kind_tint)
+	if kept == Kept.CASED:
+		_print_label()
 	var box := _text_box()
 	var pen := words_of(suit)
 	var middle := suit == Suit.ARTIFACT
@@ -568,6 +586,24 @@ func _text_box() -> Rect2:
 		Suit.ARTIFACT:
 			return Rect2(22.0, hole.end.y + 36.0, size.x - 44.0, size.y - 19.0 - hole.end.y - 36.0)
 	return Rect2(16.0, hole.end.y + 42.0, size.x - 32.0, size.y - 16.0 - hole.end.y - 42.0)
+
+
+## The label of its case, above the card: who graded it and what it is at the left, its grade at the right.
+func _print_label() -> void:
+	var font := _type(0.6, 0.0, 1.0)
+	var paper := Rect2(-3.0, 5.0 - LABEL, size.x + 6.0, LABEL - 11.0)
+	_words_on.draw_rect(paper, Paper.EDGE.lerp(Palette.TEXT, 0.7))
+	_words_on.draw_rect(Rect2(paper.position, Vector2(paper.size.x, 5.0)), printed(Palette.DANGER, Suit.RISE))
+	_words_on.draw_rect(paper, Palette.INK, false, 1.5)
+	var grade_wide := _wide(font, GRADE_OF, TypeScale.LEAD)
+	var right := paper.end.x - 8.0
+	_words_on.draw_string(font, Vector2(right - grade_wide, paper.end.y - 5.0), GRADE_OF, HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.LEAD, Palette.INK)
+	var small := 11
+	var word_wide := _wide(font, GRADE, small)
+	_words_on.draw_string(font, Vector2(right - grade_wide - 8.0 - word_wide, paper.end.y - 6.0), GRADE, HORIZONTAL_ALIGNMENT_LEFT, -1, small, Palette.INK)
+	var room := paper.size.x - grade_wide - word_wide - 32.0
+	_words_on.draw_string(font, Vector2(paper.position.x + 8.0, paper.position.y + 17.0), fit(GRADER.to_upper(), small, room), HORIZONTAL_ALIGNMENT_LEFT, -1, small, Palette.INK)
+	_words_on.draw_string(ThemeDB.fallback_font, Vector2(paper.position.x + 8.0, paper.end.y - 6.0), fit(title, small, room), HORIZONTAL_ALIGNMENT_LEFT, -1, small, Palette.INK)
 
 
 ## The largest of `sizes` the name fits `wide` in.

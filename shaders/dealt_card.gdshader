@@ -14,6 +14,8 @@ render_mode unshaded;
 // stock with a corner struck off, its picture run nearly to the edge and cut on a slant. The plates and words of each are printed on `face` (DealtCard).
 // The rarer, the more paper, whatever the game: a sheet under the card for each step above common, fanned out, a
 // gem for each, and one more cut of its sign in the ground.
+// And how it was kept shows on any of them (`kept`): badly, it is frayed, torn, folded, stained and faded; well, it
+// lies in a clear case with its grade on a label.
 
 uniform sampler2D face : filter_linear;
 uniform vec2 size = vec2(232.0, 340.0);
@@ -35,6 +37,10 @@ uniform float rim = 8.0;
 uniform float lined = 1.0;
 uniform float rough = 1.0;
 uniform vec2 gems = vec2(116.0, 48.0);
+// How it was kept: 0 badly, 1 as cards are, 2 in a clear case with its grade on a label.
+uniform int kept = 1;
+// `face` reaches this far above the card: the case's label is printed there.
+uniform float label = 46.0;
 // How far it leans, -1 to 1 each way, and the same for the foil, which also stirs on its own.
 uniform vec2 tilt = vec2(0.0);
 uniform vec2 shine = vec2(0.0);
@@ -121,7 +127,21 @@ float cut_of(vec2 p) {
 // Below 0 on the paper. The scissors went a little off.
 float outside(vec2 p) {
 	float slip = (noise(p * 0.07 + cut) - 0.5) * 3.6 + (noise(p * 0.3 + cut) - 0.5) * 1.2;
-	return cut_of(p) + slip * rough;
+	float d = cut_of(p);
+	if (kept == 0 && fan > 0.01) {
+		// Badly kept: frayed, a corner torn off and a bite out of one side. Which, is the card's own.
+		slip = slip * 2.0 + (noise(p * 0.9 + cut) - 0.5) * 1.6;
+		vec2 m = fract(cut * 0.5) < 0.5 ? p : vec2(size.x - p.x, p.y);
+		d = max(d, (m.x + m.y - size.x - size.y + 34.0 + 5.0 * noise(p * 0.2 + cut)) * 0.7071);
+		d = max(d, 9.0 - length((m - vec2(0.0, size.y * (0.3 + 0.3 * fract(cut * 0.37)))) * vec2(1.0, 0.55)));
+	}
+	return d + slip * rough;
+}
+
+// Below 0 in the clear case about a card that was kept well.
+float case_of(vec2 p) {
+	vec2 q = abs(p - size * 0.5 + vec2(0.0, (label - 9.0) * 0.5)) - size * 0.5 - vec2(9.0, (label + 9.0) * 0.5);
+	return rounded(q, 7.0);
 }
 
 // 1 on the card this far in from its rim.
@@ -178,7 +198,7 @@ float sign_of(vec2 r, float scale) {
 }
 
 vec4 printed(vec2 p) {
-	vec2 uv = p / size;
+	vec2 uv = (p + vec2(0.0, label)) / (size + vec2(0.0, label));
 	if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) {
 		return vec4(0.0);
 	}
@@ -346,6 +366,26 @@ void fragment() {
 	// The surface of card, and light that runs over it as it turns.
 	made *= 0.96 + 0.07 * noise(p * vec2(0.9, 0.35) + cut);
 	float streak = dot(p / size - 0.5, vec2(0.8, 0.6)) - dot(shine, vec2(0.7, 0.5));
+	if (kept == 0 && !turned) {
+		// Faded, stained, folded twice and rubbed white along its edges.
+		made = mix(made, vec3(dot(made, vec3(0.3, 0.6, 0.1))) * 0.9 + 0.08, 0.38);
+		made *= mix(vec3(1.0), vec3(0.72, 0.6, 0.42), smoothstep(0.52, 0.75, clouds(p * 0.021 + cut * 1.7)) * 0.75);
+		for (int i = 0; i < 2; i++) {
+			float lean = 0.5 + fract(cut * (0.13 + 0.21 * float(i))) * 2.2;
+			vec2 across = vec2(cos(lean), sin(lean));
+			float fold = dot(p - size * vec2(0.5, 0.35 + 0.3 * float(i)), across) + (noise(p * 0.05 + cut + float(i)) - 0.5) * 5.0;
+			made = mix(made, vec3(0.95, 0.93, 0.88), smoothstep(1.3, 0.2, abs(fold)) * 0.75);
+			made *= 1.0 - 0.2 * smoothstep(7.0, 0.0, fold) * step(0.0, fold);
+		}
+		float rubbed = smoothstep(-9.0, -1.0, cut_of(p)) * smoothstep(0.45, 0.7, noise(p * 0.22 + cut));
+		rubbed = max(rubbed, smoothstep(0.86, 0.95, noise(p * 0.4 + cut * 3.0)) * 0.5);
+		made = mix(made, vec3(0.9, 0.87, 0.8), rubbed * 0.6);
+	}
+	if (kept == 2) {
+		// Behind clear plastic: a little cold, and the light runs over it in a broad band.
+		made = mix(made, vec3(0.8, 0.9, 1.0), 0.05);
+		made += vec3(0.1, 0.11, 0.12) * (exp(-streak * streak * 14.0) + 0.6 * exp(-(streak - 0.33) * (streak - 0.33) * 90.0));
+	}
 	made += vec3(0.16) * exp(-streak * streak * 26.0) * marked;
 	if (suit == 3 && !turned) {
 		// New cards shine in colours once they are rare; the rarer, the more.
@@ -360,11 +400,13 @@ void fragment() {
 	vec4 below = vec4(vec3(0.0), thrown);
 	// A sheet under it for each step above common, the deepest first: each turned a little further and slid a little
 	// more by the tilt. Face down they are hidden: it must not show what it is.
+	// In a case they lie close: there is little room.
+	float spread = kept == 2 ? fan * 0.3 : fan;
 	if (fan > 0.01) {
 		for (int k = rank; k >= 1; k--) {
 			float deep = float(k);
-			float turn = (k == 2 ? -1.0 : 1.0) * 0.04 * deep * fan + tilt.x * 0.01 * deep;
-			vec2 c = p - size * 0.5 - (vec2(3.0, 4.0) * deep * (k == 2 ? vec2(-1.0, 1.0) : vec2(1.0)) + shine * 5.0 * deep) * fan;
+			float turn = (k == 2 ? -1.0 : 1.0) * 0.04 * deep * spread + tilt.x * 0.01 * deep * spread;
+			vec2 c = p - size * 0.5 - (vec2(3.0, 4.0) * deep * (k == 2 ? vec2(-1.0, 1.0) : vec2(1.0)) + shine * 5.0 * deep) * spread;
 			vec2 on_it = vec2(c.x * cos(turn) + c.y * sin(turn), c.y * cos(turn) - c.x * sin(turn)) + size * 0.5;
 			float off_it = cut_of(on_it) + (noise(on_it * 0.07 + cut + 17.0 * deep) - 0.5) * 3.6;
 			vec3 sheet_of = k == 1 ? aura * 0.9 : k == 2 ? mix(aura, night, 0.5) : hue(on_it.x * 0.004 + on_it.y * 0.003 + shine.x * 0.6 + shine.y * 0.4) * 0.6 + 0.4;
@@ -372,6 +414,19 @@ void fragment() {
 			sheet_of = mix(sheet_of * 0.55, sheet_of, smoothstep(-0.2, -2.4, off_it));
 			below = mix(below, vec4(sheet_of * (1.0 - 0.32 * dim), 1.0), smoothstep(0.7, -0.7, off_it) * min(fan * 3.0, 1.0));
 		}
+	}
+	if (kept == 2 && fan > 0.01) {
+		// The case: clear, its edge catching the light, and the label printed on `face` above the card.
+		float cased = case_of(p);
+		float seen = min(fan * 3.0, 1.0);
+		float glass = smoothstep(0.7, -0.7, cased);
+		float glint = exp(-streak * streak * 14.0);
+		vec4 clear = vec4(vec3(0.62, 0.74, 0.86) + 0.3 * glint, 0.2 + 0.18 * glint);
+		clear = mix(clear, vec4(vec3(0.86, 0.93, 1.0), 0.95), smoothstep(2.6, 1.4, abs(cased + 1.6)));
+		clear = mix(clear, vec4(vec3(0.5, 0.6, 0.72), 0.7), smoothstep(1.2, 0.4, abs(cased + 6.5)));
+		below = vec4(mix(below.rgb, clear.rgb, clear.a * glass * seen), max(below.a, clear.a * glass * seen));
+		vec4 stuck = printed(p) * step(p.y, 0.0) * glass * seen;
+		below = vec4(below.rgb * (1.0 - stuck.a) + stuck.rgb * (1.0 - 0.32 * dim), max(below.a, stuck.a));
 	}
 	below = mix(below, vec4(mark, 1.0), glow);
 	float off = outside(p);
