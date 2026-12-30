@@ -11,7 +11,7 @@ render_mode unshaded;
 // What kind of thing it is shows in which game its card seems to come from (`suit`), the oldest first: an artifact
 // is an old woodcut card, stained, with an arched window; a rise is a sports card on white stock, its picture
 // printed in dots; a rune is from a game of spells, black-bordered, its frame of stone; a side weapon is new, on cold white
-// stock with a corner struck off, its picture run nearly to the edge and cut on a slant. The plates and words of each are printed on `face` (DealtCard).
+// stock with round corners, its picture run nearly to the edge and cut on a slant. The plates and words of each are printed on `face` (DealtCard).
 // The rarer, the more paper, whatever the game: a sheet under the card for each step above common, fanned out, a
 // gem for each, and one more cut of its sign in the ground.
 // And how it was kept shows on any of them (`kept`): badly, it is frayed, torn, folded, stained and faded; well, it
@@ -120,8 +120,8 @@ float cut_of(vec2 p) {
 	if (suit == 2) {
 		return rounded(q, 6.0);
 	}
-	// A corner struck off, as new cards are.
-	return max(rounded(q, 15.0), (p.x - size.x - p.y + 28.0) * 0.7071);
+	// Rounder at its corners, as new cards are.
+	return rounded(q, 15.0);
 }
 
 // Below 0 on the paper. The scissors went a little off.

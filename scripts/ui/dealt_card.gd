@@ -12,7 +12,7 @@ extends ChoiceCard
 ## words set in the middle. A rise is a sports card: white stock, a panel in its colour, its name on a slanted ribbon,
 ## what it does in a ruled box. A rune is from a game of spells: a black border, a frame of stone, a plate for its
 ## name, one for its kind and a box for its words. A side weapon is new, on cold white stock: its picture run
-## nearly to the edge and cut on a slant, a corner struck off, its name large in capitals over a rule of ink.
+## nearly to the edge and cut on a slant, its corners round, its name large in capitals over a rule of ink.
 ## The rarer, the more paper, whatever the game: sheets fanned out under it and gems on it, one for each step above
 ## common.
 ##
@@ -477,7 +477,7 @@ func _gems() -> Vector2:
 			return Vector2(size.x - 27.0 - half, window().end.y + 15.5)
 		Suit.ARTIFACT:
 			return Vector2(size.x / 2.0, window().position.y)
-	return Vector2(size.x - 50.0 - half, 24.0)
+	return Vector2(size.x - 30.0 - half, 26.0)
 
 
 ## Whether it lies in a case with its grade: only a legendary card does, and not one kept badly. A lesser card kept
