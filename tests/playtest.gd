@@ -1238,6 +1238,22 @@ func _check_bare_rooms() -> void:
 	# It lies on the map: a place in it goes over the screen as the floor does.
 	_expect("the background goes with the map, under all of it", deep.follow_viewport_enabled and deep._sheet.get_rect().encloses(root.canvas_transform.affine_inverse() * root.get_visible_rect()) and deep._sheet.position.posmod(Deep.BLOCK) == Vector2.ZERO)
 	_expect("a boss's health stands in his bar: %s" % Hud.health_words(1119.2, 1568.0), Hud.health_words(1119.2, 1568.0) == "1,120 / 1,568" and Hud.health_words(-3.0, 450.0) == "0 / 450" and Hud.health_words(1234567.0, 1234567.0) == "1,234,567 / 1,234,567")
+	# By what the walls are drawn as, whatever Deep makes of them.
+	var touched := 0
+	for pair: Array in deep.pairs:
+		var shape := Deep.PATCHED if pair[3] else Deep.PAIR
+		var box := Rect2(Iso.to_screen(pair[0]) + shape.position * float(pair[1]), shape.size * float(pair[1])).grow(12.0)
+		var corners: PackedVector2Array = [box.position, box.position + Vector2(box.size.x, 0), box.end, box.position + Vector2(0, box.size.y)]
+		for node: Node in level.actors.get_children():
+			if node is Wall and (node as Wall).position.distance_to(box.get_center()) < 400.0:
+				var foot := (node as Wall).position
+				var tall := Vector2(0, -(node as Wall)._height)
+				var drawn: PackedVector2Array = [foot + Vector2(-44, 0), foot + Vector2(0, 22), foot + Vector2(44, 0), foot + Vector2(44, 0) + tall, foot + Vector2(0, -22) + tall, foot + Vector2(-44, 0) + tall]
+				touched += int(not Geometry2D.intersect_polygons(corners, drawn).is_empty())
+	_expect("there is dark all around each of them: %d touch a wall" % touched, touched == 0)
+	var patched := deep.pairs.filter(func(pair: Array) -> bool: return pair[3]).size()
+	_expect("Odin is among them, and never more than one in ten: %d of %d" % [patched, deep.pairs.size()], patched > 0 and patched <= deep.pairs.size() * 0.1)
+	_expect("his patch does not blink", Deep.there(3.0) == 1.0 and Deep.there(12.0) == 0.0)
 	_expect("they open, blink and go", Deep.lids(1.5) == 1.0 and Deep.lids(3.0) == 0.0 and Deep.lids(12.0) == 0.0)
 	var spring := Wellspring.create(level, player.ground + Vector2(30, 0))
 	level.add_effect(spring)
