@@ -1,6 +1,6 @@
 class_name HelsHands
 extends LastScene
-## How a bare run ends him. The colour goes out of the world, he drops to his knees, the ground opens under him, and
+## How a run ends him. The colour goes out of the world, he drops to his knees, the ground opens under him, and
 ## the hands of Hel's dead pull him down through it. It shuts, and his bracer is all that is left lying there.
 
 ## When each thing happens, in real seconds since he fell.

@@ -1,6 +1,6 @@
 class_name RunIntro
 extends Control
-## Before each stage of a bare run. He kneels in a pool of light with nothing around him, and over him hangs what he
+## Before each stage of a run. He kneels in a pool of light with nothing around him, and over him hangs what he
 ## dreams of: the place he goes to, and its dead getting up. Above, his head moves on along the stages of the run. Then
 ## a strip of card with the phase and the stage slams across it all, and the dark closes. The game stands still behind it.
 ## Any key or click skips to the closing.
@@ -305,7 +305,7 @@ func _draw_band() -> void:
 
 
 static func _place_of(stage: int) -> int:
-	return Realm.BIOMES.find(Bare.offer(stage).biome)
+	return Realm.BIOMES.find(Bare.realm_of(stage))
 
 
 static func _faded(color: Color, shown: float) -> Color:

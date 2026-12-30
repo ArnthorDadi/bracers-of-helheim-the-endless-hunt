@@ -233,11 +233,6 @@ func reset() -> void:
 	modulate = Color.WHITE
 
 
-func fall() -> void:
-	_rest()
-	rotation = PI / 2.0
-
-
 ## The hands of Hel have him. `knees` goes from 0, on his feet, to 1. He is `down` pixels under the floor and leans by
 ## `tilt`. `hole` is where he goes through it, see the paper's shader.
 func taken_down(knees: float, down: float, tilt: float, arms_up: bool, hole: Vector4) -> void:

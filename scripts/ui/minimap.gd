@@ -1,18 +1,15 @@
 class_name Minimap
 extends Control
-## Shows the parts of the dungeon the player has been near. Sits in a corner, or large and see-through over the whole screen.
+## Shows the rooms he has been in and those one way from them. Sits in a corner, or large and see-through over the whole screen.
 
-const SIGHT := 12
 ## With this many enemies or fewer left, each is marked.
 const LAST_FEW := 5
-## On a map of rooms he knows what lies one way from where he has been: this strongly.
+## He knows what lies one way from where he has been: this strongly.
 const KNOWN := 0.3
-const CELL := 2.3
-## Smaller on a map of rooms: there the plan as a whole says where to go.
-const ROOMS_CELL := 1.6
-const LARGE_CELL := 7.0
-## A floor of rooms is wide: this much smaller, all of it is on the screen from its middle.
-const LARGE_ROOMS_CELL := 4.0
+## Small: the plan as a whole says where to go.
+const CELL := 1.6
+## All of it is on the screen from its middle.
+const LARGE_CELL := 4.0
 const LARGE_ALPHA := 0.75
 ## The floor nearly vanishes on the large map, where lines show the walls.
 const LARGE_FLOOR := 0.3
@@ -35,9 +32,6 @@ var _walls: PackedVector2Array = []
 ## The rooms that are drawn, and whether he has been in each.
 var _shown := {}
 var _texture: ImageTexture
-var _cell := Vector2i(-1, -1)
-## In cells. A helmet can add to it.
-var _sight := SIGHT
 
 
 func _ready() -> void:
@@ -48,25 +42,17 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_move(delta)
 	# A screen over the game puts the HUD away, and this must not bring itself back.
-	visible = not level.is_home and not ScreenFrame.any_open() and not DevMenu.shown
-	if level.map == null or level.is_home:
+	visible = not ScreenFrame.any_open() and not DevMenu.shown
+	if level.map == null:
 		return
 	if level.map != _map:
 		_map = level.map
-		_cell = Vector2i(-1, -1)
 		_walls.clear()
 		_image = Image.create(DungeonMap.SIZE, DungeonMap.SIZE, false, Image.FORMAT_RGBA8)
 		_shown.clear()
 		_texture = ImageTexture.create_from_image(_image)
-	var cell := DungeonMap.to_cell(level.player.ground)
-	var sight := roundi(level.player.inventory.stat(&"sight", SIGHT))
-	if _map.plan != null:
-		if _shown.size() != level.known.size() or _shown.values().count(true) != level.been.size():
-			_know_rooms()
-	elif cell != _cell or sight != _sight:
-		_cell = cell
-		_sight = sight
-		_reveal()
+	if _shown.size() != level.known.size() or _shown.values().count(true) != level.been.size():
+		_know_rooms()
 	queue_redraw()
 
 
@@ -81,13 +67,7 @@ func _move(delta: float) -> void:
 
 
 func _cell_size() -> float:
-	var in_rooms := _map != null and _map.plan != null
-	return lerpf(ROOMS_CELL if in_rooms else CELL, LARGE_ROOMS_CELL if in_rooms else LARGE_CELL, smoothstep(0.0, 1.0, _grown))
-
-
-func is_seen(ground: Vector2) -> bool:
-	var cell := DungeonMap.to_cell(ground)
-	return Rect2i(0, 0, DungeonMap.SIZE, DungeonMap.SIZE).has_point(cell) and _image.get_pixelv(cell).a > KNOWN + 0.05
+	return lerpf(CELL, LARGE_CELL, smoothstep(0.0, 1.0, _grown))
 
 
 func _draw() -> void:
@@ -108,17 +88,13 @@ func _draw() -> void:
 	if _grown > 0.0 and not _walls.is_empty():
 		draw_multiline(tilt * _walls, Color(WALL, _grown), 2.0)
 	for node: Node in level.actors.get_children():
-		if node is Chest and not (node as Chest).opened and level.knows((node as Chest).ground) and (_map.plan != null or is_seen((node as Chest).ground)):
-			# The hoard shows larger, so it can be told from afar which chest is worth the walk.
-			if _map.plan != null:
-				_sign(center, (node as Chest).ground, &"blood" if (node as Chest).wants_blood else &"chest", Chest.BLOOD if (node as Chest).wants_blood else Artifacts.COLOR)
-			else:
-				_mark(center, (node as Chest).ground, Palette.GOLD, 4.5 if (node as Chest).hoard else 3.0)
-		elif node is Drop and (node as Drop).visible and (node as Drop).loot.is_special():
+		if node is Chest and not (node as Chest).opened and level.knows((node as Chest).ground):
+			_sign(center, (node as Chest).ground, &"blood" if (node as Chest).wants_blood else &"chest", Chest.BLOOD if (node as Chest).wants_blood else Artifacts.COLOR)
+		elif node is Drop and (node as Drop).visible:
 			_mark(center, (node as Drop).ground, (node as Drop).loot.color())
 	if level.player.inventory.stat(&"warn", 0.0) > 0.0:
 		for spot: Vector2 in level.ambushes:
-			if is_seen(spot):
+			if level.knows(spot):
 				_mark(center, spot, Color(0.3, 0.9, 0.45), 3.5)
 	if level.left() <= LAST_FEW:
 		# The last ones show wherever they are, so nobody combs the whole map for one draugr.
@@ -132,12 +108,12 @@ func _draw() -> void:
 	for spring: Wellspring in level.springs:
 		if is_instance_valid(spring) and not spring.spent and level.knows(spring.ground):
 			_sign(center, spring.ground, &"spring", Wellspring.COLOR)
-	if _map.plan != null and level.is_guarded() and not level.sealed and level.knows(_map.boss_at()):
+	if level.is_guarded() and not level.sealed and level.knows(_map.boss_at()):
 		_sign(center, _map.boss_at(), &"boss", Palette.DANGER)
-	elif level.boss != null and level.knows(level.boss.ground) and (_map.plan != null or is_seen(level.boss.ground)):
+	elif level.boss != null and level.knows(level.boss.ground):
 		_mark(center, level.boss.ground, Palette.DANGER, 4.5)
 	for guard: Draugr in level.guards:
-		if level.sealed if _map.plan != null else is_seen(guard.ground):
+		if level.sealed:
 			_mark(center, guard.ground, Palette.DANGER, 4.5 if guard is Boss else 3.0)
 	if level.portal != null:
 		_mark(center, level.portal.ground, Color(0.4, 0.8, 1.0), 4.5)
@@ -171,18 +147,6 @@ func _know_rooms() -> void:
 				color.a = KNOWN
 			_image.set_pixelv(cell, color)
 		_shown[room] = strong
-	_texture.update(_image)
-
-
-func _reveal() -> void:
-	for dx: int in range(-_sight, _sight + 1):
-		for dy: int in range(-_sight, _sight + 1):
-			var cell := _cell + Vector2i(dx, dy)
-			if dx * dx + dy * dy <= _sight * _sight and _map.is_floor(cell):
-				if _image.get_pixelv(cell).a == 0.0:
-					_add_walls(cell)
-				var boss_floor := _map.in_arena(cell)
-				_image.set_pixelv(cell, ARENA_FLOOR if boss_floor else level.biome.map_floor)
 	_texture.update(_image)
 
 

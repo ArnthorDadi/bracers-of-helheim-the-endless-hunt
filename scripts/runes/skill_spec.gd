@@ -92,11 +92,11 @@ static func build(p_rune: Rune, linked: Array[Rune], character_mods: Array[StatM
 
 ## What the two limits are in this run.
 static func support_gain() -> float:
-	return Bare.support_gain if Bare.on else SUPPORT_GAIN_MOST
+	return Bare.support_gain
 
 
 static func artifact_gain() -> float:
-	return Bare.artifact_gain if Bare.on else ARTIFACT_GAIN_MOST
+	return Bare.artifact_gain
 
 
 ## One hit of this rune with these changes, all its elements together.

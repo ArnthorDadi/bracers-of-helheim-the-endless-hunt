@@ -395,9 +395,7 @@ static var _textures: Dictionary[StringName, Texture2D] = {}
 
 ## What each resource is drawn in, wherever it is counted.
 const RESOURCE_COLORS: Dictionary[StringName, Color] = {
-	&"coin": Palette.GOLD, &"soul": Palette.SOUL, &"renown": Palette.RENOWN,
-	# The orbs, by their pictures.
-	&"thread": Orb.COLORS[Orb.Kind.THREAD], &"coal": Orb.COLORS[Orb.Kind.EMBER], &"awl": Orb.COLORS[Orb.Kind.AWL]}
+	&"soul": Palette.SOUL, &"renown": Palette.RENOWN}
 
 
 ## How wide a resource's picture stands beside words of this size, with the gap after it.
@@ -416,17 +414,6 @@ static func draw_count(canvas: CanvasItem, id: StringName, text: String, at: Vec
 	var place := count_place(at, font_size)
 	canvas.draw_texture_rect(picture(id, RESOURCE_COLORS[id]), place, false, Color(1, 1, 1, color.a))
 	TitleCard.draw_text(canvas, text, at + Vector2(count_room(font_size), 0), font_size, color, outline)
-
-
-## A picture set into a line of rich text, as high as words of `font_size`. Rich text finds pictures by path only,
-## so the painted picture takes a path of its own that no file has.
-static func inline(id: StringName, color: Color, font_size: int) -> String:
-	var painted := picture(id, color)
-	var path := "res://.painted/%s_%s.tres" % [id, color.to_html()]
-	if painted.resource_path != path:
-		painted.take_over_path(path)
-	var side := roundi(font_size * 1.15)
-	return "[img=%dx%d]%s[/img]" % [side, side, path]
 
 
 ## A resource's picture right after a row's words, where its price ends: "6" and then what the 6 is of.

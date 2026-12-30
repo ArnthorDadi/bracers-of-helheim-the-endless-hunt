@@ -1,12 +1,12 @@
 class_name Growth
 extends RefCounted
-## What he grows into on one hunt: kills fill a bar, a full bar is a level, and each level lets him choose
-## one small rise from three. A fall takes it all, like the gifts of the gods.
+## What he grows into on one run: kills fill a bar, a full bar is a level, and each level lets him choose
+## one small rise from three. A fall takes it all.
 
-## Name, what one gives, stat, kind, value, colour. Small on purpose: a gift of the gods is worth about ten.
+## Name, what one gives, stat, kind, value, colour. Small on purpose: he takes many.
 const RISES: Array[Array] = [
 	["Might", "+2% damage", &"damage", StatMod.Kind.INCREASED, 0.02, Color("ff8a5c")],
-	["Hide", "+3 max health, and heals as much", &"max_health", StatMod.Kind.FLAT, 3.0, Color("7fe08a")],
+	["Hide", "+3 max health", &"max_health", StatMod.Kind.FLAT, 3.0, Color("7fe08a")],
 	["Eye", "+1% chance of a critical hit", &"crit_chance", StatMod.Kind.FLAT, 0.01, Color("e070d0")],
 	["Wind", "Skills are 1.5% faster", &"speed", StatMod.Kind.INCREASED, 0.015, Color("e8e8f0")],
 	["Stride", "2% faster on your feet", &"move_speed", StatMod.Kind.INCREASED, 0.02, Color("d9a066")],
@@ -14,12 +14,11 @@ const RISES: Array[Array] = [
 	["Grit", "1% less damage taken", &"damage_taken", StatMod.Kind.INCREASED, -0.01, Color("c9d2e0")],
 	["Breadth", "2.5% wider blasts", &"radius", StatMod.Kind.INCREASED, 0.025, Color("e6c84f")],
 ]
-## The place of Hide and of Blood among them. In a bare run Hide makes room for health and does not fill it.
-const HIDE := 1
+## The place of Blood among them. Health that comes by itself is never offered: every mistake counts.
 const BLOOD := 5
 ## Side weapons: skill runes a level can offer beside the rises. One he takes fires on its own at whatever is
 ## near, at a share of its power, and no support rune feeds it: his main rune stays the one he builds. Choosing
-## it again raises its level. A saved hunt keeps them by their place here, so the order stays.
+## it again raises its level.
 const SIDE: Array[StringName] = [&"mjolnir", &"jotunn", &"nifl", &"storm", &"surtr", &"hrim", &"lance"]
 ## What a side weapon is called among the rises he took: this and its place in SIDE.
 const SIDE_BASE := 100
@@ -59,44 +58,41 @@ const EVOLVED_WAIT := 0.7
 const SKIP := 999
 ## How far toward the next level a skipped one carries him.
 const SKIP_SHARE := 0.25
-## How many times in one hunt he may have a level's cards dealt anew.
+## How many times in one run he may have a level's cards dealt anew.
 const REROLLS := 3
 ## How many he chooses from.
 const OFFERED := 3
 ## Kills the second level takes, and how many more each level after it.
-const FIRST := 30
-const STEP := 6
+const FIRST := 14
+const STEP := 5
 ## What a shard is worth: of the many, of the few kinds that stand among them, of a named one, of a boss.
 const KILL := 1
 const RARE := 2
 const ELITE := 3
 const BOSS := 10
-## How often a kill leaves its shard. A named one and a boss always do. A map holds far more of the dead
-## than he needs to rise, so most of them leave nothing and the rarer ones are worth going after.
-const ODDS := {KILL: 0.2, RARE: 0.35}
+## How often a kill leaves its shard. A named one and a boss always do. Each of the dead leaves his, and the first room
+## or two bring the first level.
+const ODDS := {KILL: 1.0, RARE: 1.0}
 
-## What of these is otherwise in a bare run. No swarm comes there, so there are far fewer of the dead: each of them
-## leaves its shard, and the first room or two bring the first level.
-const BARE: Dictionary[StringName, float] = {&"first": 14.0, &"step": 5.0, &"odds": 1.0, &"odds_rare": 1.0}
 
 ## Towards the next level.
 var xp := 0
 ## The rises he chose, in order. One can be chosen many times.
 var taken: Array[int] = []
-## How many times this hunt he had the cards dealt anew.
+## How many times this run he had the cards dealt anew.
 var rerolled := 0
 ## The side weapons that evolved, by their place in SIDE.
 var evolved: Array[int] = []
 ## Levels reached whose rise he has not chosen yet.
 var waiting := 0
-## The part of a point that shards worth more have left over. Not saved: it is less than one.
+## The part of a point that shards worth more have left over. It is less than one.
 var _part := 0.0
-## The skill rune on his bracer: never offered as a side weapon. Not saved: whoever asks for an offer says it.
+## The skill rune on his bracer: never offered as a side weapon. Whoever asks for an offer says it.
 var main: StringName = &""
-## How much oftener than plain luck a rarer rise is offered. Not saved: whoever asks for an offer says it.
+## How much oftener than plain luck a rarer rise is offered. Whoever asks for an offer says it.
 var luck := 1.0
-## What this hunt's offers are rolled from, so no two hunts offer the same rises in the same order.
-## From the clock and not from any dice of the game: no hunt rolls differently for it.
+## What this run's offers are rolled from, so no two runs offer the same rises in the same order.
+## From the clock and not from any dice of the game: no run rolls differently for it.
 var hunt := 0
 
 
@@ -128,14 +124,9 @@ static func shipped(part: StringName) -> float:
 	return TIERS[part.to_int()][1]
 
 
-## What it ships as in a bare run.
-static func shipped_bare(part: StringName) -> float:
-	return BARE.get(part, shipped(part))
-
-
-## What it is in this run: a bare one can have it turned.
+## What it is in this run: the dev menu can have turned it.
 static func number(group: StringName, part: StringName) -> float:
-	return Tuning.worth(Tuning.Of.UPGRADE, group, part, shipped_bare(part) if Bare.on else shipped(part))
+	return Tuning.worth(Tuning.Of.UPGRADE, group, part, shipped(part))
 
 
 func level() -> int:
@@ -216,13 +207,12 @@ func worth(rise: int) -> float:
 	return sum
 
 
-## Three different rises for the level he is choosing for. Its own dice, so no hunt rolls differently for it,
+## Three different rises for the level he is choosing for. Its own dice, so no run rolls differently for it,
 ## and the same three if he looks again.
 func offer() -> Array[int]:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = hash([hunt, taken] if rerolled == 0 else [hunt, taken, rerolled])
-	# Health that comes by itself is not offered in a bare run: there every mistake counts.
-	var left: Array = range(RISES.size()).filter(func(rise: int) -> bool: return not Bare.on or rise != BLOOD)
+	var left: Array = range(RISES.size()).filter(func(rise: int) -> bool: return rise != BLOOD)
 	var picked: Array[int] = []
 	while picked.size() < OFFERED:
 		picked.append(left.pop_at(dice.randi() % left.size()))
@@ -277,27 +267,6 @@ func take(rise: int) -> void:
 		taken.append(rise)
 
 
-## A side weapon he holds gains a level without a level of his own being spent on it: a rest site's work.
-## It counts among what he took, as any level of it does. False when it is not his, or at its highest.
-func raise(rise: int) -> bool:
-	if not is_side(rise) or held(rise) == 0 or held(rise) >= side_most():
-		return false
-	taken.append(rise)
-	return true
-
-
-## A side weapon he holds is given up: sold to a merchant. Its levels stay counted as levels he let pass,
-## so his own level, and what the next one costs, are as they were. One more can be taken in its place.
-func drop(rise: int) -> bool:
-	if not is_side(rise) or held(rise) == 0:
-		return false
-	for i: int in taken.size():
-		if taken[i] == rise:
-			taken[i] = SKIP
-	evolved.erase(rise - SIDE_BASE)
-	return true
-
-
 static func is_side(rise: int) -> bool:
 	return rise >= SIDE_BASE and rise < SIDE_BASE + SIDE.size()
 
@@ -327,10 +296,7 @@ static func gives(rise: int) -> StatMod:
 
 
 static func says(rise: int) -> String:
-	var own: String = RISES[kind(rise)][1]
-	if Bare.on and kind(rise) == HIDE:
-		own = own.get_slice(",", 0)
-	return Tuning.says(Tuning.Of.UPGRADE, Tuning.rise_id(RISES[kind(rise)]), own, [gives(rise)] as Array[StatMod])
+	return Tuning.says(Tuning.Of.UPGRADE, Tuning.rise_id(RISES[kind(rise)]), RISES[kind(rise)][1], [gives(rise)] as Array[StatMod])
 
 
 ## The side weapons he holds, in the order he took them.
@@ -391,7 +357,7 @@ func side_offers() -> Array[int]:
 	for place: int in SIDE.size():
 		var rise := SIDE_BASE + place
 		var has := held(rise)
-		if Bare.on and Bare.NO_RUNES.has(SIDE[place]):
+		if Bare.NO_RUNES.has(SIDE[place]):
 			continue
 		if SIDE[place] != main and ((has == 0 and room) or (has > 0 and has < side_most())):
 			open.append(rise)
@@ -422,33 +388,3 @@ func mods() -> Array[StatMod]:
 		if held(rise) > 0:
 			all.append(StatMod.make(RISES[rise][2], RISES[rise][3], gives(rise).value * worth(rise)))
 	return all
-
-
-## For a saved hunt: [xp, waiting, hunt, rises...].
-func pack() -> Array:
-	# The rerolls he used ride last, below zero, where no rise is.
-	# And the side weapons that evolved, further below zero.
-	return [xp, waiting, hunt] + taken + ([-rerolled] if rerolled > 0 else []) + evolved.map(func(place: int) -> int: return -(10 + place))
-
-
-## Leaves out whatever is not a rise.
-func unpack(data: Array) -> void:
-	xp = 0
-	waiting = 0
-	taken.clear()
-	rerolled = 0
-	evolved.clear()
-	if data.size() < 3 or not data.all(func(value: Variant) -> bool: return value is int or value is float):
-		return
-	hunt = int(data[2])
-	for rise: Variant in data.slice(3):
-		var one := int(rise)
-		if one <= -10:
-			if -one - 10 < SIDE.size() and not evolved.has(-one - 10) and held(SIDE_BASE - one - 10) >= SIDE_MOST:
-				evolved.append(-one - 10)
-		elif one < 0:
-			rerolled = clampi(-one, 0, REROLLS)
-		elif taken.size() < 200 and (one == SKIP or is_rise(one) or (is_side(one) and held(one) < SIDE_MOST and (held(one) > 0 or sides().size() < SIDE_CAP))):
-			taken.append(one)
-	waiting = clampi(int(data[1]), 0, 20)
-	xp = clampi(int(data[0]), 0, need(level()) - 1)

@@ -1,7 +1,7 @@
 class_name Chest
 extends Node2D
 ## Rattles when the player touches it, then bursts open.
-## One on each map is a hoard: golden, larger, and opened with a ceremony (HoardView).
+## Every one is opened with a ceremony (HoardView). A hoard is golden and larger.
 ## Built from thin slices, each drawn a bit above the last, so it can stand at any angle.
 
 const REACH := 46.0
@@ -27,25 +27,17 @@ const METAL := Color(0.85, 0.65, 0.3)
 const HOARD_WOOD := Color(0.86, 0.6, 0.18)
 const HOARD_METAL := Color(1.0, 0.9, 0.55)
 const HOARD_SCALE := 1.3
-## How rich a hoard is. Most are plain; a king's is rare, so it is a small feast.
-enum Tier { PLAIN, RICH, KINGLY }
-const RICH_ODDS := 0.27
-const KINGLY_ODDS := 0.08
-## How many a chest offers, by tier: three, and he takes one. A king's are all rare gear or better.
-const PRIZES: Array[int] = [3, 3, 3]
 
 ## One for each angle, since the light falls differently. A hoard's are kept under its angle plus ten.
 static var _built: Dictionary[float, Slices] = {}
 
-## The one golden chest of the map.
+## The golden one of a stage.
 var hoard := false
 ## It stands in a shrine of Hel: whoever opens it pays with a share of his health (Bare.shrine_price).
 var wants_blood := false
 const BLOOD := Color(1.0, 0.16, 0.3)
 ## He was told that he has too little, and is not told again until he has stepped back.
 var _refused := false
-## A tier to open with whatever the dice say, or -1. For tests and pictures.
-var forced_tier := -1
 
 var ground: Vector2
 ## True from the first touch.
@@ -60,13 +52,6 @@ var _slices: Slices
 var _light := Node2D.new()
 ## The copies that are its paper edge, when the paper look is on.
 var _edges: Array[Node2D] = []
-
-
-## What a roll between 0 and 1 makes of a hoard.
-static func tier_of(roll: float) -> Tier:
-	if roll < KINGLY_ODDS:
-		return Tier.KINGLY
-	return Tier.RICH if roll < KINGLY_ODDS + RICH_ODDS else Tier.PLAIN
 
 
 static func create(level: Level, at: Vector2, p_hoard := false) -> Chest:
@@ -203,8 +188,8 @@ func _burst_open() -> void:
 	_burst = true
 	Sound.play(&"chest")
 	_level.player.camera.shake(3.0)
-	# Every chest offers three and he takes one. Only the map's hoard can be rich or a king's.
-	_level.open_hoard(ground, forced_tier if hoard else int(Tier.PLAIN), hoard)
+	# Every chest offers three and he takes one.
+	_level.open_hoard(ground, hoard)
 	_level.add_effect(Burst.create(ground, 70.0, GOLD))
 	_level.add_effect(Shards.create(ground, 22, BITS, Vector2.ZERO, 34.0))
 

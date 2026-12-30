@@ -50,13 +50,11 @@ var _level_flash := 0.0
 var _level_shown := 0.0
 const BOSS_WAY_TIME := 8.0
 var _card := TitleCard.new()
-var _streak := StreakView.new()
-## The screen a fall and a won hunt are shown on: while it is up, much here stays away.
+## The screen a fall and a won run are shown on: while it is up, much here stays away.
 var fall: FallScreen
 var _clear := ClearView.new()
-## Seconds on this map so far, and the gold he came with.
+## Seconds on this stage so far.
 var _map_time := 0.0
-var _gold_before := 0
 var _skills := SkillBar.new()
 ## Share of the screen height.
 var _card_height := 0.0
@@ -91,7 +89,7 @@ func announce(title: String, line: String, color: Color, at: Vector2) -> void:
 
 ## The boss is down: what the map came to.
 func show_clear() -> void:
-	_clear.show(level, _map_time, player.inventory.gold - _gold_before, player.inventory.beat(level.kills, level.best_streak, int(_map_time)))
+	_clear.show(level, _map_time)
 
 
 ## Nothing is left on the map: the tally says so.
@@ -102,9 +100,7 @@ func show_swept() -> void:
 func clear_for_new_map() -> void:
 	_clear.clear()
 	_map_time = 0.0
-	_gold_before = player.inventory.gold
 	_card.clear()
-	_streak.clear()
 	_skills.clear()
 
 
@@ -121,14 +117,12 @@ func _process(delta: float) -> void:
 	if not get_tree().paused:
 		# Real seconds, so the words land hard even in slow motion.
 		_card.update(level.hit_stop.real_delta)
-		_clear.found(player.inventory.gold - _gold_before)
 		_clear.leave(level.left(), level.hidden())
 		_clear.update(level.hit_stop.real_delta)
 		if not _clear.is_shown() and not player.is_dead():
 			_map_time += level.hit_stop.real_delta
 		_boss_filled = minf(1.0, _boss_filled + delta / BOSS_BAR_TIME) if _boss_awake() else 0.0
 		_boss_met = _boss_met + delta if _boss_awake() else 0.0
-		_streak.update(level.streak, delta)
 		_level_flash = maxf(0.0, _level_flash - level.hit_stop.real_delta / LEVEL_FLASH_TIME)
 		var share := player.inventory.growth.share()
 		# A new level, or a new hunt, starts the bar over.
@@ -153,8 +147,7 @@ static func top_line(stage: String, kills: int, opened: int, chests: int) -> Str
 
 func _draw() -> void:
 	# The summary after a fall has its own count, which no longer changes.
-	# Nor before a hunt, when no stage stands under him.
-	if not player.is_dead() and not level.is_home:
+	if not player.is_dead():
 		_text(top_line(Run.title(level.depth), level.kills, level.chests_opened, level.chests_here), Vector2(EDGE, 36 + UNDER_EXP), TypeScale.LEAD)
 		if level.shut_room != null:
 			var here := level.foes_in(level.shut_room).size()
@@ -162,14 +155,12 @@ func _draw() -> void:
 				_text("%d left in this room" % here, Vector2(EDGE, 88 + UNDER_EXP), TypeScale.LIST, TIP_COLOR)
 		elif level.sealed and level.boss == null and not level.guards.is_empty():
 			_text("%d champion%s left" % [level.guards.size(), "" if level.guards.size() == 1 else "s"], Vector2(EDGE, 88 + UNDER_EXP), TypeScale.LIST, TIP_COLOR)
-		elif not level.is_home and level.left() <= FEW_LEFT and (level.left() > 0 or level.hidden() > 0):
+		elif level.left() <= FEW_LEFT and (level.left() > 0 or level.hidden() > 0):
 			# Only near the end, when it is a reason to stay and not a chore.
 			var ambushes := "" if level.hidden() == 0 else "%s%d ambush%s" % ["" if level.left() == 0 else "  +  ", level.hidden(), "" if level.hidden() == 1 else "es"]
 			_text("%s%s" % ["" if level.left() == 0 else "%d left" % level.left(), ambushes], Vector2(EDGE, 88 + UNDER_EXP), TypeScale.LIST, TIP_COLOR)
 		if player.soaked_left > 0.0:
 			_text("Soaked  %d s" % ceili(player.soaked_left), Vector2(EDGE, 62 + UNDER_EXP), TypeScale.LIST, Palette.ICE)
-		if not Bare.on:
-			RuneArt.draw_count(self, &"coin", "%d gold" % player.inventory.gold, Vector2(EDGE, 62 + UNDER_EXP), TypeScale.LIST, Palette.GOLD, TypeScale.outline_of(TypeScale.LIST))
 		# The artifacts he holds, small, in the order he took them. The one under the pointer says what it is.
 		var held := player.inventory.artifacts.held
 		for i: int in held.size():
@@ -188,8 +179,6 @@ func _draw() -> void:
 		_draw_pointers()
 	if not player.is_dead():
 		_draw_dodges()
-		if not Bare.on:
-			_draw_last_stand()
 		_draw_skills()
 	if _boss_awake() and not over:
 		_draw_boss_bar()
@@ -200,7 +189,6 @@ func _draw() -> void:
 		_draw_tip()
 	if not player.is_dead():
 		# Under the minimap.
-		_streak.draw(self, Vector2(size.x - EDGE, 250 + UNDER_EXP))
 		_clear.draw(self, Vector2(size.x - 30, 330 + UNDER_EXP))
 		_card.draw(self, Vector2(size.x / 2.0, size.y * _card_height))
 
@@ -261,7 +249,7 @@ func pointer_frame() -> Rect2:
 ## which way, in what colour, and whether it is the boss. No more than a few, or the edge is a fence.
 func pointers() -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
-	if level.is_home or player.is_dead():
+	if player.is_dead():
 		return found
 	var view := Rect2(Vector2.ZERO, size)
 	for enemy: Draugr in level.awake:
@@ -277,9 +265,9 @@ func pointers() -> Array[Dictionary]:
 			"boss": enemy is Boss,
 			"far": enemy.ground.distance_to(player.ground),
 		})
-	# On a map of rooms he knows which way the boss is once he has been next door.
+	# He knows which way the boss is once he has been next door.
 	var waits := level.waiting_at()
-	if level.map.plan != null and waits != Vector2.INF and level.knows(level.map.boss_at()):
+	if waits != Vector2.INF and level.knows(level.map.boss_at()):
 		var at := level.get_global_transform_with_canvas() * Iso.to_screen(waits)
 		if not view.has_point(at):
 			found.append({"at": edge_point(at, size / 2.0, pointer_frame()), "way": (at - size / 2.0).normalized(), "color": Seal.COLOR, "boss": true,
@@ -347,28 +335,13 @@ func _draw_dodges() -> void:
 				draw_colored_polygon([at + Vector2(8, 0), at + Vector2(8 + width, 0), at + Vector2(width, 24), at + Vector2(0, 24)], one[1])
 
 
-## A rune after the dodges, lit until it has saved him.
-func _draw_last_stand() -> void:
-	var at := Vector2(338 + player.max_dodges() * 34, size.y - 38)
-	var ready := player.has_last_stand
-	var color := Player.STAND_COLOR if ready else Color(0.45, 0.47, 0.52, 0.7)
-	if ready:
-		draw_circle(at, 19.0, Color(color, 0.16))
-	draw_circle(at, 14.0, Color(0, 0, 0, 0.7))
-	draw_arc(at, 14.0, 0.0, TAU, 32, color, 2.0)
-	# Algiz, for protection.
-	draw_line(at + Vector2(0, 9), at + Vector2(0, -9), color, 2.5)
-	for side: float in [-1.0, 1.0]:
-		draw_line(at + Vector2(0, -1), at + Vector2(6 * side, -8), color, 2.5)
-
-
 func _draw_skills() -> void:
 	_skills.draw(self, size, player.skills, player.cooldowns)
 	if player.skills.is_empty():
-		_centered("No skill rune! Press I.", size.y - 50, TypeScale.LIST, Palette.DANGER)
+		_centered("No skill rune!", size.y - 50, TypeScale.LIST, Palette.DANGER)
 	# His side weapons stand small beside it: the rune, its level, and dark from below while it is not ready.
 	# Every place he has for one is shown, the empty ones as frames: a level of a weapon takes no place.
-	if Bare.on and not Bare.level_ups:
+	if not Bare.level_ups:
 		return
 	var growth := player.inventory.growth
 	for i: int in range(player.side_skills.size(), Growth.side_cap()):
@@ -395,11 +368,6 @@ func _draw_skills() -> void:
 ## Where the side weapon he took as number `index` stands: right of his skill, at the foot of the screen.
 static func side_rect(index: int, screen: Vector2) -> Rect2:
 	return Rect2(screen.x / 2.0 + 44.0 + index * 42.0, screen.y - 82.0, 36.0, 36.0)
-
-
-## "Sworn: Haste, Fury" for the start of a boss's fight. "" when no oath stands.
-static func sworn_line(oaths: Array[int]) -> String:
-	return "" if oaths.is_empty() else "Sworn: %s" % Oaths.names(oaths)
 
 
 ## Where bar number `index` of `count` bosses who fight at once stands: beside each other, so none covers the fight.
@@ -436,13 +404,11 @@ func _draw_boss_bar() -> void:
 		# How he fights, for the first seconds of the fight.
 		var fades := clampf(BOSS_WAY_TIME - _boss_met, 0.0, 1.0) * _boss_filled
 		if fades > 0.0:
-			var ways: Array[String] = [Level.way_of(level.boss.title, true)]
+			var ways: Array[String] = [Level.way_of(level.boss.title)]
 			if level.boss.has_learned():
 				ways.append(Level.LEARNED_WAYS[maxi(0, Level.BOSS_TITLES.find(level.boss.title))])
 			for i: int in ways.size():
 				_centered(ways[i], 98 + BOSS_DOWN + i * 22, TypeScale.BODY, Color(Palette.TEXT, fades))
-			# And what he swore to fight under, while there is still time to remember it.
-			_centered(sworn_line(player.inventory.oaths), 120 + BOSS_DOWN, TypeScale.BODY, Color(MapTableView.OATH, fades))
 	var bar := _boss_health.draw(self, Rect2(size.x / 2.0 - 240, 52 + BOSS_DOWN, 480, BOSS_TALL), BOSS_FILL, BOSS_FRAME, _boss_filled)
 	if _boss_filled >= 1.0:
 		_draw_health_number(level.boss, bar)

@@ -6,8 +6,6 @@ extends Boss
 
 enum Attack { CHARGE, SNAP }
 
-const HEALTH := 950.0
-const DAMAGE := 18.0
 const PAUSE := 1.0
 const CROUCH_TIME := 0.8
 ## Before the next charge of a chain.
@@ -20,7 +18,7 @@ const SNAP_RADIUS := 130.0
 const SNAP_TIME := 0.7
 const SNAP_FROM := 150.0
 const SNAP_REST := 0.5
-## By the second round of a bare run the ground burns where he has charged: what it takes each time, of his own blow.
+## By the second round of a run the ground burns where he has charged: what it takes each time, of his own blow.
 const FIRE_DAMAGE := 0.35
 const FIRE_GAP := 40.0
 const COLOR := Color(1.0, 0.4, 0.25)
@@ -43,12 +41,8 @@ func setup(p_level: Level, at: Vector2) -> void:
 	short_name = "Garm"
 	# He stands on stages 3, 6 and 9 too, so his words must not claim the end: the last stage has its own.
 	subtitle = "He guards the road to Hel"
-	end_title = "Garm, Unchained"
-	end_subtitle = "Nothing holds him now"
 	call_text = "Garm calls his pack!"
 	summoned = 4
-	_set_strength(HEALTH, DAMAGE)
-	_speed = 165.0
 	radius = 34.0
 	bar_height = 205.0
 	body_middle = 11.0

@@ -1,6 +1,6 @@
 class_name LastScene
 extends Node2D
-## What a bare run ends in, lost or won: he and whoever comes for him stand out in colour over a world that has lost
+## What a run ends in, lost or won: he and whoever comes for him stand out in colour over a world that has lost
 ## its own. Looks only, and in real seconds: the fight around it goes on in slow motion.
 
 const DRAINED: Shader = preload("res://shaders/drained.gdshader")

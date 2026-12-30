@@ -192,6 +192,8 @@ func _strike(target: Draugr) -> void:
 		return
 	if _pierces_left > 0:
 		_pierces_left -= 1
+		# On to another: locked on this one still, it would strike it again and again.
+		_target = null
 		return
 	var next: Draugr = null
 	if _chains_left > 0:

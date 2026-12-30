@@ -1,6 +1,6 @@
 class_name Valkyrie
 extends LastScene
-## How a won bare run ends. Light falls on him from above, a valkyrie comes down it on wide wings, takes him by both
+## How a won run ends. Light falls on him from above, a valkyrie comes down it on wide wings, takes him by both
 ## wrists and lifts him out of there. A feather is all that is left lying where he stood.
 
 ## When each thing happens, in real seconds.

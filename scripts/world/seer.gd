@@ -2,12 +2,10 @@ class_name Seer
 extends Boss
 ## Map boss. Keeps her distance, throws bone spears in a fan, and lays curses where the player
 ## stands, and the last one where he is going. When he gets close she is suddenly somewhere else, but has to rest after that.
-## In a bare run she first swings her staff all around her.
+## She first swings her staff all around her.
 
 enum Attack { SPEARS, CURSES, RING, SWEEP }
 
-const HEALTH := 1050.0
-const DAMAGE := 17.0
 const PAUSE := 0.8
 const REST := 0.5
 ## She walks up to the player beyond FAR, and away from him within NEAR.
@@ -27,7 +25,7 @@ const CURSE_DAMAGE := 1.0
 ## The last curse lies where the player will be after this long, if he keeps going.
 const FORESIGHT := 0.7
 ## Curses all around him, near enough to each other that he cannot leave, and then one where he stands: he waits in the
-## middle until they are gone and steps out of the last. By the second round of a bare run.
+## middle until they are gone and steps out of the last. By the second round of a run.
 const RING_CURSES := 8
 const RING_RADIUS := 155.0
 const RING_TIME := 0.5
@@ -67,11 +65,7 @@ func setup(p_level: Level, at: Vector2) -> void:
 	title = "Gullveig, the Bone Seer"
 	short_name = "Gullveig"
 	subtitle = "She has seen you fall"
-	end_title = "Gullveig, Thrice Burned"
-	end_subtitle = "She saw this ending long ago"
 	summoned = 5
-	_set_strength(HEALTH, DAMAGE)
-	_speed = 120.0
 	radius = 26.0
 	bar_height = 224.0
 	_timer = PAUSE
@@ -82,7 +76,7 @@ func _process(delta: float) -> void:
 	_sweep_wait = maxf(0.0, _sweep_wait - delta)
 	_appear = maxf(0.0, _appear - delta)
 	if delta > 0.0:
-		_his_speed = ((level.player.ground - _seen_at) / delta).limit_length(Player.SPEED)
+		_his_speed = ((level.player.ground - _seen_at) / delta).limit_length(Bare.run_speed)
 	_seen_at = level.player.ground
 	super(delta)
 
@@ -113,7 +107,7 @@ func _think(delta: float) -> void:
 			var gap := level.player.ground.distance_to(ground)
 			if level.player.is_dead():
 				return
-			if Bare.on and gap < SWEEP_FROM and _sweep_wait <= 0.0:
+			if gap < SWEEP_FROM and _sweep_wait <= 0.0:
 				_begin_attack(Attack.SWEEP)
 				return
 			if gap < BLINK_FROM and _blink_wait <= 0.0 and _blink():

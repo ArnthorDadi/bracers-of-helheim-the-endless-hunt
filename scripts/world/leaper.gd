@@ -5,9 +5,6 @@ extends Draugr
 ## Standing still or backing away in a line is what he punishes; a step aside is enough. Close up he
 ## claws like any other, and after a jump he has to gather himself before the next.
 
-const FRAILER := 0.8
-const HARDER := 1.5
-const FASTER := 1.1
 ## He jumps from this far, and no nearer: up close he claws.
 const LEAP_FROM := 150.0
 const LEAP_TO := 400.0
@@ -34,10 +31,6 @@ func setup(p_level: Level, at: Vector2) -> void:
 	tip_title = "Leapers"
 	tip = "They jump to where you stand. Step out of the ring."
 	kind_name = "%s Leaper" % kind_name
-	max_health *= FRAILER
-	health = max_health
-	damage *= HARDER
-	_speed *= FASTER
 	# The first comes a little later, so a pack does not open with it.
 	_rest = randf_range(0.4, 1.6)
 

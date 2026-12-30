@@ -28,58 +28,42 @@ The small pictures under Pieces are cut from the big ones by hand (`sips -c`); t
 
 | Screen | Picture | Code |
 |---|---|---|
-| Pause on a hunt | ![](shots/40_pause_hunt.jpg) | `menu/pause_menu.gd` |
-| "Give up?" | ![](shots/41_pause_give_up.jpg) | `menu/pause_menu.gd` |
+| Pause on a run | ![](shots/40_pause_hunt.jpg) | `menu/pause_menu.gd` |
 | Settings from pause | ![](shots/16_pause_settings.jpg) | `menu/settings_menu.gd` |
 | Controls from pause | ![](shots/17_pause_controls.jpg) | `menu/controls_menu.gd` |
 
-### Between hunts: pages of the start menu
+### Between runs: a page of the start menu
 
 | Screen | Picture | Code |
 |---|---|---|
 | Collection | ![](shots/12_collection.jpg) | `home/collection_view.gd`, `home/prey_mark.gd` |
-| The hunt's map, before a hunt | ![](shots/15_hunt_map.jpg) | `home/map_table_view.gd` |
-| The hunt's map, the second place just reached | ![](shots/18_hunt_map_second_place.jpg) | `home/map_table_view.gd`, `world/realm.gd`, `world/realm_picture.gd` |
-| The hunt's map, at the way out | ![](shots/19_hunt_map_way_out.jpg) | `home/map_table_view.gd` |
 
-Upgrades, Runes and Collection became one page on 2026-12-29, and New hunt starts the run of rooms at once. Nothing in the game leads to
-the hunt's map any more: its code stays only for the older hunt, which the play tests still walk. The pictures of the title and the
-collection are from before that.
+Upgrades, Runes and Collection became one page on 2026-12-29, and New hunt starts the run of rooms at once. The pictures of the title and
+the collection are from before that. The hall was taken out on 2026-12-28. The older hunt went on 2026-12-29: its map, the Gear and Stats
+tabs, blessings, rest site, merchant and omens.
 
-The hall he walked in between hunts was taken out on 2026-12-28, and its forge with it.
-
-### Tabs, open anywhere
-
-| Screen | Picture | Code |
-|---|---|---|
-| Gear (the bracer) | ![](shots/20_tab_bracer.jpg) | `ui/bracer_screen.gd`, `ui/menu_tabs.gd` |
-| Stats | ![](shots/21_tab_stats.jpg) | `ui/stats_view.gd` |
-
-### On a hunt: choose one
+### On a run: choose one
 
 | Screen | Picture | Code |
 |---|---|---|
 | Level up | ![](shots/32_level_up.jpg) | `ui/level_view.gd` |
 | Hoard, spinning | ![](shots/33_hoard_spinning.jpg) | `ui/hoard_view.gd` |
 | Hoard, landed | ![](shots/34_hoard_landed.jpg) | `ui/hoard_view.gd` |
-| Blessing | ![](shots/35_blessing.jpg) | `home/blessing_view.gd` |
-| Rest site | ![](shots/36_rest_site.jpg) | `ui/site_view.gd` |
-| Merchant | ![](shots/37_merchant.jpg) | `ui/merchant_view.gd` |
-| Omen: Hel's altar | ![](shots/38_omen_0.jpg) | `ui/omen_view.gd` |
-| Omen 2 | ![](shots/38_omen_1.jpg) | `ui/omen_view.gd` |
-| Omen 3 | ![](shots/38_omen_2.jpg) | `ui/omen_view.gd` |
+| Pause over a choice | ![](shots/42_pause_over_choice.jpg) | `menu/pause_menu.gd` |
 
-### On a hunt: HUD and endings
+### On a run: HUD and endings
 
 | Screen | Picture | Code |
 |---|---|---|
 | HUD | ![](shots/30_hud.jpg) | `ui/hud.gd` and its helpers |
 | Large map | ![](shots/31_minimap_large.jpg) | `ui/minimap.gd` |
 | Stage cleared tally | ![](shots/50_map_clear.jpg) | `ui/clear_view.gd` |
-| Fall | ![](shots/51_fall.jpg) | `ui/fall_view.gd` |
-| Win | ![](shots/52_win.jpg) | `ui/fall_view.gd` |
+| Fall | ![](shots/51_fall.jpg) | `ui/fall_screen.gd`, `ui/run_page.gd` |
+| Win | ![](shots/52_win.jpg) | `ui/fall_screen.gd`, `ui/run_page.gd` |
 
 ## Pieces
+
+How it was when the overhaul began, kept for the reasons behind the plan: several of these screens are gone.
 
 The same job, done differently from screen to screen. Each row is one job; each cell is one way it is done today.
 

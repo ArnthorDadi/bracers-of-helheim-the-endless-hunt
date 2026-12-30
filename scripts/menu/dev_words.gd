@@ -418,7 +418,7 @@ static func rune_level(main: Main, id: StringName, at: int) -> Array:
 		return ["Level", "The level of the support rune in this place. There is none.", ""]
 	var level := Bare.levels[at]
 	var says := ("Each level of the main rune adds %s%% of its first damage." if at == 0 else "Each level of a support rune adds %s%% to your damage. What else the rune does stays the same.") % _short(RuneLibrary.find(id).per_level * 100.0)
-	return ["%s: level" % RuneLibrary.find(id).title, says + " In a full game you raise it by finding the same rune again. From 1 to %d." % Bare.MOST_LEVEL,
+	return ["%s: level" % RuneLibrary.find(id).title, says + " On a run you raise it by finding the same rune again. From 1 to %d." % Bare.MOST_LEVEL,
 		"Level %d: %s\nLevel %d: %s" % [level, _brief(skill_with(main, id, at, level)), level + 1, _brief(skill_with(main, id, at, level + 1))]]
 
 

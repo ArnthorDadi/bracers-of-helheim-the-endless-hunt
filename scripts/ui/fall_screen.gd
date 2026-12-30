@@ -1,26 +1,23 @@
 class_name FallScreen
 extends Control
-## The end of a hunt as a screen of its own: what `FallView` sums up, and under a fall the ways on
-## from it as carved buttons, so the keys and the mouse both have something to choose.
+## The end of a run as a screen of its own: what `RunPage` sums up, and under it the ways on as carved buttons, so the
+## keys and the mouse both have something to choose.
 
 ## He goes back to the start menu.
 signal home
-## He hunts again at once, through the quiet door.
+## He hunts again at once.
 signal again
 
-## Seconds after a fall before its buttons hear anything: the keys he was fighting with choose nothing.
-const DEAF := 1.0
-## The same on the page of a bare run, which comes later: the key that hurried him there chooses nothing.
-const PAGE_DEAF := 0.35
-## From the bottom of the screen up to the buttons. `FallView.FOOT` keeps the last line clear of them: the two go together.
+## Seconds the page has stood before its buttons hear anything: the key that hurried him there chooses nothing.
+const DEAF := 0.35
+## From the bottom of the screen up to the buttons.
 const FOOT := 76.0
 const GAP := 56
 
 var player: Player
 ## The real seconds of this frame, which slow motion does not stretch.
 var clock := func() -> float: return 0.0
-var view := FallView.new()
-## The end of a bare run has its own look, see `RunPage`. Null while there is none.
+## Null while there is none.
 var page: RunPage
 var _ending := false
 var _buttons := HBoxContainer.new()
@@ -48,24 +45,13 @@ func _ready() -> void:
 ## He fell.
 func fell(level: Level, killer: String) -> void:
 	_ending = false
-	if Bare.on:
-		page = RunPage.new()
-		page.show_fall(level, killer)
-		_offer_page()
-		return
-	view.show(level, killer)
-	_offer([["Back to the menu", &"restart", home], ["Hunt again at once", &"use", again]])
+	page = RunPage.new()
+	page.show_fall(level, killer)
+	_offer_page()
 
 
-## The hunt is won. Any key goes on, so it has no button.
-func show_ending(below: bool, hint: bool, gifts: Array[int] = [], road: Dictionary[int, int] = {}, reached := 1, relics: Array[StringName] = []) -> void:
-	_ending = true
-	view.show_win(player.inventory, below, hint, gifts, road, reached, relics)
-	_offer([])
-
-
-## A bare run is won, and he is fetched.
-func show_bare_ending(level: Level) -> void:
+## The run is won, and he is fetched.
+func show_ending(level: Level) -> void:
 	_ending = true
 	page = RunPage.new()
 	page.show_win(level)
@@ -80,7 +66,7 @@ func _offer_page() -> void:
 ## A key while he is taken, or over the words, takes him on to the page. The keys he moves with do not: he is
 ## still running. Returns whether the key is used up: until the page stands, none does anything else.
 func hurries(event: InputEvent) -> bool:
-	if page == null or not visible or covered or page.page_age() >= PAGE_DEAF:
+	if page == null or not visible or covered or page.page_age() >= DEAF:
 		return false
 	if event.is_action(&"ui_cancel") or not (event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton or event is InputEventAction):
 		return false
@@ -99,11 +85,6 @@ func is_ending() -> bool:
 	return _ending
 
 
-## Seconds the ending has been up.
-func ending_age() -> float:
-	return view.age() if _ending else 0.0
-
-
 ## The buttons under a fall, in order.
 func buttons() -> Array[CarvedButton]:
 	var all: Array[CarvedButton] = []
@@ -117,6 +98,15 @@ func is_armed() -> bool:
 	return _armed
 
 
+## The key an action hangs on, for the words beside a button.
+static func key_of(action: StringName) -> String:
+	for event: InputEvent in InputMap.action_get_events(action):
+		if event is InputEventKey:
+			var key := event as InputEventKey
+			return OS.get_keycode_string(key.physical_keycode if key.keycode == KEY_NONE else key.keycode)
+	return "?"
+
+
 func _exit_tree() -> void:
 	Sound.hush(false)
 
@@ -128,7 +118,7 @@ func _offer(ways: Array) -> void:
 	for way: Array in ways:
 		var button := CarvedButton.new(way[0])
 		# The key that does the same, as before there were buttons.
-		button.trailing = FallView.key_of(way[1])
+		button.trailing = key_of(way[1])
 		button.trailing_color = Palette.QUIET
 		# Until the screen is armed it is no stop and hears no click.
 		button.focus_mode = Control.FOCUS_NONE
@@ -169,10 +159,7 @@ func _process(_delta: float) -> void:
 	if not _ending and not player.is_dead():
 		_shut()
 		return
-	if page != null:
-		page.update(clock.call())
-	else:
-		view.update(clock.call())
+	page.update(clock.call())
 	_buttons.reset_size()
 	_buttons.position = Vector2((size.x - _buttons.size.x) / 2.0, size.y - FOOT)
 	# Not while the key that chooses is still down from the fight: it must be let go first.
@@ -189,11 +176,9 @@ func _process(_delta: float) -> void:
 
 
 func _heard() -> bool:
-	return page.page_age() >= PAGE_DEAF if page != null else view.age() >= DEAF
+	return page.page_age() >= DEAF
 
 
 func _draw() -> void:
 	if page != null:
 		page.draw(self, size)
-	else:
-		view.draw(self, size)

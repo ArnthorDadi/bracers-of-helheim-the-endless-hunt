@@ -10,8 +10,6 @@ const RANGE := 470.0
 ## Arms up before the curse is laid.
 const CAST := 0.5
 const REST := 3.2
-const FRAILER := 0.8
-const HARDER := 1.3
 
 var _rest_left := 0.0
 var _curse: Curse
@@ -23,9 +21,6 @@ func setup(p_level: Level, at: Vector2) -> void:
 	tip = "They lay a curse under you. Step out of the circle, and kill them to end it."
 	kind_name = "Hexer"
 	shard_worth = Growth.RARE
-	max_health *= FRAILER
-	health = max_health
-	damage *= HARDER
 	_rest_left = randf_range(0.8, 2.0)
 
 

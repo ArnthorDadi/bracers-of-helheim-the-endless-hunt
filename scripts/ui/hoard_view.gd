@@ -1,16 +1,15 @@
 class_name HoardView
 extends Control
-## The opening of a hoard, the one golden chest of a map, as a gamble: the fight stands still, the lid flies,
-## and three collectable cards (DealtCard) stand side by side over the chest, each with a reel in its window. Two spin and land on a prize each. The third stays dark unless the
-## hoard is a rich one or a king's: then it catches light and spins too. Then he takes ONE of what they
+## The opening of a chest or of a fallen boss's spoils, as a gamble: the fight stands still, the lid flies,
+## and three collectable cards (DealtCard) stand side by side over the chest, each with a reel in its window. Two spin and land on a prize each. The third stays dark at first,
+## and with a third prize it catches light and spins too. Then he takes ONE of what they
 ## landed on, each card saying what its prize is and does: the mouse or left and right pick a card, a click or the accept key takes it. Any key lands
 ## every reel at once before that. There is no way out but to choose.
 
 signal chosen(prize: Loot)
 
 const GOLD := Palette.GOLD
-const TITLES: Array[String] = ["A hoard", "A rich hoard", "A king's hoard"]
-const TITLE_COLORS: Array[Color] = [Palette.GOLD, Color(1.0, 0.92, 0.6), Color(1.0, 0.97, 0.85)]
+const TITLE_COLOR := Color(1.0, 0.92, 0.6)
 const REELS := 3
 ## The chest shakes this long before its lid flies and the reels start.
 const SHAKE := 0.45
@@ -23,8 +22,8 @@ const SPINS: Array[int] = [14, 20, 22]
 const QUIET := Palette.QUIET
 ## No key closes it sooner than this, so the blow that opened the chest does not skip it.
 const DEAF := 0.3
-const RAYS: Array[int] = [8, 12, 18]
-const COINS: Array[int] = [26, 44, 80]
+const RAYS := 12
+const COINS := 44
 ## The cards stand side by side, right of the middle: his bracer and numbers are left of them, and what a prize
 ## does in full stands on their right.
 const CARD_GAP := 18.0
@@ -52,18 +51,15 @@ const HIS_AT := Vector2(18.0, 176.0)
 const HIS_WIDE := 196.0
 const HIS_STEP := 24.0
 
-var tier := 0
 ## Whose numbers stand beside the prizes. Without one only the bracer is shown.
 var player: Player
-## Whose gear the prizes are compared with.
+## What the prizes are weighed against.
 var inventory: Inventory
-## A common chest, not the map's hoard.
+## A common chest, not a golden one.
 var plain := false
 ## Whose hoard it is, when it is a boss's. "" for a chest's own title.
 var words := ""
-## It is his waking bracer that offers, not a boss: its own light instead of the boss's red.
-var wakes := false
-## Beside the reels: what the gear under the cursor would change, and what he wears there now.
+## Beside the reels: all the prize under the cursor does.
 var _compare := RichTextLabel.new()
 var _compared: Loot
 var _prizes: Array[Loot] = []
@@ -122,10 +118,6 @@ func is_boss() -> bool:
 	return words != ""
 
 
-func _hue() -> Color:
-	return Awakening.COLOR if wakes else BOSS_COLOR
-
-
 ## What he wears in his bracer, top to bottom: [rune or null for an empty socket, what it is]. The main rune first.
 static func bracer_lines(bracer: Bracer) -> Array[Array]:
 	var lines: Array[Array] = []
@@ -165,8 +157,7 @@ static func way(was: String, now: String) -> int:
 
 ## His numbers as they would stand with this prize taken: an artifact held, a support in its empty socket, a rune
 ## he has a level higher, a support in the place of the one he would give up for it. Tried on and taken off
-## again, with no word to anyone. A support that must replace one, before he has said which, and what changes
-## no number (an orb) leave them as they are.
+## again, with no word to anyone. A support that must replace one, before he has said which, leaves them as they are.
 static func stat_lines_with(p_player: Player, prize: Loot, replaced: Rune = null) -> Array[Array]:
 	var bag := p_player.inventory
 	if prize == null:
@@ -189,19 +180,14 @@ static func stat_lines_with(p_player: Player, prize: Loot, replaced: Rune = null
 		if socket >= 0 and not prize.rune.is_skill():
 			# A support he lacks may open its own socket: the numbers are those of the bracer with it open.
 			var opens := socket >= bag.bracer.socket_count
-			var links_were := bag.bracer.links.duplicate()
 			# Nothing is told of it (no signal): this runs each frame the card is looked at.
 			if opens:
 				bag.bracer.socket_count += 1
-				bag.bracer.pack_links()
-				bag.bracer.regrade()
 			bag.bracer.sockets[socket] = prize.rune
 			var fed := stat_lines(p_player)
 			bag.bracer.sockets[socket] = null
 			if opens:
 				bag.bracer.socket_count -= 1
-				bag.bracer.links = links_were
-				bag.bracer.regrade()
 			return fed
 		var given_up := bag.bracer.sockets.find(replaced) if replaced != null and bag.swap_choices(prize.rune).has(replaced) else -1
 		if given_up >= 0:
@@ -275,10 +261,9 @@ func _draw_crown(at: Vector2, since: float) -> void:
 	var place := Rect2(at + Vector2(-side / 2.0, -side - 10.0 - 26.0 * risen + bob), Vector2(side, side))
 	draw_set_transform(at, 0.0, Vector2(1.0, 0.4))
 	draw_circle(Vector2.ZERO, 92.0, Color(0, 0, 0, 0.5))
-	draw_arc(Vector2.ZERO, 98.0, 0.0, TAU, 48, Color(_hue(), 0.35 + 0.35 * risen), 4.0)
+	draw_arc(Vector2.ZERO, 98.0, 0.0, TAU, 48, Color(BOSS_COLOR, 0.35 + 0.35 * risen), 4.0)
 	draw_set_transform(Vector2.ZERO)
-	# His own bracer stands where a boss's crown would: it is the bracer that gives.
-	draw_texture_rect(RuneArt.picture(&"cuff" if wakes else &"crown", _hue().lerp(Color.WHITE if wakes else GOLD, 0.5 * risen)), place, false, Color(1, 1, 1, 0.55 + 0.45 * risen))
+	draw_texture_rect(RuneArt.picture(&"crown", BOSS_COLOR.lerp(GOLD, 0.5 * risen)), place, false, Color(1, 1, 1, 0.55 + 0.45 * risen))
 
 
 ## Where a prize's card stands: side by side.
@@ -314,26 +299,18 @@ func _draw_bars(canvas: CanvasItem, hole: Rect2) -> void:
 
 ## A prize on a card: its picture alone. The ground behind it is the card's.
 func _draw_picture(canvas: CanvasItem, prize: Loot, rect: Rect2) -> void:
-	match prize.kind:
-		Loot.Kind.RUNE:
-			canvas.draw_texture_rect(RuneArt.texture(prize.rune), rect, false)
-			if prize.rune.level > 1:
-				ItemArt.draw_count(canvas, rect, prize.rune.level)
-		Loot.Kind.ARTIFACT:
-			canvas.draw_texture_rect(RuneArt.picture(StringName("relic_%s" % prize.artifact), Artifacts.tint(prize.artifact)), rect, false)
-		_:
-			_draw_prize(canvas, prize, rect)
+	if prize.kind == Loot.Kind.ARTIFACT:
+		canvas.draw_texture_rect(RuneArt.picture(StringName("relic_%s" % prize.artifact), Artifacts.tint(prize.artifact)), rect, false)
+		return
+	canvas.draw_texture_rect(RuneArt.texture(prize.rune), rect, false)
+	if prize.rune.level > 1:
+		ItemArt.draw_count(canvas, rect, prize.rune.level)
 
 
 ## How rare a prize's card looks, by the places of Growth.TIERS. Prizes have no rarity of their own: it is a look and
 ## nothing more. An artifact with a great boon and a price is legendary, a rune is epic, the rest are plain.
 static func rank_of(prize: Loot) -> int:
-	match prize.kind:
-		Loot.Kind.ARTIFACT:
-			return 3 if Artifacts.has_price(prize.artifact) else 0
-		Loot.Kind.RUNE:
-			return 2
-	return 0
+	return 2 if prize.kind == Loot.Kind.RUNE else 3 if Artifacts.has_price(prize.artifact) else 0
 
 
 ## Makes the cards say what is known: nothing while a reel spins, all of it once it has landed.
@@ -357,8 +334,8 @@ func _tell_cards() -> void:
 		_told[reel] = said
 		card.title = said.title() if done else ""
 		card.body = card_words(said) if done else ""
-		# A support that would not feed his skill says so on the card itself, in the Gear screen's own words and
-		# colour. So does a rune he has already, and a skill rune that would take the place of the skill he casts.
+		# A support that would not feed his skill says so on the card itself, in
+		# red. So does a rune he has already, and a skill rune that would take the place of the skill he casts.
 		var corner := corner_of(said) if done else ["", QUIET]
 		card.note = corner[0]
 		card.note_color = corner[1]
@@ -367,8 +344,7 @@ func _tell_cards() -> void:
 
 
 ## Spins for these prizes, the least of them first, so the best lands last.
-func open(prizes: Array[Loot], p_tier: int) -> void:
-	tier = clampi(p_tier, 0, TITLES.size() - 1)
+func open(prizes: Array[Loot]) -> void:
 	_prizes = prizes.slice(0, REELS)
 	_prizes.sort_custom(func(a: Loot, b: Loot) -> bool: return worth(a) < worth(b))
 	_age = 0.0
@@ -384,38 +360,24 @@ func open(prizes: Array[Loot], p_tier: int) -> void:
 	_compared = null
 	_compare.hide()
 	_coins.clear()
-	_dice.seed = 7 + tier
+	_dice.seed = 8
 	for card: DealtCard in _cards:
 		card.hide()
 	_strips.clear()
 	for reel: int in _prizes.size():
 		var strip: Array[Loot] = []
 		for i: int in SPINS[reel]:
-			# What might have been: mostly plain things, now and then a treasure to wish for.
-			strip.append(Loot.treasure(1, _dice) if _dice.randf() < 0.2 else Loot.prize(1, 0.0, _dice))
+			# What might have been.
+			strip.append(Loot.any(_dice))
 		strip.append(_prizes[reel])
 		_strips.append(strip)
 	show()
 	queue_redraw()
 
 
-## Where a prize stands among the reels: gold first, then orbs, runes and gear by rarity.
+## Where a prize stands among the reels: an artifact lands after a rune.
 static func worth(loot: Loot) -> int:
-	match loot.kind:
-		Loot.Kind.GOLD:
-			return 0
-		Loot.Kind.BLOOD:
-			return 1
-		Loot.Kind.THREAD, Loot.Kind.EMBER, Loot.Kind.AWL:
-			return 2
-		Loot.Kind.ROOM:
-			return 4
-		Loot.Kind.RUNE:
-			return 5
-		Loot.Kind.ARTIFACT:
-			return 6
-	# Plain and magic gear before a rune, rare and mythic gear after it.
-	return 3 + int(loot.gear().rarity) if loot.gear().rarity <= Gear.Rarity.MAGIC else 4 + int(loot.gear().rarity)
+	return 1 if loot.kind == Loot.Kind.ARTIFACT else 0
 
 
 ## Seconds from the start until every reel has landed, or the third has gone dark.
@@ -603,20 +565,14 @@ func leave() -> void:
 	chosen.emit(null)
 
 
-## What stands beside the reels for a prize: nothing for an orb. A rune says all it does there, its cost too:
-## its card has room for a word or two only.
+## What stands beside the reels for a prize: all it does, its cost too. Its card has room for a word or two only.
 func compare_words(prize: Loot) -> String:
 	if inventory == null or prize == null:
 		return ""
 	if prize.kind == Loot.Kind.RUNE:
 		return "%s\n%s\n%s\n\n%s" % [BuildText.colored(prize.rune.title, prize.color().to_html(false)), BuildText.quiet("Skill rune" if prize.rune.is_skill() else "Support rune"), prize.rune.description, BuildText.quiet(inventory.rune_fate(prize.rune))]
-	if prize.kind == Loot.Kind.ARTIFACT:
-		return "%s\n%s\n%s\n\n%s" % [BuildText.colored(prize.title(), prize.color().to_html(false)), BuildText.quiet(tag(prize)), Artifacts.says(prize.artifact),
-			BuildText.quiet("Yours for the whole hunt. It replaces nothing.")]
-	if prize.gear() == null:
-		return ""
-	var hint := "Taking it destroys what you wear."
-	return "%s\n%s" % [BuildText.colored(prize.bracer.title, prize.color().to_html(false)), BuildText.bracer(inventory.preview(prize.bracer), inventory.bracer, inventory.lost_runes(prize.bracer), hint)]
+	return "%s\n%s\n%s\n\n%s" % [BuildText.colored(prize.title(), prize.color().to_html(false)), BuildText.quiet(tag(prize)), Artifacts.says(prize.artifact),
+		BuildText.quiet("Yours for the whole run. It replaces nothing.")]
 
 
 func _refresh_compare() -> void:
@@ -668,7 +624,7 @@ func _step(delta: float) -> void:
 		# The cards fly out of it, their reels already running.
 		for reel: int in REELS:
 			_cards[reel].enter(reel * 0.08, Vector2(size.x / 2.0 - CARD_SHIFT, size.y * 0.84) - _card(reel).get_center(), reel)
-		for i: int in COINS[tier]:
+		for i: int in COINS:
 			_coins.append([Vector2(_dice.randf_range(-60.0, 60.0), 0.0), Vector2(_dice.randf_range(-260.0, 260.0), _dice.randf_range(-760.0, -360.0)), _dice.randf_range(4.0, 7.0)])
 	for coin: Array in _coins:
 		coin[1] += Vector2(0.0, 1500.0) * delta
@@ -676,7 +632,7 @@ func _step(delta: float) -> void:
 	if not _lit and _prizes.size() >= REELS and _age >= TEASE_ENDS:
 		# The third reel catches light: the hoard is more than it seemed.
 		_lit = true
-		Sound.play(&"norns" if tier == 2 else &"anvil")
+		Sound.play(&"anvil")
 	for reel: int in _prizes.size():
 		var at := int(_place(reel))
 		if at != _ticked[reel] and _age < LANDS[reel]:
@@ -686,7 +642,7 @@ func _step(delta: float) -> void:
 		# A card that shines has a sound of its own. The rest climb.
 		var rank := rank_of(_prizes[_landed])
 		if DealtCard.SHOWN[rank] == &"":
-			Sound.play(&"pickup_rare" if _prizes[_landed].is_special() else &"pickup", 0.0, pow(2.0, Drop.SCALE[_landed * 2] / 12.0))
+			Sound.play(&"pickup_rare", 0.0, pow(2.0, Drop.SCALE[_landed * 2] / 12.0))
 		_cards[_landed].settle()
 		_cards[_landed].burst(rank)
 		_landed += 1
@@ -711,7 +667,7 @@ func _place(reel: int) -> float:
 
 func _draw() -> void:
 	var fade := minf(1.0, _age / 0.2)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.0, 0.03, 0.06, 0.84 * fade) if wakes else Color(0.05, 0.0, 0.02, 0.84 * fade) if is_boss() else Color(Palette.DARK, Palette.DIM_ALPHA * fade))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.0, 0.02, 0.84 * fade) if is_boss() else Color(Palette.DARK, Palette.DIM_ALPHA * fade))
 	var chest_at := Vector2(size.x / 2.0 - CARD_SHIFT, size.y * 0.88)
 	var since := _age - SHAKE
 	if _opened:
@@ -731,12 +687,12 @@ func _draw() -> void:
 	if _swap != null:
 		_draw_swap(font)
 		return
-	# Its name comes last, once it is known how rich it was.
+	# Its name comes last.
 	var known := _age - shown_after()
 	if known >= 0.0:
 		var pop := 1.0 + 0.35 * maxf(0.0, 1.0 - known / 0.18)
-		var words := self.words if self.words != "" else "A chest" if plain else TITLES[tier]
-		_title(words, (Awakening.COLOR.lightened(0.5) if wakes else BOSS_TITLE) if is_boss() else TITLE_COLORS[tier], pop)
+		var words := self.words if self.words != "" else "A chest" if plain else "A rich hoard"
+		_title(words, BOSS_TITLE if is_boss() else TITLE_COLOR, pop)
 		_say(font, Vector2(0, size.y * 0.13 + 52.0), "Take one.", TypeScale.LEAD, QUIET, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 		_button(leave_rect(), "Leave them all", _cursor == _prizes.size())
 
@@ -781,16 +737,15 @@ func _frame(rect: Rect2, marked: bool, edge := Palette.BORDER) -> void:
 func _draw_rays(at: Vector2, since: float) -> void:
 	var grown := minf(1.0, since / 0.3)
 	# More light once the third reel has caught it.
-	var shown := tier if _lit or _age >= shown_after() else 0
-	var count := RAYS[shown]
-	for i: int in count:
-		var angle := i * TAU / count + since * 0.35
-		var half := TAU / count * 0.22
+	var lit := _lit or _age >= shown_after()
+	for i: int in RAYS:
+		var angle := i * TAU / RAYS + since * 0.35
+		var half := TAU / RAYS * 0.22
 		var reach := (620.0 + 80.0 * sin(since * 2.0 + i)) * grown
-		var bright := Color(_hue() if is_boss() else TITLE_COLORS[shown], 0.14 + 0.05 * shown)
+		var bright := Color(BOSS_COLOR if is_boss() else TITLE_COLOR, 0.19 if lit else 0.14)
 		draw_polygon([at, at + Vector2.from_angle(angle - half) * reach, at + Vector2.from_angle(angle + half) * reach], [bright, Color(bright, 0.0), Color(bright, 0.0)])
-	draw_circle(at, 90.0 * grown, Color(_hue() if is_boss() else GOLD, 0.16))
-	draw_circle(at, 55.0 * grown, Color(_hue() if is_boss() else GOLD, 0.2))
+	draw_circle(at, 90.0 * grown, Color(BOSS_COLOR if is_boss() else GOLD, 0.16))
+	draw_circle(at, 55.0 * grown, Color(BOSS_COLOR if is_boss() else GOLD, 0.2))
 
 
 ## Seen from the front, in blocks, like everything else here.
@@ -831,8 +786,6 @@ func _draw_chest(at: Vector2, since: float) -> void:
 		draw_rect(Rect2(corner + Vector2(0, -2.0), Vector2(wide * BLOCK, 4.0)), Color(GOLD, _age / SHAKE))
 
 
-## Room on a card for what kind of thing it is: the longest is the one below.
-const TAG_ROOM := 196.0
 const MISFIT := "Doesn't fit your skill"
 
 
@@ -845,69 +798,22 @@ const REPLACES := "Replaces your skill"
 func corner_of(prize: Loot) -> Array:
 	if prize.kind == Loot.Kind.RUNE and inventory != null:
 		if inventory.misfit(prize.rune):
-			return [MISFIT, ItemTile.WORSE]
+			return [MISFIT, Palette.WORSE]
 		if inventory.find_rune(prize.rune.id) != null:
-			return [LEVELS, ItemTile.BETTER]
+			return [LEVELS, Palette.BETTER]
 		if inventory.replaces_skill(prize.rune):
 			return [REPLACES, GOLD]
 	return [tag(prize), QUIET]
 
 
-## The corner of a card: what kind of thing it is, or that it would do nothing for the skill he casts.
-static func card_tag(prize: Loot, unfit: bool) -> String:
-	return MISFIT if unfit else tag(prize)
-
-
 ## What kind of thing a prize is, in a word or two, for the corner of its card.
 static func tag(prize: Loot) -> String:
-	match prize.kind:
-		Loot.Kind.ARTIFACT:
-			# One that costs him something says so before he reads the line: it is not a plain gain.
-			return "Artifact, at a price" if Artifacts.has_price(prize.artifact) else "Artifact"
-		Loot.Kind.RUNE:
-			return "Skill rune" if prize.rune.is_skill() else "Support rune"
-		Loot.Kind.BRACER:
-			return "Bracer"
-		Loot.Kind.GOLD:
-			return "Gold"
-		Loot.Kind.ROOM:
-			return "This room's prize"
-		Loot.Kind.THREAD, Loot.Kind.EMBER, Loot.Kind.AWL:
-			return "Orb"
-	return ""
+	if prize.kind == Loot.Kind.RUNE:
+		return "Skill rune" if prize.rune.is_skill() else "Support rune"
+	# One that costs him something says so before he reads the line: it is not a plain gain.
+	return "Artifact, at a price" if Artifacts.has_price(prize.artifact) else "Artifact"
 
 
 ## What a prize does, for its card: the tag beside its name already says what kind of thing it is.
 static func card_words(prize: Loot) -> String:
-	match prize.kind:
-		Loot.Kind.ARTIFACT:
-			return Artifacts.says(prize.artifact)
-		Loot.Kind.RUNE:
-			return prize.rune.short
-		Loot.Kind.BRACER:
-			var words: PackedStringArray = ["%d sockets" % prize.bracer.socket_count]
-			for mod: StatMod in prize.bracer.mods.slice(0, 3):
-				words.append(mod.describe())
-			return ",  ".join(words)
-	return prize.says()
-
-
-func _draw_prize(canvas: CanvasItem, prize: Loot, rect: Rect2, moved := Vector2.ZERO) -> void:
-	rect.position += moved
-	match prize.kind:
-		Loot.Kind.GOLD:
-			for i: int in 5:
-				var at := rect.get_center() + Vector2((i % 3 - 1) * rect.size.x * 0.24, rect.size.y * 0.16 - (i / 3) * rect.size.y * 0.26)
-				canvas.draw_circle(at + Vector2(0, 3), rect.size.x * 0.17, Loot.GOLD_COLOR.darkened(0.55))
-				canvas.draw_circle(at, rect.size.x * 0.17, Loot.GOLD_COLOR)
-				canvas.draw_circle(at - Vector2(2, 2), rect.size.x * 0.07, Loot.GOLD_COLOR.lightened(0.6))
-		Loot.Kind.RUNE:
-			ItemArt.draw_rune(canvas, rect, prize.rune)
-		Loot.Kind.BRACER:
-			ItemArt.draw_bracer(canvas, rect, prize.bracer)
-		Loot.Kind.ARTIFACT:
-			ItemArt.draw_artifact(canvas, rect, prize.artifact)
-		Loot.Kind.ROOM:
-			ItemArt.draw_picture(canvas, rect, RuneArt.picture(MapTableView.PRIZE_PICTURES[prize.reward], prize.color()), 0.8)
-		Loot.Kind.THREAD, Loot.Kind.EMBER, Loot.Kind.AWL:
-			ItemArt.draw_orb(canvas, rect, Orb.create(Loot.ORBS[prize.kind]))
+	return prize.rune.short if prize.kind == Loot.Kind.RUNE else Artifacts.says(prize.artifact)

@@ -9,9 +9,6 @@ const BLAST_RADIUS := 115.0
 const FUSE := 0.75
 ## From reaching the player to the blast.
 const SWELL_TIME := 1.0
-const TOUGHER := 2.0
-const SLOWER := 0.62
-const HARDER := 3.0
 const GORE: Array[Color] = [Color(0.75, 1.0, 0.3), Color(0.45, 0.6, 0.2), Color(0.86, 0.84, 0.74)]
 
 var _blast: Blast
@@ -23,10 +20,6 @@ func setup(p_level: Level, at: Vector2) -> void:
 	kind_name = "Bloated %s" % kind_name
 	shard_worth = Growth.RARE
 	tip = "They burst when they die. Stand back, or kill them chilled."
-	max_health *= TOUGHER
-	health = max_health
-	damage *= HARDER
-	_speed *= SLOWER
 	radius = 22.0
 	bar_height = 100.0
 	knockback_taken = 0.35
@@ -56,15 +49,6 @@ func _think(delta: float) -> void:
 			level.sound(&"bloat_swell", ground)
 		State.WINDUP:
 			_timer = maxf(0.0, _timer - delta)
-
-
-## An elite of his kind is bigger and far tougher, but bursts no harder. The burst is his whole threat
-## already: with an elite's blow on top, one burst took half a man's health on the third stage.
-func make_elite(index: int) -> void:
-	var burst := damage
-	super(index)
-	if not Bare.on:
-		damage = burst
 
 
 func _pose() -> Pose:

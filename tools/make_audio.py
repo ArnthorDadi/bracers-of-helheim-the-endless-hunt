@@ -387,8 +387,6 @@ EFFECTS = {
     "chest": lambda r: mixed((0, hiss(r, 0.12, 200, 1200, 35), 1.2), (0.05, growl(r, 210, 0.35, 0.1), 0.25), (0.3, arpeggio((12, 15, 19, 24), 0.07, 1.4), 0.6)),
     "drop_rare": lambda r: mixed((0, ring([1174, 1760, 2637, 3520], 1.8, 2.6), 0.5), (0.09, ring([1568, 2349, 3136], 1.7, 2.8), 0.5), (0, drum(r, 60, 0.5, 0.1), 0.4)),
     # The rare drop's two strikes an octave deeper, a third above them, a heavier thud under it, and it rings longer.
-    "drop_mythic": lambda r: mixed((0, ring([587, 1174, 1760, 2637, 3520], 2.6, 1.8), 0.5), (0.09, ring([784, 1568, 2349, 3136], 2.5, 2.0), 0.5),
-                                   (0.24, ring([2349, 3520, 4698], 2.2, 2.3), 0.35), (0, drum(r, 42, 0.9, 0.3), 0.9)),
     # A boss is down: a horn's rising call over a held chord, a moment after his fall has rung.
     "victory": lambda r: mixed((0.35, horn(r, note(-12), 0.45), 0.8), (0.8, horn(r, note(-5), 0.45), 0.9), (1.25, horn(r, note(0), 1.8), 1.0),
                                *[(1.25, choir(r, note(n), 2.2, 0.08, 1.2), 0.35) for n in (-12, -5, 0, 4)]),
@@ -399,7 +397,6 @@ EFFECTS = {
     "portal_enter": lambda r: mixed((0, whoosh(r, 0.9, 300, 3800), 0.9), (0, sweep(90, 520, 0.9, 1.4) * np.sin(np.pi * seconds(0.9) / 0.9), 0.5)),
     "bloat_swell": lambda r: mixed((0, sweep(70, 210, 1.0, 1.5) * np.sin(np.pi * seconds(1.0)) , 0.7), (0, hiss(r, 1.0, 400, 2200, 1), 0.35)),
     "bloat_burst": lambda r: mixed((0, drum(r, 58, 0.7, 0.6), 1.1), (0, hiss(r, 0.5, 250, 1900, 9), 2.0), (0.03, hiss(r, 0.35, 1500, 5000, 16), 0.7)),
-    "last_stand": lambda r: mixed((0, drum(r, 44, 1.2, 0.5), 1.1), (0, choir(r, note(0), 1.6, 0.05, 1.3), 0.3), (0, choir(r, note(7), 1.6, 0.05, 1.3), 0.25), (0.05, ring([587, 880, 1318], 1.4, 3), 0.4)),
     "axe_spin": lambda r: whoosh(r, 0.3, 180, 900),
     "axe_catch": lambda r: mixed((0, drum(r, 90, 0.3, 0.4), 1.0), (0, ring([620, 1130, 1870], 0.5, 9), 0.3)),
     "block": lambda r: mixed((0, ring((620, 930, 1480), 0.3, 16), 0.8), (0, hiss(r, 0.08, 1500, 6000, 60), 0.7)),
@@ -423,11 +420,7 @@ EFFECTS = {
     "socket": lambda r: mixed((0, hiss(r, 0.05, 1500, 6000, 80), 1.0), (0.01, ring([1318, 2090, 3270], 0.4, 13), 0.5)),
     "power_up": lambda r: mixed((0, sweep(260, 780, 0.5, 5) * np.sin(np.pi * seconds(0.5) / 0.5), 0.35), (0.08, arpeggio((12, 16, 19, 24), 0.055, 0.9, 1.8), 0.6)),
     "equip": lambda r: mixed((0, hiss(r, 0.1, 400, 2600, 40), 1.0), (0.06, ring([523, 1130, 1720, 2590], 0.6, 9), 0.5), (0, drum(r, 90, 0.25, 0.3), 0.6)),
-    "salvage": lambda r: mixed(*[(i * 0.06, ring([r.uniform(700, 1900), r.uniform(2000, 4200)], 0.35, 16), 0.5) for i in range(4)], (0, hiss(r, 0.3, 500, 3000, 14), 0.7)),
-    "reroll": lambda r: mixed(*[(at, ring([1046, 2410, 3890], 0.5, 12), 0.6) for at in (0, 0.16, 0.36)], (0.36, arpeggio((12, 17, 19), 0.05, 0.8), 0.6)),
     # The Norns smile: three bright bells climbing, over a breath of voices.
-    "norns": lambda r: mixed(*[(i * 0.13, ring([f, f * 2.01, f * 3.02], 1.6, 3.2), 0.5) for i, f in enumerate((1318, 1760, 2637))],
-                             (0.1, choir(r, note(12), 1.2, 0.25, 0.9), 0.1), (0.38, arpeggio((24, 28, 31, 36), 0.06, 1.1, 2.2), 0.35)),
     # The quiet road: a long soft breath and one low warm bell.
     "rest": lambda r: mixed((0, whoosh(r, 1.3, 250, 1100), 0.7), (0.25, ring([392, 588, 784], 1.3, 3.5), 0.35),
                             (0.3, sweep(260, 390, 0.8, 3) * np.sin(np.pi * seconds(0.8) / 0.8), 0.18)),
@@ -437,10 +430,6 @@ EFFECTS = {
     # Hel's shrine drinks: a cold low breath falling away, and one glassy bell left hanging.
     "shrine": lambda r: mixed((0, bowed(r, note(-17), 1.1, 0.08), 0.6), (0, sweep(330, 110, 0.9, 4) * np.sin(np.pi * seconds(0.9) / 0.9) ** 2, 0.5),
                               (0.05, whoosh(r, 0.9, 1400, 5200), 0.25), (0.55, ring([932, 1397, 2217], 1.3, 3.0), 0.4)),
-    # A fallen hunter's cairn: three stones knocked aside, then a warm rising figure, as of something handed over.
-    "cairn": lambda r: mixed(*[(at, mixed((0, drum(r, low, 0.16, 0.7), 1.0), (0, hiss(r, 0.05, 900, 3600, 60), 0.5)), gain)
-                               for at, low, gain in ((0, 150, 0.7), (0.13, 120, 0.8), (0.3, 95, 0.9))],
-                             (0.5, arpeggio((0, 7, 12, 16), 0.09, 1.3, 1.2), 0.55), (0.5, ring([392, 587, 784], 1.4, 3.0), 0.22)),
     # Cards. One thrown through the air, one slapped on the table, one turned over.
     "card_deal": lambda r: mixed((0, whoosh(r, 0.2, 900, 6500), 1.0), (0.03, whoosh(r, 0.13, 3000, 11000), 0.6)),
     "card_slap": lambda r: mixed((0, hiss(r, 0.09, 700, 9000, 70), 1.5), (0, drum(r, 105, 0.22, 0.7), 1.0), (0.012, hiss(r, 0.14, 250, 1600, 32), 0.9)),

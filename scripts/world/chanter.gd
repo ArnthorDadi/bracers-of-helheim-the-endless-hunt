@@ -12,7 +12,6 @@ const RENEW := 0.15
 const COMFORT := 280.0
 const TOO_CLOSE := 190.0
 const BACK_OFF := 0.8
-const FRAILER := 0.9
 const COLOR := Color(0.35, 0.95, 0.85)
 
 var _renew_left := 0.0
@@ -26,8 +25,6 @@ func setup(p_level: Level, at: Vector2) -> void:
 	tip = "They shield the draugr inside their ring. Kill them first."
 	kind_name = "Chanter"
 	shard_worth = Growth.RARE
-	max_health *= FRAILER
-	health = max_health
 	_ring.z_index = -1
 	_ring.material = Iso.glow()
 	_ring.draw.connect(_draw_ring)

@@ -51,7 +51,7 @@ func open() -> void:
 
 func _build() -> void:
 	var bosses: Array[Control] = []
-	for kind: int in Level.END_TITLES.size():
+	for kind: int in Level.BOSS_TITLES.size():
 		var boss := Thing.new()
 		boss.position = Vector2(kind * (BOSS.x + BOSS_GAP), 0)
 		boss.size = BOSS
@@ -105,8 +105,8 @@ static func runes() -> Array[Rune]:
 ## The artifacts a hunt can turn up.
 static func artifacts() -> Array[StringName]:
 	var ids: Array[StringName] = []
-	for one: Array in Artifacts.ALL:
-		if not Artifacts.NOT_IN_BARE.has(one[0]) and (Bare.minutes > 0.0 or not Artifacts.touches(one[0], &"stage_time")):
+	for one: Array in Artifacts.here():
+		if Bare.minutes > 0.0 or not Artifacts.touches(one[0], &"stage_time"):
 			ids.append(one[0])
 	return ids
 
@@ -177,8 +177,8 @@ func _refresh() -> void:
 		thing.pays_with = &"renown"
 		thing.within_reach = inventory.renown >= thing.price
 		thing.picture = RuneArt.picture(id, rune.color if thing.lit else Palette.QUIET if thing.within_reach else Palette.DIMMED)
-	for kind: int in Level.END_TITLES.size():
-		_things[kind].lit = PreyMark.state(inventory, kind) != PreyMark.State.NONE
+	for kind: int in Level.BOSS_TITLES.size():
+		_things[kind].lit = inventory.trophies[kind] > 0
 	for thing: Thing in _things:
 		thing.queue_redraw()
 	queue_redraw()
@@ -292,7 +292,7 @@ class Thing:
 	extends Button
 	var picture: Texture2D
 	var lit := false
-	## Which end boss, or -1 for anything else.
+	## Which boss, or -1 for anything else.
 	var boss := -1
 	var inventory: Inventory
 	## An upgrade's name, how many ranks it has and how many of them are his.
@@ -334,7 +334,7 @@ class Thing:
 
 
 	func _draw_boss() -> void:
-		PreyMark.draw_plaque(self, boss, PreyMark.state(inventory, boss), Vector2.ONE * size.y / 2.0, PLAQUE)
+		PreyMark.draw_plaque(self, boss, inventory != null and inventory.trophies[boss] > 0, Vector2.ONE * size.y / 2.0, PLAQUE)
 		var said := PreyMark.words(inventory, boss)
 		_words(said[0], Vector2(size.y + 4.0, 28.0), TypeScale.BODY, Palette.LIT if lit else Palette.QUIET)
 		_words(said[1], Vector2(size.y + 4.0, 48.0), TypeScale.SMALL, Palette.TEXT if lit else Palette.QUIET)

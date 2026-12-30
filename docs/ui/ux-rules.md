@@ -42,22 +42,22 @@ The same on every screen. He can change the keys; these are the actions.
 - **The mouse marks what it is over** and a click takes it. Keys and mouse always agree on which choice is marked.
 - **A row of collectable cards:** left and right walk it round the ends. Down goes to the buttons under it, one by one, and then back to the card he was on.
 - **Lists and columns wrap:** down from the last is the first. Where buttons stand under the cards, cards and buttons are one loop: down from the last card is the left button, down from a button is the first card, up from the first card is the left button. Left and right step between buttons side by side and do nothing on a card. *Today: menus wrap; choice screens stop on up and down, and left and right walk the cards round.*
-- **A choice he cannot take stays visible**, dimmed, says why ("12 more gold"), and can be marked but not taken. Accept on it plays the deny sound. *Today: menus skip a row he cannot take.*
+- **A choice he cannot take stays visible**, dimmed, says why ("12 more renown carves it"), and can be marked but not taken. Accept on it plays the deny sound. *Today: menus skip a row he cannot take.*
 
 ## Screens that stop a fight
 
-Level up, hoard, blessing, rest site, merchant, omen.
+Level up and the hoard.
 
 - **The game pauses** when one opens and runs again when it closes. The screen does this itself; no caller has to.
-- **It does not listen for 0.6 seconds** after it opens, for keys or mouse, so a blow he was throwing does not choose for him: left click is both attack and accept. The cards show that they are not ready (dimmed), then light. *Today: 0.3, 0.4 and 0.6 on different screens, and none on the blessing.*
+- **It does not listen for 0.6 seconds** after it opens, for keys or mouse, so a blow he was throwing does not choose for him: left click is both attack and accept. The cards show that they are not ready (dimmed), then light. *Today: 0.3, 0.4 and 0.6 on different screens.*
 - **Nothing behind it takes input** while it is open.
-- **Esc where there is a way out** (merchant's "Go on", hoard's "Leave them all") takes that way out. *Today: the merchant ignores Esc.*
-- **Esc where there is none** (level up, blessing, rest site, omen) opens the pause menu over the screen. He can always reach settings or leave the game; he cannot skip the choice. Closing the pause menu comes back to the choice with the game still paused, and the 0.6 seconds start again. "Give up" ends the hunt and the choice with it. "Save and leave" is not shown there: leaving would lose the choice, so the pause menu says "Choose first, then you can save and leave." *Today: Esc does nothing there.*
+- **Esc where there is a way out** (hoard's "Leave them all") takes that way out.
+- **Esc where there is none** (level up) opens the pause menu over the screen. He can always reach settings or leave the game; he cannot skip the choice. Closing the pause menu comes back to the choice with the game still paused, and the 0.6 seconds start again. "Back to the menu" is not shown there: leaving would lose the choice, so the pause menu says "Choose first, then you can leave." *Today: Esc does nothing there.*
 - **The hoard** opens its own way: the 0.6 seconds guard the key that lands the spinning pictures, and Esc leaves only once they have landed.
 
 ## Backdrop and the HUD
 
-- **A full screen hides the HUD** and the minimap, and dims the game behind it to one strength. *Today: four backdrop strengths (0.78, 0.8, 0.84, 0.96); only the hoard and the Gear and Stats tabs hide the HUD.*
+- **A full screen hides the HUD** and the minimap, and dims the game behind it to one strength. *Today: four backdrop strengths (0.78, 0.8, 0.84, 0.96); only the hoard hides the HUD.*
 - **The pause menu** dims the game and hides the HUD the same way.
 - **A side panel** (stage cleared) is part of the HUD and hides nothing.
 

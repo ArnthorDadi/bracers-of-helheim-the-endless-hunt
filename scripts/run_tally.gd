@@ -1,6 +1,6 @@
 class_name RunTally
 extends RefCounted
-## What is counted over a whole bare run, for the page that ends it. Plain numbers: health taken, not shares of it.
+## What is counted over a whole run, for the page that ends it. Plain numbers: health taken, not shares of it.
 
 ## What no weapon of his did: spikes, lava, a thorn's own bite.
 const NO_HAND := &""

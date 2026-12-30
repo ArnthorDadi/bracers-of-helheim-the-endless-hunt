@@ -18,13 +18,9 @@ const FOLLOW_THROUGH := 0.3
 const MOST_AIMING := 5
 ## It shoots at where he will be if he keeps going, this share of the way: a straight run is no longer safe.
 const LEAD := 0.75
-## From this map on a second arrow follows the first after a short draw.
-const VOLLEY_FROM := 6
-## With Menace.more_kinds.
-const EARLY_VOLLEY_FROM := 3
+## From this stage on a second arrow follows the first after a short draw.
+const VOLLEY_FROM := 3
 const SECOND_DRAW := 0.4
-const HARDER := 1.6
-const FRAILER := 0.7
 const AIM_COLOR := Color(1.0, 0.35, 0.25)
 
 var _reload_left := 0.0
@@ -39,9 +35,6 @@ func setup(p_level: Level, at: Vector2) -> void:
 	tip_title = "Archers"
 	kind_name = "%s Archer" % kind_name
 	tip = "Step off the red line before they loose."
-	max_health *= FRAILER
-	health = max_health
-	damage *= HARDER
 	_reload_left = randf_range(0.2, RELOAD * 0.6)
 	_aim_line.z_index = -1
 	_aim_line.material = Iso.glow()
@@ -89,7 +82,7 @@ func _think(delta: float) -> void:
 				level.add_effect(Arrow.create(level, ground + _aim * radius, _aim, damage, spoken_name()))
 		State.RECOVER:
 			_timer -= delta
-			if _timer <= 0.0 and level.depth >= (EARLY_VOLLEY_FROM if Menace.kinds(level.depth) else VOLLEY_FROM) and not _second and not target.is_dead():
+			if _timer <= 0.0 and level.depth >= VOLLEY_FROM and not _second and not target.is_dead():
 				_second = true
 				_state = State.WINDUP
 				_timer = SECOND_DRAW

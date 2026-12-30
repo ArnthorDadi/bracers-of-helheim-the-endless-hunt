@@ -1,7 +1,7 @@
 class_name Jarl
 extends Boss
 ## Map boss. Slams around itself, leaps at the player, and raises draugr at 2/3 and 1/3 health.
-## By the second round of a bare run he also splits the ground in lines all around him.
+## By the second round of a run he also splits the ground in lines all around him.
 ## Once he has raised the first, he also throws his axe, and stands empty-handed until it is back.
 
 enum Attack { SLAM, LEAP, THROW, QUAKE }
@@ -46,10 +46,6 @@ func setup(p_level: Level, at: Vector2) -> void:
 	title = "Hrodvar, the Barrow Jarl"
 	short_name = "Hrodvar"
 	subtitle = "Lord of this barrow"
-	end_title = "Hrodvar, King Under the Barrow"
-	end_subtitle = "He will not kneel twice"
-	_set_strength(1000.0, 20.0)
-	_speed = 125.0
 	radius = 30.0
 	bar_height = 228.0
 	_timer = PAUSE

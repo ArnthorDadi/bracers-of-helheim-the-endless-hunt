@@ -14,8 +14,6 @@ var save_path := "user://save.json"
 
 ## What the save holds, for the pages that show and spend it.
 var _bag: Inventory
-## What the save says of a hunt from before there were rooms: kept as it is.
-var _depth := 1
 var _page: MenuList
 var _leaving := false
 var _art := TitleGate.new()
@@ -24,8 +22,6 @@ var _curtain := ColorRect.new()
 
 func _ready() -> void:
 	Settings.load_once()
-	# Every hunt from here is a bare run: what the pages say is said with its numbers.
-	Bare.on = true
 	# Anew each time: the file may have been changed by hand.
 	Bare.load_now()
 	Settings.apply_to_window(get_window())
@@ -78,7 +74,7 @@ func show_menu() -> void:
 		_page.queue_free()
 		_page = null
 	_art.clear_rows()
-	var broken := save_path != "" and FileAccess.file_exists(save_path) and SaveFile.peek(save_path).is_empty()
+	var broken := save_path != "" and FileAccess.file_exists(save_path) and not SaveFile.can_read(save_path)
 	_read_bag()
 	_art.depth = _bag.records["deepest"]
 	var note := "Hunt your way out of Hel: %d stages, beginning with %s" % [Bare.length, RuneLibrary.find(first_skill()).title]
@@ -98,14 +94,13 @@ func show_menu() -> void:
 ## Reads the save anew. A broken one is set aside.
 func _read_bag() -> void:
 	_bag = Inventory.new()
-	_depth = 1
 	if save_path != "":
-		_depth = SaveFile.read(save_path, _bag)["depth"]
+		SaveFile.read(save_path, _bag)
 	RuneLibrary.known = _bag.known
 	RuneLibrary.main = _bag.main_rune
 
 
-## The skill a hunt begins with: his main rune, or the first where that one has no place in a bare run.
+## The skill a hunt begins with: his main rune, or the first where that one has no place in it.
 func first_skill() -> StringName:
 	return _bag.main_rune if Bare.SKILLS.any(func(row: Array) -> bool: return row[0] == _bag.main_rune) else Bare.SKILLS[0][0]
 
@@ -124,7 +119,7 @@ func _open_screen(page: ScreenFrame) -> void:
 	add_child(page)
 	var keep := func() -> void:
 		if save_path != "":
-			SaveFile.write(save_path, _bag, _depth)
+			SaveFile.write(save_path, _bag)
 	_bag.changed.connect(keep)
 	page.closed.connect(func() -> void:
 		page.queue_free()
@@ -137,7 +132,7 @@ func _open_screen(page: ScreenFrame) -> void:
 func show_settings() -> void:
 	var menu := SettingsMenu.new()
 	menu.carved = true
-	menu.can_wipe = not SaveFile.peek(save_path).is_empty()
+	menu.can_wipe = SaveFile.can_read(save_path)
 	menu.closed.connect(show_menu)
 	menu.controls_wanted.connect(show_controls)
 	menu.wipe_wanted.connect(ask_wipe)
