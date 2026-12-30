@@ -205,6 +205,15 @@ vec4 printed(vec2 p) {
 	return textureLod(face, uv, 0.0);
 }
 
+// What glass throws back: two bars of light, a broad one and a thin one beside it, lying aslant and sliding as it
+// turns, and a paler sky towards its top.
+vec3 glass_light(vec2 p, float streak) {
+	float broad = smoothstep(0.16, 0.1, abs(streak + 0.08));
+	float thin = smoothstep(0.035, 0.015, abs(streak - 0.2));
+	float sky = smoothstep(size.y, -label, p.y) * 0.05;
+	return vec3(0.9, 0.96, 1.0) * (broad * 0.18 + thin * 0.26 + sky);
+}
+
 // A disc, a ring, a star or a cross.
 float shape(vec2 p, float kind, float r) {
 	float d = length(p);
@@ -324,7 +333,7 @@ void fragment() {
 	if (rank == 3) {
 		edging = mix(page, hue(p.x * 0.0035 + p.y * 0.0026 + shine.x * 0.6 + shine.y * 0.4) * 0.6 + 0.5, 0.7);
 	}
-	float wobble = (noise(p * 0.12 + cut + 9.0) - 0.5) * 1.6;
+	float wobble = (noise(p * 0.12 + cut + 9.0) - 0.5) * 1.6 * min(rough, 1.6);
 	vec3 stock = page;
 	if (suit == 1) {
 		stock = page * (0.72 + 0.6 * clouds(p * 0.045 + cut));
@@ -377,14 +386,23 @@ void fragment() {
 			made = mix(made, vec3(0.95, 0.93, 0.88), smoothstep(1.3, 0.2, abs(fold)) * 0.75);
 			made *= 1.0 - 0.2 * smoothstep(7.0, 0.0, fold) * step(0.0, fold);
 		}
+		// Its picture most of all: washed out, its ink rubbed off in patches, scratched across.
+		float pictured = in_hole(p, 0.0);
+		made = mix(made, vec3(dot(made, vec3(0.3, 0.6, 0.1))) * 0.6 + vec3(0.3, 0.28, 0.24), 0.55 * pictured);
+		made = mix(made, vec3(0.8, 0.76, 0.68), smoothstep(0.5, 0.72, noise(p * 0.09 + cut * 5.0)) * 0.75 * pictured);
+		for (int i = 0; i < 4; i++) {
+			float lean = fract(cut * (0.31 + 0.17 * float(i))) * 3.1;
+			float scratch = dot(p - size * vec2(0.5, 0.3), vec2(cos(lean), sin(lean))) + (noise(p * 0.03 + cut + 3.0 * float(i)) - 0.5) * 26.0 - 40.0 + 26.0 * float(i);
+			made = mix(made, vec3(0.9, 0.88, 0.82), smoothstep(0.9, 0.2, abs(scratch)) * 0.6 * pictured);
+		}
 		float rubbed = smoothstep(-9.0, -1.0, cut_of(p)) * smoothstep(0.45, 0.7, noise(p * 0.22 + cut));
 		rubbed = max(rubbed, smoothstep(0.86, 0.95, noise(p * 0.4 + cut * 3.0)) * 0.5);
 		made = mix(made, vec3(0.9, 0.87, 0.8), rubbed * 0.6);
 	}
 	if (kept == 2) {
-		// Behind clear plastic: a little cold, and the light runs over it in a broad band.
-		made = mix(made, vec3(0.8, 0.9, 1.0), 0.05);
-		made += vec3(0.1, 0.11, 0.12) * (exp(-streak * streak * 14.0) + 0.6 * exp(-(streak - 0.33) * (streak - 0.33) * 90.0));
+		// Behind glass: a little cold, the room's light lying over it in bars that move as it turns.
+		made = mix(made, vec3(0.78, 0.88, 1.0), 0.07);
+		made += glass_light(p, streak);
 	}
 	made += vec3(0.16) * exp(-streak * streak * 26.0) * marked;
 	if (suit == 3 && !turned) {
@@ -408,7 +426,7 @@ void fragment() {
 			float turn = (k == 2 ? -1.0 : 1.0) * 0.04 * deep * spread + tilt.x * 0.01 * deep * spread;
 			vec2 c = p - size * 0.5 - (vec2(3.0, 4.0) * deep * (k == 2 ? vec2(-1.0, 1.0) : vec2(1.0)) + shine * 5.0 * deep) * spread;
 			vec2 on_it = vec2(c.x * cos(turn) + c.y * sin(turn), c.y * cos(turn) - c.x * sin(turn)) + size * 0.5;
-			float off_it = cut_of(on_it) + (noise(on_it * 0.07 + cut + 17.0 * deep) - 0.5) * 3.6;
+			float off_it = cut_of(on_it) + (noise(on_it * 0.07 + cut + 17.0 * deep) - 0.5) * 3.6 * rough;
 			vec3 sheet_of = k == 1 ? aura * 0.9 : k == 2 ? mix(aura, night, 0.5) : hue(on_it.x * 0.004 + on_it.y * 0.003 + shine.x * 0.6 + shine.y * 0.4) * 0.6 + 0.4;
 			sheet_of *= 0.92 + 0.1 * noise(on_it * vec2(0.9, 0.35) + deep * 31.0);
 			sheet_of = mix(sheet_of * 0.55, sheet_of, smoothstep(-0.2, -2.4, off_it));
@@ -420,13 +438,24 @@ void fragment() {
 		float cased = case_of(p);
 		float seen = min(fan * 3.0, 1.0);
 		float glass = smoothstep(0.7, -0.7, cased);
-		float glint = exp(-streak * streak * 14.0);
-		vec4 clear = vec4(vec3(0.62, 0.74, 0.86) + 0.3 * glint, 0.2 + 0.18 * glint);
-		clear = mix(clear, vec4(vec3(0.86, 0.93, 1.0), 0.95), smoothstep(2.6, 1.4, abs(cased + 1.6)));
-		clear = mix(clear, vec4(vec3(0.5, 0.6, 0.72), 0.7), smoothstep(1.2, 0.4, abs(cased + 6.5)));
+		// Its shadow on the table.
+		float cast = smoothstep(5.0, -5.0, case_of(under(q - vec2(8.0, 10.0) * (0.7 + lift)) + size * 0.5)) * 0.45 * seen;
+		below = vec4(below.rgb, max(below.a, cast));
+		vec3 lit = glass_light(p, streak);
+		vec4 clear = vec4(vec3(0.5, 0.62, 0.76) + lit * 2.2, 0.26 + lit.g * 1.6);
+		// A thick ground edge: lit from the upper left, dark where it turns away, a bright line on its outer rim.
+		vec2 away = normalize(p - size * 0.5 + vec2(0.0, (label - 9.0) * 0.5));
+		float facing = 0.5 + 0.5 * dot(away, normalize(vec2(-0.7, -0.7) + shine * 0.8));
+		float bevel = smoothstep(-8.0, -6.5, cased);
+		clear = mix(clear, vec4(mix(vec3(0.25, 0.33, 0.45), vec3(0.95, 0.98, 1.0), facing * facing), 0.85), bevel);
+		clear = mix(clear, vec4(vec3(1.0), 1.0), smoothstep(1.3, 0.5, abs(cased + 1.2)) * (0.45 + 0.55 * facing));
+		clear = mix(clear, vec4(vec3(0.12, 0.17, 0.26), 0.8), smoothstep(1.1, 0.4, abs(cased + 8.2)));
+		// A glint in the corner the light comes from.
+		vec2 corner = abs(p - (vec2(-4.0, -label + 6.0) + shine * 5.0));
+		clear = mix(clear, vec4(1.0), smoothstep(7.0, 0.0, corner.x + corner.y + 2.5 * sqrt(corner.x * corner.y)) * 0.9);
 		below = vec4(mix(below.rgb, clear.rgb, clear.a * glass * seen), max(below.a, clear.a * glass * seen));
 		vec4 stuck = printed(p) * step(p.y, 0.0) * glass * seen;
-		below = vec4(below.rgb * (1.0 - stuck.a) + stuck.rgb * (1.0 - 0.32 * dim), max(below.a, stuck.a));
+		below = vec4(below.rgb * (1.0 - stuck.a) + stuck.rgb * (1.0 - 0.32 * dim) + lit * stuck.a, max(below.a, stuck.a));
 	}
 	below = mix(below, vec4(mark, 1.0), glow);
 	float off = outside(p);

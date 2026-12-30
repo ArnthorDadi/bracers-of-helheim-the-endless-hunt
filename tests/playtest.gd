@@ -5873,7 +5873,7 @@ func _check_side_weapons() -> void:
 	view.take(2)
 	await process_frame
 	_expect("his first level offers a side weapon as its last card, never his main rune, and taking it arms him: %s" % Growth.title(last),
-		Growth.is_side(last) and Growth.side_rune(last).id != &"mjolnir" and not view.visible and growth.sides() == ([last] as Array[int])
+		Growth.is_side(last) and Growth.side_rune(last).id != &"mjolnir" and not view.visible and growth.sides() == ([last % Growth.KEPT_STEP] as Array[int])
 		and player.side_skills.size() == 1 and player.side_skills[0].rune.id == Growth.side_rune(last).id and player.skills.size() == 1)
 	# The two buttons under the cards: one deals them anew, a few times a hunt; one lets the level pass.
 	growth.waiting = 1

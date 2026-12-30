@@ -1720,6 +1720,12 @@ func _test_dealt_card() -> void:
 	_check("a card is kept plainly unless told otherwise, and one in a case says all it said before", [dealt.kept, DealtCard.Kept.size()], [DealtCard.Kept.PLAINLY, 3])
 	dealt.kept = DealtCard.Kept.CASED
 	dealt.body = "Strikes harder."
+	var lesser := dealt.is_cased()
+	dealt.rank = 3
+	var great := dealt.is_cased()
+	dealt.kept = DealtCard.Kept.BADLY
+	_check("only a legendary card lies in a case, and not one kept badly", [lesser, great, dealt.is_cased()], [false, true, false])
+	dealt.kept = DealtCard.Kept.CASED
 	_check("a case takes no room from its words", [dealt.says_all(), dealt.window().position.y], [true, DealtCard.WINDOW_TOP[DealtCard.Suit.RISE]])
 	dealt.queue_free()
 

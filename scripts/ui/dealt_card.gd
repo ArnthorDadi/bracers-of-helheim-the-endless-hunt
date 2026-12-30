@@ -27,6 +27,9 @@ enum Suit { RISE, RUNE, ARTIFACT, WEAPON }
 enum Kept { BADLY, PLAINLY, CASED }
 
 const FACE := Vector2(232, 340)
+## The better a card, the cleaner it is cut: a common one this many times as rough as its game cuts, the best this.
+const ROUGHEST := 1.7
+const CLEANEST := 0.15
 ## The print reaches this far above the card, for the label of a case.
 const LABEL := 46.0
 ## What a case's label says of the card in it.
@@ -409,7 +412,7 @@ func _print() -> void:
 	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if spinning else SubViewport.UPDATE_ONCE
 	_paint.set_shader_parameter(&"rank", rank)
 	_paint.set_shader_parameter(&"suit", suit)
-	_paint.set_shader_parameter(&"kept", kept)
+	_paint.set_shader_parameter(&"kept", Kept.CASED if is_cased() else Kept.PLAINLY if kept == Kept.CASED else kept)
 	_paint.set_shader_parameter(&"tint", color)
 	_paint.set_shader_parameter(&"page", _stock())
 	_paint.set_shader_parameter(&"ink", Palette.INK)
@@ -417,7 +420,7 @@ func _print() -> void:
 	_paint.set_shader_parameter(&"edge", _rim() if rank == 0 else _rim().lerp(Growth.TIERS[rank][2], 0.75))
 	_paint.set_shader_parameter(&"rim", RIMS[suit])
 	_paint.set_shader_parameter(&"lined", LINED[suit])
-	_paint.set_shader_parameter(&"rough", ROUGH[suit])
+	_paint.set_shader_parameter(&"rough", ROUGH[suit] * lerpf(ROUGHEST, CLEANEST, clampf((rank + int(kept == Kept.CASED)) / 3.0, 0.0, 1.0)))
 	_paint.set_shader_parameter(&"gems", _gems())
 	var hole := window()
 	_art.position = hole.position + Vector2(0.0, LABEL)
@@ -475,6 +478,12 @@ func _gems() -> Vector2:
 		Suit.ARTIFACT:
 			return Vector2(size.x / 2.0, window().position.y)
 	return Vector2(size.x - 50.0 - half, 24.0)
+
+
+## Whether it lies in a case with its grade: only a legendary card does, and not one kept badly. A lesser card kept
+## as well is cut cleaner and no more.
+func is_cased() -> bool:
+	return rank == 3 and kept != Kept.BADLY
 
 
 ## Whether its sheets may be seen: not while it lies face down.
@@ -551,7 +560,7 @@ func _draw_words() -> void:
 			_print_woodcut(kind, kind_tint)
 		Suit.WEAPON:
 			_print_chrome(kind, kind_tint)
-	if kept == Kept.CASED:
+	if is_cased():
 		_print_label()
 	var box := _text_box()
 	var pen := words_of(suit)
