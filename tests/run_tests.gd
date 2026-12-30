@@ -1689,9 +1689,31 @@ func _test_dealt_card() -> void:
 	_check("nothing a dealt card has to say is cut", cut, PackedStringArray())
 	var faint: PackedStringArray = []
 	for tint: Color in Palette.WORDS + [Growth.TIERS[1][2], Growth.TIERS[2][2], Growth.TIERS[3][2]]:
-		if Palette.contrast(Palette.inked(tint, Paper.EDGE), Paper.EDGE) < Palette.LEAST_CONTRAST:
-			faint.append(tint.to_html())
-	_check("every colour inked onto paper can be read on it", faint, PackedStringArray())
+		for suit: DealtCard.Suit in DealtCard.Suit.values():
+			var page := DealtCard.page_of(suit)
+			if Palette.contrast(Palette.inked(tint, page), page) < Palette.LEAST_CONTRAST:
+				faint.append("%s on %s" % [tint.to_html(), DealtCard.Suit.keys()[suit]])
+	_check("every colour inked onto paper can be read on it, whatever kind of card it is", faint, PackedStringArray())
+	var pages := {}
+	for suit: DealtCard.Suit in DealtCard.Suit.values():
+		pages[DealtCard.page_of(suit)] = true
+		if Palette.contrast(Palette.INK, DealtCard.page_of(suit)) < 10.0:
+			faint.append("ink on %s" % DealtCard.Suit.keys()[suit])
+	_check("a rise, a rune, an artifact and a side weapon each have paper of their own, and ink stands out on all", [pages.size(), faint], [4, PackedStringArray()])
+	var dealt := DealtCard.new()
+	root.add_child(dealt)
+	dealt.rank = 3
+	dealt.enter(0.0, Vector2(-300, 0), 0, 1.0)
+	for i: int in 30:
+		dealt._process(1.0 / 60.0)
+	var hidden := dealt._fan
+	dealt.settle()
+	for i: int in 60:
+		dealt._process(1.0 / 60.0)
+	var fanned := dealt._fan
+	dealt.rank = 1
+	_check("its sheets stay hidden while it lies face down, fan out once shown, and anew when its rank changes", [hidden, fanned > 0.95, dealt._fan], [0.0, true, 0.0])
+	dealt.queue_free()
 
 
 ## Dealt face down, a card flies in, trembles if it is rare, turns over and bursts; or all at once for who will not wait.

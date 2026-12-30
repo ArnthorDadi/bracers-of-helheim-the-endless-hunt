@@ -341,6 +341,8 @@ func _tell_cards() -> void:
 		card.note_color = corner[1]
 		card.color = said.color() if done else GOLD.darkened(0.3)
 		card.rank = rank if done else 0
+		# While it spins it is any card: how it is cut would tell what is coming.
+		card.suit = DealtCard.Suit.RISE if not done else DealtCard.Suit.RUNE if said.kind == Loot.Kind.RUNE else DealtCard.Suit.ARTIFACT
 
 
 ## Spins for these prizes, the least of them first, so the best lands last.

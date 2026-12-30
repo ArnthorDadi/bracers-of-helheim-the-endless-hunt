@@ -7,12 +7,25 @@ extends ChoiceCard
 ## itself. How rare it is shows in the ground behind its picture (`rank`): epic has a night sky, legendary has
 ## cosmos foil and sparks on it (dealt_card.gdshader). The word for it is printed too.
 ##
+## What kind of thing it is shows in how it is cut (`suit`): a rise, a rune, an artifact and a side weapon each have a
+## shape, a window, a page and a sign of their own. The rarer, the more paper: sheets fanned out under it and gems on
+## its window, one for each step above common.
+##
 ## It is dealt face down (`enter`): it spins in, slaps down, and turns over. A rare one shines and trembles through its
 ## back first, and bursts when it turns, more the rarer it is, with a sound to match. `settle` ends all that at once.
 ##
 ## It is walked, taken and refused as every ChoiceCard. `low`, `cost`, `mark` and `sold` are not printed on it.
 
+## What kind of thing a card shows.
+enum Suit { RISE, RUNE, ARTIFACT, WEAPON }
+
 const FACE := Vector2(232, 340)
+## How far each kind's page leans from plain paper, and towards what: a rune's is cold stone, an artifact's old
+## gold, a side weapon's has blood in it.
+const PAGE_LEAN := 0.16
+## The sheets under it fan out this fast, and further while it is marked.
+const FAN := 7.0
+const FAN_MARKED := 0.4
 const SHADER: Shader = preload("res://shaders/dealt_card.gdshader")
 ## The face is drawn at this many times its size, so its words stay sharp when it leans.
 const FINE := 2
@@ -47,7 +60,14 @@ const RAYS_FADE := 1.5
 ## 0 common, 1 rare, 2 epic, 3 legendary: the places of Growth.TIERS.
 var rank := 0:
 	set(value):
+		if rank != value:
+			# Its sheets fan out anew.
+			_fan = 0.0
 		rank = value
+		_print()
+var suit := Suit.RISE:
+	set(value):
+		suit = value
 		_print()
 ## Marked by a screen that walks its cards itself and never gives them the focus.
 var lit := false
@@ -94,6 +114,7 @@ var _words_on := Control.new()
 var _art := Control.new()
 var _tilt := Vector2.ZERO
 var _lift := 0.0
+var _fan := 0.0
 var _dim := 0.0
 var _age := 0.0
 
@@ -368,12 +389,34 @@ func _print() -> void:
 	_art.queue_redraw()
 	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if spinning else SubViewport.UPDATE_ONCE
 	_paint.set_shader_parameter(&"rank", rank)
+	_paint.set_shader_parameter(&"suit", suit)
 	_paint.set_shader_parameter(&"tint", color)
-	_paint.set_shader_parameter(&"page", Paper.EDGE)
+	_paint.set_shader_parameter(&"page", page())
 	_paint.set_shader_parameter(&"ink", Palette.INK)
 	_paint.set_shader_parameter(&"mark", Palette.LIT)
 	_paint.set_shader_parameter(&"edge", Paper.EDGE if rank == 0 else Paper.EDGE.lerp(Growth.TIERS[rank][2], 0.75))
 	_paint.set_shader_parameter(&"cut", float(absi(title.hash()) % 97))
+
+
+## The paper its words stand on, by its kind.
+func page() -> Color:
+	return page_of(suit)
+
+
+static func page_of(of_suit: Suit) -> Color:
+	match of_suit:
+		Suit.RUNE:
+			return Paper.EDGE.lerp(Palette.ICE, PAGE_LEAN * 2.0)
+		Suit.ARTIFACT:
+			return Paper.EDGE.lerp(Palette.GOLD, PAGE_LEAN * 1.5)
+		Suit.WEAPON:
+			return Paper.EDGE.lerp(Palette.WORSE, PAGE_LEAN)
+	return Paper.EDGE
+
+
+## Whether its sheets may be seen: not while it lies face down.
+func _is_shown() -> bool:
+	return is_settled() or _turns_at < 0.0 or _since >= _turns_at + TURN_OVER / 2.0
 
 
 ## Where he turns it: towards the mouse when that is on it, else a slow sway while it is marked.
@@ -396,6 +439,8 @@ func _process(delta: float) -> void:
 	_tilt = _tilt.lerp(_leaning() * moves, follow)
 	_lift = lerpf(_lift, float(is_marked() and is_settled()), follow)
 	_dim = lerpf(_dim, float(aside or not is_open()), follow)
+	_fan = lerpf(_fan, float(_is_shown()), 1.0 - exp(-FAN * delta)) if _is_shown() else 0.0
+	_paint.set_shader_parameter(&"fan", _fan * (1.0 + FAN_MARKED * _lift * moves))
 	struck = maxf(0.0, struck - delta * FLASH_FADE)
 	if spinning:
 		_art.queue_redraw()
@@ -444,13 +489,13 @@ func _draw_words() -> void:
 	# What it is: how rare, or what kind of thing.
 	var kind := tag.to_upper() if tag != "" else note
 	if kind != "":
-		_words_on.draw_string(font, at, fit(kind, TypeScale.SMALL, wide), HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.SMALL, Palette.inked(tag_color if tag != "" else note_color, Paper.EDGE))
+		_words_on.draw_string(font, at, fit(kind, TypeScale.SMALL, wide), HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.SMALL, Palette.inked(tag_color if tag != "" else note_color, page()))
 	at.y += 8.0
 	# At the foot what he holds of it, or why he cannot have it.
 	var foot := _paragraph(locked if locked != "" else held, TypeScale.SMALL, wide, 2)
 	var foot_top := size.y - MARGIN - foot.get_size().y
 	if locked != "" or held != "":
-		foot.draw(_words_on.get_canvas_item(), Vector2(MARGIN, foot_top), Palette.inked(Palette.WORSE if locked != "" else Palette.QUIET, Paper.EDGE))
+		foot.draw(_words_on.get_canvas_item(), Vector2(MARGIN, foot_top), Palette.inked(Palette.WORSE if locked != "" else Palette.QUIET, page()))
 	else:
 		foot_top = size.y - MARGIN
 	var line_tall := font.get_height(TypeScale.BODY)

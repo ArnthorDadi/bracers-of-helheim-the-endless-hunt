@@ -7,6 +7,11 @@ render_mode unshaded;
 // The ground tells its rank. Common and rare: the thing's own colour. Epic: a night with clouds, at two depths.
 // Legendary: the same night with cosmos foil on it. Three sheets of shapes, and the deeper a sheet, the further it
 // slides as the card tilts; the tilt picks each shape's one colour; specks flash at one tilt only.
+//
+// What kind of thing it is shows in how it is cut (`suit`): a rise is a plain card with a square window; a rune is a
+// stone with its corners struck off; an artifact has bitten corners and a round window; a side weapon is a shield.
+// Each has a sign of its own, cut into the ground behind its picture. The rarer, the more paper: a sheet under
+// the card for each step above common, fanned out, a gem on the window for each, and one more cut of the sign.
 
 uniform sampler2D face : filter_linear;
 uniform vec2 size = vec2(232.0, 340.0);
@@ -19,6 +24,10 @@ uniform vec3 edge : source_color = vec3(0.93, 0.89, 0.78);
 uniform vec3 mark : source_color = vec3(1.0, 0.76, 0.4);
 uniform vec3 night : source_color = vec3(0.09, 0.07, 0.2);
 uniform int rank = 0;
+// 0 a rise, 1 a rune, 2 an artifact, 3 a side weapon.
+uniform int suit = 0;
+// 0 to 1 and a little over: how far the sheets under it are fanned out.
+uniform float fan = 1.0;
 // How far it leans, -1 to 1 each way, and the same for the foil, which also stirs on its own.
 uniform vec2 tilt = vec2(0.0);
 uniform vec2 shine = vec2(0.0);
@@ -83,16 +92,77 @@ vec2 under(vec2 q) {
 	return vec2(dot(hit, u), dot(hit, v));
 }
 
+// Below 0 on the card, as its kind is cut.
+float cut_of(vec2 p) {
+	vec2 q = abs(p - size * 0.5) - size * 0.5 + 2.0;
+	float d = max(q.x, q.y);
+	if (suit == 1) {
+		d = max(d, (q.x + q.y + 13.0) * 0.7071);
+	} else if (suit == 2) {
+		d = max(d, 13.0 - length(q));
+	} else if (suit == 3) {
+		d = max(d, p.y - size.y + 2.0 + 10.0 * abs(p.x / size.x * 2.0 - 1.0));
+		if (p.y < size.y * 0.5) {
+			d = max(d, (q.x + q.y + 10.0) * 0.7071);
+		}
+	}
+	return d;
+}
+
 // Below 0 on the paper. The scissors went a little off.
 float outside(vec2 p) {
-	vec2 q = abs(p - size * 0.5) - size * 0.5 + 2.0;
 	float slip = (noise(p * 0.07 + cut) - 0.5) * 3.6 + (noise(p * 0.3 + cut) - 0.5) * 1.2;
-	return max(q.x, q.y) + slip;
+	return cut_of(p) + slip;
+}
+
+// 1 on the card this far in from its rim.
+float within(vec2 p, float inset) {
+	return smoothstep(0.6, -0.6, cut_of(p) + inset - 2.0);
 }
 
 float in_box(vec2 p, vec4 box, float grown) {
 	vec2 q = abs(p - box.xy - box.zw * 0.5) - box.zw * 0.5 - grown;
 	return smoothstep(0.6, -0.6, max(q.x, q.y));
+}
+
+// Below 0 in the picture's window, as its kind is cut: square, a stone, round, a shield.
+float hole(vec2 p) {
+	vec2 half = window.zw * 0.5;
+	vec2 r = p - window.xy - half;
+	vec2 q = abs(r) - half;
+	float d = max(q.x, q.y);
+	if (suit == 1) {
+		d = max(d, (q.x + q.y + 26.0) * 0.7071);
+	} else if (suit == 2) {
+		d = (length(r / half) - 1.0) * half.y;
+	} else if (suit == 3) {
+		d = max(d, r.y - half.y + 30.0 * abs(r.x) / half.x);
+	}
+	return d;
+}
+
+float in_hole(vec2 p, float grown) {
+	return smoothstep(0.6, -0.6, hole(p) - grown);
+}
+
+float band(float x, float wide) {
+	return smoothstep(wide + 0.04, wide, abs(fract(x) - 0.5));
+}
+
+// The sign of its kind, cut from paper, about the window's middle: rising marks, a ring of stones, the rays of a
+// treasure, crossed blades.
+float sign_of(vec2 r, float scale) {
+	if (suit == 0) {
+		return band((r.y + abs(r.x) * 0.55) / (34.0 * scale), 0.15);
+	}
+	if (suit == 1) {
+		return band(length(r) / (30.0 * scale), 0.15);
+	}
+	if (suit == 2) {
+		return band(atan(r.y, r.x) / 6.283 * 12.0 + scale, 0.2) * smoothstep(16.0, 26.0, length(r));
+	}
+	float blade = 8.0 * scale;
+	return smoothstep(blade + 1.0, blade, min(abs(r.x + r.y), abs(r.x - r.y)) * 0.7071);
 }
 
 vec4 printed(vec2 p) {
@@ -139,17 +209,22 @@ vec3 ground(vec2 p) {
 	vec2 middle = window.xy + window.zw * (0.5 + shine * vec2(0.42, 0.38));
 	float far = length((p - middle) / window.z);
 	float glare = exp(-far * far * 5.0);
+	vec2 mid = p - window.xy - window.zw * 0.5;
 	if (rank < 2) {
-		return tint * (0.16 + 0.05 * float(rank)) + tint * glare * (0.16 + 0.14 * float(rank)) + night * 0.3;
+		vec3 plain = tint * (0.16 + 0.05 * float(rank)) + tint * glare * (0.16 + 0.14 * float(rank)) + night * 0.3;
+		return plain + tint * 0.2 * sign_of(mid - shine * 12.0, 1.0) * float(rank);
 	}
 	vec3 made = mix(night, night * 2.4 + 0.05, glare);
 	float deep = clouds((p + shine * 40.0) * 0.022 + cut);
 	float near = clouds((p + shine * 16.0) * 0.034 + cut + 40.0);
 	made += vec3(0.30, 0.10, 0.52) * smoothstep(0.42, 0.85, deep) * (0.7 + glare);
 	made += vec3(0.05, 0.26, 0.42) * smoothstep(0.48, 0.9, near) * (0.7 + glare);
+	made += vec3(0.20, 0.10, 0.34) * sign_of(mid - shine * 26.0, 1.35) * (0.5 + glare);
+	made += vec3(0.05, 0.17, 0.26) * sign_of(mid - shine * 9.0, 0.8) * (0.5 + glare);
 	if (rank < 3) {
 		return made;
 	}
+	made += hue(dot(mid, vec2(0.004, 0.003)) + dot(shine, vec2(0.6, 0.4))) * 0.2 * sign_of(mid - shine * 40.0, 1.9) * (0.4 + glare);
 	made += sheet(p, 19.0, 46.0, 9.0 + cut, glare) * 0.45;
 	made += sheet(p, 32.0, 24.0, 23.0 + cut, glare) * 0.68;
 	made += sheet(p, 50.0, 9.0, 51.0 + cut, glare) * 0.88;
@@ -192,20 +267,24 @@ void fragment() {
 
 	bool turned = cos(-tilt.x * LEAN + spin) < 0.0;
 	vec4 print = turned ? vec4(0.0) : printed(p);
+	float open = turned ? 0.0 : in_hole(p, 0.0);
+	// The picture keeps to its window, however that is cut.
+	vec2 boxed = abs(p - window.xy - window.zw * 0.5) - window.zw * 0.5;
+	if (max(boxed.x, boxed.y) < 1.0) {
+		print *= open;
+	}
 	// The paper: its rim, a line of ink inside it, and the page the words stand on.
 	vec3 rim = edge;
 	if (rank == 3) {
 		rim = mix(page, hue(p.x * 0.0035 + p.y * 0.0026 + shine.x * 0.6 + shine.y * 0.4) * 0.6 + 0.5, 0.7);
 	}
-	vec4 inner = vec4(vec2(RIM), size - 2.0 * RIM);
 	float wobble = (noise(p * 0.12 + cut + 9.0) - 0.5) * 1.6;
-	vec3 made = mix(rim, ink, in_box(p, inner, wobble));
-	made = mix(made, page, in_box(p, inner, wobble - 2.2));
-	made = mix(made, ink, in_box(p, window, 2.2 + wobble));
-	float open = turned ? 0.0 : in_box(p, window, wobble);
+	vec3 made = mix(rim, ink, within(p, RIM - wobble));
+	made = mix(made, page, within(p, RIM + 2.2 - wobble));
+	made = mix(made, ink, in_hole(p, 2.2 + wobble));
 	if (turned) {
-		made = mix(mix(page, aura, charge * 0.8), ink, in_box(p, inner, wobble));
-		made = mix(made, back(p), in_box(p, inner, wobble - 2.2));
+		made = mix(mix(page, aura, charge * 0.8), ink, within(p, RIM - wobble));
+		made = mix(made, back(p), within(p, RIM + 2.2 - wobble));
 	}
 	if (open > 0.0) {
 		vec3 behind = ground(p);
@@ -220,6 +299,16 @@ void fragment() {
 		behind = mix(behind, page, smoothstep(0.3, 0.8, around));
 		made = mix(made, behind, open);
 	}
+	// A gem on the window's upper edge for each step above common.
+	if (!turned) {
+		for (int i = 0; i < rank; i++) {
+			vec2 d = abs(p - vec2(window.x + window.z * 0.5 + (float(i) - float(rank - 1) * 0.5) * 15.0, window.y));
+			float gem = d.x + d.y * 0.8;
+			vec3 stone = rank == 3 ? mix(aura, hue(float(i) * 0.13 + shine.x * 0.6 + shine.y * 0.4), 0.3) : aura;
+			made = mix(made, ink, smoothstep(8.2, 7.2, gem) * min(fan, 1.0));
+			made = mix(made, stone * (0.75 + 0.5 * smoothstep(3.0, 0.0, d.x + d.y + shine.x * 3.0)), smoothstep(5.6, 4.6, gem) * min(fan, 1.0));
+		}
+	}
 	made = made * (1.0 - print.a) + print.rgb;
 	// The surface of card, and light that runs over it as it turns.
 	made *= 0.96 + 0.07 * noise(p * vec2(0.9, 0.35) + cut);
@@ -231,7 +320,23 @@ void fragment() {
 	// Under it: the mark around its edge, and its shadow, longer the higher it is held.
 	float thrown = smoothstep(4.0, -4.0, outside(under(q - vec2(7.0, 9.0) * (0.7 + lift)) + size * 0.5)) * 0.5;
 	float glow = smoothstep(5.2, 4.0, outside(p)) * marked;
-	vec4 below = vec4(mix(vec3(0.0), mark, glow), max(thrown, glow));
+	vec4 below = vec4(vec3(0.0), thrown);
+	// A sheet under it for each step above common, the deepest first: each turned a little further and slid a little
+	// more by the tilt. Face down they are hidden: it must not show what it is.
+	if (fan > 0.01) {
+		for (int k = rank; k >= 1; k--) {
+			float deep = float(k);
+			float turn = (k == 2 ? -1.0 : 1.0) * 0.04 * deep * fan + tilt.x * 0.01 * deep;
+			vec2 c = p - size * 0.5 - (vec2(3.0, 4.0) * deep * (k == 2 ? vec2(-1.0, 1.0) : vec2(1.0)) + shine * 5.0 * deep) * fan;
+			vec2 on_it = vec2(c.x * cos(turn) + c.y * sin(turn), c.y * cos(turn) - c.x * sin(turn)) + size * 0.5;
+			float off_it = cut_of(on_it) + (noise(on_it * 0.07 + cut + 17.0 * deep) - 0.5) * 3.6;
+			vec3 sheet_of = k == 1 ? aura * 0.9 : k == 2 ? mix(aura, night, 0.5) : hue(on_it.x * 0.004 + on_it.y * 0.003 + shine.x * 0.6 + shine.y * 0.4) * 0.6 + 0.4;
+			sheet_of *= 0.92 + 0.1 * noise(on_it * vec2(0.9, 0.35) + deep * 31.0);
+			sheet_of = mix(sheet_of * 0.55, sheet_of, smoothstep(-0.2, -2.4, off_it));
+			below = mix(below, vec4(sheet_of * (1.0 - 0.32 * dim), 1.0), smoothstep(0.7, -0.7, off_it) * min(fan * 3.0, 1.0));
+		}
+	}
+	below = mix(below, vec4(mark, 1.0), glow);
 	float off = outside(p);
 	float halo = off < 1000.0 ? exp(-max(off, 0.0) * 0.075) * charge * 0.9 : 0.0;
 	below = vec4(mix(below.rgb, mix(aura, vec3(1.0), halo * 0.4), max(halo - glow, 0.0)), max(below.a, halo));
