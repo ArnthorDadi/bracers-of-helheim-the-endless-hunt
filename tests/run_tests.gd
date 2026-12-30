@@ -1031,7 +1031,24 @@ func _test_saves() -> void:
 	var spoiled: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
 	_check("the best keeping he has held of a card outlasts the run and the save: plain beats worn, and nothing beats mint",
 		[SaveFile.read(path, regraded), regraded.best_of(Inventory.BEST_ARTIFACT + "whetstone"), regraded.best_of(Inventory.BEST_RUNE + "leap"), regraded.best_of(Inventory.BEST_RUNE + "reach")],
-		[SaveFile.Result.LOADED, Keeping.PLAIN, Keeping.MINT, Keeping.PLAIN])
+		[SaveFile.Result.LOADED, Keeping.PLAIN, Keeping.MINT, Keeping.WORN])
+	var buyer := Inventory.new()
+	buyer.renown = 100
+	buyer.learn_rune(&"reach")
+	buyer.note_best(Inventory.SIDE + "nifl", Keeping.PLAIN)
+	Keeping.limit(buyer.best, buyer.known)
+	var reached: Array = [Keeping.within(Inventory.BEST_RUNE + "reach", Keeping.MINT), Keeping.within(Inventory.BEST_RUNE + "reach", Keeping.WORN),
+		Keeping.within(Inventory.BEST_ARTIFACT + "whetstone", Keeping.MINT), Keeping.within(Inventory.SIDE + "nifl", Keeping.MINT)]
+	# What he takes on the hunt does not move what that hunt can turn up.
+	buyer.note_best(Inventory.BEST_RUNE + "reach", Keeping.PLAIN)
+	reached.append(Keeping.within(Inventory.BEST_RUNE + "reach", Keeping.MINT))
+	var capped: Array[Loot] = Loot.keep([Loot.of_artifact(&"whetstone")] as Array[Loot], RandomNumberGenerator.new(), 100.0)
+	Keeping.limit(buyer.best, buyer.known)
+	reached.append(Keeping.within(Inventory.BEST_RUNE + "reach", Keeping.MINT))
+	Keeping.reach = null
+	_check("a bought card is worn, and a hunt turns a card up one step above the best he held when it began, never two",
+		[buyer.best_of(Inventory.BEST_RUNE + "reach"), reached, capped[0].kept],
+		[Keeping.PLAIN, [Keeping.PLAIN, Keeping.WORN, Keeping.WORN, Keeping.MINT, Keeping.PLAIN, Keeping.MINT], Keeping.WORN])
 	spoiled["best"] = {"rune: leap": 9, "rune: reach": "x", "artifact: whetstone": 2}
 	_write_text(path, JSON.stringify(spoiled))
 	_check("a keeping that is none is left out of what is read", [SaveFile.read(path, regraded), regraded.best], [SaveFile.Result.LOADED, {"artifact: whetstone": 2}])

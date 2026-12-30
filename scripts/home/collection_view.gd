@@ -38,6 +38,8 @@ const SHOWN_WIDE := 300.0
 const UPGRADE_PICTURES: Array[StringName] = [&"rest", &"mercy", &"relic_hide", &"rage", &"reach", &"tide", &"awl", &"relic_cloak", &"eye"]
 ## An upgrade's card is rarer the more of its ranks he has: none, some, half, all.
 const UPGRADE_RANKS: Array[float] = [0.0, 0.01, 0.5, 1.0]
+## A keeping in words, as Keeping counts them.
+const KEPT_WORDS: Array[String] = ["plain", "worn", "mint"]
 
 var inventory: Inventory
 var tabs := MenuTabs.new(TITLES, 0.0)
@@ -466,7 +468,12 @@ func says(tab: int, key: Variant) -> Array:
 			# The button under it says the price: only one in full has a line for it here.
 			return [gives_text(key) if not offer(tab, key).is_empty() else "%s\n%s" % [gives_text(key), soul_line(key)], Palette.SOUL]
 		Tab.MAINS, Tab.SUPPORTS:
-			return ["" if not offer(tab, key).is_empty() else rune_line(RuneLibrary.find(key), inventory), Palette.RENOWN]
+			if not inventory.known.has(key):
+				return ["A bought card comes worn", Palette.RENOWN]
+			# The button under it has room for one short line above it.
+			if not offer(tab, key).is_empty():
+				return ["Best held: %s" % KEPT_WORDS[inventory.best_of(Inventory.BEST_RUNE + key)], Palette.RENOWN]
+			return ["%s\n%s" % [rune_line(RuneLibrary.find(key), inventory), best_words(Inventory.BEST_RUNE + key)], Palette.RENOWN]
 		Tab.ARTIFACTS:
 			return [best_words(Inventory.BEST_ARTIFACT + key) if has(tab, key) else "Not yet found. Chests and champions have artifacts.", Palette.QUIET]
 		Tab.SIDES:
@@ -477,7 +484,8 @@ func says(tab: int, key: Variant) -> Array:
 
 ## Which keeping of a card is the best he has held, in words.
 func best_words(key: String) -> String:
-	return "The best you have held: %s." % ["plain", "worn", "mint"][inventory.best_of(key)]
+	var kept := inventory.best_of(key)
+	return "Best held: %s.%s" % [KEPT_WORDS[kept], "" if kept == Keeping.MINT else " A hunt can turn up one %s." % KEPT_WORDS[Keeping.above(kept)]]
 
 
 ## A click on a card of the open tab: buys an upgrade, carves a rune or makes it his main rune. The rest only tell.

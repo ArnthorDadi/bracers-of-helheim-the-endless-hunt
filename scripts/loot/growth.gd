@@ -249,7 +249,11 @@ func offer() -> Array[int]:
 		picked[card] += found * TIER_STEP
 	# And kept as its own roll has it, a side weapon too. Rolled last, so what is offered is what it was before.
 	for card: int in picked.size():
-		picked[card] = kept_as(picked[card], Keeping.roll(dice, luck))
+		var rolled := Keeping.roll(dice, luck)
+		# A side weapon is a card of his collection: it comes no better than one step above the best he has held.
+		if is_side(picked[card]):
+			rolled = Keeping.within(Inventory.SIDE + SIDE[kind(picked[card]) - SIDE_BASE], rolled)
+		picked[card] = kept_as(picked[card], rolled)
 	return picked
 
 

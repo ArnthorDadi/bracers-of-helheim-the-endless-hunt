@@ -3868,7 +3868,9 @@ func _check_menu_pages() -> void:
 	shelf._refresh()
 	shelf.show_tab(tabs.ARTIFACTS)
 	_expect("a card is shown as the best of it he has held: a mint rune stays mint after a plain one, a worn artifact is worn",
-		bag.best_of(Inventory.BEST_RUNE + "nifl") == Keeping.MINT and shelf.card(&"whetstone").kept == DealtCard.Kept.BADLY and shelf.card(&"whetstone").note.begins_with("Worn") and not shelf._buy.visible)
+		bag.best_of(Inventory.BEST_RUNE + "nifl") == Keeping.MINT and shelf.card(&"whetstone").kept == DealtCard.Kept.BADLY and shelf.card(&"whetstone").note.begins_with("Worn") and not shelf._buy.visible and shelf.card(&"mjolnir") == null)
+	shelf.show_tab(tabs.MAINS)
+	_expect("a card he bought is a worn one until a hunt turns up a better", shelf.card(&"mjolnir").kept == DealtCard.Kept.BADLY and bag.best["rune: nifl"] == Keeping.MINT and shelf.card(&"nifl").kept == DealtCard.Kept.CASED)
 	shelf.show_tab(tabs.MAINS if RuneLibrary.find(&"storm").is_skill() else tabs.SUPPORTS)
 	shelf.card(&"storm").grab_focus()
 	await process_frame

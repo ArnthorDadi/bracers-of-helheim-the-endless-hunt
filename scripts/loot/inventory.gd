@@ -29,7 +29,8 @@ var trophies: Array[int] = [0, 0, 0]
 ## The artifacts he has held on any run, in the order he first did. No fall takes the memory of these either.
 var seen: Array[StringName] = []
 ## The best keeping he has held of a card on any run (Keeping), by BEST_RUNE, BEST_ARTIFACT or SIDE and its id. One
-## not here he has only held plain, or never. No fall takes these.
+## not here is worn: a rune he bought, which is a worn card, or one from before this was counted. No fall takes
+## these. A hunt can raise a card one step above this (Keeping.limit).
 const BEST_RUNE := "rune: "
 const BEST_ARTIFACT := "artifact: "
 var best: Dictionary = {}
@@ -83,9 +84,9 @@ func note_best(key: String, kept: int) -> void:
 		best[key] = kept
 
 
-## The best keeping he has held of a card. Plain for one never noted.
+## The best keeping he has held of a card. Worn for one never noted.
 func best_of(key: String) -> int:
-	return int(best.get(key, Keeping.PLAIN))
+	return int(best.get(key, Keeping.WORN))
 
 
 func take_found(loot: Loot) -> String:
@@ -157,6 +158,8 @@ func learn_rune(id: StringName) -> bool:
 		return false
 	renown -= rune_price(rune)
 	known.append(id)
+	# A bought card is a worn one. A hunt makes it better.
+	note_best(BEST_RUNE + id, Keeping.WORN)
 	changed.emit()
 	return true
 

@@ -235,6 +235,7 @@ func _start_bare(with_intro := shows_intro) -> void:
 	player.tally = RunTally.new()
 	player.inventory.main_rune = bare
 	player.inventory.new_run()
+	Keeping.limit(keep.best, keep.known)
 	Bare.dress(player.inventory, bare)
 	level.levels = Bare.level_ups
 	_start_bare_stage(1, false, with_intro)

@@ -17,6 +17,36 @@ const CHANCE_WORN := 0.25
 const CHANCE_MINT := 0.1
 
 
+## The best keeping each card can come in on the hunt under way, by Inventory's keys: one step above the best he
+## had held of it when the hunt began (`limit`). A card not here comes worn at best. Null where nothing limits it.
+static var reach: Variant = null
+
+
+## Sets what a hunt can turn up from what his collection holds: `best` is Inventory.best as the hunt begins. A card
+## he has never held can only come worn, a worn one plain at best, a plain one mint. So one hunt raises a card one
+## step. A rune he knows he bought, and a bought card is a worn one.
+static func limit(best: Dictionary, known: Array[StringName]) -> void:
+	var most := {}
+	for id: StringName in known:
+		most[Inventory.BEST_RUNE + id] = PLAIN
+	for key: String in best:
+		most[key] = above(best[key])
+	reach = most
+
+
+## The keeping one step better: worn, plain, mint.
+static func above(kept: int) -> int:
+	return PLAIN if kept == WORN else MINT
+
+
+## A rolled keeping, brought down to what this card can come in on this hunt.
+static func within(key: String, kept: int) -> int:
+	if reach == null:
+		return kept
+	var most: int = reach.get(key, WORN)
+	return kept if worth(kept) <= worth(most) else most
+
+
 ## How good a keeping is, to compare two: worn under plain under mint.
 static func worth(kept: int) -> int:
 	return [1, 0, 2][clampi(kept, 0, 2)]

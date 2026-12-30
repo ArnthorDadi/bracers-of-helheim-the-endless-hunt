@@ -20,7 +20,10 @@ var kept := Keeping.PLAIN
 static func keep(prizes: Array[Loot], rng: RandomNumberGenerator, luck := 1.0) -> Array[Loot]:
 	for prize: Loot in prizes:
 		var rolled := Keeping.roll(rng, luck)
-		prize.kept = rolled if prize.kind == Kind.RUNE or Artifacts.keeps(prize.artifact) else Keeping.PLAIN
+		if prize.kind == Kind.RUNE:
+			prize.kept = Keeping.within(Inventory.BEST_RUNE + prize.rune.id, rolled)
+		else:
+			prize.kept = Keeping.within(Inventory.BEST_ARTIFACT + prize.artifact, rolled) if Artifacts.keeps(prize.artifact) else Keeping.PLAIN
 	return prizes
 
 
