@@ -97,12 +97,6 @@ var lit := false
 var aside := false
 ## Draws what is in the window in place of `picture`: called with the window's canvas and its rect.
 var draw_window := Callable()
-## The window's picture moves: it is drawn anew each frame.
-var spinning := false:
-	set(value):
-		if spinning != value:
-			spinning = value
-			_print()
 ## Struck by light, 1 at the most. It fades by itself.
 var struck := 0.0
 
@@ -409,7 +403,7 @@ func _lay_out() -> void:
 func _print() -> void:
 	_words_on.queue_redraw()
 	_art.queue_redraw()
-	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if spinning else SubViewport.UPDATE_ONCE
+	_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	_paint.set_shader_parameter(&"rank", rank)
 	_paint.set_shader_parameter(&"suit", suit)
 	_paint.set_shader_parameter(&"kept", Kept.CASED if is_cased() else Kept.PLAINLY if kept == Kept.CASED else kept)
@@ -487,7 +481,7 @@ func is_cased() -> bool:
 
 
 ## Whether its sheets may be seen: not while it lies face down.
-func _is_shown() -> bool:
+func is_shown() -> bool:
 	return is_settled() or _turns_at < 0.0 or _since >= _turns_at + TURN_OVER / 2.0
 
 
@@ -511,11 +505,9 @@ func _process(delta: float) -> void:
 	_tilt = _tilt.lerp(_leaning() * moves, follow)
 	_lift = lerpf(_lift, float(is_marked() and is_settled()), follow)
 	_dim = lerpf(_dim, float(aside or not is_open()), follow)
-	_fan = lerpf(_fan, float(_is_shown()), 1.0 - exp(-FAN * delta)) if _is_shown() else 0.0
+	_fan = lerpf(_fan, float(is_shown()), 1.0 - exp(-FAN * delta)) if is_shown() else 0.0
 	_paint.set_shader_parameter(&"fan", _fan * (1.0 + FAN_MARKED * _lift * moves))
 	struck = maxf(0.0, struck - delta * FLASH_FADE)
-	if spinning:
-		_art.queue_redraw()
 	_paint.set_shader_parameter(&"tilt", _tilt)
 	_paint.set_shader_parameter(&"shine", _tilt + Vector2(sin(_age * 0.7), cos(_age * 0.9)) * STIR * moves)
 	_paint.set_shader_parameter(&"lift", _lift)
@@ -688,7 +680,14 @@ func _print_woodcut(kind: String, kind_tint: Color) -> void:
 	_words_on.draw_polyline(scroll + PackedVector2Array([scroll[0]]), Palette.INK, 2.0)
 	var wide := right - left - 26.0
 	var shown := title.to_upper()
-	var name_size := _name_size(font, shown, wide, [TypeScale.LIST, TypeScale.BODY, TypeScale.SMALL, 12])
+	var sizes: Array[int] = [TypeScale.LIST, TypeScale.BODY, TypeScale.SMALL, 12, 11]
+	var name_size := _name_size(font, shown, wide, sizes)
+	# A long name is set closer before it is cut short.
+	for closer: float in [1.0, 0.0]:
+		if _wide(font, shown, name_size) <= wide:
+			break
+		font = _type(0.2, 0.0, closer)
+		name_size = _name_size(font, shown, wide, sizes)
 	_words_on.draw_string(font, Vector2(left + 13.0, top + 13.0 + name_size * 0.36), fit(shown, name_size, wide), HORIZONTAL_ALIGNMENT_CENTER, wide, name_size, Palette.INK)
 	_words_on.draw_string(ThemeDB.fallback_font, Vector2(22.0, top + 44.0), fit(kind, TypeScale.SMALL, size.x - 44.0), HORIZONTAL_ALIGNMENT_CENTER, size.x - 44.0, TypeScale.SMALL, printed(kind_tint, suit))
 
