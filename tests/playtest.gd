@@ -1253,6 +1253,10 @@ func _check_bare_rooms() -> void:
 	_expect("there is dark all around each of them: %d touch a wall" % touched, touched == 0)
 	var patched := deep.pairs.filter(func(pair: Array) -> bool: return pair[3]).size()
 	_expect("Odin is among them, and never more than one in ten: %d of %d" % [patched, deep.pairs.size()], patched > 0 and patched <= deep.pairs.size() * 0.1)
+	_main.player.ground += Vector2(30, 0)
+	await process_frame
+	await process_frame
+	_expect("all of them watch him, wherever the mouse is", (deep._look.get_shader_parameter(&"hunter") as Vector2).distance_to(_main.player.position) < Deep.CHEST + 5.0)
 	_expect("his patch does not blink", Deep.there(3.0) == 1.0 and Deep.there(12.0) == 0.0)
 	_expect("they open, blink and go", Deep.lids(1.5) == 1.0 and Deep.lids(3.0) == 0.0 and Deep.lids(12.0) == 0.0)
 	var spring := Wellspring.create(level, player.ground + Vector2(30, 0))

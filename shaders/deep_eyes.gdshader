@@ -1,12 +1,12 @@
 shader_type canvas_item;
-// The background of a map laid out large, and the pairs of eyes in it that watch the pointer. Drawn as all else is: flat
+// The background of a map laid out large, and the pairs of eyes in it that watch the hunter. Drawn as all else is: flat
 // shapes with an ink line around them, cut from paper with a pale edge.
 
 // What shaders/deep.gdshader drew, a pixel for each block.
 uniform sampler2D paint : filter_nearest;
-// Where the sheet begins on the map, and the pointer on the map, in pixels.
+// Where the sheet begins on the map, and the hunter on the map, in pixels.
 uniform vec2 begins = vec2(0.0);
-uniform vec2 pointer = vec2(0.0);
+uniform vec2 hunter = vec2(0.0);
 uniform vec3 low : source_color = vec3(0.3, 0.08, 0.5);
 uniform vec3 high : source_color = vec3(0.04, 0.4, 0.38);
 // The pairs in sight: where on the map, how big, and how far open. Nothing is there where they are shut.
@@ -66,7 +66,7 @@ void fragment() {
 		if (max(lids, patch_out) < 0.05 || distance(place, middle) > big * 4.0) {
 			continue;
 		}
-		vec2 toward = pointer - middle;
+		vec2 toward = hunter - middle;
 		vec2 gaze = toward / max(length(toward), 0.001) * big * 0.5 * smoothstep(0.0, 60.0, length(toward));
 		for (float k = patch_out > 0.0 ? 1.0 : 0.0; k < 2.0; k++) {
 			if (lids < 0.05) {

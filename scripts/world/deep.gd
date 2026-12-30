@@ -1,6 +1,6 @@
 class_name Deep
 extends CanvasLayer
-## What the rooms of a map lie on: dark paint in slow whirls, and pairs of eyes in it that watch the pointer: the gods, who
+## What the rooms of a map lie on: dark paint in slow whirls, and pairs of eyes in it that watch the hunter: the gods, who
 ## look on. The one with a patch is Odin. All of it is part of the map and lies still under the rooms.
 ## Behind everything, and only looks.
 
@@ -22,6 +22,8 @@ const PAIR := Rect2(-2.5, -0.65, 5.0, 1.3)
 const PATCHED := Rect2(-3.1, -1.5, 6.2, 2.6)
 ## At most this share of the pairs on a map are Odin.
 const ODIN := 0.1
+## They look him in the chest, this far above his feet.
+const CHEST := 40.0
 const SMALLEST := 11.0
 const BIGGEST := 21.0
 ## How much more of it there is than the view shows: for a view that has moved back, and blocks to each side for one
@@ -57,7 +59,7 @@ static func create(p_level: Level) -> Deep:
 
 
 func _ready() -> void:
-	# The eyes watch the pointer over a stopped fight too.
+	# The eyes open and blink over a stopped fight too.
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_small_look.shader = PAINT
 	_small_sheet.material = _small_look
@@ -183,7 +185,7 @@ func _process(delta: float) -> void:
 	patches.resize(MOST)
 	_look.set_shader_parameter(&"eyes", shown)
 	_look.set_shader_parameter(&"patches", patches)
-	_look.set_shader_parameter(&"pointer", to_map * view.get_mouse_position())
+	_look.set_shader_parameter(&"hunter", level.player.position - Vector2(0, CHEST))
 	_small_look.set_shader_parameter(&"pace", Settings.screen_effects)
 	if level.biome != null:
 		var colors: Array = COLORS.get(level.biome.kind, COLORS[Biome.Kind.BARROW])
