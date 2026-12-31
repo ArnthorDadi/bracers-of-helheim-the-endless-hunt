@@ -43,6 +43,10 @@ var _carried: Array[Array] = []
 var _dealt: Array[Array] = []
 var _hurt: Array[Array] = []
 var _told := 0
+## What the hunt raised in his collection, in words, and the age of the page when they were shown to him one by
+## one: they stand on the page from then. Under 0 while they have not been.
+var raised: Array[String] = []
+var raised_at := -1.0
 
 
 ## The last of the run is down.
@@ -192,8 +196,17 @@ func _draw_page(canvas: CanvasItem, size: Vector2) -> void:
 		return
 	_draw_carried(canvas, left, 268.0, rest)
 	var half := (WIDE - 40.0) / 2.0
-	_draw_bars(canvas, "Damage you did", _dealt, Vector2(left, 416.0), half, rest)
-	_draw_bars(canvas, "What hurt you", _hurt, Vector2(left + half + 40.0, 416.0), half, rest)
+	# What the hunt raised has a line of its own, and the bars step down for it.
+	var bars := 416.0
+	if not raised.is_empty() and raised_at >= 0.0:
+		bars += 26.0
+		var seen := clampf((page_age() - raised_at) / 0.4, 0.0, 1.0)
+		var line := "Raised in your collection:   " + "   ·   ".join(raised)
+		if TitleCard.width_of(line, TypeScale.BODY) > WIDE:
+			line = "Raised in your collection:   %d cards" % raised.size()
+		_centered(canvas, line, size.x / 2.0, 412.0, TypeScale.BODY, Palette.faded(Palette.GOLD, seen))
+	_draw_bars(canvas, "Damage you did", _dealt, Vector2(left, bars), half, rest)
+	_draw_bars(canvas, "What hurt you", _hurt, Vector2(left + half + 40.0, bars), half, rest)
 
 
 ## The build in pictures, each with its name under it. When there are many the names go, and the pictures stay.

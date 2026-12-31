@@ -50,6 +50,9 @@ func _ready() -> void:
 	_buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_buttons)
 	add_child(raise)
+	raise.done.connect(func() -> void:
+		if page != null:
+			page.raised_at = page.page_age())
 	visible = false
 
 
@@ -85,6 +88,8 @@ func hurry_raise() -> void:
 
 func _offer_page() -> void:
 	_raise_shown = false
+	for one: Array in raised:
+		page.raised.append(RaisedView.words_of(one))
 	Sound.hush(true)
 	_offer([["Hunt again", &"use", again], ["Back to the menu", &"restart", home]])
 
