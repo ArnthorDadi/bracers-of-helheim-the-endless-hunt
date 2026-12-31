@@ -66,7 +66,9 @@ const FLY := 0.3
 const BOUNCE := 0.22
 const TURN_OVER := 0.24
 ## How long a card that has just become his lies on its back before it turns over.
-const REVEAL_HOLD := 0.5
+const REVEAL_HOLD := 0.7
+## A card that becomes his bursts as one of this rank at the least, whatever it is: it is a thing to be glad of.
+const REVEAL_BURST := 2
 const CHARGE: Array[float] = [0.0, 0.0, 0.4, 0.72]
 ## What a rank throws about when it is shown: sparks, how far its rays reach, how hard the screen shakes.
 const SPARKS: Array[int] = [7, 18, 38, 90]
@@ -113,6 +115,7 @@ var _wait := 0.0
 var _turns_at := -1.0
 ## How long it trembles on its back before it turns, whatever its rank: only when it is revealed where it lies.
 var _held := 0.0
+var _least_burst := 0
 var _order := 0
 var _from := Vector2.ZERO
 var _landed := true
@@ -200,6 +203,7 @@ func enter(wait: float, from: Vector2, order: int, turns_at := -1.0) -> void:
 	_order = order
 	_turns_at = turns_at
 	_held = 0.0
+	_least_burst = 0
 	_landed = false
 	_charging = false
 	_charge = 0.0
@@ -215,6 +219,7 @@ func enter(wait: float, from: Vector2, order: int, turns_at := -1.0) -> void:
 func unlock() -> void:
 	enter(-FLY, Vector2.ZERO, 0, REVEAL_HOLD)
 	_held = REVEAL_HOLD
+	_least_burst = REVEAL_BURST
 	_landed = true
 	_place_paper()
 
@@ -298,14 +303,14 @@ func _come_in(delta: float) -> void:
 		return
 	var hold := maxf(CHARGE[rank], _held)
 	if hold > 0.0 and _since >= _turns_at - hold and _since < _turns_at:
-		tremble((_since - _turns_at + hold) / hold, rank)
+		tremble((_since - _turns_at + hold) / hold, maxi(rank, _least_burst))
 	if before < _turns_at and _since >= _turns_at:
 		Sound.play(&"card_flip", 0.0, _step_up())
 	var shown_at := _turns_at + TURN_OVER / 2.0
 	if before < shown_at and _since >= shown_at:
 		if rank == 0:
 			Sound.play(&"pickup", -3.0, _step_up())
-		burst(rank)
+		burst(maxi(rank, _least_burst))
 	if _since >= _turns_at + TURN_OVER:
 		_since = -1.0
 

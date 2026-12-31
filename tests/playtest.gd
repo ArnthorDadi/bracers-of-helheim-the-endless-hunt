@@ -3842,6 +3842,7 @@ func _check_menu_pages() -> void:
 	var offered: bool = shelf._buy.visible and shelf._buy.text == "Buy it" and shelf._buy.trailing == "%d renown" % artifact_price and shelf._shown.title != "" and shelf._shown.kept == DealtCard.Kept.BADLY
 	var had := bag.renown
 	await _press(&"ui_accept")
+	await _press(&"ui_accept")
 	var hidden: bool = not unseen[2].is_shown() and not shelf._shown.is_shown()
 	for frame: int in 70:
 		await process_frame
@@ -3854,6 +3855,19 @@ func _check_menu_pages() -> void:
 	shelf.show_tab(tabs.UPGRADES)
 	var vigor := shelf.card(VIGOR)
 	vigor.grab_focus()
+	await _press(&"ui_accept")
+	var asked: bool = shelf._asking >= 0 and shelf._yes.visible and shelf._no.visible and root.gui_get_focus_owner() == shelf._yes and bag.boons.ranks[VIGOR] == 0 and shelf._yes.trailing.contains("soul")
+	await _press(&"ui_cancel")
+	var taken_back: bool = shelf._asking < 0 and shelf.visible and bag.souls == 3 and root.gui_get_focus_owner() == vigor
+	for frame: int in 20:
+		await process_frame
+	await _press(&"ui_accept")
+	await _press(&"ui_down")
+	var on_cancel: bool = root.gui_get_focus_owner() == shelf._no
+	await _press(&"ui_down")
+	var stacked: bool = shelf._yes.position.y + shelf._yes.size.y <= shelf._no.position.y and absf(shelf._yes.position.x + shelf._yes.size.x / 2.0 - shelf._shown.position.x - DealtCard.FACE.x / 2.0) < 1.0
+	_expect("a card that costs him asks first: Buy over Cancel on the shown card, the mark on Buy, and Esc takes the question back and nothing more",
+		asked and taken_back and not shelf._yes.visible == false and on_cancel and stacked and root.gui_get_focus_owner() == shelf._yes)
 	await _press(&"ui_accept")
 	_expect("accept on an upgrade buys a rank, and the line under its card says so at once", bag.boons.ranks[VIGOR] == 1 and bag.souls == 1 and vigor.rank == 1 and vigor.held.begins_with("1 of 5")
 		and shelf._says.text.contains("1 of 5   +3 max health") and shelf._buy.visible and shelf._buy.locked == "Need 3 more souls")
@@ -3868,6 +3882,7 @@ func _check_menu_pages() -> void:
 	var frost_price: bool = shelf._buy.text == "Carve it" and shelf._buy.trailing == "12 renown" and shelf._buy.locked == "" and frost.aside and frost.held == "12 renown"
 	# The button under the shown card does what a click on the card does.
 	shelf._buy.grab_focus()
+	await _press(&"ui_accept")
 	await _press(&"ui_accept")
 	var frost_known: bool = bag.known.has(&"nifl") and bag.renown == 0 and bag.main_rune == &"mjolnir" and shelf._buy.text == "Make it your main rune" and not frost.aside and root.gui_get_focus_owner() == shelf._buy
 	await _press(&"ui_accept")
