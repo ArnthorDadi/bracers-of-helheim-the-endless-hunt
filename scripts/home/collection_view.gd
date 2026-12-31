@@ -830,7 +830,7 @@ func _draw_book() -> void:
 	var fold := pages_at.position.x + half
 	for step: int in 12:
 		var far := step / 12.0
-		var shade := Color(Palette.INK, 0.22 * (1.0 - far) * (1.0 - far))
+		var shade := Palette.faded(Palette.INK, 0.22 * (1.0 - far) * (1.0 - far))
 		draw_rect(Rect2(fold - (step + 1) * 3.0, pages_at.position.y, 3.0, pages_at.size.y), shade)
 		draw_rect(Rect2(fold + step * 3.0, pages_at.position.y, 3.0, pages_at.size.y), shade)
 	draw_line(Vector2(fold, pages_at.position.y), Vector2(fold, pages_at.end.y), Palette.INK, 2.0)
