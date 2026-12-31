@@ -241,9 +241,9 @@ func offer() -> Array[int]:
 		var below := 0.0
 		for step: int in range(TIERS.size() - 1, 0, -1):
 			var chance := number(&"rarity", StringName("chance_%d" % step))
-			# A side weapon whose worse keepings he has paid to keep out comes legendary more often.
-			if step == Keeping.LEGENDARY and is_side(picked[card]):
-				chance = Keeping.legendary_chance(Inventory.SIDE + SIDE[kind(picked[card]) - SIDE_BASE], chance)
+			# One whose worse keepings he has paid to keep out comes legendary more often.
+			if step == Keeping.LEGENDARY:
+				chance = Keeping.legendary_chance(card_key(picked[card]), chance)
 			below += chance * luck
 			if rarity < below:
 				found = step
@@ -252,11 +252,14 @@ func offer() -> Array[int]:
 	# And kept as its own roll has it, a side weapon too. Rolled last, so what is offered is what it was before.
 	for card: int in picked.size():
 		var rolled := Keeping.roll(dice, luck)
-		# A side weapon is a card of his collection: it comes no better than one step above the best he has held.
-		if is_side(picked[card]):
-			rolled = Keeping.within(Inventory.SIDE + SIDE[kind(picked[card]) - SIDE_BASE], rolled)
-		picked[card] = kept_as(picked[card], rolled)
+		# Each is a card of his collection: it comes no better than one step above the best he has held.
+		picked[card] = kept_as(picked[card], Keeping.within(card_key(picked[card]), rolled))
 	return picked
+
+
+## The name Inventory keeps the best of this rise or side weapon by.
+static func card_key(rise: int) -> String:
+	return Inventory.SIDE + SIDE[kind(rise) - SIDE_BASE] if is_side(rise) else Inventory.RISE + str(kind(rise))
 
 
 func rerolls_left() -> int:

@@ -1058,6 +1058,23 @@ func _test_saves() -> void:
 	_check("a card that grew rarer is raised, as the card his collection showed and the one it shows now; a better kept one of a lower rarity is not",
 		[grown, RaisedView.sort_of(grown[0], false), RaisedView.sort_of(grown[0], true), RaisedView.words_of(grown[0])],
 		[[["artifact: whetstone", Keeping.MINT, Keeping.WORN, 1, 3]], "Rare mint", "Legendary worn", "%s: rare mint > legendary worn" % Artifacts.title(&"whetstone")])
+	# A rise of a level is a card like the others: one step a hunt, its worse keepings kept out for souls, and raised.
+	var reach_was: Variant = Keeping.reach
+	var out_was := Keeping.kept_out
+	var stat_bag := Inventory.new()
+	stat_bag.souls = 100
+	stat_bag.note_best(Inventory.RISE + "0", Keeping.MINT, 1)
+	var stat_before := stat_bag.best.duplicate()
+	Keeping.limit({Inventory.RISE + "1": Keeping.WORN}, [])
+	var stepped := [Keeping.within(Growth.card_key(0), Keeping.MINT), Keeping.within(Growth.card_key(1), Keeping.MINT), Keeping.within(Growth.card_key(Growth.SIDE_BASE), Keeping.MINT)]
+	var paid := [stat_bag.bar(Inventory.RISE + "0", Keeping.WORN), stat_bag.bar(Inventory.RISE + "0", Keeping.PLAIN), stat_bag.souls, Inventory.card_price(Inventory.RISE + "0")]
+	Keeping.limit(stat_bag.best, [], stat_bag.barred)
+	stat_bag.note_best(Inventory.RISE + "2", Keeping.PLAIN, 0)
+	_check("a rise comes one step above the best he has chosen, its worse keepings are kept out for a support's price, and with both out it is mint and legendary more often; one he chose better is raised",
+		[stepped, paid, Keeping.within(Growth.card_key(0), Keeping.WORN), is_equal_approx(Keeping.legendary_chance(Growth.card_key(0), 0.04), 0.1), RaisedView.raised_in(stat_bag, stat_before), RaisedView.words_of([Inventory.RISE + "2", Keeping.WORN, Keeping.PLAIN])],
+		[[Keeping.WORN, Keeping.PLAIN, Keeping.WORN], [true, true, 100 - 6 - 12, 6], Keeping.MINT, true, [[Inventory.RISE + "2", Keeping.WORN, Keeping.PLAIN]], "Eye: worn > plain"])
+	Keeping.reach = reach_was
+	Keeping.kept_out = out_was
 	var graded := Inventory.new()
 	graded.take_artifact(&"whetstone", Keeping.WORN)
 	graded.note_best(Inventory.BEST_RUNE + "leap", Keeping.MINT)

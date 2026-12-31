@@ -72,7 +72,7 @@ static func raised_in(inventory: Inventory, before: Dictionary, rare_before: Var
 ## One of them in words for the page of the run: "Wolves: worn > plain".
 static func words_of(one: Array) -> String:
 	var place := place_of(one[0])
-	var named: String = place[1] if place[0] == CollectionView.Tab.ENEMIES else Artifacts.title(place[1]) if place[0] == CollectionView.Tab.ARTIFACTS else RuneLibrary.find(place[1]).title
+	var named: String = place[1] if place[0] == CollectionView.Tab.ENEMIES else str(Growth.RISES[place[1]][0]) if place[0] == CollectionView.Tab.RISES else Artifacts.title(place[1]) if place[0] == CollectionView.Tab.ARTIFACTS else RuneLibrary.find(place[1]).title
 	return "%s: %s > %s" % [named, sort_of(one, false).to_lower(), sort_of(one, true).to_lower()]
 
 
@@ -90,9 +90,11 @@ static func sort_of(one: Array, now: bool) -> String:
 
 static func place_of(key: String) -> Array:
 	for way: Array in [[Inventory.BEST_ENEMY, CollectionView.Tab.ENEMIES], [Inventory.BEST_RUNE, CollectionView.Tab.MAINS],
-			[Inventory.BEST_ARTIFACT, CollectionView.Tab.ARTIFACTS], [Inventory.SIDE, CollectionView.Tab.SIDES]]:
+			[Inventory.BEST_ARTIFACT, CollectionView.Tab.ARTIFACTS], [Inventory.SIDE, CollectionView.Tab.SIDES], [Inventory.RISE, CollectionView.Tab.RISES]]:
 		if key.begins_with(way[0]):
 			var named := key.substr(String(way[0]).length())
+			if way[1] == CollectionView.Tab.RISES:
+				return [way[1], named.to_int()] if named.is_valid_int() and named.to_int() < Growth.RISES.size() else []
 			return [way[1], named if way[1] == CollectionView.Tab.ENEMIES else StringName(named)]
 	return []
 

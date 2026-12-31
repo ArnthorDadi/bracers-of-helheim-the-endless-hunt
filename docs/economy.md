@@ -100,7 +100,8 @@ With both removed the card also comes legendary 10 times in 100 instead of 4. Th
 | 6-soul artifact | 19 | 6 | 12 | 18 | 0.56 | 1.2 | 3.0 |
 | 12-soul artifact | 13 | 12 | 24 | 36 | 1.1 | 2.4 | 6.0 |
 | Secondary weapon | 7 | 12 | 24 | 36 | 1.1 | 2.4 | 6.0 |
-| **Both, all 76 cards** | | | | **1836** | **57** | **122** | **306** |
+| Level-up card | 7 | 6 | 12 | 18 | 0.56 | 1.2 | 3.0 |
+| **Both, all 83 cards** | | | | **1962** | **61** | **131** | **327** |
 
 ### Everything
 
@@ -108,8 +109,8 @@ With both removed the card also comes legendary 10 times in 100 instead of 4. Th
 |---|---|---|---|
 | Upgrades | 239 | 9% | 7.5 |
 | Cards | 486 | 19% | 15.2 |
-| Removals | 1836 | 72% | 57 |
-| **All** | **2561** | | **80** |
+| Removals | 1962 | 73% | 61 |
+| **All** | **2687** | | **84** |
 
 ## Rarity
 
@@ -127,6 +128,9 @@ Every card is rare as well as kept. Rarity costs no souls and has no price; it i
 Rarity multiplies with worn (x0.75), plain (x1) and mint (x1.25). A legendary mint rune is x1.875.
 Removing versions is about worn, plain and mint only; rarity cannot be bought or removed.
 
+Level-up cards follow the same rules as the rest: a hunt offers one no better kept than one step above the best he
+has chosen of it, so a new save is offered only worn ones (x0.75) on its first hunt.
+
 ## 3. The odd ones
 
 Changed on 2026-12-31 and no longer odd: every boss pays at least the cheapest upgrade; removing a version never
@@ -136,7 +140,7 @@ Still standing:
 
 1. **Both versions out makes every drop of that card mint.** 18 or 36 souls a card. Strong for a favourite main
    rune; the price is the same whether the card matters or not.
-2. **Removals are seven tenths of everything.** 1836 of 2561 souls. Meant as the long tail after upgrades and cards
+2. **Removals are seven tenths of everything.** 1962 of 2687 souls. Meant as the long tail after upgrades and cards
    are done at about 23 full wins.
 3. **The last boss pays 9 of 32.** A hunt that falls at stage 8 gets 23.
 4. **One price for every support rune and every plain artifact.** 6 souls, whatever it does.

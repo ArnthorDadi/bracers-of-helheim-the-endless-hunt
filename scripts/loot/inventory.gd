@@ -110,13 +110,15 @@ const BAR_TIMES: Array[int] = [1, 2]
 const LEGENDARY_KILL_SOULS := 1
 
 
-## What a card costs to buy, by the key its keepings are kept by. A side weapon is not sold, and counts as a skill.
+## What a card costs to buy, by the key its keepings are kept by. A side weapon is not sold, and counts as a skill; a rise of a level as a support.
 static func card_price(key: String) -> int:
 	if key.begins_with(BEST_RUNE):
 		var rune := RuneLibrary.find(StringName(key.trim_prefix(BEST_RUNE)))
 		return rune_price(rune) if rune != null else SKILL_PRICE
 	if key.begins_with(BEST_ARTIFACT):
 		return artifact_price(StringName(key.trim_prefix(BEST_ARTIFACT)))
+	if key.begins_with(RISE):
+		return SUPPORT_PRICE
 	return SKILL_PRICE
 
 

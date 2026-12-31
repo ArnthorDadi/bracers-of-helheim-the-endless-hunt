@@ -656,9 +656,9 @@ func _kind_at(place: int) -> Vector2:
 
 ## The name his keepings of a tab's thing are kept by, or "" for one that has none.
 static func _kept_key(tab: int, key: Variant) -> String:
-	if tab < Tab.MAINS or tab > Tab.SIDES:
+	if tab < Tab.MAINS or tab == Tab.ENEMIES:
 		return ""
-	return [Inventory.BEST_RUNE, Inventory.BEST_RUNE, Inventory.BEST_ARTIFACT, Inventory.SIDE][tab - 1] + str(key)
+	return _best_key(tab, key)
 
 
 ## The keepings of a thing that he has had, the worst first: all up to the best he has held. None for what is not
@@ -1368,7 +1368,7 @@ func dress(shown: DealtCard, tab: int, key: Variant, as_kept := -1) -> void:
 		Tab.RISES:
 			var place: int = key
 			var named := Inventory.RISE + str(place)
-			var keeping := inventory.shown_kept(named)
+			var keeping := _kept_as(named, as_kept)
 			var rarity := inventory.rarest_of(named)
 			var tint: Color = Growth.RISES[place][5]
 			shown.suit = DealtCard.Suit.RISE
