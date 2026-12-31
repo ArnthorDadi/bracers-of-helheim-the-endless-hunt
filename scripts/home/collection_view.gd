@@ -11,6 +11,39 @@ extends ScreenFrame
 ## A click on a card, or the button under the shown one, buys an upgrade or a rune, and makes a main rune he knows
 ## the one every hunt begins with.
 
+## Buy or Cancel on a card: a small tag as wide as the card has room for, its word in the middle. The marked one is
+## filled.
+class AskTag extends Control:
+	signal chosen
+	var words := ""
+	## Buy is the one that stands out when neither is marked.
+	var strong := false
+
+	func _init(said: String, stands_out: bool) -> void:
+		words = said
+		strong = stands_out
+		focus_mode = Control.FOCUS_ALL
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		mouse_entered.connect(grab_focus)
+		focus_entered.connect(queue_redraw)
+		focus_exited.connect(queue_redraw)
+
+	func _gui_input(event: InputEvent) -> void:
+		var click := event as InputEventMouseButton
+		if event.is_action_pressed(&"ui_accept") or (click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT):
+			accept_event()
+			chosen.emit()
+
+	func _draw() -> void:
+		var edge := Palette.LIT if strong or has_focus() else Palette.QUIET
+		draw_rect(Rect2(Vector2.ZERO, size), Palette.LIT if has_focus() else Palette.PANEL)
+		draw_rect(Rect2(Vector2.ZERO, size), edge, false, 2.0)
+		var font := ThemeDB.fallback_font
+		var letters := int(clampf(size.y * 0.56, 10.0, 18.0))
+		var base := (size.y + font.get_ascent(letters) - font.get_descent(letters)) / 2.0
+		draw_string(font, Vector2(0.0, base), words, HORIZONTAL_ALIGNMENT_CENTER, size.x, letters, Palette.INK if has_focus() else edge if strong else Palette.TEXT)
+
+
 enum Tab { UPGRADES, MAINS, SUPPORTS, ARTIFACTS, SIDES, ENEMIES }
 
 const TITLES: Array[String] = ["Upgrades", "Main skills", "Support skills", "Artifacts", "Secondary weapons", "Enemies"]
@@ -75,8 +108,8 @@ const COUNT_SPEED := 9.0
 var _veil := ColorRect.new()
 var _ask_box := Control.new()
 var _ask_card: DealtCard
-var _yes := CarvedButton.new("Buy")
-var _no := CarvedButton.new("Cancel")
+var _yes := AskTag.new("Buy", true)
+var _no := AskTag.new("Cancel", false)
 var _asking := -1
 var _ask_from: Control
 var _asked: Tween
@@ -121,9 +154,8 @@ func _init() -> void:
 	_ask_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	content.add_child(_ask_box)
 	_ask_box.add_child(_veil)
-	for one: CarvedButton in [_yes, _no]:
+	for one: AskTag in [_yes, _no]:
 		one.visible = false
-		one.height = TypeScale.CARVED_LIST
 		_ask_box.add_child(one)
 	_yes.chosen.connect(_answer.bind(true))
 	_no.chosen.connect(_answer.bind(false))
@@ -620,7 +652,7 @@ func _ask(at: int) -> void:
 	var face := DealtCard.FACE * _ask_card.scale
 	_ask_box.position = _ask_card.global_position - content.global_position + face / 2.0
 	var middle := Vector2.ZERO
-	var rows: Array[CarvedButton] = [_yes, _no]
+	var rows: Array[AskTag] = [_yes, _no]
 	_veil.position = -face / 2.0
 	_veil.size = face
 	_veil.visible = true
@@ -629,17 +661,16 @@ func _ask(at: int) -> void:
 		_asked.kill()
 	_asked = create_tween().set_parallel()
 	_asked.tween_property(_veil, "modulate:a", 1.0, ASK_IN)
-	# As large as the card has room for, but never too small to read: on the smallest cards they reach a little past it.
-	var widest := maxf(_yes.get_combined_minimum_size().x, _no.get_combined_minimum_size().x)
-	var fits := clampf((face.x - 6.0) / widest, 0.85, 1.0)
+	# Two tags of one size, inside the card's edges whatever its size.
+	var tag := Vector2(clampf(face.x - 16.0, 60.0, 150.0), clampf(face.y * 0.17, 20.0, 34.0))
+	var gap := tag.y * 0.3
+	var fits := 1.0
 	for i: int in rows.size():
 		var row := rows[i]
-		row.custom_minimum_size = Vector2.ZERO
-		row.size = row.get_combined_minimum_size()
-		row.pivot_offset = row.size / 2.0
-		var off := (row.size.y * fits + ASK_GAP * fits) / 2.0
-		# A row keeps room at its left for the step it takes when marked: taken off, so its words are in the middle.
-		var rest := Vector2(middle.x - CarvedButton.STEP * fits / 2.0, middle.y + (-off if i == 0 else off)) - row.size / 2.0
+		row.size = tag
+		row.pivot_offset = tag / 2.0
+		var off := (tag.y + gap) / 2.0
+		var rest := Vector2(middle.x, middle.y + (-off if i == 0 else off)) - tag / 2.0
 		row.visible = true
 		row.modulate.a = 0.0
 		row.scale = Vector2.ONE * fits * 0.5
@@ -653,7 +684,7 @@ func _ask(at: int) -> void:
 		_asked.tween_property(row, "scale", Vector2.ONE * fits, ASK_IN).set_delay(i * 0.07).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		_asked.tween_property(row, "position", rest, ASK_IN).set_delay(i * 0.07).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	Sound.play(&"card_deal")
-	_yes.mark_quietly()
+	_yes.grab_focus()
 
 
 ## He chose Buy or Cancel. Buy swells and is gone as the card begins to turn; Cancel lets both sink away.
@@ -666,7 +697,7 @@ func _answer(buys: bool) -> void:
 		_asked.kill()
 	_asked = create_tween().set_parallel()
 	_asked.tween_property(_veil, "modulate:a", 0.0, ASK_OUT)
-	for row: CarvedButton in [_yes, _no]:
+	for row: AskTag in [_yes, _no]:
 		var chosen := buys and row == _yes
 		_asked.tween_property(row, "modulate:a", 0.0, ASK_OUT)
 		_asked.tween_property(row, "scale", row.scale * (1.5 if chosen else 0.8), ASK_OUT).set_ease(Tween.EASE_OUT)

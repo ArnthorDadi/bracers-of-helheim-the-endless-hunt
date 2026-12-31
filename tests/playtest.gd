@@ -3868,7 +3868,7 @@ func _check_menu_pages() -> void:
 	for frame: int in 20:
 		await process_frame
 	var on_card := vigor.get_global_rect().get_center()
-	var stacked: bool = shelf._yes.get_global_rect().end.y <= shelf._no.get_global_rect().position.y and absf(shelf._yes.get_global_rect().get_center().x - on_card.x) < CarvedButton.STEP \
+	var stacked: bool = shelf._yes.get_global_rect().end.y <= shelf._no.get_global_rect().position.y and absf(shelf._yes.get_global_rect().get_center().x - on_card.x) < 1.0 and vigor.get_global_rect().encloses(shelf._yes.get_global_rect()) \
 		and absf((shelf._yes.get_global_rect().end.y + shelf._no.get_global_rect().position.y) / 2.0 - on_card.y) < 1.0 and vigor.get_global_rect().encloses(shelf._no.get_global_rect())
 	_expect("a card that costs him asks first: Buy over Cancel on that card among the others, the mark on Buy, and Esc takes the question back and nothing more",
 		asked and taken_back and not shelf._yes.visible == false and on_cancel and stacked and root.gui_get_focus_owner() == shelf._yes)
