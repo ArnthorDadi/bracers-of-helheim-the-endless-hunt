@@ -3790,18 +3790,18 @@ func _check_menu_pages() -> void:
 		shelf.show_tab(tab)
 		await process_frame
 		his += shelf.count(tab)
-		scrolled += int(shelf._scroll_most > 0.0)
+		scrolled += int(shelf.pages() > 1)
 		var cards := shelf._cards
 		var window := shelf._shelf.get_global_rect()
 		laid = laid and cards.size() == holds[tab] and shelf.tabs.current == tab and root.gui_get_focus_owner() == cards[0]
 		for at: int in cards.size():
 			var here := cards[at].get_global_rect()
 			laid = laid and cards[at].suit == suits[tab] and cards[at].scale.x >= CollectionView.LEAST - 0.001
-			laid = laid and here.position.x >= window.position.x and here.end.x <= window.end.x and (shelf._scroll_most > 0.0 or window.encloses(here))
+			laid = laid and window.encloses(here)
 			laid = laid and cards[at].face_down == (tab > tabs.ARTIFACTS and not shelf.has(tab, shelf._keys[at]))
-			laid = laid and not range(at).any(func(other: int) -> bool: return cards[other].get_global_rect().intersects(here))
+			laid = laid and not range(at).any(func(other: int) -> bool: return other / CollectionView.SPREAD == at / CollectionView.SPREAD and cards[other].get_global_rect().intersects(here))
 	_expect("every tab holds all of its kind as cards of its game, side by side and none over another, and those with more than a page holds have more pages: %s" % [holds],
-		laid and scrolled == holds.filter(func(many: int) -> bool: return many > CollectionView.ACROSS * CollectionView.ROWS).size())
+		laid and scrolled == holds.filter(func(many: int) -> bool: return many > CollectionView.SPREAD).size())
 	_expect("only what he has bought, carved, found, held or met is his; the rest of what a hunt turns up lies face down: %d" % his, his == 0 + bag.known.size() + 1 + 1 + 2)
 	await _press(&"skill_4")
 	var stepped := shelf._tab == tabs.UPGRADES
@@ -3831,11 +3831,11 @@ func _check_menu_pages() -> void:
 	shelf.show_tab(tabs.UPGRADES)
 	var no_way_back: bool = not shelf._prev.visible and shelf._next.visible
 	shelf.show_tab(tabs.ARTIFACTS)
-	(shelf._cards[CollectionView.ACROSS - 1] as Control).grab_focus()
+	(shelf._cards[CollectionView.SPREAD / 2 + CollectionView.ACROSS - 1] as Control).grab_focus()
 	await _press(&"ui_right")
-	var turned: bool = shelf.page() == 1 and root.gui_get_focus_owner() == shelf._cards[CollectionView.ACROSS * CollectionView.ROWS] and shelf._prev.visible
+	var turned: bool = shelf.page() == 1 and root.gui_get_focus_owner() == shelf._cards[CollectionView.SPREAD] and shelf._prev.visible
 	await _press(&"ui_left")
-	var back_again: bool = shelf.page() == 0 and root.gui_get_focus_owner() == shelf._cards[CollectionView.ACROSS - 1]
+	var back_again: bool = shelf.page() == 0 and root.gui_get_focus_owner() == shelf._cards[CollectionView.SPREAD / 2 + CollectionView.ACROSS - 1]
 	shelf._next.chosen.emit()
 	_expect("right on a page's last card and left on its first turn the page with the mark, and the arrows beside the book turn it too",
 		no_way_back and turned and back_again and shelf.page() == 1 and shelf.heading == "" and shelf.hint == "")
@@ -3887,7 +3887,7 @@ func _check_menu_pages() -> void:
 	(shelf._cards[-1] as Control).grab_focus()
 	for frame: int in 80:
 		await process_frame
-	_expect("the mark on a card further down brings its line into the window", shelf._scroll > 0.0 and shelf._shelf.get_global_rect().encloses(shelf._cards[-1].get_global_rect()))
+	_expect("the mark on a card further down brings its line into the window", shelf.page() > 0 and shelf._shelf.get_global_rect().encloses(shelf._cards[-1].get_global_rect()))
 	await _screenshot("title_collection")
 	shelf.show_tab(tabs.ARTIFACTS)
 	var unseen := shelf._cards.filter(func(card: DealtCard) -> bool: return card.aside)
@@ -3895,10 +3895,10 @@ func _check_menu_pages() -> void:
 	(unseen[2] as Control).grab_focus()
 	await process_frame
 	var artifact_price := Inventory.artifact_price(wanted)
-	var offered: bool = shelf._buy.visible and shelf._buy.text == "Buy it" and shelf._shown.price == str(artifact_price) and shelf._shown.title != "" and shelf._shown.kept == DealtCard.Kept.BADLY
 	bag.souls += artifact_price
 	var had := bag.souls
 	await _press(&"ui_accept")
+	var offered: bool = shelf._buy.visible and shelf._buy.text == "Buy it" and shelf._shown.price == str(artifact_price) and shelf._shown.title != "" and shelf._shown.kept == DealtCard.Kept.BADLY
 	await _press(&"ui_accept")
 	var hidden: bool = not unseen[2].is_shown() and not shelf._shown.is_shown()
 	for frame: int in 70:
@@ -3926,16 +3926,14 @@ func _check_menu_pages() -> void:
 	var vigor := shelf.card(VIGOR)
 	vigor.grab_focus()
 	await _press(&"ui_accept")
-	var beside := shelf._cards[1]
-	beside.grab_focus()
-	await process_frame
-	var stays: bool = shelf._picked == shelf._keys.find(VIGOR) and shelf._shown.title == vigor.title and vigor.lit and not beside.lit and beside.has_focus() and vigor.position.y < beside.position.y
-	vigor.grab_focus()
-	await _press(&"ui_accept")
-	beside.grab_focus()
-	await process_frame
-	_expect("a click picks a card: it is lit and lifted among the others, and the shown card stays on it while the mark walks, until it is clicked again",
-		stays and shelf._picked == -1 and not vigor.lit and shelf._shown.title == beside.title and is_equal_approx(vigor.position.y, beside.position.y))
+	for frame: int in 20:
+		await process_frame
+	var lifted: bool = shelf._picked == shelf._keys.find(VIGOR) and shelf._shown.visible and shelf._shown.title == vigor.title and shelf._shown.scale.x > vigor.scale.x * 1.5 and vigor.modulate.a == 0.0
+	await _press(&"ui_cancel")
+	for frame: int in 20:
+		await process_frame
+	_expect("a click lifts a card off the page, large, over the middle of the book, and Esc lets it down again with the book still open",
+		lifted and shelf._picked == -1 and shelf.visible and not shelf._shown.visible and vigor.modulate.a == 1.0 and vigor.has_focus())
 	vigor.grab_focus()
 	await _press(&"ui_accept")
 	_expect("accept on a card buys nothing: it takes the mark to the button under the shown card, the one way to pay",
@@ -3952,8 +3950,8 @@ func _check_menu_pages() -> void:
 	bag.souls += Inventory.SKILL_PRICE
 	frost.grab_focus()
 	await process_frame
-	var frost_price: bool = shelf._buy.text == "Carve it" and shelf._buy.trailing == "" and shelf._buy.locked == "" and frost.aside and frost.price == "12"
 	await _press(&"ui_accept")
+	var frost_price: bool = shelf._buy.text == "Carve it" and shelf._buy.trailing == "" and shelf._buy.locked == "" and frost.aside and frost.price == "12"
 	await _press(&"ui_accept")
 	var old_face: bool = frost.aside and bag.known.has(&"nifl")
 	# Its new face is put on once its back is up.
@@ -3981,6 +3979,7 @@ func _check_menu_pages() -> void:
 	await _press(&"ui_accept")
 	_expect("a rune out of reach says what it does and how far off it is, and a press carves nothing",
 		shelf._buy.locked == "Need 11 more souls" and shelf._shown.body != "" and shelf._shown.title != "" and not bag.known.has(&"storm"))
+	await _press(&"ui_cancel")
 	await _press(&"ui_cancel")
 	await process_frame
 	var kept := _read(path)
