@@ -126,6 +126,7 @@ func _init() -> void:
 		_ask_box.add_child(one)
 	_yes.chosen.connect(_answer.bind(true))
 	_no.chosen.connect(_answer.bind(false))
+	_shown.backed.connect(_turned)
 	_shown.jolted.connect(func(far: float) -> void:
 		_shake = maxf(_shake, far * 2.0)
 		Sound.play(&"power_up"))
@@ -378,8 +379,9 @@ func _is_turning(key: Variant) -> bool:
 	return _turning != null and typeof(_turning) == typeof(key) and _turning == key
 
 
-func _turned(key: Variant) -> void:
-	if _is_turning(key):
+## The bought card's back is up: its new face is put on behind it.
+func _turned() -> void:
+	if _turning != null:
 		_turning = null
 		_refresh()
 
@@ -747,8 +749,6 @@ func _bought(key: Variant, first: bool) -> void:
 		_shown.unlock()
 		if bought != null:
 			bought.unlock()
-		# Its new face is put on behind its back.
-		create_tween().tween_callback(_turned.bind(key)).set_delay(DealtCard.TURN_AWAY * 0.6)
 		return
 	if bought != null:
 		bought.burst(bought.rank)

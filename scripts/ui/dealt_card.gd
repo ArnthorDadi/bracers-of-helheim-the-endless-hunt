@@ -116,6 +116,8 @@ var struck := 0.0
 
 ## It struck the table or was shown, and the screen should shake this many pixels.
 signal jolted(far: float)
+## Unlocked, it has turned away so far that its face is no longer seen: now is the time to give it its new one.
+signal backed
 
 ## Seconds since it was dealt; -1 when it lies where it belongs.
 var _since := -1.0
@@ -223,8 +225,8 @@ func enter(wait: float, from: Vector2, order: int, turns_at := -1.0) -> void:
 
 
 ## It has just become his, where it lies: it turns away onto its back, lies there for `REVEAL_HOLD`, trembling, and
-## turns over again to show what it is, in a burst of light. Whoever dresses it gives it its new face once its back
-## is up, `TURN_AWAY` / 2 from now.
+## turns on the same way round to show what it is, in a burst of light. Whoever dresses it gives it its new face
+## when it says `backed`.
 func unlock() -> void:
 	enter(-FLY, Vector2.ZERO, 0, TURN_AWAY + REVEAL_HOLD)
 	Sound.play(&"card_flip")
@@ -301,6 +303,8 @@ func _come_in(delta: float) -> void:
 	var before := _since
 	# A frame that took long, as the one he bought it in can, does not skip its beginning.
 	_since += minf(delta, LONGEST_STEP)
+	if _least_burst > 0 and before < TURN_AWAY * 0.55 and _since >= TURN_AWAY * 0.55:
+		backed.emit()
 	if before <= _wait and _since > _wait:
 		Sound.play(&"card_deal", 0.0, _step_up())
 	if not _landed and _since >= _wait + FLY:
@@ -344,9 +348,9 @@ func _place_paper() -> void:
 		if _turns_at >= 0.0:
 			var over := clampf((_since - _turns_at) / TURN_OVER, 0.0, 1.0)
 			turned = PI * (1.0 - smoothstep(0.0, 1.0, over))
-			# One that is unlocked lay face up: it turns away first.
+			# One that is unlocked lay face up: it turns away first, and then on the same way round to its face.
 			if _least_burst > 0:
-				turned *= smoothstep(0.0, 1.0, clampf(_since / TURN_AWAY, 0.0, 1.0))
+				turned = PI * (smoothstep(0.0, 1.0, clampf(_since / TURN_AWAY, 0.0, 1.0)) + smoothstep(0.0, 1.0, over))
 			grown += 0.16 * sin(over * PI)
 			# Face down it spins flat and only rocks: it must not show what it is.
 			lean += signf(lean) * TAU * left * moves
