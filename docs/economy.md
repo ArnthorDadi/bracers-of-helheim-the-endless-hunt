@@ -125,6 +125,8 @@ Every card is rare as well as kept. Rarity costs no souls and has no price; it i
 | Enemy: chance | 88% | 8% | 3% | 1% |
 | Enemy: health / damage / exp | x1 | x1.3 / x1.1 / x1.5 | x1.6 / x1.2 / x2 | x2 / x1.35 / x3 |
 
+An enemy rises no rarer than one step above the rarest of his kind ever slain: a new save meets only common ones.
+
 Rarity multiplies with worn (x0.75), plain (x1) and mint (x1.25). A legendary mint rune is x1.875.
 Removing versions is about worn, plain and mint only; rarity cannot be bought or removed.
 

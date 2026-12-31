@@ -246,7 +246,7 @@ func _start_bare(with_intro := shows_intro) -> void:
 	player.tally = RunTally.new()
 	player.inventory.main_rune = bare
 	player.inventory.new_run()
-	Keeping.limit(keep.best, keep.known, keep.barred)
+	Keeping.limit(keep.best, keep.known, keep.barred, keep.rarest)
 	_best_before = keep.best.duplicate()
 	_rare_before = keep.rarest.duplicate()
 	_shown_before = keep.rarest_kept.duplicate()

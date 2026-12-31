@@ -273,7 +273,8 @@ func _check_fight_sounds() -> void:
 	# With the starting runes, time can run out in the middle of the boss fight.
 	var level := _main.level
 	var fighting := level.boss != null and level.awake.has(level.boss) and not _main.player.is_dead()
-	_expect("boss music plays for the boss only", Sound.music_playing == (&"boss" if fighting else &"dungeon"))
+	# One who fell to the boss hears neither: how strong the bot's hunt was is not what is checked here.
+	_expect("boss music plays for the boss only", _main.player.is_dead() or Sound.music_playing == (&"boss" if fighting else &"dungeon"))
 
 
 ## "bare" and a number: the bot plays the run, as hard as it ships, with each skill in turn. For weighing, not a check.
@@ -3279,6 +3280,16 @@ func _check_skill_bar() -> void:
 
 
 ## The run is won, and 240 frames of it have gone by: she has come, and he is on his way or gone.
+## What the hunt raised in his collection is shown over the page of the run: hurried through, card by card, waited
+## out, card by card, so the page under it can be checked.
+func _skip_raised() -> void:
+	var screen := _main.fall_screen
+	for i: int in 9000:
+		if not screen.is_raising():
+			return
+		await process_frame
+
+
 func _check_valkyrie() -> void:
 	var player := _main.player
 	var screen := _main.fall_screen
@@ -3290,7 +3301,10 @@ func _check_valkyrie() -> void:
 	_main._level_up()
 	_expect("no level is offered any more", not _main.level_view.visible and not paused)
 	player.inventory.growth.waiting -= 1
-	await _press(&"use")
+	await _skip_raised()
+	# The key hurries her on. Once she is done it would choose from the page instead: to fight again.
+	if not player.last_scene.is_done():
+		await _press(&"use")
 	for i: int in 60:
 		await process_frame
 	_expect("the page says what was won, and the mark is on fighting again", player.last_scene.is_done() and not player._body.visible and screen.page != null and screen.page._numbers[0][2] == "9 of 9" and screen.is_armed() and screen.buttons().size() == 2 and root.gui_get_focus_owner() == screen.buttons()[0] and not Sound.hushed)

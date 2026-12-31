@@ -208,7 +208,7 @@ func card_title() -> String:
 ## Settles how he is kept from his roll: no better than one step above the best of his kind ever slain.
 func grade() -> void:
 	kept = Keeping.within(Inventory.BEST_ENEMY + card_title(), rolled) if card_title() != "" and Keeping.reach != null else Keeping.WORN
-	rare = rolled_rare if card_title() != "" and Keeping.reach != null else 0
+	rare = Keeping.within_rare(Inventory.BEST_ENEMY + card_title(), rolled_rare) if card_title() != "" and Keeping.reach != null else 0
 	_light_rim()
 
 

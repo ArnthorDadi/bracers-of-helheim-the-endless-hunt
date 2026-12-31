@@ -1073,6 +1073,10 @@ func _test_saves() -> void:
 	_check("a rise comes one step above the best he has chosen, its worse keepings are kept out for a support's price, and with both out it is mint and legendary more often; one he chose better is raised",
 		[stepped, paid, Keeping.within(Growth.card_key(0), Keeping.WORN), is_equal_approx(Keeping.legendary_chance(Growth.card_key(0), 0.04), 0.1), RaisedView.raised_in(stat_bag, stat_before), RaisedView.words_of([Inventory.RISE + "2", Keeping.WORN, Keeping.PLAIN])],
 		[[Keeping.WORN, Keeping.PLAIN, Keeping.WORN], [true, true, 100 - 6 - 12, 6], Keeping.MINT, true, [[Inventory.RISE + "2", Keeping.WORN, Keeping.PLAIN]], "Eye: worn > plain"])
+	Keeping.limit({"enemy: Wolves": Keeping.WORN, "enemy: Archers": Keeping.WORN}, [], {}, {"enemy: Archers": 2})
+	_check("one of the dead rises no rarer than one step above the rarest of his kind ever slain, and one never slain common",
+		[Keeping.within_rare("enemy: Wolves", 3), Keeping.within_rare("enemy: Archers", 3), Keeping.within_rare("enemy: Spearmen", 3), Keeping.within_rare("enemy: Archers", 1)], [1, 3, 0, 1])
+	Keeping.rare_reach = {}
 	Keeping.reach = reach_was
 	Keeping.kept_out = out_was
 	var graded := Inventory.new()
