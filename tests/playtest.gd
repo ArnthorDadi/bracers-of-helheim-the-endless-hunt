@@ -3799,7 +3799,7 @@ func _check_menu_pages() -> void:
 			var here := cards[at].get_global_rect()
 			laid = laid and cards[at].suit == suits[tab] and cards[at].scale.x >= CollectionView.LEAST - 0.001 and cards[at].scale.x <= CollectionView.LARGEST + 0.001
 			laid = laid and here.position.x >= window.position.x and here.end.x <= window.end.x and (shelf._scroll_most > 0.0 or window.encloses(here))
-			laid = laid and cards[at].face_down == (tab >= tabs.ARTIFACTS and not shelf.has(tab, shelf._keys[at]))
+			laid = laid and cards[at].face_down == (tab > tabs.ARTIFACTS and not shelf.has(tab, shelf._keys[at]))
 			laid = laid and not range(at).any(func(other: int) -> bool: return cards[other].get_global_rect().intersects(here))
 	_expect("every tab holds all of its kind as cards of its game, side by side and none over another, and the two with the most are scrolled: %s" % [holds],
 		laid and scrolled == 2)
@@ -3834,10 +3834,18 @@ func _check_menu_pages() -> void:
 	_expect("the mark on a card further down brings its line into the window", shelf._scroll > 0.0 and shelf._shelf.get_global_rect().encloses(shelf._cards[-1].get_global_rect()))
 	await _screenshot("title_collection")
 	shelf.show_tab(tabs.ARTIFACTS)
-	var unseen := shelf._cards.filter(func(card: DealtCard) -> bool: return card.face_down)
+	var unseen := shelf._cards.filter(func(card: DealtCard) -> bool: return card.aside)
+	var wanted: StringName = shelf._keys[shelf._cards.find(unseen[2])]
 	(unseen[2] as Control).grab_focus()
 	await process_frame
-	_expect("an artifact not found says so and keeps its name to itself", shelf._shown.face_down and shelf._shown.title == "" and shelf._says.text.begins_with("Not yet found") and not shelf.card(&"whetstone").face_down)
+	var artifact_price := Inventory.artifact_price(wanted)
+	var offered: bool = shelf._buy.visible and shelf._buy.text == "Buy it" and shelf._buy.trailing == "%d renown" % artifact_price and shelf._shown.title != "" and shelf._shown.kept == DealtCard.Kept.BADLY
+	var had := bag.renown
+	await _press(&"ui_accept")
+	_expect("an artifact he has never held is shown dimmed, and renown buys its worn card: %s" % wanted,
+		offered and bag.seen.has(wanted) and bag.renown == had - artifact_price and bag.best_of(Inventory.BEST_ARTIFACT + wanted) == Keeping.WORN and not unseen[2].aside and not shelf._buy.visible)
+	bag.renown = had
+	_expect("one he has is not for sale", not shelf.card(&"whetstone").aside and shelf.offer(tabs.ARTIFACTS, &"whetstone").is_empty())
 
 	shelf.show_tab(tabs.UPGRADES)
 	var vigor := shelf.card(VIGOR)
@@ -3868,7 +3876,7 @@ func _check_menu_pages() -> void:
 	shelf._refresh()
 	shelf.show_tab(tabs.ARTIFACTS)
 	_expect("a card is shown as the best of it he has held: a mint rune stays mint after a plain one, a worn artifact is worn",
-		bag.best_of(Inventory.BEST_RUNE + "nifl") == Keeping.MINT and shelf.card(&"whetstone").kept == DealtCard.Kept.BADLY and shelf.card(&"whetstone").note.begins_with("Worn") and not shelf._buy.visible and shelf.card(&"mjolnir") == null)
+		bag.best_of(Inventory.BEST_RUNE + "nifl") == Keeping.MINT and shelf.card(&"whetstone").kept == DealtCard.Kept.BADLY and shelf.card(&"whetstone").note.begins_with("Worn") and shelf.card(&"mjolnir") == null)
 	shelf.show_tab(tabs.MAINS)
 	_expect("a card he bought is a worn one until a hunt turns up a better", shelf.card(&"mjolnir").kept == DealtCard.Kept.BADLY and bag.best["rune: nifl"] == Keeping.MINT and shelf.card(&"nifl").kept == DealtCard.Kept.CASED)
 	shelf.show_tab(tabs.MAINS if RuneLibrary.find(&"storm").is_skill() else tabs.SUPPORTS)

@@ -4,7 +4,8 @@ extends ScreenFrame
 ## buy, the main and the support runes his renown carves, the artifacts and the secondary weapons he has held, and the
 ## enemies he has met. Q and E go between the tabs. The cards of a tab lie side by side, as large as they all fit,
 ## and the one the mark is on is shown at its full size beside them, with a line under it for what a click does.
-## What he has never found, held or met lies face down. A rune he does not know is shown, dimmed, with its price.
+## A secondary weapon he has never held and an enemy he has never met lie face down. A rune he does not know and an
+## artifact he has never held are shown, dimmed, with their price: renown buys them.
 ## A rune, an artifact and a secondary weapon are shown as the best of that card he has held on any hunt: worn,
 ## plain or mint (Inventory.best).
 ## A click on a card, or the button under the shown one, buys an upgrade or a rune, and makes a main rune he knows
@@ -18,7 +19,7 @@ const LINES: Array[String] = [
 	"Souls buy these, and no fall takes them.",
 	"Every hunt begins with one. Renown carves those you do not know.",
 	"A hunt can turn up those you know. Renown carves the rest.",
-	"Chests and champions have them. Those you have found are shown.",
+	"Chests and champions have them. Renown buys a worn one.",
 	"A level can offer one. It strikes by itself, beside your main rune.",
 	"The dead you have met, and what to do about each.",
 ]
@@ -347,6 +348,10 @@ func offer(tab: int, key: Variant) -> Array:
 				return ["Carve it", "%d renown" % Inventory.rune_price(rune), "Need %d more renown" % short if short > 0 else ""]
 			if rune.is_skill() and key != inventory.main_rune:
 				return ["Make it your main rune", "", ""]
+		Tab.ARTIFACTS:
+			if not inventory.seen.has(key):
+				var short := Inventory.artifact_price(key) - inventory.renown
+				return ["Buy it", "%d renown" % Inventory.artifact_price(key), "Need %d more renown" % short if short > 0 else ""]
 	return []
 
 
@@ -368,8 +373,8 @@ func _offer() -> void:
 ## Makes a card say all of one thing: which game it is of, its name, picture and words, and how rare it looks.
 func dress(shown: DealtCard, tab: int, key: Variant) -> void:
 	var mine := has(tab, key)
-	shown.face_down = not mine and tab >= Tab.ARTIFACTS
-	shown.aside = not mine and tab < Tab.ARTIFACTS
+	shown.face_down = not mine and tab > Tab.ARTIFACTS
+	shown.aside = not mine and tab <= Tab.ARTIFACTS
 	shown.kept = DealtCard.Kept.PLAINLY
 	shown.tag = ""
 	shown.held = ""
@@ -408,15 +413,16 @@ func dress(shown: DealtCard, tab: int, key: Variant) -> void:
 		Tab.ARTIFACTS:
 			var prize := Loot.of_artifact(key)
 			shown.suit = DealtCard.Suit.ARTIFACT
-			shown.title = Artifacts.title(key) if mine else ""
-			var keeping := inventory.best_of(Inventory.BEST_ARTIFACT + key)
-			shown.body = Artifacts.says_kept(key, keeping) if mine else ""
-			shown.note = Keeping.named(keeping, HoardView.tag(prize)) if mine else ""
-			shown.kept = Keeping.look(keeping) if mine else DealtCard.Kept.PLAINLY
+			shown.title = Artifacts.title(key)
+			# One he does not have is shown as the worn card renown buys.
+			var keeping := inventory.best_of(Inventory.BEST_ARTIFACT + key) if mine else Keeping.WORN
+			shown.body = Artifacts.says_kept(key, keeping)
+			shown.note = Keeping.named(keeping, HoardView.tag(prize))
+			shown.kept = Keeping.look(keeping)
 			shown.note_color = Palette.QUIET
 			shown.color = Artifacts.tint(key)
-			shown.picture = RuneArt.picture(StringName("relic_%s" % key), Artifacts.tint(key)) if mine else null
-			shown.rank = HoardView.rank_of(prize) if mine else 0
+			shown.picture = RuneArt.picture(StringName("relic_%s" % key), Artifacts.tint(key))
+			shown.rank = HoardView.rank_of(prize)
 		Tab.SIDES:
 			var rune := RuneLibrary.find(key)
 			var grown: Array = Growth.EVOLVED[Growth.SIDE.find(key)]
@@ -475,7 +481,7 @@ func says(tab: int, key: Variant) -> Array:
 				return ["Best held: %s" % KEPT_WORDS[inventory.best_of(Inventory.BEST_RUNE + key)], Palette.RENOWN]
 			return ["%s\n%s" % [rune_line(RuneLibrary.find(key), inventory), best_words(Inventory.BEST_RUNE + key)], Palette.RENOWN]
 		Tab.ARTIFACTS:
-			return [best_words(Inventory.BEST_ARTIFACT + key) if has(tab, key) else "Not yet found. Chests and champions have artifacts.", Palette.QUIET]
+			return [best_words(Inventory.BEST_ARTIFACT + key) if has(tab, key) else "A bought card comes worn", Palette.RENOWN]
 		Tab.SIDES:
 			var grown: Array = Growth.EVOLVED[Growth.SIDE.find(key)]
 			return ["%s\n%s: %s" % [best_words(Inventory.SIDE + key), grown[0], str(grown[2]).to_lower()] if has(tab, key) else "Not yet held. A level can offer a secondary weapon.", Palette.QUIET]
@@ -495,6 +501,14 @@ func press(at: int) -> void:
 			buy(_keys[at])
 		Tab.MAINS, Tab.SUPPORTS:
 			press_rune(_keys[at])
+		Tab.ARTIFACTS:
+			if inventory.seen.has(_keys[at]):
+				return
+			if not inventory.buy_artifact(_keys[at]):
+				UiSound.deny()
+				return
+			Sound.play(&"power_up")
+			_bought(_keys[at])
 
 
 func buy(boon: int) -> void:

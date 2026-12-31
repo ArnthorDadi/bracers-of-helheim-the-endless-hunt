@@ -135,6 +135,23 @@ static func rune_price(rune: Rune) -> int:
 	return SKILL_PRICE if rune.is_skill() else SUPPORT_PRICE
 
 
+## Renown for an artifact he has never held. One that asks a price of him on a hunt is the stronger, and costs more.
+static func artifact_price(id: StringName) -> int:
+	return SKILL_PRICE if Artifacts.has_price(id) else SUPPORT_PRICE
+
+
+## Buys the card of an artifact he has never held, with renown. A bought card is a worn one: it is his to look at,
+## and a hunt can now turn it up plain. It gives him nothing on a hunt until he finds it there.
+func buy_artifact(id: StringName) -> bool:
+	if Artifacts.row(id).is_empty() or seen.has(id) or renown < artifact_price(id):
+		return false
+	renown -= artifact_price(id)
+	seen.append(id)
+	note_best(BEST_ARTIFACT + id, Keeping.WORN)
+	changed.emit()
+	return true
+
+
 ## Makes a skill rune he knows the one his runs begin with. Done in the start menu, when the bracer of the
 ## next run holds nothing but its main rune: that rune is changed for the new one.
 func choose_main(id: StringName) -> bool:
