@@ -28,6 +28,11 @@ var trophies: Array[int] = [0, 0, 0]
 var seen: Array[StringName] = []
 ## Whether his second chance (Boons.SECOND_CHANCE) has saved him on this run already.
 var spared := false
+## What he has had the mark on in the collection, as CollectionView names it ("3:whetstone"): what he has and has
+## not looked at yet is marked new there. `looked_known` is false for a save from before this was kept, and the
+## collection then takes all he has as looked at.
+var looked: Array[String] = []
+var looked_known := false
 ## The best keeping he has held of a card on any run (Keeping), by BEST_RUNE, BEST_ARTIFACT or SIDE and its id. One
 ## not here is worn: a rune he bought, which is a worn card, or one from before this was counted. No fall takes
 ## these. A hunt can raise a card one step above this (Keeping.limit).

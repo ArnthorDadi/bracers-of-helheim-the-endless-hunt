@@ -25,6 +25,7 @@ static func write(path: String, inventory: Inventory) -> bool:
 		"seen": inventory.seen.map(func(id: StringName) -> String: return String(id)),
 		"best": inventory.best,
 		"kills": inventory.kills,
+		"looked": inventory.looked,
 		"souls": inventory.souls,
 		"boons": inventory.boons.ranks,
 		"known": inventory.known.map(func(id: StringName) -> String: return String(id)),
@@ -67,6 +68,13 @@ static func read(path: String, inventory: Inventory) -> Result:
 	for key: Variant in best if best is Dictionary else {}:
 		if key is String and _in_range(best[key], 0, Keeping.TIMES.size() - 1):
 			inventory.best[key] = int(best[key])
+	# Saves from before the collection marked what is new have no list of what he looked at.
+	inventory.looked.clear()
+	var looked: Variant = data.get("looked")
+	inventory.looked_known = looked is Array
+	for key: Variant in looked if looked is Array else []:
+		if key is String:
+			inventory.looked.append(key)
 	# Saves from before the slain were counted have none. In place too.
 	inventory.kills.clear()
 	var kills: Variant = data.get("kills")

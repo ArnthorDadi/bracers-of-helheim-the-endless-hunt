@@ -14,8 +14,8 @@ extends ScreenFrame
 ## A tab of the book: a ribbon that hangs out of its right side. The open one hangs out furthest.
 class Bookmark extends Control:
 	signal chosen
-	const OUT := 132.0
-	const SHY := 104.0
+	const OUT := 152.0
+	const SHY := 128.0
 	const TALL := 34.0
 	var words := ""
 	var ribbon := Palette.LIT
@@ -23,6 +23,15 @@ class Bookmark extends Control:
 		set(value):
 			open = value
 			size = Vector2(OUT if open else SHY, TALL)
+			queue_redraw()
+	## Said small at its end: how many of the tab's things are his. And whether one of them is new.
+	var count := "":
+		set(value):
+			count = value
+			queue_redraw()
+	var fresh := false:
+		set(value):
+			fresh = value
 			queue_redraw()
 
 	func _init(said: String, color: Color) -> void:
@@ -51,8 +60,46 @@ class Bookmark extends Control:
 		draw_polyline(shape, Palette.INK, 2.0)
 		var letters := TypeScale.SMALL
 		var font := ThemeDB.fallback_font
-		var said := words if open or font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x <= size.x - cut - 14.0 else words.split(" ")[0]
-		draw_string(font, Vector2(8.0, (size.y + font.get_ascent(letters) - font.get_descent(letters)) / 2.0), said, HORIZONTAL_ALIGNMENT_LEFT, size.x - cut - 12.0, letters, Palette.INK)
+		var small := letters - 3
+		var counted := font.get_string_size(count, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x + (6.0 if count != "" else 0.0)
+		var room := size.x - cut - 14.0 - counted
+		var said := words if font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x <= room else words.split(" ")[0]
+		var line := (size.y + font.get_ascent(letters) - font.get_descent(letters)) / 2.0
+		draw_string(font, Vector2(8.0, line), said, HORIZONTAL_ALIGNMENT_LEFT, room + 2.0, letters, Palette.INK)
+		draw_string(font, Vector2(size.x - cut - 4.0 - counted, line - 1.0), count, HORIZONTAL_ALIGNMENT_LEFT, -1, small, Palette.faded(Palette.INK, 0.75))
+		if fresh:
+			draw_circle(Vector2(-2.0, 4.0), 6.0, Palette.INK)
+			draw_circle(Vector2(-2.0, 4.0), 4.0, Palette.DANGER)
+
+
+## Beside the book: turns a page back or on. A cut arrow of paper. Not there when there is no page that way.
+class PageArrow extends Control:
+	signal chosen
+	var way := 1
+
+	func _init(to: int) -> void:
+		way = to
+		focus_mode = Control.FOCUS_NONE
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		size = Vector2(40, 64)
+		mouse_entered.connect(queue_redraw)
+		mouse_exited.connect(queue_redraw)
+
+	func _gui_input(event: InputEvent) -> void:
+		var click := event as InputEventMouseButton
+		if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+			accept_event()
+			chosen.emit()
+
+	func _draw() -> void:
+		var over := Rect2(Vector2.ZERO, size).has_point(get_local_mouse_position())
+		var tip := size.x if way > 0 else 0.0
+		var back := 0.0 if way > 0 else size.x
+		var shape := PackedVector2Array([Vector2(back, 0), Vector2(tip, size.y / 2.0), Vector2(back, size.y), Vector2(lerpf(back, tip, 0.3), size.y / 2.0)])
+		draw_colored_polygon(Transform2D(0.0, Vector2(4, 5)) * shape, Palette.faded(Palette.INK, 0.5))
+		draw_colored_polygon(shape, Palette.LIT if over else Palette.PAGE)
+		shape.append(shape[0])
+		draw_polyline(shape, Palette.INK, 2.0)
 
 
 enum Tab { UPGRADES, MAINS, SUPPORTS, ARTIFACTS, SIDES, ENEMIES }
@@ -75,6 +122,8 @@ const ROWS := 2
 ## long to turn.
 const PAGE_PAD := 20.0
 const TURN := 0.6
+## Done stands this far over the book, at its left, behind an arrow that points back.
+const DONE_OVER := 66.0
 ## The leaf that turns is this many strips, and its fold follows its outer edge by this share of the turn.
 const LEAF_STRIPS := 16
 const LEAF_LAG := 0.6
@@ -116,6 +165,18 @@ var _turn := 1.0
 var _turn_way := 1
 var _leaf := Control.new()
 var _art := BookArt.new()
+## Over the cards of the page: a gold rim on what he can pay for now, a tag on what is new, and under each of his
+## cards a pip for every keeping he has had it in.
+var _signs := Control.new()
+var _share := 1.0
+## For each card of the tab, as of the last refresh: whether he can pay for it, whether it is new, and its pips.
+var _signed: Array[Array] = []
+var _beat := 0.0
+## The ribbon under the tabs: with it out, a tab shows only what he can pay for now.
+var _only := Bookmark.new("Can buy", Palette.GOLD)
+var _prev := PageArrow.new(-1)
+var _next := PageArrow.new(1)
+var only_buyable := false
 var _enter := ENTER + SHOWS
 var _opened := true
 var _scroll_most := 0.0
@@ -156,7 +217,13 @@ var _souls_said := 0.0
 
 func _init() -> void:
 	super()
-	heading = "Collection"
+	# No heading and no line under it: the book says what it is. Done stands where the heading would.
+	heading = ""
+	for arrow: PageArrow in [_prev, _next]:
+		arrow.chosen.connect(func() -> void: _turn_to(page() + arrow.way))
+		content.add_child(arrow)
+	_done.focus_entered.connect(queue_redraw)
+	_done.focus_exited.connect(queue_redraw)
 	content.clip_contents = false
 	tabs.chosen.connect(show_tab)
 	tabs.stepped.connect(step)
@@ -188,6 +255,13 @@ func _init() -> void:
 	_buy.height = TypeScale.CARVED_LIST
 	_buy.chosen.connect(func() -> void: press(_on))
 	content.add_child(_buy)
+	_only.chosen.connect(func() -> void:
+		only_buyable = not only_buyable
+		show_tab(_tab))
+	content.add_child(_only)
+	_signs.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_signs.draw.connect(_draw_signs)
+	_sheet.add_child(_signs)
 	_leaf.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_leaf.draw.connect(func() -> void: _draw_leaf(_leaf))
 	content.add_child(_leaf)
@@ -200,8 +274,15 @@ func _init() -> void:
 ## Opens on Done: Enter held from the menu buys nothing.
 func open() -> void:
 	super()
-	_done.position = Vector2(0, content.size.y - _done.get_combined_minimum_size().y)
+	_done.position = Vector2(30.0, -DONE_OVER)
 	_souls_said = inventory.souls
+	# A save from before new things were marked: all he has, he has looked at.
+	if not inventory.looked_known:
+		inventory.looked_known = true
+		for tab: int in TITLES.size():
+			for key: Variant in keys_of(tab):
+				if has(tab, key) and not inventory.looked.has(_name_of(tab, key)):
+					inventory.looked.append(_name_of(tab, key))
 	_enter = 0.0 if Settings.screen_effects else ENTER + SHOWS
 	_opened = _enter > 0.0
 	if not _opened:
@@ -227,6 +308,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## The wheel turns a page.
 func _input(event: InputEvent) -> void:
+	if visible and (event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"ui_right")) and _walk_off(-1 if event.is_action_pressed(&"ui_left") else 1):
+		get_viewport().set_input_as_handled()
+		return
 	var wheel := event as InputEventMouseButton
 	if visible and wheel != null and wheel.pressed and _scroll_most > 0.0 and wheel.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		_turn_to(page() + (1 if wheel.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1))
@@ -245,6 +329,8 @@ func _process(delta: float) -> void:
 	var calls := _buy.visible and _buy.locked == "" and beat < 1.0 and Settings.screen_effects
 	_shown.price_lean = NUDGE_LEAN * sin(beat * TAU * 2.0) * (1.0 - beat) if calls else 0.0
 	_shown.price_swell = NUDGE_GROWN * sin(beat * PI) if calls else 0.0
+	_beat += delta
+	_signs.queue_redraw()
 	# The book comes up and opens, and then what lies on its pages shows.
 	if _enter < ENTER + SHOWS:
 		_enter += delta
@@ -277,16 +363,21 @@ func show_tab(tab: int, marked := true) -> void:
 	_cards.clear()
 	_places.clear()
 	_picked = -1
-	_keys = keys_of(tab)
+	_keys = keys_of(tab).filter(func(key: Variant) -> bool: return can_buy(tab, key)) if only_buyable else keys_of(tab)
 	# The book lies from the top of the page to above Done, and its ribbons hang out at the right.
-	_book = Rect2(0.0, 0.0, content.size.x - Bookmark.OUT + 8.0, _done.position.y - GAP)
+	_book = Rect2(0.0, 0.0, content.size.x - Bookmark.OUT + 8.0, content.size.y - _done.get_combined_minimum_size().y - GAP)
+	_prev.position = Vector2(-_prev.size.x - 12.0, _book.size.y - 130.0)
+	_next.position = Vector2(_book.end.x + 12.0, _book.size.y - 130.0)
 	var half := _book.size.x / 2.0
 	for i: int in _marks.size():
 		_marks[i].open = i == tab
 		_marks[i].position = Vector2(_book.end.x - BookArt.EDGE - 2.0, BookArt.EDGE + 14.0 + i * (Bookmark.TALL + 8.0))
+	_only.open = only_buyable
+	_only.position = Vector2(_book.end.x - BookArt.EDGE - 2.0, BookArt.EDGE + 34.0 + _marks.size() * (Bookmark.TALL + 8.0))
 	var top := BookArt.EDGE + 10.0 + DealtCard.LABEL * 0.6
 	var room := Vector2(half - BookArt.EDGE - PAGE_PAD * 2.0, _book.size.y - BookArt.EDGE - PAGE_PAD - top - 14.0)
 	var share := minf(((room.x + GAP) / ACROSS - GAP) / DealtCard.FACE.x, ((room.y + GAP) / ROWS - GAP) / DealtCard.FACE.y)
+	_share = share
 	var across := ACROSS
 	var cell := DealtCard.FACE * share + Vector2(GAP, GAP)
 	var left := BookArt.EDGE + PAGE_PAD + (room.x - (cell.x * ACROSS - GAP)) / 2.0
@@ -299,8 +390,9 @@ func show_tab(tab: int, marked := true) -> void:
 	_turn = 1.0
 	_leaf.queue_redraw()
 	_sheet.position = Vector2(SHELF_ROOM, SHELF_ROOM)
-	hint = "More pages: scroll, or walk on" if _scroll_most > 0.0 else ""
 	_lines.clear()
+	_lines.append([_done] as Array[Control])
+	_show_arrows()
 	for i: int in _keys.size():
 		var card := DealtCard.new()
 		card.scale = Vector2.ONE * share
@@ -314,7 +406,8 @@ func show_tab(tab: int, marked := true) -> void:
 		if i % across == 0:
 			_lines.append([] as Array[Control])
 		_lines[-1].append(card)
-	_lines.append([_done, _buy] as Array[Control])
+	_sheet.move_child(_signs, -1)
+	_lines.append([_buy] as Array[Control])
 	# The right page: the card the mark is on, and under it what it says.
 	var right := half + (half - BookArt.EDGE) / 2.0
 	_shown.scale = Vector2.ONE * SHOWN_SHARE
@@ -337,6 +430,26 @@ func page() -> int:
 	return roundi(_scroll / (_row_tall * ROWS)) if _row_tall > 0.0 else 0
 
 
+func _show_arrows() -> void:
+	_prev.visible = page() > 0
+	_next.visible = page() < pages() - 1
+
+
+## Left on a page's first card and right on its last turn the page, and the mark goes with it. Returns whether
+## it did.
+func _walk_off(way: int) -> bool:
+	var at := _cards.find(get_viewport().gui_get_focus_owner() as DealtCard)
+	var to := page() + way
+	if at < 0 or to < 0 or to >= pages():
+		return false
+	var column := at % ACROSS
+	if (way < 0 and column != 0) or (way > 0 and column != ACROSS - 1 and at != _cards.size() - 1):
+		return false
+	var row := (at / ACROSS) % ROWS
+	_cards[mini(to * ACROSS * ROWS + row * ACROSS + (ACROSS - 1 if way < 0 else 0), _cards.size() - 1)].grab_focus()
+	return true
+
+
 ## Turns to a page, if there is one: its leaf goes over, and the cards change under it.
 func _turn_to(to: int) -> void:
 	to = clampi(to, 0, pages() - 1)
@@ -345,6 +458,7 @@ func _turn_to(to: int) -> void:
 	_turn_way = 1 if to > page() else -1
 	_turn = 0.0
 	_scroll = to * _row_tall * ROWS
+	_show_arrows()
 	Sound.play(&"card_flip", -4.0, 1.2)
 	queue_redraw()
 
@@ -434,14 +548,20 @@ static func artifacts() -> Array[StringName]:
 
 ## Left and right walk a line, round at its ends. Up and down go to what stands nearest on the line above or below.
 func _link() -> void:
-	for l: int in _lines.size():
-		var row: Array = _lines[l].filter(func(stop: Control) -> bool: return stop.visible)
+	# A line with nothing to stop on is no line: the button under the shown card is not always there.
+	var rows: Array[Array] = []
+	for line_of: Array in _lines:
+		var row: Array = line_of.filter(func(stop: Control) -> bool: return stop.visible)
+		if not row.is_empty():
+			rows.append(row)
+	for l: int in rows.size():
+		var row: Array = rows[l]
 		for i: int in row.size():
 			var stop: Control = row[i]
 			stop.focus_neighbor_left = stop.get_path_to(row[wrapi(i - 1, 0, row.size())])
 			stop.focus_neighbor_right = stop.get_path_to(row[wrapi(i + 1, 0, row.size())])
-			stop.focus_neighbor_top = stop.get_path_to(_nearest(stop, _lines[wrapi(l - 1, 0, _lines.size())]))
-			stop.focus_neighbor_bottom = stop.get_path_to(_nearest(stop, _lines[wrapi(l + 1, 0, _lines.size())]))
+			stop.focus_neighbor_top = stop.get_path_to(_nearest(stop, rows[wrapi(l - 1, 0, rows.size())]))
+			stop.focus_neighbor_bottom = stop.get_path_to(_nearest(stop, rows[wrapi(l + 1, 0, rows.size())]))
 
 
 static func _nearest(from: Control, others: Array) -> Control:
@@ -458,6 +578,7 @@ static func _nearest(from: Control, others: Array) -> Control:
 
 
 func _mark(at: int) -> void:
+	_look(_tab, _keys[at])
 	# While a card is picked the shown one stays on it: the mark only walks.
 	if _picked < 0:
 		_on = at
@@ -471,7 +592,14 @@ func _refresh() -> void:
 	_say_purse()
 	for i: int in _cards.size():
 		dress(_cards[i], _tab, _keys[i])
-	line = "%d of %d.  %s" % [count(_tab), _keys.size(), LINES[_tab]]
+	_signed.clear()
+	for key: Variant in _keys:
+		_signed.append([can_buy(_tab, key), is_new(_tab, key), pips(_tab, key)])
+	for tab: int in _marks.size():
+		var all := keys_of(tab)
+		_marks[tab].count = "%d/%d" % [count(tab), all.size()]
+		_marks[tab].fresh = all.any(func(key: Variant) -> bool: return is_new(tab, key))
+	queue_redraw()
 	for i: int in _cards.size():
 		_cards[i].lit = i == _picked
 		_cards[i].position = _places[i] - Vector2(0, PICKED_LIFT if i == _picked else 0.0)
@@ -502,7 +630,10 @@ func _show() -> void:
 	_offer()
 	_link()
 	if _keys.is_empty():
-		_says.text = ""
+		_says.text = "Nothing here that you can pay for now." if only_buyable else ""
+		_says.max_lines_visible = -1
+		_says.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+		_says.add_theme_color_override(&"font_color", Palette.INK)
 		return
 	dress(_shown, _tab, _keys[_on])
 	var said := says(_tab, _keys[_on])
@@ -549,7 +680,7 @@ func _offer() -> void:
 		_buy.locked = offered[2]
 		_buy.set_label(offered[0])
 		_buy.size = _buy.get_combined_minimum_size()
-		_buy.position = Vector2(_book.size.x * 0.75 - BookArt.EDGE / 2.0 - _buy.get_combined_minimum_size().x / 2.0, _done.position.y + (_done.size.y - _buy.get_combined_minimum_size().y) / 2.0)
+		_buy.position = Vector2(_book.size.x * 0.75 - BookArt.EDGE / 2.0 - _buy.get_combined_minimum_size().x / 2.0, _book.end.y + GAP + (_done.get_combined_minimum_size().y - _buy.get_combined_minimum_size().y) / 2.0)
 	elif marked:
 		_cards[_on].mark_quietly()
 
@@ -700,8 +831,79 @@ func says(tab: int, key: Variant) -> Array:
 	# What the best of his kind he has slain was, and what a harder one is to him.
 	var slain := inventory.best_of(Inventory.BEST_ENEMY + key)
 	if inventory.kills_of(key) == 0:
-		return ["Slay one, and the next hunt can raise a plain one: harder, and worth more.", Palette.QUIET]
-	return ["Best slain: %s.%s" % [KEPT_WORDS[slain], "" if slain == Keeping.MINT else " A hunt can raise one %s: harder, and worth more." % KEPT_WORDS[Keeping.above(slain)]], Palette.QUIET]
+		return ["Slay one, and the next hunt can raise a plain one: %s." % dead_words(Keeping.PLAIN), Palette.QUIET]
+	return ["Best slain: %s.%s" % [KEPT_WORDS[slain], "" if slain == Keeping.MINT else " A hunt can raise one %s: %s." % [KEPT_WORDS[Keeping.above(slain)], dead_words(Keeping.above(slain))]], Palette.QUIET]
+
+
+## What one of the dead kept so has over a worn one: "+50% health, +25% damage, 2x exp".
+static func dead_words(kept: int) -> String:
+	return "+%d%% health, +%d%% damage, %sx exp" % [roundi((Keeping.DEAD_HEALTH[kept] - 1.0) * 100.0), roundi((Keeping.DEAD_DAMAGE[kept] - 1.0) * 100.0), String.num(Keeping.DEAD_PAYS[kept])]
+
+
+## Whether he can pay for this now.
+func can_buy(tab: int, key: Variant) -> bool:
+	var offered := offer(tab, key)
+	return not offered.is_empty() and offered[1] != "" and offered[2] == ""
+
+
+## A thing's name in what he has looked at.
+static func _name_of(tab: int, key: Variant) -> String:
+	return "%d:%s" % [tab, key]
+
+
+## Whether this is his and he has not had the mark on it yet. Not upgrades: those he buys here.
+func is_new(tab: int, key: Variant) -> bool:
+	return tab != Tab.UPGRADES and has(tab, key) and not inventory.looked.has(_name_of(tab, key))
+
+
+func _look(tab: int, key: Variant) -> void:
+	if is_new(tab, key):
+		inventory.looked.append(_name_of(tab, key))
+		inventory.changed.emit()
+		_refresh.call_deferred()
+
+
+## How many keepings of a thing he has had, 0 to 3: worn, then plain, then mint. None for upgrades.
+func pips(tab: int, key: Variant) -> int:
+	if tab == Tab.UPGRADES or not has(tab, key) or (tab == Tab.ENEMIES and inventory.kills_of(key) == 0):
+		return 0
+	var kind: String = [Inventory.BEST_RUNE, Inventory.BEST_RUNE, Inventory.BEST_ARTIFACT, Inventory.SIDE, Inventory.BEST_ENEMY][tab - 1]
+	return [2, 1, 3][inventory.best_of(kind + str(key))]
+
+
+## How much of everything in the book is his: [his, all].
+func in_all() -> Array[int]:
+	var his := 0
+	var all := 0
+	for tab: int in TITLES.size():
+		his += count(tab)
+		all += keys_of(tab).size()
+	return [his, all]
+
+
+func _draw_signs() -> void:
+	if inventory == null:
+		return
+	var pulse := 0.5 + 0.5 * sin(_beat * 4.0) if Settings.screen_effects else 0.6
+	# Only the cards of the page that lies open: the rest are cut off.
+	var first := page() * ACROSS * ROWS
+	for i: int in range(first, mini(first + ACROSS * ROWS, mini(_cards.size(), _signed.size()))):
+		var box := Rect2(_cards[i].position, DealtCard.FACE * _share)
+		if _signed[i][0]:
+			_signs.draw_rect(box.grow(3.0 + pulse * 2.0), Palette.faded(Palette.GOLD, 0.35 + 0.5 * pulse), false, 3.0)
+		if _signed[i][1]:
+			var tag := PackedVector2Array([box.position + Vector2(-6, -8), box.position + Vector2(40, -8), box.position + Vector2(34, 1), box.position + Vector2(40, 10), box.position + Vector2(-6, 10)])
+			_signs.draw_colored_polygon(tag, Palette.DANGER)
+			_signs.draw_polyline(tag, Palette.INK, 1.5)
+			_signs.draw_string(ThemeDB.fallback_font, box.position + Vector2(-2, 6), "NEW", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Palette.INK)
+		var had: int = _signed[i][2]
+		if had > 0:
+			for pip: int in 3:
+				var at := Vector2(box.get_center().x + (pip - 1) * 12.0, box.end.y - 1.0)
+				var shape := PackedVector2Array([at + Vector2(0, -5), at + Vector2(5, 0), at + Vector2(0, 5), at + Vector2(-5, 0)])
+				_signs.draw_colored_polygon(shape, Palette.GOLD if pip < had else Palette.PAGE_SHADE)
+				shape.append(shape[0])
+				_signs.draw_polyline(shape, Palette.INK, 1.2)
 
 
 ## Which keeping of a card is the best he has held, in words.
@@ -780,6 +982,8 @@ func press_rune(id: StringName) -> void:
 ## Its card says the new price, or what he can do with it now, and is struck by light. One that has just become
 ## his (`first`) lies on its back a moment and turns over: only then is its picture seen.
 func _bought(key: Variant, first: bool) -> void:
+	# What he buys here he is looking at.
+	_look(_tab, key)
 	if first:
 		_turning = key
 	_refresh()
@@ -838,8 +1042,18 @@ func _draw() -> void:
 		return
 	_draw_book()
 	# Beside Done: the card at the right has the corner to itself.
-	var records := record_words(inventory.records)
-	TitleCard.draw_text(self, records, content.position + Vector2(_done.size.x + 40.0, content.size.y - 12.0), TypeScale.BODY, Palette.GOLD, TypeScale.outline_of(TypeScale.BODY))
+	# The arrow that points back, before Done.
+	var back := content.position + _done.position + Vector2(-12.0, _done.size.y / 2.0)
+	var arrow := PackedVector2Array([back + Vector2(-20, 0), back + Vector2(0, -13), back + Vector2(-6, 0), back + Vector2(0, 13)])
+	draw_colored_polygon(arrow, Palette.LIT if _done.has_focus() else Palette.IDLE)
+	var foot := content.position + Vector2(0.0, content.size.y - 12.0)
+	# How much of the whole book is his, as a bar and in numbers.
+	var whole := in_all()
+	var bar := Rect2(foot.x + 4.0, foot.y - 13.0, 130.0, 10.0)
+	draw_rect(bar.grow(2.0), Palette.INK)
+	draw_rect(bar, Palette.PANEL)
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * whole[0] / float(maxi(whole[1], 1)), bar.size.y)), Palette.GOLD)
+	TitleCard.draw_text(self, "%d / %d collected" % whole, Vector2(bar.end.x + 12.0, foot.y), TypeScale.SMALL, Palette.TEXT, TypeScale.outline_of(TypeScale.SMALL))
 
 
 ## The book, in cut paper (BookArt). As the collection opens it comes up shut from under the screen, stops in the

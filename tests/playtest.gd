@@ -3807,6 +3807,40 @@ func _check_menu_pages() -> void:
 	var stepped := shelf._tab == tabs.UPGRADES
 	await _press(&"skill_3")
 	_expect("Q and E go between the tabs, round at the ends", stepped and shelf._tab == tabs.ENEMIES)
+	# What is his was all looked at as the book opened. What he comes by after is new until the mark is on it.
+	for key: Variant in shelf._keys:
+		shelf._look(tabs.ENEMIES, key)
+	await process_frame
+	var none_new := not shelf._keys.any(func(key: Variant) -> bool: return shelf.is_new(tabs.ENEMIES, key)) and not shelf._marks[tabs.ENEMIES].fresh
+	var stranger: String = shelf._keys.filter(func(key: Variant) -> bool: return not shelf.has(tabs.ENEMIES, key))[0]
+	bag.met.append(stranger)
+	shelf.show_tab(tabs.ENEMIES, false)
+	var was_new: bool = shelf.is_new(tabs.ENEMIES, stranger) and shelf._marks[tabs.ENEMIES].fresh
+	(shelf.card(stranger) as Control).grab_focus()
+	await process_frame
+	await process_frame
+	_expect("what he comes by is marked new in the book and on its ribbon until the mark has been on it", none_new and was_new and not shelf.is_new(tabs.ENEMIES, stranger) and not shelf._marks[tabs.ENEMIES].fresh)
+	bag.met.erase(stranger)
+	bag.looked.erase(CollectionView._name_of(tabs.ENEMIES, stranger))
+	shelf.only_buyable = true
+	shelf.show_tab(tabs.UPGRADES, false)
+	var only: bool = shelf._keys.all(func(key: Variant) -> bool: return shelf.can_buy(tabs.UPGRADES, key)) and shelf._keys.size() < Boons.offered().size()
+	shelf.only_buyable = false
+	shelf.show_tab(tabs.ENEMIES)
+	var whole: Array[int] = shelf.in_all()
+	shelf.show_tab(tabs.ARTIFACTS)
+	var no_way_back: bool = not shelf._prev.visible and shelf._next.visible
+	(shelf._cards[CollectionView.ACROSS - 1] as Control).grab_focus()
+	await _press(&"ui_right")
+	var turned: bool = shelf.page() == 1 and root.gui_get_focus_owner() == shelf._cards[CollectionView.ACROSS * CollectionView.ROWS] and shelf._prev.visible
+	await _press(&"ui_left")
+	var back_again: bool = shelf.page() == 0 and root.gui_get_focus_owner() == shelf._cards[CollectionView.ACROSS - 1]
+	shelf._next.chosen.emit()
+	_expect("right on a page's last card and left on its first turn the page with the mark, and the arrows beside the book turn it too",
+		no_way_back and turned and back_again and shelf.page() == 1 and shelf.heading == "" and shelf.hint == "")
+	shelf.show_tab(tabs.ENEMIES)
+	_expect("the Can buy ribbon leaves only what he can pay for, the ribbons count what is his, and the foot counts the whole book: %s" % [whole],
+		only and shelf._keys.size() == CollectionView.enemies().size() and shelf._marks[tabs.ENEMIES].count == "%d/%d" % [shelf.count(tabs.ENEMIES), shelf._keys.size()] and whole[0] == his and whole[1] == holds.reduce(func(sum: int, many: int) -> int: return sum + many, 0))
 	(shelf.card("Spearmen") as Control).grab_focus()
 	await process_frame
 	_expect("an enemy he has met is shown large and says what to do about it", shelf._shown.title == "Spearmen" and shelf._shown.body.contains("thrust") and not shelf._shown.face_down and shelf._shown.draw_window.is_valid())
@@ -3815,13 +3849,15 @@ func _check_menu_pages() -> void:
 	_expect("one he has not lies face down with no name", shelf.card("Archers").face_down and shelf._shown.face_down and shelf._shown.title == "" and shelf._says.text.begins_with("Not yet met"))
 	shelf._done.mark_quietly()
 	var reached := {}
-	for line: int in shelf._lines.size():
+	# A line with nothing to stop on is none: the button under the shown card is not there for the dead.
+	var stops: int = shelf._lines.filter(func(row: Array) -> bool: return row.any(func(stop: Control) -> bool: return stop.visible)).size()
+	for line: int in stops:
 		await _press(&"ui_down")
 		reached[root.gui_get_focus_owner()] = true
 		await _press(&"ui_right")
 		await _press(&"ui_left")
 		reached[root.gui_get_focus_owner()] = true
-	_expect("the keys reach every line of a tab and come round to Done", reached.size() == shelf._lines.size() and root.gui_get_focus_owner() == shelf._done)
+	_expect("the keys reach every line of a tab and come round to Done", reached.size() == stops and root.gui_get_focus_owner() == shelf._done)
 	shelf.show_tab(tabs.SIDES)
 	(shelf.card(&"nifl") as Control).grab_focus()
 	await process_frame
