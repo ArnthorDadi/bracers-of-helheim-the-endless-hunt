@@ -11,8 +11,7 @@ extends ScreenFrame
 ## A click on a card, or the button under the shown one, buys an upgrade or a rune, and makes a main rune he knows
 ## the one every hunt begins with.
 
-## Buy or Cancel on a card: a small tag as wide as the card has room for, its word in the middle. The marked one is
-## filled.
+## Buy or Cancel on a card, as wide as the card has room for, its word in the middle.
 class AskTag extends Control:
 	signal chosen
 	var words := ""
@@ -34,14 +33,27 @@ class AskTag extends Control:
 			accept_event()
 			chosen.emit()
 
+	## Buy is a filled, rounded button: brighter and ringed when marked. Cancel is only its word, underlined: gold
+	## and underlined thicker when marked.
 	func _draw() -> void:
-		var edge := Palette.LIT if strong or has_focus() else Palette.QUIET
-		draw_rect(Rect2(Vector2.ZERO, size), Palette.LIT if has_focus() else Palette.PANEL)
-		draw_rect(Rect2(Vector2.ZERO, size), edge, false, 2.0)
 		var font := ThemeDB.fallback_font
 		var letters := int(clampf(size.y * 0.56, 10.0, 18.0))
 		var base := (size.y + font.get_ascent(letters) - font.get_descent(letters)) / 2.0
-		draw_string(font, Vector2(0.0, base), words, HORIZONTAL_ALIGNMENT_CENTER, size.x, letters, Palette.INK if has_focus() else edge if strong else Palette.TEXT)
+		if strong:
+			var pill := StyleBoxFlat.new()
+			pill.bg_color = Palette.LIT if has_focus() else Palette.LIT.darkened(0.25)
+			pill.set_corner_radius_all(int(size.y / 2.0))
+			pill.anti_aliasing = true
+			if has_focus():
+				pill.set_border_width_all(2)
+				pill.border_color = Palette.TEXT
+			draw_style_box(pill, Rect2(Vector2.ZERO, size))
+			draw_string(font, Vector2(0.0, base), words, HORIZONTAL_ALIGNMENT_CENTER, size.x, letters, Palette.INK)
+			return
+		var ink := Palette.LIT if has_focus() else Palette.TEXT
+		var wide := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x
+		draw_string(font, Vector2(0.0, base), words, HORIZONTAL_ALIGNMENT_CENTER, size.x, letters, ink)
+		draw_line(Vector2((size.x - wide) / 2.0, base + 3.0), Vector2((size.x + wide) / 2.0, base + 3.0), ink, 2.0 if has_focus() else 1.0)
 
 
 enum Tab { UPGRADES, MAINS, SUPPORTS, ARTIFACTS, SIDES, ENEMIES }
