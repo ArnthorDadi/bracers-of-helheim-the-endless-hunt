@@ -114,6 +114,8 @@ var _asking := -1
 var _ask_from: Control
 var _asked: Tween
 var _shake := 0.0
+## The thing whose card is turning away after he bought it: it keeps its old face until its back is up.
+var _turning: Variant = null
 ## What the purse says he has: it counts down to what he has after he has paid.
 var _souls_said := 0.0
 var _renown_said := 0.0
@@ -218,6 +220,7 @@ func _process(delta: float) -> void:
 ## Lays out the cards of a tab. `marked` puts the mark on its first card.
 func show_tab(tab: int, marked := true) -> void:
 	_unask()
+	_turning = null
 	_tab = tab
 	tabs.show_tab(tab)
 	for card: DealtCard in _cards:
@@ -408,6 +411,16 @@ func _refresh() -> void:
 	queue_redraw()
 
 
+func _is_turning(key: Variant) -> bool:
+	return _turning != null and typeof(_turning) == typeof(key) and _turning == key
+
+
+func _turned(key: Variant) -> void:
+	if _is_turning(key):
+		_turning = null
+		_refresh()
+
+
 func _say_purse() -> void:
 	var souls := ceili(_souls_said - 0.001)
 	clear_purse()
@@ -478,7 +491,7 @@ func _offer() -> void:
 
 ## Makes a card say all of one thing: which game it is of, its name, picture and words, and how rare it looks.
 func dress(shown: DealtCard, tab: int, key: Variant) -> void:
-	var mine := has(tab, key)
+	var mine: bool = has(tab, key) and not _is_turning(key)
 	shown.face_down = not mine and tab > Tab.ARTIFACTS
 	shown.aside = not mine and tab <= Tab.ARTIFACTS
 	shown.kept = DealtCard.Kept.PLAINLY
@@ -768,12 +781,16 @@ func press_rune(id: StringName) -> void:
 ## Its card says the new price, or what he can do with it now, and is struck by light. One that has just become
 ## his (`first`) lies on its back a moment and turns over: only then is its picture seen.
 func _bought(key: Variant, first: bool) -> void:
+	if first:
+		_turning = key
 	_refresh()
 	var bought := card(key)
 	if first:
 		_shown.unlock()
 		if bought != null:
 			bought.unlock()
+		# Its new face is put on behind its back.
+		create_tween().tween_callback(_turned.bind(key)).set_delay(DealtCard.TURN_AWAY * 0.6)
 		return
 	if bought != null:
 		bought.burst(bought.rank)

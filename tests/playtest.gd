@@ -3888,6 +3888,11 @@ func _check_menu_pages() -> void:
 	shelf._buy.grab_focus()
 	await _press(&"ui_accept")
 	await _press(&"ui_accept")
+	var old_face: bool = frost.aside and bag.known.has(&"nifl")
+	# Its new face is put on once its back is up.
+	for frame: int in 20:
+		await process_frame
+	_expect("a card he has just bought keeps its old face until it has turned away", old_face and not frost.aside)
 	var frost_known: bool = bag.known.has(&"nifl") and bag.renown == 0 and bag.main_rune == &"mjolnir" and shelf._buy.text == "Make it your main rune" and not frost.aside and root.gui_get_focus_owner() == shelf._buy
 	await _press(&"ui_accept")
 	_expect("the button under a card carves a rune for renown, then makes a skill his main rune, and goes when there is no more to do",

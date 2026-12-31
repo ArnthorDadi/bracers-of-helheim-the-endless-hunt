@@ -67,6 +67,10 @@ const BOUNCE := 0.22
 const TURN_OVER := 0.24
 ## How long a card that has just become his lies on its back before it turns over.
 const REVEAL_HOLD := 0.7
+## How long it takes to turn away onto its back first. Until half of this its old face is still seen.
+const TURN_AWAY := 0.22
+## The most of a second one frame moves a card that is coming in.
+const LONGEST_STEP := 0.034
 ## A card that becomes his bursts as one of this rank at the least, whatever it is: it is a thing to be glad of.
 const REVEAL_BURST := 2
 const CHARGE: Array[float] = [0.0, 0.0, 0.4, 0.72]
@@ -214,10 +218,12 @@ func enter(wait: float, from: Vector2, order: int, turns_at := -1.0) -> void:
 	_place_paper()
 
 
-## It has just become his, where it lies: it is on its back for `REVEAL_HOLD`, trembling, and then turns over to show
-## what it is, in a burst of light.
+## It has just become his, where it lies: it turns away onto its back, lies there for `REVEAL_HOLD`, trembling, and
+## turns over again to show what it is, in a burst of light. Whoever dresses it gives it its new face once its back
+## is up, `TURN_AWAY` / 2 from now.
 func unlock() -> void:
-	enter(-FLY, Vector2.ZERO, 0, REVEAL_HOLD)
+	enter(-FLY, Vector2.ZERO, 0, TURN_AWAY + REVEAL_HOLD)
+	Sound.play(&"card_flip")
 	_held = REVEAL_HOLD
 	_least_burst = REVEAL_BURST
 	_landed = true
@@ -289,7 +295,8 @@ static func _hue_of(of_rank: int, die: float) -> Color:
 ## One frame of its way in, and where its paper is for it.
 func _come_in(delta: float) -> void:
 	var before := _since
-	_since += delta
+	# A frame that took long, as the one he bought it in can, does not skip its beginning.
+	_since += minf(delta, LONGEST_STEP)
 	if before <= _wait and _since > _wait:
 		Sound.play(&"card_deal", 0.0, _step_up())
 	if not _landed and _since >= _wait + FLY:
@@ -333,6 +340,9 @@ func _place_paper() -> void:
 		if _turns_at >= 0.0:
 			var over := clampf((_since - _turns_at) / TURN_OVER, 0.0, 1.0)
 			turned = PI * (1.0 - smoothstep(0.0, 1.0, over))
+			# One that is unlocked lay face up: it turns away first.
+			if _least_burst > 0:
+				turned *= smoothstep(0.0, 1.0, clampf(_since / TURN_AWAY, 0.0, 1.0))
 			grown += 0.16 * sin(over * PI)
 			# Face down it spins flat and only rocks: it must not show what it is.
 			lean += signf(lean) * TAU * left * moves
