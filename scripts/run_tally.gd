@@ -8,7 +8,6 @@ const NO_HAND := &""
 var kills := 0
 ## What the bosses he felled have paid him.
 var souls := 0
-var renown := 0
 ## Seconds of fighting.
 var seconds := 0.0
 ## The rune of a weapon -> the health it took from the dead.

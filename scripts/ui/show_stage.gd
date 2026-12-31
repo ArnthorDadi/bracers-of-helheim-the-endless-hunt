@@ -67,6 +67,8 @@ func play(enemy: Draugr, real: Level) -> void:
 	hunter.place(real.player.ground)
 	level.player_field = level.map.distance_field(DungeonMap.to_cell(hunter.ground), Level.FIELD_LIMIT)
 	shown = level.spawn(load(enemy.scene_file_path) as PackedScene, enemy.ground)
+	shown.rolled = enemy.rolled
+	shown.take_numbers()
 	if enemy.elite_at >= 0:
 		shown.make_elite(enemy.elite_at)
 	if shown is Boss:

@@ -101,6 +101,12 @@ var lies_at := PI / 2.0
 var kind_name := "Draugr"
 ## Shown the first time the player meets this kind. Kinds without a trick have none.
 var tip_title := ""
+## How he rose (Keeping): `rolled` is the die, `kept` what his kind can be on this hunt. Worn is the kind as it was.
+var rolled := Keeping.WORN
+## How rare he rose (Keeping): the die, and what he is. Common is the kind as it was.
+var rolled_rare := 0
+var rare := 0
+var kept := Keeping.WORN
 ## For each name an enemy was spoken of by: what to do about its kind, so a fall can say it again.
 static var tips_heard: Dictionary[String, String] = {}
 var tip := ""
@@ -185,10 +191,25 @@ func setup(p_level: Level, at: Vector2) -> void:
 ## there. Not all of a kind are as fast as each other, but bosses are.
 func take_numbers() -> void:
 	var has := Bare.strength_of(self)
+	grade()
+	has.x *= Keeping.DEAD_HEALTH[kept] * Keeping.DEAD_RARE_HEALTH[rare]
+	has.y *= Keeping.DEAD_DAMAGE[kept] * Keeping.DEAD_RARE_DAMAGE[rare]
 	health = has.x * (health / max_health)
 	max_health = has.x
 	damage = has.y
 	_speed = has.z * (1.0 if self is Boss else _own_pace)
+
+
+## The name on his card in the collection. Empty for one who has none.
+func card_title() -> String:
+	return tip_title
+
+
+## Settles how he is kept from his roll: no better than one step above the best of his kind ever slain.
+func grade() -> void:
+	kept = Keeping.within(Inventory.BEST_ENEMY + card_title(), rolled) if card_title() != "" and Keeping.reach != null else Keeping.WORN
+	rare = Keeping.within_rare(Inventory.BEST_ENEMY + card_title(), rolled_rare) if card_title() != "" and Keeping.reach != null else 0
+	_light_rim()
 
 
 ## A named one is printed on foil (foil.gdshader), one material for them all. An elite's lit edge is its own colour, a boss's is gold: they are told from the crowd at a glance.
@@ -198,8 +219,9 @@ func _light_rim() -> void:
 		return
 	if self is Boss:
 		drawn.light(BOSS_RIM)
-	elif elite_name != "":
-		drawn.light(elite_color.lightened(0.25))
+	elif elite_name != "" or kept == Keeping.MINT or rare > 0:
+		# A mint one of the crowd is on foil too, lit white, and a rare one in the colour of how rare he is.
+		drawn.light(elite_color.lightened(0.25) if elite_name != "" else (Growth.TIERS[rare][2] as Color) if rare > 0 else Color.WHITE)
 		if _foil == null:
 			_foil = ShaderMaterial.new()
 			_foil.shader = FOIL

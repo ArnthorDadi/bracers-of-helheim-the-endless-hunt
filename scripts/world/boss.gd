@@ -47,6 +47,10 @@ func setup(p_level: Level, at: Vector2) -> void:
 	shard_count = 45
 
 
+func card_title() -> String:
+	return title
+
+
 ## The grunt of the bosses is deep as it is.
 func cry_pitch() -> float:
 	return 1.0

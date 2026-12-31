@@ -83,6 +83,8 @@ const SHAPED: Dictionary = {
 var held: Array[StringName] = []
 ## How the card of each he holds was kept, as Keeping counts it. One not here is plain.
 var kept: Dictionary[StringName, int] = {}
+## How rare the card of each he holds is (Keeping). One not here is common.
+var rare: Dictionary[StringName, int] = {}
 ## Kills since Eldhrimnir last fed him, and the max health it has given him in this run.
 var fed := 0
 var grown := 0
@@ -120,26 +122,26 @@ static func keeps(id: StringName) -> bool:
 
 ## What it changes when its card was kept so. One with a price gives its boon whole, a whole thing often, and its
 ## price is what gives way: smaller from a card in a case, larger from one kept badly. One without gives more or less.
-static func gives_kept(id: StringName, keeping: int) -> Array[StatMod]:
+static func gives_kept(id: StringName, keeping: int, rarity := 0) -> Array[StatMod]:
 	var all := gives(id)
 	if not keeps(id):
 		return all
 	if has_price(id):
-		all[1].value /= Keeping.times(keeping)
+		all[1].value /= Keeping.card_times(keeping, rarity)
 	else:
-		all[0].value *= Keeping.times(keeping)
+		all[0].value *= Keeping.card_times(keeping, rarity)
 	return all
 
 
 ## Its words with the number that gives way changed to match.
-static func says_kept(id: StringName, keeping: int) -> String:
+static func says_kept(id: StringName, keeping: int, rarity := 0) -> String:
 	var words := says(id)
-	if keeping == Keeping.PLAIN or not keeps(id):
+	if (keeping == Keeping.PLAIN and rarity == 0) or not keeps(id):
 		return words
 	if not has_price(id):
-		return StatMod.scaled(words, Keeping.times(keeping))
+		return StatMod.scaled(words, Keeping.card_times(keeping, rarity))
 	var cut := words.find(". ")
-	return words if cut < 0 else words.substr(0, cut + 2) + StatMod.scaled(words.substr(cut + 2), 1.0 / Keeping.times(keeping))
+	return words if cut < 0 else words.substr(0, cut + 2) + StatMod.scaled(words.substr(cut + 2), 1.0 / Keeping.card_times(keeping, rarity))
 
 
 ## Whether it changes a second thing, to his cost.
@@ -213,11 +215,13 @@ func feast() -> bool:
 	return true
 
 
-func take(id: StringName, keeping := Keeping.PLAIN) -> void:
+func take(id: StringName, keeping := Keeping.PLAIN, rarity := 0) -> void:
 	if not row(id).is_empty() and not has(id):
 		held.append(id)
 		if keeping != Keeping.PLAIN:
 			kept[id] = keeping
+		if rarity != 0:
+			rare[id] = rarity
 
 
 ## Those that can be found and he does not hold, and that are none of `taken`.
@@ -232,7 +236,7 @@ func open(taken: Array[StringName] = []) -> Array[StringName]:
 func mods() -> Array[StatMod]:
 	var all: Array[StatMod] = []
 	for id: StringName in held:
-		all.append_array(gives_kept(id, kept.get(id, Keeping.PLAIN)))
+		all.append_array(gives_kept(id, kept.get(id, Keeping.PLAIN), rare.get(id, 0)))
 	if grown > 0:
 		all.append(StatMod.make(&"max_health", StatMod.Kind.FLAT, float(grown)))
 	# A skill holds back what artifacts add to its hit past SkillSpec.ARTIFACT_GAIN_MOST, so it must know them.

@@ -17,13 +17,16 @@ var ground: Vector2
 var worth := 1
 var _level: Level
 var _pulled := false
+## How many times what a shard of its worth gives: more from one of the dead who rose plain or mint.
+var times := 1.0
 var _speed := START_SPEED
 var _age := 0.0
 
 
 ## `flying` shards come to him from anywhere: a boss's.
-static func create(level: Level, at: Vector2, p_worth: int, flying := false) -> ExpShard:
+static func create(level: Level, at: Vector2, p_worth: int, flying := false, p_times := 1.0) -> ExpShard:
 	var shard := ExpShard.new()
+	shard.times = p_times
 	shard._level = level
 	shard.ground = at
 	shard.worth = p_worth
@@ -65,7 +68,7 @@ func color() -> Color:
 func take() -> void:
 	Sound.play(&"pickup", -12.0, 1.5)
 	var bag := _level.player.inventory
-	if bag.growth.earn(bag.growth.scaled(Growth.pays(worth), bag.stat(&"shard_worth", 1.0))) > 0:
+	if bag.growth.earn(bag.growth.scaled(Growth.pays(worth), bag.stat(&"shard_worth", 1.0) * times)) > 0:
 		_level.leveled.emit()
 	queue_free()
 

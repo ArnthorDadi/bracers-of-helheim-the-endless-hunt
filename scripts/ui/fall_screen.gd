@@ -13,6 +13,8 @@ const DEAF := 0.35
 ## From the bottom of the screen up to the buttons.
 const FOOT := 76.0
 const GAP := 56
+## Seconds the page stands before what the hunt raised is shown over it.
+const RAISE_AT := 1.8
 
 var player: Player
 ## The real seconds of this frame, which slow motion does not stretch.
@@ -22,6 +24,12 @@ var page: RunPage
 var _ending := false
 var _buttons := HBoxContainer.new()
 var _armed := false
+## What the hunt raised in his collection (RaisedView.raised_in), shown card by card over the page before the ways
+## on are offered, and whose collection it is.
+var raised: Array[Array] = []
+var keep: Inventory
+var raise := RaisedView.new()
+var _raise_shown := false
 ## A line over the buttons for one who falls for the first time. Empty for none.
 var lesson := ""
 ## A menu lies over this: it is not seen, and its buttons are no stops, so no key of the menu's presses one.
@@ -41,6 +49,10 @@ func _ready() -> void:
 	_buttons.add_theme_constant_override("separation", GAP)
 	_buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_buttons)
+	add_child(raise)
+	raise.done.connect(func() -> void:
+		if page != null:
+			page.raised_at = page.page_age())
 	visible = false
 
 
@@ -60,7 +72,24 @@ func show_ending(level: Level) -> void:
 	_offer_page()
 
 
+## What the hunt raised is still to be shown, or is being shown.
+func is_raising() -> bool:
+	return page != null and not raised.is_empty() and (not _raise_shown or raise.is_open())
+
+
+## A key while it is: the cards come at once, the one that lies there turns, or the next comes.
+func hurry_raise() -> void:
+	if not _raise_shown and _heard():
+		_raise_shown = true
+		raise.open(keep, raised)
+	else:
+		raise.hurry()
+
+
 func _offer_page() -> void:
+	_raise_shown = false
+	for one: Array in raised:
+		page.raised.append(RaisedView.words_of(one))
 	Sound.hush(true)
 	_offer([["Hunt again", &"use", again], ["Back to the menu", &"restart", home]])
 
@@ -137,6 +166,8 @@ func _offer(ways: Array) -> void:
 
 func _shut() -> void:
 	visible = false
+	raise.visible = false
+	raised = []
 	if page != null:
 		page = null
 		_ending = false
@@ -164,8 +195,10 @@ func _process(_delta: float) -> void:
 	page.update(clock.call())
 	_buttons.reset_size()
 	_buttons.position = Vector2((size.x - _buttons.size.x) / 2.0, size.y - FOOT)
+	if not _raise_shown and not covered and not raised.is_empty() and page.page_age() >= RAISE_AT:
+		hurry_raise()
 	# Not while the key that chooses is still down from the fight: it must be let go first.
-	if not _armed and not covered and _heard() and not buttons().is_empty() and not Input.is_action_pressed(&"ui_accept"):
+	if not _armed and not covered and not is_raising() and _heard() and not buttons().is_empty() and not Input.is_action_pressed(&"ui_accept"):
 		_armed = true
 		for button: CarvedButton in buttons():
 			button.focus_mode = Control.FOCUS_ALL

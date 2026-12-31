@@ -41,6 +41,9 @@ func setup(p_level: Level, at: Vector2) -> void:
 ## She has no numbers of her own: they are the seer's, and more.
 func take_numbers() -> void:
 	var hers := Bare.in_round(Bare.numbers_of(&"seer"), Bare.stage_from(self))
+	grade()
+	hers.x *= Keeping.DEAD_HEALTH[kept] * Keeping.DEAD_RARE_HEALTH[rare]
+	hers.y *= Keeping.DEAD_DAMAGE[kept] * Keeping.DEAD_RARE_DAMAGE[rare]
 	health = hers.x * HEL_HEALTH * (health / max_health)
 	max_health = hers.x * HEL_HEALTH
 	damage = hers.y * HEL_DAMAGE

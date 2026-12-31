@@ -77,17 +77,16 @@ func show_menu() -> void:
 	var broken := save_path != "" and FileAccess.file_exists(save_path) and not SaveFile.can_read(save_path)
 	_read_bag()
 	_art.depth = _bag.records["deepest"]
-	var note := "Hunt your way out of Hel: %d stages, beginning with %s" % [Bare.length, RuneLibrary.find(first_skill()).title]
+	# No row has a line under the list. Only what he must know is said there: a save or his numbers that cannot be read.
+	var note := ""
 	if broken:
 		note = "Your save cannot be read. It is set aside, and you start with nothing"
 	elif Bare.unreadable:
 		note = "balance.cfg cannot be read. Playing with the shipped numbers"
-	elif Bare.is_tuned():
-		note += ". Your changes from balance.cfg are on"
 	_art.add_row("New hunt", play, TitleGate.Mood.READY, note, DANGER if broken or Bare.unreadable else MenuList.NOTE)
-	_art.add_row("Collection", show_collection, TitleGate.Mood.MARKS, "%d %s and %d renown to spend on upgrades and runes" % [_bag.souls, "soul" if _bag.souls == 1 else "souls", _bag.renown])
-	_art.add_row("Settings", show_settings, TitleGate.Mood.MARKS, "Sound, screen and controls")
-	_art.add_row("Quit", get_tree().quit, TitleGate.Mood.LEAVE, "They will wait", MenuList.NOTE, DANGER)
+	_art.add_row("Collection", show_collection, TitleGate.Mood.MARKS, "")
+	_art.add_row("Settings", show_settings, TitleGate.Mood.MARKS, "")
+	_art.add_row("Quit", get_tree().quit, TitleGate.Mood.LEAVE, "", MenuList.NOTE, DANGER)
 	_art.show_rows(true)
 
 
@@ -153,7 +152,7 @@ func ask_wipe() -> void:
 	var menu := MenuList.new()
 	menu.carved = true
 	menu.add_heading("Delete all your progress?", 24)
-	menu.add_note("Souls, renown, upgrades, runes and all you have found.", Palette.TEXT)
+	menu.add_note("Souls, upgrades, runes and all you have found.", Palette.TEXT)
 	menu.add_note("").custom_minimum_size.y = 6
 	menu.add_item("Keep it", show_settings)
 	menu.tint(menu.add_item("Delete it", func() -> void:

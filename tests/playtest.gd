@@ -273,7 +273,8 @@ func _check_fight_sounds() -> void:
 	# With the starting runes, time can run out in the middle of the boss fight.
 	var level := _main.level
 	var fighting := level.boss != null and level.awake.has(level.boss) and not _main.player.is_dead()
-	_expect("boss music plays for the boss only", Sound.music_playing == (&"boss" if fighting else &"dungeon"))
+	# One who fell to the boss hears neither: how strong the bot's hunt was is not what is checked here.
+	_expect("boss music plays for the boss only", _main.player.is_dead() or Sound.music_playing == (&"boss" if fighting else &"dungeon"))
 
 
 ## "bare" and a number: the bot plays the run, as hard as it ships, with each skill in turn. For weighing, not a check.
@@ -1366,6 +1367,23 @@ func _check_scarce_health() -> void:
 	var before := [player.max_health(), player.health]
 	kill.call(1)
 	_expect("the fiftieth kill gives 1 max health and heals 1", before == [33.0, 10.0] and player.max_health() == 34.0 and player.health == 11.0)
+	# One of the dead that rose mint leaves a soul where he falls. A worn one leaves none.
+	var souls_then: int = _main.keep.souls
+	var tally_then: int = player.tally.souls
+	var worn_foe := level.spawn(Level.DRAUGR, player.ground + Vector2(600, 0))
+	worn_foe.tip_title = "Archers"
+	worn_foe.kept = Keeping.MINT
+	level.on_enemy_died(worn_foe)
+	worn_foe.queue_free()
+	var none_for_worn: bool = _main.keep.souls == souls_then
+	var mint_foe := level.spawn(Level.DRAUGR, player.ground + Vector2(600, 0))
+	mint_foe.tip_title = "Archers"
+	mint_foe.kept = Keeping.MINT
+	mint_foe.rare = Keeping.LEGENDARY
+	level.on_enemy_died(mint_foe)
+	mint_foe.queue_free()
+	_expect("a legendary one of the dead leaves a soul, kept at once and counted for the hunt's end; a mint common one leaves none",
+		none_for_worn and _main.keep.souls == souls_then + Inventory.LEGENDARY_KILL_SOULS and player.tally.souls == tally_then + Inventory.LEGENDARY_KILL_SOULS)
 	kill.call(30)
 	_main._travel()
 	kill.call(20)
@@ -3262,6 +3280,16 @@ func _check_skill_bar() -> void:
 
 
 ## The run is won, and 240 frames of it have gone by: she has come, and he is on his way or gone.
+## What the hunt raised in his collection is shown over the page of the run: hurried through, card by card, waited
+## out, card by card, so the page under it can be checked.
+func _skip_raised() -> void:
+	var screen := _main.fall_screen
+	for i: int in 9000:
+		if not screen.is_raising():
+			return
+		await process_frame
+
+
 func _check_valkyrie() -> void:
 	var player := _main.player
 	var screen := _main.fall_screen
@@ -3273,7 +3301,10 @@ func _check_valkyrie() -> void:
 	_main._level_up()
 	_expect("no level is offered any more", not _main.level_view.visible and not paused)
 	player.inventory.growth.waiting -= 1
-	await _press(&"use")
+	await _skip_raised()
+	# The key hurries her on. Once she is done it would choose from the page instead: to fight again.
+	if not player.last_scene.is_done():
+		await _press(&"use")
 	for i: int in 60:
 		await process_frame
 	_expect("the page says what was won, and the mark is on fighting again", player.last_scene.is_done() and not player._body.visible and screen.page != null and screen.page._numbers[0][2] == "9 of 9" and screen.is_armed() and screen.buttons().size() == 2 and root.gui_get_focus_owner() == screen.buttons()[0] and not Sound.hushed)
@@ -3321,7 +3352,7 @@ func _check_fall() -> void:
 			break
 	var page := screen.page
 	_expect("the killer is named: %s" % page._killer, page.words == RunPage.FALL_WORDS and page._killer.begins_with("Slain by an Ancient"))
-	_expect("the end is summed up: %s" % [page._numbers], page._numbers[0][2] == "3 of %d" % Bare.length and page._numbers.size() == 6)
+	_expect("the end is summed up: %s" % [page._numbers], page._numbers[0][2] == "3 of %d" % Bare.length and page._numbers.size() == 5)
 	for i: int in 900:
 		if screen.is_armed() and root.gui_get_focus_owner() != null:
 			break
@@ -3689,9 +3720,9 @@ func _check_title() -> void:
 	_main._keep_souls()
 	_main.player.inventory.take_artifact(&"whetstone")
 	var earned := _read(path)
-	_expect("a boss pays renown, most the first time, and a stage souls, and an artifact is remembered: all of it saved at once",
-		earned.renown == Inventory.TROPHY_RENOWN + Main.BOSS_RENOWN and earned.souls == Inventory.souls_for(1) and earned.trophies[0] == 2 and earned.seen == ([&"whetstone"] as Array[StringName])
-		and _main.player.tally.souls == earned.souls and _main.player.tally.renown == earned.renown)
+	_expect("a stage pays souls, a boss is counted, and an artifact is remembered: all of it saved at once",
+		earned.souls == Inventory.souls_for(1) and earned.trophies[0] == 2 and earned.seen == ([&"whetstone"] as Array[StringName])
+		and _main.player.tally.souls == earned.souls)
 	_expect("and the run itself is not", earned.artifacts.held.is_empty())
 	await _press(&"ui_cancel")
 	await _choose("Back to the menu")
@@ -3714,7 +3745,7 @@ func _check_title() -> void:
 	_expect("he stands on the causeway's sheet, under the nearest ones", scene._picture.get_index() < scene._holder.get_index() and scene._holder.get_index() < scene._picture.front.get_index()
 		and scene._picture.spot(Vector2(0.0, 0.5), 1.0).distance_to(scene.size / 2.0) >= scene._picture.spot(Vector2(0.0, 0.5), 0.1).distance_to(scene.size / 2.0))
 	await chosen.call("Collection")
-	_expect("the collection's row says what he has to spend", scene._note.text.begins_with("%d soul" % earned.souls) and scene._note.text.contains("%d renown" % earned.renown))
+	_expect("no row has a line of words under the list", scene._note.text == "")
 	await chosen.call("Quit")
 	_expect("about to quit, the doors slam and he turns to you", scene.mood() == TitleGate.Mood.LEAVE and scene._open < 0.1 and scene._slammed and not scene._viking._from_behind)
 	await chosen.call("New hunt")
@@ -3767,7 +3798,6 @@ func _check_menu_pages() -> void:
 	var path := "user://playtest_pages_%d.json" % OS.get_process_id()
 	var first := Inventory.new()
 	first.take_trophy(1)
-	first.renown = Inventory.SKILL_PRICE
 	first.souls = first.boons.cost(VIGOR) + 1
 	first.seen.append(&"whetstone")
 	first.met.assign(["Spearmen", "lesson: move", Inventory.SIDE + "nifl"])
@@ -3777,70 +3807,298 @@ func _check_menu_pages() -> void:
 	await process_frame
 	var shelf := root.find_children("*", "CollectionView", true, false)[0] as CollectionView
 	var bag := shelf.inventory
-	var things := shelf._things
-	var overlap := false
-	for i: int in things.size():
-		overlap = overlap or range(i).any(func(other: int) -> bool: return things[other].get_global_rect().intersects(things[i].get_global_rect()))
-	_expect("the collection has every upgrade, rune, artifact, secondary weapon and enemy of a hunt, all inside the page and none over another: %d" % things.size(),
-		things.size() == Boons.offered().size() + CollectionView.runes().size() + CollectionView.artifacts().size() + Growth.SIDE.size() + CollectionView.enemies().size()
-		and things.all(func(thing: Control) -> bool: return shelf.content.get_global_rect().encloses(thing.get_global_rect()) and not thing.get_global_rect().intersects(shelf._done.get_global_rect()))
-		and not overlap)
-	_expect("and only what he has slain, bought, carved, held or met is lit", things.filter(func(thing: CollectionView.Thing) -> bool: return thing.lit).size() == 1 + 0 + bag.known.size() + 1 + 1 + 1)
-	_expect("its sections stand in their order: upgrades, main and support runes, artifacts and secondary weapons, enemies: %s" % [shelf._labels.map(func(label: Array) -> String: return ((label[0] as Callable).call() as String).split("   ")[0])],
-		shelf._labels.map(func(label: Array) -> String: return ((label[0] as Callable).call() as String).split("   ")[0]) == ["Upgrades", "Main runes", "Support runes", "Artifacts", "Secondary weapons", "Enemies"]
-		and shelf._runes[&"mjolnir"].position.y == shelf._runes[CollectionView.runes()[-1].id].position.y - (CollectionView.CELL + CollectionView.GAP + CollectionView.PRICE)
-		and shelf._sides[&"nifl"].position.x > shelf._relics[&"whetstone"].position.x and shelf._enemies["Spearmen"].position.y > shelf._relics[&"whetstone"].position.y)
-	(shelf._enemies["Spearmen"] as Control).grab_focus()
+	var tabs := CollectionView.Tab
+	_expect("it opens on the first of seven tabs with the mark on Done, so a held Enter buys nothing: %s" % [shelf.tabs.titles],
+		shelf._tab == tabs.UPGRADES and shelf.tabs.titles == (["Upgrades", "Main skills", "Support skills", "Artifacts", "Secondary weapons", "Enemies", "Level-up cards"] as Array[String])
+		and root.gui_get_focus_owner() == shelf._done and not _has_button("New hunt"))
+	var skills := CollectionView.runes().filter(func(rune: Rune) -> bool: return rune.is_skill()).size()
+	var holds: Array[int] = [Boons.offered().size(), skills, CollectionView.runes().size() - skills, CollectionView.artifacts().size(), Growth.SIDE.size(), CollectionView.enemies().size(), Growth.RISES.size() - 1]
+	var suits: Array[int] = [DealtCard.Suit.RISE, DealtCard.Suit.RUNE, DealtCard.Suit.RUNE, DealtCard.Suit.ARTIFACT, DealtCard.Suit.WEAPON, DealtCard.Suit.RUNE, DealtCard.Suit.RISE]
+	var his := 0
+	var laid := true
+	var scrolled := 0
+	for tab: int in holds.size():
+		shelf.show_tab(tab)
+		await process_frame
+		his += shelf.count(tab)
+		scrolled += int(shelf.pages() > 1)
+		var cards := shelf._cards
+		var window := shelf._shelf.get_global_rect()
+		laid = laid and cards.size() == holds[tab] and shelf.tabs.current == tab and root.gui_get_focus_owner() == cards[0]
+		for at: int in cards.size():
+			var here := cards[at].get_global_rect()
+			laid = laid and cards[at].suit == suits[tab] and cards[at].scale.x >= CollectionView.LEAST - 0.001
+			laid = laid and window.encloses(here)
+			laid = laid and cards[at].face_down == (tab > tabs.ARTIFACTS and not shelf.has(tab, shelf._keys[at]))
+			laid = laid and not range(at).any(func(other: int) -> bool: return other / CollectionView.SPREAD == at / CollectionView.SPREAD and cards[other].get_global_rect().intersects(here))
+	_expect("every tab holds all of its kind as cards of its game, side by side and none over another, and those with more than a page holds have more pages: %s" % [holds],
+		laid and scrolled == holds.filter(func(many: int) -> bool: return many > CollectionView.SPREAD).size())
+	_expect("only what he has bought, carved, found, held or met is his; the rest of what a hunt turns up lies face down: %d" % his, his == 0 + bag.known.size() + 1 + 1 + 2)
+	# Once the book lies open: while it is opening a tab is only shown.
+	for frame: int in 900:
+		await process_frame
+		if shelf._enter >= CollectionView.ENTER + CollectionView.SHOWS:
+			break
+	await _press(&"skill_4")
+	for frame: int in 6:
+		await process_frame
+	var stepped := shelf._tab == tabs.UPGRADES
+	# From the last tab to the first is all of the book: as many leaves go over as a turn has at most.
+	var riffled: bool = shelf._leaves == CollectionView.RIFFLE_MOST and shelf._turn < 1.0
+	for frame: int in 900:
+		await process_frame
+		if shelf._turn >= 1.0 and shelf._tab_next < 0:
+			break
+	await _press(&"skill_3")
+	for frame: int in 900:
+		await process_frame
+		if shelf._turn >= 1.0 and shelf._tab_next < 0 and shelf._printing == 0:
+			break
+	_expect("Q and E go between the tabs, round at the ends, and the leaves between go over", stepped and riffled and shelf._tab == tabs.RISES and shelf._turn >= 1.0)
+	shelf.show_tab(tabs.UPGRADES)
+	shelf._marks[tabs.MAINS].chosen.emit()
+	for frame: int in 6:
+		await process_frame
+	var near: bool = shelf._tab == tabs.MAINS and shelf._leaves == 1 and shelf.page() == 0 and root.gui_get_focus_owner() == null
+	shelf.show_tab(tabs.ENEMIES)
+	shelf._marks[tabs.SUPPORTS].chosen.emit()
+	for frame: int in 6:
+		await process_frame
+	_expect("a ribbon opens its tab at the first page with the mark on no card, by one leaf for the tab beside it and more for one further off: %d" % shelf._leaves,
+		near and shelf._tab == tabs.SUPPORTS and shelf.page() == 0 and shelf._leaves > 2)
+	shelf.show_tab(tabs.ENEMIES)
+	# What is his was all looked at as the book opened. What he comes by after is new until the mark is on it.
+	for key: Variant in shelf._keys:
+		shelf._look(tabs.ENEMIES, key)
 	await process_frame
-	_expect("an enemy he has met says what to do about it", shelf._card._title.text == "Spearmen" and shelf._card._text.text.contains("thrust"))
-	(shelf._enemies["Archers"] as Control).grab_focus()
+	var none_new := not shelf._keys.any(func(key: Variant) -> bool: return shelf.is_new(tabs.ENEMIES, key)) and not shelf._marks[tabs.ENEMIES].fresh
+	var stranger: String = shelf._keys.filter(func(key: Variant) -> bool: return not shelf.has(tabs.ENEMIES, key))[0]
+	bag.met.append(stranger)
+	shelf.show_tab(tabs.ENEMIES, false)
+	var was_new: bool = shelf.is_new(tabs.ENEMIES, stranger) and shelf._marks[tabs.ENEMIES].fresh
+	(shelf.card(stranger) as Control).grab_focus()
 	await process_frame
-	_expect("one he has not is a shape with no name", not shelf._enemies["Archers"].lit and shelf._card._title.text == "Not yet met" and not shelf._enemies["Archers"].pieces.is_empty())
-	(shelf._sides[&"nifl"] as Control).grab_focus()
 	await process_frame
-	_expect("a secondary weapon he has held says what it becomes", shelf._sides[&"nifl"].lit and not shelf._sides[&"storm"].lit and shelf._card._text.text.contains("Fimbulwinter"))
+	_expect("what he comes by is marked new in the book and on its ribbon until the mark has been on it", none_new and was_new and not shelf.is_new(tabs.ENEMIES, stranger) and not shelf._marks[tabs.ENEMIES].fresh)
+	bag.met.erase(stranger)
+	bag.looked.erase(CollectionView._name_of(tabs.ENEMIES, stranger))
+	# One a hunt has turned up better kept has a star on its card until the mark has been on it.
+	var best_before: Dictionary = bag.best.duplicate()
+	shelf.show_tab(tabs.ARTIFACTS, false)
+	shelf._look(tabs.ARTIFACTS, &"whetstone")
+	var no_star: bool = not shelf.is_raised(tabs.ARTIFACTS, &"whetstone")
+	bag.note_best(Inventory.BEST_ARTIFACT + "whetstone", Keeping.MINT)
+	shelf._refresh()
+	var starred: bool = shelf.is_raised(tabs.ARTIFACTS, &"whetstone") and shelf._signed[shelf._keys.find(&"whetstone")][3] and not shelf.is_new(tabs.ARTIFACTS, &"whetstone")
+	(shelf.card(&"whetstone") as Control).grab_focus()
+	await process_frame
+	await process_frame
+	_expect("a card that is better kept than when he last looked has a star, until the mark has been on it",
+		no_star and starred and not shelf.is_raised(tabs.ARTIFACTS, &"whetstone") and not shelf._signed[shelf._keys.find(&"whetstone")][3])
+	bag.best.clear()
+	bag.best.merge(best_before)
+	shelf.only_buyable = true
+	shelf.show_tab(tabs.UPGRADES, false)
+	var only: bool = shelf._keys.all(func(key: Variant) -> bool: return shelf.can_buy(tabs.UPGRADES, key)) and shelf._keys.size() < Boons.offered().size()
+	shelf.only_buyable = false
+	shelf.show_tab(tabs.ENEMIES)
+	var whole: Array[int] = shelf.in_all()
+	shelf.show_tab(tabs.UPGRADES)
+	var no_way_back: bool = not shelf._prev.visible and shelf._next.visible
+	shelf.show_tab(tabs.ARTIFACTS)
+	(shelf._cards[CollectionView.SPREAD / 2 + CollectionView.ACROSS - 1] as Control).grab_focus()
+	await _press(&"ui_right")
+	var turned: bool = shelf.page() == 1 and root.gui_get_focus_owner() == shelf._cards[CollectionView.SPREAD] and shelf._prev.visible
+	await _press(&"ui_left")
+	var back_again: bool = shelf.page() == 0 and root.gui_get_focus_owner() == shelf._cards[CollectionView.SPREAD / 2 + CollectionView.ACROSS - 1]
+	shelf._next.chosen.emit()
+	var unmarked: bool = root.gui_get_focus_owner() == null
+	await _press(&"ui_down")
+	_expect("a leaf turned by the arrow beside the book leaves the mark on no card, and a key then puts it on the leaf's first", unmarked and shelf.page() == 1 and root.gui_get_focus_owner() == shelf._cards[CollectionView.SPREAD])
+	_expect("right on a page's last card and left on its first turn the page with the mark, and the arrows beside the book turn it too",
+		no_way_back and turned and back_again and shelf.page() == 1 and shelf.heading == "" and shelf.hint == "")
+	shelf.show_tab(tabs.ENEMIES)
+	# Past a tab's last page lies the first page of the next, and before its first the last of the one before.
+	shelf.show_tab(tabs.MAINS)
+	shelf._page_by(-1)
+	for frame: int in 8:
+		await process_frame
+	var went_back: bool = shelf._tab == tabs.UPGRADES and shelf.page() == shelf.pages() - 1
+	shelf._page_by(1)
+	for frame: int in 8:
+		await process_frame
+	# A ribbon comes out alone: the others stay in the book.
+	for mark: Variant in shelf._marks:
+		mark.held = 0.0
+	for frame: int in 20:
+		await process_frame
+	shelf._marks[2].held = 1.0
+	for frame: int in 30:
+		await process_frame
+	_expect("a ribbon comes out of the book alone", shelf._marks[2].out > 0.9 and shelf._marks[0].out < 0.1 and shelf._marks[4].out < 0.1)
+	_expect("a page turns on through the whole book, from one tab into the next and back", went_back and shelf._tab == tabs.MAINS and shelf.page() == 0)
+	shelf.show_tab(tabs.ENEMIES)
+	_expect("the Can buy ribbon leaves only what he can pay for, the ribbons count what is his, and the foot counts the whole book: %s" % [whole],
+		only and shelf._keys.size() == CollectionView.enemies().size() and shelf._marks[tabs.ENEMIES].count == "%d/%d" % [shelf.count(tabs.ENEMIES), shelf._keys.size()] and whole[0] == his and whole[1] == holds.reduce(func(sum: int, many: int) -> int: return sum + many, 0))
+	(shelf.card("Spearmen") as Control).grab_focus()
+	await process_frame
+	_expect("an enemy he has met is shown large and says what to do about it", shelf._shown.title == "Spearmen" and shelf._shown.body.contains("thrust") and not shelf._shown.face_down and shelf._shown.draw_window.is_valid())
+	(shelf.card("Archers") as Control).grab_focus()
+	await process_frame
+	_expect("one he has not lies face down with no name", shelf.card("Archers").face_down and shelf._shown.face_down and shelf._shown.title == "" and shelf._says.text.begins_with("Not yet met"))
 	shelf._done.mark_quietly()
-	_expect("it opens with the mark on Done, so a held Enter buys nothing", root.gui_get_focus_owner() == shelf._done and not _has_button("New hunt"))
 	var reached := {}
-	for line: int in shelf._lines.size():
+	# A line with nothing to stop on is none: the button under the shown card is not there for the dead.
+	var stops: int = shelf._lines.filter(func(row: Array) -> bool: return row.any(func(stop: Control) -> bool: return stop.visible)).size()
+	for line: int in stops:
 		await _press(&"ui_down")
 		reached[root.gui_get_focus_owner()] = true
 		await _press(&"ui_right")
 		await _press(&"ui_left")
 		reached[root.gui_get_focus_owner()] = true
-	_expect("the keys reach every line of it and come round to Done", reached.size() == shelf._lines.size() and root.gui_get_focus_owner() == shelf._done)
+	_expect("the keys reach every line of a tab and come round to Done", reached.size() == stops and root.gui_get_focus_owner() == shelf._done)
+	shelf.show_tab(tabs.SIDES)
+	(shelf.card(&"nifl") as Control).grab_focus()
+	await process_frame
+	_expect("a secondary weapon he has held says what it becomes", not shelf.card(&"nifl").face_down and shelf.card(&"storm").face_down and shelf._shown.body.contains("Fimbulwinter") and shelf._says.text.contains("Fimbulwinter"))
+	shelf.show_tab(tabs.SUPPORTS)
+	(shelf._cards[-1] as Control).grab_focus()
+	for frame: int in 80:
+		await process_frame
+	_expect("the mark on a card further down brings its line into the window", shelf.page() > 0 and shelf._shelf.get_global_rect().encloses(shelf._cards[-1].get_global_rect()))
 	await _screenshot("title_collection")
-	var unseen := shelf._relics.values().filter(func(thing: CollectionView.Thing) -> bool: return not thing.lit)
+	shelf.show_tab(tabs.ARTIFACTS)
+	var unseen := shelf._cards.filter(func(card: DealtCard) -> bool: return card.aside)
+	var wanted: StringName = shelf._keys[shelf._cards.find(unseen[2])]
 	(unseen[2] as Control).grab_focus()
 	await process_frame
-	_expect("an artifact not found says so and keeps its name to itself", shelf._card.visible and shelf._card._title.text == "Not yet found")
+	var artifact_price := Inventory.artifact_price(wanted)
+	bag.souls += artifact_price
+	var had := bag.souls
+	await _press(&"ui_accept")
+	var offered: bool = shelf._buy.visible and shelf._buy.text == "Buy it" and shelf._shown.price == str(artifact_price) and shelf._shown.title != "" and shelf._shown.kept == DealtCard.Kept.BADLY
+	await _press(&"ui_accept")
+	var hidden: bool = not unseen[2].is_shown() and not shelf._shown.is_shown()
+	for frame: int in 70:
+		await process_frame
+	_expect("a card that has just become his lies on its back and then turns over", hidden and unseen[2].is_shown() and shelf._shown.is_shown() and unseen[2].is_settled())
+	_expect("an artifact he has never held is shown dimmed, and souls buy its worn card: %s" % wanted,
+		offered and bag.seen.has(wanted) and bag.souls == had - artifact_price and bag.best_of(Inventory.BEST_ARTIFACT + wanted) == Keeping.WORN and not unseen[2].aside and not shelf._buy.visible)
+	_expect("one he has is not for sale", not shelf.card(&"whetstone").aside and shelf.offer(tabs.ARTIFACTS, &"whetstone").is_empty())
 
-	var vigor := shelf._upgrades[VIGOR]
+	bag.meet("Wolves")
+	bag.meet("Archers")
+	bag.note_kill("Wolves", Keeping.WORN)
+	bag.note_kill("Wolves", Keeping.PLAIN)
+	shelf.show_tab(tabs.ENEMIES)
+	var wolves := shelf.card("Wolves")
+	wolves.grab_focus()
+	await process_frame
+	var wolves_said: String = shelf._says.text
+	shelf.card("Archers").grab_focus()
+	await process_frame
+	_expect("an enemy's card says how many of its kind he has slain and is kept as the best of them, and the line under it says a hunt can raise a harder one",
+		wolves.held == "2 slain" and wolves.kept == DealtCard.Kept.PLAINLY and wolves.note == "Enemy" and wolves_said.begins_with("Best slain: plain. A hunt can raise one mint")
+		and shelf.card("Archers").held == "Not yet slain" and shelf.card("Archers").kept == DealtCard.Kept.BADLY and shelf._says.text.begins_with("Slay one"))
+	shelf.show_tab(tabs.UPGRADES)
+	var vigor := shelf.card(VIGOR)
 	vigor.grab_focus()
 	await _press(&"ui_accept")
-	_expect("accept on an upgrade buys a rank, and its card says so at once", bag.boons.ranks[VIGOR] == 1 and bag.souls == 1 and vigor.rank == 1 and shelf._card._text.text.contains("1 of 5   +3 max health") and shelf._card._text.text.contains("3 more souls buy it"))
+	for frame: int in 20:
+		await process_frame
+	var lifted: bool = shelf._picked == shelf._keys.find(VIGOR) and shelf._shown.visible and shelf._shown.title == vigor.title and shelf._shown.scale.x > vigor.scale.x * 1.5 and vigor.modulate.a == 0.0
+	await _press(&"ui_cancel")
+	for frame: int in 20:
+		await process_frame
+	_expect("a click lifts a card off the page, large, over the middle of the book, and Esc lets it down again with the book still open",
+		lifted and shelf._picked == -1 and shelf.visible and not shelf._shown.visible and vigor.modulate.a == 1.0 and vigor.has_focus())
+	vigor.grab_focus()
+	await _press(&"ui_accept")
+	_expect("accept on a card buys nothing: it takes the mark to the button under the shown card, the one way to pay",
+		bag.boons.ranks[VIGOR] == 0 and bag.souls == 3 and root.gui_get_focus_owner() == shelf._buy and shelf._on == shelf._keys.find(VIGOR))
+	await _press(&"ui_accept")
+	_expect("accept on that button buys a rank, and it says what the next one lacks at once", bag.boons.ranks[VIGOR] == 1 and bag.souls == 1 and vigor.rank == 1 and vigor.held.begins_with("1 of 5")
+		and shelf._says.text == "" and shelf._buy.visible and shelf._buy.locked == "Need 3 more souls")
 	UiSound.heard.clear()
 	await _press(&"ui_accept")
 	_expect("one he cannot pay for refuses, with a sound", bag.boons.ranks[VIGOR] == 1 and bag.souls == 1 and UiSound.heard.has(&"deny"))
 
-	var frost := shelf._runes[&"nifl"]
+	shelf.show_tab(tabs.MAINS)
+	var frost := shelf.card(&"nifl")
+	bag.souls += Inventory.SKILL_PRICE
 	frost.grab_focus()
 	await process_frame
-	var frost_price: bool = shelf._card._text.text.contains("Click to carve it for 12 renown")
 	await _press(&"ui_accept")
-	var frost_known: bool = bag.known.has(&"nifl") and bag.renown == 0 and bag.main_rune == &"mjolnir" and shelf._card._text.text.contains("Click to make it your main rune")
+	var frost_price: bool = shelf._buy.text == "Carve it" and shelf._buy.trailing == "" and shelf._buy.locked == "" and frost.aside and frost.price == "12"
 	await _press(&"ui_accept")
-	_expect("renown carves a rune, and one more press on a skill makes it his main rune", frost_price and frost_known and bag.main_rune == &"nifl" and frost.chosen and not shelf._runes[&"mjolnir"].chosen)
-	shelf._runes[&"storm"].grab_focus()
+	var old_face: bool = frost.aside and bag.known.has(&"nifl")
+	# Its new face is put on once its back is up.
+	for frame: int in 20:
+		await process_frame
+	_expect("a card he has just bought keeps its old face until it has turned away", old_face and not frost.aside)
+	var frost_known: bool = bag.known.has(&"nifl") and bag.souls == 1 and bag.main_rune == &"mjolnir" and shelf._buy.text == "Make it your main rune" and not frost.aside and root.gui_get_focus_owner() == shelf._buy
+	await _press(&"ui_accept")
+	_expect("the button under a card carves a rune for souls, then makes a skill his main rune, and goes when there is no more to do",
+		frost_price and frost_known and bag.main_rune == &"nifl" and frost.held == "Your main rune" and not shelf._buy.visible and root.gui_get_focus_owner() == frost)
+	bag.note_best(Inventory.BEST_RUNE + "nifl", Keeping.WORN)
+	bag.note_best(Inventory.BEST_RUNE + "nifl", Keeping.MINT)
+	bag.note_best(Inventory.BEST_RUNE + "nifl", Keeping.PLAIN)
+	bag.note_best(Inventory.BEST_ARTIFACT + "whetstone", Keeping.WORN)
+	shelf._refresh()
+	shelf.show_tab(tabs.ARTIFACTS)
+	_expect("a card is shown as the best of it he has held: a mint rune stays mint after a plain one, a worn artifact is worn",
+		bag.best_of(Inventory.BEST_RUNE + "nifl") == Keeping.MINT and shelf.card(&"whetstone").kept == DealtCard.Kept.BADLY and shelf.card(&"whetstone").note.begins_with("Worn") and shelf.card(&"mjolnir") == null)
+	shelf.show_tab(tabs.MAINS)
+	_expect("a card he bought is a worn one until a hunt turns up a better", shelf.card(&"mjolnir").kept == DealtCard.Kept.BADLY and bag.best["rune: nifl"] == Keeping.MINT and shelf.card(&"nifl").kept == DealtCard.Kept.CASED)
+	# A card he has held mint is lifted with its worn and its plain beside it, and souls keep those out of his hunts.
+	shelf.show_tab(tabs.MAINS)
+	shelf.card(&"nifl").grab_focus()
 	await process_frame
 	await _press(&"ui_accept")
+	var frost_key := Inventory.BEST_RUNE + "nifl"
+	var souls_before := bag.souls
+	var reach_before: Variant = Keeping.reach
+	bag.souls += 100
+	shelf._refresh()
+	var all_three: bool = shelf.kinds(tabs.MAINS, &"nifl") == ([Keeping.WORN, Keeping.PLAIN, Keeping.MINT] as Array[int]) and shelf._extras.size() == 2 and shelf._bars.size() == 2 and shelf._bars[0].text == "Remove" and shelf._shown.scale.x < CollectionView.LIFTED
+	var had_souls := bag.souls
+	var worn_first: bool = not bag.bar(frost_key, Keeping.PLAIN) and shelf._bars[1].locked == "Worn first" and bag.souls == had_souls
+	shelf._bars[0].chosen.emit()
+	Keeping.limit(bag.best, bag.known, bag.barred)
+	var no_worn: bool = bag.is_barred(frost_key, Keeping.WORN) and bag.souls == had_souls - Inventory.bar_price(frost_key, Keeping.WORN) and Inventory.bar_price(frost_key, Keeping.WORN) == Inventory.card_price(frost_key) and Keeping.within(frost_key, Keeping.WORN) == Keeping.PLAIN and Keeping.within(frost_key, Keeping.PLAIN) == Keeping.PLAIN and shelf._bars[0].text == "Put back" and shelf._extras[0].aside
+	shelf._bars[1].chosen.emit()
+	Keeping.limit(bag.best, bag.known, bag.barred)
+	var refined: bool = Keeping.is_refined(frost_key) and is_equal_approx(Keeping.legendary_chance(frost_key, 0.04), 0.1) and is_equal_approx(Keeping.legendary_chance(Inventory.BEST_RUNE + "mjolnir", 0.04), 0.04) and shelf.is_refined(tabs.MAINS, &"nifl") and shelf._says.text.begins_with("Worn and plain are out")
+	var only_mint: bool = bag.souls == had_souls - Inventory.bar_price(frost_key, Keeping.WORN) - Inventory.bar_price(frost_key, Keeping.PLAIN) and Keeping.within(frost_key, Keeping.WORN) == Keeping.MINT and Keeping.within(frost_key, Keeping.PLAIN) == Keeping.MINT and Inventory.bar_price(frost_key, Keeping.PLAIN) > Inventory.bar_price(frost_key, Keeping.WORN)
+	had_souls = bag.souls
+	# They come back the other way: the worn waits for the plain.
+	var plain_back_first: bool = not bag.unbar(frost_key, Keeping.WORN) and shelf._bars[0].locked == "Plain first"
+	shelf._bars[1].chosen.emit()
+	var plain_back: bool = not bag.is_barred(frost_key, Keeping.PLAIN) and bag.is_barred(frost_key, Keeping.WORN)
+	shelf._bars[0].chosen.emit()
+	Keeping.limit(bag.best, bag.known, bag.barred)
+	_expect("souls keep a worse keeping of a card out of his hunts, the worn first and the plain after it for more, and with both out it comes legendary one time in ten, and they come back in the other way for nothing; the best he has held cannot be kept out",
+		all_three and worn_first and no_worn and only_mint and refined and plain_back_first and plain_back and not bag.is_barred(frost_key, Keeping.WORN) and bag.souls == had_souls and Keeping.within(frost_key, Keeping.WORN) == Keeping.WORN
+		and not bag.can_bar(frost_key, Keeping.MINT) and not bag.bar(Inventory.BEST_RUNE + "mjolnir", Keeping.WORN))
+	bag.barred.clear()
+	bag.souls = souls_before
+	bag.changed.emit()
+	Keeping.reach = reach_before
+	Keeping.kept_out = {}
+	await _press(&"ui_cancel")
+	shelf.show_tab(tabs.MAINS if RuneLibrary.find(&"storm").is_skill() else tabs.SUPPORTS)
+	shelf.card(&"storm").grab_focus()
+	await process_frame
+	await _press(&"ui_accept")
+	await _press(&"ui_accept")
 	_expect("a rune out of reach says what it does and how far off it is, and a press carves nothing",
-		shelf._card.visible and shelf._card._text.text.contains("12 more renown carves it") and shelf._card._text.text.contains("damage") and not bag.known.has(&"storm"))
+		shelf._buy.locked == "Need 11 more souls" and shelf._shown.body != "" and shelf._shown.title != "" and not bag.known.has(&"storm"))
+	await _press(&"ui_cancel")
 	await _press(&"ui_cancel")
 	await process_frame
 	var kept := _read(path)
 	_expect("Esc leaves for the menu, on the row it was opened from, and what he bought and chose is saved", not ScreenFrame.any_open() and not paused and (root.gui_get_focus_owner() as Button).text == "Collection"
-		and kept.known.has(&"nifl") and kept.renown == 0 and kept.main_rune == &"nifl" and kept.boons.ranks[VIGOR] == 1)
+		and kept.known.has(&"nifl") and kept.souls == 1 and kept.main_rune == &"nifl" and kept.boons.ranks[VIGOR] == 1)
 	await _choose("New hunt")
 	_main = await _wait_for_main()
 	_expect("the next hunt begins with it, and has what he bought", _main != null and _main.bare == &"nifl" and _main.player.skills[0].rune.id == &"nifl" and is_equal_approx(_main.player.max_health(), Bare.health + 3.0)
@@ -5890,7 +6148,7 @@ func _check_side_weapons() -> void:
 	view.take(2)
 	await process_frame
 	_expect("his first level offers a side weapon as its last card, never his main rune, and taking it arms him: %s" % Growth.title(last),
-		Growth.is_side(last) and Growth.side_rune(last).id != &"mjolnir" and not view.visible and growth.sides() == ([last % Growth.KEPT_STEP] as Array[int])
+		Growth.is_side(last) and Growth.side_rune(last).id != &"mjolnir" and not view.visible and growth.sides() == ([Growth.kind(last)] as Array[int])
 		and player.side_skills.size() == 1 and player.side_skills[0].rune.id == Growth.side_rune(last).id and player.skills.size() == 1)
 	# The two buttons under the cards: one deals them anew, a few times a hunt; one lets the level pass.
 	growth.waiting = 1

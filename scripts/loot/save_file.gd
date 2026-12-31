@@ -23,9 +23,15 @@ static func write(path: String, inventory: Inventory) -> bool:
 		"records": inventory.records,
 		"trophies": inventory.trophies,
 		"seen": inventory.seen.map(func(id: StringName) -> String: return String(id)),
+		"best": inventory.best,
+		"rarest": inventory.rarest,
+		"rarest_kept": inventory.rarest_kept,
+		"barred": inventory.barred,
+		"kills": inventory.kills,
+		"looked": inventory.looked,
+		"looked_tiers": inventory.looked_tiers,
 		"souls": inventory.souls,
 		"boons": inventory.boons.ranks,
-		"renown": inventory.renown,
 		"known": inventory.known.map(func(id: StringName) -> String: return String(id)),
 		"main": String(inventory.main_rune),
 	}
@@ -60,9 +66,51 @@ static func read(path: String, inventory: Inventory) -> Result:
 		for id: Variant in data[list] if data.get(list) is Array else []:
 			if id is String and not Artifacts.row(StringName(id)).is_empty() and not inventory.seen.has(StringName(id)):
 				inventory.seen.append(StringName(id))
+	# Saves from before the best keeping of a card was remembered have none. In place: a hunt notes into this very one.
+	inventory.best.clear()
+	var best: Variant = data.get("best")
+	for key: Variant in best if best is Dictionary else {}:
+		if key is String and _in_range(best[key], 0, Keeping.TIMES.size() - 1):
+			inventory.best[key] = int(best[key])
+	# Saves from before cards had a rarity have none: all he held was common. In place, as `best` is.
+	inventory.rarest.clear()
+	inventory.rarest_kept.clear()
+	var rarest: Variant = data.get("rarest")
+	var rarest_kept: Variant = data.get("rarest_kept")
+	for key: Variant in rarest if rarest is Dictionary else {}:
+		if key is String and _in_range(rarest[key], 0, Keeping.RARE_TIMES.size() - 1) and rarest_kept is Dictionary and _in_range(rarest_kept.get(key), 0, Keeping.TIMES.size() - 1):
+			inventory.rarest[key] = int(rarest[key])
+			inventory.rarest_kept[key] = int(rarest_kept[key])
+	inventory.barred.clear()
+	var barred: Variant = data.get("barred")
+	for key: Variant in barred if barred is Dictionary else {}:
+		if key is String and barred[key] is Array:
+			var kept_out: Array = (barred[key] as Array).filter(func(kept: Variant) -> bool: return _in_range(kept, 0, Keeping.TIMES.size() - 1)).map(func(kept: Variant) -> int: return int(kept))
+			if not kept_out.is_empty():
+				inventory.barred[key] = kept_out
+	# Saves from before the collection marked what is new have no list of what he looked at.
+	inventory.looked.clear()
+	var looked: Variant = data.get("looked")
+	inventory.looked_known = looked is Array
+	inventory.looked_tiers.clear()
+	var tiers: Variant = data.get("looked_tiers")
+	for name: Variant in tiers if tiers is Dictionary else {}:
+		if name is String and (tiers[name] is float or tiers[name] is int):
+			inventory.looked_tiers[name] = int(tiers[name])
+	for key: Variant in looked if looked is Array else []:
+		if key is String:
+			inventory.looked.append(key)
+	# Saves from before the slain were counted have none. In place too.
+	inventory.kills.clear()
+	var kills: Variant = data.get("kills")
+	for key: Variant in kills if kills is Dictionary else {}:
+		if key is String and _is_number(kills[key]) and int(kills[key]) > 0:
+			inventory.kills[key] = int(kills[key])
 	inventory.souls = int(data["souls"])
 	inventory.boons.unpack(data["boons"])
-	inventory.renown = int(data["renown"])
+	# A save from when there was renown too: it is souls now, one for one. Written back without it.
+	if _is_number(data.get("renown")):
+		inventory.souls += maxi(0, int(data["renown"]))
 	# In place: the rune library looks at this very list.
 	inventory.known.clear()
 	for id: String in data["known"]:
@@ -113,9 +161,9 @@ static func _parse(path: String) -> Dictionary:
 		data["souls"] = 0
 		data["boons"] = []
 	if version < 10:
-		data["renown"] = 0
 		data["known"] = RuneLibrary.STARTING.map(func(id: StringName) -> String: return String(id))
-	if version < 11 and data.get("boons") is Array:
+	# A save from before an upgrade was added has no rank of it.
+	if data.get("boons") is Array:
 		while data["boons"].size() < Boons.COUNT:
 			data["boons"].append(0)
 	return data if _is_valid(data) else {}
@@ -123,7 +171,7 @@ static func _parse(path: String) -> Dictionary:
 
 static func _is_valid(data: Dictionary) -> bool:
 	return _is_list(data.get("met"), -1, func(kind: Variant) -> bool: return kind is String) \
-		and _in_range(data.get("souls"), 0, 10000000) and _in_range(data.get("renown"), 0, 10000000) \
+		and _in_range(data.get("souls"), 0, 10000000) and (not data.has("renown") or _in_range(data.get("renown"), 0, 10000000)) \
 		and _is_list(data.get("known"), -1, func(id: Variant) -> bool: return id is String and RuneLibrary.find(StringName(id)) != null) \
 		and _is_list(data.get("boons"), Boons.COUNT, func(rank: Variant) -> bool: return _in_range(rank, 0, 100)) \
 		and data.get("records") is Dictionary and RECORDS.all(func(key: String) -> bool: return _in_range(data["records"].get(key), 0, 10000000))

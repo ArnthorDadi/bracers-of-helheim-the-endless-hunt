@@ -4,6 +4,8 @@ extends Node2D
 signal died
 ## Share of full health lost in one hit.
 signal hurt(share: float)
+## His second chance has just kept him alive.
+signal spared
 
 ## How much harder a critical hit lands.
 const CRIT_DAMAGE := 2.0
@@ -51,6 +53,8 @@ const HARDEST_BLOW := 0.5
 ## Seconds after a blow in which no other lands: what a swarm can do to him at its worst. A quarter second let
 ## a pack on the second map land four blows a second, full to dead in about four seconds; lone enemies strike slower than this.
 const HIT_GRACE := 0.4
+## Nothing hurts him for this long after his second chance has saved him.
+const SPARED_GRACE := 1.5
 ## How large he is drawn, against the size his pieces were cut for (VikingBody.FULL): a little lower than a draugr. Only looks:
 ## what hits him goes by his radius.
 const TALL := 0.65
@@ -437,6 +441,12 @@ func _lose(amount: float, heavy: bool, attacker: String, element: StringName) ->
 	amount = minf(amount * damage_taken(), max_health() * HARDEST_BLOW)
 	tally.suffer(attacker, minf(amount, health))
 	health = maxf(0.0, health - amount)
+	# His second chance: once a hunt the blow that kills him leaves him standing, and nothing hits him for a moment.
+	if health <= 0.0 and inventory.spare():
+		health = minf(Boons.worth(Boons.SECOND_CHANCE), max_health())
+		_grace_left = SPARED_GRACE
+		Sound.play(&"power_up")
+		spared.emit()
 	var share := amount / max_health()
 	hurt.emit(share)
 	# With a minus, so it is not mistaken for damage he deals.

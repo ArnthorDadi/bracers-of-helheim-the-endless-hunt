@@ -65,6 +65,14 @@ const STIR := 0.12
 const FLY := 0.3
 const BOUNCE := 0.22
 const TURN_OVER := 0.24
+## How long a card that has just become his lies on its back before it turns over.
+const REVEAL_HOLD := 0.7
+## How long it takes to turn away onto its back first. Until half of this its old face is still seen.
+const TURN_AWAY := 0.22
+## The most of a second one frame moves a card that is coming in.
+const LONGEST_STEP := 0.034
+## A card that becomes his bursts as one of this rank at the least, whatever it is: it is a thing to be glad of.
+const REVEAL_BURST := 2
 const CHARGE: Array[float] = [0.0, 0.0, 0.4, 0.72]
 ## What a rank throws about when it is shown: sparks, how far its rays reach, how hard the screen shakes.
 const SPARKS: Array[int] = [7, 18, 38, 90]
@@ -91,6 +99,19 @@ var kept := Kept.PLAINLY:
 	set(value):
 		kept = value
 		_print()
+## What it costs, as a number, at the right end of its foot line after the picture of `price_coin` (RuneArt's soul or
+## an older coin). Empty for one that is not for sale.
+var price := ""
+var price_coin := &"soul"
+## The cost calls for the eye: how much larger than itself it is drawn, and how far it leans, in radians.
+var price_swell := 0.0:
+	set(value):
+		if not is_equal_approx(price_swell, value):
+			price_swell = value
+			_print()
+var price_lean := 0.0
+## It lies with its back up and shows nothing of what it is: a thing not yet found, in a collection.
+var face_down := false
 ## Marked by a screen that walks its cards itself and never gives them the focus.
 var lit := false
 ## Steps back while another is marked.
@@ -102,11 +123,16 @@ var struck := 0.0
 
 ## It struck the table or was shown, and the screen should shake this many pixels.
 signal jolted(far: float)
+## Unlocked, it has turned away so far that its face is no longer seen: now is the time to give it its new one.
+signal backed
 
 ## Seconds since it was dealt; -1 when it lies where it belongs.
 var _since := -1.0
 var _wait := 0.0
 var _turns_at := -1.0
+## How long it trembles on its back before it turns, whatever its rank: only when it is revealed where it lies.
+var _held := 0.0
+var _least_burst := 0
 var _order := 0
 var _from := Vector2.ZERO
 var _landed := true
@@ -193,6 +219,8 @@ func enter(wait: float, from: Vector2, order: int, turns_at := -1.0) -> void:
 	_from = from
 	_order = order
 	_turns_at = turns_at
+	_held = 0.0
+	_least_burst = 0
 	_landed = false
 	_charging = false
 	_charge = 0.0
@@ -200,6 +228,18 @@ func enter(wait: float, from: Vector2, order: int, turns_at := -1.0) -> void:
 	_sparks.clear()
 	_rays = 0.0
 	_ring = 1.0
+	_place_paper()
+
+
+## It has just become his, where it lies: it turns away onto its back, lies there for `REVEAL_HOLD`, trembling, and
+## turns on the same way round to show what it is, in a burst of light. Whoever dresses it gives it its new face
+## when it says `backed`.
+func unlock() -> void:
+	enter(-FLY, Vector2.ZERO, 0, TURN_AWAY + REVEAL_HOLD)
+	Sound.play(&"card_flip")
+	_held = REVEAL_HOLD
+	_least_burst = REVEAL_BURST
+	_landed = true
 	_place_paper()
 
 
@@ -219,6 +259,21 @@ func settle() -> void:
 	_shaken = 0.0
 	if unseen:
 		burst(rank)
+
+
+## Its look is what it would come to lying there a while: fanned, dimmed and glowing as it will be, at once.
+func settle_look() -> void:
+	_fan = float(is_shown())
+	_dim = float(aside or not is_open())
+	_charge = EMBERS[rank] if is_settled() and not _charging else _charge
+
+
+## Takes the look another card has come to, so that a copy of it is the same from its first frame.
+func look_as(other: DealtCard) -> void:
+	_age = other._age
+	_fan = other._fan
+	_dim = other._dim
+	_charge = other._charge
 
 
 ## Seconds from being dealt until it lies face up.
@@ -268,7 +323,10 @@ static func _hue_of(of_rank: int, die: float) -> Color:
 ## One frame of its way in, and where its paper is for it.
 func _come_in(delta: float) -> void:
 	var before := _since
-	_since += delta
+	# A frame that took long, as the one he bought it in can, does not skip its beginning.
+	_since += minf(delta, LONGEST_STEP)
+	if _least_burst > 0 and before < TURN_AWAY * 0.55 and _since >= TURN_AWAY * 0.55:
+		backed.emit()
 	if before <= _wait and _since > _wait:
 		Sound.play(&"card_deal", 0.0, _step_up())
 	if not _landed and _since >= _wait + FLY:
@@ -280,16 +338,16 @@ func _come_in(delta: float) -> void:
 		if _landed:
 			_since = -1.0
 		return
-	var hold := CHARGE[rank]
+	var hold := maxf(CHARGE[rank], _held)
 	if hold > 0.0 and _since >= _turns_at - hold and _since < _turns_at:
-		tremble((_since - _turns_at + hold) / hold, rank)
+		tremble((_since - _turns_at + hold) / hold, maxi(rank, _least_burst))
 	if before < _turns_at and _since >= _turns_at:
 		Sound.play(&"card_flip", 0.0, _step_up())
 	var shown_at := _turns_at + TURN_OVER / 2.0
 	if before < shown_at and _since >= shown_at:
 		if rank == 0:
 			Sound.play(&"pickup", -3.0, _step_up())
-		burst(rank)
+		burst(maxi(rank, _least_burst))
 	if _since >= _turns_at + TURN_OVER:
 		_since = -1.0
 
@@ -312,6 +370,9 @@ func _place_paper() -> void:
 		if _turns_at >= 0.0:
 			var over := clampf((_since - _turns_at) / TURN_OVER, 0.0, 1.0)
 			turned = PI * (1.0 - smoothstep(0.0, 1.0, over))
+			# One that is unlocked lay face up: it turns away first, and then on the same way round to its face.
+			if _least_burst > 0:
+				turned = PI * (smoothstep(0.0, 1.0, clampf(_since / TURN_AWAY, 0.0, 1.0)) + smoothstep(0.0, 1.0, over))
 			grown += 0.16 * sin(over * PI)
 			# Face down it spins flat and only rocks: it must not show what it is.
 			lean += signf(lean) * TAU * left * moves
@@ -331,7 +392,7 @@ func _place_paper() -> void:
 	_paper.pivot_offset = size / 2.0
 	_paper.scale = Vector2.ONE * grown
 	_paper.rotation = lean
-	_paint.set_shader_parameter(&"spin", turned)
+	_paint.set_shader_parameter(&"spin", PI if face_down and is_settled() else turned)
 
 
 ## Rays behind it and a ring running out, as it is shown.
@@ -477,12 +538,12 @@ func _gems() -> Vector2:
 ## Whether it lies in a case with its grade: only a legendary card does, and not one kept badly. A lesser card kept
 ## as well is cut cleaner and no more.
 func is_cased() -> bool:
-	return rank == 3 and kept != Kept.BADLY
+	return rank == 3 and kept == Kept.CASED
 
 
 ## Whether its sheets may be seen: not while it lies face down.
 func is_shown() -> bool:
-	return is_settled() or _turns_at < 0.0 or _since >= _turns_at + TURN_OVER / 2.0
+	return not face_down and (is_settled() or _turns_at < 0.0 or _since >= _turns_at + TURN_OVER / 2.0)
 
 
 ## Where he turns it: towards the mouse when that is on it, else a slow sway while it is marked.
@@ -559,10 +620,19 @@ func _draw_words() -> void:
 	var middle := suit == Suit.ARTIFACT
 	var foot_words := locked if locked != "" else held
 	var foot_top := box.end.y
-	if foot_words != "":
-		var foot := _paragraph(foot_words, TypeScale.SMALL, box.size.x, 2, middle)
+	if foot_words != "" or price != "":
+		var foot := _paragraph(foot_words if foot_words != "" else " ", TypeScale.SMALL, box.size.x, 2, middle and price == "")
 		foot_top -= foot.get_size().y
 		foot.draw(_words_on.get_canvas_item(), Vector2(box.position.x, foot_top), printed(Palette.WORSE if locked != "" else Palette.QUIET, suit))
+		if price != "":
+			var wide := RuneArt.count_room(TypeScale.SMALL) + TitleCard.width_of(price, TypeScale.SMALL)
+			# Swollen and leaning about its own middle.
+			var base := Vector2(box.end.x - wide, box.end.y - ThemeDB.fallback_font.get_descent(TypeScale.SMALL))
+			var heart := base + Vector2(wide / 2.0, -TypeScale.SMALL * 0.35)
+			var grown := 1.0 + price_swell
+			_words_on.draw_set_transform(heart - (heart * grown).rotated(price_lean), price_lean, Vector2.ONE * grown)
+			RuneArt.draw_count(_words_on, price_coin, price, base, TypeScale.SMALL, printed(Palette.QUIET if price_swell <= 0.0 else Palette.QUIET.lerp(Palette.INK, minf(1.0, price_swell * 3.0)), suit), 0)
+			_words_on.draw_set_transform(Vector2.ZERO)
 		foot_top -= _foot_gap()
 		if suit == Suit.RISE:
 			# Ruled off, as a line of a table.
@@ -724,8 +794,8 @@ func says_all() -> bool:
 	var box := _text_box()
 	var room := box.size.y
 	var foot_words := locked if locked != "" else held
-	if foot_words != "":
-		room -= _paragraph(foot_words, TypeScale.SMALL, box.size.x, 2).get_size().y + _foot_gap()
+	if foot_words != "" or price != "":
+		room -= _paragraph(foot_words if foot_words != "" else " ", TypeScale.SMALL, box.size.x, 2).get_size().y + _foot_gap()
 	return _paragraph(body, TypeScale.BODY, box.size.x, 99).get_size().y <= room
 
 

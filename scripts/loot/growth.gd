@@ -33,7 +33,7 @@ const SIDE_GAIN_MOST := 0.5
 ## How often the last of the three is a side weapon when one can be offered. The first level always offers one.
 const SIDE_CHANCE := 0.5
 ## How rare an offered rise is: its name, how many times a plain rise it is worth, and its colour. Rolled anew for
-## each card of each level, so the same rise comes weak or strong. A side weapon has no rarity.
+## each card of each level, so the same rise comes weak or strong. A side weapon has one too, and is worth Keeping.RARE_TIMES by it.
 const TIERS: Array[Array] = [["Common", 1.0, Color("c9d2e0")], ["Rare", 1.5, Color("6fb0ff")], ["Epic", 2.0, Color("c080ff")], ["Legendary", 3.0, Color("ffc040")]]
 ## The chance of each, before luck: what is left is common. Luck (the "find" of artifacts) multiplies the three.
 const TIER_CHANCE: Array[float] = [0.0, 0.25, 0.11, 0.04]
@@ -237,20 +237,29 @@ func offer() -> Array[int]:
 	# Each rise comes as rare as its own roll makes it.
 	for card: int in picked.size():
 		var rarity := dice.randf()
-		if is_side(picked[card]):
-			continue
 		var found := 0
 		var below := 0.0
 		for step: int in range(TIERS.size() - 1, 0, -1):
-			below += number(&"rarity", StringName("chance_%d" % step)) * luck
+			var chance := number(&"rarity", StringName("chance_%d" % step))
+			# One whose worse keepings he has paid to keep out comes legendary more often.
+			if step == Keeping.LEGENDARY:
+				chance = Keeping.legendary_chance(card_key(picked[card]), chance)
+			below += chance * luck
 			if rarity < below:
 				found = step
 				break
 		picked[card] += found * TIER_STEP
 	# And kept as its own roll has it, a side weapon too. Rolled last, so what is offered is what it was before.
 	for card: int in picked.size():
-		picked[card] = kept_as(picked[card], Keeping.roll(dice, luck))
+		var rolled := Keeping.roll(dice, luck)
+		# Each is a card of his collection: it comes no better than one step above the best he has held.
+		picked[card] = kept_as(picked[card], Keeping.within(card_key(picked[card]), rolled))
 	return picked
+
+
+## The name Inventory keeps the best of this rise or side weapon by.
+static func card_key(rise: int) -> String:
+	return Inventory.SIDE + SIDE[kind(rise) - SIDE_BASE] if is_side(rise) else Inventory.RISE + str(kind(rise))
 
 
 func rerolls_left() -> int:
@@ -278,13 +287,13 @@ func take(rise: int) -> void:
 		# Never a whole level: a skip does not chain into the next choice.
 		xp = mini(xp + gift, need(level()) - 1)
 		return
-	if waiting > 0 and (is_rise(rise) or (is_side(rise) and side_offers().has(rise % KEPT_STEP))):
+	if waiting > 0 and (is_rise(rise) or (is_side(rise) and side_offers().has(kind(rise)))):
 		waiting -= 1
 		taken.append(rise)
 
 
 static func is_side(rise: int) -> bool:
-	return rise >= 0 and rise % KEPT_STEP >= SIDE_BASE and rise % KEPT_STEP < SIDE_BASE + SIDE.size() and kept(rise) < Keeping.TIMES.size()
+	return rise >= 0 and kind(rise) >= SIDE_BASE and kind(rise) < SIDE_BASE + SIDE.size() and kept(rise) < Keeping.TIMES.size()
 
 
 static func side_rune(rise: int) -> Rune:
@@ -303,14 +312,14 @@ func side_share(rise: int) -> float:
 	var first := true
 	for one: int in taken:
 		if is_side(one) and kind(one) == kind(rise):
-			share += number(&"side", &"share" if first else &"grows") * Keeping.times(kept(one))
+			share += number(&"side", &"share" if first else &"grows") * Keeping.card_times(kept(one), tier(one))
 			first = false
 	return share
 
 
 ## What its next card would bring it to.
 func side_share_with(rise: int) -> float:
-	return side_share(rise) + number(&"side", &"share" if held(rise) == 0 else &"grows") * Keeping.times(kept(rise))
+	return side_share(rise) + number(&"side", &"share" if held(rise) == 0 else &"grows") * Keeping.card_times(kept(rise), tier(rise))
 
 
 ## The highest level of a side weapon, and how many he can hold.
@@ -336,8 +345,8 @@ static func says(rise: int) -> String:
 func sides() -> Array[int]:
 	var found: Array[int] = []
 	for rise: int in taken:
-		if is_side(rise) and not found.has(rise % KEPT_STEP):
-			found.append(rise % KEPT_STEP)
+		if is_side(rise) and not found.has(kind(rise)):
+			found.append(kind(rise))
 	return found
 
 
