@@ -166,6 +166,7 @@ func _read_keep() -> void:
 	_met_kept = keep.met.size()
 	# So is the best keeping he has held of each card.
 	player.inventory.best = keep.best
+	player.inventory.kills = keep.kills
 	_best_kept = keep.best.hash()
 
 

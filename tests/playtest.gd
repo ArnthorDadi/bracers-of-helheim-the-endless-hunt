@@ -3852,6 +3852,20 @@ func _check_menu_pages() -> void:
 	bag.renown = had
 	_expect("one he has is not for sale", not shelf.card(&"whetstone").aside and shelf.offer(tabs.ARTIFACTS, &"whetstone").is_empty())
 
+	bag.meet("Wolves")
+	bag.meet("Archers")
+	bag.note_kill("Wolves", Keeping.WORN)
+	bag.note_kill("Wolves", Keeping.PLAIN)
+	shelf.show_tab(tabs.ENEMIES)
+	var wolves := shelf.card("Wolves")
+	wolves.grab_focus()
+	await process_frame
+	var wolves_said: String = shelf._says.text
+	shelf.card("Archers").grab_focus()
+	await process_frame
+	_expect("an enemy's card says how many of its kind he has slain and is kept as the best of them, and the line under it says a hunt can raise a harder one",
+		wolves.held == "2 slain" and wolves.kept == DealtCard.Kept.PLAINLY and wolves.note == "Enemy" and wolves_said.begins_with("Best slain: plain. A hunt can raise one mint")
+		and shelf.card("Archers").held == "Not yet slain" and shelf.card("Archers").kept == DealtCard.Kept.BADLY and shelf._says.text.begins_with("Slay one"))
 	shelf.show_tab(tabs.UPGRADES)
 	var vigor := shelf.card(VIGOR)
 	vigor.grab_focus()

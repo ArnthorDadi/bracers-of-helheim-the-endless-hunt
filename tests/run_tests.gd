@@ -1020,6 +1020,23 @@ func _test_saves() -> void:
 		if left.begins_with(path.get_file() + ".broken"):
 			DirAccess.remove_absolute("user://" + left)
 	_check("no file is no save", [SaveFile.read(path, untouched), SaveFile.can_read(path)], [SaveFile.Result.MISSING, false])
+	var slayer := Inventory.new()
+	slayer.note_kill("Wolves", Keeping.WORN)
+	slayer.note_kill("Wolves", Keeping.PLAIN)
+	slayer.note_kill("Wolves", Keeping.WORN)
+	slayer.note_kill("", Keeping.MINT)
+	slayer.new_run()
+	SaveFile.write(path, slayer)
+	var reslayer := Inventory.new()
+	SaveFile.read(path, reslayer)
+	var reach_before: Variant = Keeping.reach
+	Keeping.limit(reslayer.best, reslayer.known)
+	var risen: Array = [Keeping.within(Inventory.BEST_ENEMY + "Wolves", Keeping.MINT), Keeping.within(Inventory.BEST_ENEMY + "Archers", Keeping.MINT), Keeping.within(Inventory.BEST_ENEMY + "Archers", Keeping.WORN)]
+	Keeping.reach = reach_before
+	_check("the slain are counted by kind and outlast the run and the save, with the best of each; a kind rises one step above the best slain, and one never slain only worn",
+		[reslayer.kills_of("Wolves"), reslayer.kills_of("Archers"), reslayer.kills.size(), reslayer.best_of(Inventory.BEST_ENEMY + "Wolves"), risen, Keeping.DEAD_HEALTH[Keeping.WORN], Keeping.DEAD_PAYS[Keeping.MINT] > Keeping.DEAD_PAYS[Keeping.PLAIN]],
+		[3, 0, 1, Keeping.PLAIN, [Keeping.MINT, Keeping.WORN, Keeping.WORN], 1.0, true])
+	DirAccess.remove_absolute(path)
 	var graded := Inventory.new()
 	graded.take_artifact(&"whetstone", Keeping.WORN)
 	graded.note_best(Inventory.BEST_RUNE + "leap", Keeping.MINT)

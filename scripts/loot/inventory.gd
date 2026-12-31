@@ -35,6 +35,9 @@ var spared := false
 ## these. A hunt can raise a card one step above this (Keeping.limit).
 const BEST_RUNE := "rune: "
 const BEST_ARTIFACT := "artifact: "
+const BEST_ENEMY := "enemy: "
+## How many of each kind of the dead he has slain in all his hunts, by the name on its card.
+var kills: Dictionary = {}
 var best: Dictionary = {}
 ## How many runs ended, how many were won, and the deepest stage cleared.
 var records := {"runs": 0, "wins": 0, "deepest": 0}
@@ -92,6 +95,18 @@ func spare() -> bool:
 func note_best(key: String, kept: int) -> void:
 	if not best.has(key) or Keeping.worth(kept) > Keeping.worth(best[key]):
 		best[key] = kept
+
+
+## He slew one of the dead of this name, kept so.
+func note_kill(title: String, kept: int) -> void:
+	if title == "":
+		return
+	kills[title] = int(kills.get(title, 0)) + 1
+	note_best(BEST_ENEMY + title, kept)
+
+
+func kills_of(title: String) -> int:
+	return int(kills.get(title, 0))
 
 
 ## The best keeping he has held of a card. Worn for one never noted.

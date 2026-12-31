@@ -102,7 +102,6 @@ func _init() -> void:
 	_shown.lit = true
 	content.add_child(_shown)
 	_says.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_says.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_says.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_says.add_theme_font_size_override(&"font_size", TypeScale.BODY)
 	_says.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -397,6 +396,8 @@ func _show() -> void:
 	_says.text = said[0]
 	# Never down into the button under it.
 	_says.max_lines_visible = 1 if _buy.visible else -1
+	# Cut short only there: with no height of its own, a label that trims shows none of many lines.
+	_says.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS if _buy.visible else TextServer.OVERRUN_NO_TRIMMING
 	_says.add_theme_color_override(&"font_color", said[1])
 
 
@@ -525,13 +526,18 @@ func dress(shown: DealtCard, tab: int, key: Variant) -> void:
 			shown.suit = DealtCard.Suit.RUNE
 			shown.title = title if mine else ""
 			shown.body = (Level.BOSS_WAYS[boss] if boss >= 0 else Bestiary.tip(title)) if mine else ""
-			shown.note = ("Boss" if boss >= 0 else "Elite" if elite else "Enemy") if mine else ""
+			# How he is kept is the best of his kind ever slain, and his foot says how many of them fell.
+			var best_slain := inventory.best_of(Inventory.BEST_ENEMY + title)
+			# A boss was counted by his trophies before the slain were.
+			var slain := maxi(inventory.kills_of(title), inventory.trophies[boss] if boss >= 0 else 0)
+			shown.note = Keeping.named(best_slain, "Boss" if boss >= 0 else "Elite" if elite else "Enemy") if mine else ""
+			shown.kept = Keeping.look(best_slain) if mine else DealtCard.Kept.PLAINLY
 			shown.note_color = Palette.QUIET
 			shown.color = Palette.GOLD if boss >= 0 else Bestiary.tint(title) if elite else Palette.ICE
 			shown.picture = null
 			if mine:
 				shown.draw_window = _draw_dead.bind(Bestiary.picture(scene_of(title)), Bestiary.tint(title))
-			shown.held = PreyMark.words(inventory, boss)[1] if mine and boss >= 0 else ""
+			shown.held = "" if not mine else "Not yet slain" if slain == 0 else "%d slain" % slain
 			shown.rank = (2 if boss >= 0 else 1 if elite else 0) if mine else 0
 	shown.queue_redraw()
 
@@ -576,7 +582,13 @@ func says(tab: int, key: Variant) -> Array:
 		Tab.SIDES:
 			var grown: Array = Growth.EVOLVED[Growth.SIDE.find(key)]
 			return ["%s\n%s: %s" % [best_words(Inventory.SIDE + key), grown[0], str(grown[2]).to_lower()] if has(tab, key) else "Not yet held. A level can offer a secondary weapon.", Palette.QUIET]
-	return ["" if has(tab, key) else "Not yet met. You will know it when you see it.", Palette.QUIET]
+	if not has(tab, key):
+		return ["Not yet met. You will know it when you see it.", Palette.QUIET]
+	# What the best of his kind he has slain was, and what a harder one is to him.
+	var slain := inventory.best_of(Inventory.BEST_ENEMY + key)
+	if inventory.kills_of(key) == 0:
+		return ["Slay one, and the next hunt can raise a plain one: harder, and worth more.", Palette.QUIET]
+	return ["Best slain: %s.%s" % [KEPT_WORDS[slain], "" if slain == Keeping.MINT else " A hunt can raise one %s: harder, and worth more." % KEPT_WORDS[Keeping.above(slain)]], Palette.QUIET]
 
 
 ## Which keeping of a card is the best he has held, in words.

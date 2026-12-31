@@ -24,6 +24,7 @@ static func write(path: String, inventory: Inventory) -> bool:
 		"trophies": inventory.trophies,
 		"seen": inventory.seen.map(func(id: StringName) -> String: return String(id)),
 		"best": inventory.best,
+		"kills": inventory.kills,
 		"souls": inventory.souls,
 		"boons": inventory.boons.ranks,
 		"renown": inventory.renown,
@@ -67,6 +68,12 @@ static func read(path: String, inventory: Inventory) -> Result:
 	for key: Variant in best if best is Dictionary else {}:
 		if key is String and _in_range(best[key], 0, Keeping.TIMES.size() - 1):
 			inventory.best[key] = int(best[key])
+	# Saves from before the slain were counted have none. In place too.
+	inventory.kills.clear()
+	var kills: Variant = data.get("kills")
+	for key: Variant in kills if kills is Dictionary else {}:
+		if key is String and _is_number(kills[key]) and int(kills[key]) > 0:
+			inventory.kills[key] = int(kills[key])
 	inventory.souls = int(data["souls"])
 	inventory.boons.unpack(data["boons"])
 	inventory.renown = int(data["renown"])

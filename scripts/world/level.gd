@@ -357,6 +357,7 @@ func spawn(scene: PackedScene, at: Vector2) -> Draugr:
 	var enemy: Draugr = scene.instantiate()
 	enemy.setup(self, map.constrain(at, Draugr.RADIUS))
 	enemy.kind = scene.resource_path.get_file().get_basename()
+	enemy.rolled = Keeping.roll_dead()
 	enemy.take_numbers()
 	enemies.append(enemy)
 	actors.add_child(enemy)
@@ -584,6 +585,7 @@ func on_enemy_died(enemy: Draugr) -> void:
 	awake.erase(enemy)
 	kills += 1
 	player.tally.kills += 1
+	player.inventory.note_kill(enemy.card_title(), enemy.kept)
 	_mark_big_kills(enemy)
 	sound(&"draugr_die", enemy.ground)
 	player.heal(player.inventory.stat(&"life_on_kill", 0.0))
@@ -595,7 +597,7 @@ func on_enemy_died(enemy: Draugr) -> void:
 		# where the enemy fell, a little to one side so two do not hide each other, and a boss's comes to him.
 		var worth := Growth.BOSS if enemy is Boss else enemy.shard_worth
 		if _shard_dice.randf() < Growth.odds(worth) * shard_luck:
-			add_effect(ExpShard.create(self, map.constrain(enemy.ground + Vector2.from_angle(kills * 2.4) * 10.0, 10.0), worth, is_guard(enemy)))
+			add_effect(ExpShard.create(self, map.constrain(enemy.ground + Vector2.from_angle(kills * 2.4) * 10.0, 10.0), worth, is_guard(enemy), Keeping.DEAD_PAYS[enemy.kept]))
 	var explode := player.inventory.stat(&"explode", 0.0)
 	if explode > 0.0:
 		_explode(enemy.ground, enemy.max_health * explode)

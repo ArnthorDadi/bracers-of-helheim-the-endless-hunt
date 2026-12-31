@@ -17,6 +17,22 @@ const CHANCE_WORN := 0.25
 const CHANCE_MINT := 0.1
 
 
+## One of the dead is kept too: a worn one is as his kind was before, a plain one and a mint one are harder to kill,
+## hit harder and leave more experience. By keeping: how many times the health, the damage and the experience of a
+## worn one. And how often one rises plain, and mint.
+const DEAD_HEALTH: Array[float] = [1.5, 1.0, 2.25]
+const DEAD_DAMAGE: Array[float] = [1.25, 1.0, 1.5]
+const DEAD_PAYS: Array[float] = [2.0, 1.0, 4.0]
+const DEAD_PLAIN := 0.15
+const DEAD_MINT := 0.04
+
+
+## One roll of how one of the dead rises.
+static func roll_dead() -> int:
+	var die := randf()
+	return MINT if die < DEAD_MINT else PLAIN if die < DEAD_MINT + DEAD_PLAIN else WORN
+
+
 ## The best keeping each card can come in on the hunt under way, by Inventory's keys: one step above the best he
 ## had held of it when the hunt began (`limit`). A card not here comes worn at best. Null where nothing limits it.
 static var reach: Variant = null
