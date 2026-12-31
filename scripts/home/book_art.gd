@@ -26,6 +26,9 @@ const UNDER_STEP := 2.5
 
 ## One side of the open book: [[how deep it lies 0 to 1, [[shape, colour], ...]], ...], from the bottom up.
 var _halves: Array[Array] = [[], []]
+## The leaf that lies open on a half is not the same on any two pages: one is cut for each page as it is first
+## seen, by the page's number, and kept. [side, which page] to its pieces.
+var _tops := {}
 var _front: Array[Array] = []
 var _size := Vector2.ZERO
 var _dice := RandomNumberGenerator.new()
@@ -38,6 +41,7 @@ func cut(half: Vector2) -> void:
 	if half.is_equal_approx(_size):
 		return
 	_size = half
+	_tops.clear()
 	for side: int in 2:
 		_dice.seed = 77 + side * 13
 		_halves[side] = _cut_half(half, -1.0 if side == 0 else 1.0)
@@ -65,12 +69,59 @@ func _cut_half(half: Vector2, way: float) -> Array[Array]:
 	for under: int in range(UNDER, 0, -1):
 		var grown := Rect2(leaves.position, leaves.size + Vector2(under * UNDER_STEP, under * UNDER_STEP))
 		out.append([0.25 + 0.15 * under, _piece(_skin(grown, 1.6), Palette.PAGE_SHADE.lerp(Palette.PAGE, 0.25 * (UNDER - under)), 1.0, drop * 0.35, true)])
-	var top := _piece(_skin(leaves, 2.6), Palette.PAGE, 1.5, drop * 0.5, true)
+	return out
+
+
+## The leaf that lies open on a half, for one page of the book: no two are stained, worn or cut alike. Old skin
+## has darker and paler patches, small brown specks, here and there the ring a cup left or a hole the beast had,
+## and an edge that is nowhere straight.
+func _top(side: int, page: int) -> Array:
+	var key := Vector2i(side, page)
+	if _tops.has(key):
+		return _tops[key]
+	var half := _size
+	var way := -1.0 if side == 0 else 1.0
+	_light_way = way
+	_dice.seed = 77 + side * 13 + page * 7919
+	var drop := Vector2(DROP.x * way, DROP.y)
+	var leaves := Rect2(0.0, EDGE, half.x - EDGE, half.y - EDGE * 2.0)
+	var top := _piece(_skin(leaves, _dice.randf_range(1.6, 3.6)), Palette.PAGE, 1.5, drop * 0.5, true)
 	# Deer skin is never one colour: darker where it was handled, and a pale patch or two.
-	for stain: int in 9:
+	for stain: int in _dice.randi_range(5, 12):
 		var at := Vector2(_dice.randf_range(30.0, leaves.size.x - 30.0), leaves.position.y + _dice.randf_range(20.0, leaves.size.y - 20.0))
 		var dark := stain % 3 != 0
 		top.append([_blot(at, _dice.randf_range(18.0, 54.0)), Palette.faded(Palette.PAGE_SHADE if dark else Paper.EDGE, 0.2 if dark else 0.14)])
+	# Foxing: small brown specks, thick in one place and thin in another.
+	var thick := Vector2(_dice.randf_range(40.0, leaves.size.x - 40.0), leaves.position.y + _dice.randf_range(40.0, leaves.size.y - 40.0))
+	for speck: int in _dice.randi_range(14, 40):
+		var near := speck % 2 == 0
+		var at := thick + Vector2.from_angle(_dice.randf() * TAU) * _dice.randf_range(4.0, 90.0) if near else Vector2(_dice.randf_range(12.0, leaves.size.x - 12.0), leaves.position.y + _dice.randf_range(12.0, leaves.size.y - 12.0))
+		if at.x > 8.0 and at.x < leaves.size.x - 8.0 and at.y > leaves.position.y + 8.0 and at.y < leaves.end.y - 8.0:
+			top.append([_blot(at, _dice.randf_range(1.2, 3.4), 6), Palette.faded(Palette.WALNUT, _dice.randf_range(0.18, 0.4))])
+	# On one page in three, the ring a cup left.
+	if _dice.randf() < 0.34:
+		var at := Vector2(_dice.randf_range(70.0, leaves.size.x - 70.0), leaves.position.y + _dice.randf_range(70.0, leaves.size.y - 70.0))
+		var reach := _dice.randf_range(22.0, 38.0)
+		var from := _dice.randf() * TAU
+		for part: int in 22:
+			# It never closes: the cup stood a little askew.
+			if part < 19:
+				var turn := from + TAU * part / 22.0
+				top.append([_stroke(at + Vector2.from_angle(turn) * reach, at + Vector2.from_angle(turn + TAU / 22.0) * reach, 2.4), Palette.faded(Palette.WALNUT, 0.22)])
+	# On one in four, a hole the skin had from the first, dark where the leaf under shows through.
+	if _dice.randf() < 0.25:
+		var at := Vector2(_dice.randf_range(leaves.size.x * 0.55, leaves.size.x - 26.0), leaves.position.y + (_dice.randf_range(18.0, 50.0) if _dice.randf() < 0.5 else leaves.size.y - _dice.randf_range(18.0, 50.0)))
+		var reach := _dice.randf_range(4.0, 8.0)
+		top.append([_blot(at, reach + 2.0, 9), Palette.faded(Palette.PAGE_SHADE.darkened(0.2), 0.7)])
+		top.append([_blot(at + Vector2(1.0, 1.5), reach, 9), Palette.PAGE_SHADE.darkened(0.42)])
+	# On one in three, a crease across a corner, where it was once folded down.
+	if _dice.randf() < 0.34:
+		var low := _dice.randf() < 0.5
+		var far := _dice.randf_range(26.0, 60.0)
+		var corner := Vector2(leaves.end.x, leaves.end.y if low else leaves.position.y)
+		var up := -1.0 if low else 1.0
+		top.append([_stroke(corner + Vector2(-far, 0.0), corner + Vector2(0.0, far * up), 1.4), Palette.faded(Palette.INK, 0.22)])
+		top.append([_stroke(corner + Vector2(-far - 1.5, 0.0), corner + Vector2(-1.5, far * up), 1.2), Palette.faded(Paper.EDGE, 0.3)])
 	# The light is up and to the left, and the leaves swell out of the fold as those of a thick book do. All of a
 	# page is a little paler at its head than at its foot.
 	var clear_ink := Palette.faded(Palette.INK, 0.0)
@@ -97,8 +148,8 @@ func _cut_half(half: Vector2, way: float) -> Array[Array]:
 	top.append(_shade(Rect2(leaves.end.x - 34.0, leaves.position.y, 34.0, leaves.size.y), clear_shade, Palette.faded(Palette.PAGE_SHADE, 0.34)))
 	top.append(_shade(Rect2(0.0, leaves.position.y, wide, 28.0), Palette.faded(Palette.PAGE_SHADE, 0.26), clear_shade, false))
 	top.append(_shade(Rect2(0.0, leaves.end.y - 28.0, wide, 28.0), clear_shade, Palette.faded(Palette.PAGE_SHADE, 0.3), false))
-	out.append([0.0, top])
-	return out
+	_tops[key] = [0.0, top]
+	return _tops[key]
 
 
 ## The front of the shut book, as a stack of cut pieces, each throwing its shadow on the one under it: the leaves,
@@ -249,13 +300,14 @@ func _disc(at: Vector2, reach: float, corners: int) -> PackedVector2Array:
 ## Draws one half of the open book from the fold at `fold`. `way` is how wide it is drawn and to which side: 1 the
 ## right half, -1 the left, between them a half that is swinging over. `lean` is where the pointer pulls the pieces,
 ## -0.5 to 0.5 each way.
-func draw_half(on: CanvasItem, fold: Vector2, way: float, lean := Vector2.ZERO) -> void:
-	_draw(on, _halves[0 if way < 0.0 else 1], fold, way, lean)
+func draw_half(on: CanvasItem, fold: Vector2, way: float, lean := Vector2.ZERO, page := 0) -> void:
+	var side := 0 if way < 0.0 else 1
+	_draw(on, _halves[side] + [_top(side, page)], fold, way, lean)
 
 
 ## Only the leaf that lies open on a half, with its stains and worn edge: what a turning leaf is printed from.
-func draw_leaf(on: CanvasItem, fold: Vector2, way: float) -> void:
-	_draw(on, [_halves[0 if way < 0.0 else 1][-1]], fold, way, Vector2.ZERO)
+func draw_leaf(on: CanvasItem, fold: Vector2, way: float, page := 0) -> void:
+	_draw(on, [_top(0 if way < 0.0 else 1, page)], fold, way, Vector2.ZERO)
 
 
 ## The front of the shut book, from its spine at `spine`, as wide as `way` of itself.

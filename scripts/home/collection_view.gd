@@ -455,7 +455,7 @@ func _print(view: SubViewport, right: bool, at_page: int) -> void:
 	var of_pages := pages()
 	var counted := _counted
 	leaf.draw.connect(func() -> void:
-		_art.draw_leaf(leaf, Vector2(0.0 if right else half.size.x, 0.0), 1.0 if right else -1.0)
+		_art.draw_leaf(leaf, Vector2(0.0 if right else half.size.x, 0.0), 1.0 if right else -1.0, _page_no(tab, at_page, right))
 		_draw_page_words(leaf, Vector2.ZERO, right, tab, at_page, of_pages, counted))
 	view.add_child(leaf)
 	var first := at_page * SPREAD + (SPREAD / 2 if right else 0)
@@ -725,6 +725,13 @@ func _show_arrows() -> void:
 	_next.visible = page() < pages() - 1 or _tab < TITLES.size() - 1
 
 
+## Every page of the book has a number of its own, by which its leaf is cut: no two are stained or worn alike.
+## The bare leaves that go by between two tabs have one too.
+const BARE_PAGE := 9000
+static func _page_no(tab: int, at_page: int, right: bool) -> int:
+	return 1 + tab * 64 + at_page * 2 + int(right)
+
+
 ## A bare leaf of a half: what goes by between the first and the last of many leaves.
 func _print_blank(view: SubViewport, right: bool) -> void:
 	for old: Node in view.get_children():
@@ -735,7 +742,7 @@ func _print_blank(view: SubViewport, right: bool) -> void:
 	view.size = Vector2i(half.size.ceil())
 	var leaf := Control.new()
 	leaf.size = half.size
-	leaf.draw.connect(func() -> void: _art.draw_leaf(leaf, Vector2(0.0 if right else half.size.x, 0.0), 1.0 if right else -1.0))
+	leaf.draw.connect(func() -> void: _art.draw_leaf(leaf, Vector2(0.0 if right else half.size.x, 0.0), 1.0 if right else -1.0, BARE_PAGE))
 	view.add_child(leaf)
 	view.render_target_update_mode = SubViewport.UPDATE_ONCE
 
@@ -1481,11 +1488,11 @@ func _draw_book() -> void:
 	_art.cut(half)
 	var fold := content.position + _book.position + Vector2(half.x, 0.0)
 	# The right half lies there all along, under the board while the book is shut.
-	_art.draw_half(self, fold, 1.0)
+	_art.draw_half(self, fold, 1.0, Vector2.ZERO, _page_no(_tab, _lying, true))
 	_draw_page_words(self, fold, true, _tab, _lying, pages(), _counted)
 	if _enter < ENTER:
 		return
-	_art.draw_half(self, fold, -1.0)
+	_art.draw_half(self, fold, -1.0, Vector2.ZERO, _page_no(_tab, _lying, false))
 	_draw_page_words(self, fold - Vector2(half.x, 0.0), false, _tab, _lying, pages(), _counted)
 	if _keys.is_empty() and only_buyable:
 		var none := "Nothing here that you can pay for now."
@@ -1535,7 +1542,7 @@ func _draw_board() -> void:
 		_board.draw_circle(stone_at, stone.z * swing * (1.25 + 0.3 * beat), Palette.faded(Palette.SOUL, 0.25))
 		_board.draw_circle(stone_at, stone.z * swing, Palette.SOUL.lerp(Palette.ICE, beat * 0.5))
 		return
-	_art.draw_half(_board, fold, swing)
+	_art.draw_half(_board, fold, swing, Vector2.ZERO, _page_no(_tab, _lying, false))
 	_board.draw_set_transform(fold, 0.0, Vector2(-swing, 1.0))
 	_board.draw_texture_rect(_print_left.get_texture(), Rect2(-half.x, 0.0, half.x, half.y), false)
 	_board.draw_set_transform(Vector2.ZERO)
