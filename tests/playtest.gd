@@ -3803,10 +3803,39 @@ func _check_menu_pages() -> void:
 	_expect("every tab holds all of its kind as cards of its game, side by side and none over another, and those with more than a page holds have more pages: %s" % [holds],
 		laid and scrolled == holds.filter(func(many: int) -> bool: return many > CollectionView.SPREAD).size())
 	_expect("only what he has bought, carved, found, held or met is his; the rest of what a hunt turns up lies face down: %d" % his, his == 0 + bag.known.size() + 1 + 1 + 2)
+	# Once the book lies open: while it is opening a tab is only shown.
+	for frame: int in 900:
+		await process_frame
+		if shelf._enter >= CollectionView.ENTER + CollectionView.SHOWS:
+			break
 	await _press(&"skill_4")
+	for frame: int in 6:
+		await process_frame
 	var stepped := shelf._tab == tabs.UPGRADES
+	# From the last tab to the first is all of the book: as many leaves go over as a turn has at most.
+	var riffled: bool = shelf._leaves == CollectionView.RIFFLE_MOST and shelf._turn < 1.0
+	for frame: int in 900:
+		await process_frame
+		if shelf._turn >= 1.0 and shelf._tab_next < 0:
+			break
 	await _press(&"skill_3")
-	_expect("Q and E go between the tabs, round at the ends", stepped and shelf._tab == tabs.ENEMIES)
+	for frame: int in 900:
+		await process_frame
+		if shelf._turn >= 1.0 and shelf._tab_next < 0 and shelf._printing == 0:
+			break
+	_expect("Q and E go between the tabs, round at the ends, and the leaves between go over", stepped and riffled and shelf._tab == tabs.ENEMIES and shelf._turn >= 1.0)
+	shelf.show_tab(tabs.UPGRADES)
+	shelf._marks[tabs.MAINS].chosen.emit()
+	for frame: int in 6:
+		await process_frame
+	var near: bool = shelf._tab == tabs.MAINS and shelf._leaves == 1 and shelf.page() == 0 and root.gui_get_focus_owner() == null
+	shelf.show_tab(tabs.ENEMIES)
+	shelf._marks[tabs.SUPPORTS].chosen.emit()
+	for frame: int in 6:
+		await process_frame
+	_expect("a ribbon opens its tab at the first page with the mark on no card, by one leaf for the tab beside it and more for one further off: %d" % shelf._leaves,
+		near and shelf._tab == tabs.SUPPORTS and shelf.page() == 0 and shelf._leaves > 2)
+	shelf.show_tab(tabs.ENEMIES)
 	# What is his was all looked at as the book opened. What he comes by after is new until the mark is on it.
 	for key: Variant in shelf._keys:
 		shelf._look(tabs.ENEMIES, key)
