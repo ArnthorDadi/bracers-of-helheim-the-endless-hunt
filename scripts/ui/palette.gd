@@ -42,6 +42,8 @@ const WOAD := Color(0.2, 0.34, 0.55)
 const WELD := Color(0.84, 0.69, 0.24)
 const MOSS := Color(0.34, 0.45, 0.2)
 const WALNUT := Color(0.44, 0.28, 0.15)
+## Oak gall and iron: the grey of old ink.
+const GALL := Color(0.42, 0.45, 0.5)
 const LICHEN := Color(0.45, 0.25, 0.44)
 const WOOL := Color(0.86, 0.81, 0.69)
 

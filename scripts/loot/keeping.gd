@@ -27,6 +27,62 @@ const DEAD_PLAIN := 0.15
 const DEAD_MINT := 0.04
 
 
+## How rare a card is, beside how it was kept: common 0, rare 1, epic 2, legendary 3. A rune, an artifact and a side
+## weapon come in all four, and give this many times what a common one gives. A rise has its own numbers (Growth).
+const LEGENDARY := 3
+const RARE_WORDS: Array[String] = ["", "Rare", "Epic", "Legendary"]
+const RARE_TIMES: Array[float] = [1.0, 1.15, 1.3, 1.5]
+## How often a card comes rare, epic and legendary. The rest are common. Luck makes all three likelier.
+const RARE_CHANCE: Array[float] = [0.0, 0.25, 0.11, 0.04]
+## One of the dead is rare too: by rarity, how many times the health, the damage and the experience of a common
+## one, and how often one rises so. A legendary one leaves a soul.
+const DEAD_RARE_HEALTH: Array[float] = [1.0, 1.3, 1.6, 2.0]
+const DEAD_RARE_DAMAGE: Array[float] = [1.0, 1.1, 1.2, 1.35]
+const DEAD_RARE_PAYS: Array[float] = [1.0, 1.5, 2.0, 3.0]
+const DEAD_RARE_CHANCE: Array[float] = [0.0, 0.08, 0.03, 0.01]
+
+
+## Which rarity a die between 0 and 1 falls on: the rarest first.
+static func rare_of(die: float, chances: Array[float], luck := 1.0) -> int:
+	var below := 0.0
+	for step: int in range(chances.size() - 1, 0, -1):
+		below += chances[step] * luck
+		if die < below:
+			return step
+	return 0
+
+
+## One roll of how rare a card is.
+static func roll_rare(rng: RandomNumberGenerator, luck := 1.0) -> int:
+	return rare_of(rng.randf(), RARE_CHANCE, luck)
+
+
+## One roll of how rare one of the dead rises.
+static func roll_dead_rare() -> int:
+	return rare_of(randf(), DEAD_RARE_CHANCE)
+
+
+static func rare_times(rare: int) -> float:
+	return RARE_TIMES[clampi(rare, 0, RARE_TIMES.size() - 1)]
+
+
+## How many plain common cards a card kept so and so rare is worth.
+static func card_times(kept: int, rare: int) -> float:
+	return times(kept) * rare_times(rare)
+
+
+## The words for both: "Legendary", "Worn", "Legendary worn". None for a plain common one.
+static func label(kept: int, rare: int) -> String:
+	var rarity := RARE_WORDS[clampi(rare, 0, RARE_WORDS.size() - 1)]
+	return word(kept) if rarity == "" else rarity if word(kept) == "" else "%s %s" % [rarity, word(kept).to_lower()]
+
+
+## `words` with how it was kept and how rare it is before them: "Mint legendary artifact".
+static func sort(kept: int, rare: int, words: String) -> String:
+	var rarity := RARE_WORDS[clampi(rare, 0, RARE_WORDS.size() - 1)]
+	return named(kept, words if rarity == "" else rarity if words == "" else "%s %s" % [rarity, words[0].to_lower() + words.substr(1)])
+
+
 ## One roll of how one of the dead rises.
 static func roll_dead() -> int:
 	var die := randf()

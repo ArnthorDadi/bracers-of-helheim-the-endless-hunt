@@ -42,9 +42,14 @@ var looked_tiers: Dictionary[String, int] = {}
 const BEST_RUNE := "rune: "
 const BEST_ARTIFACT := "artifact: "
 const BEST_ENEMY := "enemy: "
+## A rise of a level, by its place in Growth.RISES.
+const RISE := "rise: "
 ## How many of each kind of the dead he has slain in all his hunts, by the name on its card.
 var kills: Dictionary = {}
 var best: Dictionary = {}
+## The rarest he has held of each card, by the same keys, and the best keeping he held at that rarity.
+var rarest: Dictionary = {}
+var rarest_kept: Dictionary = {}
 ## How many runs ended, how many were won, and the deepest stage cleared.
 var records := {"runs": 0, "wins": 0, "deepest": 0}
 ## Taken from the bosses he fells, and spent on upgrades in the start menu. They outlast every run.
@@ -73,11 +78,11 @@ func why_left(loot: Loot) -> String:
 
 
 ## An artifact is his for the whole run: nothing is replaced, and his skills have it at once.
-func take_artifact(id: StringName, kept := Keeping.PLAIN) -> String:
+func take_artifact(id: StringName, kept := Keeping.PLAIN, rare := 0) -> String:
 	if artifacts.has(id) or Artifacts.row(id).is_empty():
 		return ""
-	artifacts.take(id, kept)
-	note_best(BEST_ARTIFACT + id, kept)
+	artifacts.take(id, kept, rare)
+	note_best(BEST_ARTIFACT + id, kept, rare)
 	if not seen.has(id):
 		seen.append(id)
 	bless()
@@ -101,8 +106,8 @@ var barred: Dictionary = {}
 ## What it costs to keep a worn one out, and a plain one: so many times what the card itself costs. Letting one
 ## back in is free, and gives no souls back.
 const BAR_TIMES: Array[int] = [1, 2]
-## One of the dead that rose mint leaves a soul where he falls.
-const MINT_KILL_SOULS := 1
+## One of the dead that rose legendary leaves a soul where he falls.
+const LEGENDARY_KILL_SOULS := 1
 
 
 ## What a card costs to buy, by the key its keepings are kept by. A side weapon is not sold, and counts as a skill.
@@ -164,17 +169,34 @@ func unbar(key: String, kept: int) -> bool:
 
 
 ## He holds a card kept so: remembered when it is the best of that card he has held.
-func note_best(key: String, kept: int) -> void:
+## And the rarest he has held of it, with the best keeping he held at that rarity: that card is the one his
+## collection shows, a worn legendary before a mint epic.
+func note_best(key: String, kept: int, rare := 0) -> void:
+	var top := rarest_of(key) if best.has(key) else -1
+	var had := shown_kept(key)
 	if not best.has(key) or Keeping.worth(kept) > Keeping.worth(best[key]):
 		best[key] = kept
+	if rare > top or (rare == top and Keeping.worth(kept) > Keeping.worth(had)):
+		rarest[key] = rare
+		rarest_kept[key] = kept
+
+
+## The rarest he has held of a card. Common for one never noted, and for all he held before cards had a rarity.
+func rarest_of(key: String) -> int:
+	return int(rarest.get(key, 0))
+
+
+## How the card his collection shows was kept: the best he held at the rarest he has held.
+func shown_kept(key: String) -> int:
+	return int(rarest_kept.get(key, best_of(key)))
 
 
 ## He slew one of the dead of this name, kept so.
-func note_kill(title: String, kept: int) -> void:
+func note_kill(title: String, kept: int, rare := 0) -> void:
 	if title == "":
 		return
 	kills[title] = int(kills.get(title, 0)) + 1
-	note_best(BEST_ENEMY + title, kept)
+	note_best(BEST_ENEMY + title, kept, rare)
 
 
 func kills_of(title: String) -> int:
@@ -189,7 +211,7 @@ func best_of(key: String) -> int:
 func take_found(loot: Loot) -> String:
 	if why_left(loot) != "":
 		return ""
-	return take_artifact(loot.artifact, loot.kept) if loot.kind == Loot.Kind.ARTIFACT else take_rune(loot)
+	return take_artifact(loot.artifact, loot.kept, loot.rare) if loot.kind == Loot.Kind.ARTIFACT else take_rune(loot)
 
 
 ## A run ended at `stage`, which he had cleared or not. Only what he has learned is counted here;
@@ -288,7 +310,9 @@ func take_rise(rise: int) -> void:
 	growth.take(rise)
 	if Growth.is_side(rise):
 		meet(SIDE + Growth.SIDE[Growth.kind(rise) - Growth.SIDE_BASE])
-		note_best(SIDE + Growth.SIDE[Growth.kind(rise) - Growth.SIDE_BASE], Growth.kept(rise))
+		note_best(SIDE + Growth.SIDE[Growth.kind(rise) - Growth.SIDE_BASE], Growth.kept(rise), Growth.tier(rise))
+	elif Growth.is_rise(rise):
+		note_best(RISE + str(Growth.kind(rise)), Growth.kept(rise), Growth.tier(rise))
 	bless()
 	changed.emit()
 
@@ -372,15 +396,15 @@ func swap_choices(rune: Rune) -> Array[Rune]:
 ## bracer; with no socket for it, it takes the place of `replaced`, one of his supports, which is destroyed
 ## (the lowest of them when none is named). "" when there is no socket for it.
 func take_rune(loot: Loot, replaced: Rune = null) -> String:
-	note_best(BEST_RUNE + loot.rune.id, loot.kept)
+	note_best(BEST_RUNE + loot.rune.id, loot.kept, loot.rare)
 	var owned := find_rune(loot.rune.id)
 	# How its card was kept goes with the rune: a part of a level more or less.
 	if owned != null:
 		owned.level += loot.rune.level
-		owned.grade += Keeping.times(loot.kept) - 1.0
+		owned.grade += Keeping.card_times(loot.kept, loot.rare) - 1.0
 		changed.emit()
 		return "%s is now level %d!" % [owned.title, owned.level]
-	loot.rune.grade = Keeping.times(loot.kept) - 1.0
+	loot.rune.grade = Keeping.card_times(loot.kept, loot.rare) - 1.0
 	var cast := bracer.main_rune()
 	if loot.rune.is_skill() and cast != null:
 		bracer.sockets[bracer.sockets.find(cast)] = loot.rune

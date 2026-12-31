@@ -86,12 +86,12 @@ func _fill() -> void:
 		# A side weapon shows its rune, a rise the picture of what it is called.
 		shown.picture = RuneArt.texture(side) if side != null else RuneArt.picture(RISE_PICTURES[Growth.kind(rise)], shown.color)
 		# A rise rarer than common says so under its picture, and the ground behind it shows it.
-		shown.rank = rarity if side == null else 0
+		shown.rank = rarity
 		shown.suit = DealtCard.Suit.WEAPON if side != null else DealtCard.Suit.RISE
 		var keeping := Growth.kept(rise)
 		shown.kept = Keeping.look(keeping)
 		shown.note = Keeping.named(keeping, "Side weapon" if side != null else String(Growth.TIERS[0][0]))
-		shown.tag = Keeping.named(keeping, String(Growth.TIERS[rarity][0])) if side == null and rarity > 0 else ""
+		shown.tag = Keeping.named(keeping, String(Growth.TIERS[rarity][0])) if rarity > 0 else ""
 		shown.tag_color = Growth.TIERS[rarity][2]
 	var left := _growth.rerolls_left()
 	_reroll.trailing = "%d left this hunt" % left if left > 0 else ""

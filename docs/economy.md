@@ -35,12 +35,12 @@ To turn hunts into minutes, time one full win and multiply.
 
 Other sources:
 
-- **A mint enemy that is slain: 1 soul.** An enemy rises mint 4 times in 100, and only of a kind he has already
-  slain plain (one step a hunt). How many that is a hunt depends on how many he kills; not counted in the tables.
+- **A legendary enemy that is slain: 1 soul.** An enemy rises rare 8 times in 100, epic 3, legendary 1. How many
+  that is a hunt depends on how many he kills; not counted in the tables.
 - Once: a first hunt that ends with fewer souls than the cheapest upgrade is topped up to it. With 2 souls from the
   first boss this now only helps one who falls before it.
 
-Kills of worn and plain enemies, chests, shrines and elites pay nothing.
+Other kills, chests, shrines and elites pay nothing.
 
 ## 2. Every price, and how long it takes to earn
 
@@ -109,6 +109,22 @@ have been comes as the worst version he has left in. Rolls are worn 25%, plain 6
 | Removals | 1836 | 72% | 57 |
 | **All** | **2561** | | **80** |
 
+## Rarity
+
+Every card is rare as well as kept. Rarity costs no souls and has no price; it is rolled on a hunt.
+
+| | Common | Rare | Epic | Legendary |
+|---|---|---|---|---|
+| Rune, artifact, secondary weapon: chance | 60% | 25% | 11% | 4% |
+| Rune, artifact, secondary weapon: worth | x1 | x1.15 | x1.3 | x1.5 |
+| Level-up card: chance | 60% | 25% | 11% | 4% |
+| Level-up card: worth | x1 | x1.5 | x2 | x3 |
+| Enemy: chance | 88% | 8% | 3% | 1% |
+| Enemy: health / damage / exp | x1 | x1.3 / x1.1 / x1.5 | x1.6 / x1.2 / x2 | x2 / x1.35 / x3 |
+
+Rarity multiplies with worn (x0.75), plain (x1) and mint (x1.25). A legendary mint rune is x1.875.
+Removing versions is about worn, plain and mint only; rarity cannot be bought or removed.
+
 ## 3. The odd ones
 
 Changed on 2026-12-31 and no longer odd: every boss pays at least the cheapest upgrade; removing a version never
@@ -125,13 +141,13 @@ Still standing:
 5. **The last ranks cost more than any card.** Rank 5 of Wrath, Iron hide or Keen eye is 15; a main rune is 12.
 6. **Storm's first rank (4) costs more than Wrath's (3)** for 5% added damage against 6% more.
 7. **Secondary weapons cannot be bought,** though versions of them can be removed at a main rune's price.
-8. **Mint enemies pay, and so reward a wide collection of enemies.** No mint enemy rises of a kind he has not slain
-   plain, so a new player sees no soul from this for several hunts. Income from it is unmeasured.
+8. **Legendary enemies pay 1 soul, at 1 in 100.** A hunt of a few hundred kills adds a few souls to a win of 32.
+   Unmeasured.
 9. **The save used for testing holds 200000 souls.** Nothing above is felt until that is put back.
 
 ## Not known
 
 - Minutes for a stage or a hunt. Not in the code; needs a played hunt with a watch.
 - How often a hunt wins. The "full wins" columns assume every hunt does.
-- How many mint enemies fall in a hunt.
+- How many legendary enemies fall in a hunt.
 - Whether these prices feel right. That is for the owner to judge.

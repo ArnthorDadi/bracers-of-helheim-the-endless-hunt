@@ -538,7 +538,7 @@ func _gems() -> Vector2:
 ## Whether it lies in a case with its grade: only a legendary card does, and not one kept badly. A lesser card kept
 ## as well is cut cleaner and no more.
 func is_cased() -> bool:
-	return rank == 3 and kept != Kept.BADLY
+	return rank == 3 and kept == Kept.CASED
 
 
 ## Whether its sheets may be seen: not while it lies face down.

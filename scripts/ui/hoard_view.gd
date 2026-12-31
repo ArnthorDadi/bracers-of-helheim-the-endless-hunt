@@ -291,7 +291,7 @@ func _draw_picture(canvas: CanvasItem, prize: Loot, rect: Rect2) -> void:
 ## How rare a prize's card looks, by the places of Growth.TIERS. Prizes have no rarity of their own: it is a look and
 ## nothing more. An artifact with a great boon and a price is legendary, a rune is epic, the rest are plain.
 static func rank_of(prize: Loot) -> int:
-	return 2 if prize.kind == Loot.Kind.RUNE else 3 if Artifacts.has_price(prize.artifact) else 0
+	return prize.rare
 
 
 ## Prints the cards: all of a prize from the first, since a card tells nothing until it is turned over.
@@ -317,7 +317,7 @@ func _tell_cards() -> void:
 		# A support that would not feed his skill says so on the card itself, in
 		# red. So does a rune he has already, and a skill rune that would take the place of the skill he casts.
 		var corner := corner_of(said) if has else ["", QUIET]
-		card.note = Keeping.named(said.kept, corner[0]) if has else ""
+		card.note = Keeping.sort(said.kept, said.rare, corner[0]) if has else ""
 		card.kept = Keeping.look(said.kept) if has else DealtCard.Kept.PLAINLY
 		card.note_color = corner[1]
 		card.color = said.color() if has else GOLD.darkened(0.3)
@@ -545,7 +545,7 @@ func compare_words(prize: Loot) -> String:
 		return ""
 	if prize.kind == Loot.Kind.RUNE:
 		return "%s\n%s\n%s\n\n%s" % [BuildText.colored(prize.rune.title, prize.color().to_html(false)), BuildText.quiet("Skill rune" if prize.rune.is_skill() else "Support rune"), prize.rune.description, BuildText.quiet(inventory.rune_fate(prize.rune))]
-	return "%s\n%s\n%s\n\n%s" % [BuildText.colored(prize.title(), prize.color().to_html(false)), BuildText.quiet(Keeping.named(prize.kept, tag(prize))), prize.says(),
+	return "%s\n%s\n%s\n\n%s" % [BuildText.colored(prize.title(), prize.color().to_html(false)), BuildText.quiet(Keeping.sort(prize.kept, prize.rare, tag(prize))), prize.says(),
 		BuildText.quiet("Yours for the whole run. It replaces nothing.")]
 
 

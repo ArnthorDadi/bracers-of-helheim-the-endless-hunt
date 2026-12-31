@@ -24,6 +24,8 @@ static func write(path: String, inventory: Inventory) -> bool:
 		"trophies": inventory.trophies,
 		"seen": inventory.seen.map(func(id: StringName) -> String: return String(id)),
 		"best": inventory.best,
+		"rarest": inventory.rarest,
+		"rarest_kept": inventory.rarest_kept,
 		"barred": inventory.barred,
 		"kills": inventory.kills,
 		"looked": inventory.looked,
@@ -70,6 +72,15 @@ static func read(path: String, inventory: Inventory) -> Result:
 	for key: Variant in best if best is Dictionary else {}:
 		if key is String and _in_range(best[key], 0, Keeping.TIMES.size() - 1):
 			inventory.best[key] = int(best[key])
+	# Saves from before cards had a rarity have none: all he held was common. In place, as `best` is.
+	inventory.rarest.clear()
+	inventory.rarest_kept.clear()
+	var rarest: Variant = data.get("rarest")
+	var rarest_kept: Variant = data.get("rarest_kept")
+	for key: Variant in rarest if rarest is Dictionary else {}:
+		if key is String and _in_range(rarest[key], 0, Keeping.RARE_TIMES.size() - 1) and rarest_kept is Dictionary and _in_range(rarest_kept.get(key), 0, Keeping.TIMES.size() - 1):
+			inventory.rarest[key] = int(rarest[key])
+			inventory.rarest_kept[key] = int(rarest_kept[key])
 	inventory.barred.clear()
 	var barred: Variant = data.get("barred")
 	for key: Variant in barred if barred is Dictionary else {}:

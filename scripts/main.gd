@@ -170,6 +170,8 @@ func _read_keep() -> void:
 	_met_kept = keep.met.size()
 	# So is the best keeping he has held of each card.
 	player.inventory.best = keep.best
+	player.inventory.rarest = keep.rarest
+	player.inventory.rarest_kept = keep.rarest_kept
 	player.inventory.kills = keep.kills
 	_best_kept = keep.best.hash()
 
@@ -214,7 +216,7 @@ func _take_prize(prize: Loot) -> void:
 		if prize.kind == Loot.Kind.ARTIFACT:
 			# One that lengthens the clock does so for the stage he stands in too.
 			var clock := level.stage_time()
-			hud.show_message(player.inventory.take_artifact(prize.artifact, prize.kept), prize.color())
+			hud.show_message(player.inventory.take_artifact(prize.artifact, prize.kept, prize.rare), prize.color())
 			if teaches and player.inventory.meet("Artifacts"):
 				hud.show_tip("Artifacts", "Yours until this hunt ends. They stand at the top left.")
 			if level.is_timed():
@@ -447,7 +449,7 @@ func _rise(rise: int) -> void:
 		hud.flash_level()
 		return
 	player.inventory.take_rise(rise)
-	var sort := Keeping.named(Growth.kept(rise), String(Growth.TIERS[Growth.tier(rise)][0]) if Growth.tier(rise) > 0 and not Growth.is_side(rise) else "")
+	var sort := Keeping.named(Growth.kept(rise), String(Growth.TIERS[Growth.tier(rise)][0]) if Growth.tier(rise) > 0 else "")
 	hud.show_message("%s%s: %s" % ["%s " % sort if sort != "" else "", Growth.title(rise), "side weapon, level %d" % player.inventory.growth.held(rise) if Growth.is_side(rise) else player.inventory.growth.words(rise)], Growth.color(rise))
 	# The fight comes back with light bursting from him: gold for the level, and wider in the colour of what he chose.
 	level.add_effect(Burst.create(player.ground, RISE_LIGHT * 0.6, Palette.GOLD))

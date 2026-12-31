@@ -20,7 +20,7 @@ class Bookmark extends Control:
 	const SHY := 128.0
 	const TIP := 36.0
 	const TIP_OPEN := 52.0
-	enum Sign { UPGRADES, MAINS, SUPPORTS, ARTIFACTS, SECONDARIES, ENEMIES, SOULS }
+	enum Sign { UPGRADES, MAINS, SUPPORTS, ARTIFACTS, SECONDARIES, ENEMIES, RISES, SOULS }
 	var sign := Sign.UPGRADES
 	## Seconds it stays out with no pointer on it: after its tab was stepped to by key.
 	var held := 0.0
@@ -101,6 +101,10 @@ class Bookmark extends Control:
 				on.draw_rect(Rect2(at + Vector2(-r * 0.45, r * 0.3), Vector2(r * 0.9, r * 0.6)), ink)
 				for side: float in [-1.0, 1.0]:
 					on.draw_circle(at + Vector2(side * r * 0.34, -r * 0.2), r * 0.22, under)
+			Sign.RISES:
+				# A star of four points: what a level gives.
+				on.draw_colored_polygon(PackedVector2Array([at + Vector2(0.0, -r), at + Vector2(r * 0.28, -r * 0.28), at + Vector2(r, 0.0), at + Vector2(r * 0.28, r * 0.28),
+					at + Vector2(0.0, r), at + Vector2(-r * 0.28, r * 0.28), at + Vector2(-r, 0.0), at + Vector2(-r * 0.28, -r * 0.28)]), ink)
 			Sign.SOULS:
 				# A drop, as souls are shown.
 				on.draw_colored_polygon(PackedVector2Array([at + Vector2(0.0, -r), at + Vector2(r * 0.7, r * 0.2), at + Vector2(r * 0.45, r * 0.8), at + Vector2(0.0, r), at + Vector2(-r * 0.45, r * 0.8), at + Vector2(-r * 0.7, r * 0.2)]), ink)
@@ -164,9 +168,9 @@ class PageArrow extends Control:
 		draw_polyline(shape, Palette.INK, 2.0)
 
 
-enum Tab { UPGRADES, MAINS, SUPPORTS, ARTIFACTS, SIDES, ENEMIES }
+enum Tab { UPGRADES, MAINS, SUPPORTS, ARTIFACTS, SIDES, ENEMIES, RISES }
 
-const TITLES: Array[String] = ["Upgrades", "Main skills", "Support skills", "Artifacts", "Secondary weapons", "Enemies"]
+const TITLES: Array[String] = ["Upgrades", "Main skills", "Support skills", "Artifacts", "Secondary weapons", "Enemies", "Level-up cards"]
 ## Under the heading while a tab is open: what its cards are and how he comes by them.
 const LINES: Array[String] = [
 	"Souls buy these, and no fall takes them.",
@@ -209,7 +213,7 @@ const HELD := 0.18
 const ENTER := 1.3
 const SHOWS := 0.22
 ## A ribbon for each tab, in the colour of its cards.
-const RIBBONS: Array[Color] = [Palette.WELD, Palette.MADDER, Palette.WOAD, Palette.LICHEN, Palette.MOSS, Palette.WALNUT]
+const RIBBONS: Array[Color] = [Palette.WELD, Palette.MADDER, Palette.WOAD, Palette.LICHEN, Palette.MOSS, Palette.WALNUT, Palette.GALL]
 ## Between two cards, and between the tabs and the cards.
 const GAP := 12.0
 ## A card on a page is never smaller than this share of its full size.
@@ -423,7 +427,7 @@ func open() -> void:
 		for key: Variant in keys_of(tab):
 			var named := _name_of(tab, key)
 			if inventory.looked.has(named) and not inventory.looked_tiers.has(named):
-				inventory.looked_tiers[named] = pips(tab, key)
+				inventory.looked_tiers[named] = _standing(tab, key)
 	_enter = 0.0 if Settings.screen_effects else ENTER + SHOWS
 	_opened = _enter > 0.0
 	_after_open.call_deferred()
@@ -1025,6 +1029,9 @@ func keys_of(tab: int) -> Array:
 			return Array(artifacts())
 		Tab.SIDES:
 			return Array(Growth.SIDE)
+		Tab.RISES:
+			# Blood is never offered.
+			return range(Growth.RISES.size()).filter(func(rise: int) -> bool: return rise != Growth.BLOOD)
 	return Array(enemies())
 
 
@@ -1046,6 +1053,8 @@ func has(tab: int, key: Variant) -> bool:
 			return inventory.seen.has(key)
 		Tab.SIDES:
 			return has_held(key)
+		Tab.RISES:
+			return inventory.best.has(Inventory.RISE + str(key))
 	return has_met(key)
 
 
@@ -1246,7 +1255,7 @@ func _offer() -> void:
 ## Makes a card say all of one thing: which game it is of, its name, picture and words, and how rare it looks.
 ## The best keeping he has held of a card, or `as_kept` where a card is to show another one.
 func _kept_as(named: String, as_kept: int) -> int:
-	return as_kept if as_kept >= 0 else inventory.best_of(named)
+	return as_kept if as_kept >= 0 else inventory.shown_kept(named)
 
 
 func dress(shown: DealtCard, tab: int, key: Variant, as_kept := -1) -> void:
@@ -1293,17 +1302,18 @@ func dress(shown: DealtCard, tab: int, key: Variant, as_kept := -1) -> void:
 			if not mine:
 				shown.draw_window = _draw_shadow.bind(RuneArt.texture(rune))
 			shown.held = "Your main rune" if chosen else ""
-			shown.rank = 2 if mine else 0
+			shown.rank = inventory.rarest_of(Inventory.BEST_RUNE + key) if mine else 0
 			shown.kept = Keeping.look(_kept_as(Inventory.BEST_RUNE + key, as_kept)) if mine else DealtCard.Kept.PLAINLY
-			shown.note = Keeping.named(_kept_as(Inventory.BEST_RUNE + key, as_kept), shown.note) if mine else shown.note
+			shown.note = Keeping.sort(_kept_as(Inventory.BEST_RUNE + key, as_kept), shown.rank, shown.note) if mine else shown.note
 		Tab.ARTIFACTS:
 			var prize := Loot.of_artifact(key)
 			shown.suit = DealtCard.Suit.ARTIFACT
 			shown.title = Artifacts.title(key)
 			# One he does not have is shown as the worn card souls buy.
 			var keeping := _kept_as(Inventory.BEST_ARTIFACT + key, as_kept) if mine else Keeping.WORN
-			shown.body = Artifacts.says_kept(key, keeping)
-			shown.note = Keeping.named(keeping, HoardView.tag(prize))
+			var rarity := inventory.rarest_of(Inventory.BEST_ARTIFACT + key) if mine else 0
+			shown.body = Artifacts.says_kept(key, keeping, rarity)
+			shown.note = Keeping.sort(keeping, rarity, HoardView.tag(prize))
 			shown.kept = Keeping.look(keeping)
 			shown.note_color = Palette.QUIET
 			shown.color = Artifacts.tint(key)
@@ -1311,7 +1321,7 @@ func dress(shown: DealtCard, tab: int, key: Variant, as_kept := -1) -> void:
 			shown.picture = art if mine else null
 			if not mine:
 				shown.draw_window = _draw_shadow.bind(art)
-			shown.rank = HoardView.rank_of(prize)
+			shown.rank = rarity
 		Tab.SIDES:
 			var rune := RuneLibrary.find(key)
 			var grown: Array = Growth.EVOLVED[Growth.SIDE.find(key)]
@@ -1319,12 +1329,12 @@ func dress(shown: DealtCard, tab: int, key: Variant, as_kept := -1) -> void:
 			shown.title = rune.title if mine else ""
 			shown.body = "Strikes by itself at whatever is near. At its highest level it can become %s." % grown[0] if mine else ""
 			var keeping := _kept_as(Inventory.SIDE + key, as_kept)
-			shown.tag = Keeping.named(keeping, "Weapon") if mine else ""
+			shown.rank = inventory.rarest_of(Inventory.SIDE + key) if mine else 0
+			shown.tag = Keeping.sort(keeping, shown.rank, "Weapon") if mine else ""
 			shown.kept = Keeping.look(keeping) if mine else DealtCard.Kept.PLAINLY
 			shown.tag_color = rune.color
 			shown.color = rune.color
 			shown.picture = RuneArt.texture(rune) if mine else null
-			shown.rank = 0
 		Tab.ENEMIES:
 			var title: String = key
 			var boss := Level.BOSS_TITLES.find(title)
@@ -1334,10 +1344,11 @@ func dress(shown: DealtCard, tab: int, key: Variant, as_kept := -1) -> void:
 			shown.title = title if mine else ""
 			shown.body = (Level.BOSS_WAYS[boss] if boss >= 0 else Bestiary.tip(title)) if mine else ""
 			# How he is kept is the best of his kind ever slain, and his foot says how many of them fell.
-			var best_slain := inventory.best_of(Inventory.BEST_ENEMY + title)
+			var best_slain := inventory.shown_kept(Inventory.BEST_ENEMY + title)
+			var rarest_slain := inventory.rarest_of(Inventory.BEST_ENEMY + title)
 			# A boss was counted by his trophies before the slain were.
 			var slain := maxi(inventory.kills_of(title), inventory.trophies[boss] if boss >= 0 else 0)
-			shown.note = Keeping.named(best_slain, "Boss" if boss >= 0 else "Elite" if elite else "Enemy") if mine else ""
+			shown.note = Keeping.sort(best_slain, rarest_slain, "Boss" if boss >= 0 else "Elite" if elite else "Enemy") if mine else ""
 			shown.kept = Keeping.look(best_slain) if mine else DealtCard.Kept.PLAINLY
 			shown.note_color = Palette.QUIET
 			shown.color = Palette.GOLD if boss >= 0 else Bestiary.tint(title) if elite else Palette.ICE
@@ -1345,7 +1356,26 @@ func dress(shown: DealtCard, tab: int, key: Variant, as_kept := -1) -> void:
 			if mine:
 				shown.draw_window = _draw_dead.bind(Bestiary.picture(scene_of(title)), Bestiary.tint(title))
 			shown.held = "" if not mine else "Not yet slain" if slain == 0 else "%d slain" % slain
-			shown.rank = (2 if boss >= 0 else 1 if elite else 0) if mine else 0
+			# How rare the rarest of his kind ever slain was.
+			shown.rank = rarest_slain if mine else 0
+		Tab.RISES:
+			var place: int = key
+			var named := Inventory.RISE + str(place)
+			var keeping := inventory.shown_kept(named)
+			var rarity := inventory.rarest_of(named)
+			var tint: Color = Growth.RISES[place][5]
+			shown.suit = DealtCard.Suit.RISE
+			shown.title = Growth.RISES[place][0] if mine else ""
+			# What the best card of it he has chosen gave.
+			shown.body = StatMod.scaled(str(Growth.RISES[place][1]), Growth.tier_times(Growth.kept_as(place + rarity * Growth.TIER_STEP, keeping))) if mine else ""
+			shown.note = Keeping.named(keeping, String(Growth.TIERS[0][0])) if mine else ""
+			shown.note_color = Palette.QUIET
+			shown.tag = Keeping.named(keeping, String(Growth.TIERS[rarity][0])) if mine and rarity > 0 else ""
+			shown.tag_color = Growth.TIERS[rarity][2]
+			shown.kept = Keeping.look(keeping) if mine else DealtCard.Kept.PLAINLY
+			shown.color = tint
+			shown.picture = RuneArt.picture(LevelView.RISE_PICTURES[place], tint) if mine else null
+			shown.rank = rarity if mine else 0
 	shown.queue_redraw()
 
 
@@ -1389,6 +1419,8 @@ func says(tab: int, key: Variant) -> Array:
 		Tab.SIDES:
 			var grown: Array = Growth.EVOLVED[Growth.SIDE.find(key)]
 			return ["%s\n%s: %s" % [best_words(Inventory.SIDE + key), grown[0], str(grown[2]).to_lower()] if has(tab, key) else "Not yet held. A level can offer a secondary weapon.", Palette.QUIET]
+		Tab.RISES:
+			return ["The best of it you have chosen: %s." % Keeping.sort(inventory.shown_kept(Inventory.RISE + str(key)), inventory.rarest_of(Inventory.RISE + str(key)), "Card").to_lower() if has(tab, key) else "Not yet chosen. A level offers three of these.", Palette.QUIET]
 	if not has(tab, key):
 		return ["Not yet met. You will know it when you see it.", Palette.QUIET]
 	# What the best of his kind he has slain was, and what a harder one is to him.
@@ -1421,7 +1453,7 @@ func is_new(tab: int, key: Variant) -> bool:
 
 ## Whether a hunt has turned this up better kept than it was when he last looked at it.
 func is_raised(tab: int, key: Variant) -> bool:
-	return not is_new(tab, key) and pips(tab, key) > int(inventory.looked_tiers.get(_name_of(tab, key), 9))
+	return not is_new(tab, key) and _standing(tab, key) > int(inventory.looked_tiers.get(_name_of(tab, key), 99))
 
 
 func _look(tab: int, key: Variant) -> void:
@@ -1429,7 +1461,7 @@ func _look(tab: int, key: Variant) -> void:
 	if is_new(tab, key):
 		inventory.looked.append(_name_of(tab, key))
 	if has(tab, key) and tab != Tab.UPGRADES:
-		inventory.looked_tiers[_name_of(tab, key)] = pips(tab, key)
+		inventory.looked_tiers[_name_of(tab, key)] = _standing(tab, key)
 	if seen:
 		inventory.changed.emit()
 		_refresh.call_deferred()
@@ -1439,8 +1471,18 @@ func _look(tab: int, key: Variant) -> void:
 func pips(tab: int, key: Variant) -> int:
 	if tab == Tab.UPGRADES or not has(tab, key) or (tab == Tab.ENEMIES and inventory.kills_of(key) == 0):
 		return 0
-	var kind: String = [Inventory.BEST_RUNE, Inventory.BEST_RUNE, Inventory.BEST_ARTIFACT, Inventory.SIDE, Inventory.BEST_ENEMY][tab - 1]
-	return [2, 1, 3][inventory.best_of(kind + str(key))]
+	return [2, 1, 3][inventory.best_of(_best_key(tab, key))]
+
+
+## The name Inventory keeps the best of a tab's thing by.
+static func _best_key(tab: int, key: Variant) -> String:
+	return str([Inventory.BEST_RUNE, Inventory.BEST_RUNE, Inventory.BEST_ARTIFACT, Inventory.SIDE, Inventory.BEST_ENEMY, Inventory.RISE][tab - 1]) + str(key)
+
+
+## How good the best of a thing he has is, as one number: how rare first, then how it was kept. What the star on a
+## card is told by.
+func _standing(tab: int, key: Variant) -> int:
+	return 0 if pips(tab, key) == 0 else inventory.rarest_of(_best_key(tab, key)) * 10 + pips(tab, key)
 
 
 ## How much of everything in the book is his: [his, all].
@@ -1501,7 +1543,8 @@ func _draw_signs_on(on: CanvasItem, which: Array, signed: Array, places: Array, 
 ## Which keeping of a card is the best he has held, in words.
 func best_words(key: String) -> String:
 	var kept := inventory.best_of(key)
-	return "Best held: %s.%s" % [KEPT_WORDS[kept], "" if kept == Keeping.MINT else " A hunt can turn up one %s." % KEPT_WORDS[Keeping.above(kept)]]
+	var rarity := inventory.rarest_of(key)
+	return "%sBest held: %s.%s" % ["Rarest held: %s. " % Keeping.RARE_WORDS[rarity].to_lower() if rarity > 0 else "", KEPT_WORDS[kept], "" if kept == Keeping.MINT else " A hunt can turn up one %s." % KEPT_WORDS[Keeping.above(kept)]]
 
 
 ## A click or accept on a card of the open tab buys nothing: it lifts the card off the page, large, with what it

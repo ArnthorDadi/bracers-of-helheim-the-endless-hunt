@@ -1124,6 +1124,39 @@ func _test_souls() -> void:
 	_check("bosses take turns", range(1, 7).map(func(stage: int) -> int: return Level.boss_of(stage)), [0, 1, 2, 0, 1, 2])
 	_check("deeper bosses leave more souls, the last one a handful more", [Inventory.souls_for(1), Inventory.souls_for(3), Inventory.souls_for(Bare.length)], [2, 2, 2 + (Bare.length - 1) / 3 + Inventory.WIN_SOULS])
 	_check("no boss leaves less than the cheapest upgrade costs", Inventory.souls_for(1) >= Boons.new().cheapest(), true)
+	# Every card is rare as well as kept: the collection shows the rarest, and the best kept at that rarity.
+	var collector := Inventory.new()
+	collector.note_best("rune: nifl", Keeping.MINT, 2)
+	collector.note_best("rune: nifl", Keeping.WORN, 3)
+	var worn_legendary := [collector.rarest_of("rune: nifl"), collector.shown_kept("rune: nifl"), collector.best_of("rune: nifl")]
+	collector.note_best("rune: nifl", Keeping.PLAIN, 3)
+	collector.note_best("rune: nifl", Keeping.MINT, 0)
+	_check("a worn legendary is shown before a mint epic, and a better kept legendary after it; the best keeping ever held is remembered beside it",
+		[worn_legendary, collector.rarest_of("rune: nifl"), collector.shown_kept("rune: nifl")], [[3, Keeping.WORN, Keeping.MINT], 3, Keeping.PLAIN])
+	var old_save := Inventory.new()
+	old_save.best["rune: nifl"] = Keeping.MINT
+	var before_rarity := [old_save.rarest_of("rune: nifl"), old_save.shown_kept("rune: nifl")]
+	old_save.note_best("rune: nifl", Keeping.WORN, 0)
+	_check("what he held before cards had a rarity is common and shown as well kept as it was", [before_rarity, old_save.shown_kept("rune: nifl")], [[0, Keeping.MINT], Keeping.MINT])
+	_check("a rarer card gives more, on top of how it was kept", [Keeping.card_times(Keeping.PLAIN, 0), is_equal_approx(Keeping.card_times(Keeping.MINT, Keeping.LEGENDARY), 1.25 * 1.5),
+		is_equal_approx(Artifacts.gives_kept(&"whetstone", Keeping.PLAIN, Keeping.LEGENDARY)[0].value, 0.15 * 1.5), Keeping.sort(Keeping.MINT, 3, "Artifact"), Keeping.label(Keeping.PLAIN, 2), Keeping.rare_of(0.0, Keeping.RARE_CHANCE), Keeping.rare_of(0.99, Keeping.RARE_CHANCE)],
+		[1.0, true, true, "Mint legendary artifact", "Epic", 3, 0])
+	var cased := DealtCard.new()
+	cased.rank = 3
+	cased.kept = DealtCard.Kept.CASED
+	var in_case := cased.is_cased()
+	cased.rank = 2
+	var epic_mint := cased.is_cased()
+	cased.rank = 3
+	cased.kept = DealtCard.Kept.PLAINLY
+	_check("only a card that is legendary and mint lies in a case", [in_case, epic_mint, cased.is_cased()], [true, false, false])
+	cased.free()
+	var riser := Inventory.new()
+	riser.growth.waiting = 2
+	riser.take_rise(Growth.kept_as(0 + 3 * Growth.TIER_STEP, Keeping.WORN))
+	var rare_side := Growth.kept_as(Growth.SIDE_BASE + 2 + 2 * Growth.TIER_STEP, Keeping.MINT)
+	_check("a rise he chose and a side weapon are remembered by how rare they were",
+		[riser.rarest_of(Inventory.RISE + "0"), riser.shown_kept(Inventory.RISE + "0"), Growth.is_side(rare_side), Growth.tier(rare_side), Growth.kind(rare_side) - Growth.SIDE_BASE], [3, Keeping.WORN, true, 2, 2])
 	var slayer := Inventory.new()
 	_check("the first fall of a boss is told from the next", [slayer.take_trophy(1), slayer.take_trophy(1), slayer.take_trophy(9), slayer.trophies],
 		[true, false, false, [0, 2, 0] as Array[int]])

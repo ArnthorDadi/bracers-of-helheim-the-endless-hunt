@@ -1371,17 +1371,18 @@ func _check_scarce_health() -> void:
 	var tally_then: int = player.tally.souls
 	var worn_foe := level.spawn(Level.DRAUGR, player.ground + Vector2(600, 0))
 	worn_foe.tip_title = "Archers"
-	worn_foe.kept = Keeping.WORN
+	worn_foe.kept = Keeping.MINT
 	level.on_enemy_died(worn_foe)
 	worn_foe.queue_free()
 	var none_for_worn: bool = _main.keep.souls == souls_then
 	var mint_foe := level.spawn(Level.DRAUGR, player.ground + Vector2(600, 0))
 	mint_foe.tip_title = "Archers"
 	mint_foe.kept = Keeping.MINT
+	mint_foe.rare = Keeping.LEGENDARY
 	level.on_enemy_died(mint_foe)
 	mint_foe.queue_free()
-	_expect("a mint one of the dead leaves a soul, kept at once and counted for the hunt's end; a worn one leaves none",
-		none_for_worn and _main.keep.souls == souls_then + Inventory.MINT_KILL_SOULS and player.tally.souls == tally_then + Inventory.MINT_KILL_SOULS)
+	_expect("a legendary one of the dead leaves a soul, kept at once and counted for the hunt's end; a mint common one leaves none",
+		none_for_worn and _main.keep.souls == souls_then + Inventory.LEGENDARY_KILL_SOULS and player.tally.souls == tally_then + Inventory.LEGENDARY_KILL_SOULS)
 	kill.call(30)
 	_main._travel()
 	kill.call(20)
@@ -3793,12 +3794,12 @@ func _check_menu_pages() -> void:
 	var shelf := root.find_children("*", "CollectionView", true, false)[0] as CollectionView
 	var bag := shelf.inventory
 	var tabs := CollectionView.Tab
-	_expect("it opens on the first of six tabs with the mark on Done, so a held Enter buys nothing: %s" % [shelf.tabs.titles],
-		shelf._tab == tabs.UPGRADES and shelf.tabs.titles == (["Upgrades", "Main skills", "Support skills", "Artifacts", "Secondary weapons", "Enemies"] as Array[String])
+	_expect("it opens on the first of seven tabs with the mark on Done, so a held Enter buys nothing: %s" % [shelf.tabs.titles],
+		shelf._tab == tabs.UPGRADES and shelf.tabs.titles == (["Upgrades", "Main skills", "Support skills", "Artifacts", "Secondary weapons", "Enemies", "Level-up cards"] as Array[String])
 		and root.gui_get_focus_owner() == shelf._done and not _has_button("New hunt"))
 	var skills := CollectionView.runes().filter(func(rune: Rune) -> bool: return rune.is_skill()).size()
-	var holds: Array[int] = [Boons.offered().size(), skills, CollectionView.runes().size() - skills, CollectionView.artifacts().size(), Growth.SIDE.size(), CollectionView.enemies().size()]
-	var suits: Array[int] = [DealtCard.Suit.RISE, DealtCard.Suit.RUNE, DealtCard.Suit.RUNE, DealtCard.Suit.ARTIFACT, DealtCard.Suit.WEAPON, DealtCard.Suit.RUNE]
+	var holds: Array[int] = [Boons.offered().size(), skills, CollectionView.runes().size() - skills, CollectionView.artifacts().size(), Growth.SIDE.size(), CollectionView.enemies().size(), Growth.RISES.size() - 1]
+	var suits: Array[int] = [DealtCard.Suit.RISE, DealtCard.Suit.RUNE, DealtCard.Suit.RUNE, DealtCard.Suit.ARTIFACT, DealtCard.Suit.WEAPON, DealtCard.Suit.RUNE, DealtCard.Suit.RISE]
 	var his := 0
 	var laid := true
 	var scrolled := 0
@@ -3839,7 +3840,7 @@ func _check_menu_pages() -> void:
 		await process_frame
 		if shelf._turn >= 1.0 and shelf._tab_next < 0 and shelf._printing == 0:
 			break
-	_expect("Q and E go between the tabs, round at the ends, and the leaves between go over", stepped and riffled and shelf._tab == tabs.ENEMIES and shelf._turn >= 1.0)
+	_expect("Q and E go between the tabs, round at the ends, and the leaves between go over", stepped and riffled and shelf._tab == tabs.RISES and shelf._turn >= 1.0)
 	shelf.show_tab(tabs.UPGRADES)
 	shelf._marks[tabs.MAINS].chosen.emit()
 	for frame: int in 6:
@@ -6132,7 +6133,7 @@ func _check_side_weapons() -> void:
 	view.take(2)
 	await process_frame
 	_expect("his first level offers a side weapon as its last card, never his main rune, and taking it arms him: %s" % Growth.title(last),
-		Growth.is_side(last) and Growth.side_rune(last).id != &"mjolnir" and not view.visible and growth.sides() == ([last % Growth.KEPT_STEP] as Array[int])
+		Growth.is_side(last) and Growth.side_rune(last).id != &"mjolnir" and not view.visible and growth.sides() == ([Growth.kind(last)] as Array[int])
 		and player.side_skills.size() == 1 and player.side_skills[0].rune.id == Growth.side_rune(last).id and player.skills.size() == 1)
 	# The two buttons under the cards: one deals them anew, a few times a hunt; one lets the level pass.
 	growth.waiting = 1
