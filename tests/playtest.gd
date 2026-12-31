@@ -3828,8 +3828,9 @@ func _check_menu_pages() -> void:
 	shelf.only_buyable = false
 	shelf.show_tab(tabs.ENEMIES)
 	var whole: Array[int] = shelf.in_all()
-	shelf.show_tab(tabs.ARTIFACTS)
+	shelf.show_tab(tabs.UPGRADES)
 	var no_way_back: bool = not shelf._prev.visible and shelf._next.visible
+	shelf.show_tab(tabs.ARTIFACTS)
 	(shelf._cards[CollectionView.ACROSS - 1] as Control).grab_focus()
 	await _press(&"ui_right")
 	var turned: bool = shelf.page() == 1 and root.gui_get_focus_owner() == shelf._cards[CollectionView.ACROSS * CollectionView.ROWS] and shelf._prev.visible
@@ -3838,6 +3839,17 @@ func _check_menu_pages() -> void:
 	shelf._next.chosen.emit()
 	_expect("right on a page's last card and left on its first turn the page with the mark, and the arrows beside the book turn it too",
 		no_way_back and turned and back_again and shelf.page() == 1 and shelf.heading == "" and shelf.hint == "")
+	shelf.show_tab(tabs.ENEMIES)
+	# Past a tab's last page lies the first page of the next, and before its first the last of the one before.
+	shelf.show_tab(tabs.MAINS)
+	shelf._page_by(-1)
+	for frame: int in 8:
+		await process_frame
+	var went_back: bool = shelf._tab == tabs.UPGRADES and shelf.page() == shelf.pages() - 1
+	shelf._page_by(1)
+	for frame: int in 8:
+		await process_frame
+	_expect("a page turns on through the whole book, from one tab into the next and back", went_back and shelf._tab == tabs.MAINS and shelf.page() == 0)
 	shelf.show_tab(tabs.ENEMIES)
 	_expect("the Can buy ribbon leaves only what he can pay for, the ribbons count what is his, and the foot counts the whole book: %s" % [whole],
 		only and shelf._keys.size() == CollectionView.enemies().size() and shelf._marks[tabs.ENEMIES].count == "%d/%d" % [shelf.count(tabs.ENEMIES), shelf._keys.size()] and whole[0] == his and whole[1] == holds.reduce(func(sum: int, many: int) -> int: return sum + many, 0))
@@ -3864,7 +3876,7 @@ func _check_menu_pages() -> void:
 	_expect("a secondary weapon he has held says what it becomes", not shelf.card(&"nifl").face_down and shelf.card(&"storm").face_down and shelf._shown.body.contains("Fimbulwinter") and shelf._says.text.contains("Fimbulwinter"))
 	shelf.show_tab(tabs.SUPPORTS)
 	(shelf._cards[-1] as Control).grab_focus()
-	for frame: int in 30:
+	for frame: int in 80:
 		await process_frame
 	_expect("the mark on a card further down brings its line into the window", shelf._scroll > 0.0 and shelf._shelf.get_global_rect().encloses(shelf._cards[-1].get_global_rect()))
 	await _screenshot("title_collection")

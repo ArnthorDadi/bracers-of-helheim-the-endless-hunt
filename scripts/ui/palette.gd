@@ -35,6 +35,15 @@ const COVER := Color(0.3, 0.16, 0.1)
 const PAGE := Color(0.8, 0.71, 0.54)
 const PAGE_SHADE := Color(0.58, 0.46, 0.31)
 const BRASS := Color(0.74, 0.56, 0.24)
+## The dyes of the north, for the book's ribbons: madder, woad, weld, weld over woad, walnut, lichen, and wool
+## left as it was shorn.
+const MADDER := Color(0.66, 0.17, 0.13)
+const WOAD := Color(0.2, 0.34, 0.55)
+const WELD := Color(0.84, 0.69, 0.24)
+const MOSS := Color(0.34, 0.45, 0.2)
+const WALNUT := Color(0.44, 0.28, 0.15)
+const LICHEN := Color(0.45, 0.25, 0.44)
+const WOOL := Color(0.86, 0.81, 0.69)
 
 ## Every colour words are written in. Each must be readable on a panel and on the dimmed game.
 const WORDS: Array[Color] = [ICE, TEXT, IDLE, QUIET, DIMMED, LIT, GOLD, DANGER, BETTER, WORSE, SOUL, RENOWN]

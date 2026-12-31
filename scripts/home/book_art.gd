@@ -178,6 +178,11 @@ func draw_half(on: CanvasItem, fold: Vector2, way: float, lean := Vector2.ZERO) 
 	_draw(on, _halves[0 if way < 0.0 else 1], fold, way, lean)
 
 
+## Only the leaf that lies open on a half, with its stains and worn edge: what a turning leaf is printed from.
+func draw_leaf(on: CanvasItem, fold: Vector2, way: float) -> void:
+	_draw(on, [_halves[0 if way < 0.0 else 1][-1]], fold, way, Vector2.ZERO)
+
+
 ## The front of the shut book, from its spine at `spine`, as wide as `way` of itself.
 func draw_front(on: CanvasItem, spine: Vector2, way := 1.0, lean := Vector2.ZERO) -> void:
 	_draw(on, _front, spine, way, lean)
