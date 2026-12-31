@@ -128,9 +128,21 @@ func can_bar(key: String, kept: int) -> bool:
 	return best.has(key) and Keeping.worth(kept) < Keeping.worth(best_of(key))
 
 
+## They go out in order, the worst first, and come back the other way: whether this one's turn has come. A plain
+## one waits for the worn to be out, and a worn one comes back only after the plain.
+func bar_in_turn(key: String, kept: int) -> bool:
+	for other: int in [Keeping.WORN, Keeping.PLAIN, Keeping.MINT]:
+		if is_barred(key, kept):
+			if Keeping.worth(other) > Keeping.worth(kept) and is_barred(key, other):
+				return false
+		elif Keeping.worth(other) < Keeping.worth(kept) and not is_barred(key, other):
+			return false
+	return true
+
+
 ## Pays to keep a keeping of a card out of his hunts. False if he cannot.
 func bar(key: String, kept: int) -> bool:
-	if not can_bar(key, kept) or is_barred(key, kept) or souls < bar_price(key, kept):
+	if not can_bar(key, kept) or is_barred(key, kept) or not bar_in_turn(key, kept) or souls < bar_price(key, kept):
 		return false
 	souls -= bar_price(key, kept)
 	barred[key] = (barred.get(key, []) as Array) + [kept]
@@ -140,7 +152,7 @@ func bar(key: String, kept: int) -> bool:
 
 ## Lets it back in, for nothing. What keeping it out cost is not given back.
 func unbar(key: String, kept: int) -> bool:
-	if not is_barred(key, kept):
+	if not is_barred(key, kept) or not bar_in_turn(key, kept):
 		return false
 	var left: Array = (barred[key] as Array).filter(func(other: int) -> bool: return other != kept)
 	if left.is_empty():

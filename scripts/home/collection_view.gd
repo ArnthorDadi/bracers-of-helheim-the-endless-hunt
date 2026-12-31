@@ -707,7 +707,8 @@ func _lay_kinds() -> void:
 		var button := CarvedButton.new("Put back" if out else "Remove")
 		button.height = TypeScale.CARVED_LIST
 		button.trailing = "" if out else "%d" % price
-		button.locked = "%d short" % short if short > 0 else ""
+		# In order: the worn goes out before the plain, and comes back after it.
+		button.locked = ("Plain first" if out else "Worn first") if not inventory.bar_in_turn(named, kept) else "%d short" % short if short > 0 else ""
 		button.chosen.connect(_bar.bind(kept))
 		# The drop that souls are shown by, before what it costs.
 		button.draw.connect(func() -> void:

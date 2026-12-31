@@ -4047,6 +4047,7 @@ func _check_menu_pages() -> void:
 	shelf._refresh()
 	var all_three: bool = shelf.kinds(tabs.MAINS, &"nifl") == ([Keeping.WORN, Keeping.PLAIN, Keeping.MINT] as Array[int]) and shelf._extras.size() == 2 and shelf._bars.size() == 2 and shelf._bars[0].text == "Remove" and shelf._shown.scale.x < CollectionView.LIFTED
 	var had_souls := bag.souls
+	var worn_first: bool = not bag.bar(frost_key, Keeping.PLAIN) and shelf._bars[1].locked == "Worn first" and bag.souls == had_souls
 	shelf._bars[0].chosen.emit()
 	Keeping.limit(bag.best, bag.known, bag.barred)
 	var no_worn: bool = bag.is_barred(frost_key, Keeping.WORN) and bag.souls == had_souls - Inventory.bar_price(frost_key, Keeping.WORN) and Inventory.bar_price(frost_key, Keeping.WORN) == Inventory.card_price(frost_key) and Keeping.within(frost_key, Keeping.WORN) == Keeping.PLAIN and Keeping.within(frost_key, Keeping.PLAIN) == Keeping.PLAIN and shelf._bars[0].text == "Put back" and shelf._extras[0].aside
@@ -4054,12 +4055,14 @@ func _check_menu_pages() -> void:
 	Keeping.limit(bag.best, bag.known, bag.barred)
 	var only_mint: bool = bag.souls == had_souls - Inventory.bar_price(frost_key, Keeping.WORN) - Inventory.bar_price(frost_key, Keeping.PLAIN) and Keeping.within(frost_key, Keeping.WORN) == Keeping.MINT and Keeping.within(frost_key, Keeping.PLAIN) == Keeping.MINT and Inventory.bar_price(frost_key, Keeping.PLAIN) > Inventory.bar_price(frost_key, Keeping.WORN)
 	had_souls = bag.souls
+	# They come back the other way: the worn waits for the plain.
+	var plain_back_first: bool = not bag.unbar(frost_key, Keeping.WORN) and shelf._bars[0].locked == "Plain first"
+	shelf._bars[1].chosen.emit()
+	var plain_back: bool = not bag.is_barred(frost_key, Keeping.PLAIN) and bag.is_barred(frost_key, Keeping.WORN)
 	shelf._bars[0].chosen.emit()
 	Keeping.limit(bag.best, bag.known, bag.barred)
-	# With the plain alone kept out, what would have come plain comes as the worst left in: worn.
-	var to_lowest: bool = bag.is_barred(frost_key, Keeping.PLAIN) and Keeping.within(frost_key, Keeping.PLAIN) == Keeping.WORN and Keeping.within(frost_key, Keeping.MINT) == Keeping.MINT
-	_expect("souls keep a worse keeping of a card out of his hunts, the plain for more than the worn, and it comes back in for nothing; the best he has held cannot be kept out",
-		all_three and no_worn and only_mint and to_lowest and not bag.is_barred(frost_key, Keeping.WORN) and bag.souls == had_souls and Keeping.within(frost_key, Keeping.WORN) == Keeping.WORN
+	_expect("souls keep a worse keeping of a card out of his hunts, the worn first and the plain after it for more, and they come back in the other way for nothing; the best he has held cannot be kept out",
+		all_three and worn_first and no_worn and only_mint and plain_back_first and plain_back and not bag.is_barred(frost_key, Keeping.WORN) and bag.souls == had_souls and Keeping.within(frost_key, Keeping.WORN) == Keeping.WORN
 		and not bag.can_bar(frost_key, Keeping.MINT) and not bag.bar(Inventory.BEST_RUNE + "mjolnir", Keeping.WORN))
 	bag.barred.clear()
 	bag.souls = souls_before

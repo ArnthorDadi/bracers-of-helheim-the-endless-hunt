@@ -64,8 +64,8 @@ static func within(key: String, kept: int) -> int:
 		return kept
 	var most: int = reach.get(key, WORN)
 	var comes := kept if worth(kept) <= worth(most) else most
-	# One he has paid to keep out comes as the worst he has left in instead, whichever was kept out. The best he
-	# has held is never kept out, so there is always one.
+	# One he has paid to keep out comes as the worst he has left in instead. They go out in order, the worst
+	# first, so that is the next better one. The best he has held is never kept out, so there is always one.
 	var out: Array = kept_out.get(key, [])
 	if out.has(comes):
 		for left: int in [WORN, PLAIN, MINT]:
