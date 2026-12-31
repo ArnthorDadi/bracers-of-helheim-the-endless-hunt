@@ -253,6 +253,8 @@ var _printing := 0
 var _print_under := SubViewport.new()
 var _tab_next := -1
 var _tab_way := 1
+## Whether the first card of the tab it turns into gets the mark: when he walked there with the keys.
+var _tab_marked := true
 var _covered := false
 ## A leaf that has landed is still there for `SETTLE` seconds, going clear over the cards that are under it now.
 const SETTLE := 0.2
@@ -483,6 +485,14 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## The wheel turns a page.
 func _input(event: InputEvent) -> void:
+	# With the mark on nothing, after a leaf was turned by an arrow, a key puts it on the leaf's first card.
+	if visible and _picked < 0 and get_viewport().gui_get_focus_owner() == null and [&"ui_left", &"ui_right", &"ui_up", &"ui_down"].any(func(way: StringName) -> bool: return event.is_action_pressed(way)):
+		if _page * SPREAD < _cards.size():
+			_cards[_page * SPREAD].mark_quietly()
+		else:
+			_done.mark_quietly()
+		get_viewport().set_input_as_handled()
+		return
 	if visible and (event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"ui_right")) and _walk_off(-1 if event.is_action_pressed(&"ui_left") else 1):
 		get_viewport().set_input_as_handled()
 		return
@@ -693,22 +703,27 @@ func _show_arrows() -> void:
 ## first the last of the one before.
 func _page_by(way: int) -> void:
 	_drop()
+	# Turned by an arrow or the wheel, no card of the new leaf has the mark: he has not chosen one.
+	var marked := get_viewport().gui_get_focus_owner()
+	if marked is DealtCard and _cards.has(marked):
+		marked.release_focus()
 	if page() + way >= 0 and page() + way < pages():
 		_turn_to(page() + way)
 	else:
-		_turn_tab(way)
+		_turn_tab(way, false)
 
 
 ## Turns into the tab before or after, if there is one. The leaf's faces are printed first, and then the tab
 ## changes under it.
-func _turn_tab(way: int) -> bool:
+func _turn_tab(way: int, marked := true) -> bool:
 	var to := _tab + way
 	if to < 0 or to >= TITLES.size() or _tab_next >= 0:
 		return false
+	_tab_marked = marked
 	if not Settings.screen_effects:
-		show_tab(to)
+		show_tab(to, marked)
 		if way < 0:
-			_to_last_page()
+			_to_last_page(marked)
 		return true
 	_tab_next = to
 	_tab_way = way
@@ -723,9 +738,9 @@ func _switch_tab() -> void:
 	var way := _tab_way
 	var to := _tab_next
 	_tab_next = -1
-	show_tab(to)
+	show_tab(to, _tab_marked)
 	if way < 0:
-		_to_last_page()
+		_to_last_page(_tab_marked)
 	# Its back is the page of the new tab that it lands as.
 	_print(_print_left if way > 0 else _print_right, way < 0, page())
 	_covered = true
@@ -737,10 +752,10 @@ func _switch_tab() -> void:
 	_leaf.queue_redraw()
 
 
-func _to_last_page() -> void:
+func _to_last_page(marked := true) -> void:
 	_page = pages() - 1
 	_lying = _page
-	if not _cards.is_empty():
+	if marked and not _cards.is_empty():
 		_cards[_page * SPREAD].mark_quietly()
 	_show_arrows()
 	queue_redraw()

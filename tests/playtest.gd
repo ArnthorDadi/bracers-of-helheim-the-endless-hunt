@@ -3837,6 +3837,9 @@ func _check_menu_pages() -> void:
 	await _press(&"ui_left")
 	var back_again: bool = shelf.page() == 0 and root.gui_get_focus_owner() == shelf._cards[CollectionView.SPREAD / 2 + CollectionView.ACROSS - 1]
 	shelf._next.chosen.emit()
+	var unmarked: bool = root.gui_get_focus_owner() == null
+	await _press(&"ui_down")
+	_expect("a leaf turned by the arrow beside the book leaves the mark on no card, and a key then puts it on the leaf's first", unmarked and shelf.page() == 1 and root.gui_get_focus_owner() == shelf._cards[CollectionView.SPREAD])
 	_expect("right on a page's last card and left on its first turn the page with the mark, and the arrows beside the book turn it too",
 		no_way_back and turned and back_again and shelf.page() == 1 and shelf.heading == "" and shelf.hint == "")
 	shelf.show_tab(tabs.ENEMIES)
