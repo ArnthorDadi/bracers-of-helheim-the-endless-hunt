@@ -36,11 +36,12 @@ var plan: RoomPlan
 var _floor: PackedByteArray = []
 
 
-func _init(map_seed: int, side_rooms := 2, fights := 5) -> void:
+func _init(map_seed: int, side_rooms := 2, fights := 5, realm := Biome.Kind.BARROW, in_round := 1) -> void:
 	_floor.resize(SIZE * SIZE)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = map_seed
-	_cut_rooms(rng, side_rooms, fights)
+	plan = RoomPlan.new(rng, side_rooms, fights, realm, in_round)
+	_cut_rooms()
 
 
 static func to_ground(cell: Vector2) -> Vector2:
@@ -218,27 +219,25 @@ func follow(field: PackedInt32Array, ground: Vector2) -> Vector2:
 	return ground.direction_to(to_ground(Vector2(best if best != cell else behind)))
 
 
-## The rooms of a plan, the ways between them, and the arena last, so its ring closes on all but its gates.
-func _cut_rooms(rng: RandomNumberGenerator, side_rooms: int, fights: int) -> void:
-	plan = RoomPlan.new(rng, side_rooms, fights)
+## The rooms of a plan as they are drawn, the ways between them, and the arena, whose ring closes on all but its gates.
+func _cut_rooms() -> void:
 	for room: RoomPlan.Room in plan.rooms:
-		for x: int in range(room.at.x - room.half.x, room.at.x + room.half.x + 1):
-			for y: int in range(room.at.y - room.half.y, room.at.y + room.half.y + 1):
-				if room.has_block(Vector2i(x, y)):
-					_set_block(Vector2i(x, y), 1)
-		for rock: Vector2i in room.rocks:
-			_set_block(room.at + rock, 0)
-		if room.kind == RoomPlan.Kind.START:
-			start = room.middle()
-		elif room.kind == RoomPlan.Kind.BOSS:
+		if room.kind == RoomPlan.Kind.BOSS:
 			arena = room.middle()
 			_close_ring(Vector2(room.at))
+			continue
+		for x: int in range(room.at.x - room.half.x, room.at.x + room.half.x + 1):
+			for y: int in range(room.at.y - room.half.y, room.at.y + room.half.y + 1):
+				if RoomTemplate.is_floor(room.mark(Vector2i(x, y))):
+					_set_block(Vector2i(x, y), 1)
+		if room.kind == RoomPlan.Kind.START:
+			start = room.heart()
 	for way: Vector2i in plan.ways:
-		# Only the rock between two rooms: what stands on their floors stays.
+		# Only the rock between two rooms, and the rock of each that it comes in through: what stands on their floors stays.
 		var cut := plan.cut_of(way)
 		for x: int in range(cut.position.x, cut.end.x):
 			for y: int in range(cut.position.y, cut.end.y):
-				if not plan.rooms[way.x].has_block(Vector2i(x, y)) and not plan.rooms[way.y].has_block(Vector2i(x, y)):
+				if plan.rooms[way.x].lets_way(Vector2i(x, y)) and plan.rooms[way.y].lets_way(Vector2i(x, y)):
 					_set_block(Vector2i(x, y), 1)
 
 
@@ -266,42 +265,14 @@ func doors_of(room: RoomPlan.Room) -> Array[Vector2i]:
 	return found
 
 
-## Where the dead wait in each room: two groups in a room of the way, three in a great one. None where he
-## starts, nor in the arena, nor in a side room: what that holds is his for the walk. And away from the doors, for he sees them only
-## as he steps in.
-func room_spots(rng: RandomNumberGenerator) -> Array[Vector2i]:
+## Where the dead wait in each room, as it is drawn: none where he starts, nor in the arena, nor in a side room, and
+## away from the doors, for he sees them only as he steps in.
+func room_spots() -> Array[Vector2i]:
 	var spots: Array[Vector2i] = []
 	for room: RoomPlan.Room in plan.rooms:
-		if room.kind == RoomPlan.Kind.FIGHT:
-			var count := 3 if room.half.x == 5 and room.half.y == 5 else 2
-			var turn := _clear_turn(room, count, rng.randf() * TAU)
-			for i: int in count:
-				var way := Vector2.from_angle(turn + TAU * i / count) * (mini(room.half.x, room.half.y) - 1.0) * BLOCK
-				spots.append(_nearest_floor(room.middle() + Vector2i(way.round())) if not is_floor(room.middle() + Vector2i(way.round())) else room.middle() + Vector2i(way.round()))
+		for group: Array in room.groups:
+			spots.append(group[0])
 	return spots
-
-
-## From `turn` on, the first way to stand `count` groups in a circle that keeps them all this far from every door, or the best.
-const DOOR_CLEAR := 5.5
-
-
-func _clear_turn(room: RoomPlan.Room, count: int, turn: float) -> float:
-	var doors := doors_of(room)
-	var best := turn
-	var most := 0.0
-	for i: int in 24:
-		var tried := turn + TAU * i / 24.0
-		var nearest := INF
-		for group: int in count:
-			var spot := Vector2(room.middle()) + Vector2.from_angle(tried + TAU * group / count) * (mini(room.half.x, room.half.y) - 1.0) * BLOCK
-			for door: Vector2i in doors:
-				nearest = minf(nearest, spot.distance_to(Vector2(door)))
-		if nearest > most:
-			most = nearest
-			best = tried
-		if most >= DOOR_CLEAR:
-			break
-	return best
 
 
 ## Whether mud or spikes may lie here: not in a way everyone must pass, nor where a side room keeps what it holds.

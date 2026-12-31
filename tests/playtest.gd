@@ -454,6 +454,13 @@ func _fell_room(room: RoomPlan.Room) -> void:
 	await _frames(100)
 
 
+## One more group of this role, in the first room where the dead wait: whatever the drawings of this floor hold.
+func _mustered(role: StringName) -> Array[Draugr]:
+	var room: RoomPlan.Room = _main.level.map.plan.of_kind(RoomPlan.Kind.FIGHT)[0]
+	_main.level._muster(room, room.groups[0][0], role, false)
+	return _main.level.enemies.back().pack
+
+
 func _next_fight() -> RoomPlan.Room:
 	var level := _main.level
 	return level.map.plan.rooms.filter(func(one: RoomPlan.Room) -> bool: return one.kind == RoomPlan.Kind.FIGHT and not level.been.has(one))[0]
@@ -1617,7 +1624,7 @@ func _check_shut_rooms() -> void:
 		var other := DungeonMap.new(300 + stage_map)
 		for one: RoomPlan.Room in other.plan.rooms:
 			if one.kind != RoomPlan.Kind.BOSS:
-				other.props.append(DungeonMap.to_ground(one.far_corner() if one.kind != RoomPlan.Kind.SIDE else Vector2(one.middle())))
+				other.props.append(DungeonMap.to_ground(one.far_corner() if one.kind != RoomPlan.Kind.SIDE and one.has_corner() else Vector2(one.holds())))
 		var field := other.distance_field(DungeonMap.to_cell(other.boss_at()))
 		for prop: Vector2 in other.props:
 			for i: int in 8:
@@ -1632,9 +1639,9 @@ func _check_shut_rooms() -> void:
 	await _frames(40)
 	_expect("on its threshold it is open, and they sleep", level.shut_room == null and level.awake.is_empty())
 	var waiting := level.foes_in(room)
-	_expect("from there he sees a blank sheet, and none of the dead", not level._veil.is_open(room) and level._veil.shows(room.middle() + Vector2i(2, 2)) and waiting.all(func(foe: Draugr) -> bool: return not level.sees(foe)))
+	_expect("from there he sees a blank sheet, and none of the dead", not level._veil.is_open(room) and level._veil.shows(room.heart()) and waiting.all(func(foe: Draugr) -> bool: return not level.sees(foe)))
 	var far_off: Array = level.map.plan.rooms.filter(func(one: RoomPlan.Room) -> bool: return not level.known.has(one))
-	_expect("and nothing at all of the rooms further off: %d" % far_off.size(), not far_off.is_empty() and far_off.all(func(one: RoomPlan.Room) -> bool: return not level._veil.shows(one.middle() + Vector2i(2, 2))))
+	_expect("and nothing at all of the rooms further off: %d" % far_off.size(), not far_off.is_empty() and far_off.all(func(one: RoomPlan.Room) -> bool: return not level._veil.shows(one.heart())))
 	player.aim = waiting[0].ground
 	_expect("nothing of his looks for them", level.nearest_enemy(player.ground, 3000.0) == null and level.enemies_within(waiting[0].ground, 500.0).is_empty() and player.locked() == null)
 	var whole := waiting[0].health
@@ -4397,9 +4404,9 @@ func _check_bloated() -> void:
 	var player := _main.player
 	for depth: int in [2, 3, 6, 9]:
 		_main.start_map(depth, 11)
-		var pack: Array = level.enemies.filter(func(enemy: Draugr) -> bool: return not enemy.pack.is_empty())[0].pack
+		var pack: Array = _mustered(&"bloated")
 		var count := pack.filter(func(enemy: Draugr) -> bool: return enemy is Bloated).size()
-		_expect("bloated in a pack on map %d: %d" % [depth, count], count == {2: 0, 3: 1, 6: 2, 9: 2}[depth])
+		_expect("bloated in a group of theirs on map %d: %d" % [depth, count], count == {2: 0, 3: 1, 6: 2, 9: 2}[depth])
 	_main.start_map(2, 11)
 	_open_floor()
 	Ailments.on = true
@@ -4554,8 +4561,8 @@ func _check_hexer() -> void:
 	_expect("no hexers before the seventh map", not level.enemies.any(func(enemy: Draugr) -> bool: return enemy is Hexer))
 	_main.start_map(7, 11)
 	await process_frame
-	var hexers := level.enemies.filter(func(enemy: Draugr) -> bool: return enemy is Hexer)
-	_expect("then some packs have them: %d" % hexers.size(), hexers.size() >= Level.HEXERS_EACH
+	var hexers := _mustered(&"ranged").filter(func(enemy: Draugr) -> bool: return enemy is Hexer)
+	_expect("then those who shoot have them: %d" % hexers.size(), hexers.size() == Level.HEXERS_EACH
 		and hexers.all(func(enemy: Draugr) -> bool: return not enemy.pack.any(func(other: Draugr) -> bool: return other is Wolf)))
 	for enemy: Draugr in level.enemies.duplicate():
 		level.enemies.erase(enemy)
@@ -4713,8 +4720,8 @@ func _check_shield_bearer() -> void:
 	_expect("no shield-bearers before the sixth map", not level.enemies.any(func(enemy: Draugr) -> bool: return enemy is ShieldBearer))
 	_main.start_map(6, 11)
 	await process_frame
-	var bearers := level.enemies.filter(func(enemy: Draugr) -> bool: return enemy is ShieldBearer)
-	_expect("then some packs have them: %d" % bearers.size(), bearers.size() >= Level.SHIELDS_EACH
+	var bearers := _mustered(&"shields").filter(func(enemy: Draugr) -> bool: return enemy is ShieldBearer)
+	_expect("then a shield wall has them: %d" % bearers.size(), bearers.size() == Level.SHIELDS_EACH
 		and bearers.all(func(enemy: Draugr) -> bool: return not enemy.pack.any(func(other: Draugr) -> bool: return other is Wolf or other is Chanter)))
 	for enemy: Draugr in level.enemies.duplicate():
 		level.enemies.erase(enemy)
@@ -4885,8 +4892,8 @@ func _check_wolves() -> void:
 			packs[enemy.pack] = true
 	var mixed := packs.keys().filter(func(pack: Array) -> bool:
 		return pack.any(func(enemy: Draugr) -> bool: return enemy is Wolf) and not pack.all(func(enemy: Draugr) -> bool: return enemy is Wolf))
-	var wolf_packs := packs.keys().filter(func(pack: Array) -> bool: return pack[0] is Wolf)
-	_expect("later some packs are wolves only: %d of %d" % [wolf_packs.size(), packs.size()], mixed.is_empty() and wolf_packs.size() >= packs.size() / 5 and wolf_packs.size() <= packs.size() / 3)
+	var wolf_pack := _mustered(&"wolves")
+	_expect("later a pack of wolves is wolves only, and smaller: %d" % wolf_pack.size(), mixed.is_empty() and wolf_pack.size() >= 4 and wolf_pack.size() < Bare.pack + Bare.round_pack + 5 and wolf_pack.all(func(enemy: Draugr) -> bool: return enemy is Wolf))
 	var elite := level.enemies.filter(func(enemy: Draugr) -> bool: return enemy is Wolf and enemy.elite_name != "")
 	_expect("their leader is a wolf too", elite.is_empty() or (elite[0] as Draugr).elite_name.ends_with(Lore.WOLF))
 	for enemy: Draugr in level.enemies.duplicate():
@@ -5064,8 +5071,8 @@ func _check_archers() -> void:
 	_expect("no archers on the first map", not level.enemies.any(func(enemy: Draugr) -> bool: return enemy is Archer))
 	_main.start_map(2, 11)
 	await process_frame
-	var pack := level.enemies.filter(func(enemy: Draugr) -> bool: return not enemy.pack.is_empty())[0].pack as Array[Draugr]
-	_expect("two in a pack on the second", pack.filter(func(enemy: Draugr) -> bool: return enemy is Archer).size() == 2)
+	var pack := _mustered(&"ranged")
+	_expect("two in a group of those who shoot on the second", pack.filter(func(enemy: Draugr) -> bool: return enemy is Archer).size() == 2)
 
 	# He stands still.
 	clear.call()
@@ -5244,6 +5251,8 @@ func _check_realms() -> void:
 		_main.start_map(7, 11, realm)
 		await process_frame
 		var here := {}
+		for role: StringName in [&"ranged", &"bloated", &"wolves"]:
+			_mustered(role)
 		for enemy: Draugr in _main.level.enemies:
 			here[enemy.spoken_name()] = true
 		names[realm] = [here.has(Lore.a(Lore.FOLK[realm])), here.has(Lore.a("%s Archer" % Lore.FOLK[realm])), here.has(Lore.a("Bloated %s" % Lore.FOLK[realm])), here.has("a Fenris Whelp"), told.call(realm)]
@@ -5462,8 +5471,8 @@ func _check_spearman() -> void:
 	await _open()
 	var level := _main.level
 	var player := _main.player
-	var of_nine := range(9).map(func(index: int) -> PackedScene: return level._kind(index))
-	var of_five := range(5).map(func(index: int) -> PackedScene: return level._kind(index))
+	var of_nine := range(9).map(func(index: int) -> PackedScene: return level._kind(index, &"horde"))
+	var of_five := range(5).map(func(index: int) -> PackedScene: return level._kind(index, &"horde"))
 	_expect("a group of the first stage has claws, spears and leapers, a small one too", [of_nine.count(Level.DRAUGR), of_nine.count(Level.SPEARMAN), of_nine.count(Level.LEAPER)] == [4, 3, 2]
 		and [of_five.count(Level.DRAUGR), of_five.count(Level.SPEARMAN), of_five.count(Level.LEAPER)] == [3, 1, 1])
 	for enemy: Draugr in level.enemies.duplicate():
@@ -5555,7 +5564,7 @@ func _check_muspel() -> void:
 	await _open()
 	var level := _main.level
 	var player := _main.player
-	var of_nine := func() -> Array: return range(9).map(func(index: int) -> PackedScene: return level._kind(index))
+	var of_nine := func() -> Array: return range(9).map(func(index: int) -> PackedScene: return level._kind(index, &"horde"))
 	var in_barrow: int = of_nine.call().count(Level.MUSPEL)
 	_main._start_bare_stage(3)
 	var in_ice: int = of_nine.call().count(Level.MUSPEL)
@@ -5664,8 +5673,8 @@ func _check_leaper() -> void:
 	for depth: int in [1, 2, 3]:
 		level.depth = depth
 		var leapers := 0
-		for index: int in level.archers_in_pack() + level.leapers_in_pack():
-			leapers += int(level._kind(index) == Level.LEAPER)
+		for index: int in level.leapers_in_pack() + 4:
+			leapers += int(level._kind(index, &"horde") == Level.LEAPER and level._kind(index, &"ranged") != Level.LEAPER)
 		kinds.append(leapers == level.leapers_in_pack())
 	level.depth = 2
 	_expect("as many leapers in a pack as the stage has: one at first, two from the third: %s" % [kinds], kinds == [true, true, true] and level.leapers_in_pack() == 1)
@@ -5720,7 +5729,7 @@ func _check_ranged_threat() -> void:
 	await process_frame
 	var level := _main.level
 	var player := _main.player
-	_expect("a warlock with every second pack of the third stage", level.has_warlock(1) and not level.has_warlock(2) and not level.has_warlock(0))
+	_expect("a warlock stands with those who shoot, from the third stage", level._comes(&"ranged") and level.depth >= Level._from(&"warlock"))
 	for enemy: Draugr in level.enemies.duplicate():
 		enemy.queue_free()
 	level.enemies.clear()
@@ -6351,7 +6360,7 @@ func _check_mud() -> void:
 	for i: int in 10:
 		await process_frame
 	var laid := level.mires.size()
-	var far := level.mires.all(func(mire: Mire) -> bool: return Vector2(DungeonMap.to_cell(mire.ground) - level.map.start).length() >= Level.MIRE_FREE and not level.map.in_arena(DungeonMap.to_cell(mire.ground)))
+	var far := level.mires.all(func(mire: Mire) -> bool: return level.map.takes_litter(DungeonMap.to_cell(mire.ground)) and not level.map.in_arena(DungeonMap.to_cell(mire.ground)))
 	var first_pack: Vector2 = level.enemies[0].ground
 	var others := level.enemies.size()
 	Bare.patches = 0
@@ -6405,7 +6414,8 @@ func _check_bare_floor() -> void:
 		await process_frame
 		found[stage] = level.mires.map(func(one: Mire) -> Mire.Kind: return one.kind)
 		if stage == 1:
-			_expect("as many lie there as it says: %d patches, %d plates" % [level.mires.size(), level.plates.size()], level.mires.size() == Bare.patches and level.plates.size() == Bare.plates)
+			# A room's mud is laid whole or not at all, so a floor may hold a little less than the most it may.
+			_expect("no more lie there than it says: %d patches, %d plates" % [level.mires.size(), level.plates.size()], level.mires.size() >= 3 and level.mires.size() <= Bare.patches and level.plates.size() <= Bare.plates)
 	_expect("mud and water in the barrow, lava and mud in the forge, ice and water in the ice", found[1].has(Mire.Kind.MUD) and found[1].has(Mire.Kind.WATER) and not found[1].has(Mire.Kind.ICE)
 		and found[2].has(Mire.Kind.LAVA) and found[2].all(func(kind: Mire.Kind) -> bool: return kind in [Mire.Kind.MUD, Mire.Kind.LAVA]) and found[3].has(Mire.Kind.ICE) and found[3].has(Mire.Kind.WATER) and not found[3].has(Mire.Kind.MUD))
 	Bare.patches = 0.0
@@ -6652,7 +6662,7 @@ func _check_spikes() -> void:
 	for i: int in 10:
 		await process_frame
 	var laid := level.plates.size()
-	var clear := level.plates.all(func(one: SpikePlate) -> bool: return level.mire_at(one.ground) == null and Vector2(DungeonMap.to_cell(one.ground) - level.map.start).length() >= Level.MIRE_FREE)
+	var clear := level.plates.all(func(one: SpikePlate) -> bool: return level.mire_at(one.ground) == null and level.map.takes_litter(DungeonMap.to_cell(one.ground)))
 	_main.start_map(1, 5, Biome.Kind.ICE)
 	for i: int in 10:
 		await process_frame

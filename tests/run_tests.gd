@@ -203,11 +203,11 @@ func _test_dungeons() -> void:
 	var inside := 0
 	var walked := 0
 	for room: RoomPlan.Room in first.plan.rooms:
-		if not first.is_floor(room.middle()):
+		if not first.is_floor(room.heart()):
 			continue
 		walked += 1
 		for i: int in 16:
-			var at := DungeonMap.to_ground(Vector2(room.middle()))
+			var at := DungeonMap.to_ground(Vector2(room.heart()))
 			for step: int in 200:
 				at = first.constrain(at + Vector2.from_angle(TAU * i / 16.0) * 8.0, 16.0)
 				inside += int(first.is_blocked(at))
@@ -216,7 +216,11 @@ func _test_dungeons() -> void:
 
 ## The floors of a run: rooms grown from the start, the boss at the furthest end and side rooms at others.
 func _test_rooms() -> void:
+	_test_drawings()
 	var unreachable := 0
+	var twice := 0
+	var drawn := {}
+	var plain := 0
 	var odd_count := 0
 	var bad_gates := 0
 	var rings := 0
@@ -235,8 +239,13 @@ func _test_rooms() -> void:
 		# As few as a floor may have and as many as the last stages do.
 		var sides := 1 + map_seed % 3
 		var fights := 4 + map_seed % 5
-		var map := DungeonMap.new(map_seed, sides, fights)
+		var map := DungeonMap.new(map_seed, sides, fights, Bare.BIOMES[map_seed % 3], 1 + map_seed / 3 % 3)
 		var plan := map.plan
+		var laid := plan.of_kind(RoomPlan.Kind.FIGHT).map(func(room: RoomPlan.Room) -> String: return room.template.name)
+		for name: String in laid:
+			twice += int(laid.count(name) > 1)
+			drawn[name] = true
+		plain += plan.rooms.filter(func(room: RoomPlan.Room) -> bool: return room.template != null and (room.template.name == "plain" or not room.template.biomes.has(Bare.BIOMES[map_seed % 3]))).size()
 		shapes[str(plan.rooms.map(func(room: RoomPlan.Room) -> Vector2i: return room.place))] = true
 		sizes[plan.rooms.size()] = true
 		var field := map.distance_field(map.start)
@@ -255,16 +264,14 @@ func _test_rooms() -> void:
 			narrow += int(_width(map, cut.get_center() * DungeonMap.BLOCK, along) < RoomPlan.WAY * DungeonMap.BLOCK)
 		for i: int in plan.rooms.size():
 			var room := plan.rooms[i]
-			shut += int(room.kind != RoomPlan.Kind.BOSS and not map.is_floor(room.middle()) and room.rocks.is_empty())
+			shut += int(room.kind != RoomPlan.Kind.BOSS and (not map.is_floor(room.heart()) or map.room_at(room.heart()) != room or map.room_at(room.holds()) != room))
 			if room.kind == RoomPlan.Kind.SIDE or room.kind == RoomPlan.Kind.BOSS:
 				bad_ends += int(plan.beside(room).size() != 1)
 			if room.kind == RoomPlan.Kind.SIDE:
 				bad_doors += int(not map.is_floor(Vector2i(plan.door_of(room).round())) or map.room_at(Vector2i(plan.door_of(room).round())) != null)
-			elif room.kind != RoomPlan.Kind.BOSS:
-				bad_marks += int(not map.is_floor(Vector2i(room.far_corner().round())))
-		var rng := RandomNumberGenerator.new()
-		rng.seed = map_seed
-		for spot: Vector2i in map.room_spots(rng):
+			elif room.kind != RoomPlan.Kind.BOSS and room.has_corner():
+				bad_marks += int(not map.is_floor(Vector2i(room.far_corner().round())) or map.room_at(Vector2i(room.far_corner().round())) != room)
+		for spot: Vector2i in map.room_spots():
 			bad_spots += int(not map.is_floor(spot) or map.room_at(spot) == null or map.room_at(spot).kind in [RoomPlan.Kind.START, RoomPlan.Kind.SIDE, RoomPlan.Kind.BOSS])
 			for door: Vector2i in map.doors_of(map.room_at(spot)) if map.room_at(spot) != null else []:
 				near_door = minf(near_door, Vector2(spot).distance_to(Vector2(door)))
@@ -276,7 +283,10 @@ func _test_rooms() -> void:
 	_check("rooms: he can choose his way from the first step", few_doors, 0)
 	_check("rooms: side rooms and the boss are at an end", bad_ends, 0)
 	_check("rooms: nothing lies further in than the boss", near_boss, 0)
-	_check("rooms: their middles are open", shut, 0)
+	_check("rooms: each has open floor at its heart, and what a side room holds lies in it", shut, 0)
+	_check("rooms: every one is laid from a drawing of its realm", plain, 0)
+	_check("rooms: no drawing comes twice on a floor", twice, 0)
+	_check("rooms: the floors use most of the drawings: %d" % drawn.size(), drawn.size() >= 24, true)
 	_check("rooms: a crowd fits through every way", narrow, 0)
 	_check("rooms: the light of a side room lies in the way to it", bad_doors, 0)
 	_check("rooms: what a room is known by stands on its floor", bad_marks, 0)
@@ -284,6 +294,81 @@ func _test_rooms() -> void:
 	_check("rooms: no two floors alike", shapes.size(), 60)
 	_check("rooms: small floors and large", sizes.has(7) and sizes.has(13), true)
 	_check("rooms: same seed, same rooms", DungeonMap.new(9)._floor == DungeonMap.new(9)._floor, true)
+	_check("rooms: another realm, other rooms", DungeonMap.new(9)._floor != DungeonMap.new(9, 2, 5, Biome.Kind.ICE)._floor, true)
+
+
+## The drawings rooms are laid from (data/rooms): each can be played, and there is one for every room a floor can ask for.
+func _test_drawings() -> void:
+	var all := RoomTemplate.all()
+	var wrong: Array[String] = []
+	for one: RoomTemplate in all:
+		for problem: String in one.problems():
+			wrong.append("%s: %s" % [one.name, problem])
+	_check("drawings: every one can be played: %s" % [wrong], wrong.is_empty(), true)
+	_check("drawings: the plain room that stands in for a missing one can be played", RoomTemplate.SIZES.all(func(size: StringName) -> bool: return RoomTemplate.plain(size).problems().is_empty()), true)
+	var few: Array[String] = []
+	var missing: Array[String] = []
+	for realm: Biome.Kind in Bare.BIOMES:
+		for in_round: int in [1, 2, 3]:
+			var here := all.filter(func(one: RoomTemplate) -> bool: return one.fits(realm, in_round))
+			for size: StringName in RoomTemplate.SIZES:
+				var of_size := here.filter(func(one: RoomTemplate) -> bool: return one.size == size)
+				if of_size.size() < {&"start": 2, &"side": 4, &"fight": 7, &"great": 2}[size]:
+					few.append("%s %d %s" % [realm, in_round, size])
+				# Every set of sides a way can come in from: one for a side room, two at least for a start.
+				for sides: int in range(1, 16):
+					var needed: Array[Vector2i] = []
+					for i: int in 4:
+						if sides & (1 << i):
+							needed.append(RoomTemplate.SIDES[i])
+					if size == &"side" and needed.size() != 1 or size == &"start" and needed.size() < 2:
+						continue
+					if not of_size.any(func(one: RoomTemplate) -> bool: return not one.turns_for(needed).is_empty()):
+						missing.append("%s %d %s %s" % [realm, in_round, size, needed])
+	_check("drawings: enough of each size in every realm and round: %s" % [few], few.is_empty(), true)
+	_check("drawings: one for every set of doors: %s" % [missing], missing.is_empty(), true)
+	var good := {"size": "fight", "doors": "NE", "sets": [{"1": "horde", "2": "ranged"}], "rows": [
+		"###.....###", "###.....###", "###..1..###", "###.....###", "###........", "###...~....", "###........", "###.....2..", "###........", "###########", "###########"]}
+	var bellows := RoomTemplate.read("test", JSON.stringify(good))
+	_check("drawings: a good one has nothing wrong", bellows.problems(), [])
+	var lies := {}
+	for turn: int in RoomTemplate.TURNS:
+		lies[bellows.grid(turn)] = true
+	_check("drawings: one that is the same from no two sides lies eight ways", lies.size(), 8)
+	_check("drawings: its doors turn with it", [bellows.doors_turned(1), bellows.doors_turned(4)], [[Vector2i.RIGHT, Vector2i.DOWN] as Array[Vector2i], [Vector2i.UP, Vector2i.LEFT] as Array[Vector2i]])
+	_check("drawings: it is turned so that the ways come in where it has doors", [bellows.turns_for([Vector2i.LEFT, Vector2i.DOWN]).size(), bellows.turns_for([Vector2i.LEFT, Vector2i.RIGHT]).size(), bellows.turns_for([Vector2i.UP]).size()], [2, 0, 4])
+	_check("drawings: its marks turn with it", bellows.points_of("1", 2), [Vector2i(0, 3)] as Array[Vector2i])
+	# What is wrong with a drawing is said: each of these changes one thing in the good one.
+	var faults: Dictionary[String, Callable] = {
+		"a part of its floor cannot be reached": func(rows: Array) -> void: rows[9] = "#.#########",
+		"the way in from N does not come to floor": func(rows: Array) -> void: rows[0] = "###.o...###",
+		"mud or spikes within": func(rows: Array) -> void: rows[1] = "###.~...###",
+		"mud or spikes against rock": func(rows: Array) -> void: rows[5] = "###~.......",
+		"group 1 stands within": func(rows: Array) -> void: rows[1] = "###..1..###",
+		"group 1 stands in two places": func(rows: Array) -> void: rows[3] = "###..1..###",
+		"rock inside the room is drawn as o": func(rows: Array) -> void: rows[6] = "###..#.....",
+		"no mark is": func(rows: Array) -> void: rows[3] = "###..?..###",
+		"a drawing is 11 rows": func(rows: Array) -> void: rows.pop_back(),
+		"the way in from E has floor beside it": func(rows: Array) -> void:
+			rows[2] = "###..1....#"
+			rows[3] = "###.......#"
+			rows[4] = "###.....###"
+			rows[5] = "###...~.###"
+			rows[6] = "###.....###",
+	}
+	var unseen: Array[String] = []
+	for fault: String in faults:
+		var bad := good.duplicate(true)
+		faults[fault].call(bad.rows)
+		if not RoomTemplate.read("bad", JSON.stringify(bad)).problems().any(func(problem: String) -> bool: return problem.begins_with(fault)):
+			unseen.append(fault)
+	for change: Array in [["sets", [{"1": "horde"}], "a set of a fight room has 2 groups"], ["sets", [{"1": "horde", "3": "horde"}], "a set names group 3"], ["sets", [{"1": "horde", "2": "giants"}], "no group is called giants"],
+			["size", "side", "nobody waits in a room of this size"], ["biomes", ["swamp"], "no biome is called swamp"], ["doors", "NX", "no side is called X"]]:
+		var bad := good.duplicate(true)
+		bad[change[0]] = change[1]
+		if not RoomTemplate.read("bad", JSON.stringify(bad)).problems().any(func(problem: String) -> bool: return problem.begins_with(change[2])):
+			unseen.append(change[2])
+	_check("drawings: what is wrong with one is said: %s" % [unseen], unseen.is_empty(), true)
 
 
 ## Separate groups of open cells in the wall around the arena.

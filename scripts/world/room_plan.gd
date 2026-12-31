@@ -12,25 +12,101 @@ class Room:
 	## Where it stands on the coarse grid, and how many rooms he goes through from the start to come here.
 	var place: Vector2i
 	var far := 0
-	## Its middle, and how many blocks it reaches from there to each side.
+	## Its middle, and how many blocks its drawing reaches from there to each side. The boss's arena has none.
 	var at: Vector2i
 	var half: Vector2i
-	## How many blocks each corner is cut off.
-	var cut: int
-	## Blocks of rock on its floor, from its middle.
-	var rocks: Array = []
+	## The great room of the floor: more of the dead, and more waves of them.
+	var great := false
+	## The drawing it is laid from, and its marks as it lies here, turned.
+	var template: RoomTemplate
+	var grid: PackedByteArray = []
+	## The rock of its drawing that the ways into it are cut through, from its middle.
+	var opened := {}
+	## How far its floor reaches along the middle of each side a way comes in from, in blocks.
+	var reach := {}
+	## Where each group of the dead waits, and who they are: [cell, role].
+	var groups: Array[Array] = []
+	var _heart: Vector2i
+	## How far from the first cell of its corner block what a room is known by stands: 2.4 cells from both walls.
+	const CORNER_IN := 1.9
+	var _corner := Vector2.INF
 
-	## Its middle, in cells.
+	## Its middle, in cells. It may be rock: `heart` never is.
 	func middle() -> Vector2i:
 		return at * DungeonMap.BLOCK
 
-	func has_block(block: Vector2i) -> bool:
-		var in_from := half - (block - at).abs()
-		return in_from.x >= 0 and in_from.y >= 0 and in_from.x + in_from.y >= cut
+	## The mark of its drawing at this block. Rock all around it.
+	func mark(block: Vector2i) -> String:
+		return RoomTemplate.ROCK if grid.is_empty() else RoomTemplate.at(grid, block - at)
 
-	## Before its far corner, the one at the top of the screen: what stands there hides nothing, and no way leads in.
+	func has_block(block: Vector2i) -> bool:
+		if grid.is_empty():
+			return block == at
+		var point := block - at
+		return maxi(absi(point.x), absi(point.y)) <= RoomTemplate.HALF and grid[(point.y + RoomTemplate.HALF) * RoomTemplate.SIZE + point.x + RoomTemplate.HALF] != RoomTemplate.ROCK_BYTE
+
+	## Whether a way may be cut through this block: any outside its drawing, and inside it only the rock before a door.
+	func lets_way(block: Vector2i) -> bool:
+		if grid.is_empty():
+			return block != at
+		var point := block - at
+		return maxi(absi(point.x), absi(point.y)) > RoomTemplate.HALF or opened.has(point)
+
+	## The drawing of `from`, turned so, with ways in from these sides.
+	func lay(from: RoomTemplate, turn: int, needed: Array[Vector2i]) -> void:
+		template = from
+		grid = from.grid(turn)
+		half = Vector2i.ONE * RoomTemplate.HALF
+		for side: Vector2i in needed:
+			var way := RoomTemplate.way_in(grid, side)
+			for point: Vector2i in way.rock:
+				opened[point] = true
+			# Along the middle line of the three.
+			var mouth: Vector2i = way.mouth[way.mouth.size() / 2] if not way.mouth.is_empty() else Vector2i.ZERO
+			reach[side] = maxi(absi(mouth.x), absi(mouth.y))
+		var best := INF
+		var back := INF
+		for y: int in range(-RoomTemplate.HALF, RoomTemplate.HALF + 1):
+			for x: int in range(-RoomTemplate.HALF, RoomTemplate.HALF + 1):
+				var point := Vector2i(x, y)
+				var drawn := RoomTemplate.at(grid, point)
+				if drawn == RoomTemplate.FLOOR and point.length_squared() < best:
+					best = point.length_squared()
+					_heart = (at + point) * DungeonMap.BLOCK
+				if drawn != RoomTemplate.FLOOR and drawn != RoomTemplate.PROP:
+					continue
+				# In a corner at the back, out of every way: rock on both sides behind it, and open floor before it, so that
+				# whoever walks there gets around what stands in it.
+				var tucked := not RoomTemplate.is_floor(RoomTemplate.at(grid, point + Vector2i.LEFT)) and not RoomTemplate.is_floor(RoomTemplate.at(grid, point + Vector2i.UP))
+				var open := [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.ONE].all(func(side: Vector2i) -> bool: return RoomTemplate.at(grid, point + side) == RoomTemplate.FLOOR)
+				if tucked and open and mini(absi(x), absi(y)) > RoomPlan.WAY / 2 and x + y + absi(x - y) * 0.01 < back:
+					back = x + y + absi(x - y) * 0.01
+					_corner = Vector2((at + point) * DungeonMap.BLOCK) + Vector2.ONE * CORNER_IN
+
+	## The cells of the blocks that have one of these marks: the first of each block's four.
+	func cells_of(marks: String) -> Array[Vector2i]:
+		var found: Array[Vector2i] = []
+		for i: int in grid.size():
+			if marks.contains(char(grid[i])):
+				found.append((at + Vector2i(i % RoomTemplate.SIZE, i / RoomTemplate.SIZE) - Vector2i.ONE * RoomTemplate.HALF) * DungeonMap.BLOCK)
+		return found
+
+	## Open floor as near its middle as there is, in cells.
+	func heart() -> Vector2i:
+		return middle() if grid.is_empty() else _heart
+
+	## Where what a side room holds lies.
+	func holds() -> Vector2i:
+		var drawn := cells_of(RoomTemplate.HOLDS)
+		return heart() if drawn.is_empty() else drawn[0]
+
+	## Whether it has a corner at the back for something to know it by.
+	func has_corner() -> bool:
+		return _corner != Vector2.INF
+
+	## In its far corner, the one at the top of the screen: what stands there hides nothing, and no way leads in.
 	func far_corner() -> Vector2:
-		return Vector2((at - half) * DungeonMap.BLOCK) + Vector2.ONE * (cut + 2.4)
+		return _corner
 
 
 ## Blocks from the middle of a room to the middle of the next.
@@ -46,18 +122,21 @@ const LEAST_FIGHTS := 4
 ## Floors grown before one side room is given up. Nearly all are good within ten.
 const TRIES := 400
 const SIDES: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]
-## Rocks to fight around, clear of the ways in and of the far corner.
-const ROCKS: Array[Array] = [
-	[], [Vector2i(0, 0)], [Vector2i(2, 2)], [Vector2i(2, -2), Vector2i(-2, 2)], [Vector2i(2, -2), Vector2i(-2, 2), Vector2i(2, 2)],
-]
+## The drawings laid on this floor: none comes twice while there are others.
+var _used: Array[RoomTemplate] = []
+var _realm := Biome.Kind.BARROW
+var _round := 1
 
 var rooms: Array[Room] = []
 ## Pairs of rooms that a way joins.
 var ways: Array[Vector2i] = []
 
 
-## `side_rooms` is how many ends hold something, `fights` how many rooms hold the dead.
-func _init(rng: RandomNumberGenerator, side_rooms := 2, fights := 5) -> void:
+## `side_rooms` is how many ends hold something, `fights` how many rooms hold the dead. The realm and the round say which
+## drawings its rooms are laid from.
+func _init(rng: RandomNumberGenerator, side_rooms := 2, fights := 5, realm := Biome.Kind.BARROW, in_round := 1) -> void:
+	_realm = realm
+	_round = in_round
 	fights = maxi(fights, LEAST_FIGHTS)
 	var places: Array[Vector2i] = []
 	var kinds := {}
@@ -83,7 +162,10 @@ func _init(rng: RandomNumberGenerator, side_rooms := 2, fights := 5) -> void:
 		room.at = corner + (place - low) * STEP
 		room.kind = kinds.get(place, Kind.FIGHT)
 		rooms.append(room)
-		_shape(room, place == great, rng)
+		room.great = place == great
+		var needed: Array[Vector2i] = []
+		needed.assign(SIDES.filter(func(side: Vector2i) -> bool: return places.has(place + side)))
+		_shape(room, needed, rng)
 	for i: int in places.size():
 		for side: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
 			var other := places.find(places[i] + side)
@@ -168,25 +250,29 @@ func beside(room: Room) -> Array[Room]:
 	return found
 
 
-## How large a room is, where exactly it lies, and what stands on its floor. About a screen, whatever it is.
-func _shape(room: Room, great: bool, rng: RandomNumberGenerator) -> void:
-	match room.kind:
-		Kind.BOSS:
-			# The arena is round, and DungeonMap's.
-			return
-		Kind.SIDE:
-			room.half = Vector2i(3, 3)
-			room.cut = rng.randi_range(1, 2)
-		Kind.START:
-			room.half = Vector2i(4, 4)
-			room.cut = rng.randi_range(2, 3)
-		Kind.FIGHT:
-			room.half = Vector2i(5, 5) if great else [Vector2i(4, 4), Vector2i(5, 4), Vector2i(4, 5)][rng.randi() % 3]
-			room.cut = rng.randi_range(0, 3)
-			room.rocks = ROCKS[ROCKS.size() - 1 if great else rng.randi() % ROCKS.size()]
-	# The smaller ones have room to lie a little out of line.
-	if room.half.x < 5 and room.half.y < 5:
-		room.at += Vector2i(rng.randi_range(-1, 1), rng.randi_range(-1, 1))
+## Which drawing a room is laid from, how it is turned, and which of its sets of the dead wait in it. The arena is round,
+## and DungeonMap's.
+func _shape(room: Room, needed: Array[Vector2i], rng: RandomNumberGenerator) -> void:
+	if room.kind == Kind.BOSS:
+		return
+	var size: StringName = {Kind.START: &"start", Kind.SIDE: &"side", Kind.FIGHT: &"great" if room.great else &"fight"}[room.kind]
+	var fitting := RoomTemplate.all().filter(func(one: RoomTemplate) -> bool: return one.size == size and one.fits(_realm, _round) and not one.turns_for(needed).is_empty())
+	if fitting.is_empty():
+		fitting = RoomTemplate.all().filter(func(one: RoomTemplate) -> bool: return one.size == size and not one.turns_for(needed).is_empty())
+	var fresh := fitting.filter(func(one: RoomTemplate) -> bool: return not _used.has(one))
+	var pool := fitting if fresh.is_empty() else fresh
+	var drawing: RoomTemplate = RoomTemplate.plain(size) if pool.is_empty() else pool[rng.randi() % pool.size()]
+	_used.append(drawing)
+	var turns := drawing.turns_for(needed)
+	var turn := turns[rng.randi() % turns.size()]
+	room.lay(drawing, turn, needed)
+	if drawing.sets.is_empty():
+		return
+	var dead: Dictionary = drawing.sets[rng.randi() % drawing.sets.size()]
+	var marks := dead.keys()
+	marks.sort()
+	for mark: String in marks:
+		room.groups.append([room.cells_of(mark)[0], dead[mark]])
 
 
 func of_kind(kind: Kind) -> Array[Room]:
@@ -223,6 +309,8 @@ func door_of(side: Room) -> Vector2:
 			var toward := signi(side.at[along] - other.at[along])
 			var door := Vector2(cut.get_center() * DungeonMap.BLOCK) + Vector2(0.5, 0.5)
 			# Halfway between the two walls it goes through.
-			door[along] = (other.at[along] + toward * other.half[along] + side.at[along] - toward * side.half[along]) * DungeonMap.BLOCK / 2.0 + 0.5
+			var step := Vector2i.ZERO
+			step[along] = toward
+			door[along] = (other.at[along] + toward * int(other.reach.get(step, 0)) + side.at[along] - toward * int(side.reach.get(-step, 0))) * DungeonMap.BLOCK / 2.0 + 0.5
 			return door
 	return Vector2(side.middle())
