@@ -96,7 +96,7 @@ func spare() -> bool:
 
 
 ## Keepings of a card that he has paid souls to keep out of his hunts, by the same keys: only ones worse than the
-## best he has held of it. A hunt then turns that card up no worse than the next keeping he has left in.
+## best he has held of it. A hunt then turns it up as the worst keeping he has left in instead.
 var barred: Dictionary = {}
 ## What it costs to keep a worn one out, and a plain one: so many times what the card itself costs. Letting one
 ## back in is free, and gives no souls back.

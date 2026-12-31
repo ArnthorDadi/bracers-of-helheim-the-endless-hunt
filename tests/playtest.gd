@@ -4056,8 +4056,10 @@ func _check_menu_pages() -> void:
 	had_souls = bag.souls
 	shelf._bars[0].chosen.emit()
 	Keeping.limit(bag.best, bag.known, bag.barred)
+	# With the plain alone kept out, what would have come plain comes as the worst left in: worn.
+	var to_lowest: bool = bag.is_barred(frost_key, Keeping.PLAIN) and Keeping.within(frost_key, Keeping.PLAIN) == Keeping.WORN and Keeping.within(frost_key, Keeping.MINT) == Keeping.MINT
 	_expect("souls keep a worse keeping of a card out of his hunts, the plain for more than the worn, and it comes back in for nothing; the best he has held cannot be kept out",
-		all_three and no_worn and only_mint and not bag.is_barred(frost_key, Keeping.WORN) and bag.souls == had_souls and Keeping.within(frost_key, Keeping.WORN) == Keeping.WORN
+		all_three and no_worn and only_mint and to_lowest and not bag.is_barred(frost_key, Keeping.WORN) and bag.souls == had_souls and Keeping.within(frost_key, Keeping.WORN) == Keeping.WORN
 		and not bag.can_bar(frost_key, Keeping.MINT) and not bag.bar(Inventory.BEST_RUNE + "mjolnir", Keeping.WORN))
 	bag.barred.clear()
 	bag.souls = souls_before

@@ -82,13 +82,13 @@ Every card can also be found on a hunt for free.
 Only for a version worse than the best he has held. Removing worn costs what the card costs, removing plain twice
 that. Putting one back is free and gives nothing back. A secondary weapon counts as a 12-soul card.
 
-A removed version comes as the next better one he has left in. Rolls are worn 25%, plain 65%, mint 10%:
+What a removed version would have been comes as the worst version he has left in, whichever was removed. Rolls are worn 25%, plain 65%, mint 10%:
 
 | Removed | Worn | Plain | Mint |
 |---|---|---|---|
 | Nothing | 25% | 65% | 10% |
 | Worn | | 90% | 10% |
-| Plain only | 25% | | 75% |
+| Plain only | 90% | | 10% |
 | Both | | | 100% |
 
 | Card | Cards | Remove worn | Remove plain | Both | Full wins for both | Stage-6 hunts | Stage-3 hunts |
@@ -116,8 +116,8 @@ costs more than a fair multiple of the card; putting back is free; Second chance
 
 Still standing:
 
-1. **Removing plain alone gives 75% mint.** He can leave worn in, pay only for plain (12 or 24), and three drops in
-   four of that card are mint. Cheaper than removing worn first, and nearly as good as both.
+1. **Removing plain alone makes the card worse.** Its 65% goes to worn: nine drops in ten are worn. It only pays
+   once worn is removed too. Any order is allowed, so he can buy this by mistake; putting back is free.
 2. **Removals are seven tenths of everything.** 1836 of 2561 souls. Meant as the long tail after upgrades and cards
    are done at about 23 full wins.
 3. **The last boss pays 9 of 32.** A hunt that falls at stage 8 gets 23.
