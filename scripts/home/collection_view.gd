@@ -60,6 +60,11 @@ var _lines: Array[Array] = []
 var _shown := DealtCard.new()
 var _says := Label.new()
 var _on := 0
+## The place of the card he clicked, which the shown card stays on whatever the mark does, or -1 for none. A click
+## on it again lets it go. In the list it is lit and lifted a little.
+const PICKED_LIFT := 10.0
+var _picked := -1
+var _places: Array[Vector2] = []
 var _done := CarvedButton.new("Done")
 ## Under the shown card: buys it, carves it or makes it his main rune. Hidden where there is nothing to do.
 var _buy := CarvedButton.new("Buy")
@@ -160,6 +165,8 @@ func show_tab(tab: int, marked := true) -> void:
 		_sheet.remove_child(card)
 		card.queue_free()
 	_cards.clear()
+	_places.clear()
+	_picked = -1
 	_keys = keys_of(tab)
 	var top := MenuTabs.HEIGHT + GAP + DealtCard.LABEL * 0.5
 	var room := Vector2(content.size.x - SHOWN_WIDE - GAP, _done.position.y - GAP - top)
@@ -184,6 +191,7 @@ func show_tab(tab: int, marked := true) -> void:
 		card.chosen.connect(pick.bind(i))
 		_sheet.add_child(card)
 		_cards.append(card)
+		_places.append(card.position)
 
 		if i % across == 0:
 			_lines.append([] as Array[Control])
@@ -323,7 +331,9 @@ static func _nearest(from: Control, others: Array) -> Control:
 
 
 func _mark(at: int) -> void:
-	_on = at
+	# While a card is picked the shown one stays on it: the mark only walks.
+	if _picked < 0:
+		_on = at
 	# The line the mark is on comes into the window.
 	var top := _cards[at].position.y
 	_scroll = clampf(_scroll, top + _row_tall - GAP - (_shelf.size.y - SHELF_ROOM - GAP / 2.0), top)
@@ -337,6 +347,9 @@ func _refresh() -> void:
 	for i: int in _cards.size():
 		dress(_cards[i], _tab, _keys[i])
 	line = "%d of %d.  %s" % [count(_tab), _keys.size(), LINES[_tab]]
+	for i: int in _cards.size():
+		_cards[i].lit = i == _picked
+		_cards[i].position = _places[i] - Vector2(0, PICKED_LIFT if i == _picked else 0.0)
 	_show()
 	queue_redraw()
 
@@ -559,11 +572,18 @@ func best_words(key: String) -> String:
 	return "Best held: %s.%s" % [KEPT_WORDS[kept], "" if kept == Keeping.MINT else " A hunt can turn up one %s." % KEPT_WORDS[Keeping.above(kept)]]
 
 
-## A click or accept on a card of the open tab buys nothing: it only takes the mark to the button under the shown
-## card, where there is one. That button is the one way to pay.
+## A click or accept on a card of the open tab buys nothing: it picks the card. The shown card then stays on it,
+## whatever the mark is on, and the mark goes to the button under it where there is one: that button is the one way
+## to pay. A click on the picked card lets it go again.
 func pick(at: int) -> void:
+	if _picked == at:
+		_picked = -1
+		_refresh()
+		return
+	_picked = at
 	_on = at
-	_show()
+	_refresh()
+	UiSound.accept()
 	if _buy.visible:
 		_buy.mark_quietly()
 

@@ -3856,6 +3856,18 @@ func _check_menu_pages() -> void:
 	var vigor := shelf.card(VIGOR)
 	vigor.grab_focus()
 	await _press(&"ui_accept")
+	var beside := shelf._cards[1]
+	beside.grab_focus()
+	await process_frame
+	var stays: bool = shelf._picked == shelf._keys.find(VIGOR) and shelf._shown.title == vigor.title and vigor.lit and not beside.lit and beside.has_focus() and vigor.position.y < beside.position.y
+	vigor.grab_focus()
+	await _press(&"ui_accept")
+	beside.grab_focus()
+	await process_frame
+	_expect("a click picks a card: it is lit and lifted among the others, and the shown card stays on it while the mark walks, until it is clicked again",
+		stays and shelf._picked == -1 and not vigor.lit and shelf._shown.title == beside.title and is_equal_approx(vigor.position.y, beside.position.y))
+	vigor.grab_focus()
+	await _press(&"ui_accept")
 	_expect("accept on a card buys nothing: it takes the mark to the button under the shown card, the one way to pay",
 		bag.boons.ranks[VIGOR] == 0 and bag.souls == 3 and root.gui_get_focus_owner() == shelf._buy and shelf._on == shelf._keys.find(VIGOR))
 	await _press(&"ui_accept")
