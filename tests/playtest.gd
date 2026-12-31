@@ -3842,6 +3842,10 @@ func _check_menu_pages() -> void:
 	var offered: bool = shelf._buy.visible and shelf._buy.text == "Buy it" and shelf._buy.trailing == "%d renown" % artifact_price and shelf._shown.title != "" and shelf._shown.kept == DealtCard.Kept.BADLY
 	var had := bag.renown
 	await _press(&"ui_accept")
+	var hidden: bool = not unseen[2].is_shown() and not shelf._shown.is_shown()
+	for frame: int in 70:
+		await process_frame
+	_expect("a card that has just become his lies on its back and then turns over", hidden and unseen[2].is_shown() and shelf._shown.is_shown() and unseen[2].is_settled())
 	_expect("an artifact he has never held is shown dimmed, and renown buys its worn card: %s" % wanted,
 		offered and bag.seen.has(wanted) and bag.renown == had - artifact_price and bag.best_of(Inventory.BEST_ARTIFACT + wanted) == Keeping.WORN and not unseen[2].aside and not shelf._buy.visible)
 	bag.renown = had

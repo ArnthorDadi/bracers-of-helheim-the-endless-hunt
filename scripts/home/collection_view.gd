@@ -437,7 +437,10 @@ func dress(shown: DealtCard, tab: int, key: Variant) -> void:
 			shown.note = "Upgrade"
 			shown.note_color = Palette.QUIET
 			shown.color = Palette.SOUL
-			shown.picture = RuneArt.picture(UPGRADE_PICTURES[boon], Palette.SOUL)
+			# One he has no rank of keeps its picture in shadow.
+			shown.picture = RuneArt.picture(UPGRADE_PICTURES[boon], Palette.SOUL) if mine else null
+			if not mine:
+				shown.draw_window = _draw_shadow.bind(RuneArt.picture(UPGRADE_PICTURES[boon], Palette.SOUL))
 			shown.held = "%d of %d      %s" % [rank, Boons.most(boon), "Full" if price == 0 else "%d %s" % [price, "soul" if price == 1 else "souls"]]
 			var share := float(rank) / Boons.most(boon)
 			shown.rank = UPGRADE_RANKS.filter(func(from: float) -> bool: return share >= from).size() - 1
@@ -566,33 +569,41 @@ func press(at: int) -> void:
 				UiSound.deny()
 				return
 			Sound.play(&"power_up")
-			_bought(_keys[at])
+			_bought(_keys[at], true)
 
 
 func buy(boon: int) -> void:
+	var first: bool = inventory.boons.ranks[boon] == 0
 	if not inventory.buy_boon(boon):
 		UiSound.deny()
 		return
 	Sound.play(&"equip")
-	_bought(boon)
+	_bought(boon, first)
 
 
 ## Carves a rune he does not know, or makes a skill he knows his main rune.
 func press_rune(id: StringName) -> void:
-	if not inventory.known.has(id):
+	var first := not inventory.known.has(id)
+	if first:
 		if not inventory.learn_rune(id):
 			UiSound.deny()
 			return
 	elif id == inventory.main_rune or not inventory.choose_main(id):
 		return
 	Sound.play(&"power_up")
-	_bought(id)
+	_bought(id, first)
 
 
-## Its card says the new price, or what he can do with it now, and is struck by light.
-func _bought(key: Variant) -> void:
+## Its card says the new price, or what he can do with it now, and is struck by light. One that has just become
+## his (`first`) lies on its back a moment and turns over: only then is its picture seen.
+func _bought(key: Variant, first: bool) -> void:
 	_refresh()
 	var bought := card(key)
+	if first:
+		_shown.unlock()
+		if bought != null:
+			bought.unlock()
+		return
 	if bought != null:
 		bought.burst(bought.rank)
 	_shown.struck = 1.0
