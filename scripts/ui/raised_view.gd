@@ -41,7 +41,10 @@ var _dresser := CollectionView.new()
 
 ## What a hunt raised: every card kept better now than `before` (Inventory.best as the hunt began) that is his to
 ## see in the collection. The dead first.
-static func raised_in(inventory: Inventory, before: Dictionary) -> Array[Array]:
+## A card that grew rarer has how rare it was and is after how it was kept: [key, was, now, rare was, rare now].
+## `rare_before` and `shown_before` are Inventory.rarest and rarest_kept as the hunt began; without them only how
+## cards were kept is weighed.
+static func raised_in(inventory: Inventory, before: Dictionary, rare_before: Variant = null, shown_before := {}) -> Array[Array]:
 	var dead: Array[Array] = []
 	var cards: Array[Array] = []
 	var dresser := CollectionView.new()
@@ -50,9 +53,17 @@ static func raised_in(inventory: Inventory, before: Dictionary) -> Array[Array]:
 		var was := int(before.get(key, Keeping.WORN))
 		var now := int(inventory.best[key])
 		var place := place_of(key)
-		if Keeping.worth(now) <= Keeping.worth(was) or place.is_empty() or not dresser.has(place[0], place[1]):
+		if place.is_empty() or not dresser.has(place[0], place[1]):
 			continue
-		(dead if place[0] == CollectionView.Tab.ENEMIES else cards).append([key, was, now])
+		# The card his collection shows: the rarest, and the best kept at that rarity.
+		var shown_was := int(shown_before.get(key, was))
+		var shown_now := inventory.shown_kept(key) if rare_before is Dictionary else now
+		var rare_now := inventory.rarest_of(key)
+		var rare_was := int(rare_before.get(key, 0)) if rare_before is Dictionary else rare_now
+		if rare_now > rare_was:
+			(dead if place[0] == CollectionView.Tab.ENEMIES else cards).append([key, shown_was, shown_now, rare_was, rare_now])
+		elif Keeping.worth(shown_now) > Keeping.worth(shown_was):
+			(dead if place[0] == CollectionView.Tab.ENEMIES else cards).append([key, shown_was, shown_now])
 	dresser.free()
 	return dead + cards
 
@@ -62,7 +73,19 @@ static func raised_in(inventory: Inventory, before: Dictionary) -> Array[Array]:
 static func words_of(one: Array) -> String:
 	var place := place_of(one[0])
 	var named: String = place[1] if place[0] == CollectionView.Tab.ENEMIES else Artifacts.title(place[1]) if place[0] == CollectionView.Tab.ARTIFACTS else RuneLibrary.find(place[1]).title
-	return "%s: %s > %s" % [named, KEPT_WORDS[one[1]].to_lower(), KEPT_WORDS[one[2]].to_lower()]
+	return "%s: %s > %s" % [named, sort_of(one, false).to_lower(), sort_of(one, true).to_lower()]
+
+
+## Whether this one grew rarer, and not only better kept.
+static func is_rarer(one: Array) -> bool:
+	return one.size() >= 5
+
+
+## The words for one as it was, or as it is now: "Worn", "Epic plain", "Legendary mint".
+static func sort_of(one: Array, now: bool) -> String:
+	var kept: String = KEPT_WORDS[one[2] if now else one[1]]
+	var rarity: String = Keeping.RARE_WORDS[one[4] if now else one[3]] if is_rarer(one) else ""
+	return kept if rarity == "" else "%s %s" % [rarity, kept.to_lower()]
 
 
 static func place_of(key: String) -> Array:
@@ -184,10 +207,17 @@ func _dress(now: bool) -> void:
 	var key: String = one[0]
 	var place := place_of(key)
 	# The collection dresses a card by the best he has held: for the old face that is put back for a moment.
-	var real := int(_inventory.best[key])
+	var real := [_inventory.best[key], _inventory.rarest.get(key), _inventory.rarest_kept.get(key)]
 	_inventory.best[key] = one[2] if now else one[1]
+	_inventory.rarest[key] = (one[4] if now else one[3]) if is_rarer(one) else _inventory.rarest_of(key)
+	_inventory.rarest_kept[key] = one[2] if now else one[1]
 	_dresser.dress(_card, place[0], place[1])
-	_inventory.best[key] = real
+	_inventory.best[key] = real[0]
+	for kept: Array in [[_inventory.rarest, real[1]], [_inventory.rarest_kept, real[2]]]:
+		if kept[1] == null:
+			(kept[0] as Dictionary).erase(key)
+		else:
+			kept[0][key] = kept[1]
 	_card.price = ""
 
 
@@ -240,8 +270,8 @@ func _draw() -> void:
 	var face := DealtCard.FACE * CARD_SCALE
 	var top := (size.y - face.y) / 2.0 - 0.0
 	var dead: bool = place_of(one[0])[0] == CollectionView.Tab.ENEMIES
-	var heading := "You slew a harder one" if dead else "You held a better one"
+	var heading := ("You slew a rarer one" if dead else "You held a rarer one") if is_rarer(one) else "You slew a harder one" if dead else "You held a better one"
 	draw_string(font, Vector2(0, top - 30.0), heading, HORIZONTAL_ALIGNMENT_CENTER, size.x, TypeScale.LIST, Palette.GOLD)
-	var words := "%s  >  %s" % [KEPT_WORDS[one[1]], KEPT_WORDS[one[2]]] if _stage == SHOWN else KEPT_WORDS[one[1]]
+	var words := "%s  >  %s" % [sort_of(one, false), sort_of(one, true)] if _stage == SHOWN else sort_of(one, false)
 	draw_string(font, Vector2(0, top + face.y + 46.0), words, HORIZONTAL_ALIGNMENT_CENTER, size.x, TypeScale.LIST, Palette.LIT if _stage == SHOWN else Palette.QUIET)
 	draw_string(font, Vector2(0, top + face.y + 76.0), "%d of %d" % [_at + 1, _raised.size()], HORIZONTAL_ALIGNMENT_CENTER, size.x, TypeScale.SMALL, Palette.QUIET)

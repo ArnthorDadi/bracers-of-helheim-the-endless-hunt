@@ -64,6 +64,9 @@ var _undodged := 0
 var fall_screen := FallScreen.new()
 ## The best keeping of every card as the hunt began: what is better at its end, the hunt raised.
 var _best_before: Dictionary = {}
+## And how rare the rarest he had held of each was, and how that one was kept.
+var _rare_before: Dictionary = {}
+var _shown_before: Dictionary = {}
 var hoard_view := HoardView.new()
 var level_view := LevelView.new()
 var exp_bar: ExpBar
@@ -145,7 +148,7 @@ func _ready() -> void:
 			var gift := keep.boons.cheapest() - keep.souls
 			keep.earn_souls(gift)
 			player.tally.souls += gift
-		fall_screen.raised = RaisedView.raised_in(keep, _best_before)
+		fall_screen.raised = RaisedView.raised_in(keep, _best_before, _rare_before, _shown_before)
 		fall_screen.fell(level, player.last_hit_by)
 		fall_screen.lesson = FALL_LESSON if first else ""
 		# At once, so leaving the game on the way down does not undo it.
@@ -245,6 +248,8 @@ func _start_bare(with_intro := shows_intro) -> void:
 	player.inventory.new_run()
 	Keeping.limit(keep.best, keep.known, keep.barred)
 	_best_before = keep.best.duplicate()
+	_rare_before = keep.rarest.duplicate()
+	_shown_before = keep.rarest_kept.duplicate()
 	Bare.dress(player.inventory, bare)
 	level.levels = Bare.level_ups
 	_start_bare_stage(1, false, with_intro)
@@ -569,7 +574,7 @@ func _travel() -> void:
 	if is_queued_for_deletion():
 		return
 	if player.won:
-		fall_screen.raised = RaisedView.raised_in(keep, _best_before)
+		fall_screen.raised = RaisedView.raised_in(keep, _best_before, _rare_before, _shown_before)
 		fall_screen.show_ending(level)
 		_show_game_screen()
 	else:

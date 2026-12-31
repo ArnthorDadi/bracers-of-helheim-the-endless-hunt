@@ -1044,6 +1044,20 @@ func _test_saves() -> void:
 	_check("what a hunt raised is every card of his collection kept better than when it began, the dead first; one he cannot see there, or kept no better, is none",
 		[RaisedView.raised_in(raiser, {"artifact: whetstone": Keeping.PLAIN, "artifact: gungnir": Keeping.WORN})],
 		[[["enemy: Wolves", Keeping.WORN, Keeping.PLAIN], ["artifact: whetstone", Keeping.PLAIN, Keeping.MINT]]])
+	# One that grew rarer on the hunt is raised too, though it is kept worse: the collection shows the rarer one.
+	var rarer := Inventory.new()
+	rarer.seen.assign([&"whetstone", &"gungnir"])
+	rarer.note_best("artifact: whetstone", Keeping.MINT, 1)
+	rarer.note_best("artifact: gungnir", Keeping.PLAIN, 3)
+	var best_then := rarer.best.duplicate()
+	var rare_then := rarer.rarest.duplicate()
+	var shown_then := rarer.rarest_kept.duplicate()
+	rarer.note_best("artifact: whetstone", Keeping.WORN, 3)
+	rarer.note_best("artifact: gungnir", Keeping.MINT, 1)
+	var grown := RaisedView.raised_in(rarer, best_then, rare_then, shown_then)
+	_check("a card that grew rarer is raised, as the card his collection showed and the one it shows now; a better kept one of a lower rarity is not",
+		[grown, RaisedView.sort_of(grown[0], false), RaisedView.sort_of(grown[0], true), RaisedView.words_of(grown[0])],
+		[[["artifact: whetstone", Keeping.MINT, Keeping.WORN, 1, 3]], "Rare mint", "Legendary worn", "%s: rare mint > legendary worn" % Artifacts.title(&"whetstone")])
 	var graded := Inventory.new()
 	graded.take_artifact(&"whetstone", Keeping.WORN)
 	graded.note_best(Inventory.BEST_RUNE + "leap", Keeping.MINT)
