@@ -1,11 +1,11 @@
 class_name CollectionView
 extends ScreenFrame
 ## A page of the start menu, in six tabs, and every thing on it a collectable card (DealtCard): the upgrades his souls
-## buy, the main and the support runes his renown carves, the artifacts and the secondary weapons he has held, and the
+## buy, the main and the support runes his souls carve, the artifacts and the secondary weapons he has held, and the
 ## enemies he has met. Q and E go between the tabs. The cards of a tab lie side by side, as large as they all fit,
 ## and the one the mark is on is shown at its full size beside them, with a line under it for what a click does.
 ## A secondary weapon he has never held and an enemy he has never met lie face down. A rune he does not know and an
-## artifact he has never held are shown, dimmed, with their price: renown buys them.
+## artifact he has never held are shown, dimmed, with their price: souls buy them.
 ## A rune, an artifact and a secondary weapon are shown as the best of that card he has held on any hunt: worn,
 ## plain or mint (Inventory.best).
 ## The button under the shown card buys an upgrade, a rune or an artifact, and makes a main rune he knows the one
@@ -17,9 +17,9 @@ const TITLES: Array[String] = ["Upgrades", "Main skills", "Support skills", "Art
 ## Under the heading while a tab is open: what its cards are and how he comes by them.
 const LINES: Array[String] = [
 	"Souls buy these, and no fall takes them.",
-	"Every hunt begins with one. Renown carves those you do not know.",
-	"A hunt can turn up those you know. Renown carves the rest.",
-	"Chests and champions have them. Renown buys a worn one.",
+	"Every hunt begins with one. Souls carve those you do not know.",
+	"A hunt can turn up those you know. Souls carve the rest.",
+	"Chests and champions have them. Souls buy a worn one.",
 	"A level can offer one. It strikes by itself, beside your main rune.",
 	"The dead you have met, and what to do about each.",
 ]
@@ -82,7 +82,6 @@ var _shake := 0.0
 var _turning: Variant = null
 ## What the purse says he has: it counts down to what he has after he has paid.
 var _souls_said := 0.0
-var _renown_said := 0.0
 
 
 func _init() -> void:
@@ -122,7 +121,6 @@ func open() -> void:
 	super()
 	_done.position = Vector2(0, content.size.y - _done.get_combined_minimum_size().y)
 	_souls_said = inventory.souls
-	_renown_said = inventory.renown
 	show_tab(maxi(_tab, 0), false)
 	_done.mark_quietly()
 
@@ -154,9 +152,8 @@ func _process(delta: float) -> void:
 	# A card that bursts shakes the page, and what he paid is counted off his purse.
 	_shake = maxf(0.0, _shake - SHAKE_FADE * delta)
 	position = Vector2(randf_range(-_shake, _shake), randf_range(-_shake, _shake)) if _shake > 0.0 and Settings.screen_effects else Vector2.ZERO
-	if inventory != null and (not is_equal_approx(_souls_said, inventory.souls) or not is_equal_approx(_renown_said, inventory.renown)):
+	if inventory != null and (not is_equal_approx(_souls_said, inventory.souls)):
 		_souls_said = move_toward(_souls_said, inventory.souls, maxf(1.0, absf(inventory.souls - _souls_said)) * COUNT_SPEED * delta)
-		_renown_said = move_toward(_renown_said, inventory.renown, maxf(1.0, absf(inventory.renown - _renown_said)) * COUNT_SPEED * delta)
 		_say_purse()
 	_nudge = fmod(_nudge + delta, NUDGE_EVERY)
 	var beat := clampf(_nudge / NUDGE, 0.0, 1.0)
@@ -379,7 +376,6 @@ func _say_purse() -> void:
 	var souls := ceili(_souls_said - 0.001)
 	clear_purse()
 	add_purse(&"soul", "%d %s" % [souls, "soul" if souls == 1 else "souls"], Palette.SOUL)
-	add_purse(&"renown", "%d renown" % ceili(_renown_said - 0.001), Palette.RENOWN)
 
 
 ## The card the mark is on, at full size, and the line under it.
@@ -412,14 +408,14 @@ func offer(tab: int, key: Variant) -> Array:
 		Tab.MAINS, Tab.SUPPORTS:
 			var rune := RuneLibrary.find(key)
 			if not inventory.known.has(key):
-				var short := Inventory.rune_price(rune) - inventory.renown
-				return ["Carve it", "%d renown" % Inventory.rune_price(rune), "Need %d more renown" % short if short > 0 else ""]
+				var short := Inventory.rune_price(rune) - inventory.souls
+				return ["Carve it", "%d souls" % Inventory.rune_price(rune), "Need %d more %s" % [short, "soul" if short == 1 else "souls"] if short > 0 else ""]
 			if rune.is_skill() and key != inventory.main_rune:
 				return ["Make it your main rune", "", ""]
 		Tab.ARTIFACTS:
 			if not inventory.seen.has(key):
-				var short := Inventory.artifact_price(key) - inventory.renown
-				return ["Buy it", "%d renown" % Inventory.artifact_price(key), "Need %d more renown" % short if short > 0 else ""]
+				var short := Inventory.artifact_price(key) - inventory.souls
+				return ["Buy it", "%d souls" % Inventory.artifact_price(key), "Need %d more %s" % [short, "soul" if short == 1 else "souls"] if short > 0 else ""]
 	return []
 
 
@@ -448,10 +444,9 @@ func dress(shown: DealtCard, tab: int, key: Variant) -> void:
 	shown.tag = ""
 	shown.held = ""
 	shown.draw_window = Callable()
-	# What it costs stands at the right end of its foot: only the number, after the picture of souls or renown.
+	# What it costs stands at the right end of its foot: only the number, after the picture of souls.
 	var offered := offer(tab, key) if not _is_turning(key) else []
 	shown.price = str(str(offered[1]).to_int()) if not offered.is_empty() and offered[1] != "" else ""
-	shown.price_coin = &"soul" if tab == Tab.UPGRADES else &"renown"
 	match tab:
 		Tab.UPGRADES:
 			var boon: int = key
@@ -492,7 +487,7 @@ func dress(shown: DealtCard, tab: int, key: Variant) -> void:
 			var prize := Loot.of_artifact(key)
 			shown.suit = DealtCard.Suit.ARTIFACT
 			shown.title = Artifacts.title(key)
-			# One he does not have is shown as the worn card renown buys.
+			# One he does not have is shown as the worn card souls buy.
 			var keeping := inventory.best_of(Inventory.BEST_ARTIFACT + key) if mine else Keeping.WORN
 			shown.body = Artifacts.says_kept(key, keeping)
 			shown.note = Keeping.named(keeping, HoardView.tag(prize))
@@ -571,13 +566,13 @@ func says(tab: int, key: Variant) -> Array:
 			return ["%s\n%s" % [gives_text(key), soul_line(key)], Palette.SOUL]
 		Tab.MAINS, Tab.SUPPORTS:
 			if not inventory.known.has(key):
-				return ["A bought card comes worn", Palette.RENOWN]
+				return ["A bought card comes worn", Palette.SOUL]
 			# The button under it has room for one short line above it.
 			if not offer(tab, key).is_empty():
-				return ["Best held: %s" % KEPT_WORDS[inventory.best_of(Inventory.BEST_RUNE + key)], Palette.RENOWN]
-			return ["%s\n%s" % [rune_line(RuneLibrary.find(key), inventory), best_words(Inventory.BEST_RUNE + key)], Palette.RENOWN]
+				return ["Best held: %s" % KEPT_WORDS[inventory.best_of(Inventory.BEST_RUNE + key)], Palette.SOUL]
+			return ["%s\n%s" % [rune_line(RuneLibrary.find(key), inventory), best_words(Inventory.BEST_RUNE + key)], Palette.SOUL]
 		Tab.ARTIFACTS:
-			return [best_words(Inventory.BEST_ARTIFACT + key) if has(tab, key) else "A bought card comes worn", Palette.RENOWN]
+			return [best_words(Inventory.BEST_ARTIFACT + key) if has(tab, key) else "A bought card comes worn", Palette.SOUL]
 		Tab.SIDES:
 			var grown: Array = Growth.EVOLVED[Growth.SIDE.find(key)]
 			return ["%s\n%s: %s" % [best_words(Inventory.SIDE + key), grown[0], str(grown[2]).to_lower()] if has(tab, key) else "Not yet held. A level can offer a secondary weapon.", Palette.QUIET]
@@ -707,7 +702,7 @@ static func rune_line(rune: Rune, bag: Inventory) -> String:
 			return "You know it: a hunt can turn it up"
 		return "Your main rune: every hunt begins with it" if rune.id == bag.main_rune else "Click to make it your main rune"
 	var price := Inventory.rune_price(rune)
-	return "Click to carve it for %d renown" % price if bag.renown >= price else "%d more renown carves it" % (price - bag.renown)
+	return "Click to carve it for %d souls" % price if bag.souls >= price else "%d more souls carve it" % (price - bag.souls)
 
 
 ## His records in one line. Only those he has.

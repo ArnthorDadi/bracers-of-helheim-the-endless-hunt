@@ -85,8 +85,7 @@ func _count(level: Level) -> void:
 		["Time", -1, RunTally.clock(tally.seconds), Palette.TEXT],
 		["Kills", tally.kills, str(tally.kills), Palette.TEXT],
 		["Level", player.inventory.growth.level(), str(player.inventory.growth.level()), Palette.GOLD],
-		["Souls earned", tally.souls, str(tally.souls), Palette.SOUL],
-		["Renown earned", tally.renown, str(tally.renown), Palette.RENOWN]]
+		["Souls earned", tally.souls, str(tally.souls), Palette.SOUL]]
 	_carried = []
 	for rune: Rune in player.inventory.bracer.sockets:
 		if rune != null:

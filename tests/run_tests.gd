@@ -985,7 +985,7 @@ func _test_saves() -> void:
 	_check("a kind of enemy is met once", [bag.meet("Wolves"), bag.meet("Wolves"), bag.met], [true, false, ["Wolves"] as Array[String]])
 	bag.earn_souls(40)
 	bag.buy_boon(0)
-	bag.earn_renown(30)
+	bag.earn_souls(30)
 	bag.learn_rune(&"storm")
 	bag.choose_main(&"storm")
 	bag.take_trophy(1)
@@ -994,9 +994,9 @@ func _test_saves() -> void:
 	_check("the save is written", SaveFile.write(path, bag), true)
 	var again := Inventory.new()
 	var same_list := again.known
-	_check("and read back: tips, souls, upgrades, renown, runes, trophies, records and the artifacts he has seen",
-		[SaveFile.read(path, again), again.met, again.souls, again.boons.ranks, again.renown, again.known, again.trophies, again.records, again.seen, again.main_rune],
-		[SaveFile.Result.LOADED, bag.met, bag.souls, bag.boons.ranks, bag.renown, bag.known, bag.trophies, bag.records, bag.seen, &"storm"])
+	_check("and read back: tips, souls, upgrades, runes, trophies, records and the artifacts he has seen",
+		[SaveFile.read(path, again), again.met, again.souls, again.boons.ranks, again.known, again.trophies, again.records, again.seen, again.main_rune],
+		[SaveFile.Result.LOADED, bag.met, bag.souls, bag.boons.ranks, bag.known, bag.trophies, bag.records, bag.seen, &"storm"])
 	_check("the runes go into the list he already had, for the rune library looks at that one", is_same(same_list, again.known), true)
 	_check("what he wore on the run is not in it", [again.artifacts.has(&"whetstone"), again.growth.level()], [false, 1])
 	again.new_run()
@@ -1057,7 +1057,7 @@ func _test_saves() -> void:
 		[SaveFile.read(path, regraded), regraded.best_of(Inventory.BEST_ARTIFACT + "whetstone"), regraded.best_of(Inventory.BEST_RUNE + "leap"), regraded.best_of(Inventory.BEST_RUNE + "reach")],
 		[SaveFile.Result.LOADED, Keeping.PLAIN, Keeping.MINT, Keeping.WORN])
 	var buyer := Inventory.new()
-	buyer.renown = 100
+	buyer.souls = 100
 	buyer.learn_rune(&"reach")
 	buyer.note_best(Inventory.SIDE + "nifl", Keeping.PLAIN)
 	Keeping.limit(buyer.best, buyer.known)
@@ -1088,7 +1088,7 @@ func _test_saves() -> void:
 		[SaveFile.read(path, moved), moved.souls, moved.boons.ranks, moved.known, moved.main_rune, moved.seen, moved.artifacts.has(&"whetstone")],
 		[SaveFile.Result.LOADED, bag.souls, bag.boons.ranks, bag.known, &"jotunn", [&"whetstone"] as Array[StringName], false])
 	# Each part, and the first version that wrote it.
-	var parts := {"met": 5, "records": 6, "souls": 9, "boons": 9, "renown": 10, "known": 10}
+	var parts := {"met": 5, "records": 6, "souls": 9, "boons": 9, "known": 10}
 	var unread: Array[int] = []
 	var wrong: Array[int] = []
 	for version: int in range(1, SaveFile.VERSION):
@@ -1112,7 +1112,7 @@ func _test_saves() -> void:
 	RuneLibrary.main = &""
 
 
-## What outlasts a run: souls and what they buy, renown and the runes it carves, bosses felled, runs counted.
+## What outlasts a run: souls and what they buy, the runes they carve, bosses felled, runs counted.
 func _test_souls() -> void:
 	var hunter := Inventory.new()
 	hunter.end_run(4, false)
@@ -1124,8 +1124,8 @@ func _test_souls() -> void:
 	_check("bosses take turns", range(1, 7).map(func(stage: int) -> int: return Level.boss_of(stage)), [0, 1, 2, 0, 1, 2])
 	_check("deeper bosses leave more souls, the last one a handful more", [Inventory.souls_for(1), Inventory.souls_for(3), Inventory.souls_for(Bare.length)], [1, 2, 1 + Bare.length / 3 + Inventory.WIN_SOULS])
 	var slayer := Inventory.new()
-	_check("the first fall of a boss pays renown, the next does not", [slayer.take_trophy(1), slayer.take_trophy(1), slayer.take_trophy(9), slayer.renown, slayer.trophies],
-		[true, false, false, Inventory.TROPHY_RENOWN, [0, 2, 0] as Array[int]])
+	_check("the first fall of a boss is told from the next", [slayer.take_trophy(1), slayer.take_trophy(1), slayer.take_trophy(9), slayer.trophies],
+		[true, false, false, [0, 2, 0] as Array[int]])
 	var plaque_bag := Inventory.new()
 	plaque_bag.trophies = [0, 1, 3] as Array[int]
 	_check("a boss's plaque says whose it is and how often he fell", range(3).map(func(kind: int) -> String: return PreyMark.words(plaque_bag, kind)[1]), ["Not yet slain", "Slain once", "Slain 3 times"])
@@ -1156,11 +1156,11 @@ func _test_souls() -> void:
 	_check("the bracer of a new run has them from the start", [blessed.bracer != other_run, blessed.bracer.boons.size()], [true, 4])
 	var carver := Inventory.new()
 	_check("he starts knowing two skills and five supports", [carver.known.size(), carver.known.has(&"mjolnir"), carver.known.has(&"jotunn"), carver.known.has(&"nifl")], [7, true, true, false])
-	_check("no renown carves nothing", [carver.learn_rune(&"nifl"), carver.known.size()], [false, 7])
-	carver.earn_renown(Inventory.SKILL_PRICE + Inventory.SUPPORT_PRICE)
-	_check("a skill costs two supports", [carver.learn_rune(&"nifl"), carver.renown, carver.learn_rune(&"eye"), carver.renown, carver.known.size()], [true, Inventory.SUPPORT_PRICE, true, 0, 9])
-	carver.earn_renown(50)
-	_check("a known rune and an unheard-of one are not carved", [carver.learn_rune(&"nifl"), carver.learn_rune(&"nonsense"), carver.renown], [false, false, 50])
+	_check("no souls carve nothing", [carver.learn_rune(&"nifl"), carver.known.size()], [false, 7])
+	carver.earn_souls(Inventory.SKILL_PRICE + Inventory.SUPPORT_PRICE)
+	_check("a skill costs two supports", [carver.learn_rune(&"nifl"), carver.souls, carver.learn_rune(&"eye"), carver.souls, carver.known.size()], [true, Inventory.SUPPORT_PRICE, true, 0, 9])
+	carver.earn_souls(50)
+	_check("a known rune and an unheard-of one are not carved", [carver.learn_rune(&"nifl"), carver.learn_rune(&"nonsense"), carver.souls], [false, false, 50])
 	_check("while nobody says what he knows, every rune can be found", RuneLibrary.pool().size(), RuneLibrary.all().size() - Bare.NO_RUNES.size())
 	RuneLibrary.known = carver.known
 	RuneLibrary.main = &""
@@ -1194,12 +1194,12 @@ func _test_souls() -> void:
 	_check("the bolt has thunder of its own, and a critical hit a sound", [Player.CAST_SOUNDS[Rune.Shape.BOLT], Sound.EFFECTS.has(&"thunder"), Sound.EFFECTS.has(&"crit"), ResourceLoader.exists("res://assets/audio/sfx/crit.ogg"), ResourceLoader.exists("res://assets/audio/sfx/thunder.ogg")], [&"thunder", true, true, true, true])
 	var bolt_rune := RuneLibrary.find(&"storm")
 	var carve_bag := Inventory.new()
-	carve_bag.renown = 8
+	carve_bag.souls = 8
 	var carve_short := CollectionView.rune_line(bolt_rune, carve_bag)
-	carve_bag.renown = 12
+	carve_bag.souls = 12
 	_check("the collection says what stands between him and a rune, and what a click on one he knows does",
 		[carve_short, CollectionView.rune_line(bolt_rune, carve_bag), CollectionView.rune_line(RuneLibrary.find(&"mjolnir"), carve_bag), CollectionView.rune_line(RuneLibrary.find(&"jotunn"), carve_bag), CollectionView.rune_line(RuneLibrary.find(&"reach"), carve_bag)],
-		["4 more renown carves it", "Click to carve it for 12 renown", "Your main rune: every hunt begins with it", "Click to make it your main rune", "You know it: a hunt can turn it up"])
+		["4 more souls carve it", "Click to carve it for 12 souls", "Your main rune: every hunt begins with it", "Click to make it your main rune", "You know it: a hunt can turn it up"])
 
 
 ## The levels of a run.

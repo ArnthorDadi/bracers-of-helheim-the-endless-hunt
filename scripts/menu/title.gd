@@ -152,7 +152,7 @@ func ask_wipe() -> void:
 	var menu := MenuList.new()
 	menu.carved = true
 	menu.add_heading("Delete all your progress?", 24)
-	menu.add_note("Souls, renown, upgrades, runes and all you have found.", Palette.TEXT)
+	menu.add_note("Souls, upgrades, runes and all you have found.", Palette.TEXT)
 	menu.add_note("").custom_minimum_size.y = 6
 	menu.add_item("Keep it", show_settings)
 	menu.tint(menu.add_item("Delete it", func() -> void:

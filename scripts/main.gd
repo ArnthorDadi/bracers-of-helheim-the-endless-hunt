@@ -9,7 +9,6 @@ const PRIZE_LIGHT := 130.0
 ## The colour of the line that names a realm.
 const REALM_COLOR := Color(0.78, 0.82, 0.95)
 ## What a boss pays each time but the first.
-const BOSS_RENOWN := 1
 ## How long the fight holds its breath as a socket opens, and how slow it is then.
 const SOCKET_FREEZE := 0.06
 const SOCKET_SLOW := 0.5
@@ -22,7 +21,7 @@ var bare: StringName = &"mjolnir"
 var _bare_seconds := 0.0
 ## Turns the numbers of the run.
 var dev_menu := DevMenu.new()
-## What outlasts the run: his souls and renown, what they bought, and what he has slain and found. The run itself is
+## What outlasts the run: his souls, what they bought, and what he has slain and found. The run itself is
 ## never saved.
 var keep := Inventory.new()
 ## Whether each stage begins with its own scene. The scripted runs switch it off.
@@ -174,13 +173,9 @@ func _read_keep() -> void:
 	_best_kept = keep.best.hash()
 
 
-## A boss pays renown: a handful the first time he falls, and a little every time after.
+## A boss fell: counted among his trophies.
 func _keep_trophy(kind: int) -> void:
-	var before := keep.renown
-	if not keep.take_trophy(kind):
-		keep.earn_renown(BOSS_RENOWN)
-	player.tally.renown += keep.renown - before
-	hud.show_message("+ %d renown" % (keep.renown - before), Palette.RENOWN)
+	keep.take_trophy(kind)
 
 
 func _keep_souls() -> void:

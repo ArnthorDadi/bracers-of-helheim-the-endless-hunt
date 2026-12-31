@@ -27,7 +27,6 @@ static func write(path: String, inventory: Inventory) -> bool:
 		"kills": inventory.kills,
 		"souls": inventory.souls,
 		"boons": inventory.boons.ranks,
-		"renown": inventory.renown,
 		"known": inventory.known.map(func(id: StringName) -> String: return String(id)),
 		"main": String(inventory.main_rune),
 	}
@@ -76,7 +75,9 @@ static func read(path: String, inventory: Inventory) -> Result:
 			inventory.kills[key] = int(kills[key])
 	inventory.souls = int(data["souls"])
 	inventory.boons.unpack(data["boons"])
-	inventory.renown = int(data["renown"])
+	# A save from when there was renown too: it is souls now, one for one. Written back without it.
+	if _is_number(data.get("renown")):
+		inventory.souls += maxi(0, int(data["renown"]))
 	# In place: the rune library looks at this very list.
 	inventory.known.clear()
 	for id: String in data["known"]:
@@ -127,7 +128,6 @@ static func _parse(path: String) -> Dictionary:
 		data["souls"] = 0
 		data["boons"] = []
 	if version < 10:
-		data["renown"] = 0
 		data["known"] = RuneLibrary.STARTING.map(func(id: StringName) -> String: return String(id))
 	# A save from before an upgrade was added has no rank of it.
 	if data.get("boons") is Array:
@@ -138,7 +138,7 @@ static func _parse(path: String) -> Dictionary:
 
 static func _is_valid(data: Dictionary) -> bool:
 	return _is_list(data.get("met"), -1, func(kind: Variant) -> bool: return kind is String) \
-		and _in_range(data.get("souls"), 0, 10000000) and _in_range(data.get("renown"), 0, 10000000) \
+		and _in_range(data.get("souls"), 0, 10000000) and (not data.has("renown") or _in_range(data.get("renown"), 0, 10000000)) \
 		and _is_list(data.get("known"), -1, func(id: Variant) -> bool: return id is String and RuneLibrary.find(StringName(id)) != null) \
 		and _is_list(data.get("boons"), Boons.COUNT, func(rank: Variant) -> bool: return _in_range(rank, 0, 100)) \
 		and data.get("records") is Dictionary and RECORDS.all(func(key: String) -> bool: return _in_range(data["records"].get(key), 0, 10000000))

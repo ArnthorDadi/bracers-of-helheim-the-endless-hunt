@@ -10,8 +10,6 @@ const SKILL_PRICE := 12
 ## Before a side weapon's rune among what he has met: the collection shows those he has held.
 const SIDE := "side: "
 const SUPPORT_PRICE := 6
-## Renown for the first time a boss falls.
-const TROPHY_RENOWN := 3
 
 ## The runes on his arm. A run takes them.
 var bracer := Bracer.new():
@@ -45,8 +43,6 @@ var records := {"runs": 0, "wins": 0, "deepest": 0}
 var souls := 0
 ## What the souls have bought. They outlast every run too.
 var boons := Boons.new()
-## Earned from bosses, and spent on runes. It outlasts every run.
-var renown := 0
 ## Ids of the runes he knows. Only these are found on a run. They outlast every run too.
 var known: Array[StringName] = RuneLibrary.STARTING.duplicate()
 ## The skill rune every run begins with, chosen in the start menu. It outlasts every run too.
@@ -139,38 +135,31 @@ func earn_souls(count: int) -> void:
 	changed.emit()
 
 
-## A boss fell. The first fall of each pays renown; returns whether this was it.
+## A boss fell. Returns whether this was his first fall.
 func take_trophy(ender: int) -> bool:
 	if ender < 0 or ender >= trophies.size():
 		return false
 	trophies[ender] += 1
-	if trophies[ender] == 1:
-		earn_renown(TROPHY_RENOWN)
 	changed.emit()
 	return trophies[ender] == 1
 
 
-func earn_renown(count: int) -> void:
-	renown += count
-	changed.emit()
-
-
-## Renown to carve a rune he does not know. A skill is worth two supports.
+## Souls to carve a rune he does not know. A skill is worth two supports.
 static func rune_price(rune: Rune) -> int:
 	return SKILL_PRICE if rune.is_skill() else SUPPORT_PRICE
 
 
-## Renown for an artifact he has never held. One that asks a price of him on a hunt is the stronger, and costs more.
+## Souls for an artifact he has never held. One that asks a price of him on a hunt is the stronger, and costs more.
 static func artifact_price(id: StringName) -> int:
 	return SKILL_PRICE if Artifacts.has_price(id) else SUPPORT_PRICE
 
 
-## Buys the card of an artifact he has never held, with renown. A bought card is a worn one: it is his to look at,
+## Buys the card of an artifact he has never held, with souls. A bought card is a worn one: it is his to look at,
 ## and a hunt can now turn it up plain. It gives him nothing on a hunt until he finds it there.
 func buy_artifact(id: StringName) -> bool:
-	if Artifacts.row(id).is_empty() or seen.has(id) or renown < artifact_price(id):
+	if Artifacts.row(id).is_empty() or seen.has(id) or souls < artifact_price(id):
 		return false
-	renown -= artifact_price(id)
+	souls -= artifact_price(id)
 	seen.append(id)
 	note_best(BEST_ARTIFACT + id, Keeping.WORN)
 	changed.emit()
@@ -193,12 +182,12 @@ func choose_main(id: StringName) -> bool:
 	return true
 
 
-## Carves a rune into the stone, if he has the renown and does not know it.
+## Carves a rune into the stone, if he has the souls and does not know it.
 func learn_rune(id: StringName) -> bool:
 	var rune := RuneLibrary.find(id)
-	if rune == null or known.has(id) or renown < rune_price(rune):
+	if rune == null or known.has(id) or souls < rune_price(rune):
 		return false
-	renown -= rune_price(rune)
+	souls -= rune_price(rune)
 	known.append(id)
 	# A bought card is a worn one. A hunt makes it better.
 	note_best(BEST_RUNE + id, Keeping.WORN)

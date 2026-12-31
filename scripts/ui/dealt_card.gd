@@ -100,7 +100,7 @@ var kept := Kept.PLAINLY:
 		kept = value
 		_print()
 ## What it costs, as a number, at the right end of its foot line after the picture of `price_coin` (RuneArt's soul or
-## renown). Empty for one that is not for sale.
+## an older coin). Empty for one that is not for sale.
 var price := ""
 var price_coin := &"soul"
 ## The cost calls for the eye: how much larger than itself it is drawn, and how far it leans, in radians.

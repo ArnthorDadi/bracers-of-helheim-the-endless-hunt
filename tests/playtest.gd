@@ -3321,7 +3321,7 @@ func _check_fall() -> void:
 			break
 	var page := screen.page
 	_expect("the killer is named: %s" % page._killer, page.words == RunPage.FALL_WORDS and page._killer.begins_with("Slain by an Ancient"))
-	_expect("the end is summed up: %s" % [page._numbers], page._numbers[0][2] == "3 of %d" % Bare.length and page._numbers.size() == 6)
+	_expect("the end is summed up: %s" % [page._numbers], page._numbers[0][2] == "3 of %d" % Bare.length and page._numbers.size() == 5)
 	for i: int in 900:
 		if screen.is_armed() and root.gui_get_focus_owner() != null:
 			break
@@ -3689,9 +3689,9 @@ func _check_title() -> void:
 	_main._keep_souls()
 	_main.player.inventory.take_artifact(&"whetstone")
 	var earned := _read(path)
-	_expect("a boss pays renown, most the first time, and a stage souls, and an artifact is remembered: all of it saved at once",
-		earned.renown == Inventory.TROPHY_RENOWN + Main.BOSS_RENOWN and earned.souls == Inventory.souls_for(1) and earned.trophies[0] == 2 and earned.seen == ([&"whetstone"] as Array[StringName])
-		and _main.player.tally.souls == earned.souls and _main.player.tally.renown == earned.renown)
+	_expect("a stage pays souls, a boss is counted, and an artifact is remembered: all of it saved at once",
+		earned.souls == Inventory.souls_for(1) and earned.trophies[0] == 2 and earned.seen == ([&"whetstone"] as Array[StringName])
+		and _main.player.tally.souls == earned.souls)
 	_expect("and the run itself is not", earned.artifacts.held.is_empty())
 	await _press(&"ui_cancel")
 	await _choose("Back to the menu")
@@ -3767,7 +3767,6 @@ func _check_menu_pages() -> void:
 	var path := "user://playtest_pages_%d.json" % OS.get_process_id()
 	var first := Inventory.new()
 	first.take_trophy(1)
-	first.renown = Inventory.SKILL_PRICE
 	first.souls = first.boons.cost(VIGOR) + 1
 	first.seen.append(&"whetstone")
 	first.met.assign(["Spearmen", "lesson: move", Inventory.SIDE + "nifl"])
@@ -3840,16 +3839,16 @@ func _check_menu_pages() -> void:
 	await process_frame
 	var artifact_price := Inventory.artifact_price(wanted)
 	var offered: bool = shelf._buy.visible and shelf._buy.text == "Buy it" and shelf._shown.price == str(artifact_price) and shelf._shown.title != "" and shelf._shown.kept == DealtCard.Kept.BADLY
-	var had := bag.renown
+	bag.souls += artifact_price
+	var had := bag.souls
 	await _press(&"ui_accept")
 	await _press(&"ui_accept")
 	var hidden: bool = not unseen[2].is_shown() and not shelf._shown.is_shown()
 	for frame: int in 70:
 		await process_frame
 	_expect("a card that has just become his lies on its back and then turns over", hidden and unseen[2].is_shown() and shelf._shown.is_shown() and unseen[2].is_settled())
-	_expect("an artifact he has never held is shown dimmed, and renown buys its worn card: %s" % wanted,
-		offered and bag.seen.has(wanted) and bag.renown == had - artifact_price and bag.best_of(Inventory.BEST_ARTIFACT + wanted) == Keeping.WORN and not unseen[2].aside and not shelf._buy.visible)
-	bag.renown = had
+	_expect("an artifact he has never held is shown dimmed, and souls buy its worn card: %s" % wanted,
+		offered and bag.seen.has(wanted) and bag.souls == had - artifact_price and bag.best_of(Inventory.BEST_ARTIFACT + wanted) == Keeping.WORN and not unseen[2].aside and not shelf._buy.visible)
 	_expect("one he has is not for sale", not shelf.card(&"whetstone").aside and shelf.offer(tabs.ARTIFACTS, &"whetstone").is_empty())
 
 	bag.meet("Wolves")
@@ -3893,9 +3892,10 @@ func _check_menu_pages() -> void:
 
 	shelf.show_tab(tabs.MAINS)
 	var frost := shelf.card(&"nifl")
+	bag.souls += Inventory.SKILL_PRICE
 	frost.grab_focus()
 	await process_frame
-	var frost_price: bool = shelf._buy.text == "Carve it" and shelf._buy.trailing == "" and shelf._buy.locked == "" and frost.aside and frost.price == "12" and frost.price_coin == &"renown"
+	var frost_price: bool = shelf._buy.text == "Carve it" and shelf._buy.trailing == "" and shelf._buy.locked == "" and frost.aside and frost.price == "12"
 	await _press(&"ui_accept")
 	await _press(&"ui_accept")
 	var old_face: bool = frost.aside and bag.known.has(&"nifl")
@@ -3903,9 +3903,9 @@ func _check_menu_pages() -> void:
 	for frame: int in 20:
 		await process_frame
 	_expect("a card he has just bought keeps its old face until it has turned away", old_face and not frost.aside)
-	var frost_known: bool = bag.known.has(&"nifl") and bag.renown == 0 and bag.main_rune == &"mjolnir" and shelf._buy.text == "Make it your main rune" and not frost.aside and root.gui_get_focus_owner() == shelf._buy
+	var frost_known: bool = bag.known.has(&"nifl") and bag.souls == 1 and bag.main_rune == &"mjolnir" and shelf._buy.text == "Make it your main rune" and not frost.aside and root.gui_get_focus_owner() == shelf._buy
 	await _press(&"ui_accept")
-	_expect("the button under a card carves a rune for renown, then makes a skill his main rune, and goes when there is no more to do",
+	_expect("the button under a card carves a rune for souls, then makes a skill his main rune, and goes when there is no more to do",
 		frost_price and frost_known and bag.main_rune == &"nifl" and frost.held == "Your main rune" and not shelf._buy.visible and root.gui_get_focus_owner() == frost)
 	bag.note_best(Inventory.BEST_RUNE + "nifl", Keeping.WORN)
 	bag.note_best(Inventory.BEST_RUNE + "nifl", Keeping.MINT)
@@ -3923,12 +3923,12 @@ func _check_menu_pages() -> void:
 	await _press(&"ui_accept")
 	await _press(&"ui_accept")
 	_expect("a rune out of reach says what it does and how far off it is, and a press carves nothing",
-		shelf._buy.locked == "Need 12 more renown" and shelf._shown.body != "" and shelf._shown.title != "" and not bag.known.has(&"storm"))
+		shelf._buy.locked == "Need 11 more souls" and shelf._shown.body != "" and shelf._shown.title != "" and not bag.known.has(&"storm"))
 	await _press(&"ui_cancel")
 	await process_frame
 	var kept := _read(path)
 	_expect("Esc leaves for the menu, on the row it was opened from, and what he bought and chose is saved", not ScreenFrame.any_open() and not paused and (root.gui_get_focus_owner() as Button).text == "Collection"
-		and kept.known.has(&"nifl") and kept.renown == 0 and kept.main_rune == &"nifl" and kept.boons.ranks[VIGOR] == 1)
+		and kept.known.has(&"nifl") and kept.souls == 1 and kept.main_rune == &"nifl" and kept.boons.ranks[VIGOR] == 1)
 	await _choose("New hunt")
 	_main = await _wait_for_main()
 	_expect("the next hunt begins with it, and has what he bought", _main != null and _main.bare == &"nifl" and _main.player.skills[0].rune.id == &"nifl" and is_equal_approx(_main.player.max_health(), Bare.health + 3.0)
