@@ -26,6 +26,7 @@ static func write(path: String, inventory: Inventory) -> bool:
 		"best": inventory.best,
 		"kills": inventory.kills,
 		"looked": inventory.looked,
+		"looked_tiers": inventory.looked_tiers,
 		"souls": inventory.souls,
 		"boons": inventory.boons.ranks,
 		"known": inventory.known.map(func(id: StringName) -> String: return String(id)),
@@ -72,6 +73,11 @@ static func read(path: String, inventory: Inventory) -> Result:
 	inventory.looked.clear()
 	var looked: Variant = data.get("looked")
 	inventory.looked_known = looked is Array
+	inventory.looked_tiers.clear()
+	var tiers: Variant = data.get("looked_tiers")
+	for name: Variant in tiers if tiers is Dictionary else {}:
+		if name is String and (tiers[name] is float or tiers[name] is int):
+			inventory.looked_tiers[name] = int(tiers[name])
 	for key: Variant in looked if looked is Array else []:
 		if key is String:
 			inventory.looked.append(key)

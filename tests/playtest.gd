@@ -3851,6 +3851,21 @@ func _check_menu_pages() -> void:
 	_expect("what he comes by is marked new in the book and on its ribbon until the mark has been on it", none_new and was_new and not shelf.is_new(tabs.ENEMIES, stranger) and not shelf._marks[tabs.ENEMIES].fresh)
 	bag.met.erase(stranger)
 	bag.looked.erase(CollectionView._name_of(tabs.ENEMIES, stranger))
+	# One a hunt has turned up better kept has a star on its card until the mark has been on it.
+	var best_before: Dictionary = bag.best.duplicate()
+	shelf.show_tab(tabs.ARTIFACTS, false)
+	shelf._look(tabs.ARTIFACTS, &"whetstone")
+	var no_star: bool = not shelf.is_raised(tabs.ARTIFACTS, &"whetstone")
+	bag.note_best(Inventory.BEST_ARTIFACT + "whetstone", Keeping.MINT)
+	shelf._refresh()
+	var starred: bool = shelf.is_raised(tabs.ARTIFACTS, &"whetstone") and shelf._signed[shelf._keys.find(&"whetstone")][3] and not shelf.is_new(tabs.ARTIFACTS, &"whetstone")
+	(shelf.card(&"whetstone") as Control).grab_focus()
+	await process_frame
+	await process_frame
+	_expect("a card that is better kept than when he last looked has a star, until the mark has been on it",
+		no_star and starred and not shelf.is_raised(tabs.ARTIFACTS, &"whetstone") and not shelf._signed[shelf._keys.find(&"whetstone")][3])
+	bag.best.clear()
+	bag.best.merge(best_before)
 	shelf.only_buyable = true
 	shelf.show_tab(tabs.UPGRADES, false)
 	var only: bool = shelf._keys.all(func(key: Variant) -> bool: return shelf.can_buy(tabs.UPGRADES, key)) and shelf._keys.size() < Boons.offered().size()

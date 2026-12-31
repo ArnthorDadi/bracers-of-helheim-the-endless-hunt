@@ -33,6 +33,9 @@ var spared := false
 ## collection then takes all he has as looked at.
 var looked: Array[String] = []
 var looked_known := false
+## How well kept each of those was when he last looked at it, by the same names: 1 worn, 2 plain, 3 mint. One a
+## hunt has since turned up better has a star on its card until he looks again.
+var looked_tiers: Dictionary[String, int] = {}
 ## The best keeping he has held of a card on any run (Keeping), by BEST_RUNE, BEST_ARTIFACT or SIDE and its id. One
 ## not here is worn: a rune he bought, which is a worn card, or one from before this was counted. No fall takes
 ## these. A hunt can raise a card one step above this (Keeping.limit).

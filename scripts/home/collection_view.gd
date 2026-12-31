@@ -232,7 +232,7 @@ var _turn := 1.0
 var _turn_way := 1
 var _leaf := Control.new()
 var _art := BookArt.new()
-## Over the cards of the page: a tag on what is new, and under each of his
+## Over the cards of the page: a tag on what is new, a star on what a hunt has turned up better kept, and under each of his
 ## cards a pip for every keeping he has had it in.
 var _signs := Control.new()
 var _share := 1.0
@@ -406,6 +406,12 @@ func open() -> void:
 			for key: Variant in keys_of(tab):
 				if has(tab, key) and not inventory.looked.has(_name_of(tab, key)):
 					inventory.looked.append(_name_of(tab, key))
+	# How well kept a thing was when he last looked is kept from now on: what he has looked at, he saw as it is.
+	for tab: int in TITLES.size():
+		for key: Variant in keys_of(tab):
+			var named := _name_of(tab, key)
+			if inventory.looked.has(named) and not inventory.looked_tiers.has(named):
+				inventory.looked_tiers[named] = pips(tab, key)
 	_enter = 0.0 if Settings.screen_effects else ENTER + SHOWS
 	_opened = _enter > 0.0
 	_after_open.call_deferred()
@@ -1017,7 +1023,7 @@ func _refresh() -> void:
 	_counted = "%d / %d" % [count(_tab), keys_of(_tab).size()]
 	_signed.clear()
 	for key: Variant in _keys:
-		_signed.append([can_buy(_tab, key), is_new(_tab, key), pips(_tab, key)])
+		_signed.append([can_buy(_tab, key), is_new(_tab, key), pips(_tab, key), is_raised(_tab, key)])
 	for tab: int in _marks.size():
 		var all := keys_of(tab)
 		_marks[tab].count = "%d/%d" % [count(tab), all.size()]
@@ -1277,9 +1283,18 @@ func is_new(tab: int, key: Variant) -> bool:
 	return tab != Tab.UPGRADES and has(tab, key) and not inventory.looked.has(_name_of(tab, key))
 
 
+## Whether a hunt has turned this up better kept than it was when he last looked at it.
+func is_raised(tab: int, key: Variant) -> bool:
+	return not is_new(tab, key) and pips(tab, key) > int(inventory.looked_tiers.get(_name_of(tab, key), 9))
+
+
 func _look(tab: int, key: Variant) -> void:
+	var seen := is_new(tab, key) or is_raised(tab, key)
 	if is_new(tab, key):
 		inventory.looked.append(_name_of(tab, key))
+	if has(tab, key) and tab != Tab.UPGRADES:
+		inventory.looked_tiers[_name_of(tab, key)] = pips(tab, key)
+	if seen:
 		inventory.changed.emit()
 		_refresh.call_deferred()
 
@@ -1320,6 +1335,21 @@ func _draw_signs_on(on: CanvasItem, which: Array, signed: Array, places: Array, 
 			on.draw_colored_polygon(tag, Palette.DANGER)
 			on.draw_polyline(tag, Palette.INK, 1.5)
 			on.draw_string(ThemeDB.fallback_font, box.position + Vector2(-2, 6), "NEW", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Palette.INK)
+		# A star that shines at the top right corner of one that is better kept than when he last looked.
+		if signed[i][3]:
+			var at := box.position + Vector2(box.size.x - 5.0, 5.0)
+			var beat := 0.5 + 0.5 * sin(_beat * 5.0) if Settings.screen_effects else 0.5
+			var turned := _beat * 0.7 if Settings.screen_effects else 0.0
+			on.draw_circle(at, 15.0 + 4.0 * beat, Palette.faded(Palette.GOLD, 0.16 + 0.14 * beat))
+			for ray: int in 4:
+				var way := Vector2.from_angle(turned + ray * PI / 2.0)
+				on.draw_line(at - way * (15.0 + 5.0 * beat), at + way * (15.0 + 5.0 * beat), Palette.faded(Paper.EDGE, 0.5 + 0.3 * beat), 1.4, true)
+			var star: PackedVector2Array = []
+			for point: int in 10:
+				star.append(at + Vector2.from_angle(-PI / 2.0 + point * PI / 5.0) * (10.0 + 1.5 * beat if point % 2 == 0 else 4.4))
+			on.draw_colored_polygon(star, Palette.GOLD.lerp(Paper.EDGE, 0.25 + 0.45 * beat))
+			star.append(star[0])
+			on.draw_polyline(star, Palette.INK, 1.4, true)
 		var had: int = signed[i][2]
 		if had > 0:
 			for pip: int in 3:
