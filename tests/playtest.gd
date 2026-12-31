@@ -3849,6 +3849,15 @@ func _check_menu_pages() -> void:
 	shelf._page_by(1)
 	for frame: int in 8:
 		await process_frame
+	# A ribbon comes out alone: the others stay in the book.
+	for mark: Variant in shelf._marks:
+		mark.held = 0.0
+	for frame: int in 20:
+		await process_frame
+	shelf._marks[2].held = 1.0
+	for frame: int in 30:
+		await process_frame
+	_expect("a ribbon comes out of the book alone", shelf._marks[2].out > 0.9 and shelf._marks[0].out < 0.1 and shelf._marks[4].out < 0.1)
 	_expect("a page turns on through the whole book, from one tab into the next and back", went_back and shelf._tab == tabs.MAINS and shelf.page() == 0)
 	shelf.show_tab(tabs.ENEMIES)
 	_expect("the Can buy ribbon leaves only what he can pay for, the ribbons count what is his, and the foot counts the whole book: %s" % [whole],

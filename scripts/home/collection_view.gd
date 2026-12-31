@@ -11,14 +11,20 @@ extends ScreenFrame
 ## The button under the shown card buys an upgrade, a rune or an artifact, and makes a main rune he knows the one
 ## every hunt begins with. A click on a card only takes the mark to that button.
 
-## A tab of the book: a ribbon that lies between its leaves with only its end showing. With the pointer by the
-## ribbons they come out (`out`, 0 to 1) and say what they are. The open one shows a little more of itself.
+## A tab of the book: a ribbon that lies between its leaves with only its end showing, and on its end a sign of
+## what it is. With the pointer on it, it alone comes out (`out`, 0 to 1) and says its name. The open one shows a
+## little more of itself.
 class Bookmark extends Control:
 	signal chosen
 	const OUT := 152.0
 	const SHY := 128.0
-	const TIP := 20.0
-	const TIP_OPEN := 40.0
+	const TIP := 36.0
+	const TIP_OPEN := 52.0
+	enum Sign { UPGRADES, MAINS, SUPPORTS, ARTIFACTS, SECONDARIES, ENEMIES, SOULS }
+	var sign := Sign.UPGRADES
+	## Seconds it stays out with no pointer on it: after its tab was stepped to by key.
+	var held := 0.0
+	var _slid := 0.0
 	const TALL := 34.0
 	var words := ""
 	var ribbon := Palette.LIT
@@ -41,9 +47,10 @@ class Bookmark extends Control:
 			fresh = value
 			queue_redraw()
 
-	func _init(said: String, color: Color) -> void:
+	func _init(said: String, color: Color, shown: Sign) -> void:
 		words = said
 		ribbon = color
+		sign = shown
 		focus_mode = Control.FOCUS_NONE
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		out = 0.0
@@ -57,6 +64,47 @@ class Bookmark extends Control:
 			UiSound.move()
 			chosen.emit()
 
+	func _process(delta: float) -> void:
+		held = maxf(0.0, held - delta)
+		var over := is_visible_in_tree() and Rect2(Vector2.ZERO, size).has_point(get_local_mouse_position())
+		_slid = move_toward(_slid, 1.0 if over or held > 0.0 else 0.0, delta * 6.0)
+		var eased := smoothstep(0.0, 1.0, _slid)
+		if not is_equal_approx(eased, out):
+			out = eased
+
+	## The sign at the ribbon's end, cut plain in one colour, about `r` to each side of `at`.
+	func _draw_sign(at: Vector2, r: float, ink: Color, under: Color) -> void:
+		match sign:
+			Sign.UPGRADES:
+				for step: float in [-0.45, 0.45]:
+					draw_polyline(PackedVector2Array([at + Vector2(-r * 0.8, r * (step + 0.35)), at + Vector2(0, r * (step - 0.45)), at + Vector2(r * 0.8, r * (step + 0.35))]), ink, 2.4, true)
+			Sign.MAINS:
+				# A sword, point up.
+				draw_line(at + Vector2(-r * 0.75, r * 0.75), at + Vector2(r * 0.8, -r * 0.8), ink, 2.6, true)
+				draw_line(at + Vector2(-r * 0.75, -r * 0.05), at + Vector2(0.0, r * 0.7), ink, 2.4, true)
+			Sign.SUPPORTS:
+				# A rune: a stave with two arms.
+				draw_line(at + Vector2(-r * 0.3, -r), at + Vector2(-r * 0.3, r), ink, 2.4, true)
+				draw_line(at + Vector2(-r * 0.3, -r * 0.2), at + Vector2(r * 0.7, -r), ink, 2.2, true)
+				draw_line(at + Vector2(-r * 0.3, r * 0.5), at + Vector2(r * 0.7, -r * 0.3), ink, 2.2, true)
+			Sign.ARTIFACTS:
+				# A ring with a stone.
+				draw_arc(at + Vector2(0.0, r * 0.3), r * 0.65, 0.0, TAU, 20, ink, 2.4, true)
+				draw_colored_polygon(PackedVector2Array([at + Vector2(0.0, -r * 1.05), at + Vector2(r * 0.45, -r * 0.55), at + Vector2(0.0, -r * 0.05), at + Vector2(-r * 0.45, -r * 0.55)]), ink)
+			Sign.SECONDARIES:
+				# An axe.
+				draw_line(at + Vector2(-r * 0.6, r), at + Vector2(r * 0.25, -r), ink, 2.4, true)
+				draw_colored_polygon(PackedVector2Array([at + Vector2(r * 0.05, -r * 0.85), at + Vector2(r * 0.95, -r * 0.9), at + Vector2(r * 0.9, r * 0.15), at + Vector2(-r * 0.15, -r * 0.25)]), ink)
+			Sign.ENEMIES:
+				# A skull.
+				draw_circle(at + Vector2(0.0, -r * 0.2), r * 0.8, ink)
+				draw_rect(Rect2(at + Vector2(-r * 0.45, r * 0.3), Vector2(r * 0.9, r * 0.6)), ink)
+				for side: float in [-1.0, 1.0]:
+					draw_circle(at + Vector2(side * r * 0.34, -r * 0.2), r * 0.22, under)
+			Sign.SOULS:
+				# A drop, as souls are shown.
+				draw_colored_polygon(PackedVector2Array([at + Vector2(0.0, -r), at + Vector2(r * 0.7, r * 0.2), at + Vector2(r * 0.45, r * 0.8), at + Vector2(0.0, r), at + Vector2(-r * 0.45, r * 0.8), at + Vector2(-r * 0.7, r * 0.2)]), ink)
+
 	func _draw() -> void:
 		var over := Rect2(Vector2.ZERO, size).has_point(get_local_mouse_position())
 		var fill := ribbon.lightened(0.16) if open or over else ribbon
@@ -65,22 +113,25 @@ class Bookmark extends Control:
 		var shape := PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), Vector2(size.x - cut, size.y / 2.0), size, Vector2(0, size.y)])
 		draw_colored_polygon(shape, fill)
 		draw_polyline(shape, Palette.INK, 2.0)
+		# Pale on a dark dye, ink on a pale one.
+		var plain := Palette.INK if fill.get_luminance() > 0.42 else Palette.WOOL
+		var sign_room := 24.0
+		_draw_sign(Vector2(size.x - cut - sign_room / 2.0, size.y / 2.0), 7.5, plain, fill)
 		if fresh:
-			draw_circle(Vector2(size.x - cut - 6.0, 6.0), 6.0, Palette.INK)
-			draw_circle(Vector2(size.x - cut - 6.0, 6.0), 4.0, Palette.GOLD)
+			draw_circle(Vector2(size.x - cut - 2.0, 5.0), 5.5, Palette.INK)
+			draw_circle(Vector2(size.x - cut - 2.0, 5.0), 3.5, Palette.GOLD)
 		if out < 0.7:
 			return
-		# Pale letters on a dark dye, ink on a pale one.
-		var ink := Palette.faded(Palette.INK if fill.get_luminance() > 0.42 else Palette.WOOL, (out - 0.7) / 0.3)
+		var ink := Palette.faded(plain, (out - 0.7) / 0.3)
 		var letters := TypeScale.SMALL
 		var font := ThemeDB.fallback_font
 		var small := letters - 3
 		var counted := font.get_string_size(count, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x + (6.0 if count != "" else 0.0)
-		var room := size.x - cut - 14.0 - counted
+		var room := size.x - cut - 14.0 - counted - sign_room
 		var said := words if font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x <= room else words.split(" ")[0]
 		var line := (size.y + font.get_ascent(letters) - font.get_descent(letters)) / 2.0
 		draw_string(font, Vector2(8.0, line), said, HORIZONTAL_ALIGNMENT_LEFT, room + 2.0, letters, ink)
-		draw_string(font, Vector2(size.x - cut - 4.0 - counted, line - 1.0), count, HORIZONTAL_ALIGNMENT_LEFT, -1, small, ink)
+		draw_string(font, Vector2(size.x - cut - sign_room - counted, line - 1.0), count, HORIZONTAL_ALIGNMENT_LEFT, -1, small, ink)
 
 
 ## Beside the book: turns a page back or on. A cut arrow of paper. Not there when there is no page that way.
@@ -184,7 +235,7 @@ var _share := 1.0
 var _signed: Array[Array] = []
 var _beat := 0.0
 ## The ribbon under the tabs: with it out, a tab shows only what he can pay for now.
-var _only := Bookmark.new("Can buy", Palette.WOOL)
+var _only := Bookmark.new("Can buy", Palette.WOOL, Bookmark.Sign.SOULS)
 var _prev := PageArrow.new(-1)
 ## A page is printed with what lies on it, so that it can bend with the leaf that turns and swing with the board
 ## that opens: the left one with a page of cards, the right one with the shown card and its words. `_printing`
@@ -198,9 +249,6 @@ var _print_under := SubViewport.new()
 var _tab_next := -1
 var _tab_way := 1
 var _covered := false
-## How far the ribbons are out of the book, and how long they stay out after the tab was stepped by key.
-var _reveal := 0.0
-var _peek := 0.0
 ## Over everything on the book while it opens: its front board, and then the inside of it with the first page.
 var _board := Control.new()
 var _next := PageArrow.new(1)
@@ -260,7 +308,7 @@ func _init() -> void:
 	tabs.modulate.a = 0.0
 	tabs.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for i: int in TITLES.size():
-		var mark := Bookmark.new(TITLES[i], RIBBONS[i])
+		var mark := Bookmark.new(TITLES[i], RIBBONS[i], i as Bookmark.Sign)
 		mark.chosen.connect(show_tab.bind(i))
 		content.add_child(mark)
 		_marks.append(mark)
@@ -397,8 +445,9 @@ func _print(view: SubViewport, right: bool, at_page: int) -> void:
 
 ## One tab to the left or right, round at the ends.
 func step(way: int) -> void:
-	_peek = 1.4
 	show_tab(wrapi(_tab + way, 0, TITLES.size()))
+	# Stepped to by key, its ribbon comes out a while to say where he is.
+	_marks[_tab].held = 1.4
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -452,14 +501,6 @@ func _process(delta: float) -> void:
 	_shelf.modulate.a = 1.0 if _enter >= ENTER else 0.0
 	for apart: Control in [_done, _buy, _prev, _next]:
 		apart.modulate.a = clampf((_enter - ENTER) / SHOWS, 0.0, 1.0)
-	# The ribbons come out of the book while the pointer is by them.
-	var by := Rect2(_marks[0].position - Vector2(12.0, 12.0), Vector2(Bookmark.OUT + 36.0, _only.position.y + Bookmark.TALL + 24.0 - _marks[0].position.y))
-	_peek = maxf(0.0, _peek - delta)
-	var reveal := move_toward(_reveal, 1.0 if _peek > 0.0 or by.has_point(content.get_local_mouse_position()) else 0.0, delta * 5.0)
-	if not is_equal_approx(reveal, _reveal) or _marks[0].out != smoothstep(0.0, 1.0, reveal):
-		_reveal = reveal
-		for mark: Bookmark in _marks + [_only]:
-			mark.out = smoothstep(0.0, 1.0, _reveal)
 	# A leaf turns once its two faces are printed.
 	if _printing > 0:
 		_printing -= 1
