@@ -1037,6 +1037,13 @@ func _test_saves() -> void:
 		[reslayer.kills_of("Wolves"), reslayer.kills_of("Archers"), reslayer.kills.size(), reslayer.best_of(Inventory.BEST_ENEMY + "Wolves"), risen, Keeping.DEAD_HEALTH[Keeping.WORN], Keeping.DEAD_PAYS[Keeping.MINT] > Keeping.DEAD_PAYS[Keeping.PLAIN]],
 		[3, 0, 1, Keeping.PLAIN, [Keeping.MINT, Keeping.WORN, Keeping.WORN], 1.0, true])
 	DirAccess.remove_absolute(path)
+	var raiser := Inventory.new()
+	raiser.met.assign(["Wolves"])
+	raiser.seen.assign([&"whetstone"])
+	raiser.best = {"artifact: whetstone": Keeping.MINT, "enemy: Wolves": Keeping.PLAIN, "enemy: Archers": Keeping.PLAIN, "rune: leap": Keeping.PLAIN, "artifact: gungnir": Keeping.WORN}
+	_check("what a hunt raised is every card of his collection kept better than when it began, the dead first; one he cannot see there, or kept no better, is none",
+		[RaisedView.raised_in(raiser, {"artifact: whetstone": Keeping.PLAIN, "artifact: gungnir": Keeping.WORN})],
+		[[["enemy: Wolves", Keeping.WORN, Keeping.PLAIN], ["artifact: whetstone", Keeping.PLAIN, Keeping.MINT]]])
 	var graded := Inventory.new()
 	graded.take_artifact(&"whetstone", Keeping.WORN)
 	graded.note_best(Inventory.BEST_RUNE + "leap", Keeping.MINT)

@@ -63,6 +63,8 @@ var _undodged := 0
 @onready var _darkness: CanvasModulate = $Level/Darkness
 ## The first station on the new frame, which stops the game itself.
 var fall_screen := FallScreen.new()
+## The best keeping of every card as the hunt began: what is better at its end, the hunt raised.
+var _best_before: Dictionary = {}
 var hoard_view := HoardView.new()
 var level_view := LevelView.new()
 var exp_bar: ExpBar
@@ -91,6 +93,7 @@ func _ready() -> void:
 	pause_menu.hints_wanted.connect(forget_lessons)
 	# Under every menu, over the game's own words.
 	fall_screen.player = player
+	fall_screen.keep = keep
 	fall_screen.clock = func() -> float: return level.hit_stop.real_delta
 	fall_screen.home.connect(leave)
 	fall_screen.again.connect(hunt_again)
@@ -142,6 +145,7 @@ func _ready() -> void:
 			var gift := keep.boons.cheapest() - keep.souls
 			keep.earn_souls(gift)
 			player.tally.souls += gift
+		fall_screen.raised = RaisedView.raised_in(keep, _best_before)
 		fall_screen.fell(level, player.last_hit_by)
 		fall_screen.lesson = FALL_LESSON if first else ""
 		# At once, so leaving the game on the way down does not undo it.
@@ -238,6 +242,7 @@ func _start_bare(with_intro := shows_intro) -> void:
 	player.inventory.main_rune = bare
 	player.inventory.new_run()
 	Keeping.limit(keep.best, keep.known)
+	_best_before = keep.best.duplicate()
 	Bare.dress(player.inventory, bare)
 	level.levels = Bare.level_ups
 	_start_bare_stage(1, false, with_intro)
@@ -482,6 +487,12 @@ func _input(event: InputEvent) -> void:
 	if fall_screen.hurries(event):
 		get_viewport().set_input_as_handled()
 		return
+	# What the hunt raised is shown before any way on: every key only hurries it.
+	if fall_screen.is_raising() and not hoard_view.visible:
+		if event.is_pressed() and not event.is_echo() and (event is InputEventKey or event is InputEventJoypadButton or event is InputEventAction):
+			fall_screen.hurry_raise()
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed(&"ui_cancel"):
 		_step_back()
 		get_viewport().set_input_as_handled()
@@ -556,6 +567,7 @@ func _travel() -> void:
 	if is_queued_for_deletion():
 		return
 	if player.won:
+		fall_screen.raised = RaisedView.raised_in(keep, _best_before)
 		fall_screen.show_ending(level)
 		_show_game_screen()
 	else:
