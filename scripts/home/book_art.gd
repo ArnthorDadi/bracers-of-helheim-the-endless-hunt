@@ -71,15 +71,32 @@ func _cut_half(half: Vector2, way: float) -> Array[Array]:
 		var at := Vector2(_dice.randf_range(30.0, leaves.size.x - 30.0), leaves.position.y + _dice.randf_range(20.0, leaves.size.y - 20.0))
 		var dark := stain % 3 != 0
 		top.append([_blot(at, _dice.randf_range(18.0, 54.0)), Palette.faded(Palette.PAGE_SHADE if dark else Paper.EDGE, 0.2 if dark else 0.14)])
-	# It darkens towards its edges.
-	for rim: int in 4:
-		top.append([_box(Rect2(leaves.end.x - (rim + 1) * 7.0, leaves.position.y, 7.0, leaves.size.y)), Palette.faded(Palette.PAGE_SHADE, 0.24 - rim * 0.05)])
-		top.append([_box(Rect2(0.0, leaves.position.y + rim * 6.0, leaves.size.x, 6.0)), Palette.faded(Palette.PAGE_SHADE, 0.2 - rim * 0.05)])
-		top.append([_box(Rect2(0.0, leaves.end.y - (rim + 1) * 6.0, leaves.size.x, 6.0)), Palette.faded(Palette.PAGE_SHADE, 0.2 - rim * 0.05)])
-	# And falls away into the fold.
-	for step: int in 12:
-		var far := step / 12.0
-		top.append([_box(Rect2(step * 3.0, leaves.position.y, 3.0, leaves.size.y)), Palette.faded(Palette.INK, 0.26 * (1.0 - far) * (1.0 - far))])
+	# The light is up and to the left, and the leaves swell out of the fold as those of a thick book do. All of a
+	# page is a little paler at its head than at its foot.
+	var clear_ink := Palette.faded(Palette.INK, 0.0)
+	var clear_pale := Palette.faded(Paper.EDGE, 0.0)
+	var wide := leaves.size.x
+	top.append(_shade(Rect2(0.0, leaves.position.y, wide, leaves.size.y / 2.0), Palette.faded(Paper.EDGE, 0.1), clear_pale, false))
+	top.append(_shade(Rect2(0.0, leaves.position.y + leaves.size.y / 2.0, wide, leaves.size.y / 2.0), clear_ink, Palette.faded(Palette.INK, 0.12), false))
+	if way < 0.0:
+		# The left page turns away from the light as it goes down into the fold: it darkens slowly, a long way out.
+		top.append(_shade(Rect2(0.0, leaves.position.y, 22.0, leaves.size.y), Palette.faded(Palette.INK, 0.5), Palette.faded(Palette.INK, 0.24)))
+		top.append(_shade(Rect2(22.0, leaves.position.y, 100.0, leaves.size.y), Palette.faded(Palette.INK, 0.24), clear_ink))
+		# And its outer part lies nearest the light.
+		top.append(_shade(Rect2(wide * 0.45, leaves.position.y, wide * 0.55, leaves.size.y), clear_pale, Palette.faded(Paper.EDGE, 0.12)))
+	else:
+		# The right page lies in the left one's shadow at the fold, then swells up to face the light, and falls
+		# off towards its outer edge.
+		top.append(_shade(Rect2(0.0, leaves.position.y, 14.0, leaves.size.y), Palette.faded(Palette.INK, 0.55), Palette.faded(Palette.INK, 0.16)))
+		top.append(_shade(Rect2(14.0, leaves.position.y, 26.0, leaves.size.y), Palette.faded(Palette.INK, 0.16), clear_ink))
+		top.append(_shade(Rect2(30.0, leaves.position.y, 36.0, leaves.size.y), clear_pale, Palette.faded(Paper.EDGE, 0.2)))
+		top.append(_shade(Rect2(66.0, leaves.position.y, 80.0, leaves.size.y), Palette.faded(Paper.EDGE, 0.2), clear_pale))
+		top.append(_shade(Rect2(wide * 0.5, leaves.position.y, wide * 0.5, leaves.size.y), clear_ink, Palette.faded(Palette.INK, 0.14)))
+	# It darkens towards its edges, where it was handled.
+	var clear_shade := Palette.faded(Palette.PAGE_SHADE, 0.0)
+	top.append(_shade(Rect2(leaves.end.x - 34.0, leaves.position.y, 34.0, leaves.size.y), clear_shade, Palette.faded(Palette.PAGE_SHADE, 0.34)))
+	top.append(_shade(Rect2(0.0, leaves.position.y, wide, 28.0), Palette.faded(Palette.PAGE_SHADE, 0.26), clear_shade, false))
+	top.append(_shade(Rect2(0.0, leaves.end.y - 28.0, wide, 28.0), clear_shade, Palette.faded(Palette.PAGE_SHADE, 0.3), false))
 	out.append([0.0, top])
 	return out
 
@@ -345,6 +362,11 @@ func _blot(at: Vector2, reach: float, corners := 14) -> PackedVector2Array:
 	for i: int in corners:
 		out.append(at + Vector2.from_angle(TAU * i / corners) * reach * _dice.randf_range(0.7, 1.1))
 	return out
+
+
+## A box that goes from one colour to another, across it or down it: light and shade that have no edge.
+func _shade(box: Rect2, from: Color, to: Color, across := true) -> Array:
+	return [_box(box), from, PackedColorArray([from, to, to, from] if across else [from, from, to, to])]
 
 
 func _box(box: Rect2) -> PackedVector2Array:
