@@ -196,6 +196,8 @@ const LIFTED_GAP := 30.0
 ## How far under its card a button that keeps a worse keeping out stands, and how much room the row of them takes.
 const BAR_UNDER := 4.0
 const BAR_TALL := 44.0
+## The room between two ribbons.
+const RIBBON_GAP := 6.0
 const LIFT_SPEED := 5.5
 ## The cover shows this far around the pages, the cards keep this far from a page's edge, and a page takes this
 ## long to turn.
@@ -788,14 +790,16 @@ func show_tab(tab: int, marked := true) -> void:
 	if _blank_left.size != Vector2i((_book.size * Vector2(0.5, 1.0)).ceil()):
 		_print_blank(_blank_left, false)
 		_print_blank(_blank_right, true)
-	_prev.position = Vector2(-_prev.size.x - 12.0, _book.size.y - 130.0)
-	_next.position = Vector2(_book.end.x + 12.0, _book.size.y - 130.0)
 	var half := _book.size.x / 2.0
 	for i: int in _marks.size():
 		_marks[i].open = i == tab
-		_marks[i].position = Vector2(_book.end.x - BookArt.EDGE - 2.0, BookArt.EDGE + 14.0 + i * (Bookmark.TALL + 8.0))
+		_marks[i].position = Vector2(_book.end.x - BookArt.EDGE - 2.0, BookArt.EDGE + 14.0 + i * (Bookmark.TALL + RIBBON_GAP))
 	_only.open = only_buyable
-	_only.position = Vector2(_book.end.x - BookArt.EDGE - 2.0, BookArt.EDGE + 34.0 + _marks.size() * (Bookmark.TALL + 8.0))
+	_only.position = Vector2(_book.end.x - BookArt.EDGE - 2.0, BookArt.EDGE + 28.0 + _marks.size() * (Bookmark.TALL + RIBBON_GAP))
+	# The arrows stand under the last ribbon, clear of it: a ribbon that comes out must not lie over one.
+	var arrows := maxf(_book.size.y - _next.size.y - 12.0, _only.position.y + Bookmark.TALL + 10.0)
+	_prev.position = Vector2(-_prev.size.x - 12.0, arrows)
+	_next.position = Vector2(_book.end.x + 12.0, arrows)
 	var top := BookArt.EDGE + 10.0 + HEAD + DealtCard.LABEL * 0.6
 	var room := Vector2(half - BookArt.EDGE - PAGE_PAD * 2.0, _book.size.y - BookArt.EDGE - PAGE_PAD - top - 14.0)
 	var share := minf(((room.x + GAP) / ACROSS - GAP) / DealtCard.FACE.x, ((room.y + GAP) / ROWS - GAP) / DealtCard.FACE.y)
