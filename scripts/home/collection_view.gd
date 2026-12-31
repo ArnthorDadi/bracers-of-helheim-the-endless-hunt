@@ -64,6 +64,12 @@ var _on := 0
 ## on it again lets it go. In the list it is lit and lifted a little.
 const PICKED_LIFT := 10.0
 var _picked := -1
+## The button under the shown card swells and wiggles for `NUDGE` seconds every `NUDGE_EVERY`, while he can pay.
+const NUDGE_EVERY := 2.8
+const NUDGE := 0.55
+const NUDGE_GROWN := 0.14
+const NUDGE_LEAN := 0.07
+var _nudge := 0.0
 var _places: Array[Vector2] = []
 var _done := CarvedButton.new("Done")
 ## Under the shown card: buys it, carves it or makes it his main rune. Hidden where there is nothing to do.
@@ -153,6 +159,12 @@ func _process(delta: float) -> void:
 		_souls_said = move_toward(_souls_said, inventory.souls, maxf(1.0, absf(inventory.souls - _souls_said)) * COUNT_SPEED * delta)
 		_renown_said = move_toward(_renown_said, inventory.renown, maxf(1.0, absf(inventory.renown - _renown_said)) * COUNT_SPEED * delta)
 		_say_purse()
+	_nudge = fmod(_nudge + delta, NUDGE_EVERY)
+	var beat := clampf(_nudge / NUDGE, 0.0, 1.0)
+	var calls := _buy.visible and _buy.locked == "" and beat < 1.0 and Settings.screen_effects
+	_buy.pivot_offset = _buy.size / 2.0
+	_buy.scale = Vector2.ONE * (1.0 + NUDGE_GROWN * sin(beat * PI)) if calls else Vector2.ONE
+	_buy.rotation = NUDGE_LEAN * sin(beat * TAU * 2.0) * (1.0 - beat) if calls else 0.0
 	_sheet.position.y = lerpf(_sheet.position.y, SHELF_ROOM - _scroll, 1.0 - exp(-SCROLL * delta))
 
 
@@ -417,7 +429,8 @@ func _offer() -> void:
 	_buy.visible = not offered.is_empty()
 	if not offered.is_empty():
 		_buy.custom_minimum_size = Vector2.ZERO
-		_buy.trailing = offered[1] if offered[2] == "" else ""
+		# The card says what it costs. The button only says what he lacks, when he lacks it.
+		_buy.trailing = ""
 		_buy.locked = offered[2]
 		_buy.set_label(offered[0])
 		_buy.size = _buy.get_combined_minimum_size()

@@ -3839,7 +3839,7 @@ func _check_menu_pages() -> void:
 	(unseen[2] as Control).grab_focus()
 	await process_frame
 	var artifact_price := Inventory.artifact_price(wanted)
-	var offered: bool = shelf._buy.visible and shelf._buy.text == "Buy it" and shelf._buy.trailing == "%d renown" % artifact_price and shelf._shown.title != "" and shelf._shown.kept == DealtCard.Kept.BADLY
+	var offered: bool = shelf._buy.visible and shelf._buy.text == "Buy it" and shelf._shown.price == str(artifact_price) and shelf._shown.title != "" and shelf._shown.kept == DealtCard.Kept.BADLY
 	var had := bag.renown
 	await _press(&"ui_accept")
 	await _press(&"ui_accept")
@@ -3881,7 +3881,7 @@ func _check_menu_pages() -> void:
 	var frost := shelf.card(&"nifl")
 	frost.grab_focus()
 	await process_frame
-	var frost_price: bool = shelf._buy.text == "Carve it" and shelf._buy.trailing == "12 renown" and shelf._buy.locked == "" and frost.aside and frost.price == "12" and frost.price_coin == &"renown"
+	var frost_price: bool = shelf._buy.text == "Carve it" and shelf._buy.trailing == "" and shelf._buy.locked == "" and frost.aside and frost.price == "12" and frost.price_coin == &"renown"
 	await _press(&"ui_accept")
 	await _press(&"ui_accept")
 	var old_face: bool = frost.aside and bag.known.has(&"nifl")
