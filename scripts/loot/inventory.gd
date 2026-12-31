@@ -28,6 +28,8 @@ var met: Array[String] = []
 var trophies: Array[int] = [0, 0, 0]
 ## The artifacts he has held on any run, in the order he first did. No fall takes the memory of these either.
 var seen: Array[StringName] = []
+## Whether his second chance (Boons.SECOND_CHANCE) has saved him on this run already.
+var spared := false
 ## The best keeping he has held of a card on any run (Keeping), by BEST_RUNE, BEST_ARTIFACT or SIDE and its id. One
 ## not here is worn: a rune he bought, which is a worn card, or one from before this was counted. No fall takes
 ## these. A hunt can raise a card one step above this (Keeping.limit).
@@ -78,6 +80,14 @@ func take_artifact(id: StringName, kept := Keeping.PLAIN) -> String:
 
 ## Takes a thing from the ground: a rune grows one he has or goes into the bracer. "" when it is left where it lies:
 ## see `why_left`.
+## A blow would kill him. True once a run, if he has bought the second chance: he is to be left alive.
+func spare() -> bool:
+	if spared or boons.ranks[Boons.SECOND_CHANCE] <= 0:
+		return false
+	spared = true
+	return true
+
+
 ## He holds a card kept so: remembered when it is the best of that card he has held.
 func note_best(key: String, kept: int) -> void:
 	if not best.has(key) or Keeping.worth(kept) > Keeping.worth(best[key]):
@@ -237,6 +247,7 @@ func bless() -> void:
 
 ## Takes everything he wore. Nothing he found survives a run.
 func new_run() -> void:
+	spared = false
 	artifacts = Artifacts.new()
 	growth = Growth.new()
 	bracer = Bracer.new()

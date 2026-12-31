@@ -1003,7 +1003,7 @@ func _test_saves() -> void:
 	_check("the next run begins with the rune he chose and nothing else", again.owned_runes(), [&"storm"] as Array[StringName])
 	var good: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
 	var refused: Array[String] = []
-	var harms: Array[Array] = [["met", null], ["met", [3]], ["souls", -3], ["souls", "much"], ["souls", 1e300], ["boons", [0, 0]], ["renown", -1], ["known", ["mjolnir", "nonsense"]],
+	var harms: Array[Array] = [["met", null], ["met", [3]], ["souls", -3], ["souls", "much"], ["souls", 1e300], ["boons", [0, 500]], ["renown", -1], ["known", ["mjolnir", "nonsense"]],
 		["records", {"runs": 1}], ["version", SaveFile.VERSION + 1], ["version", "new"]]
 	for harm: Array in harms:
 		var bad := good.duplicate(true)
@@ -1107,6 +1107,13 @@ func _test_souls() -> void:
 	_check("a boss's plaque says whose it is and how often he fell", range(3).map(func(kind: int) -> String: return PreyMark.words(plaque_bag, kind)[1]), ["Not yet slain", "Slain once", "Slain 3 times"])
 	var blessed := Inventory.new()
 	var plain_hit: float = blessed.bracer.resolve()[0].parts.values().reduce(func(sum: float, part: float) -> float: return sum + part, 0.0)
+	var lucky := Inventory.new()
+	var unbought := lucky.spare()
+	lucky.boons.ranks[Boons.SECOND_CHANCE] = 1
+	var saves: Array = [lucky.spare(), lucky.spare()]
+	lucky.new_run()
+	_check("the second chance saves him once a hunt, and only when he has bought it; it changes no stat",
+		[unbought, saves, lucky.spare(), lucky.boons.mods().size(), Boons.offered().has(Boons.SECOND_CHANCE)], [false, [true, false], true, 0, true])
 	_check("without souls the well gives nothing", [blessed.buy_boon(0), blessed.boons.ranks[0], blessed.boons.mods().size()], [false, 0, 0])
 	blessed.earn_souls(40)
 	_check("a rank is bought with souls, and the next costs as much again", [blessed.boons.cost(0), blessed.buy_boon(0), blessed.souls, blessed.boons.cost(0), blessed.stat(&"max_health", 100.0)], [2, true, 38, 4, 103.0])

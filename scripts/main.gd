@@ -107,6 +107,7 @@ func _ready() -> void:
 	level.lesson_began.connect(_begin_lesson)
 	level.lesson_done.connect(_end_lesson)
 	player.hurt.connect(_count_blow)
+	player.spared.connect(func() -> void: hud.show_message("Your second chance. There is no third.", Palette.SOUL))
 	level.met.connect(func(enemy: Draugr, title: String, words: Array[String]) -> void:
 		if _to_meet.is_empty():
 			_meet_in = MEET_WAIT

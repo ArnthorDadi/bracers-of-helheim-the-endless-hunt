@@ -122,7 +122,8 @@ static func _parse(path: String) -> Dictionary:
 	if version < 10:
 		data["renown"] = 0
 		data["known"] = RuneLibrary.STARTING.map(func(id: StringName) -> String: return String(id))
-	if version < 11 and data.get("boons") is Array:
+	# A save from before an upgrade was added has no rank of it.
+	if data.get("boons") is Array:
 		while data["boons"].size() < Boons.COUNT:
 			data["boons"].append(0)
 	return data if _is_valid(data) else {}

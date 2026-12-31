@@ -13,8 +13,12 @@ const ALL: Array[Array] = [
 	["Piercing", "Thrown things pass through 1 more", &"pierces", StatMod.Kind.FLAT, 1.0, 2, 6],
 	["Second wind", "+1 dodge", &"dodges", StatMod.Kind.FLAT, 1.0, 1, 12],
 	["Keen eye", "+3% chance of a critical hit", &"crit_chance", StatMod.Kind.FLAT, 0.03, 5, 3],
+	# No stat: the player asks for it himself when a blow would kill him (Player._lose).
+	["Second chance", "Once a hunt, a blow that would kill you leaves you at 10 health", &"", StatMod.Kind.FLAT, 10.0, 1, 10],
 ]
-const COUNT := 9
+const COUNT := 10
+## The place of the one that saves him once a hunt, and the health it leaves him at.
+const SECOND_CHANCE := 9
 ## Nothing gives health back for nothing, and ranged attacks lock on: Mending and Piercing are neither sold nor felt. They
 ## keep their places, for a save holds the ranks in this order.
 const LEFT_OUT: Array[int] = [1, 6]
@@ -66,7 +70,7 @@ func cheapest() -> int:
 func mods() -> Array[StatMod]:
 	var all: Array[StatMod] = []
 	for boon: int in COUNT:
-		if ranks[boon] > 0 and not LEFT_OUT.has(boon):
+		if ranks[boon] > 0 and not LEFT_OUT.has(boon) and ALL[boon][2] != &"":
 			all.append(StatMod.make(ALL[boon][2], ALL[boon][3], worth(boon) * ranks[boon]))
 	return all
 

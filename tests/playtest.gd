@@ -3714,7 +3714,7 @@ func _check_title() -> void:
 	_expect("he stands on the causeway's sheet, under the nearest ones", scene._picture.get_index() < scene._holder.get_index() and scene._holder.get_index() < scene._picture.front.get_index()
 		and scene._picture.spot(Vector2(0.0, 0.5), 1.0).distance_to(scene.size / 2.0) >= scene._picture.spot(Vector2(0.0, 0.5), 0.1).distance_to(scene.size / 2.0))
 	await chosen.call("Collection")
-	_expect("the collection's row says what he has to spend", scene._note.text.begins_with("%d soul" % earned.souls) and scene._note.text.contains("%d renown" % earned.renown))
+	_expect("no row has a line of words under the list", scene._note.text == "")
 	await chosen.call("Quit")
 	_expect("about to quit, the doors slam and he turns to you", scene.mood() == TitleGate.Mood.LEAVE and scene._open < 0.1 and scene._slammed and not scene._viking._from_behind)
 	await chosen.call("New hunt")
