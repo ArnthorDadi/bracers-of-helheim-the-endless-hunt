@@ -11,6 +11,50 @@ extends ScreenFrame
 ## The button under the shown card buys an upgrade, a rune or an artifact, and makes a main rune he knows the one
 ## every hunt begins with. A click on a card only takes the mark to that button.
 
+## A tab of the book: a ribbon that hangs out of its right side. The open one hangs out furthest.
+class Bookmark extends Control:
+	signal chosen
+	const OUT := 132.0
+	const SHY := 104.0
+	const TALL := 34.0
+	var words := ""
+	var ribbon := Palette.LIT
+	var open := false:
+		set(value):
+			open = value
+			size = Vector2(OUT if open else SHY, TALL)
+			queue_redraw()
+
+	func _init(said: String, color: Color) -> void:
+		words = said
+		ribbon = color
+		focus_mode = Control.FOCUS_NONE
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		size = Vector2(SHY, TALL)
+		mouse_entered.connect(queue_redraw)
+		mouse_exited.connect(queue_redraw)
+
+	func _gui_input(event: InputEvent) -> void:
+		var click := event as InputEventMouseButton
+		if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+			accept_event()
+			UiSound.move()
+			chosen.emit()
+
+	func _draw() -> void:
+		var over := Rect2(Vector2.ZERO, size).has_point(get_local_mouse_position())
+		var fill := ribbon if open else ribbon.darkened(0.12 if over else 0.28)
+		# A ribbon with a notch cut in its end.
+		var cut := 10.0
+		var shape := PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), Vector2(size.x - cut, size.y / 2.0), size, Vector2(0, size.y)])
+		draw_colored_polygon(shape, fill)
+		draw_polyline(shape, Palette.INK, 2.0)
+		var letters := TypeScale.SMALL
+		var font := ThemeDB.fallback_font
+		var said := words if open or font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x <= size.x - cut - 14.0 else words.split(" ")[0]
+		draw_string(font, Vector2(8.0, (size.y + font.get_ascent(letters) - font.get_descent(letters)) / 2.0), said, HORIZONTAL_ALIGNMENT_LEFT, size.x - cut - 12.0, letters, Palette.INK)
+
+
 enum Tab { UPGRADES, MAINS, SUPPORTS, ARTIFACTS, SIDES, ENEMIES }
 
 const TITLES: Array[String] = ["Upgrades", "Main skills", "Support skills", "Artifacts", "Secondary weapons", "Enemies"]
@@ -23,16 +67,25 @@ const LINES: Array[String] = [
 	"A level can offer one. It strikes by itself, beside your main rune.",
 	"The dead you have met, and what to do about each.",
 ]
-## A card among the others is never smaller than this share either: a tab with more of them than fit is scrolled.
-const LEAST := 0.36
-## How fast the cards follow the mark when a tab is scrolled.
-const SCROLL := 14.0
+## The collection is a book lying open. The left page holds this many cards of the open tab, side by side and in
+## rows, large enough to read: a tab with more has more pages. The right page holds the card the mark is on.
+const ACROSS := 3
+const ROWS := 2
+## The cover shows this far around the pages, the cards keep this far from a page's edge, and a page takes this
+## long to turn.
+const COVER_EDGE := 10.0
+const PAGE_PAD := 20.0
+const TURN := 0.34
+## A ribbon for each tab, in the colour of its cards.
+const RIBBONS: Array[Color] = [Palette.SOUL, Palette.LIT, Palette.ICE, Palette.GOLD, Palette.IDLE, Palette.DANGER]
+## The card on the right page is this share of its full size, so its words fit on the page under it.
+const SHOWN_SHARE := 0.9
 ## Room around the cards that is not cut off: for what leans out of one, and the label of a case.
 const SHELF_ROOM := 30.0
 ## Between two cards, and between the tabs and the cards.
 const GAP := 12.0
-## A card among the others is never larger than this share of its full size.
-const LARGEST := 0.6
+## A card on the left page is never smaller than this share of its full size.
+const LEAST := 0.5
 ## The column at the right for the card the mark is on.
 const SHOWN_WIDE := 300.0
 ## A picture for each upgrade: one of RuneArt's.
@@ -48,6 +101,12 @@ var tabs := MenuTabs.new(TITLES, 0.0)
 var _shelf := Control.new()
 var _sheet := Control.new()
 var _scroll := 0.0
+var _marks: Array[Bookmark] = []
+## The book on the page, and the left page's leaf as it turns: how far, 1 when it lies, and which way (1 on, -1 back).
+var _book := Rect2()
+var _turn := 1.0
+var _turn_way := 1
+var _leaf := Control.new()
 var _scroll_most := 0.0
 var _row_tall := 0.0
 var _tab := -1
@@ -91,6 +150,14 @@ func _init() -> void:
 	tabs.chosen.connect(show_tab)
 	tabs.stepped.connect(step)
 	content.add_child(tabs)
+	# The book has ribbons for tabs. The row of tabs still keeps which one is open.
+	tabs.modulate.a = 0.0
+	tabs.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for i: int in TITLES.size():
+		var mark := Bookmark.new(TITLES[i], RIBBONS[i])
+		mark.chosen.connect(show_tab.bind(i))
+		content.add_child(mark)
+		_marks.append(mark)
 	_shelf.clip_contents = true
 	_shelf.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -110,6 +177,9 @@ func _init() -> void:
 	_buy.height = TypeScale.CARVED_LIST
 	_buy.chosen.connect(func() -> void: press(_on))
 	content.add_child(_buy)
+	_leaf.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_leaf.draw.connect(func() -> void: _draw_leaf(_leaf))
+	content.add_child(_leaf)
 	_shown.backed.connect(_turned)
 	_shown.jolted.connect(func(far: float) -> void:
 		_shake = maxf(_shake, far * 2.0)
@@ -140,11 +210,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 
-## The wheel moves the cards a row at a time.
+## The wheel turns a page.
 func _input(event: InputEvent) -> void:
 	var wheel := event as InputEventMouseButton
 	if visible and wheel != null and wheel.pressed and _scroll_most > 0.0 and wheel.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-		_scroll = clampf(_scroll + (_row_tall if wheel.button_index == MOUSE_BUTTON_WHEEL_DOWN else -_row_tall), 0.0, _scroll_most)
+		_turn_to(page() + (1 if wheel.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1))
 
 
 func _process(delta: float) -> void:
@@ -160,7 +230,13 @@ func _process(delta: float) -> void:
 	var calls := _buy.visible and _buy.locked == "" and beat < 1.0 and Settings.screen_effects
 	_shown.price_lean = NUDGE_LEAN * sin(beat * TAU * 2.0) * (1.0 - beat) if calls else 0.0
 	_shown.price_swell = NUDGE_GROWN * sin(beat * PI) if calls else 0.0
-	_sheet.position.y = lerpf(_sheet.position.y, SHELF_ROOM - _scroll, 1.0 - exp(-SCROLL * delta))
+	# The cards of the new page lie there once the leaf stands upright.
+	if _turn < 1.0:
+		_turn = minf(1.0, _turn + delta / TURN)
+		queue_redraw()
+		_leaf.queue_redraw()
+	if _turn >= 0.5 or not Settings.screen_effects:
+		_sheet.position.y = SHELF_ROOM - _scroll
 
 
 ## Lays out the cards of a tab. `marked` puts the mark on its first card.
@@ -175,20 +251,27 @@ func show_tab(tab: int, marked := true) -> void:
 	_places.clear()
 	_picked = -1
 	_keys = keys_of(tab)
-	var top := MenuTabs.HEIGHT + GAP + DealtCard.LABEL * 0.5
-	var room := Vector2(content.size.x - SHOWN_WIDE - GAP, _done.position.y - GAP - top)
-	var laid := fit(_keys.size(), room)
-	var share: float = laid[0]
-	var across: int = laid[1]
+	# The book lies from the top of the page to above Done, and its ribbons hang out at the right.
+	_book = Rect2(0.0, 0.0, content.size.x - Bookmark.OUT + 8.0, _done.position.y - GAP)
+	var half := _book.size.x / 2.0
+	for i: int in _marks.size():
+		_marks[i].open = i == tab
+		_marks[i].position = Vector2(_book.end.x - COVER_EDGE - 2.0, COVER_EDGE + 14.0 + i * (Bookmark.TALL + 8.0))
+	var top := COVER_EDGE + 10.0 + DealtCard.LABEL * 0.6
+	var room := Vector2(half - COVER_EDGE - PAGE_PAD * 2.0, _book.size.y - COVER_EDGE - PAGE_PAD - top - 14.0)
+	var share := minf(((room.x + GAP) / ACROSS - GAP) / DealtCard.FACE.x, ((room.y + GAP) / ROWS - GAP) / DealtCard.FACE.y)
+	var across := ACROSS
 	var cell := DealtCard.FACE * share + Vector2(GAP, GAP)
-	_shelf.position = Vector2(-SHELF_ROOM, top - SHELF_ROOM)
-	# Nothing shows under the last whole line: Done stands there.
-	_shelf.size = room + Vector2(SHELF_ROOM * 2.0, SHELF_ROOM + GAP / 2.0)
+	var left := COVER_EDGE + PAGE_PAD + (room.x - (cell.x * ACROSS - GAP)) / 2.0
+	_shelf.position = Vector2(left - SHELF_ROOM, top - SHELF_ROOM)
+	# Nothing of the next page shows under this one's last line.
+	_shelf.size = Vector2(room.x + SHELF_ROOM * 2.0, cell.y * ROWS - GAP + SHELF_ROOM + GAP / 2.0)
 	_row_tall = cell.y
 	_scroll = 0.0
-	_scroll_most = maxf(0.0, ceili(_keys.size() / float(across)) * cell.y - GAP - room.y)
+	_scroll_most = (pages() - 1) * cell.y * ROWS
+	_turn = 1.0
 	_sheet.position = Vector2(SHELF_ROOM, SHELF_ROOM)
-	hint = "More below: scroll, or walk down" if _scroll_most > 0.0 else ""
+	hint = "More pages: scroll, or walk on" if _scroll_most > 0.0 else ""
 	_lines.clear()
 	for i: int in _keys.size():
 		var card := DealtCard.new()
@@ -204,29 +287,38 @@ func show_tab(tab: int, marked := true) -> void:
 			_lines.append([] as Array[Control])
 		_lines[-1].append(card)
 	_lines.append([_done, _buy] as Array[Control])
-	_shown.position = Vector2(content.size.x - (SHOWN_WIDE + DealtCard.FACE.x) / 2.0, MenuTabs.HEIGHT + GAP + DealtCard.LABEL)
-	_says.position = Vector2(content.size.x - SHOWN_WIDE, _shown.position.y + DealtCard.FACE.y + GAP)
+	# The right page: the card the mark is on, and under it what it says.
+	var right := half + (half - COVER_EDGE) / 2.0
+	_shown.scale = Vector2.ONE * SHOWN_SHARE
+	_shown.position = Vector2(right - DealtCard.FACE.x * SHOWN_SHARE / 2.0, COVER_EDGE + DealtCard.LABEL * SHOWN_SHARE + 6.0)
+	_says.position = Vector2(right - SHOWN_WIDE / 2.0, _shown.position.y + DealtCard.FACE.y * SHOWN_SHARE + 8.0)
 	_says.size = Vector2(SHOWN_WIDE, 0)
+	queue_redraw()
 	_on = 0
 	_refresh()
 	if marked and not _cards.is_empty():
 		_cards[0].mark_quietly()
 
 
-## How large `count` cards can lie in `room`, and how many of them side by side: [share of full size, across].
-static func fit(count: int, room: Vector2) -> Array:
-	var best := [0.0, 1]
-	# Too many to lie here all at once: as many side by side as fit at the least size, and the rest further down.
-	var least := maxi(1, floori((room.x + GAP) / (DealtCard.FACE.x * LEAST + GAP)))
-	if ceili(count / float(least)) * (DealtCard.FACE.y * LEAST + GAP) - GAP > room.y:
-		return [LEAST, least]
-	for across: int in range(1, maxi(count, 1) + 1):
-		var rows := ceili(maxi(count, 1) / float(across))
-		var share := minf(minf((room.x + GAP) / across - GAP, DealtCard.FACE.x * LARGEST) / DealtCard.FACE.x,
-			minf((room.y + GAP) / rows - GAP, DealtCard.FACE.y * LARGEST) / DealtCard.FACE.y)
-		if share > best[0] + 0.001:
-			best = [share, across]
-	return best
+## How many pages the open tab has, and which one lies open, from 0.
+func pages() -> int:
+	return maxi(1, ceili(_keys.size() / float(ACROSS * ROWS)))
+
+
+func page() -> int:
+	return roundi(_scroll / (_row_tall * ROWS)) if _row_tall > 0.0 else 0
+
+
+## Turns to a page, if there is one: its leaf goes over, and the cards change under it.
+func _turn_to(to: int) -> void:
+	to = clampi(to, 0, pages() - 1)
+	if to == page():
+		return
+	_turn_way = 1 if to > page() else -1
+	_turn = 0.0
+	_scroll = to * _row_tall * ROWS
+	Sound.play(&"card_flip", -4.0, 1.2)
+	queue_redraw()
 
 
 ## What a tab holds, in its order.
@@ -341,10 +433,8 @@ func _mark(at: int) -> void:
 	# While a card is picked the shown one stays on it: the mark only walks.
 	if _picked < 0:
 		_on = at
-	# The line the mark is on comes into the window.
-	var top := _cards[at].position.y
-	_scroll = clampf(_scroll, top + _row_tall - GAP - (_shelf.size.y - SHELF_ROOM - GAP / 2.0), top)
-	_scroll = clampf(_scroll, 0.0, _scroll_most)
+	# The book turns to the page the mark is on.
+	_turn_to(at / (ACROSS * ROWS))
 	_show()
 
 
@@ -393,7 +483,8 @@ func _show() -> void:
 	_says.max_lines_visible = 1 if _buy.visible else -1
 	# Cut short only there: with no height of its own, a label that trims shows none of many lines.
 	_says.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS if _buy.visible else TextServer.OVERRUN_NO_TRIMMING
-	_says.add_theme_color_override(&"font_color", said[1])
+	# Ink, on the page.
+	_says.add_theme_color_override(&"font_color", Palette.INK)
 
 
 ## What the button under the shown card does now: [its word, the price beside it, why he cannot], or [] for none.
@@ -430,7 +521,7 @@ func _offer() -> void:
 		_buy.locked = offered[2]
 		_buy.set_label(offered[0])
 		_buy.size = _buy.get_combined_minimum_size()
-		_buy.position = Vector2(content.size.x - SHOWN_WIDE / 2.0 - _buy.get_combined_minimum_size().x / 2.0, _done.position.y + (_done.size.y - _buy.get_combined_minimum_size().y) / 2.0)
+		_buy.position = Vector2(_book.size.x * 0.75 - COVER_EDGE / 2.0 - _buy.get_combined_minimum_size().x / 2.0, _done.position.y + (_done.size.y - _buy.get_combined_minimum_size().y) / 2.0)
 	elif marked:
 		_cards[_on].mark_quietly()
 
@@ -717,6 +808,60 @@ func _draw() -> void:
 	super()
 	if inventory == null or _tab < 0:
 		return
+	_draw_book()
 	# Beside Done: the card at the right has the corner to itself.
 	var records := record_words(inventory.records)
 	TitleCard.draw_text(self, records, content.position + Vector2(_done.size.x + 40.0, content.size.y - 12.0), TypeScale.BODY, Palette.GOLD, TypeScale.outline_of(TypeScale.BODY))
+
+
+## The book: its cover, the edges of the pages under the two that lie open, the fold between them, and the leaf
+## that is turning.
+func _draw_book() -> void:
+	var book := Rect2(content.position + _book.position, _book.size)
+	draw_rect(book.grow(3.0), Palette.INK)
+	draw_rect(book, Palette.COVER)
+	var pages_at := book.grow(-COVER_EDGE)
+	var half := pages_at.size.x / 2.0
+	# The pages under these, a line each at the foot and the outer edges.
+	for under: int in 3:
+		draw_rect(Rect2(pages_at.position + Vector2(under * 2.0, 0), pages_at.size - Vector2(under * 4.0, -(3 - under) * 2.0)), Palette.PAGE_SHADE.lightened(under * 0.12))
+	draw_rect(pages_at, Palette.PAGE)
+	# The fold: the pages fall away into it.
+	var fold := pages_at.position.x + half
+	for step: int in 12:
+		var far := step / 12.0
+		var shade := Color(Palette.INK, 0.22 * (1.0 - far) * (1.0 - far))
+		draw_rect(Rect2(fold - (step + 1) * 3.0, pages_at.position.y, 3.0, pages_at.size.y), shade)
+		draw_rect(Rect2(fold + step * 3.0, pages_at.position.y, 3.0, pages_at.size.y), shade)
+	draw_line(Vector2(fold, pages_at.position.y), Vector2(fold, pages_at.end.y), Palette.INK, 2.0)
+	draw_rect(pages_at, Palette.INK, false, 2.0)
+	# Which page of the tab lies open, at the foot of the left one.
+	if pages() > 1:
+		var said := "%d / %d" % [page() + 1, pages()]
+		draw_string(ThemeDB.fallback_font, Vector2(pages_at.position.x, pages_at.end.y - 8.0), said, HORIZONTAL_ALIGNMENT_CENTER, half, TypeScale.SMALL, Palette.INK)
+
+
+## The leaf that turns, over the cards: it swings about the fold from one page to the other, bowed as paper is.
+## Drawn by `_leaf`, which lies over the cards.
+func _draw_leaf(on: CanvasItem) -> void:
+	if _turn >= 1.0 or not Settings.screen_effects:
+		return
+	var pages_at := Rect2(_book.position, _book.size).grow(-COVER_EDGE)
+	var half := pages_at.size.x / 2.0
+	var fold := pages_at.position.x + half
+	# From the right page to the left for a page on, the other way for one back.
+	var swing := cos(_turn * PI) * _turn_way
+	var bow := sin(_turn * PI) * 26.0
+	var shape := PackedVector2Array()
+	var steps := 10
+	for step: int in steps + 1:
+		var far := step / float(steps)
+		shape.append(Vector2(fold + swing * half * far, pages_at.position.y - bow * sin(far * PI / 2.0)))
+	for step: int in steps + 1:
+		var far := 1.0 - step / float(steps)
+		shape.append(Vector2(fold + swing * half * far, pages_at.end.y - bow * sin(far * PI / 2.0)))
+	if absf(swing) < 0.02:
+		return
+	on.draw_colored_polygon(shape, Palette.PAGE.lerp(Palette.PAGE_SHADE, sin(_turn * PI) * 0.8))
+	shape.append(shape[0])
+	on.draw_polyline(shape, Palette.INK, 2.0)

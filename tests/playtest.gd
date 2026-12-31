@@ -3796,12 +3796,12 @@ func _check_menu_pages() -> void:
 		laid = laid and cards.size() == holds[tab] and shelf.tabs.current == tab and root.gui_get_focus_owner() == cards[0]
 		for at: int in cards.size():
 			var here := cards[at].get_global_rect()
-			laid = laid and cards[at].suit == suits[tab] and cards[at].scale.x >= CollectionView.LEAST - 0.001 and cards[at].scale.x <= CollectionView.LARGEST + 0.001
+			laid = laid and cards[at].suit == suits[tab] and cards[at].scale.x >= CollectionView.LEAST - 0.001
 			laid = laid and here.position.x >= window.position.x and here.end.x <= window.end.x and (shelf._scroll_most > 0.0 or window.encloses(here))
 			laid = laid and cards[at].face_down == (tab > tabs.ARTIFACTS and not shelf.has(tab, shelf._keys[at]))
 			laid = laid and not range(at).any(func(other: int) -> bool: return cards[other].get_global_rect().intersects(here))
-	_expect("every tab holds all of its kind as cards of its game, side by side and none over another, and the two with the most are scrolled: %s" % [holds],
-		laid and scrolled == 2)
+	_expect("every tab holds all of its kind as cards of its game, side by side and none over another, and those with more than a page holds have more pages: %s" % [holds],
+		laid and scrolled == holds.filter(func(many: int) -> bool: return many > CollectionView.ACROSS * CollectionView.ROWS).size())
 	_expect("only what he has bought, carved, found, held or met is his; the rest of what a hunt turns up lies face down: %d" % his, his == 0 + bag.known.size() + 1 + 1 + 2)
 	await _press(&"skill_4")
 	var stepped := shelf._tab == tabs.UPGRADES
