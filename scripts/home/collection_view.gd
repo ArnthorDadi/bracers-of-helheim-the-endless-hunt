@@ -73,9 +73,17 @@ const ACROSS := 3
 const ROWS := 2
 ## The cover shows this far around the pages, the cards keep this far from a page's edge, and a page takes this
 ## long to turn.
-const COVER_EDGE := 10.0
 const PAGE_PAD := 20.0
-const TURN := 0.34
+const TURN := 0.6
+## The leaf that turns is this many strips, and its fold follows its outer edge by this share of the turn.
+const LEAF_STRIPS := 16
+const LEAF_LAG := 0.6
+## As it opens the book comes up for `RISE` seconds, is held shut, and is open `ENTER` seconds in. What lies on its
+## pages then shows over `SHOWS` more.
+const RISE := 0.5
+const HELD := 0.18
+const ENTER := 1.3
+const SHOWS := 0.22
 ## A ribbon for each tab, in the colour of its cards.
 const RIBBONS: Array[Color] = [Palette.SOUL, Palette.LIT, Palette.ICE, Palette.GOLD, Palette.IDLE, Palette.DANGER]
 ## The card on the right page is this share of its full size, so its words fit on the page under it.
@@ -107,6 +115,9 @@ var _book := Rect2()
 var _turn := 1.0
 var _turn_way := 1
 var _leaf := Control.new()
+var _art := BookArt.new()
+var _enter := ENTER + SHOWS
+var _opened := true
 var _scroll_most := 0.0
 var _row_tall := 0.0
 var _tab := -1
@@ -191,6 +202,10 @@ func open() -> void:
 	super()
 	_done.position = Vector2(0, content.size.y - _done.get_combined_minimum_size().y)
 	_souls_said = inventory.souls
+	_enter = 0.0 if Settings.screen_effects else ENTER + SHOWS
+	_opened = _enter > 0.0
+	if not _opened:
+		Sound.play(&"card_flip", -6.0, 0.7)
 	show_tab(maxi(_tab, 0), false)
 	_done.mark_quietly()
 
@@ -230,11 +245,23 @@ func _process(delta: float) -> void:
 	var calls := _buy.visible and _buy.locked == "" and beat < 1.0 and Settings.screen_effects
 	_shown.price_lean = NUDGE_LEAN * sin(beat * TAU * 2.0) * (1.0 - beat) if calls else 0.0
 	_shown.price_swell = NUDGE_GROWN * sin(beat * PI) if calls else 0.0
+	# The book comes up and opens, and then what lies on its pages shows.
+	if _enter < ENTER + SHOWS:
+		_enter += delta
+		queue_redraw()
+		if not _opened and _enter >= RISE + HELD:
+			_opened = true
+			Sound.play(&"card_flip", -2.0, 0.55)
+	content.modulate.a = clampf((_enter - ENTER) / SHOWS, 0.0, 1.0)
 	# The cards of the new page lie there once the leaf stands upright.
 	if _turn < 1.0:
 		_turn = minf(1.0, _turn + delta / TURN)
 		queue_redraw()
 		_leaf.queue_redraw()
+	# The leaf lifts off the page and sinks into the other: it is not suddenly there, nor suddenly gone.
+	_leaf.modulate.a = clampf(minf(_turn, 1.0 - _turn) / 0.14, 0.0, 1.0)
+	# The cards go as the leaf comes over them, and the new ones show as it lands.
+	_sheet.modulate.a = clampf(absf(_turn - 0.5) * 3.0 - 0.3, 0.0, 1.0) if _turn < 1.0 and Settings.screen_effects else 1.0
 	if _turn >= 0.5 or not Settings.screen_effects:
 		_sheet.position.y = SHELF_ROOM - _scroll
 
@@ -256,13 +283,13 @@ func show_tab(tab: int, marked := true) -> void:
 	var half := _book.size.x / 2.0
 	for i: int in _marks.size():
 		_marks[i].open = i == tab
-		_marks[i].position = Vector2(_book.end.x - COVER_EDGE - 2.0, COVER_EDGE + 14.0 + i * (Bookmark.TALL + 8.0))
-	var top := COVER_EDGE + 10.0 + DealtCard.LABEL * 0.6
-	var room := Vector2(half - COVER_EDGE - PAGE_PAD * 2.0, _book.size.y - COVER_EDGE - PAGE_PAD - top - 14.0)
+		_marks[i].position = Vector2(_book.end.x - BookArt.EDGE - 2.0, BookArt.EDGE + 14.0 + i * (Bookmark.TALL + 8.0))
+	var top := BookArt.EDGE + 10.0 + DealtCard.LABEL * 0.6
+	var room := Vector2(half - BookArt.EDGE - PAGE_PAD * 2.0, _book.size.y - BookArt.EDGE - PAGE_PAD - top - 14.0)
 	var share := minf(((room.x + GAP) / ACROSS - GAP) / DealtCard.FACE.x, ((room.y + GAP) / ROWS - GAP) / DealtCard.FACE.y)
 	var across := ACROSS
 	var cell := DealtCard.FACE * share + Vector2(GAP, GAP)
-	var left := COVER_EDGE + PAGE_PAD + (room.x - (cell.x * ACROSS - GAP)) / 2.0
+	var left := BookArt.EDGE + PAGE_PAD + (room.x - (cell.x * ACROSS - GAP)) / 2.0
 	_shelf.position = Vector2(left - SHELF_ROOM, top - SHELF_ROOM)
 	# Nothing of the next page shows under this one's last line.
 	_shelf.size = Vector2(room.x + SHELF_ROOM * 2.0, cell.y * ROWS - GAP + SHELF_ROOM + GAP / 2.0)
@@ -270,6 +297,7 @@ func show_tab(tab: int, marked := true) -> void:
 	_scroll = 0.0
 	_scroll_most = (pages() - 1) * cell.y * ROWS
 	_turn = 1.0
+	_leaf.queue_redraw()
 	_sheet.position = Vector2(SHELF_ROOM, SHELF_ROOM)
 	hint = "More pages: scroll, or walk on" if _scroll_most > 0.0 else ""
 	_lines.clear()
@@ -288,9 +316,9 @@ func show_tab(tab: int, marked := true) -> void:
 		_lines[-1].append(card)
 	_lines.append([_done, _buy] as Array[Control])
 	# The right page: the card the mark is on, and under it what it says.
-	var right := half + (half - COVER_EDGE) / 2.0
+	var right := half + (half - BookArt.EDGE) / 2.0
 	_shown.scale = Vector2.ONE * SHOWN_SHARE
-	_shown.position = Vector2(right - DealtCard.FACE.x * SHOWN_SHARE / 2.0, COVER_EDGE + DealtCard.LABEL * SHOWN_SHARE + 6.0)
+	_shown.position = Vector2(right - DealtCard.FACE.x * SHOWN_SHARE / 2.0, BookArt.EDGE + DealtCard.LABEL * SHOWN_SHARE + 6.0)
 	_says.position = Vector2(right - SHOWN_WIDE / 2.0, _shown.position.y + DealtCard.FACE.y * SHOWN_SHARE + 8.0)
 	_says.size = Vector2(SHOWN_WIDE, 0)
 	queue_redraw()
@@ -521,7 +549,7 @@ func _offer() -> void:
 		_buy.locked = offered[2]
 		_buy.set_label(offered[0])
 		_buy.size = _buy.get_combined_minimum_size()
-		_buy.position = Vector2(_book.size.x * 0.75 - COVER_EDGE / 2.0 - _buy.get_combined_minimum_size().x / 2.0, _done.position.y + (_done.size.y - _buy.get_combined_minimum_size().y) / 2.0)
+		_buy.position = Vector2(_book.size.x * 0.75 - BookArt.EDGE / 2.0 - _buy.get_combined_minimum_size().x / 2.0, _done.position.y + (_done.size.y - _buy.get_combined_minimum_size().y) / 2.0)
 	elif marked:
 		_cards[_on].mark_quietly()
 
@@ -814,54 +842,81 @@ func _draw() -> void:
 	TitleCard.draw_text(self, records, content.position + Vector2(_done.size.x + 40.0, content.size.y - 12.0), TypeScale.BODY, Palette.GOLD, TypeScale.outline_of(TypeScale.BODY))
 
 
-## The book: its cover, the edges of the pages under the two that lie open, the fold between them, and the leaf
-## that is turning.
+## The book, in cut paper (BookArt). As the collection opens it comes up shut from under the screen, stops in the
+## middle, and its front board swings over to lie as the left half.
 func _draw_book() -> void:
-	var book := Rect2(content.position + _book.position, _book.size)
-	draw_rect(book.grow(3.0), Palette.INK)
-	draw_rect(book, Palette.COVER)
-	var pages_at := book.grow(-COVER_EDGE)
-	var half := pages_at.size.x / 2.0
-	# The pages under these, a line each at the foot and the outer edges.
-	for under: int in 3:
-		draw_rect(Rect2(pages_at.position + Vector2(under * 2.0, 0), pages_at.size - Vector2(under * 4.0, -(3 - under) * 2.0)), Palette.PAGE_SHADE.lightened(under * 0.12))
-	draw_rect(pages_at, Palette.PAGE)
-	# The fold: the pages fall away into it.
-	var fold := pages_at.position.x + half
-	for step: int in 12:
-		var far := step / 12.0
-		var shade := Palette.faded(Palette.INK, 0.22 * (1.0 - far) * (1.0 - far))
-		draw_rect(Rect2(fold - (step + 1) * 3.0, pages_at.position.y, 3.0, pages_at.size.y), shade)
-		draw_rect(Rect2(fold + step * 3.0, pages_at.position.y, 3.0, pages_at.size.y), shade)
-	draw_line(Vector2(fold, pages_at.position.y), Vector2(fold, pages_at.end.y), Palette.INK, 2.0)
-	draw_rect(pages_at, Palette.INK, false, 2.0)
+	var half := Vector2(_book.size.x / 2.0, _book.size.y)
+	_art.cut(half)
+	# The book lies still: only the cards on it lean to the pointer.
+	var lean := Vector2.ZERO
+	var risen := clampf(_enter / RISE, 0.0, 1.0)
+	var open := smoothstep(RISE + HELD, ENTER, _enter)
+	# Shut, its middle is the page's middle. Open, its fold is.
+	var fold := content.position + _book.position + Vector2(half.x, 0.0)
+	var at := fold + Vector2(-half.x / 2.0 * (1.0 - open), pow(1.0 - risen, 3.0) * (size.y - fold.y + 60.0))
+	var swing := cos(open * PI)
+	if open > 0.0:
+		_art.draw_half(self, at, 1.0, lean)
+	if swing > 0.0:
+		_art.draw_front(self, at, swing, lean)
+		# The stone in its knot, alight.
+		var stone := _art.stone()
+		var beat := 0.5 + 0.5 * sin(_enter * 9.0)
+		var stone_at := at + Vector2(stone.x * swing, stone.y)
+		draw_circle(stone_at, stone.z * swing * (1.25 + 0.3 * beat), Palette.faded(Palette.SOUL, 0.25))
+		draw_circle(stone_at, stone.z * swing, Palette.SOUL.lerp(Palette.ICE, beat * 0.5))
+	else:
+		_art.draw_half(self, at, swing, lean)
 	# Which page of the tab lies open, at the foot of the left one.
-	if pages() > 1:
+	if open >= 1.0 and pages() > 1:
 		var said := "%d / %d" % [page() + 1, pages()]
-		draw_string(ThemeDB.fallback_font, Vector2(pages_at.position.x, pages_at.end.y - 8.0), said, HORIZONTAL_ALIGNMENT_CENTER, half, TypeScale.SMALL, Palette.INK)
+		draw_string(ThemeDB.fallback_font, Vector2(fold.x - half.x, fold.y + half.y - BookArt.EDGE - 10.0), said, HORIZONTAL_ALIGNMENT_CENTER, half.x, TypeScale.SMALL, Palette.INK)
 
 
-## The leaf that turns, over the cards: it swings about the fold from one page to the other, bowed as paper is.
-## Drawn by `_leaf`, which lies over the cards.
+## The leaf that turns, over the cards. It is a row of strips from the fold out, each bent a little further than
+## the one before: his hand has the outer edge, so that leads and the fold follows, and the leaf curls as paper does.
+## Its face shows while it still stands on the side it came from and its back once it is over. It throws a shadow
+## on the page under it. Drawn by `_leaf`, which lies over the cards.
 func _draw_leaf(on: CanvasItem) -> void:
 	if _turn >= 1.0 or not Settings.screen_effects:
 		return
-	var pages_at := Rect2(_book.position, _book.size).grow(-COVER_EDGE)
-	var half := pages_at.size.x / 2.0
-	var fold := pages_at.position.x + half
-	# From the right page to the left for a page on, the other way for one back.
-	var swing := cos(_turn * PI) * _turn_way
-	var bow := sin(_turn * PI) * 26.0
-	var shape := PackedVector2Array()
-	var steps := 10
-	for step: int in steps + 1:
-		var far := step / float(steps)
-		shape.append(Vector2(fold + swing * half * far, pages_at.position.y - bow * sin(far * PI / 2.0)))
-	for step: int in steps + 1:
-		var far := 1.0 - step / float(steps)
-		shape.append(Vector2(fold + swing * half * far, pages_at.end.y - bow * sin(far * PI / 2.0)))
-	if absf(swing) < 0.02:
-		return
-	on.draw_colored_polygon(shape, Palette.PAGE.lerp(Palette.PAGE_SHADE, sin(_turn * PI) * 0.8))
-	shape.append(shape[0])
-	on.draw_polyline(shape, Palette.INK, 2.0)
+	var leaves := Rect2(_book.position, _book.size).grow(-BookArt.EDGE)
+	var wide := leaves.size.x / 2.0
+	var fold := leaves.position.x + wide
+	var gone := smoothstep(0.0, 1.0, _turn)
+	# Where the leaf's edge runs, from the fold out: how far across, and how high off the page.
+	var across: PackedFloat32Array = [0.0]
+	var lifted: PackedFloat32Array = [0.0]
+	var bends: PackedFloat32Array = []
+	for strip: int in LEAF_STRIPS:
+		var far := (strip + 0.5) / LEAF_STRIPS
+		var bend := PI * smoothstep(0.0, 1.0, clampf(gone * (1.0 + LEAF_LAG) - LEAF_LAG * (1.0 - far), 0.0, 1.0))
+		bends.append(bend)
+		across.append(across[-1] + cos(bend) * wide / LEAF_STRIPS)
+		lifted.append(lifted[-1] + sin(bend) * wide / LEAF_STRIPS)
+	# Its shadow first, flat on the pages, further off the higher the leaf stands.
+	for strip: int in LEAF_STRIPS:
+		var high := (lifted[strip] + lifted[strip + 1]) / 2.0
+		var from := fold + (across[strip] + lifted[strip] * 0.35) * _turn_way
+		var to := fold + (across[strip + 1] + lifted[strip + 1] * 0.35) * _turn_way
+		if absf(to - from) > 0.5:
+			on.draw_colored_polygon([Vector2(from, leaves.position.y + 6.0), Vector2(to, leaves.position.y + 6.0), Vector2(to, leaves.end.y + 4.0), Vector2(from, leaves.end.y + 4.0)],
+				Palette.faded(Palette.INK, 0.2 * clampf(high / (wide * 0.4), 0.0, 1.0)))
+	var top: PackedVector2Array = []
+	var foot: PackedVector2Array = []
+	for point: int in LEAF_STRIPS + 1:
+		# Seen from above: what stands higher is nearer the eye, so it is drawn higher and a little taller.
+		top.append(Vector2(fold + across[point] * _turn_way, leaves.position.y - lifted[point] * 0.2))
+		foot.append(Vector2(fold + across[point] * _turn_way, leaves.end.y - lifted[point] * 0.05))
+	for strip: int in LEAF_STRIPS:
+		if absf(top[strip + 1].x - top[strip].x) < 0.5:
+			continue
+		# The face is lit from above, the back lies in its own shade, and a strip on edge is darkest.
+		var is_back := cos(bends[strip]) < 0.0
+		var paper := Palette.PAGE.lerp(Palette.PAGE_SHADE, 0.45) if is_back else Palette.PAGE.lerp(Paper.EDGE, 0.2)
+		on.draw_colored_polygon([top[strip], top[strip + 1], foot[strip + 1], foot[strip]], paper.lerp(Palette.PAGE_SHADE.darkened(0.3), sin(bends[strip]) * 0.55))
+	var rim := top.duplicate()
+	foot.reverse()
+	rim.append_array(foot)
+	rim.append(top[0])
+	on.draw_polyline(rim, Palette.faded(Palette.INK, 0.7), 1.5)

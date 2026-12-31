@@ -31,9 +31,10 @@ const RENOWN := Color(0.35, 0.85, 1.0)
 ## Words printed on paper: the face of a collectable card.
 const INK := Color(0.09, 0.08, 0.11)
 ## The collection's book: its cover, its pages, and the pages where the light does not reach.
-const COVER := Color(0.27, 0.12, 0.38)
-const PAGE := Color(0.72, 0.64, 0.5)
-const PAGE_SHADE := Color(0.55, 0.47, 0.36)
+const COVER := Color(0.3, 0.16, 0.1)
+const PAGE := Color(0.8, 0.71, 0.54)
+const PAGE_SHADE := Color(0.58, 0.46, 0.31)
+const BRASS := Color(0.74, 0.56, 0.24)
 
 ## Every colour words are written in. Each must be readable on a panel and on the dimmed game.
 const WORDS: Array[Color] = [ICE, TEXT, IDLE, QUIET, DIMMED, LIT, GOLD, DANGER, BETTER, WORSE, SOUL, RENOWN]
