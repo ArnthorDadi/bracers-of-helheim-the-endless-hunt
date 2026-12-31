@@ -4054,6 +4054,7 @@ func _check_menu_pages() -> void:
 	var no_worn: bool = bag.is_barred(frost_key, Keeping.WORN) and bag.souls == had_souls - Inventory.bar_price(frost_key, Keeping.WORN) and Inventory.bar_price(frost_key, Keeping.WORN) == Inventory.card_price(frost_key) and Keeping.within(frost_key, Keeping.WORN) == Keeping.PLAIN and Keeping.within(frost_key, Keeping.PLAIN) == Keeping.PLAIN and shelf._bars[0].text == "Put back" and shelf._extras[0].aside
 	shelf._bars[1].chosen.emit()
 	Keeping.limit(bag.best, bag.known, bag.barred)
+	var refined: bool = Keeping.is_refined(frost_key) and is_equal_approx(Keeping.legendary_chance(frost_key, 0.04), 0.1) and is_equal_approx(Keeping.legendary_chance(Inventory.BEST_RUNE + "mjolnir", 0.04), 0.04) and shelf.is_refined(tabs.MAINS, &"nifl") and shelf._says.text.begins_with("Worn and plain are out")
 	var only_mint: bool = bag.souls == had_souls - Inventory.bar_price(frost_key, Keeping.WORN) - Inventory.bar_price(frost_key, Keeping.PLAIN) and Keeping.within(frost_key, Keeping.WORN) == Keeping.MINT and Keeping.within(frost_key, Keeping.PLAIN) == Keeping.MINT and Inventory.bar_price(frost_key, Keeping.PLAIN) > Inventory.bar_price(frost_key, Keeping.WORN)
 	had_souls = bag.souls
 	# They come back the other way: the worn waits for the plain.
@@ -4062,8 +4063,8 @@ func _check_menu_pages() -> void:
 	var plain_back: bool = not bag.is_barred(frost_key, Keeping.PLAIN) and bag.is_barred(frost_key, Keeping.WORN)
 	shelf._bars[0].chosen.emit()
 	Keeping.limit(bag.best, bag.known, bag.barred)
-	_expect("souls keep a worse keeping of a card out of his hunts, the worn first and the plain after it for more, and they come back in the other way for nothing; the best he has held cannot be kept out",
-		all_three and worn_first and no_worn and only_mint and plain_back_first and plain_back and not bag.is_barred(frost_key, Keeping.WORN) and bag.souls == had_souls and Keeping.within(frost_key, Keeping.WORN) == Keeping.WORN
+	_expect("souls keep a worse keeping of a card out of his hunts, the worn first and the plain after it for more, and with both out it comes legendary one time in ten, and they come back in the other way for nothing; the best he has held cannot be kept out",
+		all_three and worn_first and no_worn and only_mint and refined and plain_back_first and plain_back and not bag.is_barred(frost_key, Keeping.WORN) and bag.souls == had_souls and Keeping.within(frost_key, Keeping.WORN) == Keeping.WORN
 		and not bag.can_bar(frost_key, Keeping.MINT) and not bag.bar(Inventory.BEST_RUNE + "mjolnir", Keeping.WORN))
 	bag.barred.clear()
 	bag.souls = souls_before

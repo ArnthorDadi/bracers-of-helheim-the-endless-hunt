@@ -42,6 +42,22 @@ const DEAD_RARE_PAYS: Array[float] = [1.0, 1.5, 2.0, 3.0]
 const DEAD_RARE_CHANCE: Array[float] = [0.0, 0.08, 0.03, 0.01]
 
 
+## A card whose worn and plain keepings he has both paid to keep out comes legendary this often instead: what he
+## gains comes off the common ones.
+const REFINED_LEGENDARY := 0.1
+
+
+## Whether both worse keepings of a card are kept out of the hunt under way.
+static func is_refined(key: String) -> bool:
+	var out: Array = kept_out.get(key, [])
+	return out.has(WORN) and out.has(PLAIN)
+
+
+## How often this card comes legendary, where `usual` is how often any card does.
+static func legendary_chance(key: String, usual: float) -> float:
+	return maxf(usual, REFINED_LEGENDARY) if is_refined(key) else usual
+
+
 ## Which rarity a die between 0 and 1 falls on: the rarest first.
 static func rare_of(die: float, chances: Array[float], luck := 1.0) -> int:
 	var below := 0.0
@@ -53,8 +69,10 @@ static func rare_of(die: float, chances: Array[float], luck := 1.0) -> int:
 
 
 ## One roll of how rare a card is.
-static func roll_rare(rng: RandomNumberGenerator, luck := 1.0) -> int:
-	return rare_of(rng.randf(), RARE_CHANCE, luck)
+static func roll_rare(rng: RandomNumberGenerator, luck := 1.0, key := "") -> int:
+	var chances := RARE_CHANCE.duplicate()
+	chances[LEGENDARY] = legendary_chance(key, chances[LEGENDARY])
+	return rare_of(rng.randf(), chances, luck)
 
 
 ## One roll of how rare one of the dead rises.

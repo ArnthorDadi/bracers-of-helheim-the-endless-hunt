@@ -673,6 +673,12 @@ func kinds(tab: int, key: Variant) -> Array[int]:
 	return out
 
 
+## Whether he has paid to keep both worse keepings of this out of his hunts.
+func is_refined(tab: int, key: Variant) -> bool:
+	var named := _kept_key(tab, key)
+	return named != "" and inventory.is_barred(named, Keeping.WORN) and inventory.is_barred(named, Keeping.PLAIN)
+
+
 ## Beside the lifted card, the worse keepings he has had of it, and under each the button that keeps it out of
 ## his hunts or lets it back in.
 func _lay_kinds() -> void:
@@ -1204,7 +1210,8 @@ func _show() -> void:
 	# One that is still going down keeps its face, whatever the mark is on by then.
 	dress(_shown, _tab, _keys[_lifted if _picked < 0 and _lift > 0.0 and _lifted >= 0 and _lifted < _keys.size() else _on])
 	var said := says(_tab, _keys[_on])
-	_says.text = said[0]
+	# With both worse keepings out, the lifted card comes legendary more often: said first.
+	_says.text = ("Worn and plain are out: it comes legendary 1 time in 10.\n" if _picked >= 0 and is_refined(_tab, _keys[_on]) else "") + str(said[0])
 	# Never down into the button under it.
 	_says.max_lines_visible = 1 if _buy.visible else -1
 	# Cut short only there: with no height of its own, a label that trims shows none of many lines.

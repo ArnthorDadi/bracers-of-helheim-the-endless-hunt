@@ -91,6 +91,8 @@ have been comes as the worst version he has left in. Rolls are worn 25%, plain 6
 | Worn | | 90% | 10% |
 | Worn, then plain | | | 100% |
 
+With both removed the card also comes legendary 10 times in 100 instead of 4. The 6 come off the common ones.
+
 | Card | Cards | Remove worn | Remove plain | Both | Full wins for both | Stage-6 hunts | Stage-3 hunts |
 |---|---|---|---|---|---|---|---|
 | 6-soul rune | 31 | 6 | 12 | 18 | 0.56 | 1.2 | 3.0 |

@@ -240,7 +240,11 @@ func offer() -> Array[int]:
 		var found := 0
 		var below := 0.0
 		for step: int in range(TIERS.size() - 1, 0, -1):
-			below += number(&"rarity", StringName("chance_%d" % step)) * luck
+			var chance := number(&"rarity", StringName("chance_%d" % step))
+			# A side weapon whose worse keepings he has paid to keep out comes legendary more often.
+			if step == Keeping.LEGENDARY and is_side(picked[card]):
+				chance = Keeping.legendary_chance(Inventory.SIDE + SIDE[kind(picked[card]) - SIDE_BASE], chance)
+			below += chance * luck
 			if rarity < below:
 				found = step
 				break
