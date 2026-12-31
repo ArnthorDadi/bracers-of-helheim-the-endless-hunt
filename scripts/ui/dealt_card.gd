@@ -103,6 +103,13 @@ var kept := Kept.PLAINLY:
 ## renown). Empty for one that is not for sale.
 var price := ""
 var price_coin := &"soul"
+## The cost calls for the eye: how much larger than itself it is drawn, and how far it leans, in radians.
+var price_swell := 0.0:
+	set(value):
+		if not is_equal_approx(price_swell, value):
+			price_swell = value
+			_print()
+var price_lean := 0.0
 ## It lies with its back up and shows nothing of what it is: a thing not yet found, in a collection.
 var face_down := false
 ## Marked by a screen that walks its cards itself and never gives them the focus.
@@ -604,7 +611,13 @@ func _draw_words() -> void:
 		foot.draw(_words_on.get_canvas_item(), Vector2(box.position.x, foot_top), printed(Palette.WORSE if locked != "" else Palette.QUIET, suit))
 		if price != "":
 			var wide := RuneArt.count_room(TypeScale.SMALL) + TitleCard.width_of(price, TypeScale.SMALL)
-			RuneArt.draw_count(_words_on, price_coin, price, Vector2(box.end.x - wide, box.end.y - ThemeDB.fallback_font.get_descent(TypeScale.SMALL)), TypeScale.SMALL, printed(Palette.QUIET, suit), 0)
+			# Swollen and leaning about its own middle.
+			var base := Vector2(box.end.x - wide, box.end.y - ThemeDB.fallback_font.get_descent(TypeScale.SMALL))
+			var heart := base + Vector2(wide / 2.0, -TypeScale.SMALL * 0.35)
+			var grown := 1.0 + price_swell
+			_words_on.draw_set_transform(heart - (heart * grown).rotated(price_lean), price_lean, Vector2.ONE * grown)
+			RuneArt.draw_count(_words_on, price_coin, price, base, TypeScale.SMALL, printed(Palette.QUIET if price_swell <= 0.0 else Palette.QUIET.lerp(Palette.INK, minf(1.0, price_swell * 3.0)), suit), 0)
+			_words_on.draw_set_transform(Vector2.ZERO)
 		foot_top -= _foot_gap()
 		if suit == Suit.RISE:
 			# Ruled off, as a line of a table.
