@@ -1079,6 +1079,34 @@ func _test_saves() -> void:
 	Keeping.rare_reach = {}
 	Keeping.reach = reach_was
 	Keeping.kept_out = out_was
+	# Thumbs on glass: the stick pushes him as far as the thumb has gone, and a finger is no strike.
+	var pad := TouchPad.new()
+	var auto_was := Settings.auto_fire
+	pad._thumb = 0
+	pad._from = Vector2(200.0, 500.0)
+	pad._at = pad._from + Vector2(TouchPad.STICK_REACH * 0.5, 0.0)
+	var half_push := pad.push()
+	pad._at = pad._from + Vector2(0.0, -TouchPad.STICK_REACH * 3.0)
+	var full_push := pad.push()
+	pad._at = pad._from + Vector2(TouchPad.STICK_REACH * 0.1, 0.0)
+	var no_push := pad.push()
+	pad._run()
+	var still := Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
+	pad._at = pad._from + Vector2(0.0, -TouchPad.STICK_REACH * 3.0)
+	pad._run()
+	var runs := Input.is_action_pressed(&"move_up") and not Input.is_action_pressed(&"move_down")
+	pad.let_go()
+	var pointer_strikes := func() -> bool:
+		return InputMap.action_get_events(&"skill_1").any(func(event: InputEvent) -> bool: return event is InputEventMouseButton)
+	var struck_before: bool = pointer_strikes.call()
+	TouchPad.turn_on()
+	_check("the stick pushes him as far as the thumb has gone and no further, a thumb at rest not at all; fingers strike by themselves and a press of the pointer is no strike",
+		[half_push, full_push, no_push, still, runs, Input.is_action_pressed(&"move_up"), struck_before, pointer_strikes.call(), Settings.auto_fire, pad.is_shown()],
+		[Vector2(0.5, 0.0), Vector2(0.0, -1.0), Vector2.ZERO, Vector2.ZERO, true, false, true, false, true, false])
+	TouchPad.on = false
+	Settings.auto_fire = auto_was
+	InputMap.load_from_project_settings()
+	pad.free()
 	var graded := Inventory.new()
 	graded.take_artifact(&"whetstone", Keeping.WORN)
 	graded.note_best(Inventory.BEST_RUNE + "leap", Keeping.MINT)

@@ -57,6 +57,7 @@ var _undodged := 0
 @onready var player: Player = $Level/Actors/Player
 @onready var hud: Hud = $Interface/Hud
 @onready var pause_menu: PauseMenu = $Interface/PauseMenu
+var touch_pad := TouchPad.new()
 @onready var _travel_view: TravelView = $Interface/TravelView
 @onready var minimap: Minimap = $Interface/Minimap
 @onready var _darkness: CanvasModulate = $Level/Darkness
@@ -101,6 +102,10 @@ func _ready() -> void:
 	fall_screen.again.connect(hunt_again)
 	$Interface.add_child(fall_screen)
 	$Interface.move_child(fall_screen, hud.get_index() + 1)
+	# Under every menu too: thumbs play the hunt, a tap plays the menus.
+	touch_pad.player = player
+	$Interface.add_child(touch_pad)
+	$Interface.move_child(touch_pad, hud.get_index() + 1)
 	hud.fall = fall_screen
 	add_child(Deep.create(level))
 	hoard_view.visibility_changed.connect(_show_game_screen)
