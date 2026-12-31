@@ -254,6 +254,9 @@ var _print_under := SubViewport.new()
 var _tab_next := -1
 var _tab_way := 1
 var _covered := false
+## A leaf that has landed is still there for `SETTLE` seconds, going clear over the cards that are under it now.
+const SETTLE := 0.2
+var _settle := 0.0
 ## Over everything on the book while it opens: its front board, and then the inside of it with the first page.
 var _board := Control.new()
 var _next := PageArrow.new(1)
@@ -449,6 +452,15 @@ func _print(view: SubViewport, right: bool, at_page: int) -> void:
 		card.position = _places[i] - half.position
 		view.add_child(card)
 		dress(card, _tab, _keys[i])
+	# And their signs, as they are on the page, so that nothing comes to it when the leaf has landed.
+	var signs := Control.new()
+	signs.size = half.size
+	signs.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var which: Array = range(first, mini(first + SPREAD / 2, mini(_keys.size(), _signed.size())))
+	var signed := _signed.duplicate()
+	var places := _places.duplicate()
+	signs.draw.connect(func() -> void: _draw_signs_on(signs, which, signed, places, -half.position))
+	view.add_child(signs)
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 
 
@@ -526,8 +538,10 @@ func _process(delta: float) -> void:
 		if not _opened and _enter >= RISE + HELD:
 			_opened = true
 			Sound.play(&"card_flip", -2.0, 0.55)
-		if _enter >= ENTER and _turn >= 1.0:
-			_print_left.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		# The page inside the board goes clear over the cards themselves, as a leaf that has landed does.
+		if _enter >= ENTER and _enter - delta < ENTER and _turn >= 1.0:
+			_turn_way = 1
+			_settle = SETTLE
 	# What lies on the pages is there all along and comes with the book, under its board. The first page of cards
 	# is printed inside the board until that lies flat. What is not of the book shows once it is open.
 	content.position = _home() + _book_off()
@@ -549,8 +563,18 @@ func _process(delta: float) -> void:
 		_leaf.queue_redraw()
 		if _turn >= 1.0:
 			_covered = false
+			_settle = SETTLE
+	elif _settle > 0.0:
+		_settle = maxf(0.0, _settle - delta)
+		_leaf.queue_redraw()
+		if _settle == 0.0:
 			for view: SubViewport in [_print_left, _print_right, _print_under]:
 				view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	# The signs on a print beat as those on the page do.
+	if _turn < 1.0 or _settle > 0.0 or _enter < ENTER:
+		for view: SubViewport in [_print_left, _print_right, _print_under]:
+			if view.get_child_count() > 0:
+				(view.get_child(-1) as Control).queue_redraw()
 	# A leaf has its own cards and nothing of the one before or after it. As the book opens, those of the left
 	# page are printed inside the board, and are there themselves once it lies flat. A lifted one is off the page.
 	for i: int in _cards.size():
@@ -614,6 +638,7 @@ func show_tab(tab: int, marked := true) -> void:
 	_page = 0
 	_lying = 0
 	_turn = 1.0
+	_settle = 0.0
 	_printing = 0
 	_covered = false
 	_leaf.queue_redraw()
@@ -1186,28 +1211,32 @@ func in_all() -> Array[int]:
 func _draw_signs() -> void:
 	if inventory == null:
 		return
-	var pulse := 0.5 + 0.5 * sin(_beat * 4.0) if Settings.screen_effects else 0.6
 	# Only the cards of the leaf that lies open, and of them those that are there.
 	var first := _lying * SPREAD
-	for i: int in range(first, mini(first + SPREAD, mini(_cards.size(), _signed.size()))):
-		if _cards[i].modulate.a < 1.0:
-			continue
-		var box := Rect2(_cards[i].position, DealtCard.FACE * _share)
-		if _signed[i][0]:
-			_signs.draw_rect(box.grow(3.0 + pulse * 2.0), Palette.faded(Palette.GOLD, 0.35 + 0.5 * pulse), false, 3.0)
-		if _signed[i][1]:
+	var there: Array = range(first, mini(first + SPREAD, mini(_cards.size(), _signed.size()))).filter(func(i: int) -> bool: return _cards[i].modulate.a >= 1.0)
+	_draw_signs_on(_signs, there, _signed, _places, Vector2.ZERO)
+
+
+## The signs of these cards, on the page itself or on a print of it.
+func _draw_signs_on(on: CanvasItem, which: Array, signed: Array, places: Array, off: Vector2) -> void:
+	var pulse := 0.5 + 0.5 * sin(_beat * 4.0) if Settings.screen_effects else 0.6
+	for i: int in which:
+		var box := Rect2(places[i] + off, DealtCard.FACE * _share)
+		if signed[i][0]:
+			on.draw_rect(box.grow(3.0 + pulse * 2.0), Palette.faded(Palette.GOLD, 0.35 + 0.5 * pulse), false, 3.0)
+		if signed[i][1]:
 			var tag := PackedVector2Array([box.position + Vector2(-6, -8), box.position + Vector2(40, -8), box.position + Vector2(34, 1), box.position + Vector2(40, 10), box.position + Vector2(-6, 10)])
-			_signs.draw_colored_polygon(tag, Palette.DANGER)
-			_signs.draw_polyline(tag, Palette.INK, 1.5)
-			_signs.draw_string(ThemeDB.fallback_font, box.position + Vector2(-2, 6), "NEW", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Palette.INK)
-		var had: int = _signed[i][2]
+			on.draw_colored_polygon(tag, Palette.DANGER)
+			on.draw_polyline(tag, Palette.INK, 1.5)
+			on.draw_string(ThemeDB.fallback_font, box.position + Vector2(-2, 6), "NEW", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Palette.INK)
+		var had: int = signed[i][2]
 		if had > 0:
 			for pip: int in 3:
 				var at := Vector2(box.get_center().x + (pip - 1) * 12.0, box.end.y - 1.0)
 				var shape := PackedVector2Array([at + Vector2(0, -5), at + Vector2(5, 0), at + Vector2(0, 5), at + Vector2(-5, 0)])
-				_signs.draw_colored_polygon(shape, Palette.GOLD if pip < had else Palette.PAGE_SHADE)
+				on.draw_colored_polygon(shape, Palette.GOLD if pip < had else Palette.PAGE_SHADE)
 				shape.append(shape[0])
-				_signs.draw_polyline(shape, Palette.INK, 1.2)
+				on.draw_polyline(shape, Palette.INK, 1.2)
 
 
 ## Which keeping of a card is the best he has held, in words.
@@ -1433,7 +1462,13 @@ func _draw_board() -> void:
 ## Its face shows while it still stands on the side it came from and its back once it is over. It throws a shadow
 ## on the page under it. Drawn by `_leaf`, which lies over the cards.
 func _draw_leaf(on: CanvasItem) -> void:
-	if _turn >= 1.0 or _printing > 0 or not Settings.screen_effects:
+	if _printing > 0 or not Settings.screen_effects:
+		return
+	if _turn >= 1.0:
+		# Landed: it lies flat on its page and goes clear, and the cards themselves are under it.
+		if _settle > 0.0:
+			var landed := Rect2(_book.position + Vector2(0.0 if _turn_way > 0 else _book.size.x / 2.0, 0.0), Vector2(_book.size.x / 2.0, _book.size.y))
+			on.draw_texture_rect((_print_left if _turn_way > 0 else _print_right).get_texture(), landed, false, Palette.faded(Color.WHITE, _settle / SETTLE))
 		return
 	var leaves := Rect2(_book.position, _book.size).grow(-BookArt.EDGE)
 	var wide := _book.size.x / 2.0
