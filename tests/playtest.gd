@@ -3883,7 +3883,7 @@ func _check_menu_pages() -> void:
 	var frost := shelf.card(&"nifl")
 	frost.grab_focus()
 	await process_frame
-	var frost_price: bool = shelf._buy.text == "Carve it" and shelf._buy.trailing == "12 renown" and shelf._buy.locked == "" and frost.aside and frost.held == "12 renown"
+	var frost_price: bool = shelf._buy.text == "Carve it" and shelf._buy.trailing == "12 renown" and shelf._buy.locked == "" and frost.aside and frost.price == "12" and frost.price_coin == &"renown"
 	# The button under the shown card does what a click on the card does.
 	shelf._buy.grab_focus()
 	await _press(&"ui_accept")

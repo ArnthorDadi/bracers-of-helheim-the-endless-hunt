@@ -11,36 +11,6 @@ extends ScreenFrame
 ## A click on a card, or the button under the shown one, buys an upgrade or a rune, and makes a main rune he knows
 ## the one every hunt begins with.
 
-## What a card costs, on a tag at its top right corner. It is as large on the screen whatever the size of its card.
-class PriceTag extends Control:
-	const LETTERS := 13
-	const ROOM := Vector2(7, 3)
-	var text := ""
-	var color := Palette.TEXT
-	## Whose picture stands before the number: RuneArt's soul or renown.
-	var coin := &"soul"
-
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	## Says `words` in `tint` at the corner of a card drawn at `share` of its full size. Nothing for no words.
-	func say(words: String, of: StringName, tint: Color, share: float) -> void:
-		text = words
-		coin = of
-		color = tint
-		visible = words != ""
-		scale = Vector2.ONE / share
-		size = Vector2(RuneArt.count_room(LETTERS) + TitleCard.width_of(words, LETTERS), LETTERS + 4.0) + ROOM * 2.0
-		# Its corner a little out over the card's.
-		position = Vector2(DealtCard.FACE.x + 8.0 - size.x * scale.x, -8.0)
-		queue_redraw()
-
-	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), Palette.PANEL)
-		draw_rect(Rect2(Vector2.ZERO, size), color, false, 1.5)
-		RuneArt.draw_count(self, coin, text, Vector2(ROOM.x, ROOM.y + LETTERS + 1.0), LETTERS, color, TypeScale.outline_of(LETTERS))
-
-
 enum Tab { UPGRADES, MAINS, SUPPORTS, ARTIFACTS, SIDES, ENEMIES }
 
 const TITLES: Array[String] = ["Upgrades", "Main skills", "Support skills", "Artifacts", "Secondary weapons", "Enemies"]
@@ -83,9 +53,6 @@ var _row_tall := 0.0
 var _tab := -1
 ## The cards of the open tab, and what each is: an upgrade's place, a rune's or an artifact's id, an enemy's name.
 var _cards: Array[DealtCard] = []
-## The price on each of them, and on the shown one.
-var _tags: Array[PriceTag] = []
-var _shown_tag := PriceTag.new()
 var _keys: Array = []
 ## Rows of things the mark walks, from the top to "Done".
 var _lines: Array[Array] = []
@@ -137,7 +104,6 @@ func _init() -> void:
 	_shown.focus_mode = Control.FOCUS_NONE
 	_shown.lit = true
 	content.add_child(_shown)
-	_shown.add_child(_shown_tag)
 	_says.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_says.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_says.add_theme_font_size_override(&"font_size", TypeScale.BODY)
@@ -227,7 +193,6 @@ func show_tab(tab: int, marked := true) -> void:
 		_sheet.remove_child(card)
 		card.queue_free()
 	_cards.clear()
-	_tags.clear()
 	_keys = keys_of(tab)
 	var top := MenuTabs.HEIGHT + GAP + DealtCard.LABEL * 0.5
 	var room := Vector2(content.size.x - SHOWN_WIDE - GAP, _done.position.y - GAP - top)
@@ -252,8 +217,7 @@ func show_tab(tab: int, marked := true) -> void:
 		card.chosen.connect(press.bind(i))
 		_sheet.add_child(card)
 		_cards.append(card)
-		_tags.append(PriceTag.new())
-		card.add_child(_tags[-1])
+
 		if i % across == 0:
 			_lines.append([] as Array[Control])
 		_lines[-1].append(card)
@@ -405,7 +369,6 @@ func _refresh() -> void:
 	_say_purse()
 	for i: int in _cards.size():
 		dress(_cards[i], _tab, _keys[i])
-		_price(_tags[i], _keys[i], _cards[i].scale.x)
 	line = "%d of %d.  %s" % [count(_tab), _keys.size(), LINES[_tab]]
 	_show()
 	queue_redraw()
@@ -437,7 +400,6 @@ func _show() -> void:
 		_says.text = ""
 		return
 	dress(_shown, _tab, _keys[_on])
-	_price(_shown_tag, _keys[_on], 1.0)
 	var said := says(_tab, _keys[_on])
 	_says.text = said[0]
 	_says.add_theme_color_override(&"font_color", said[1])
@@ -466,14 +428,6 @@ func offer(tab: int, key: Variant) -> Array:
 	return []
 
 
-## What this card costs, on its tag: souls for an upgrade's next rank, renown for a rune or an artifact not his.
-func _price(tag: PriceTag, key: Variant, share: float) -> void:
-	var offered := offer(_tab, key)
-	# Only the number: the picture before it says souls or renown.
-	var souls := _tab == Tab.UPGRADES
-	tag.say(str(str(offered[1]).to_int()) if not offered.is_empty() and offered[1] != "" else "", &"soul" if souls else &"renown", Palette.SOUL if souls else Palette.RENOWN, share)
-
-
 func _offer() -> void:
 	var offered := offer(_tab, _keys[_on]) if not _keys.is_empty() else []
 	var marked := _buy.has_focus()
@@ -498,6 +452,10 @@ func dress(shown: DealtCard, tab: int, key: Variant) -> void:
 	shown.tag = ""
 	shown.held = ""
 	shown.draw_window = Callable()
+	# What it costs stands at the right end of its foot: only the number, after the picture of souls or renown.
+	var offered := offer(tab, key) if not _is_turning(key) else []
+	shown.price = str(str(offered[1]).to_int()) if not offered.is_empty() and offered[1] != "" else ""
+	shown.price_coin = &"soul" if tab == Tab.UPGRADES else &"renown"
 	match tab:
 		Tab.UPGRADES:
 			var boon: int = key
@@ -513,7 +471,7 @@ func dress(shown: DealtCard, tab: int, key: Variant) -> void:
 			shown.picture = RuneArt.picture(UPGRADE_PICTURES[boon], Palette.SOUL) if mine else null
 			if not mine:
 				shown.draw_window = _draw_shadow.bind(RuneArt.picture(UPGRADE_PICTURES[boon], Palette.SOUL))
-			shown.held = "%d of %d      %s" % [rank, Boons.most(boon), "Full" if price == 0 else "%d %s" % [price, "soul" if price == 1 else "souls"]]
+			shown.held = "%d of %d%s" % [rank, Boons.most(boon), "      Full" if price == 0 else ""]
 			var share := float(rank) / Boons.most(boon)
 			shown.rank = UPGRADE_RANKS.filter(func(from: float) -> bool: return share >= from).size() - 1
 		Tab.MAINS, Tab.SUPPORTS:
@@ -530,7 +488,7 @@ func dress(shown: DealtCard, tab: int, key: Variant) -> void:
 			shown.picture = RuneArt.texture(rune) if mine else null
 			if not mine:
 				shown.draw_window = _draw_shadow.bind(RuneArt.texture(rune))
-			shown.held = "Your main rune" if chosen else "" if mine else "%d renown" % Inventory.rune_price(rune)
+			shown.held = "Your main rune" if chosen else ""
 			shown.rank = 2 if mine else 0
 			shown.kept = Keeping.look(inventory.best_of(Inventory.BEST_RUNE + key)) if mine else DealtCard.Kept.PLAINLY
 			shown.note = Keeping.named(inventory.best_of(Inventory.BEST_RUNE + key), shown.note) if mine else shown.note

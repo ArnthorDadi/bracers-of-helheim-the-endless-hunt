@@ -99,6 +99,10 @@ var kept := Kept.PLAINLY:
 	set(value):
 		kept = value
 		_print()
+## What it costs, as a number, at the right end of its foot line after the picture of `price_coin` (RuneArt's soul or
+## renown). Empty for one that is not for sale.
+var price := ""
+var price_coin := &"soul"
 ## It lies with its back up and shows nothing of what it is: a thing not yet found, in a collection.
 var face_down := false
 ## Marked by a screen that walks its cards itself and never gives them the focus.
@@ -590,10 +594,13 @@ func _draw_words() -> void:
 	var middle := suit == Suit.ARTIFACT
 	var foot_words := locked if locked != "" else held
 	var foot_top := box.end.y
-	if foot_words != "":
-		var foot := _paragraph(foot_words, TypeScale.SMALL, box.size.x, 2, middle)
+	if foot_words != "" or price != "":
+		var foot := _paragraph(foot_words if foot_words != "" else " ", TypeScale.SMALL, box.size.x, 2, middle and price == "")
 		foot_top -= foot.get_size().y
 		foot.draw(_words_on.get_canvas_item(), Vector2(box.position.x, foot_top), printed(Palette.WORSE if locked != "" else Palette.QUIET, suit))
+		if price != "":
+			var wide := RuneArt.count_room(TypeScale.SMALL) + TitleCard.width_of(price, TypeScale.SMALL)
+			RuneArt.draw_count(_words_on, price_coin, price, Vector2(box.end.x - wide, box.end.y - ThemeDB.fallback_font.get_descent(TypeScale.SMALL)), TypeScale.SMALL, printed(Palette.QUIET, suit), 0)
 		foot_top -= _foot_gap()
 		if suit == Suit.RISE:
 			# Ruled off, as a line of a table.
@@ -755,8 +762,8 @@ func says_all() -> bool:
 	var box := _text_box()
 	var room := box.size.y
 	var foot_words := locked if locked != "" else held
-	if foot_words != "":
-		room -= _paragraph(foot_words, TypeScale.SMALL, box.size.x, 2).get_size().y + _foot_gap()
+	if foot_words != "" or price != "":
+		room -= _paragraph(foot_words if foot_words != "" else " ", TypeScale.SMALL, box.size.x, 2).get_size().y + _foot_gap()
 	return _paragraph(body, TypeScale.BODY, box.size.x, 99).get_size().y <= room
 
 
