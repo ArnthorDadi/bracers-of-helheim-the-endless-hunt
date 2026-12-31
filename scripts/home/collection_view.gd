@@ -96,7 +96,8 @@ var _on := 0
 var _done := CarvedButton.new("Done")
 ## Under the shown card: buys it, carves it or makes it his main rune. Hidden where there is nothing to do.
 var _buy := CarvedButton.new("Buy")
-## Asked before he spends anything: Buy and Cancel, one over the other on the shown card, which is dimmed under them.
+## Asked before he spends anything: Buy and Cancel, one over the other on the card he pressed among the others,
+## which is dimmed under them. They stand in a box that follows that card, over the window the cards slide under.
 ## `_asking` is the place of the card he is asked about, -1 when he is not asked.
 const ASK_IN := 0.22
 const ASK_OUT := 0.16
@@ -105,6 +106,8 @@ const ASK_GAP := 10.0
 const SHAKE_FADE := 40.0
 const COUNT_SPEED := 9.0
 var _veil := ColorRect.new()
+var _ask_box := Control.new()
+var _ask_card: DealtCard
 var _yes := CarvedButton.new("Buy")
 var _no := CarvedButton.new("Cancel")
 var _asking := -1
@@ -146,10 +149,13 @@ func _init() -> void:
 	_veil.color = Palette.dim()
 	_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_veil.visible = false
-	content.add_child(_veil)
+	_ask_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content.add_child(_ask_box)
+	_ask_box.add_child(_veil)
 	for one: CarvedButton in [_yes, _no]:
 		one.visible = false
-		content.add_child(one)
+		one.height = TypeScale.CARVED_LIST
+		_ask_box.add_child(one)
 	_yes.chosen.connect(_answer.bind(true))
 	_no.chosen.connect(_answer.bind(false))
 	_shown.jolted.connect(func(far: float) -> void:
@@ -204,6 +210,8 @@ func _process(delta: float) -> void:
 		_souls_said = move_toward(_souls_said, inventory.souls, maxf(1.0, absf(inventory.souls - _souls_said)) * COUNT_SPEED * delta)
 		_renown_said = move_toward(_renown_said, inventory.renown, maxf(1.0, absf(inventory.renown - _renown_said)) * COUNT_SPEED * delta)
 		_say_purse()
+	if _ask_card != null and is_instance_valid(_ask_card) and _veil.visible:
+		_ask_box.position = _ask_card.global_position - content.global_position + DealtCard.FACE * _ask_card.scale / 2.0
 	_sheet.position.y = lerpf(_sheet.position.y, SHELF_ROOM - _scroll, 1.0 - exp(-SCROLL * delta))
 
 
@@ -618,36 +626,43 @@ func press(at: int) -> void:
 	elif offered[2] != "":
 		UiSound.deny()
 	else:
-		_ask(at, offered[1])
+		_ask(at)
 
 
-## Buy and Cancel come in over the shown card, one after the other, and the mark is on Buy.
-func _ask(at: int, price: String) -> void:
+## Buy and Cancel come in over the card he pressed, one after the other, and the mark is on Buy.
+func _ask(at: int) -> void:
 	_asking = at
 	_ask_from = get_viewport().gui_get_focus_owner()
 	_on = at
 	_show()
-	_yes.trailing = price
-	_yes.custom_minimum_size = Vector2.ZERO
-	_yes.set_label("Buy")
-	var middle := _shown.position + DealtCard.FACE / 2.0
+	# The price stands on the card's own corner, and beside the button under the shown card.
+	_ask_card = _cards[at]
+	var face := DealtCard.FACE * _ask_card.scale
+	_ask_box.position = _ask_card.global_position - content.global_position + face / 2.0
+	var middle := Vector2.ZERO
 	var rows: Array[CarvedButton] = [_yes, _no]
-	_veil.position = _shown.position
-	_veil.size = DealtCard.FACE
+	_veil.position = -face / 2.0
+	_veil.size = face
 	_veil.visible = true
 	_veil.modulate.a = 0.0
 	if _asked != null:
 		_asked.kill()
 	_asked = create_tween().set_parallel()
 	_asked.tween_property(_veil, "modulate:a", 1.0, ASK_IN)
+	# As large as the card has room for, but never too small to read: on the smallest cards they reach a little past it.
+	var widest := maxf(_yes.get_combined_minimum_size().x, _no.get_combined_minimum_size().x)
+	var fits := clampf((face.x - 6.0) / widest, 0.85, 1.0)
 	for i: int in rows.size():
 		var row := rows[i]
+		row.custom_minimum_size = Vector2.ZERO
 		row.size = row.get_combined_minimum_size()
 		row.pivot_offset = row.size / 2.0
-		var rest := Vector2(middle.x - row.size.x / 2.0, middle.y + (-row.size.y - ASK_GAP / 2.0 if i == 0 else ASK_GAP / 2.0))
+		var off := (row.size.y * fits + ASK_GAP * fits) / 2.0
+		# A row keeps room at its left for the step it takes when marked: taken off, so its words are in the middle.
+		var rest := Vector2(middle.x - CarvedButton.STEP * fits / 2.0, middle.y + (-off if i == 0 else off)) - row.size / 2.0
 		row.visible = true
 		row.modulate.a = 0.0
-		row.scale = Vector2.ONE * 0.5
+		row.scale = Vector2.ONE * fits * 0.5
 		row.position = rest + Vector2(0, 26)
 		row.focus_neighbor_top = row.get_path_to(rows[1 - i])
 		row.focus_neighbor_bottom = row.get_path_to(rows[1 - i])
@@ -655,7 +670,7 @@ func _ask(at: int, price: String) -> void:
 		row.focus_neighbor_right = row.get_path_to(row)
 		# Each pops up a little past its place and settles, the second a moment after the first.
 		_asked.tween_property(row, "modulate:a", 1.0, ASK_IN * 0.6).set_delay(i * 0.07)
-		_asked.tween_property(row, "scale", Vector2.ONE, ASK_IN).set_delay(i * 0.07).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_asked.tween_property(row, "scale", Vector2.ONE * fits, ASK_IN).set_delay(i * 0.07).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		_asked.tween_property(row, "position", rest, ASK_IN).set_delay(i * 0.07).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	Sound.play(&"card_deal")
 	_yes.mark_quietly()
@@ -674,7 +689,7 @@ func _answer(buys: bool) -> void:
 	for row: CarvedButton in [_yes, _no]:
 		var chosen := buys and row == _yes
 		_asked.tween_property(row, "modulate:a", 0.0, ASK_OUT)
-		_asked.tween_property(row, "scale", Vector2.ONE * (1.5 if chosen else 0.8), ASK_OUT).set_ease(Tween.EASE_OUT)
+		_asked.tween_property(row, "scale", row.scale * (1.5 if chosen else 0.8), ASK_OUT).set_ease(Tween.EASE_OUT)
 		if not chosen:
 			_asked.tween_property(row, "position:y", row.position.y + 20.0, ASK_OUT)
 	_asked.chain().tween_callback(_hide_ask)

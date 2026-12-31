@@ -3856,7 +3856,7 @@ func _check_menu_pages() -> void:
 	var vigor := shelf.card(VIGOR)
 	vigor.grab_focus()
 	await _press(&"ui_accept")
-	var asked: bool = shelf._asking >= 0 and shelf._yes.visible and shelf._no.visible and root.gui_get_focus_owner() == shelf._yes and bag.boons.ranks[VIGOR] == 0 and shelf._yes.trailing.contains("soul")
+	var asked: bool = shelf._asking >= 0 and shelf._yes.visible and shelf._no.visible and root.gui_get_focus_owner() == shelf._yes and bag.boons.ranks[VIGOR] == 0 
 	await _press(&"ui_cancel")
 	var taken_back: bool = shelf._asking < 0 and shelf.visible and bag.souls == 3 and root.gui_get_focus_owner() == vigor
 	for frame: int in 20:
@@ -3865,8 +3865,12 @@ func _check_menu_pages() -> void:
 	await _press(&"ui_down")
 	var on_cancel: bool = root.gui_get_focus_owner() == shelf._no
 	await _press(&"ui_down")
-	var stacked: bool = shelf._yes.position.y + shelf._yes.size.y <= shelf._no.position.y and absf(shelf._yes.position.x + shelf._yes.size.x / 2.0 - shelf._shown.position.x - DealtCard.FACE.x / 2.0) < 1.0
-	_expect("a card that costs him asks first: Buy over Cancel on the shown card, the mark on Buy, and Esc takes the question back and nothing more",
+	for frame: int in 20:
+		await process_frame
+	var on_card := vigor.get_global_rect().get_center()
+	var stacked: bool = shelf._yes.get_global_rect().end.y <= shelf._no.get_global_rect().position.y and absf(shelf._yes.get_global_rect().get_center().x - on_card.x) < CarvedButton.STEP \
+		and absf((shelf._yes.get_global_rect().end.y + shelf._no.get_global_rect().position.y) / 2.0 - on_card.y) < 1.0 and vigor.get_global_rect().encloses(shelf._no.get_global_rect())
+	_expect("a card that costs him asks first: Buy over Cancel on that card among the others, the mark on Buy, and Esc takes the question back and nothing more",
 		asked and taken_back and not shelf._yes.visible == false and on_cancel and stacked and root.gui_get_focus_owner() == shelf._yes)
 	await _press(&"ui_accept")
 	_expect("accept on an upgrade buys a rank, and the line under its card says so at once", bag.boons.ranks[VIGOR] == 1 and bag.souls == 1 and vigor.rank == 1 and vigor.held.begins_with("1 of 5")
