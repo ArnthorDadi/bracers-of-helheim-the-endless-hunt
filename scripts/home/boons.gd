@@ -14,7 +14,7 @@ const ALL: Array[Array] = [
 	["Second wind", "+1 dodge", &"dodges", StatMod.Kind.FLAT, 1.0, 1, 12],
 	["Keen eye", "+3% chance of a critical hit", &"crit_chance", StatMod.Kind.FLAT, 0.03, 5, 3],
 	# No stat: the player asks for it himself when a blow would kill him (Player._lose).
-	["Second chance", "Once a hunt, a blow that would kill you leaves you at 10 health", &"", StatMod.Kind.FLAT, 10.0, 1, 10],
+	["Second chance", "Once a hunt, a blow that would kill you leaves you at 10 health", &"", StatMod.Kind.FLAT, 10.0, 1, 20],
 ]
 const COUNT := 10
 ## The place of the one that saves him once a hunt, and the health it leaves him at.

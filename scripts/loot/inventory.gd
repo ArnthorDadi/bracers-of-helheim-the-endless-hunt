@@ -98,17 +98,25 @@ func spare() -> bool:
 ## Keepings of a card that he has paid souls to keep out of his hunts, by the same keys: only ones worse than the
 ## best he has held of it. A hunt then turns that card up no worse than the next keeping he has left in.
 var barred: Dictionary = {}
-## What it costs to keep a worn one out, and a plain one, and what share of that puts one back in.
-const BAR_PRICES: Array[int] = [10, 25]
-const UNBAR_SHARE := 0.5
+## What it costs to keep a worn one out, and a plain one: so many times what the card itself costs. Letting one
+## back in is free, and gives no souls back.
+const BAR_TIMES: Array[int] = [1, 2]
+## One of the dead that rose mint leaves a soul where he falls.
+const MINT_KILL_SOULS := 1
 
 
-static func bar_price(kept: int) -> int:
-	return BAR_PRICES[clampi(Keeping.worth(kept), 0, BAR_PRICES.size() - 1)]
+## What a card costs to buy, by the key its keepings are kept by. A side weapon is not sold, and counts as a skill.
+static func card_price(key: String) -> int:
+	if key.begins_with(BEST_RUNE):
+		var rune := RuneLibrary.find(StringName(key.trim_prefix(BEST_RUNE)))
+		return rune_price(rune) if rune != null else SKILL_PRICE
+	if key.begins_with(BEST_ARTIFACT):
+		return artifact_price(StringName(key.trim_prefix(BEST_ARTIFACT)))
+	return SKILL_PRICE
 
 
-static func unbar_price(kept: int) -> int:
-	return ceili(bar_price(kept) * UNBAR_SHARE)
+static func bar_price(key: String, kept: int) -> int:
+	return card_price(key) * BAR_TIMES[clampi(Keeping.worth(kept), 0, BAR_TIMES.size() - 1)]
 
 
 func is_barred(key: String, kept: int) -> bool:
@@ -122,19 +130,18 @@ func can_bar(key: String, kept: int) -> bool:
 
 ## Pays to keep a keeping of a card out of his hunts. False if he cannot.
 func bar(key: String, kept: int) -> bool:
-	if not can_bar(key, kept) or is_barred(key, kept) or souls < bar_price(kept):
+	if not can_bar(key, kept) or is_barred(key, kept) or souls < bar_price(key, kept):
 		return false
-	souls -= bar_price(kept)
+	souls -= bar_price(key, kept)
 	barred[key] = (barred.get(key, []) as Array) + [kept]
 	changed.emit()
 	return true
 
 
-## Pays to let it back in.
+## Lets it back in, for nothing. What keeping it out cost is not given back.
 func unbar(key: String, kept: int) -> bool:
-	if not is_barred(key, kept) or souls < unbar_price(kept):
+	if not is_barred(key, kept):
 		return false
-	souls -= unbar_price(kept)
 	var left: Array = (barred[key] as Array).filter(func(other: int) -> bool: return other != kept)
 	if left.is_empty():
 		barred.erase(key)
@@ -184,7 +191,7 @@ func end_run(stage: int, won: bool) -> void:
 
 ## Souls for the boss of a stage: more from the deeper ones, and a handful on top for the last.
 static func souls_for(stage: int) -> int:
-	return 1 + stage / 3 + (WIN_SOULS if Bare.is_last(stage) else 0)
+	return 2 + (stage - 1) / 3 + (WIN_SOULS if Bare.is_last(stage) else 0)
 
 
 func earn_souls(count: int) -> void:

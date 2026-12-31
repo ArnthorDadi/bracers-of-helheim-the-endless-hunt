@@ -702,15 +702,17 @@ func _lay_kinds() -> void:
 		card.held = "Kept out of hunts" if out else ""
 		card.settle_look()
 		_extras.append(card)
-		var price := Inventory.unbar_price(kept) if out else Inventory.bar_price(kept)
+		var price := 0 if out else Inventory.bar_price(named, kept)
 		var short := price - inventory.souls
 		var button := CarvedButton.new("Put back" if out else "Remove")
 		button.height = TypeScale.CARVED_LIST
-		button.trailing = "%d" % price
+		button.trailing = "" if out else "%d" % price
 		button.locked = "%d short" % short if short > 0 else ""
 		button.chosen.connect(_bar.bind(kept))
 		# The drop that souls are shown by, before what it costs.
 		button.draw.connect(func() -> void:
+			if button.trailing == "":
+				return
 			var wide := ThemeDB.fallback_font.get_string_size(button.trailing, HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.BODY).x
 			Bookmark.draw_sign(button, Bookmark.Sign.SOULS, Vector2(button.size.x - wide - CarvedButton.MARGIN - 10.0, button.size.y / 2.0), 6.0,
 				Palette.DIMMED if button.is_locked() else Palette.SOUL, Palette.INK))

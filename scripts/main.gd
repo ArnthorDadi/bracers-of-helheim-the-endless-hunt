@@ -132,6 +132,7 @@ func _ready() -> void:
 	level.tip.connect(hud.show_tip)
 	level.cleared.connect(hud.show_clear)
 	level.cleared.connect(_keep_souls)
+	level.souls_left.connect(_take_souls)
 	level.boss_felled.connect(_keep_trophy)
 	level.swept.connect(_sweep)
 	# Deferred, because the portal that asks for the next stage is part of the old one.
@@ -178,11 +179,15 @@ func _keep_trophy(kind: int) -> void:
 	keep.take_trophy(kind)
 
 
-func _keep_souls() -> void:
-	var souls := Inventory.souls_for(level.depth)
+## Souls he earned on the hunt are his at once, and counted for its end.
+func _take_souls(souls: int) -> void:
 	keep.earn_souls(souls)
 	player.tally.souls += souls
 	hud.show_message("+ %d %s" % [souls, "soul" if souls == 1 else "souls"], Palette.SOUL)
+
+
+func _keep_souls() -> void:
+	_take_souls(Inventory.souls_for(level.depth))
 	if Bare.is_last(level.depth):
 		keep.end_run(level.depth, true)
 

@@ -1366,6 +1366,22 @@ func _check_scarce_health() -> void:
 	var before := [player.max_health(), player.health]
 	kill.call(1)
 	_expect("the fiftieth kill gives 1 max health and heals 1", before == [33.0, 10.0] and player.max_health() == 34.0 and player.health == 11.0)
+	# One of the dead that rose mint leaves a soul where he falls. A worn one leaves none.
+	var souls_then: int = _main.keep.souls
+	var tally_then: int = player.tally.souls
+	var worn_foe := level.spawn(Level.DRAUGR, player.ground + Vector2(600, 0))
+	worn_foe.tip_title = "Archers"
+	worn_foe.kept = Keeping.WORN
+	level.on_enemy_died(worn_foe)
+	worn_foe.queue_free()
+	var none_for_worn: bool = _main.keep.souls == souls_then
+	var mint_foe := level.spawn(Level.DRAUGR, player.ground + Vector2(600, 0))
+	mint_foe.tip_title = "Archers"
+	mint_foe.kept = Keeping.MINT
+	level.on_enemy_died(mint_foe)
+	mint_foe.queue_free()
+	_expect("a mint one of the dead leaves a soul, kept at once and counted for the hunt's end; a worn one leaves none",
+		none_for_worn and _main.keep.souls == souls_then + Inventory.MINT_KILL_SOULS and player.tally.souls == tally_then + Inventory.MINT_KILL_SOULS)
 	kill.call(30)
 	_main._travel()
 	kill.call(20)
@@ -4033,15 +4049,15 @@ func _check_menu_pages() -> void:
 	var had_souls := bag.souls
 	shelf._bars[0].chosen.emit()
 	Keeping.limit(bag.best, bag.known, bag.barred)
-	var no_worn: bool = bag.is_barred(frost_key, Keeping.WORN) and bag.souls == had_souls - Inventory.bar_price(Keeping.WORN) and Keeping.within(frost_key, Keeping.WORN) == Keeping.PLAIN and Keeping.within(frost_key, Keeping.PLAIN) == Keeping.PLAIN and shelf._bars[0].text == "Put back" and shelf._extras[0].aside
+	var no_worn: bool = bag.is_barred(frost_key, Keeping.WORN) and bag.souls == had_souls - Inventory.bar_price(frost_key, Keeping.WORN) and Inventory.bar_price(frost_key, Keeping.WORN) == Inventory.card_price(frost_key) and Keeping.within(frost_key, Keeping.WORN) == Keeping.PLAIN and Keeping.within(frost_key, Keeping.PLAIN) == Keeping.PLAIN and shelf._bars[0].text == "Put back" and shelf._extras[0].aside
 	shelf._bars[1].chosen.emit()
 	Keeping.limit(bag.best, bag.known, bag.barred)
-	var only_mint: bool = bag.souls == had_souls - Inventory.bar_price(Keeping.WORN) - Inventory.bar_price(Keeping.PLAIN) and Keeping.within(frost_key, Keeping.WORN) == Keeping.MINT and Keeping.within(frost_key, Keeping.PLAIN) == Keeping.MINT and Inventory.bar_price(Keeping.PLAIN) > Inventory.bar_price(Keeping.WORN)
+	var only_mint: bool = bag.souls == had_souls - Inventory.bar_price(frost_key, Keeping.WORN) - Inventory.bar_price(frost_key, Keeping.PLAIN) and Keeping.within(frost_key, Keeping.WORN) == Keeping.MINT and Keeping.within(frost_key, Keeping.PLAIN) == Keeping.MINT and Inventory.bar_price(frost_key, Keeping.PLAIN) > Inventory.bar_price(frost_key, Keeping.WORN)
 	had_souls = bag.souls
 	shelf._bars[0].chosen.emit()
 	Keeping.limit(bag.best, bag.known, bag.barred)
-	_expect("souls keep a worse keeping of a card out of his hunts, the plain for more than the worn, and souls let it back in; the best he has held cannot be kept out",
-		all_three and no_worn and only_mint and not bag.is_barred(frost_key, Keeping.WORN) and bag.souls == had_souls - Inventory.unbar_price(Keeping.WORN) and Keeping.within(frost_key, Keeping.WORN) == Keeping.WORN
+	_expect("souls keep a worse keeping of a card out of his hunts, the plain for more than the worn, and it comes back in for nothing; the best he has held cannot be kept out",
+		all_three and no_worn and only_mint and not bag.is_barred(frost_key, Keeping.WORN) and bag.souls == had_souls and Keeping.within(frost_key, Keeping.WORN) == Keeping.WORN
 		and not bag.can_bar(frost_key, Keeping.MINT) and not bag.bar(Inventory.BEST_RUNE + "mjolnir", Keeping.WORN))
 	bag.barred.clear()
 	bag.souls = souls_before

@@ -1122,7 +1122,8 @@ func _test_souls() -> void:
 	hunter.end_run(2, false)
 	_check("and a worse one after it takes nothing back", hunter.records, {"runs": 3, "wins": 1, "deepest": Bare.length})
 	_check("bosses take turns", range(1, 7).map(func(stage: int) -> int: return Level.boss_of(stage)), [0, 1, 2, 0, 1, 2])
-	_check("deeper bosses leave more souls, the last one a handful more", [Inventory.souls_for(1), Inventory.souls_for(3), Inventory.souls_for(Bare.length)], [1, 2, 1 + Bare.length / 3 + Inventory.WIN_SOULS])
+	_check("deeper bosses leave more souls, the last one a handful more", [Inventory.souls_for(1), Inventory.souls_for(3), Inventory.souls_for(Bare.length)], [2, 2, 2 + (Bare.length - 1) / 3 + Inventory.WIN_SOULS])
+	_check("no boss leaves less than the cheapest upgrade costs", Inventory.souls_for(1) >= Boons.new().cheapest(), true)
 	var slayer := Inventory.new()
 	_check("the first fall of a boss is told from the next", [slayer.take_trophy(1), slayer.take_trophy(1), slayer.take_trophy(9), slayer.trophies],
 		[true, false, false, [0, 2, 0] as Array[int]])

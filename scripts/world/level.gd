@@ -9,6 +9,8 @@ signal finished
 signal boss_felled(kind: int)
 ## The boss is down.
 signal cleared
+## One of the dead that rose mint fell, and left souls.
+signal souls_left(count: int)
 ## The boss is down and nothing else is left either. Once per map.
 signal swept
 signal message(text: String, color: Color)
@@ -586,6 +588,8 @@ func on_enemy_died(enemy: Draugr) -> void:
 	kills += 1
 	player.tally.kills += 1
 	player.inventory.note_kill(enemy.card_title(), enemy.kept)
+	if enemy.kept == Keeping.MINT and enemy.card_title() != "":
+		souls_left.emit(Inventory.MINT_KILL_SOULS)
 	_mark_big_kills(enemy)
 	sound(&"draugr_die", enemy.ground)
 	player.heal(player.inventory.stat(&"life_on_kill", 0.0))
