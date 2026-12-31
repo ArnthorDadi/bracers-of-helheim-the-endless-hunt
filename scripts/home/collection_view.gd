@@ -186,6 +186,12 @@ const SPREAD := ACROSS * ROWS * 2
 const HEAD := 26.0
 ## A lifted card is this share of its full size, and comes up and goes down this fast.
 const LIFTED := 1.2
+## With the keepings he has had of it beside it, two cards and three are this share, and stand this far apart.
+const LIFTED_SHARES: Array[float] = [1.2, 1.2, 1.0, 0.85]
+const LIFTED_GAP := 30.0
+## How far under its card a button that keeps a worse keeping out stands, and how much room the row of them takes.
+const BAR_UNDER := 4.0
+const BAR_TALL := 44.0
 const LIFT_SPEED := 5.5
 ## The cover shows this far around the pages, the cards keep this far from a page's edge, and a page takes this
 ## long to turn.
@@ -285,6 +291,12 @@ var _counted := ""
 var _lift := 0.0
 var _lifted := -1
 var _veil := Control.new()
+## Beside a lifted card that is his: a card for each worse keeping he has had of it, and under each a button that
+## keeps it out of his hunts for souls, or lets it back in. `_under` is the line of those buttons and `_buy`.
+var _extras: Array[DealtCard] = []
+var _bars: Array[CarvedButton] = []
+var _under: Array[Control] = []
+var _kinds := 1
 var _tab := -1
 ## The cards of the open tab, and what each is: an upgrade's place, a rune's or an artifact's id, an enemy's name.
 var _cards: Array[DealtCard] = []
@@ -543,10 +555,12 @@ func _process(delta: float) -> void:
 	_veil.mouse_filter = Control.MOUSE_FILTER_STOP if _picked >= 0 else Control.MOUSE_FILTER_IGNORE
 	_shown.visible = _lift > 0.0 and _lifted >= 0 and _lifted < _places.size()
 	if _shown.visible:
-		_shown.scale = Vector2.ONE * lerpf(_share, LIFTED, up)
+		_shown.scale = Vector2.ONE * lerpf(_share, _lift_share(), up)
 		_shown.position = _places[_lifted].lerp(_lifted_at(), up)
-	for under: Control in [_says, _buy]:
+	for under: Control in [_says, _buy] + _extras + _bars:
 		under.modulate.a = clampf((_lift - 0.6) / 0.4, 0.0, 1.0)
+	for extra: DealtCard in _extras:
+		extra.visible = _lift > 0.0
 	_says.visible = _lift > 0.0
 	# A card that bursts shakes the page, and what he paid is counted off his purse.
 	_shake = maxf(0.0, _shake - SHAKE_FADE * delta)
@@ -620,7 +634,113 @@ func _process(delta: float) -> void:
 
 ## Where a lifted card stands: over the middle of the book.
 func _lifted_at() -> Vector2:
-	return Vector2(_book.get_center().x - DealtCard.FACE.x * LIFTED / 2.0, _book.get_center().y - DealtCard.FACE.y * LIFTED / 2.0 - 34.0)
+	return _kind_at(_kinds - 1)
+
+
+## How large a lifted card is: smaller with the other keepings of it beside it.
+func _lift_share() -> float:
+	return LIFTED_SHARES[clampi(_kinds, 0, LIFTED_SHARES.size() - 1)]
+
+
+## Where each stands in the row over the middle of the book: the worst at the left, the best, which is the lifted
+## card itself, at the right.
+func _kind_at(place: int) -> Vector2:
+	var wide := DealtCard.FACE.x * _lift_share()
+	var row := wide * _kinds + LIFTED_GAP * (_kinds - 1)
+	return Vector2(_book.get_center().x - row / 2.0 + place * (wide + LIFTED_GAP), _book.get_center().y - DealtCard.FACE.y * _lift_share() / 2.0 - 34.0)
+
+
+## The name his keepings of a tab's thing are kept by, or "" for one that has none.
+static func _kept_key(tab: int, key: Variant) -> String:
+	if tab < Tab.MAINS or tab > Tab.SIDES:
+		return ""
+	return [Inventory.BEST_RUNE, Inventory.BEST_RUNE, Inventory.BEST_ARTIFACT, Inventory.SIDE][tab - 1] + str(key)
+
+
+## The keepings of a thing that he has had, the worst first: all up to the best he has held. None for what is not
+## his or has no keeping.
+func kinds(tab: int, key: Variant) -> Array[int]:
+	var out: Array[int] = []
+	if _kept_key(tab, key) == "" or not has(tab, key):
+		return out
+	for kept: int in [Keeping.WORN, Keeping.PLAIN, Keeping.MINT]:
+		if Keeping.worth(kept) <= Keeping.worth(inventory.best_of(_kept_key(tab, key))):
+			out.append(kept)
+	return out
+
+
+## Beside the lifted card, the worse keepings he has had of it, and under each the button that keeps it out of
+## his hunts or lets it back in.
+func _lay_kinds() -> void:
+	for old: Control in _extras + _bars:
+		content.remove_child(old)
+		old.queue_free()
+	_extras.clear()
+	_bars.clear()
+	_under.clear()
+	if _picked < 0 or _picked >= _keys.size():
+		_under.append(_buy)
+		_place_says()
+		return
+	var key: Variant = _keys[_picked]
+	var had := kinds(_tab, key)
+	_kinds = maxi(1, had.size())
+	var named := _kept_key(_tab, key)
+	var foot := _kind_at(0).y + DealtCard.FACE.y * _lift_share()
+	for place: int in had.size() - 1:
+		var kept := had[place]
+		var out := inventory.is_barred(named, kept)
+		var card := DealtCard.new()
+		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.focus_mode = Control.FOCUS_NONE
+		card.scale = Vector2.ONE * _lift_share()
+		card.position = _kind_at(place)
+		content.add_child(card)
+		dress(card, _tab, key, kept)
+		card.price = ""
+		card.aside = out
+		card.held = "Kept out of hunts" if out else ""
+		card.settle_look()
+		_extras.append(card)
+		var price := Inventory.unbar_price(kept) if out else Inventory.bar_price(kept)
+		var short := price - inventory.souls
+		var button := CarvedButton.new("Put back" if out else "Remove")
+		button.height = TypeScale.CARVED_LIST
+		button.trailing = "%d" % price
+		button.locked = "%d short" % short if short > 0 else ""
+		button.chosen.connect(_bar.bind(kept))
+		# The drop that souls are shown by, before what it costs.
+		button.draw.connect(func() -> void:
+			var wide := ThemeDB.fallback_font.get_string_size(button.trailing, HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.BODY).x
+			Bookmark.draw_sign(button, Bookmark.Sign.SOULS, Vector2(button.size.x - wide - CarvedButton.MARGIN - 10.0, button.size.y / 2.0), 6.0,
+				Palette.DIMMED if button.is_locked() else Palette.SOUL, Palette.INK))
+		content.add_child(button)
+		button.size = button.get_combined_minimum_size() + Vector2(8.0, 0.0)
+		button.position = Vector2(card.position.x + DealtCard.FACE.x * _lift_share() / 2.0 - button.size.x / 2.0, foot + BAR_UNDER)
+		_bars.append(button)
+		_under.append(button)
+	_under.append(_buy)
+	_place_says()
+
+
+## Under the row of cards: the buttons that keep a worse one out stand right under their cards, the words under those.
+func _place_says() -> void:
+	_says.position = Vector2(_book.get_center().x - SHOWN_WIDE / 2.0, _lifted_at().y + DealtCard.FACE.y * _lift_share() + (10.0 if _bars.is_empty() else BAR_UNDER + BAR_TALL))
+
+
+## Keeps a worse keeping of the lifted card out of his hunts, or lets it back in, for souls.
+func _bar(kept: int) -> void:
+	if _picked < 0:
+		return
+	var named := _kept_key(_tab, _keys[_picked])
+	var at := kinds(_tab, _keys[_picked]).find(kept)
+	if not (inventory.unbar(named, kept) if inventory.is_barred(named, kept) else inventory.bar(named, kept)):
+		UiSound.deny()
+		return
+	Sound.play(&"equip")
+	_refresh()
+	if at >= 0 and at < _bars.size():
+		_bars[at].mark_quietly()
 
 
 ## Lets the lifted card down again, and the mark goes back to it.
@@ -704,9 +824,11 @@ func show_tab(tab: int, marked := true) -> void:
 		lines[line].append(card)
 	_lines.append_array(lines)
 	_sheet.move_child(_signs, -1)
-	_lines.append([_buy] as Array[Control])
+	_kinds = 1
+	_lay_kinds()
+	_lines.append(_under)
 	_says.size = Vector2(SHOWN_WIDE, 0)
-	_says.position = Vector2(_book.get_center().x - SHOWN_WIDE / 2.0, _lifted_at().y + DealtCard.FACE.y * LIFTED + 10.0)
+	_place_says()
 	queue_redraw()
 	_on = 0
 	_refresh()
@@ -1023,7 +1145,8 @@ func _refresh() -> void:
 	_counted = "%d / %d" % [count(_tab), keys_of(_tab).size()]
 	_signed.clear()
 	for key: Variant in _keys:
-		_signed.append([can_buy(_tab, key), is_new(_tab, key), pips(_tab, key), is_raised(_tab, key)])
+		_signed.append([can_buy(_tab, key), is_new(_tab, key), pips(_tab, key), is_raised(_tab, key),
+			(inventory.barred.get(_kept_key(_tab, key), []) as Array).map(func(kept: int) -> int: return Keeping.worth(kept))])
 	for tab: int in _marks.size():
 		var all := keys_of(tab)
 		_marks[tab].count = "%d/%d" % [count(tab), all.size()]
@@ -1054,6 +1177,11 @@ func _say_purse() -> void:
 
 ## The card the mark is on, at full size, and the line under it.
 func _show() -> void:
+	if _picked >= 0:
+		_lay_kinds()
+	else:
+		for button: CarvedButton in _bars:
+			button.visible = false
 	_offer()
 	_link()
 	if _keys.is_empty():
@@ -1107,13 +1235,18 @@ func _offer() -> void:
 		_buy.locked = offered[2]
 		_buy.set_label(offered[0])
 		_buy.size = _buy.get_combined_minimum_size()
-		_buy.position = Vector2(_book.get_center().x - _buy.get_combined_minimum_size().x / 2.0, _says.position.y + 34.0)
+		_buy.position = Vector2(_lifted_at().x + DealtCard.FACE.x * _lift_share() / 2.0 - _buy.get_combined_minimum_size().x / 2.0, _says.position.y + 34.0)
 	elif marked and _on < _cards.size():
 		_cards[_on].mark_quietly()
 
 
 ## Makes a card say all of one thing: which game it is of, its name, picture and words, and how rare it looks.
-func dress(shown: DealtCard, tab: int, key: Variant) -> void:
+## The best keeping he has held of a card, or `as_kept` where a card is to show another one.
+func _kept_as(named: String, as_kept: int) -> int:
+	return as_kept if as_kept >= 0 else inventory.best_of(named)
+
+
+func dress(shown: DealtCard, tab: int, key: Variant, as_kept := -1) -> void:
 	var mine: bool = has(tab, key) and not _is_turning(key)
 	shown.face_down = not mine and tab > Tab.ARTIFACTS
 	shown.aside = not mine and tab <= Tab.ARTIFACTS
@@ -1158,14 +1291,14 @@ func dress(shown: DealtCard, tab: int, key: Variant) -> void:
 				shown.draw_window = _draw_shadow.bind(RuneArt.texture(rune))
 			shown.held = "Your main rune" if chosen else ""
 			shown.rank = 2 if mine else 0
-			shown.kept = Keeping.look(inventory.best_of(Inventory.BEST_RUNE + key)) if mine else DealtCard.Kept.PLAINLY
-			shown.note = Keeping.named(inventory.best_of(Inventory.BEST_RUNE + key), shown.note) if mine else shown.note
+			shown.kept = Keeping.look(_kept_as(Inventory.BEST_RUNE + key, as_kept)) if mine else DealtCard.Kept.PLAINLY
+			shown.note = Keeping.named(_kept_as(Inventory.BEST_RUNE + key, as_kept), shown.note) if mine else shown.note
 		Tab.ARTIFACTS:
 			var prize := Loot.of_artifact(key)
 			shown.suit = DealtCard.Suit.ARTIFACT
 			shown.title = Artifacts.title(key)
 			# One he does not have is shown as the worn card souls buy.
-			var keeping := inventory.best_of(Inventory.BEST_ARTIFACT + key) if mine else Keeping.WORN
+			var keeping := _kept_as(Inventory.BEST_ARTIFACT + key, as_kept) if mine else Keeping.WORN
 			shown.body = Artifacts.says_kept(key, keeping)
 			shown.note = Keeping.named(keeping, HoardView.tag(prize))
 			shown.kept = Keeping.look(keeping)
@@ -1182,7 +1315,7 @@ func dress(shown: DealtCard, tab: int, key: Variant) -> void:
 			shown.suit = DealtCard.Suit.WEAPON
 			shown.title = rune.title if mine else ""
 			shown.body = "Strikes by itself at whatever is near. At its highest level it can become %s." % grown[0] if mine else ""
-			var keeping := inventory.best_of(Inventory.SIDE + key)
+			var keeping := _kept_as(Inventory.SIDE + key, as_kept)
 			shown.tag = Keeping.named(keeping, "Weapon") if mine else ""
 			shown.kept = Keeping.look(keeping) if mine else DealtCard.Kept.PLAINLY
 			shown.tag_color = rune.color
@@ -1355,7 +1488,9 @@ func _draw_signs_on(on: CanvasItem, which: Array, signed: Array, places: Array, 
 			for pip: int in 3:
 				var at := Vector2(box.get_center().x + (pip - 1) * 12.0, box.end.y - 1.0)
 				var shape := PackedVector2Array([at + Vector2(0, -5), at + Vector2(5, 0), at + Vector2(0, 5), at + Vector2(-5, 0)])
-				on.draw_colored_polygon(shape, Palette.GOLD if pip < had else Palette.PAGE_SHADE)
+				# One he has paid to keep out of his hunts is struck out.
+				var out: bool = (signed[i][4] as Array).has(pip)
+				on.draw_colored_polygon(shape, Palette.DANGER.darkened(0.35) if out else Palette.GOLD if pip < had else Palette.PAGE_SHADE)
 				shape.append(shape[0])
 				on.draw_polyline(shape, Palette.INK, 1.2)
 

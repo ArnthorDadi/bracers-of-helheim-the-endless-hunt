@@ -24,6 +24,7 @@ static func write(path: String, inventory: Inventory) -> bool:
 		"trophies": inventory.trophies,
 		"seen": inventory.seen.map(func(id: StringName) -> String: return String(id)),
 		"best": inventory.best,
+		"barred": inventory.barred,
 		"kills": inventory.kills,
 		"looked": inventory.looked,
 		"looked_tiers": inventory.looked_tiers,
@@ -69,6 +70,13 @@ static func read(path: String, inventory: Inventory) -> Result:
 	for key: Variant in best if best is Dictionary else {}:
 		if key is String and _in_range(best[key], 0, Keeping.TIMES.size() - 1):
 			inventory.best[key] = int(best[key])
+	inventory.barred.clear()
+	var barred: Variant = data.get("barred")
+	for key: Variant in barred if barred is Dictionary else {}:
+		if key is String and barred[key] is Array:
+			var kept_out: Array = (barred[key] as Array).filter(func(kept: Variant) -> bool: return _in_range(kept, 0, Keeping.TIMES.size() - 1)).map(func(kept: Variant) -> int: return int(kept))
+			if not kept_out.is_empty():
+				inventory.barred[key] = kept_out
 	# Saves from before the collection marked what is new have no list of what he looked at.
 	inventory.looked.clear()
 	var looked: Variant = data.get("looked")

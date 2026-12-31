@@ -95,6 +95,55 @@ func spare() -> bool:
 	return true
 
 
+## Keepings of a card that he has paid souls to keep out of his hunts, by the same keys: only ones worse than the
+## best he has held of it. A hunt then turns that card up no worse than the next keeping he has left in.
+var barred: Dictionary = {}
+## What it costs to keep a worn one out, and a plain one, and what share of that puts one back in.
+const BAR_PRICES: Array[int] = [10, 25]
+const UNBAR_SHARE := 0.5
+
+
+static func bar_price(kept: int) -> int:
+	return BAR_PRICES[clampi(Keeping.worth(kept), 0, BAR_PRICES.size() - 1)]
+
+
+static func unbar_price(kept: int) -> int:
+	return ceili(bar_price(kept) * UNBAR_SHARE)
+
+
+func is_barred(key: String, kept: int) -> bool:
+	return (barred.get(key, []) as Array).has(kept)
+
+
+## Whether this keeping of a card is one he could keep out: he has held a better one.
+func can_bar(key: String, kept: int) -> bool:
+	return best.has(key) and Keeping.worth(kept) < Keeping.worth(best_of(key))
+
+
+## Pays to keep a keeping of a card out of his hunts. False if he cannot.
+func bar(key: String, kept: int) -> bool:
+	if not can_bar(key, kept) or is_barred(key, kept) or souls < bar_price(kept):
+		return false
+	souls -= bar_price(kept)
+	barred[key] = (barred.get(key, []) as Array) + [kept]
+	changed.emit()
+	return true
+
+
+## Pays to let it back in.
+func unbar(key: String, kept: int) -> bool:
+	if not is_barred(key, kept) or souls < unbar_price(kept):
+		return false
+	souls -= unbar_price(kept)
+	var left: Array = (barred[key] as Array).filter(func(other: int) -> bool: return other != kept)
+	if left.is_empty():
+		barred.erase(key)
+	else:
+		barred[key] = left
+	changed.emit()
+	return true
+
+
 ## He holds a card kept so: remembered when it is the best of that card he has held.
 func note_best(key: String, kept: int) -> void:
 	if not best.has(key) or Keeping.worth(kept) > Keeping.worth(best[key]):

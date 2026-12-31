@@ -36,12 +36,15 @@ static func roll_dead() -> int:
 ## The best keeping each card can come in on the hunt under way, by Inventory's keys: one step above the best he
 ## had held of it when the hunt began (`limit`). A card not here comes worn at best. Null where nothing limits it.
 static var reach: Variant = null
+## The keepings of each card he has paid to keep out of his hunts, by the same keys (Inventory.barred).
+static var kept_out: Dictionary = {}
 
 
 ## Sets what a hunt can turn up from what his collection holds: `best` is Inventory.best as the hunt begins. A card
 ## he has never held can only come worn, a worn one plain at best, a plain one mint. So one hunt raises a card one
 ## step. A rune he knows he bought, and a bought card is a worn one.
-static func limit(best: Dictionary, known: Array[StringName]) -> void:
+static func limit(best: Dictionary, known: Array[StringName], barred := {}) -> void:
+	kept_out = barred.duplicate(true)
 	var most := {}
 	for id: StringName in known:
 		most[Inventory.BEST_RUNE + id] = PLAIN
@@ -60,7 +63,12 @@ static func within(key: String, kept: int) -> int:
 	if reach == null:
 		return kept
 	var most: int = reach.get(key, WORN)
-	return kept if worth(kept) <= worth(most) else most
+	var comes := kept if worth(kept) <= worth(most) else most
+	# One he has paid to keep out comes as the next better instead. The best he has held is never kept out.
+	var out: Array = kept_out.get(key, [])
+	while out.has(comes) and worth(comes) < worth(most):
+		comes = above(comes)
+	return comes
 
 
 ## How good a keeping is, to compare two: worn under plain under mint.

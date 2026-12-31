@@ -4019,6 +4019,36 @@ func _check_menu_pages() -> void:
 		bag.best_of(Inventory.BEST_RUNE + "nifl") == Keeping.MINT and shelf.card(&"whetstone").kept == DealtCard.Kept.BADLY and shelf.card(&"whetstone").note.begins_with("Worn") and shelf.card(&"mjolnir") == null)
 	shelf.show_tab(tabs.MAINS)
 	_expect("a card he bought is a worn one until a hunt turns up a better", shelf.card(&"mjolnir").kept == DealtCard.Kept.BADLY and bag.best["rune: nifl"] == Keeping.MINT and shelf.card(&"nifl").kept == DealtCard.Kept.CASED)
+	# A card he has held mint is lifted with its worn and its plain beside it, and souls keep those out of his hunts.
+	shelf.show_tab(tabs.MAINS)
+	shelf.card(&"nifl").grab_focus()
+	await process_frame
+	await _press(&"ui_accept")
+	var frost_key := Inventory.BEST_RUNE + "nifl"
+	var souls_before := bag.souls
+	var reach_before: Variant = Keeping.reach
+	bag.souls += 100
+	shelf._refresh()
+	var all_three: bool = shelf.kinds(tabs.MAINS, &"nifl") == ([Keeping.WORN, Keeping.PLAIN, Keeping.MINT] as Array[int]) and shelf._extras.size() == 2 and shelf._bars.size() == 2 and shelf._bars[0].text == "Remove" and shelf._shown.scale.x < CollectionView.LIFTED
+	var had_souls := bag.souls
+	shelf._bars[0].chosen.emit()
+	Keeping.limit(bag.best, bag.known, bag.barred)
+	var no_worn: bool = bag.is_barred(frost_key, Keeping.WORN) and bag.souls == had_souls - Inventory.bar_price(Keeping.WORN) and Keeping.within(frost_key, Keeping.WORN) == Keeping.PLAIN and Keeping.within(frost_key, Keeping.PLAIN) == Keeping.PLAIN and shelf._bars[0].text == "Put back" and shelf._extras[0].aside
+	shelf._bars[1].chosen.emit()
+	Keeping.limit(bag.best, bag.known, bag.barred)
+	var only_mint: bool = bag.souls == had_souls - Inventory.bar_price(Keeping.WORN) - Inventory.bar_price(Keeping.PLAIN) and Keeping.within(frost_key, Keeping.WORN) == Keeping.MINT and Keeping.within(frost_key, Keeping.PLAIN) == Keeping.MINT and Inventory.bar_price(Keeping.PLAIN) > Inventory.bar_price(Keeping.WORN)
+	had_souls = bag.souls
+	shelf._bars[0].chosen.emit()
+	Keeping.limit(bag.best, bag.known, bag.barred)
+	_expect("souls keep a worse keeping of a card out of his hunts, the plain for more than the worn, and souls let it back in; the best he has held cannot be kept out",
+		all_three and no_worn and only_mint and not bag.is_barred(frost_key, Keeping.WORN) and bag.souls == had_souls - Inventory.unbar_price(Keeping.WORN) and Keeping.within(frost_key, Keeping.WORN) == Keeping.WORN
+		and not bag.can_bar(frost_key, Keeping.MINT) and not bag.bar(Inventory.BEST_RUNE + "mjolnir", Keeping.WORN))
+	bag.barred.clear()
+	bag.souls = souls_before
+	bag.changed.emit()
+	Keeping.reach = reach_before
+	Keeping.kept_out = {}
+	await _press(&"ui_cancel")
 	shelf.show_tab(tabs.MAINS if RuneLibrary.find(&"storm").is_skill() else tabs.SUPPORTS)
 	shelf.card(&"storm").grab_focus()
 	await process_frame
