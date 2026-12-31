@@ -3874,7 +3874,7 @@ func _check_menu_pages() -> void:
 		asked and taken_back and not shelf._yes.visible == false and on_cancel and stacked and root.gui_get_focus_owner() == shelf._yes)
 	await _press(&"ui_accept")
 	_expect("accept on an upgrade buys a rank, and the line under its card says so at once", bag.boons.ranks[VIGOR] == 1 and bag.souls == 1 and vigor.rank == 1 and vigor.held.begins_with("1 of 5")
-		and shelf._says.text.contains("1 of 5   +3 max health") and shelf._buy.visible and shelf._buy.locked == "Need 3 more souls")
+		and shelf._says.text == "" and shelf._buy.visible and shelf._buy.locked == "Need 3 more souls")
 	UiSound.heard.clear()
 	await _press(&"ui_accept")
 	_expect("one he cannot pay for refuses, with a sound", bag.boons.ranks[VIGOR] == 1 and bag.souls == 1 and UiSound.heard.has(&"deny"))

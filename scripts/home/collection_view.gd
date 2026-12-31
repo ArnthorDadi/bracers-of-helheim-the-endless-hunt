@@ -105,6 +105,7 @@ func _init() -> void:
 	_shown.lit = true
 	content.add_child(_shown)
 	_says.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_says.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_says.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_says.add_theme_font_size_override(&"font_size", TypeScale.BODY)
 	_says.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -404,6 +405,8 @@ func _show() -> void:
 	dress(_shown, _tab, _keys[_on])
 	var said := says(_tab, _keys[_on])
 	_says.text = said[0]
+	# Never down into the button under it.
+	_says.max_lines_visible = 1 if _buy.visible else -1
 	_says.add_theme_color_override(&"font_color", said[1])
 
 
@@ -564,8 +567,12 @@ static func _draw_dead(canvas: CanvasItem, hole: Rect2, pieces: Array[Array], ti
 func says(tab: int, key: Variant) -> Array:
 	match tab:
 		Tab.UPGRADES:
-			# The button under it says the price: only one in full has a line for it here.
-			return [gives_text(key) if not offer(tab, key).is_empty() else "%s\n%s" % [gives_text(key), soul_line(key)], Palette.SOUL]
+			# With the button under it there is room for one short line, and the card says what a rank gives itself:
+			# only what all his ranks give together is said here.
+			if not offer(tab, key).is_empty():
+				var all := StatMod.times(Boons.gives(key), inventory.boons.ranks[key]) if inventory.boons.ranks[key] >= 2 else ""
+				return ["You have %s" % all if all != "" else "", Palette.SOUL]
+			return ["%s\n%s" % [gives_text(key), soul_line(key)], Palette.SOUL]
 		Tab.MAINS, Tab.SUPPORTS:
 			if not inventory.known.has(key):
 				return ["A bought card comes worn", Palette.RENOWN]
