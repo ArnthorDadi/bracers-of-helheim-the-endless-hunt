@@ -261,6 +261,21 @@ func settle() -> void:
 		burst(rank)
 
 
+## Its look is what it would come to lying there a while: fanned, dimmed and glowing as it will be, at once.
+func settle_look() -> void:
+	_fan = float(is_shown())
+	_dim = float(aside or not is_open())
+	_charge = EMBERS[rank] if is_settled() and not _charging else _charge
+
+
+## Takes the look another card has come to, so that a copy of it is the same from its first frame.
+func look_as(other: DealtCard) -> void:
+	_age = other._age
+	_fan = other._fan
+	_dim = other._dim
+	_charge = other._charge
+
+
 ## Seconds from being dealt until it lies face up.
 static func time_of(wait: float, turns_at: float) -> float:
 	return (turns_at + TURN_OVER) if turns_at >= 0.0 else wait + FLY

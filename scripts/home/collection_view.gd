@@ -454,6 +454,8 @@ func _print(view: SubViewport, right: bool, at_page: int) -> void:
 		card.position = _places[i] - half.position
 		view.add_child(card)
 		dress(card, _tab, _keys[i])
+		# As the card on the page is, from the first: or it would grow dim and fan out again before his eyes.
+		card.look_as(_cards[i])
 	# And their signs, as they are on the page, so that nothing comes to it when the leaf has landed.
 	var signs := Control.new()
 	signs.size = half.size
@@ -554,7 +556,7 @@ func _process(delta: float) -> void:
 			_settle = SETTLE
 	# What lies on the pages is there all along and comes with the book, under its board. The first page of cards
 	# is printed inside the board until that lies flat. What is not of the book shows once it is open.
-	content.position = _home() + _book_off()
+	content.position = (_home() + _book_off()).round()
 	for apart: Control in [_done, _prev, _next]:
 		apart.modulate.a = clampf((_enter - ENTER) / SHOWS, 0.0, 1.0)
 	# A leaf turns once its two faces are printed.
@@ -625,7 +627,8 @@ func show_tab(tab: int, marked := true) -> void:
 	_veil.queue_redraw()
 	_keys = keys_of(tab).filter(func(key: Variant) -> bool: return can_buy(tab, key)) if only_buyable else keys_of(tab)
 	# The book lies from the top of the page to above Done, and its ribbons hang out at the right.
-	_book = Rect2(0.0, 0.0, content.size.x - Bookmark.OUT + 8.0, content.size.y - _done.get_combined_minimum_size().y - GAP)
+	# In whole pixels, and each half too: a print of a page is then laid on it pixel for pixel, and is as sharp.
+	_book = Rect2(0.0, 0.0, floorf((content.size.x - Bookmark.OUT + 8.0) / 2.0) * 2.0, floorf(content.size.y - _done.get_combined_minimum_size().y - GAP))
 	_prev.position = Vector2(-_prev.size.x - 12.0, _book.size.y - 130.0)
 	_next.position = Vector2(_book.end.x + 12.0, _book.size.y - 130.0)
 	var half := _book.size.x / 2.0
@@ -681,6 +684,9 @@ func show_tab(tab: int, marked := true) -> void:
 	queue_redraw()
 	_on = 0
 	_refresh()
+	# The cards of a tab lie there as they are: they do not grow dim or fan out as it opens.
+	for card: DealtCard in _cards:
+		card.settle_look()
 	if marked and not _cards.is_empty():
 		_cards[0].mark_quietly()
 
