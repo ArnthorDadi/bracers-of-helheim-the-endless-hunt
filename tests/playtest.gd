@@ -3856,24 +3856,10 @@ func _check_menu_pages() -> void:
 	var vigor := shelf.card(VIGOR)
 	vigor.grab_focus()
 	await _press(&"ui_accept")
-	var asked: bool = shelf._asking >= 0 and shelf._yes.visible and shelf._no.visible and root.gui_get_focus_owner() == shelf._yes and bag.boons.ranks[VIGOR] == 0 
-	await _press(&"ui_cancel")
-	var taken_back: bool = shelf._asking < 0 and shelf.visible and bag.souls == 3 and root.gui_get_focus_owner() == vigor
-	for frame: int in 20:
-		await process_frame
+	_expect("accept on a card buys nothing: it takes the mark to the button under the shown card, the one way to pay",
+		bag.boons.ranks[VIGOR] == 0 and bag.souls == 3 and root.gui_get_focus_owner() == shelf._buy and shelf._on == shelf._keys.find(VIGOR))
 	await _press(&"ui_accept")
-	await _press(&"ui_down")
-	var on_cancel: bool = root.gui_get_focus_owner() == shelf._no
-	await _press(&"ui_down")
-	for frame: int in 20:
-		await process_frame
-	var on_card := vigor.get_global_rect().get_center()
-	var stacked: bool = shelf._yes.get_global_rect().end.y <= shelf._no.get_global_rect().position.y and absf(shelf._yes.get_global_rect().get_center().x - on_card.x) < 1.0 and vigor.get_global_rect().encloses(shelf._yes.get_global_rect()) \
-		and absf((shelf._yes.get_global_rect().end.y + shelf._no.get_global_rect().position.y) / 2.0 - on_card.y) < 1.0 and vigor.get_global_rect().encloses(shelf._no.get_global_rect())
-	_expect("a card that costs him asks first: Buy over Cancel on that card among the others, the mark on Buy, and Esc takes the question back and nothing more",
-		asked and taken_back and not shelf._yes.visible == false and on_cancel and stacked and root.gui_get_focus_owner() == shelf._yes)
-	await _press(&"ui_accept")
-	_expect("accept on an upgrade buys a rank, and the line under its card says so at once", bag.boons.ranks[VIGOR] == 1 and bag.souls == 1 and vigor.rank == 1 and vigor.held.begins_with("1 of 5")
+	_expect("accept on that button buys a rank, and it says what the next one lacks at once", bag.boons.ranks[VIGOR] == 1 and bag.souls == 1 and vigor.rank == 1 and vigor.held.begins_with("1 of 5")
 		and shelf._says.text == "" and shelf._buy.visible and shelf._buy.locked == "Need 3 more souls")
 	UiSound.heard.clear()
 	await _press(&"ui_accept")
@@ -3884,8 +3870,6 @@ func _check_menu_pages() -> void:
 	frost.grab_focus()
 	await process_frame
 	var frost_price: bool = shelf._buy.text == "Carve it" and shelf._buy.trailing == "12 renown" and shelf._buy.locked == "" and frost.aside and frost.price == "12" and frost.price_coin == &"renown"
-	# The button under the shown card does what a click on the card does.
-	shelf._buy.grab_focus()
 	await _press(&"ui_accept")
 	await _press(&"ui_accept")
 	var old_face: bool = frost.aside and bag.known.has(&"nifl")
@@ -3910,6 +3894,7 @@ func _check_menu_pages() -> void:
 	shelf.show_tab(tabs.MAINS if RuneLibrary.find(&"storm").is_skill() else tabs.SUPPORTS)
 	shelf.card(&"storm").grab_focus()
 	await process_frame
+	await _press(&"ui_accept")
 	await _press(&"ui_accept")
 	_expect("a rune out of reach says what it does and how far off it is, and a press carves nothing",
 		shelf._buy.locked == "Need 12 more renown" and shelf._shown.body != "" and shelf._shown.title != "" and not bag.known.has(&"storm"))

@@ -8,53 +8,8 @@ extends ScreenFrame
 ## artifact he has never held are shown, dimmed, with their price: renown buys them.
 ## A rune, an artifact and a secondary weapon are shown as the best of that card he has held on any hunt: worn,
 ## plain or mint (Inventory.best).
-## A click on a card, or the button under the shown one, buys an upgrade or a rune, and makes a main rune he knows
-## the one every hunt begins with.
-
-## Buy or Cancel on a card, as wide as the card has room for, its word in the middle.
-class AskTag extends Control:
-	signal chosen
-	var words := ""
-	## Buy is the one that stands out when neither is marked.
-	var strong := false
-
-	func _init(said: String, stands_out: bool) -> void:
-		words = said
-		strong = stands_out
-		focus_mode = Control.FOCUS_ALL
-		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		mouse_entered.connect(grab_focus)
-		focus_entered.connect(queue_redraw)
-		focus_exited.connect(queue_redraw)
-
-	func _gui_input(event: InputEvent) -> void:
-		var click := event as InputEventMouseButton
-		if event.is_action_pressed(&"ui_accept") or (click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT):
-			accept_event()
-			chosen.emit()
-
-	## Buy is a filled, rounded button: brighter and ringed when marked. Cancel is only its word, underlined: gold
-	## and underlined thicker when marked.
-	func _draw() -> void:
-		var font := ThemeDB.fallback_font
-		var letters := int(clampf(size.y * 0.56, 10.0, 18.0))
-		var base := (size.y + font.get_ascent(letters) - font.get_descent(letters)) / 2.0
-		if strong:
-			var pill := StyleBoxFlat.new()
-			pill.bg_color = Palette.LIT if has_focus() else Palette.LIT.darkened(0.25)
-			pill.set_corner_radius_all(int(size.y / 2.0))
-			pill.anti_aliasing = true
-			if has_focus():
-				pill.set_border_width_all(2)
-				pill.border_color = Palette.TEXT
-			draw_style_box(pill, Rect2(Vector2.ZERO, size))
-			draw_string(font, Vector2(0.0, base), words, HORIZONTAL_ALIGNMENT_CENTER, size.x, letters, Palette.INK)
-			return
-		var ink := Palette.LIT if has_focus() else Palette.TEXT
-		var wide := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x
-		draw_string(font, Vector2(0.0, base), words, HORIZONTAL_ALIGNMENT_CENTER, size.x, letters, ink)
-		draw_line(Vector2((size.x - wide) / 2.0, base + 3.0), Vector2((size.x + wide) / 2.0, base + 3.0), ink, 2.0 if has_focus() else 1.0)
-
+## The button under the shown card buys an upgrade, a rune or an artifact, and makes a main rune he knows the one
+## every hunt begins with. A click on a card only takes the mark to that button.
 
 enum Tab { UPGRADES, MAINS, SUPPORTS, ARTIFACTS, SIDES, ENEMIES }
 
@@ -108,23 +63,9 @@ var _on := 0
 var _done := CarvedButton.new("Done")
 ## Under the shown card: buys it, carves it or makes it his main rune. Hidden where there is nothing to do.
 var _buy := CarvedButton.new("Buy")
-## Asked before he spends anything: Buy and Cancel, one over the other on the card he pressed among the others,
-## which is dimmed under them. They stand in a box that follows that card, over the window the cards slide under.
-## `_asking` is the place of the card he is asked about, -1 when he is not asked.
-const ASK_IN := 0.22
-const ASK_OUT := 0.16
-const ASK_GAP := 10.0
 ## How fast the shake of a card that bursts dies, in pixels a second, and how fast what he owns counts down.
 const SHAKE_FADE := 40.0
 const COUNT_SPEED := 9.0
-var _veil := ColorRect.new()
-var _ask_box := Control.new()
-var _ask_card: DealtCard
-var _yes := AskTag.new("Buy", true)
-var _no := AskTag.new("Cancel", false)
-var _asking := -1
-var _ask_from: Control
-var _asked: Tween
 var _shake := 0.0
 ## The thing whose card is turning away after he bought it: it keeps its old face until its back is up.
 var _turning: Variant = null
@@ -160,17 +101,6 @@ func _init() -> void:
 	_buy.height = TypeScale.CARVED_LIST
 	_buy.chosen.connect(func() -> void: press(_on))
 	content.add_child(_buy)
-	_veil.color = Palette.dim()
-	_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_veil.visible = false
-	_ask_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	content.add_child(_ask_box)
-	_ask_box.add_child(_veil)
-	for one: AskTag in [_yes, _no]:
-		one.visible = false
-		_ask_box.add_child(one)
-	_yes.chosen.connect(_answer.bind(true))
-	_no.chosen.connect(_answer.bind(false))
 	_shown.backed.connect(_turned)
 	_shown.jolted.connect(func(far: float) -> void:
 		_shake = maxf(_shake, far * 2.0)
@@ -189,16 +119,10 @@ func open() -> void:
 
 ## One tab to the left or right, round at the ends.
 func step(way: int) -> void:
-	_unask()
 	show_tab(wrapi(_tab + way, 0, TITLES.size()))
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	# Esc takes back the question before it leaves the page.
-	if visible and _asking >= 0 and event.is_action_pressed(&"ui_cancel"):
-		_answer(false)
-		get_viewport().set_input_as_handled()
-		return
 	super(event)
 	if not visible:
 		return
@@ -224,14 +148,11 @@ func _process(delta: float) -> void:
 		_souls_said = move_toward(_souls_said, inventory.souls, maxf(1.0, absf(inventory.souls - _souls_said)) * COUNT_SPEED * delta)
 		_renown_said = move_toward(_renown_said, inventory.renown, maxf(1.0, absf(inventory.renown - _renown_said)) * COUNT_SPEED * delta)
 		_say_purse()
-	if _ask_card != null and is_instance_valid(_ask_card) and _veil.visible:
-		_ask_box.position = _ask_card.global_position - content.global_position + DealtCard.FACE * _ask_card.scale / 2.0
 	_sheet.position.y = lerpf(_sheet.position.y, SHELF_ROOM - _scroll, 1.0 - exp(-SCROLL * delta))
 
 
 ## Lays out the cards of a tab. `marked` puts the mark on its first card.
 func show_tab(tab: int, marked := true) -> void:
-	_unask()
 	_turning = null
 	_tab = tab
 	tabs.show_tab(tab)
@@ -260,7 +181,7 @@ func show_tab(tab: int, marked := true) -> void:
 		card.scale = Vector2.ONE * share
 		card.position = Vector2(i % across, i / across) * cell
 		card.focus_entered.connect(_mark.bind(i))
-		card.chosen.connect(press.bind(i))
+		card.chosen.connect(pick.bind(i))
 		_sheet.add_child(card)
 		_cards.append(card)
 
@@ -638,117 +559,27 @@ func best_words(key: String) -> String:
 	return "Best held: %s.%s" % [KEPT_WORDS[kept], "" if kept == Keeping.MINT else " A hunt can turn up one %s." % KEPT_WORDS[Keeping.above(kept)]]
 
 
-## A click on a card of the open tab. What costs him souls or renown is asked first: Buy and Cancel come over the
-## shown card. What he cannot pay for refuses, and making a rune his main rune costs nothing and is done at once.
+## A click or accept on a card of the open tab buys nothing: it only takes the mark to the button under the shown
+## card, where there is one. That button is the one way to pay.
+func pick(at: int) -> void:
+	_on = at
+	_show()
+	if _buy.visible:
+		_buy.mark_quietly()
+
+
+## The button under the shown card was pressed: what the card the mark was on offers is done, if he can pay.
 func press(at: int) -> void:
-	_unask()
 	var offered := offer(_tab, _keys[at])
 	if offered.is_empty():
 		return
-	if offered[1] == "":
-		_spend(at)
-	elif offered[2] != "":
+	if offered[2] != "":
 		UiSound.deny()
-	else:
-		_ask(at)
-
-
-## Buy and Cancel come in over the card he pressed, one after the other, and the mark is on Buy.
-func _ask(at: int) -> void:
-	_asking = at
-	_ask_from = get_viewport().gui_get_focus_owner()
-	_on = at
-	_show()
-	# The price stands on the card's own corner, and beside the button under the shown card.
-	_ask_card = _cards[at]
-	var face := DealtCard.FACE * _ask_card.scale
-	_ask_box.position = _ask_card.global_position - content.global_position + face / 2.0
-	var middle := Vector2.ZERO
-	var rows: Array[AskTag] = [_yes, _no]
-	_veil.position = -face / 2.0
-	_veil.size = face
-	_veil.visible = true
-	_veil.modulate.a = 0.0
-	if _asked != null:
-		_asked.kill()
-	_asked = create_tween().set_parallel()
-	_asked.tween_property(_veil, "modulate:a", 1.0, ASK_IN)
-	# Two tags of one size, inside the card's edges whatever its size.
-	var tag := Vector2(clampf(face.x - 16.0, 60.0, 150.0), clampf(face.y * 0.17, 20.0, 34.0))
-	var gap := tag.y * 0.3
-	var fits := 1.0
-	for i: int in rows.size():
-		var row := rows[i]
-		row.size = tag
-		row.pivot_offset = tag / 2.0
-		var off := (tag.y + gap) / 2.0
-		var rest := Vector2(middle.x, middle.y + (-off if i == 0 else off)) - tag / 2.0
-		row.visible = true
-		row.modulate.a = 0.0
-		row.scale = Vector2.ONE * fits * 0.5
-		row.position = rest + Vector2(0, 26)
-		row.focus_neighbor_top = row.get_path_to(rows[1 - i])
-		row.focus_neighbor_bottom = row.get_path_to(rows[1 - i])
-		row.focus_neighbor_left = row.get_path_to(row)
-		row.focus_neighbor_right = row.get_path_to(row)
-		# Each pops up a little past its place and settles, the second a moment after the first.
-		_asked.tween_property(row, "modulate:a", 1.0, ASK_IN * 0.6).set_delay(i * 0.07)
-		_asked.tween_property(row, "scale", Vector2.ONE * fits, ASK_IN).set_delay(i * 0.07).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		_asked.tween_property(row, "position", rest, ASK_IN).set_delay(i * 0.07).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	Sound.play(&"card_deal")
-	_yes.grab_focus()
-
-
-## He chose Buy or Cancel. Buy swells and is gone as the card begins to turn; Cancel lets both sink away.
-func _answer(buys: bool) -> void:
-	if _asking < 0:
 		return
-	var at := _asking
-	_asking = -1
-	if _asked != null:
-		_asked.kill()
-	_asked = create_tween().set_parallel()
-	_asked.tween_property(_veil, "modulate:a", 0.0, ASK_OUT)
-	for row: AskTag in [_yes, _no]:
-		var chosen := buys and row == _yes
-		_asked.tween_property(row, "modulate:a", 0.0, ASK_OUT)
-		_asked.tween_property(row, "scale", row.scale * (1.5 if chosen else 0.8), ASK_OUT).set_ease(Tween.EASE_OUT)
-		if not chosen:
-			_asked.tween_property(row, "position:y", row.position.y + 20.0, ASK_OUT)
-	_asked.chain().tween_callback(_hide_ask)
-	# The mark goes back to where it was before the buttons take it with them.
-	var back := _ask_from if _ask_from != null and is_instance_valid(_ask_from) and _ask_from.is_inside_tree() else _cards[at] as Control
-	if back is CarvedButton:
-		(back as CarvedButton).mark_quietly()
-	elif back is ChoiceCard:
-		(back as ChoiceCard).mark_quietly()
-	if buys:
-		_spend(at)
-		if not back.visible:
-			_cards[at].mark_quietly()
-	else:
-		UiSound.back()
+	_spend(at)
 
 
-func _hide_ask() -> void:
-	_veil.visible = false
-	_yes.visible = false
-	_no.visible = false
-
-
-## Takes the question back at once, with no show: the tab is changed, or another card pressed.
-func _unask() -> void:
-	if _asking < 0:
-		return
-	_asking = -1
-	if _asked != null:
-		_asked.kill()
-	_hide_ask()
-	if _yes.has_focus() or _no.has_focus():
-		_done.mark_quietly()
-
-
-## Buys an upgrade, carves a rune or makes it his main rune, buys an artifact: what `press` was asked for.
+## Buys an upgrade, carves a rune or makes it his main rune, buys an artifact.
 func _spend(at: int) -> void:
 	match _tab:
 		Tab.UPGRADES:
