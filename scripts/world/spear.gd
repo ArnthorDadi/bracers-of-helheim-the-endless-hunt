@@ -128,15 +128,14 @@ func reset() -> void:
 
 ## Every frame that it is his main skill. `index` is its place among his skills.
 func wield(index: int, delta: float, prey: Draugr) -> void:
-	var spec := player.skills[index]
-	var free := player.cooldowns[index] <= 0.0 and not player.is_dodging()
-	# The press that closed a menu is not a blow.
-	var fresh := Engine.get_process_frames() != player._unpaused_at
-	var strike := Player.SKILL_ACTIONS[0]
-	_strike_wish = WISH if fresh and Input.is_action_just_pressed(strike) else maxf(0.0, _strike_wish - delta)
+	var spec := player.casting.skills[index]
+	var free := player.casting.cooldowns[index] <= 0.0 and not player.is_dodging()
+	var fresh := not player.is_back_from_pause()
+	var key := Casting.ACTIONS[0]
+	_strike_wish = WISH if fresh and Input.is_action_just_pressed(key) else maxf(0.0, _strike_wish - delta)
 	_throw_wish = WISH if fresh and Input.is_action_just_pressed(THROW_KEY) else maxf(0.0, _throw_wish - delta)
 	_lunge_left = LUNGE_WITHIN if player.is_dodging() else maxf(0.0, _lunge_left - delta)
-	if player.cooldowns[index] <= 0.0:
+	if player.casting.cooldowns[index] <= 0.0:
 		_follow_left -= delta
 		if _follow_left <= 0.0:
 			combo = 0
@@ -154,7 +153,7 @@ func wield(index: int, delta: float, prey: Draugr) -> void:
 		throw(index)
 	elif _strike_wish > 0.0:
 		thrust(index)
-	elif Input.is_action_pressed(strike) and fresh:
+	elif Input.is_action_pressed(key) and fresh:
 		_wind_up(spec, delta)
 	elif charge > 0.0:
 		var full := charge >= charge_time(spec)
@@ -164,40 +163,31 @@ func wield(index: int, delta: float, prey: Draugr) -> void:
 	else:
 		var mark := _own_mark(spec, prey)
 		if mark != null:
-			player.aim = mark.ground
-			player._auto_casts += 1
+			player.casting.aim_by_himself(mark)
 			thrust(index)
 
 
 ## Whom his own hand would strike at, with auto attack on.
 func _own_mark(spec: SkillSpec, prey: Draugr) -> Draugr:
-	return player.auto_mark(prey, auto_reach(spec)) if prey != null else null
+	return player.casting.auto_mark(prey, auto_reach(spec)) if prey != null else null
 
 
 func _wind_up(spec: SkillSpec, delta: float) -> void:
 	if charge == 0.0:
 		_rang = false
 	charge += delta
-	player._run_time = 0.0
-	player._facing = _way()
-	player._face_aim_left = 0.1
+	player.turn(player.way_to_aim(), 0.1)
 	if charge >= charge_time(spec) and not _rang:
 		_rang = true
 		Sound.play(&"socket")
 		player.level.add_effect(Burst.create(player.ground, 34.0, spec.rune.color))
 
 
-func _way() -> Vector2:
-	return player.ground.direction_to(player.aim) if player.aim.distance_to(player.ground) > 1.0 else player._facing.normalized()
-
-
 ## Turns him, throws his body into it and starts the wait.
 func _begin(index: int, waits: float, pose: Pose, reach: float) -> Vector2:
-	var way := _way()
-	player.cooldowns[index] = player.skills[index].cooldown * waits
-	player._run_time = 0.0
-	player._facing = way
-	player._face_aim_left = 0.25
+	var way := player.way_to_aim()
+	player.casting.cooldowns[index] = player.casting.skills[index].cooldown * waits
+	player.turn(way, 0.25)
 	charge = 0.0
 	_strike_wish = 0.0
 	_throw_wish = 0.0
@@ -210,7 +200,7 @@ func _begin(index: int, waits: float, pose: Pose, reach: float) -> Vector2:
 
 ## The next thrust of the three.
 func thrust(index: int) -> void:
-	var spec := player.skills[index]
+	var spec := player.casting.skills[index]
 	var level := player.level
 	var lunges := _lunge_left > 0.0
 	if lunges:
@@ -222,9 +212,8 @@ func thrust(index: int) -> void:
 	combo = (step + 1) % 3
 	_follow_left = FOLLOWS
 	_lunge_left = 0.0
-	if not player.is_sliding():
-		player._velocity += way * STEP * (1.6 if heavy or lunges else 1.0)
-	player._body.swing(Rune.Shape.PROJECTILE, Iso.to_screen(way).normalized())
+	player.carry(way * STEP * (1.6 if heavy or lunges else 1.0))
+	player.swing(Rune.Shape.PROJECTILE, Iso.to_screen(way).normalized())
 	Sound.play(&"swipe", 0.0 if heavy else 2.0, 0.8 if heavy else 1.0 + 0.12 * step)
 	if heavy:
 		player.camera.shake(3.0)
@@ -234,7 +223,7 @@ func thrust(index: int) -> void:
 		var line := way.rotated((i - (spec.projectiles - 1) / 2.0) * APART)
 		var hit := in_line(level, player.ground, line, reach, spec.radius * (1.5 if heavy else 1.0))
 		for enemy: Draugr in hit:
-			_strike(use, enemy, line, share_of(step), HEAVY_PUSH if heavy else PUSH)
+			strike(use, enemy, line, share_of(step), HEAVY_PUSH if heavy else PUSH)
 			if not struck.has(enemy):
 				struck.append(enemy)
 		var air := Thrust.create(player.ground + line * 20.0, player.ground + line * _clear_way(line, reach), spec.rune.color.lightened(0.35), 15.0 if heavy else 9.0)
@@ -264,15 +253,10 @@ func _clear_way(way: Vector2, reach: float) -> float:
 	return minf(far, reach)
 
 
-func _strike(use: SkillUse, enemy: Draugr, way: Vector2, share: float, push: float) -> void:
+func strike(use: SkillUse, enemy: Draugr, way: Vector2, share: float, push: float) -> void:
 	if enemy.health <= 0.0:
 		return
-	var parts := {}
-	for element: StringName in use.spec.parts:
-		parts[element] = use.spec.parts[element] * share
-	var crit := player.rolls_crit(use.spec.crit_chance)
-	use.strike(enemy, Player.crit_parts(parts) if crit else parts, way * push, way, crit)
-	player.heal(use.healing())
+	player.casting.strike(use, enemy, way * push, way, share)
 	player.level.add_effect(Sparks.create(Iso.to_screen(enemy.ground), Vector2(0, -28), Iso.to_screen(way).normalized(), use.spec.rune.color, 0.4))
 
 
@@ -283,7 +267,7 @@ func _strike_again(use: SkillUse, hit: Array[Draugr], way: Vector2, share: float
 		return
 	for enemy: Variant in hit:
 		if is_instance_valid(enemy) and player.level.enemies.has(enemy):
-			_strike(use, enemy, way, share, -PUSH * 0.5)
+			strike(use, enemy, way, share, -PUSH * 0.5)
 
 
 ## What makes a throw jump makes frost jump from the last one a thrust hit.
@@ -298,19 +282,19 @@ func _leap(use: SkillUse, struck: Array[Draugr], share: float) -> void:
 		struck.append(next)
 		var way := path[-1].direction_to(next.ground)
 		path.append(next.ground)
-		_strike(use, next, way, share, 40.0)
+		strike(use, next, way, share, 40.0)
 	if path.size() > 1:
 		player.level.add_effect(Bolt.create(path, use.spec.rune.color))
 
 
 ## All the way round.
 func spin(index: int) -> void:
-	var spec := player.skills[index]
+	var spec := player.casting.skills[index]
 	var level := player.level
 	var reach := spin_reach(spec)
 	_begin(index, SPIN_WAIT, Pose.SPIN, reach)
 	combo = 0
-	player._body.swing(Rune.Shape.NOVA, Vector2.ZERO)
+	player.swing(Rune.Shape.NOVA, Vector2.ZERO)
 	Sound.play(&"swipe", -3.0, 0.65)
 	Sound.play(&"frost", 8.0, 1.3)
 	player.camera.shake(5.0)
@@ -318,18 +302,18 @@ func spin(index: int) -> void:
 	level.add_effect(Dust.create(player.ground, 10, Vector2.ZERO))
 	var use := SkillUse.of(spec)
 	for enemy: Draugr in level.enemies_within(player.ground, reach):
-		_strike(use, enemy, player.ground.direction_to(enemy.ground), Bare.spear_spin / 100.0, HEAVY_PUSH)
+		strike(use, enemy, player.ground.direction_to(enemy.ground), Bare.spear_spin / 100.0, HEAVY_PUSH)
 
 
 func throw(index: int) -> void:
-	var spec := player.skills[index]
-	var mark := player.lock_target(spec)
+	var spec := player.casting.skills[index]
+	var mark := player.casting.lock_target(spec)
 	if mark != null:
 		player.aim = mark.ground
-	var marks := player._marks(mark, spec.projectiles)
+	var marks := player.casting.marks(mark, spec.projectiles)
 	var way := _begin(index, CATCH_WAIT, Pose.REST, 0.0)
 	combo = 0
-	player._body.swing(Rune.Shape.PROJECTILE, Iso.to_screen(way).normalized())
+	player.swing(Rune.Shape.PROJECTILE, Iso.to_screen(way).normalized())
 	Sound.play(&"throw")
 	var use := SkillUse.of(spec)
 	for i: int in spec.projectiles:
@@ -352,32 +336,29 @@ func call_back() -> void:
 func caught(spear: ThrownSpear) -> void:
 	thrown.erase(spear)
 	Sound.play(&"axe_catch", 4.0, 1.2)
-	for i: int in player.skills.size():
-		if wields(player.skills[i].rune):
-			player.cooldowns[i] = maxf(player.cooldowns[i], player.skills[i].cooldown * CATCH_WAIT)
+	for i: int in player.casting.skills.size():
+		if wields(player.casting.skills[i].rune):
+			player.casting.cooldowns[i] = maxf(player.casting.cooldowns[i], player.casting.skills[i].cooldown * CATCH_WAIT)
 
 
 ## Follows his body. Call after the body has been animated.
 func pose(delta: float) -> void:
-	visible = not player.skills.is_empty() and wields(player.skills[0].rune) and not is_out() and not player.is_dead()
+	visible = not player.casting.skills.is_empty() and wields(player.casting.skills[0].rune) and not is_out() and not player.is_dead()
 	if not visible:
 		return
 	_pose_age += delta
 	if _pose == Pose.THRUST and _pose_age >= THRUST_TIME or _pose == Pose.SPIN and _pose_age >= SPIN_TIME:
 		_pose = Pose.REST
 	# Behind him when it points up the screen, before him otherwise.
-	var way := _pose_way if _pose == Pose.THRUST else player._facing.normalized()
-	var at := player._body.get_index()
-	var behind := way.y < -0.35 and _pose != Pose.SPIN
-	if (get_index() < at) != behind:
-		player.move_child(self, at if behind or get_index() < at else at + 1)
+	var way := _pose_way if _pose == Pose.THRUST else player.facing()
+	player.hold(self, way.y < -0.35 and _pose != Pose.SPIN)
 	queue_redraw()
 
 
 func _draw() -> void:
-	if player == null or player.skills.is_empty():
+	if player == null or player.casting.skills.is_empty():
 		return
-	var spec := player.skills[0]
+	var spec := player.casting.skills[0]
 	var parts := spec.parts
 	match _pose:
 		Pose.THRUST:
@@ -396,7 +377,7 @@ func _draw() -> void:
 				_draw_wind_up(spec)
 				return
 			# Carried in his free hand, slanting outward, point up.
-			var side := -1.0 if player._facing.x < 0.0 else 1.0
+			var side := -1.0 if player.facing().x < 0.0 else 1.0
 			paint(self, Vector2(side * 32.0, -92.0), Vector2(side * 0.5, -1.0).angle(), parts)
 
 
@@ -409,7 +390,7 @@ func _draw_wind_up(spec: SkillSpec) -> void:
 	draw_arc(Vector2.ZERO, reach, -PI / 2.0, -PI / 2.0 + TAU * share, 48, Color(ICE if full else spec.rune.color, 0.9 if full else 0.55), 5.0 if full else 3.0)
 	draw_set_transform(Vector2.ZERO)
 	# Drawn back behind him, trembling once it is ready.
-	var way := Iso.to_screen(_way())
+	var way := Iso.to_screen(player.way_to_aim())
 	var shiver := Vector2(sin(charge * 70.0), cos(charge * 90.0)) * (1.6 if full else 0.0)
 	paint(self, HAND + way * lerpf(52.0, 26.0, share) + shiver, way.angle(), spec.parts, share)
 

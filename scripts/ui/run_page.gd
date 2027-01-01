@@ -90,7 +90,7 @@ func _count(level: Level) -> void:
 	for rune: Rune in player.inventory.bracer.sockets:
 		if rune != null:
 			_carried.append([ItemArt.draw_rune.bind(rune), rune.title])
-	for spec: SkillSpec in player.side_skills:
+	for spec: SkillSpec in player.casting.side_skills:
 		_carried.append([ItemArt.draw_rune.bind(spec.rune), spec.rune.title])
 	for id: StringName in player.inventory.artifacts.held:
 		_carried.append([ItemArt.draw_artifact.bind(id), Artifacts.title(id)])

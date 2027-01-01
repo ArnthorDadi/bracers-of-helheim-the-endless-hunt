@@ -313,9 +313,9 @@ static func upgrade(main: Main, id: StringName) -> Array:
 			now.append("(With Might as the upgrade.)")
 		&"side":
 			now.append("Power by level: " + ", ".join(PackedStringArray(range(1, mini(Growth.side_most(), 8) + 1).map(func(at: int) -> String: return "%d%%" % roundi(Growth.side_power(at) * 100.0)))) + (" and on." if Growth.side_most() > 8 else "."))
-			for spec: SkillSpec in main.player.side_skills:
+			for spec: SkillSpec in main.player.casting.side_skills:
 				now.append("Your %s: %s damage every %.2f seconds." % [spec.rune.title, _amount(spec.hit_damage()), spec.cooldown])
-			if main.player.side_skills.is_empty():
+			if main.player.casting.side_skills.is_empty():
 				now.append("You have none.")
 		_:
 			var rise := _rise(id)
@@ -327,7 +327,7 @@ static func upgrade(main: Main, id: StringName) -> Array:
 
 ## His skill as it is now.
 static func skill(main: Main) -> String:
-	return "Your skill: %s" % told(main.player.skills[0]) if not main.player.skills.is_empty() else ""
+	return "Your skill: %s" % told(main.player.casting.skills[0]) if not main.player.casting.skills.is_empty() else ""
 
 
 static func told(spec: SkillSpec) -> String:
@@ -409,7 +409,7 @@ static func rune(main: Main, id: StringName, at: int) -> Array:
 	if at > 0:
 		now += "\nWithout: " + _brief(skill_with(main, &"", at))
 	elif not worn:
-		now += "\nNow: " + _brief(main.player.skills[0])
+		now += "\nNow: " + _brief(main.player.casting.skills[0])
 	return [found.title, says, now]
 
 
@@ -495,7 +495,7 @@ static func _boss(main: Main) -> StringName:
 
 
 static func _count(main: Main, health: float) -> int:
-	return ceili(health / maxf(0.001, main.player.skills[0].hit_damage()) - 0.001)
+	return ceili(health / maxf(0.001, main.player.casting.skills[0].hit_damage()) - 0.001)
 
 
 static func _falls(main: Main, health: float) -> String:
