@@ -1,0 +1,24 @@
+{
+	"biomes": ["barrow"],
+	"size": "great",
+	"doors": "NESW",
+	"things": {"A": "statue"},
+	"rows": [
+		"#....g....#",
+		"...........",
+		"..oo...oo..",
+		"..op.1.po..",
+		"...........",
+		"g..A.^.A..g",
+		"...........",
+		"..o2...3o..",
+		"..oo.~.oo..",
+		"...........",
+		"#....g....#"
+	],
+	"sets": [
+		{"1": "ranged", "2": "horde", "3": "shields"},
+		{"1": "horde", "2": "wolves", "3": "horde"},
+		{"1": "bloated", "2": "horde", "3": "ranged"}
+	]
+}
