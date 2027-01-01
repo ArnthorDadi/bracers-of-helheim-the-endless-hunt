@@ -1,0 +1,48 @@
+# The unit tests on every pull request: the rules of the game, and the ones that guard how its code is laid out.
+# The play parts (tests/playtest.gd) are not run here. Run those before opening a pull request.
+name: Unit tests
+
+on:
+  pull_request:
+  push:
+    branches: [main-barebones]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GODOT: 4.8-stable
+      # From SHA512-SUMS.txt of the same release. Change both together.
+      GODOT_SHA512: 3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Get Godot
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT}/Godot_v${GODOT}_linux.x86_64.zip"
+          echo "${GODOT_SHA512}  godot.zip" | sha512sum -c -
+          unzip -q godot.zip
+          mkdir bin && mv "Godot_v${GODOT}_linux.x86_64" bin/godot
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      # Makes the list of classes that the scripts need to find each other. What it prints is no verdict: the tests load every script.
+      - name: Import
+        run: godot --headless --path . --import
+
+      # Godot ends well even when the tests themselves cannot be read, so their last line is asked for too.
+      - name: Test
+        run: |
+          godot --headless --path . --script tests/run_tests.gd 2>&1 | tee "$RUNNER_TEMP/tests.log"
+          grep -Eq '^[0-9]+ passed, 0 failed$' "$RUNNER_TEMP/tests.log"
+          ! grep -E 'SCRIPT ERROR|Parse Error' "$RUNNER_TEMP/tests.log"
