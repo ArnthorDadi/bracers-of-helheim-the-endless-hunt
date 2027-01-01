@@ -60,7 +60,7 @@ var rarest_kept: Dictionary = {}
 var barred: Dictionary = {}
 ## How many runs ended, how many were won, and the deepest stage cleared.
 var records := {"runs": 0, "wins": 0, "deepest": 0}
-## What he has had the mark on in the collection, as CollectionView names it ("3:whetstone"): what he has and has
+## What he has had the mark on in the collection, as Cards names it ("3:whetstone"): what he has and has
 ## not looked at yet is marked new there. `looked_known` is false for a save from before this was kept, and the
 ## collection then takes all he has as looked at.
 var looked: Array[String] = []

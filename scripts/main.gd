@@ -137,7 +137,7 @@ func _ready() -> void:
 			var gift := keep.boons.cheapest() - keep.souls
 			keep.earn_souls(gift)
 			player.tally.souls += gift
-		fall_screen.raised = RaisedView.raised_in(keep, keep.best_then, keep.rarest_then, keep.rarest_kept_then)
+		fall_screen.raised = Cards.new(keep).raised()
 		fall_screen.fell(level, player.last_hit_by)
 		fall_screen.lesson = FALL_LESSON if first else ""
 		# At once, so leaving the game on the way down does not undo it.
@@ -538,7 +538,7 @@ func _travel() -> void:
 	if is_queued_for_deletion():
 		return
 	if player.won:
-		fall_screen.raised = RaisedView.raised_in(keep, keep.best_then, keep.rarest_then, keep.rarest_kept_then)
+		fall_screen.raised = Cards.new(keep).raised()
 		fall_screen.show_ending(level)
 		_show_game_screen()
 	else:

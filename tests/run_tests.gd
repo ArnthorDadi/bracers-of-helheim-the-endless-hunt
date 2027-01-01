@@ -828,7 +828,7 @@ func _test_home() -> void:
 		[quick.cooldown < bare.cooldown, quick.crit_chance > bare.crit_chance, quick.hit_damage() < bare.hit_damage(),
 			is_equal_approx(heavy.hit_damage(), bare.hit_damage() * 1.25), heavy.cooldown > bare.cooldown, RuneArt.PICTURES.has(&"gold"), RuneArt.PICTURES.has(&"rage")],
 		[true, true, true, true, true, true, true])
-	var stone_order := CollectionView.runes()
+	var stone_order := Cards.runes()
 	var first_support := stone_order.find(stone_order.filter(func(rune: Rune) -> bool: return not rune.is_skill())[0])
 	_check("the collection has the skills first, and every rune a hunt has a use for",
 		[stone_order.size() == RuneLibrary.all().size() - Bare.NO_RUNES.size(), stone_order.slice(0, first_support).all(func(rune: Rune) -> bool: return rune.is_skill()),
@@ -1193,20 +1193,21 @@ func _test_saves() -> void:
 	raiser.met.assign(["Wolves"])
 	raiser.seen.assign([&"whetstone"])
 	raiser.best = {"artifact: whetstone": Keeping.MINT, "enemy: Wolves": Keeping.PLAIN, "enemy: Archers": Keeping.PLAIN, "rune: leap": Keeping.PLAIN, "artifact: gungnir": Keeping.WORN}
+	raiser.best_then = {"artifact: whetstone": Keeping.PLAIN, "artifact: gungnir": Keeping.WORN}
 	_check("what a hunt raised is every card of his collection kept better than when it began, the dead first; one he cannot see there, or kept no better, is none",
-		[RaisedView.raised_in(raiser, {"artifact: whetstone": Keeping.PLAIN, "artifact: gungnir": Keeping.WORN})],
+		[Cards.new(raiser).raised()],
 		[[["enemy: Wolves", Keeping.WORN, Keeping.PLAIN], ["artifact: whetstone", Keeping.PLAIN, Keeping.MINT]]])
 	# One that grew rarer on the hunt is raised too, though it is kept worse: the collection shows the rarer one.
 	var rarer := Saga.new()
 	rarer.seen.assign([&"whetstone", &"gungnir"])
 	rarer.note_best("artifact: whetstone", Keeping.MINT, 1)
 	rarer.note_best("artifact: gungnir", Keeping.PLAIN, 3)
-	var best_then := rarer.best.duplicate()
-	var rare_then := rarer.rarest.duplicate()
-	var shown_then := rarer.rarest_kept.duplicate()
+	rarer.best_then = rarer.best.duplicate()
+	rarer.rarest_then = rarer.rarest.duplicate()
+	rarer.rarest_kept_then = rarer.rarest_kept.duplicate()
 	rarer.note_best("artifact: whetstone", Keeping.WORN, 3)
 	rarer.note_best("artifact: gungnir", Keeping.MINT, 1)
-	var grown := RaisedView.raised_in(rarer, best_then, rare_then, shown_then)
+	var grown := Cards.new(rarer).raised()
 	_check("a card that grew rarer is raised, as the card his collection showed and the one it shows now; a better kept one of a lower rarity is not",
 		[grown, RaisedView.sort_of(grown[0], false), RaisedView.sort_of(grown[0], true), RaisedView.words_of(grown[0])],
 		[[["artifact: whetstone", Keeping.MINT, Keeping.WORN, 1, 3]], "Rare mint", "Legendary worn", "%s: rare mint > legendary worn" % Artifacts.title(&"whetstone")])
@@ -1216,14 +1217,15 @@ func _test_saves() -> void:
 	var stat_bag := Saga.new()
 	stat_bag.souls = 100
 	stat_bag.note_best(Saga.RISE + "0", Keeping.MINT, 1)
-	var stat_before := stat_bag.best.duplicate()
+	stat_bag.best_then = stat_bag.best.duplicate()
+	stat_bag.rarest_then = stat_bag.rarest.duplicate()
 	Keeping.limit({Saga.RISE + "1": Keeping.WORN}, [])
 	var stepped := [Keeping.within(Growth.card_key(0), Keeping.MINT), Keeping.within(Growth.card_key(1), Keeping.MINT), Keeping.within(Growth.card_key(Growth.SIDE_BASE), Keeping.MINT)]
 	var paid := [stat_bag.bar(Saga.RISE + "0", Keeping.WORN), stat_bag.bar(Saga.RISE + "0", Keeping.PLAIN), stat_bag.souls, Saga.card_price(Saga.RISE + "0")]
 	Keeping.limit(stat_bag.best, [], stat_bag.barred)
 	stat_bag.note_best(Saga.RISE + "2", Keeping.PLAIN, 0)
 	_check("a rise comes one step above the best he has chosen, its worse keepings are kept out for a support's price, and with both out it is mint and legendary more often; one he chose better is raised",
-		[stepped, paid, Keeping.within(Growth.card_key(0), Keeping.WORN), is_equal_approx(Keeping.legendary_chance(Growth.card_key(0), 0.04), 0.1), RaisedView.raised_in(stat_bag, stat_before), RaisedView.words_of([Saga.RISE + "2", Keeping.WORN, Keeping.PLAIN])],
+		[stepped, paid, Keeping.within(Growth.card_key(0), Keeping.WORN), is_equal_approx(Keeping.legendary_chance(Growth.card_key(0), 0.04), 0.1), Cards.new(stat_bag).raised(), RaisedView.words_of([Saga.RISE + "2", Keeping.WORN, Keeping.PLAIN])],
 		[[Keeping.WORN, Keeping.PLAIN, Keeping.WORN], [true, true, 100 - 6 - 12, 6], Keeping.MINT, true, [[Saga.RISE + "2", Keeping.WORN, Keeping.PLAIN]], "Eye: worn > plain"])
 	Keeping.limit({"enemy: Wolves": Keeping.WORN, "enemy: Archers": Keeping.WORN}, [], {}, {"enemy: Archers": 2})
 	_check("one of the dead rises no rarer than one step above the rarest of his kind ever slain, and one never slain common",
@@ -1423,27 +1425,45 @@ func _test_souls() -> void:
 	well_bag.boons.ranks[1] = 5
 	well_bag.boons.ranks[6] = 2
 	well_bag.boons.ranks[7] = 1
-	var well_rows := CollectionView.new()
-	well_rows.saga = well_bag
 	_check("an upgrade says how far a boon is and what he has of it once that is more than one rank",
-		[well_rows.gives_text(0), well_rows.gives_text(1), well_rows.gives_text(6), well_rows.gives_text(7), well_rows.gives_text(8)],
+		[CardFace.gives_text(well_bag, 0), CardFace.gives_text(well_bag, 1), CardFace.gives_text(well_bag, 6), CardFace.gives_text(well_bag, 7), CardFace.gives_text(well_bag, 8)],
 		["2 of 5   +3 max health, you have +6", "5 of 5   +0.4 health a second, you have +2",
 			"2 of 2   Thrown things pass through 1 more, you have 2", "1 of 1   +1 dodge", "0 of 5   +3% chance of a critical hit"])
 	well_bag.souls = 0
 	_check("and why he cannot have the next rank: he has it in full, or is short of souls",
-		[well_rows.soul_line(1), well_rows.soul_line(0)], ["You have it in full", "%d more souls buy it" % well_bag.boons.cost(0)])
+		[CardFace.soul_line(well_bag, 1), CardFace.soul_line(well_bag, 0)], ["You have it in full", "%d more souls buy it" % well_bag.boons.cost(0)])
 	well_bag.souls = 100
-	_check("with the souls for it, a click buys it", well_rows.soul_line(0), "Click to buy it for %d souls" % well_bag.boons.cost(0))
-	well_rows.free()
+	_check("with the souls for it, a click buys it", CardFace.soul_line(well_bag, 0), "Click to buy it for %d souls" % well_bag.boons.cost(0))
 	_check("the bolt has thunder of its own, and a critical hit a sound", [Player.CAST_SOUNDS[Rune.Shape.BOLT], Sound.EFFECTS.has(&"thunder"), Sound.EFFECTS.has(&"crit"), ResourceLoader.exists("res://assets/audio/sfx/crit.ogg"), ResourceLoader.exists("res://assets/audio/sfx/thunder.ogg")], [&"thunder", true, true, true, true])
 	var bolt_rune := RuneLibrary.find(&"storm")
 	var carve_bag := Saga.new()
 	carve_bag.souls = 8
-	var carve_short := CollectionView.rune_line(bolt_rune, carve_bag)
+	var carve_short := CardFace.rune_line(bolt_rune, carve_bag)
 	carve_bag.souls = 12
 	_check("the collection says what stands between him and a rune, and what a click on one he knows does",
-		[carve_short, CollectionView.rune_line(bolt_rune, carve_bag), CollectionView.rune_line(RuneLibrary.find(&"mjolnir"), carve_bag), CollectionView.rune_line(RuneLibrary.find(&"jotunn"), carve_bag), CollectionView.rune_line(RuneLibrary.find(&"reach"), carve_bag)],
+		[carve_short, CardFace.rune_line(bolt_rune, carve_bag), CardFace.rune_line(RuneLibrary.find(&"mjolnir"), carve_bag), CardFace.rune_line(RuneLibrary.find(&"jotunn"), carve_bag), CardFace.rune_line(RuneLibrary.find(&"reach"), carve_bag)],
 		["4 more souls carve it", "Click to carve it for 12 souls", "Your main rune: every hunt begins with it", "Click to make it your main rune", "You know it: a hunt can turn it up"])
+	# The cards of his collection, with no page to show them.
+	var buyer_saga := Saga.new()
+	buyer_saga.souls = Saga.SKILL_PRICE + 2
+	var deck := Cards.new(buyer_saga)
+	var skills := Cards.Kind.MAINS
+	_check("a card is offered for souls, then as his main rune, then not at all, and what is not offered cannot be taken",
+		[deck.can_buy(skills, &"nifl"), deck.take(skills, &"nifl"), deck.has(skills, &"nifl"), deck.can_buy(skills, &"nifl"), deck.take(skills, &"nifl"), deck.offer(skills, &"nifl"), deck.take(skills, &"nifl"),
+			deck.take(Cards.Kind.UPGRADES, 0), deck.take(Cards.Kind.UPGRADES, 0), deck.take(Cards.Kind.ENEMIES, "Wolves"), buyer_saga.souls],
+		[true, Cards.Taken.NEW, true, false, Cards.Taken.CHOSEN, [], Cards.Taken.NOTHING, Cards.Taken.NEW, Cards.Taken.NOTHING, Cards.Taken.NOTHING, 0])
+	_check("a card that has become his is new until he looks at it, and then until it is kept better",
+		[deck.is_new(skills, &"nifl"), deck.look(skills, &"nifl"), deck.look(skills, &"nifl"), deck.is_raised(skills, &"nifl"), buyer_saga.looked],
+		[true, true, false, false, ["1:nifl"] as Array[String]])
+	buyer_saga.note_best(Saga.BEST_RUNE + "nifl", Keeping.PLAIN)
+	_check("one kept better since is raised, and its worse keeping is beside it", [deck.is_new(skills, &"nifl"), deck.is_raised(skills, &"nifl"), deck.keepings(skills, &"nifl"), deck.pips(skills, &"nifl")],
+		[false, true, [Keeping.WORN, Keeping.PLAIN] as Array[int], 2])
+	var keyed := true
+	for kind: int in Cards.Kind.size():
+		for key: Variant in deck.keys_of(kind):
+			var back := Cards.at_key(Cards.key_of(kind, key))
+			keyed = keyed and (back.is_empty() if kind == Cards.Kind.UPGRADES else back[1] == key)
+	_check("every card is found again by the key it is kept under", keyed, true)
 
 
 ## The levels of a run.
@@ -1527,7 +1547,7 @@ func _test_words() -> void:
 		[Vector2i(Pointer.SIZE, Pointer.SIZE), true, true, 0.0, true, true, 0.0, true, true])
 	var named := {}
 	var named_twice: Array[String] = []
-	var names: Array = CollectionView.runes().map(func(rune: Rune) -> String: return rune.title)
+	var names: Array = Cards.runes().map(func(rune: Rune) -> String: return rune.title)
 	for table: Array in [Artifacts.here().map(func(one: Array) -> String: return one[1]), Boons.ALL.map(func(one: Array) -> String: return one[0]), Growth.RISES.map(func(one: Array) -> String: return one[0])]:
 		names.append_array(table)
 	for one: String in names:

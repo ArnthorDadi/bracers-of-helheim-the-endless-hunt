@@ -24,7 +24,7 @@ var page: RunPage
 var _ending := false
 var _buttons := HBoxContainer.new()
 var _armed := false
-## What the hunt raised in his collection (RaisedView.raised_in), shown card by card over the page before the ways
+## What the hunt raised in his collection (Cards.raised), shown card by card over the page before the ways
 ## on are offered, and whose collection it is.
 var raised: Array[Array] = []
 var keep: Saga

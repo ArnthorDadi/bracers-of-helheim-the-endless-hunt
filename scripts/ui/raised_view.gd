@@ -21,9 +21,9 @@ const CARD_SCALE := 1.25
 const SHAKE_FADE := 40.0
 const KEPT_WORDS: Array[String] = ["Plain", "Worn", "Mint"]
 
-## Each is [Saga's key of the card, how it was kept, how it is kept now].
+## Each as Cards.raised says it.
 var _raised: Array[Array] = []
-var _saga: Saga
+var _deck: Cards
 var _at := -1
 var _age := 0.0
 var _stage := COMING
@@ -35,44 +35,12 @@ var _stays := AFTER
 var _settled := 0.0
 var _shake := 0.0
 var _card: DealtCard
-## Dresses the cards as the collection does. Never in the tree.
-var _dresser := CollectionView.new()
 
 
-## What a hunt raised: every card kept better now than `before` (Saga.best as the hunt began) that is his to
-## see in the collection. The dead first.
-## A card that grew rarer has how rare it was and is after how it was kept: [key, was, now, rare was, rare now].
-## `rare_before` and `shown_before` are Saga.rarest and rarest_kept as the hunt began; without them only how
-## cards were kept is weighed.
-static func raised_in(saga: Saga, before: Dictionary, rare_before: Variant = null, shown_before := {}) -> Array[Array]:
-	var dead: Array[Array] = []
-	var cards: Array[Array] = []
-	var dresser := CollectionView.new()
-	dresser.saga = saga
-	for key: String in saga.best:
-		var was := int(before.get(key, Keeping.WORN))
-		var now := int(saga.best[key])
-		var place := place_of(key)
-		if place.is_empty() or not dresser.has(place[0], place[1]):
-			continue
-		# The card his collection shows: the rarest, and the best kept at that rarity.
-		var shown_was := int(shown_before.get(key, was))
-		var shown_now := saga.shown_kept(key) if rare_before is Dictionary else now
-		var rare_now := saga.rarest_of(key)
-		var rare_was := int(rare_before.get(key, 0)) if rare_before is Dictionary else rare_now
-		if rare_now > rare_was:
-			(dead if place[0] == CollectionView.Tab.ENEMIES else cards).append([key, shown_was, shown_now, rare_was, rare_now])
-		elif Keeping.worth(shown_now) > Keeping.worth(shown_was):
-			(dead if place[0] == CollectionView.Tab.ENEMIES else cards).append([key, shown_was, shown_now])
-	dresser.free()
-	return dead + cards
-
-
-## The tab and the key in the collection of one of Saga's keys of a kept card, or [] for none.
 ## One of them in words for the page of the run: "Wolves: worn > plain".
 static func words_of(one: Array) -> String:
-	var place := place_of(one[0])
-	var named: String = place[1] if place[0] == CollectionView.Tab.ENEMIES else str(Growth.RISES[place[1]][0]) if place[0] == CollectionView.Tab.RISES else Artifacts.title(place[1]) if place[0] == CollectionView.Tab.ARTIFACTS else RuneLibrary.find(place[1]).title
+	var place := Cards.at_key(one[0])
+	var named: String = place[1] if place[0] == Cards.Kind.ENEMIES else str(Growth.RISES[place[1]][0]) if place[0] == Cards.Kind.RISES else Artifacts.title(place[1]) if place[0] == Cards.Kind.ARTIFACTS else RuneLibrary.find(place[1]).title
 	return "%s: %s > %s" % [named, sort_of(one, false).to_lower(), sort_of(one, true).to_lower()]
 
 
@@ -88,26 +56,10 @@ static func sort_of(one: Array, now: bool) -> String:
 	return kept if rarity == "" else "%s %s" % [rarity, kept.to_lower()]
 
 
-static func place_of(key: String) -> Array:
-	for way: Array in [[Saga.BEST_ENEMY, CollectionView.Tab.ENEMIES], [Saga.BEST_RUNE, CollectionView.Tab.MAINS],
-			[Saga.BEST_ARTIFACT, CollectionView.Tab.ARTIFACTS], [Saga.SIDE, CollectionView.Tab.SIDES], [Saga.RISE, CollectionView.Tab.RISES]]:
-		if key.begins_with(way[0]):
-			var named := key.substr(String(way[0]).length())
-			if way[1] == CollectionView.Tab.RISES:
-				return [way[1], named.to_int()] if named.is_valid_int() and named.to_int() < Growth.RISES.size() else []
-			return [way[1], named if way[1] == CollectionView.Tab.ENEMIES else StringName(named)]
-	return []
-
-
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
-
-
-func _exit_tree() -> void:
-	if is_instance_valid(_dresser):
-		_dresser.free()
 
 
 func is_open() -> bool:
@@ -115,8 +67,7 @@ func is_open() -> bool:
 
 
 func open(saga: Saga, raised: Array[Array]) -> void:
-	_saga = saga
-	_dresser.saga = saga
+	_deck = Cards.new(saga)
 	_raised = raised
 	_at = -1
 	for old: DealtCard in [_card, _gone]:
@@ -206,20 +157,9 @@ func _dress(now: bool) -> void:
 	if _card == null:
 		return
 	var one := _raised[_at]
-	var key: String = one[0]
-	var place := place_of(key)
-	# The collection dresses a card by the best he has held: for the old face that is put back for a moment.
-	var real := [_saga.best[key], _saga.rarest.get(key), _saga.rarest_kept.get(key)]
-	_saga.best[key] = one[2] if now else one[1]
-	_saga.rarest[key] = (one[4] if now else one[3]) if is_rarer(one) else _saga.rarest_of(key)
-	_saga.rarest_kept[key] = one[2] if now else one[1]
-	_dresser.dress(_card, place[0], place[1])
-	_saga.best[key] = real[0]
-	for kept: Array in [[_saga.rarest, real[1]], [_saga.rarest_kept, real[2]]]:
-		if kept[1] == null:
-			(kept[0] as Dictionary).erase(key)
-		else:
-			kept[0][key] = kept[1]
+	var place := Cards.at_key(one[0])
+	var rarity: int = (one[4] if now else one[3]) if is_rarer(one) else -1
+	CardFace.dress(_card, _deck, place[0], place[1], one[2] if now else one[1], rarity)
 	_card.price = ""
 
 
@@ -271,7 +211,7 @@ func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	var face := DealtCard.FACE * CARD_SCALE
 	var top := (size.y - face.y) / 2.0 - 0.0
-	var dead: bool = place_of(one[0])[0] == CollectionView.Tab.ENEMIES
+	var dead: bool = Cards.at_key(one[0])[0] == Cards.Kind.ENEMIES
 	var heading := ("You slew a rarer one" if dead else "You held a rarer one") if is_rarer(one) else "You slew a harder one" if dead else "You held a better one"
 	draw_string(font, Vector2(0, top - 30.0), heading, HORIZONTAL_ALIGNMENT_CENTER, size.x, TypeScale.LIST, Palette.GOLD)
 	var words := "%s  >  %s" % [sort_of(one, false), sort_of(one, true)] if _stage == SHOWN else sort_of(one, false)

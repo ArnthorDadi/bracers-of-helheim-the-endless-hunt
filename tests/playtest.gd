@@ -3832,13 +3832,13 @@ func _check_menu_pages() -> void:
 	await _choose("Collection")
 	await process_frame
 	var shelf := root.find_children("*", "CollectionView", true, false)[0] as CollectionView
-	var bag := shelf.saga
-	var tabs := CollectionView.Tab
+	var bag := shelf.deck.saga
+	var tabs := Cards.Kind
 	_expect("it opens on the first of seven tabs with the mark on Done, so a held Enter buys nothing: %s" % [shelf.tabs.titles],
 		shelf._tab == tabs.UPGRADES and shelf.tabs.titles == (["Upgrades", "Main skills", "Support skills", "Artifacts", "Secondary weapons", "Enemies", "Level-up cards"] as Array[String])
 		and root.gui_get_focus_owner() == shelf._done and not _has_button("New hunt"))
-	var skills := CollectionView.runes().filter(func(rune: Rune) -> bool: return rune.is_skill()).size()
-	var holds: Array[int] = [Boons.offered().size(), skills, CollectionView.runes().size() - skills, CollectionView.artifacts().size(), Growth.SIDE.size(), CollectionView.enemies().size(), Growth.RISES.size() - 1]
+	var skills := Cards.runes().filter(func(rune: Rune) -> bool: return rune.is_skill()).size()
+	var holds: Array[int] = [Boons.offered().size(), skills, Cards.runes().size() - skills, Cards.artifacts().size(), Growth.SIDE.size(), Cards.enemies().size(), Growth.RISES.size() - 1]
 	var suits: Array[int] = [DealtCard.Suit.RISE, DealtCard.Suit.RUNE, DealtCard.Suit.RUNE, DealtCard.Suit.ARTIFACT, DealtCard.Suit.WEAPON, DealtCard.Suit.RUNE, DealtCard.Suit.RISE]
 	var his := 0
 	var laid := true
@@ -3846,7 +3846,7 @@ func _check_menu_pages() -> void:
 	for tab: int in holds.size():
 		shelf.show_tab(tab)
 		await process_frame
-		his += shelf.count(tab)
+		his += shelf.deck.count(tab)
 		scrolled += int(shelf.pages() > 1)
 		var cards := shelf._cards
 		var window := shelf._shelf.get_global_rect()
@@ -3855,7 +3855,7 @@ func _check_menu_pages() -> void:
 			var here := cards[at].get_global_rect()
 			laid = laid and cards[at].suit == suits[tab] and cards[at].scale.x >= CollectionView.LEAST - 0.001
 			laid = laid and window.encloses(here)
-			laid = laid and cards[at].face_down == (tab > tabs.ARTIFACTS and not shelf.has(tab, shelf._keys[at]))
+			laid = laid and cards[at].face_down == (tab > tabs.ARTIFACTS and not shelf.deck.has(tab, shelf._keys[at]))
 			laid = laid and not range(at).any(func(other: int) -> bool: return other / CollectionView.SPREAD == at / CollectionView.SPREAD and cards[other].get_global_rect().intersects(here))
 	_expect("every tab holds all of its kind as cards of its game, side by side and none over another, and those with more than a page holds have more pages: %s" % [holds],
 		laid and scrolled == holds.filter(func(many: int) -> bool: return many > CollectionView.SPREAD).size())
@@ -3897,38 +3897,38 @@ func _check_menu_pages() -> void:
 	for key: Variant in shelf._keys:
 		shelf._look(tabs.ENEMIES, key)
 	await process_frame
-	var none_new := not shelf._keys.any(func(key: Variant) -> bool: return shelf.is_new(tabs.ENEMIES, key)) and not shelf._marks[tabs.ENEMIES].fresh
-	var stranger: String = shelf._keys.filter(func(key: Variant) -> bool: return not shelf.has(tabs.ENEMIES, key))[0]
+	var none_new := not shelf._keys.any(func(key: Variant) -> bool: return shelf.deck.is_new(tabs.ENEMIES, key)) and not shelf._marks[tabs.ENEMIES].fresh
+	var stranger: String = shelf._keys.filter(func(key: Variant) -> bool: return not shelf.deck.has(tabs.ENEMIES, key))[0]
 	bag.met.append(stranger)
 	shelf.show_tab(tabs.ENEMIES, false)
-	var was_new: bool = shelf.is_new(tabs.ENEMIES, stranger) and shelf._marks[tabs.ENEMIES].fresh
+	var was_new: bool = shelf.deck.is_new(tabs.ENEMIES, stranger) and shelf._marks[tabs.ENEMIES].fresh
 	(shelf.card(stranger) as Control).grab_focus()
 	await process_frame
 	await process_frame
-	_expect("what he comes by is marked new in the book and on its ribbon until the mark has been on it", none_new and was_new and not shelf.is_new(tabs.ENEMIES, stranger) and not shelf._marks[tabs.ENEMIES].fresh)
+	_expect("what he comes by is marked new in the book and on its ribbon until the mark has been on it", none_new and was_new and not shelf.deck.is_new(tabs.ENEMIES, stranger) and not shelf._marks[tabs.ENEMIES].fresh)
 	bag.met.erase(stranger)
-	bag.looked.erase(CollectionView._name_of(tabs.ENEMIES, stranger))
+	bag.looked.erase(Cards.name_of(tabs.ENEMIES, stranger))
 	# One a hunt has turned up better kept has a star on its card until the mark has been on it.
 	var best_before: Dictionary = bag.best.duplicate()
 	shelf.show_tab(tabs.ARTIFACTS, false)
 	shelf._look(tabs.ARTIFACTS, &"whetstone")
-	var no_star: bool = not shelf.is_raised(tabs.ARTIFACTS, &"whetstone")
+	var no_star: bool = not shelf.deck.is_raised(tabs.ARTIFACTS, &"whetstone")
 	bag.note_best(Saga.BEST_ARTIFACT + "whetstone", Keeping.MINT)
 	shelf._refresh()
-	var starred: bool = shelf.is_raised(tabs.ARTIFACTS, &"whetstone") and shelf._signed[shelf._keys.find(&"whetstone")][3] and not shelf.is_new(tabs.ARTIFACTS, &"whetstone")
+	var starred: bool = shelf.deck.is_raised(tabs.ARTIFACTS, &"whetstone") and shelf._signed[shelf._keys.find(&"whetstone")][3] and not shelf.deck.is_new(tabs.ARTIFACTS, &"whetstone")
 	(shelf.card(&"whetstone") as Control).grab_focus()
 	await process_frame
 	await process_frame
 	_expect("a card that is better kept than when he last looked has a star, until the mark has been on it",
-		no_star and starred and not shelf.is_raised(tabs.ARTIFACTS, &"whetstone") and not shelf._signed[shelf._keys.find(&"whetstone")][3])
+		no_star and starred and not shelf.deck.is_raised(tabs.ARTIFACTS, &"whetstone") and not shelf._signed[shelf._keys.find(&"whetstone")][3])
 	bag.best.clear()
 	bag.best.merge(best_before)
 	shelf.only_buyable = true
 	shelf.show_tab(tabs.UPGRADES, false)
-	var only: bool = shelf._keys.all(func(key: Variant) -> bool: return shelf.can_buy(tabs.UPGRADES, key)) and shelf._keys.size() < Boons.offered().size()
+	var only: bool = shelf._keys.all(func(key: Variant) -> bool: return shelf.deck.can_buy(tabs.UPGRADES, key)) and shelf._keys.size() < Boons.offered().size()
 	shelf.only_buyable = false
 	shelf.show_tab(tabs.ENEMIES)
-	var whole: Array[int] = shelf.in_all()
+	var whole: Array[int] = shelf.deck.in_all()
 	shelf.show_tab(tabs.UPGRADES)
 	var no_way_back: bool = not shelf._prev.visible and shelf._next.visible
 	shelf.show_tab(tabs.ARTIFACTS)
@@ -3965,7 +3965,7 @@ func _check_menu_pages() -> void:
 	_expect("a page turns on through the whole book, from one tab into the next and back", went_back and shelf._tab == tabs.MAINS and shelf.page() == 0)
 	shelf.show_tab(tabs.ENEMIES)
 	_expect("the Can buy ribbon leaves only what he can pay for, the ribbons count what is his, and the foot counts the whole book: %s" % [whole],
-		only and shelf._keys.size() == CollectionView.enemies().size() and shelf._marks[tabs.ENEMIES].count == "%d/%d" % [shelf.count(tabs.ENEMIES), shelf._keys.size()] and whole[0] == his and whole[1] == holds.reduce(func(sum: int, many: int) -> int: return sum + many, 0))
+		only and shelf._keys.size() == Cards.enemies().size() and shelf._marks[tabs.ENEMIES].count == "%d/%d" % [shelf.deck.count(tabs.ENEMIES), shelf._keys.size()] and whole[0] == his and whole[1] == holds.reduce(func(sum: int, many: int) -> int: return sum + many, 0))
 	(shelf.card("Spearmen") as Control).grab_focus()
 	await process_frame
 	_expect("an enemy he has met is shown large and says what to do about it", shelf._shown.title == "Spearmen" and shelf._shown.body.contains("thrust") and not shelf._shown.face_down and shelf._shown.draw_window.is_valid())
@@ -4010,7 +4010,7 @@ func _check_menu_pages() -> void:
 	_expect("a card that has just become his lies on its back and then turns over", hidden and unseen[2].is_shown() and shelf._shown.is_shown() and unseen[2].is_settled())
 	_expect("an artifact he has never held is shown dimmed, and souls buy its worn card: %s" % wanted,
 		offered and bag.seen.has(wanted) and bag.souls == had - artifact_price and bag.best_of(Saga.BEST_ARTIFACT + wanted) == Keeping.WORN and not unseen[2].aside and not shelf._buy.visible)
-	_expect("one he has is not for sale", not shelf.card(&"whetstone").aside and shelf.offer(tabs.ARTIFACTS, &"whetstone").is_empty())
+	_expect("one he has is not for sale", not shelf.card(&"whetstone").aside and shelf.deck.offer(tabs.ARTIFACTS, &"whetstone").is_empty())
 
 	bag.meet("Wolves")
 	bag.meet("Archers")
@@ -4086,7 +4086,7 @@ func _check_menu_pages() -> void:
 	var reach_before: Variant = Keeping.reach
 	bag.souls += 100
 	shelf._refresh()
-	var all_three: bool = shelf.kinds(tabs.MAINS, &"nifl") == ([Keeping.WORN, Keeping.PLAIN, Keeping.MINT] as Array[int]) and shelf._extras.size() == 2 and shelf._bars.size() == 2 and shelf._bars[0].text == "Remove" and shelf._shown.scale.x < CollectionView.LIFTED
+	var all_three: bool = shelf.deck.keepings(tabs.MAINS, &"nifl") == ([Keeping.WORN, Keeping.PLAIN, Keeping.MINT] as Array[int]) and shelf._extras.size() == 2 and shelf._bars.size() == 2 and shelf._bars[0].text == "Remove" and shelf._shown.scale.x < CollectionView.LIFTED
 	var had_souls := bag.souls
 	var worn_first: bool = not bag.bar(frost_key, Keeping.PLAIN) and shelf._bars[1].locked == "Worn first" and bag.souls == had_souls
 	shelf._bars[0].chosen.emit()
@@ -4094,7 +4094,7 @@ func _check_menu_pages() -> void:
 	var no_worn: bool = bag.is_barred(frost_key, Keeping.WORN) and bag.souls == had_souls - Saga.bar_price(frost_key, Keeping.WORN) and Saga.bar_price(frost_key, Keeping.WORN) == Saga.card_price(frost_key) and Keeping.within(frost_key, Keeping.WORN) == Keeping.PLAIN and Keeping.within(frost_key, Keeping.PLAIN) == Keeping.PLAIN and shelf._bars[0].text == "Put back" and shelf._extras[0].aside
 	shelf._bars[1].chosen.emit()
 	Keeping.limit(bag.best, bag.known, bag.barred)
-	var refined: bool = Keeping.is_refined(frost_key) and is_equal_approx(Keeping.legendary_chance(frost_key, 0.04), 0.1) and is_equal_approx(Keeping.legendary_chance(Saga.BEST_RUNE + "mjolnir", 0.04), 0.04) and shelf.is_refined(tabs.MAINS, &"nifl") and shelf._says.text.begins_with("Worn and plain are out")
+	var refined: bool = Keeping.is_refined(frost_key) and is_equal_approx(Keeping.legendary_chance(frost_key, 0.04), 0.1) and is_equal_approx(Keeping.legendary_chance(Saga.BEST_RUNE + "mjolnir", 0.04), 0.04) and shelf.deck.is_refined(tabs.MAINS, &"nifl") and shelf._says.text.begins_with("Worn and plain are out")
 	var only_mint: bool = bag.souls == had_souls - Saga.bar_price(frost_key, Keeping.WORN) - Saga.bar_price(frost_key, Keeping.PLAIN) and Keeping.within(frost_key, Keeping.WORN) == Keeping.MINT and Keeping.within(frost_key, Keeping.PLAIN) == Keeping.MINT and Saga.bar_price(frost_key, Keeping.PLAIN) > Saga.bar_price(frost_key, Keeping.WORN)
 	had_souls = bag.souls
 	# They come back the other way: the worn waits for the plain.

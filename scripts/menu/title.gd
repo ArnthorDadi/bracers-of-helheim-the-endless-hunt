@@ -103,7 +103,7 @@ func first_skill() -> StringName:
 
 func show_collection() -> void:
 	var page := CollectionView.new()
-	page.saga = _saga
+	page.deck = Cards.new(_saga)
 	_open_screen(page)
 
 
