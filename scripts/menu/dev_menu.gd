@@ -558,13 +558,13 @@ func _enemy_icon(kind: StringName) -> Callable:
 
 
 func _stand(frame: Icon, kind: StringName, side: float) -> void:
-	var scene := "draugr" if Bare.ELITES.has(kind) else String(kind)
-	var enemy: Draugr = (load("res://scenes/%s.tscn" % scene) as PackedScene).instantiate()
+	var foe := Foes.of(kind)
+	var enemy: Draugr = foe.scene().instantiate()
 	enemy.setup(main.level, main.player.ground)
 	enemy.process_mode = Node.PROCESS_MODE_DISABLED
 	frame.add_child(enemy)
-	if Bare.ELITES.has(kind):
-		enemy.make_elite(Bare.ELITES.find(kind))
+	if foe.rank == Foe.Rank.ELITE:
+		enemy.make_elite(Foes.elites().find(foe))
 		enemy._body.modulate = enemy.elite_color
 	enemy._bar.visible = false
 	if enemy is ShieldBearer:
@@ -750,8 +750,8 @@ func _fill_enemies() -> void:
 	_add_panel(500.0)
 	var rows := _add_list(LEFT, 500.0 - GAP)
 	var chosen: Button
-	for row: Array in Bare.KINDS:
-		var kind: StringName = row[0]
+	for foe: Foe in Foes.all:
+		var kind := foe.id
 		var entry := _entry(rows, _enemy_icon(kind), DevWords.row_name(kind), "-", func() -> void: choose_foe(kind))
 		entry.set_meta(&"kind", kind)
 		var has := entry.get_node(^"Line/Words").get_child(1) as Label
@@ -779,9 +779,9 @@ func choose_foe(kind: StringName, anew := false) -> void:
 		return
 	if anew:
 		_lit = null
-	var words := func() -> Array: return [DevWords.row_name(kind), DevWords.KINDS[kind], DevWords.enemy(main, kind)]
+	var words := func() -> Array: return [DevWords.row_name(kind), Foes.of(kind).told, DevWords.enemy(main, kind)]
 	_show(entry, _enemy_icon(kind), words)
-	var boss := Bare.BOSSES.has(kind)
+	var boss := Foes.of(kind).rank == Foe.Rank.BOSS
 	for column: int in Bare.columns(kind):
 		var row := _entry(_own, _drawn([&"foe_health", &"foe_damage", &"foe_speed", &"length"][column]), ["Health", "Damage", "Speed", "First stage *"][column], "")
 		var least: float = [10.0 if boss else 1.0, 0.0, 0.0, 1.0][column]

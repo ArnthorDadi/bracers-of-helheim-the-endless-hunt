@@ -53,9 +53,9 @@ static func artifacts() -> Array[StringName]:
 ## Every enemy there is to meet, by name: the kinds of the dead with a way of their own, then the bosses.
 static func enemies() -> Array[String]:
 	var names: Array[String] = []
-	for kind: Array in Bestiary.KINDS:
-		names.append(kind[0])
-	return names + Level.BOSS_TITLES
+	for foe: Foe in Foes.with_cards():
+		names.append(foe.title)
+	return names
 
 
 ## What the best of this is kept under in the saga, or "" for an upgrade, which has no keeping.
@@ -95,7 +95,7 @@ func has(kind: int, key: Variant) -> bool:
 
 ## Whether he has seen this enemy. A boss he has slain he has met, whatever his save says of it.
 func has_met(title: String) -> bool:
-	var boss := Level.BOSS_TITLES.find(title)
+	var boss := Foes.boss_at(title)
 	return saga.met.has(title) or (boss >= 0 and saga.trophies[boss] > 0)
 
 

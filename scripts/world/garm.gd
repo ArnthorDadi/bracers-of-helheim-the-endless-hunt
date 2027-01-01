@@ -37,7 +37,7 @@ var _heading := 1.0
 
 func setup(p_level: Level, at: Vector2) -> void:
 	super(p_level, at)
-	title = "Garm, Hound of Hel"
+	title = Foes.of(kind).title
 	short_name = "Garm"
 	# He stands on stages 3, 6 and 9 too, so his words must not claim the end: the last stage has its own.
 	subtitle = "He guards the road to Hel"
@@ -51,7 +51,7 @@ func setup(p_level: Level, at: Vector2) -> void:
 
 
 func _raise(at: Vector2) -> void:
-	level.wake(level.spawn(Level.WOLF, at))
+	level.wake(level.spawn(Foes.of(&"wolf").scene(), at))
 
 
 func _think(delta: float) -> void:

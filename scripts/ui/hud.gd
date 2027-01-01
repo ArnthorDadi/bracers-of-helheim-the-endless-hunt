@@ -418,7 +418,7 @@ func _draw_boss_bar() -> void:
 		if fades > 0.0:
 			var ways: Array[String] = [Level.way_of(level.boss.title)]
 			if level.boss.has_learned():
-				ways.append(Level.LEARNED_WAYS[maxi(0, Level.BOSS_TITLES.find(level.boss.title))])
+				ways.append(Foes.bosses()[maxi(0, Foes.boss_at(level.boss.title))].learned)
 			for i: int in ways.size():
 				_centered(ways[i], 98 + BOSS_DOWN + i * 22, TypeScale.BODY, Color(Palette.TEXT, fades))
 	var bar := _boss_health.draw(self, Rect2(size.x / 2.0 - 240, 52 + BOSS_DOWN, 480, BOSS_TALL), BOSS_FILL, BOSS_FRAME, _boss_filled)

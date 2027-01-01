@@ -34,9 +34,6 @@ var _aim_line := Node2D.new()
 
 func setup(p_level: Level, at: Vector2) -> void:
 	super(p_level, at)
-	tip_title = "Seidkonur"
-	tip = Bestiary.tip(tip_title)
-	kind_name = "Seidkona"
 	shard_worth = Growth.RARE
 	_bolt_left = randf_range(0.6, 1.8)
 	_mend_left = randf_range(2.0, MEND_REST)

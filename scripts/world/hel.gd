@@ -6,7 +6,7 @@ extends Seer
 
 const TITLE := "Hel, Queen of the Dead"
 
-## Against the seer's numbers (Bare.KINDS).
+## Against the seer's numbers (Foe).
 const HEL_HEALTH := 2.0
 const HEL_DAMAGE := 1.35
 const HEL_COLOR := Color(0.62, 0.9, 1.3)

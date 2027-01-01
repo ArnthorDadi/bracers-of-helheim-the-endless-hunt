@@ -16,10 +16,7 @@ var _blast: Blast
 
 func setup(p_level: Level, at: Vector2) -> void:
 	super(p_level, at)
-	tip_title = "Bloated draugr"
-	kind_name = "Bloated %s" % kind_name
 	shard_worth = Growth.RARE
-	tip = Bestiary.tip(tip_title)
 	radius = 22.0
 	bar_height = 100.0
 	knockback_taken = 0.35

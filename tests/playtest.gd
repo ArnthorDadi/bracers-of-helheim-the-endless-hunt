@@ -282,9 +282,9 @@ func _bare_run(map_seed: int) -> void:
 	# BARE=1.2,0.8 tries the dead with 1.2 times their health and 0.8 times their damage; BARE_SKILLS=mjolnir,storm only those skills.
 	var knobs := OS.get_environment("BARE").split_floats(",", false)
 	if knobs.size() == 2:
-		for row: Array in Bare.KINDS:
+		for foe: Foe in Foes.all:
 			for column: int in 2:
-				Bare.set_kind(row[0], column, row[3 + column] * knobs[column])
+				Bare.set_kind(foe.id, column, Bare.kind_shipped(foe.id)[column] * knobs[column])
 	var only := OS.get_environment("BARE_SKILLS").split(",", false)
 	for skill: Array in Bare.SKILLS:
 		if not only.is_empty() and not only.has(String(skill[0])):
@@ -524,7 +524,7 @@ func _check_first_hunt() -> void:
 	var stand_in := card._stage.level.player.ground
 	for frame: int in 300:
 		await process_frame
-		thrusts += int((shown as Spearman).is_thrusting())
+		thrusts += int((shown as Spearman).is_striking())
 	Input.action_release(&"move_right")
 	_expect("there he does what he does, again and again: %d frames of it" % thrusts, thrusts > 30)
 	_expect("while the real one waits, and nothing is taken from the hunter on the card", spearman.ground == stood and card._stage.level.player.ground == stand_in and player.health == player.max_health())
@@ -554,7 +554,7 @@ func _check_first_hunt() -> void:
 	_expect("the next hunt has no lessons, and no keys on the floor", level.lessons.is_empty() and level._signs.is_empty() and level.foes_in(_next_fight()).size() >= 4)
 	player.ground = level.map.boss_at() + Vector2(0, 150)
 	await _frames(60)
-	_expect("before a boss the fight stands still too: %s" % card.heading, card.visible and paused and card.heading == Level.BOSS_TITLES[0] and card.line.contains("boss") and card._said.text == Level.BOSS_WAYS[0] and card._stage.shown is Jarl)
+	_expect("before a boss the fight stands still too: %s" % card.heading, card.visible and paused and card.heading == Foes.bosses()[0].title and card.line.contains("boss") and card._said.text == Foes.bosses()[0].advice and card._stage.shown is Jarl)
 	# Left to himself he would only slam and leap: the rest he does when he is hurt. The card takes him through it.
 	var jarl := card._stage.shown as Jarl
 	var stood_before := level.enemies.size()
@@ -588,7 +588,7 @@ func _check_first_hunt() -> void:
 	await _frames(20)
 	player.ground = level.map.boss_at() + Vector2(0, 150)
 	await _frames(60)
-	_expect("in the next phase he has learned something, and the card says only that: %s" % card._said.text, card.visible and card._said.text == Level.LEARNED_WAYS[0])
+	_expect("in the next phase he has learned something, and the card says only that: %s" % card._said.text, card.visible and card._said.text == Foes.bosses()[0].learned)
 	card.go_on()
 	await _frames(3)
 	# Asked for in the settings, all of it comes again.
@@ -757,7 +757,7 @@ func _check_rounds() -> void:
 			for lord: Boss in level.lords():
 				if not met.has(lord):
 					met.append(lord)
-					came.append([Level.BOSS_TITLES.find(lord.title), roundi(lord.max_health), lord.has_learned()])
+					came.append([Foes.boss_at(lord.title), roundi(lord.max_health), lord.has_learned()])
 					lord._timer = 100.0
 			most = maxi(most, level.lords().size())
 			if level.lords().size() == Bare.lords_most or level.coming.is_empty() and level._entering < 0.0:
@@ -897,7 +897,7 @@ func _check_bare() -> void:
 		is_equal_approx(player.casting.skills[0].cooldown, 1.3) and is_equal_approx(player.casting.skills[0].hit_damage(), 59.0) and is_equal_approx(RuneLibrary.find(&"jotunn").damage, 59.0))
 	# A number of an enemy is the number: what it says is what he has, and what his blow takes.
 	var off: Array = level.enemies.filter(func(one: Draugr) -> bool:
-		var has := Bare.numbers_of(Bare.ELITES[one.elite_at] if one.elite_at >= 0 else one.kind)
+		var has := Bare.numbers_of(Foes.elites()[one.elite_at].id if one.elite_at >= 0 else one.kind)
 		return one.max_health != has.x or one.damage != has.y or absf(one._speed / has.z - 1.0) > 0.16)
 	_expect("each has the plain numbers of its kind: %s" % [off], off.is_empty())
 	var before_blow := player.health
@@ -983,7 +983,7 @@ func _check_plain_start() -> void:
 		enemy.ground = Vector2(-9999, -9999)
 	var row: Array[Draugr] = []
 	for x: float in [90.0, 100.0, 150.0]:
-		var foe := _main.level.spawn(Level.DRAUGR, player.ground + Vector2(x, 0.0))
+		var foe := _main.level.spawn(Foes.of(&"draugr").scene(), player.ground + Vector2(x, 0.0))
 		foe.max_health = 5000.0
 		foe.health = 5000.0
 		foe.set_process(false)
@@ -1014,7 +1014,7 @@ func _check_lock_on() -> void:
 		var foes: Array[Draugr] = []
 		var places: Dictionary[Draugr, Vector2] = {}
 		for off: Vector2 in [Vector2(80, 0), Vector2(160, 0), Vector2(0, 170)]:
-			var foe := level.spawn(Level.DRAUGR, home + off)
+			var foe := level.spawn(Foes.of(&"draugr").scene(), home + off)
 			foe.max_health = 5000.0
 			foe.health = 5000.0
 			foes.append(foe)
@@ -1126,7 +1126,7 @@ func _check_range_ring() -> void:
 			enemy.ground = Vector2(-9999, -9999)
 		Settings.auto_fire = true
 		await _frames(30)
-		var foe := _main.level.spawn(Level.DRAUGR, player.ground)
+		var foe := _main.level.spawn(Foes.of(&"draugr").scene(), player.ground)
 		var mark := func(at: float) -> bool:
 			foe.ground = player.ground + Vector2(at + foe.radius, 0)
 			return foe.ground.distance_to(player.ground) - foe.radius <= RangeRing.reach_of(player)
@@ -1166,7 +1166,7 @@ func _check_hrim() -> void:
 	var turn := way.angle()
 	Bare.deathless = true
 	var stand := func(offset: Vector2) -> Draugr:
-		var foe := level.spawn(Level.DRAUGR, player.ground + offset.rotated(turn))
+		var foe := level.spawn(Foes.of(&"draugr").scene(), player.ground + offset.rotated(turn))
 		foe.ground = player.ground + offset.rotated(turn)
 		foe.set_process(false)
 		foe.max_health = 5000.0
@@ -1372,7 +1372,7 @@ func _check_scarce_health() -> void:
 	bag.take_artifact(&"kettle")
 	var kill := func(count: int) -> void:
 		for i: int in count:
-			var foe := level.spawn(Level.DRAUGR, player.ground + Vector2(600, 0))
+			var foe := level.spawn(Foes.of(&"draugr").scene(), player.ground + Vector2(600, 0))
 			level.on_enemy_died(foe)
 			foe.queue_free()
 	level.levels = false
@@ -1383,13 +1383,13 @@ func _check_scarce_health() -> void:
 	# One of the dead that rose mint leaves a soul where he falls. A worn one leaves none.
 	var souls_then: int = _main.keep.souls
 	var tally_then: int = player.tally.souls
-	var worn_foe := level.spawn(Level.DRAUGR, player.ground + Vector2(600, 0))
+	var worn_foe := level.spawn(Foes.of(&"draugr").scene(), player.ground + Vector2(600, 0))
 	worn_foe.tip_title = "Archers"
 	worn_foe.kept = Keeping.MINT
 	level.on_enemy_died(worn_foe)
 	worn_foe.queue_free()
 	var none_for_worn: bool = _main.keep.souls == souls_then
-	var mint_foe := level.spawn(Level.DRAUGR, player.ground + Vector2(600, 0))
+	var mint_foe := level.spawn(Foes.of(&"draugr").scene(), player.ground + Vector2(600, 0))
 	mint_foe.tip_title = "Archers"
 	mint_foe.kept = Keeping.MINT
 	mint_foe.rare = Keeping.LEGENDARY
@@ -1716,7 +1716,7 @@ func _check_shut_rooms() -> void:
 	await _frames(10)
 	_expect("a side room never shuts", level.shut_room == null and level.map.room_at(DungeonMap.to_cell(player.ground)) == sides[0])
 	player.ground = DungeonMap.to_ground(Vector2(room.middle()) + Vector2(2, 2))
-	level.spawn(Level.DRAUGR, player.ground + Vector2(100, 0))
+	level.spawn(Foes.of(&"draugr").scene(), player.ground + Vector2(100, 0))
 	await _frames(10)
 	_expect("it does not shut again", level.shut_room == null)
 	_main._start_bare_stage(2)
@@ -1744,7 +1744,7 @@ func _check_dev() -> void:
 	_expect("nothing is changed at first", not Bare.is_tuned())
 	# Everything on the pages is explained, and asking changes nothing.
 	var silent: Array = Bare.NUMBERS.filter(func(row: Array) -> bool: return DevWords.number(row).length() < 40 or DevWords.number_now(_main, row[0]) == "")
-	silent.append_array(Bare.KINDS.filter(func(row: Array) -> bool: return DevWords.KINDS.get(row[0], "") == "" or DevWords.enemy(_main, row[0]) == "" or DevWords.enemy_short(_main, row[0]) == ""))
+	silent.append_array(Foes.all.filter(func(foe: Foe) -> bool: return foe.told == "" or DevWords.enemy(_main, foe.id) == "" or DevWords.enemy_short(_main, foe.id) == "").map(func(foe: Foe) -> StringName: return foe.id))
 	_expect("every number and every enemy is explained: %s" % [silent], silent.is_empty())
 	var asked_before := [player.casting.skills[0].hit_damage(), player.max_health(), player.inventory.artifacts.held.size(), level.depth, level.enemies.size()]
 	for one: Array in Artifacts.ALL:
@@ -1836,7 +1836,7 @@ func _check_dev() -> void:
 	_expect("so does he: %d of %d" % [player.health, player.max_health()], is_equal_approx(player.max_health(), 300.0) and is_equal_approx(player.health, 150.0) and is_equal_approx(player.casting.skills[0].hit_damage(), was[4]))
 	# A new one is as strong as those who were turned.
 	seed(4)
-	var late := level.spawn(Level.DRAUGR, foe.ground)
+	var late := level.spawn(Foes.of(&"draugr").scene(), foe.ground)
 	_expect("whoever comes later is as strong", late.max_health == 26.0 and late.damage == 11.0)
 	Bare.supports[0] = &"splinter"
 	Bare.levels[0] = 5
@@ -1895,14 +1895,14 @@ func _check_dev() -> void:
 	menu.turn_kind(&"archer", 0, 30.0)
 	menu.turn_kind(&"archer", 1, 0.0)
 	menu.turn_kind(&"archer", 2, 95.0)
-	menu.turn_kind(Bare.ELITES[elite.elite_at], 0, 200.0)
+	menu.turn_kind(Foes.elites()[elite.elite_at].id, 0, 200.0)
 	menu.turn_kind(level.boss.kind, 0, 500.0)
 	_expect("one kind is turned and no other: archers, elites, this boss", archer.max_health == 30.0 and archer.damage == 0.0 and is_equal_approx(archer._speed, one_was[2] * 0.5)
 		and plain.max_health == one_was[3] and elite.max_health == 200.0 and level.boss.max_health == 500.0 and level.boss._speed == one_was[6])
 	menu.turn_kind(&"archer", 1, 9.0)
 	_expect("a blow turned to nothing comes back", is_equal_approx(archer.damage, one_was[1]))
-	var fresh := level.spawn(Level.ARCHER, archer.ground)
-	var fresh_boss := level.spawn(Level.BOSSES[level.boss_kind], archer.ground)
+	var fresh := level.spawn(Foes.of(&"archer").scene(), archer.ground)
+	var fresh_boss := level.spawn(Foes.bosses()[level.boss_kind].scene(), archer.ground)
 	_expect("who comes later is the same, a boss's pace too", is_equal_approx(fresh.max_health, archer.max_health) and is_equal_approx(fresh.damage, archer.damage) and is_equal_approx(fresh_boss._speed, level.boss._speed) and is_equal_approx(fresh_boss.max_health, level.boss.max_health))
 	menu._foe = &"draugr"
 	menu._scrolled.clear()
@@ -1971,7 +1971,7 @@ func _check_dev() -> void:
 	level.shard_luck = 100.0
 	var growth := player.inventory.growth
 	for kills: int in Growth.need(1):
-		var foe_near := level.spawn(Level.DRAUGR, player.ground + Vector2(260, 0))
+		var foe_near := level.spawn(Foes.of(&"draugr").scene(), player.ground + Vector2(260, 0))
 		foe_near.take_hit({&"physical": 100000.0}, Vector2.ZERO, Vector2.RIGHT)
 		for node: Node in level.actors.get_children():
 			if node is ExpShard and not node.is_queued_for_deletion():
@@ -2407,21 +2407,21 @@ func _check_hit_stops() -> void:
 	var frozen := func() -> bool: return Engine.time_scale < 1.0
 	player.take_damage(player.max_health() * 0.3)
 	_expect("a plain hit never freezes time", not frozen.call())
-	level.spawn(Level.DRAUGR, near).take_hit({&"physical": 1e6}, Vector2.RIGHT)
+	level.spawn(Foes.of(&"draugr").scene(), near).take_hit({&"physical": 1e6}, Vector2.RIGHT)
 	_expect("one plain kill never freezes time", not frozen.call())
 	player.place(player.ground)
 	player._grace_left = 0.0
 	player.take_damage(1.0, true)
 	_expect("a heavy hit freezes time", frozen.call())
 	level.hit_stop.cancel()
-	var elite := level.spawn(Level.DRAUGR, near)
+	var elite := level.spawn(Foes.of(&"draugr").scene(), near)
 	elite.make_elite(0)
 	elite.take_hit({&"physical": 1e6}, Vector2.RIGHT)
 	_expect("an elite kill freezes time", frozen.call())
 	level.hit_stop.cancel()
 	await process_frame
 	for i: int in Level.MASS_KILL:
-		level.spawn(Level.DRAUGR, near).take_hit({&"physical": 1e6}, Vector2.RIGHT)
+		level.spawn(Foes.of(&"draugr").scene(), near).take_hit({&"physical": 1e6}, Vector2.RIGHT)
 	_expect("many kills at once freeze time", frozen.call())
 	level.hit_stop.cancel()
 	_expect("a boss is never slain outright, however weak", not level.boss.cull(1.0, Vector2.RIGHT) and level.boss.health > 0.0)
@@ -2461,11 +2461,11 @@ func _check_hit_reactions() -> void:
 	for elite: int in [-1, 1]:
 		# On the left it faces right, on the right it faces left.
 		var side := 1.0 if elite < 0 else -1.0
-		var enemy := level.spawn(Level.DRAUGR, _main.player.ground + Vector2(200 * side, 0))
+		var enemy := level.spawn(Foes.of(&"draugr").scene(), _main.player.ground + Vector2(200 * side, 0))
 		var asleep := enemy._body.scale.y
 		if elite >= 0:
 			enemy.make_elite(elite)
-			asleep *= float(Draugr.ELITES[elite][2])
+			asleep *= float(Foes.elites()[elite].size)
 		_expect("sleepers are drawn at full size", is_equal_approx(enemy._body.scale.y, asleep))
 		level.wake(enemy)
 		await process_frame
@@ -2573,7 +2573,7 @@ func _check_supports() -> void:
 	# Leaving the map before the second hit. The same floor again, so it would land on the target.
 	player.casting.cast(0)
 	_arena()
-	var target := level.spawn(Level.DRAUGR, player.ground)
+	var target := level.spawn(Foes.of(&"draugr").scene(), player.ground)
 	target.set_process(false)
 	for i: int in 40:
 		await process_frame
@@ -2587,7 +2587,7 @@ func _check_supports() -> void:
 	var kills_then := level.kills
 	_expect("a skill with Hel's Claim leaves an enemy over 15% health alone and slays one at 15%, and a skill without it slays no one",
 		spared and claimed.finish(target, Vector2.RIGHT) and target.health <= 0.0 and level.kills == kills_then + 1
-		and not SkillUse.of(SkillSpec.new()).finish(level.spawn(Level.DRAUGR, player.ground + Vector2(40, 0)), Vector2.RIGHT))
+		and not SkillUse.of(SkillSpec.new()).finish(level.spawn(Foes.of(&"draugr").scene(), player.ground + Vector2(40, 0)), Vector2.RIGHT))
 	await _close()
 
 
@@ -2603,7 +2603,7 @@ func _hits_on_row(runes: Array[StringName], way: Vector2, gap: float, twice := f
 	bag.changed.emit()
 	var row: Array[Draugr] = []
 	for i: int in 3:
-		var target := level.spawn(Level.DRAUGR, player.ground + way * gap * (i + 1))
+		var target := level.spawn(Foes.of(&"draugr").scene(), player.ground + way * gap * (i + 1))
 		target.max_health = 100000.0
 		target.health = target.max_health
 		# They stand still and do no harm.
@@ -3038,7 +3038,7 @@ func _check_end_bosses() -> void:
 	_main.start_map(Bare.ROUND + 1, 5, Bare.realm_of(Bare.ROUND + 1))
 	var learned := _main.level.boss
 	_expect("in the second he has learned, is stronger, and still calls twice",
-		learned.has_learned() and learned.max_health > Bare.numbers_of(Bare.BOSSES[_main.level.boss_kind]).x and learned._summons_left == 2)
+		learned.has_learned() and learned.max_health > Bare.numbers_of(Foes.bosses()[_main.level.boss_kind].id).x and learned._summons_left == 2)
 	_main.player.place(_main.level.map.constrain(learned.ground + Vector2(-400, 0), 14.0))
 	_main.player._grace_left = 99.0
 	_main.level.wake(learned)
@@ -4426,7 +4426,7 @@ func _check_bloated() -> void:
 			enemy.queue_free()
 		level.ambushes.clear()
 		player.health = player.max_health()
-		var bloated := level.spawn(Level.BLOATED, player.ground + way) as Bloated
+		var bloated := level.spawn(Foes.of(&"bloated").scene(), player.ground + way) as Bloated
 		level.wake(bloated)
 		return bloated
 	var wait := func(frames: int) -> void:
@@ -4439,8 +4439,8 @@ func _check_bloated() -> void:
 	_expect("an elite of his kind is far tougher: %s, health x%.1f" % [big.elite_name, big.max_health / plain_health],
 		big.elite_name.begins_with("Hulking") and big.max_health > plain_health * 4.0)
 	var bloated: Bloated = place.call(Vector2(260, 0))
-	var friend := level.spawn(Level.DRAUGR, bloated.ground + Vector2(60, 0))
-	var far := level.spawn(Level.DRAUGR, bloated.ground + Vector2(0, 200))
+	var friend := level.spawn(Foes.of(&"draugr").scene(), bloated.ground + Vector2(60, 0))
+	var far := level.spawn(Foes.of(&"draugr").scene(), bloated.ground + Vector2(0, 200))
 	var kills := level.kills
 	bloated.take_hit({&"physical": 1e6}, Vector2(200, 0))
 	await wait.call(10)
@@ -4540,7 +4540,7 @@ func _check_marks() -> void:
 	var level := _main.level
 	level.player.health = 1e9
 	var drawn := [0]
-	var draugr := level.spawn(Level.DRAUGR, level.player.ground + Vector2(30, 0))
+	var draugr := level.spawn(Foes.of(&"draugr").scene(), level.player.ground + Vector2(30, 0))
 	draugr.max_health = 1e6
 	draugr.health = 1e6
 	draugr.draw.connect(func() -> void: drawn[0] += 1)
@@ -4578,7 +4578,7 @@ func _check_hexer() -> void:
 	player.place(home + Vector2(0, 120))
 	player._grace_left = 0.0
 	player.health = player.max_health()
-	var hexer := level.spawn(Level.HEXER, home + Vector2(0, -20)) as Hexer
+	var hexer := level.spawn(Foes.of(&"hexer").scene(), home + Vector2(0, -20)) as Hexer
 	level.wake(hexer)
 	var waited := 0
 	while curses.call().is_empty() and waited < 300:
@@ -4618,8 +4618,8 @@ func _check_elite_deaths() -> void:
 	_arena(2)
 	Ailments.on = true
 	var kind := func(trait_name: StringName) -> int:
-		for i: int in Draugr.ELITES.size():
-			if Draugr.ELITES[i][-1] == trait_name:
+		for i: int in Foes.elites().size():
+			if Foes.elites()[i].trait_name == trait_name:
 				return i
 		return -1
 	var blasts := func() -> Array:
@@ -4641,8 +4641,8 @@ func _check_elite_deaths() -> void:
 		for i: int in frames:
 			await process_frame
 
-	var volatile: Draugr = place.call(&"bursts", Vector2(Draugr.VOLATILE_RADIUS - 20.0, 0), Level.DRAUGR)
-	var friend := level.spawn(Level.DRAUGR, volatile.ground + Vector2(60, 0))
+	var volatile: Draugr = place.call(&"bursts", Vector2(Draugr.VOLATILE_RADIUS - 20.0, 0), Foes.of(&"draugr").scene())
+	var friend := level.spawn(Foes.of(&"draugr").scene(), volatile.ground + Vector2(60, 0))
 	friend._speed = 0.0
 	volatile.take_hit({&"physical": 1e6}, Vector2(200, 0))
 	await wait.call(10)
@@ -4651,17 +4651,17 @@ func _check_elite_deaths() -> void:
 	_expect("the blast hurts the player and no draugr beside it", player.health < player.max_health() and is_instance_valid(friend) and friend.health == friend.max_health and blasts.call().is_empty())
 	friend.take_hit({&"physical": 1e6}, Vector2.ZERO)
 
-	volatile = place.call(&"bursts", Vector2(Draugr.VOLATILE_RADIUS + 40.0, 0), Level.DRAUGR)
+	volatile = place.call(&"bursts", Vector2(Draugr.VOLATILE_RADIUS + 40.0, 0), Foes.of(&"draugr").scene())
 	volatile.take_hit({&"physical": 1e6}, Vector2(200, 0))
 	await wait.call(70)
 	_expect("a step back is enough", player.health == player.max_health())
 
-	volatile = place.call(&"bursts", Vector2(80, 0), Level.DRAUGR)
+	volatile = place.call(&"bursts", Vector2(80, 0), Foes.of(&"draugr").scene())
 	volatile.take_hit({&"ice": 1e6}, Vector2(200, 0))
 	await wait.call(70)
 	_expect("killed chilled, he does not burst", blasts.call().is_empty() and player.health == player.max_health())
 
-	for scene: PackedScene in [Level.DRAUGR, Level.WOLF]:
+	for scene: PackedScene in [Foes.of(&"draugr").scene(), Foes.of(&"wolf").scene()]:
 		var twin_souled: Draugr = place.call(&"splits", Vector2(200, 0), scene)
 		var kills := level.kills
 		twin_souled.take_hit({&"physical": 1e6}, Vector2(200, 0))
@@ -4727,7 +4727,7 @@ func _check_shield_bearer() -> void:
 	var home := level.map.boss_at()
 	player.place(home + Vector2(0, 300))
 	player._grace_left = 100.0
-	var bearer := level.spawn(Level.SHIELD_BEARER, home) as ShieldBearer
+	var bearer := level.spawn(Foes.of(&"shield_bearer").scene(), home) as ShieldBearer
 	bearer.max_health = 1000.0
 	bearer.health = 1000.0
 	bearer._speed = 0.0
@@ -4762,11 +4762,11 @@ func _check_garm() -> void:
 	var player := _main.player
 	_main.start_map(3, 11)
 	await process_frame
-	_expect("Garm is the last to join the first three", level.coming.map(func(lord: Vector2i) -> int: return lord.x) == [1, 2] and Level.BOSSES[2] == Level.BOSSES[level.coming[-1].x])
+	_expect("Garm is the last to join the first three", level.coming.map(func(lord: Vector2i) -> int: return lord.x) == [1, 2] and Foes.bosses()[2].scene() == Foes.bosses()[level.coming[-1].x].scene())
 	level.coming.clear()
 	level.boss.free()
 	level.enemies = level.enemies.filter(func(enemy: Variant) -> bool: return is_instance_valid(enemy))
-	level.boss = level.spawn(Level.BOSSES[2], level.map.boss_at()) as Boss
+	level.boss = level.spawn(Foes.bosses()[2].scene(), level.map.boss_at()) as Boss
 	var garm := level.boss as Garm
 	for enemy: Draugr in level.enemies.duplicate():
 		if enemy != garm:
@@ -4826,7 +4826,7 @@ func _check_garm() -> void:
 	await process_frame
 	garm.take_hit({&"physical": 1e9}, Vector2.RIGHT)
 	await process_frame
-	_expect("his charge dies with him", shown.call(Lane).size() <= Wolf.MOST_POUNCING and level.boss == null)
+	_expect("his charge dies with him", shown.call(Lane).size() <= Foes.of(&"wolf").most_at_once and level.boss == null)
 	await _close()
 
 
@@ -4845,9 +4845,9 @@ func _check_chanter() -> void:
 	var home := level.map.boss_at()
 	player.place(home + Vector2(0, 300))
 	player._grace_left = 100.0
-	var chanter := level.spawn(Level.CHANTER, home) as Chanter
-	var near := level.spawn(Level.DRAUGR, home + Vector2(100, 0))
-	var far := level.spawn(Level.DRAUGR, home + Vector2(Chanter.REACH_OF_CHANT + 200.0, 0))
+	var chanter := level.spawn(Foes.of(&"chanter").scene(), home) as Chanter
+	var near := level.spawn(Foes.of(&"draugr").scene(), home + Vector2(100, 0))
+	var far := level.spawn(Foes.of(&"draugr").scene(), home + Vector2(Chanter.REACH_OF_CHANT + 200.0, 0))
 	for enemy: Draugr in [chanter, near, far]:
 		enemy.max_health = 1000.0
 		enemy.health = 1000.0
@@ -4887,7 +4887,7 @@ func _check_wolves() -> void:
 	var wolf_pack := _mustered(&"wolves")
 	_expect("later a pack of wolves is wolves only, and smaller: %d" % wolf_pack.size(), mixed.is_empty() and wolf_pack.size() >= 4 and wolf_pack.size() < Bare.pack + Bare.round_pack + 5 and wolf_pack.all(func(enemy: Draugr) -> bool: return enemy is Wolf))
 	var elite := level.enemies.filter(func(enemy: Draugr) -> bool: return enemy is Wolf and enemy.elite_name != "")
-	_expect("their leader is a wolf too", elite.is_empty() or (elite[0] as Draugr).elite_name.ends_with(Lore.WOLF))
+	_expect("their leader is a wolf too", elite.is_empty() or (elite[0] as Draugr).elite_name.ends_with(Foes.of(&"wolf").spoken))
 	_arena(4)
 	var home := level.map.boss_at()
 	var lanes := func() -> Array:
@@ -4895,7 +4895,7 @@ func _check_wolves() -> void:
 	for step_aside: bool in [false, true]:
 		player.place(home)
 		player.health = player.max_health()
-		var wolf := level.spawn(Level.WOLF, home + Vector2(190, 0)) as Wolf
+		var wolf := level.spawn(Foes.of(&"wolf").scene(), home + Vector2(190, 0)) as Wolf
 		level.wake(wolf)
 		wolf._timer = 0.0
 		var crouched := 0.0
@@ -4920,7 +4920,7 @@ func _check_wolves() -> void:
 	# He runs on in a straight line, and the wolf is ready for it.
 	player.place(home + Vector2(-300, 0))
 	player.health = player.max_health()
-	var hunter := level.spawn(Level.WOLF, home + Vector2(-300, 200)) as Wolf
+	var hunter := level.spawn(Foes.of(&"wolf").scene(), home + Vector2(-300, 200)) as Wolf
 	level.wake(hunter)
 	# It waits a while of its own choosing before it leaps. Held here, or now and then it has leapt before it is put in place.
 	hunter._timer = 10.0
@@ -4940,26 +4940,26 @@ func _check_wolves() -> void:
 	player.place(home)
 	await process_frame
 	for i: int in 12:
-		level.wake(level.spawn(Level.WOLF, home + Vector2.from_angle(TAU * i / 12.0) * 200.0))
+		level.wake(level.spawn(Foes.of(&"wolf").scene(), home + Vector2.from_angle(TAU * i / 12.0) * 200.0))
 	var most := 0
 	var gaps := 0.0
 	var counted := 0
 	for i: int in 360:
 		await process_frame
 		player.health = player.max_health()
-		most = maxi(most, level.wolves_pouncing())
+		most = maxi(most, level.striking(&"wolf"))
 		for enemy: Draugr in level.enemies:
 			if (enemy as Wolf)._state == Draugr.State.CHASE:
 				gaps += enemy.ground.distance_to(player.ground)
 				counted += 1
-	_expect("few wolves leap at once: %d" % most, most > 0 and most <= Wolf.MOST_POUNCING)
+	_expect("few wolves leap at once: %d" % most, most > 0 and most <= Foes.of(&"wolf").most_at_once)
 	_expect("the rest run around him at a distance: %.0f" % (gaps / counted), gaps / counted > 140.0 and gaps / counted < 230.0)
 	var killed: Wolf = level.enemies[0]
 	killed._crouch()
 	killed.take_hit({&"physical": 1e9}, Vector2.RIGHT)
 	await process_frame
 	var corpses := level.actors.get_children().filter(func(node: Node) -> bool: return node is Corpse)
-	_expect("a dead wolf leaves a body and no warning", corpses.size() >= 4 and lanes.call().size() <= Wolf.MOST_POUNCING)
+	_expect("a dead wolf leaves a body and no warning", corpses.size() >= 4 and lanes.call().size() <= Foes.of(&"wolf").most_at_once)
 	await _close()
 
 
@@ -5050,7 +5050,7 @@ func _check_archers() -> void:
 	var arrows := func() -> Array:
 		return level.actors.get_children().filter(func(node: Node) -> bool: return node is Arrow)
 	var place := func(way: Vector2) -> Archer:
-		var archer := level.spawn(Level.ARCHER, player.ground + way) as Archer
+		var archer := level.spawn(Foes.of(&"archer").scene(), player.ground + way) as Archer
 		archer._reload_left = 0.0
 		level.wake(archer)
 		return archer
@@ -5108,8 +5108,8 @@ func _check_archers() -> void:
 	for i: int in 300:
 		await process_frame
 		player.health = player.max_health()
-		most = maxi(most, level.archers_aiming())
-	_expect("few take aim at once: %d" % most, most > 0 and most <= Archer.MOST_AIMING)
+		most = maxi(most, level.striking(&"archer"))
+	_expect("few take aim at once: %d" % most, most > 0 and most <= Foes.of(&"archer").most_at_once)
 	await _close()
 
 
@@ -5125,7 +5125,7 @@ func _check_levels() -> void:
 	level.shard_luck = 100.0
 	_main.ceremonies = true
 	var kill := func() -> void:
-		var foe := level.spawn(Level.DRAUGR, player.ground + Vector2(260, 0))
+		var foe := level.spawn(Foes.of(&"draugr").scene(), player.ground + Vector2(260, 0))
 		foe.take_hit({&"physical": 100000.0}, Vector2.ZERO, Vector2.RIGHT)
 		# What it leaves lies far off. This check is about the bar, so it is handed over.
 		for node: Node in level.actors.get_children():
@@ -5265,7 +5265,7 @@ func _check_auto_fire() -> void:
 	var level := _main.level
 	var player := _main.player
 	player._grace_left = 100.0
-	var mark := level.spawn(Level.DRAUGR, player.ground + Vector2(Casting.AUTO_RANGE - 120.0, 0))
+	var mark := level.spawn(Foes.of(&"draugr").scene(), player.ground + Vector2(Casting.AUTO_RANGE - 120.0, 0))
 	mark._speed = 0.0
 	mark.max_health = 1e6
 	mark.health = 1e6
@@ -5284,7 +5284,7 @@ func _check_auto_fire() -> void:
 	for frame: int in 60:
 		await process_frame
 	Settings.auto_fire = false
-	var lord := level.spawn(Level.BOSSES[0], player.ground + Vector2(0, 150)) as Boss
+	var lord := level.spawn(Foes.bosses()[0].scene(), player.ground + Vector2(0, 150)) as Boss
 	lord._speed = 0.0
 	level.boss = lord
 	level.awake.append(lord)
@@ -5428,9 +5428,9 @@ func _check_windups() -> void:
 	player.casting.skills.clear()
 	Bare.deathless = true
 	var shown: Array[float] = []
-	for scene: PackedScene in [Level.BOSSES[0], Level.BOSSES[1], Level.BOSSES[2]]:
+	for scene: PackedScene in [Foes.bosses()[0].scene(), Foes.bosses()[1].scene(), Foes.bosses()[2].scene()]:
 		var boss: Boss = level.spawn(scene, player.ground + Vector2(100, 0))
-		for attack: int in {0: [0, 1, 2, 3], 1: [0, 1, 2, 3], 2: [0, 1]}[Level.BOSSES.find(scene)]:
+		for attack: int in {0: [0, 1, 2, 3], 1: [0, 1, 2, 3], 2: [0, 1]}[Foes.bosses().find_custom(func(foe: Foe) -> bool: return foe.scene() == scene)]:
 			boss.call(&"_begin_attack", attack)
 			shown.append(snappedf(boss._timer, 0.001))
 		if boss is Seer:
@@ -5454,8 +5454,8 @@ func _check_spearman() -> void:
 	var player := _main.player
 	var of_nine := range(9).map(func(index: int) -> PackedScene: return StageBuilder.new(level).kind_at(index, &"horde"))
 	var of_five := range(5).map(func(index: int) -> PackedScene: return StageBuilder.new(level).kind_at(index, &"horde"))
-	_expect("a group of the first stage has claws, spears and leapers, a small one too", [of_nine.count(Level.DRAUGR), of_nine.count(Level.SPEARMAN), of_nine.count(Level.LEAPER)] == [4, 3, 2]
-		and [of_five.count(Level.DRAUGR), of_five.count(Level.SPEARMAN), of_five.count(Level.LEAPER)] == [3, 1, 1])
+	_expect("a group of the first stage has claws, spears and leapers, a small one too", [of_nine.count(Foes.of(&"draugr").scene()), of_nine.count(Foes.of(&"spearman").scene()), of_nine.count(Foes.of(&"leaper").scene())] == [4, 3, 2]
+		and [of_five.count(Foes.of(&"draugr").scene()), of_five.count(Foes.of(&"spearman").scene()), of_five.count(Foes.of(&"leaper").scene())] == [3, 1, 1])
 	for enemy: Draugr in level.enemies.duplicate():
 		enemy.queue_free()
 	level.enemies.clear()
@@ -5467,14 +5467,14 @@ func _check_spearman() -> void:
 		player._dodge_left = 0.0
 		player.health = player.max_health()
 		var stood := player.ground
-		var man: Spearman = level.spawn(Level.SPEARMAN, stood + Vector2(125, 0))
+		var man: Spearman = level.spawn(Foes.of(&"spearman").scene(), stood + Vector2(125, 0))
 		man._rest = 0.0
 		level.wake(man)
 		for frame: int in 60:
 			await process_frame
-			if man.is_thrusting():
+			if man.is_striking():
 				break
-		var warned: bool = man.is_thrusting() and is_instance_valid(man._lane)
+		var warned: bool = man.is_striking() and is_instance_valid(man._lane)
 		if how == "steps":
 			player.place(stood + Vector2(0, 45))
 		var hurt_early := false
@@ -5483,7 +5483,7 @@ func _check_spearman() -> void:
 				player._dodge_left = 0.05
 				player.ground = stood
 			await process_frame
-			if not man.is_thrusting():
+			if not man.is_striking():
 				break
 			hurt_early = hurt_early or player.health < player.max_health()
 		results.append([warned, hurt_early, player.health < player.max_health(), man.ground.distance_to(stood) > man.touch_range(), is_equal_approx(man.max_health, 12.0)])
@@ -5496,12 +5496,12 @@ func _check_spearman() -> void:
 	_expect("he shows a strip, hurts who stays in it and nobody else, and stops short of him: %s" % [results],
 		results == [[true, false, true, true, true], [true, false, false, true, true], [true, false, false, true, true]])
 	# Struck down as he aims, he takes his strip with him.
-	var last: Spearman = level.spawn(Level.SPEARMAN, player.ground + Vector2(125, 0))
+	var last: Spearman = level.spawn(Foes.of(&"spearman").scene(), player.ground + Vector2(125, 0))
 	last._rest = 0.0
 	level.wake(last)
 	for frame: int in 60:
 		await process_frame
-		if last.is_thrusting():
+		if last.is_striking():
 			break
 	var lane := last._lane
 	last.take_hit({&"physical": 500.0}, Vector2(200, 0))
@@ -5514,7 +5514,7 @@ func _check_spearman() -> void:
 	_expect("and then the bar is gone", bars.call().is_empty())
 	# Struck but standing, each cries in its own voice: not at every quick blow, and not when it falls.
 	var cries: Array = []
-	for scene: PackedScene in [Level.DRAUGR, Level.WOLF, Level.BOSSES[0]]:
+	for scene: PackedScene in [Foes.of(&"draugr").scene(), Foes.of(&"wolf").scene(), Foes.bosses()[0].scene()]:
 		var one: Draugr = level.spawn(scene, player.ground + Vector2(150, 0))
 		one.max_health = 1000.0
 		one.health = 1000.0
@@ -5546,12 +5546,12 @@ func _check_muspel() -> void:
 	var level := _main.level
 	var player := _main.player
 	var of_nine := func() -> Array: return range(9).map(func(index: int) -> PackedScene: return StageBuilder.new(level).kind_at(index, &"horde"))
-	var in_barrow: int = of_nine.call().count(Level.MUSPEL)
+	var in_barrow: int = of_nine.call().count(Foes.of(&"muspel").scene())
 	_main._start_bare_stage(3)
-	var in_ice: int = of_nine.call().count(Level.MUSPEL)
+	var in_ice: int = of_nine.call().count(Foes.of(&"muspel").scene())
 	_main._start_bare_stage(2)
 	await process_frame
-	_expect("sons of Muspel walk the forges and nowhere else", [in_barrow, in_ice] == [0, 0] and of_nine.call().count(Level.MUSPEL) >= 1 and level.enemies.any(func(one: Draugr) -> bool: return one.kind == &"muspel"))
+	_expect("sons of Muspel walk the forges and nowhere else", [in_barrow, in_ice] == [0, 0] and of_nine.call().count(Foes.of(&"muspel").scene()) >= 1 and level.enemies.any(func(one: Draugr) -> bool: return one.kind == &"muspel"))
 	for enemy: Draugr in level.enemies.duplicate():
 		enemy.queue_free()
 	level.enemies.clear()
@@ -5569,14 +5569,14 @@ func _check_muspel() -> void:
 		player._dodge_left = 0.0
 		player.health = player.max_health()
 		player.place(stood)
-		var man: Muspel = level.spawn(Level.MUSPEL, stood + Vector2(80, 0))
+		var man: Muspel = level.spawn(Foes.of(&"muspel").scene(), stood + Vector2(80, 0))
 		man._rest = 0.0
 		level.wake(man)
 		for frame: int in 60:
 			await process_frame
-			if man.is_sweeping():
+			if man.is_striking():
 				break
-		var warned := man.is_sweeping() and is_instance_valid(man._slice)
+		var warned := man.is_striking() and is_instance_valid(man._slice)
 		if how == "backs":
 			player.place(man.ground + Vector2(-Muspel.SWEEP_REACH - 12.0, 0))
 		elif how == "behind":
@@ -5587,7 +5587,7 @@ func _check_muspel() -> void:
 				player._dodge_left = 0.05
 				player.ground = stood
 			await process_frame
-			if not man.is_sweeping():
+			if not man.is_striking():
 				break
 			hurt_early = hurt_early or player.health < player.max_health()
 		results.append([warned, hurt_early, player.max_health() - player.health, fires.call().size()])
@@ -5601,7 +5601,7 @@ func _check_muspel() -> void:
 	_expect("he shows a slice, hurts who stays in it and nobody else, and leaves fire: %s" % [results],
 		results == [[true, false, 10.0, 1], [true, false, 0.0, 1], [true, false, 0.0, 1], [true, false, 0.0, 1]])
 	# The fire burns who walks into it, does not spare him from a claw, and goes out.
-	var one: Muspel = level.spawn(Level.MUSPEL, stood + Vector2(80, 0))
+	var one: Muspel = level.spawn(Foes.of(&"muspel").scene(), stood + Vector2(80, 0))
 	one._from = one.ground
 	one._way = Vector2.LEFT
 	one._set_fire()
@@ -5634,7 +5634,7 @@ func _check_muspel() -> void:
 	one._rest = 0.0
 	for frame: int in 60:
 		await process_frame
-		if one.is_sweeping():
+		if one.is_striking():
 			break
 	var slice := one._slice
 	one.take_hit({&"physical": 5000.0}, Vector2(200, 0))
@@ -5655,7 +5655,7 @@ func _check_leaper() -> void:
 		level.depth = depth
 		var leapers := 0
 		for index: int in StageBuilder.new(level).leapers_in_pack() + 4:
-			leapers += int(StageBuilder.new(level).kind_at(index, &"horde") == Level.LEAPER and StageBuilder.new(level).kind_at(index, &"ranged") != Level.LEAPER)
+			leapers += int(StageBuilder.new(level).kind_at(index, &"horde") == Foes.of(&"leaper").scene() and StageBuilder.new(level).kind_at(index, &"ranged") != Foes.of(&"leaper").scene())
 		kinds.append(leapers == StageBuilder.new(level).leapers_in_pack())
 	level.depth = 2
 	_expect("as many leapers in a pack as the stage has: one at first, two from the third: %s" % [kinds], kinds == [true, true, true] and StageBuilder.new(level).leapers_in_pack() == 1)
@@ -5664,21 +5664,21 @@ func _check_leaper() -> void:
 	for stay: bool in [true, false]:
 		player._grace_left = 0.0
 		player.health = player.max_health()
-		var leaper: Leaper = level.spawn(Level.LEAPER, player.ground + Vector2(240, 0))
+		var leaper: Leaper = level.spawn(Foes.of(&"leaper").scene(), player.ground + Vector2(240, 0))
 		leaper._rest = 0.0
 		level.wake(leaper)
 		for frame: int in 120:
 			await process_frame
-			if leaper.is_leaping():
+			if leaper.is_striking():
 				break
-		var warned: bool = leaper.is_leaping() and is_instance_valid(leaper._ring)
+		var warned: bool = leaper.is_striking() and is_instance_valid(leaper._ring)
 		var stood := player.ground
 		if not stay:
 			player.ground += Vector2(0, 140)
 			player.position = Iso.to_screen(player.ground)
 		for frame: int in 120:
 			await process_frame
-			if not leaper.is_leaping():
+			if not leaper.is_striking():
 				break
 		results.append([warned, leaper.ground.distance_to(stood) < 12.0, player.health < player.max_health()])
 		leaper.queue_free()
@@ -5687,13 +5687,13 @@ func _check_leaper() -> void:
 		await process_frame
 	_expect("it shows a ring, lands where he stood and hurts him there; a step aside and it hits nothing: %s" % [results],
 		results == [[true, true, true], [true, true, false]])
-	var near: Leaper = level.spawn(Level.LEAPER, player.ground + Vector2(60, 0))
+	var near: Leaper = level.spawn(Foes.of(&"leaper").scene(), player.ground + Vector2(60, 0))
 	near._rest = 0.0
 	near._speed = 0.0
 	level.wake(near)
 	for frame: int in 30:
 		await process_frame
-	_expect("up close it does not jump", not near.is_leaping() and near.kind_name.ends_with("Leaper"))
+	_expect("up close it does not jump", not near.is_striking() and near.kind_name.ends_with("Leaper"))
 	near.queue_free()
 	level.enemies.erase(near)
 	level.awake.erase(near)
@@ -5714,7 +5714,7 @@ func _check_ranged_threat() -> void:
 	level.awake.clear()
 	player._grace_left = 1000.0
 	_open_floor(12)
-	var archer: Archer = level.spawn(Level.ARCHER, player.ground + Vector2(300, 0))
+	var archer: Archer = level.spawn(Foes.of(&"archer").scene(), player.ground + Vector2(300, 0))
 	archer._speed = 0.0
 	player._velocity = Vector2(0, 200)
 	var ahead := archer.aim_point()
@@ -5742,12 +5742,12 @@ func _check_ranged_threat() -> void:
 	archer.queue_free()
 	level.enemies.erase(archer)
 	level.awake.erase(archer)
-	var warlock: Warlock = level.spawn(Level.WARLOCK, player.ground + Vector2(260, 0))
+	var warlock: Warlock = level.spawn(Foes.of(&"warlock").scene(), player.ground + Vector2(260, 0))
 	warlock._speed = 0.0
-	var hurt := level.spawn(Level.DRAUGR, player.ground + Vector2(200, 80))
+	var hurt := level.spawn(Foes.of(&"draugr").scene(), player.ground + Vector2(200, 80))
 	hurt._speed = 0.0
 	hurt.damage = 0.0
-	var far := level.spawn(Level.DRAUGR, player.ground + Vector2(260 + Warlock.MEND_REACH + 80.0, 0))
+	var far := level.spawn(Foes.of(&"draugr").scene(), player.ground + Vector2(260 + Warlock.MEND_REACH + 80.0, 0))
 	far._speed = 0.0
 	far.damage = 0.0
 	for enemy: Draugr in [warlock, hurt, far]:
@@ -5802,9 +5802,9 @@ func _check_exp_shards() -> void:
 	var of_kind := func(kind: Variant) -> Array: return level.actors.get_children().filter(func(node: Node) -> bool: return is_instance_of(node, kind) and not node.is_queued_for_deletion())
 	var xp_before := growth.xp
 	var level_before := growth.level()
-	var far := level.spawn(Level.DRAUGR, player.ground + Vector2(260, 0))
+	var far := level.spawn(Foes.of(&"draugr").scene(), player.ground + Vector2(260, 0))
 	far.take_hit({&"physical": 1e9}, Vector2.ZERO, Vector2.RIGHT)
-	var elite := level.spawn(Level.DRAUGR, player.ground + Vector2(260, 40))
+	var elite := level.spawn(Foes.of(&"draugr").scene(), player.ground + Vector2(260, 40))
 	elite.make_elite(0)
 	elite.take_hit({&"physical": 1e9}, Vector2.ZERO, Vector2.RIGHT)
 	for frame: int in 30:
@@ -5841,13 +5841,13 @@ func _check_exp_shards() -> void:
 	level.shard_luck = 1.0
 	var many := 300
 	for kill: int in many:
-		level.spawn(Level.DRAUGR, player.ground + Vector2(400, 0)).take_hit({&"physical": 1e9}, Vector2.ZERO, Vector2.RIGHT)
+		level.spawn(Foes.of(&"draugr").scene(), player.ground + Vector2(400, 0)).take_hit({&"physical": 1e9}, Vector2.ZERO, Vector2.RIGHT)
 	var left: int = of_kind.call(ExpShard).size()
-	var named := level.spawn(Level.DRAUGR, player.ground + Vector2(400, 40))
+	var named := level.spawn(Foes.of(&"draugr").scene(), player.ground + Vector2(400, 40))
 	named.make_elite(0)
 	named.take_hit({&"physical": 1e9}, Vector2.ZERO, Vector2.RIGHT)
 	level.shard_luck = 100.0
-	level.spawn(Level.CHANTER, player.ground + Vector2(400, 80)).take_hit({&"physical": 1e9}, Vector2.ZERO, Vector2.RIGHT)
+	level.spawn(Foes.of(&"chanter").scene(), player.ground + Vector2(400, 80)).take_hit({&"physical": 1e9}, Vector2.ZERO, Vector2.RIGHT)
 	var worths := {}
 	for shard: ExpShard in of_kind.call(ExpShard):
 		worths[shard.worth] = shard.color()
@@ -5916,7 +5916,7 @@ func _check_pointers() -> void:
 	_expect("no arrows while nothing hunts him", hud.pointers().is_empty())
 	# Held still where they are put, so the walls do not bring them back in.
 	var stand := func(offset: Vector2) -> Draugr:
-		var elite := level.spawn(Level.DRAUGR, player.ground)
+		var elite := level.spawn(Foes.of(&"draugr").scene(), player.ground)
 		elite.make_elite(0)
 		elite.process_mode = Node.PROCESS_MODE_DISABLED
 		elite.ground = player.ground + offset
@@ -5930,7 +5930,7 @@ func _check_pointers() -> void:
 	var at_edge := seen.size() == 1 and frame.grow(1.0).has_point(seen[0]["at"]) and not frame.grow(-1.0).has_point(seen[0]["at"])
 	_expect("an elite out of sight has an arrow at the screen's edge, in his colour: %s" % [seen],
 		at_edge and seen[0]["color"] == far.elite_color and not seen[0]["boss"])
-	var plain := level.spawn(Level.DRAUGR, player.ground)
+	var plain := level.spawn(Foes.of(&"draugr").scene(), player.ground)
 	plain.process_mode = Node.PROCESS_MODE_DISABLED
 	plain.ground = player.ground + Vector2(0, 3000)
 	plain.position = Iso.to_screen(plain.ground)
@@ -6111,7 +6111,7 @@ func _check_side_weapons() -> void:
 	growth.taken.append(Growth.SIDE_BASE + 3)
 	player.inventory.changed.emit()
 	await process_frame
-	var stood := level.spawn(Level.DRAUGR, player.ground + Vector2(90, 0))
+	var stood := level.spawn(Foes.of(&"draugr").scene(), player.ground + Vector2(90, 0))
 	stood.set_process(false)
 	stood.max_health = 1000.0
 	stood.health = 1000.0
@@ -6373,7 +6373,7 @@ func _check_mud() -> void:
 	var mire := Mire.create(player.ground + Vector2(2000, 0), 1)
 	level.mires.append(mire)
 	level.actors.add_child(mire)
-	var foe := level.spawn(Level.DRAUGR, player.ground + Vector2(400, 0))
+	var foe := level.spawn(Foes.of(&"draugr").scene(), player.ground + Vector2(400, 0))
 	var dry_from := foe.ground
 	foe._walk_along(Vector2.RIGHT, 0.1)
 	var dry := foe.ground.distance_to(dry_from)
@@ -6517,7 +6517,7 @@ func _check_bare_floor() -> void:
 	await process_frame
 	await process_frame
 	_expect("and then dry", not player.is_soaked() and blow.call(&"lightning") == 10.0)
-	var foe := level.spawn(Level.DRAUGR, pool.ground + Vector2(tile, 0))
+	var foe := level.spawn(Foes.of(&"draugr").scene(), pool.ground + Vector2(tile, 0))
 	foe.max_health = 1000.0
 	var struck := func(element: StringName) -> float:
 		foe.health = 1000.0
@@ -6570,7 +6570,7 @@ func _check_bare_floor() -> void:
 		foe.ground = lava.ground + Vector2(tile, 0)
 		await process_frame
 	_expect("lava burns one of the dead: %.1f" % foe.health, foe.health < 1000.0 and foe.health >= 1000.0 - Bare.lava_foes * 3.0)
-	var sleeper := level.spawn(Level.DRAUGR, lava.ground + Vector2(tile, 0))
+	var sleeper := level.spawn(Foes.of(&"draugr").scene(), lava.ground + Vector2(tile, 0))
 	# At once, before he notices the hunter beside him.
 	var asleep := sleeper._asleep
 	sleeper._process(0.1)
@@ -6610,7 +6610,7 @@ func _check_arc() -> void:
 	var foes: Array[Draugr] = []
 	# Two in the pool, one beside it, two in the mud.
 	for at: Vector2 in [pool.ground, pool.ground + Vector2(40, 0), pool.ground + Vector2(pool.reach + 60.0, 0), bog.ground, bog.ground + Vector2(40, 0)]:
-		var foe := level.spawn(Level.DRAUGR, at)
+		var foe := level.spawn(Foes.of(&"draugr").scene(), at)
 		foe.set_process(false)
 		# Where the check wants him, whatever floor a spawn would look for.
 		foe.ground = at
@@ -6667,8 +6667,8 @@ func _check_spikes() -> void:
 	var plate := SpikePlate.create(player.ground + Vector2(500, 0), level)
 	level.plates.append(plate)
 	level.actors.add_child(plate)
-	var on := level.spawn(Level.DRAUGR, plate.ground)
-	var beside := level.spawn(Level.DRAUGR, plate.ground + Vector2(SpikePlate.REACH + 40.0, 0))
+	var on := level.spawn(Foes.of(&"draugr").scene(), plate.ground)
+	var beside := level.spawn(Foes.of(&"draugr").scene(), plate.ground + Vector2(SpikePlate.REACH + 40.0, 0))
 	for foe: Draugr in [on, beside]:
 		foe.set_process(false)
 		foe.max_health = 1000.0
@@ -6707,7 +6707,7 @@ func _check_touch() -> void:
 	_arena()
 	for i: int in 10:
 		await process_frame
-	var foe := level.spawn(Level.DRAUGR, player.ground + Vector2(400, 0))
+	var foe := level.spawn(Foes.of(&"draugr").scene(), player.ground + Vector2(400, 0))
 	level.wake(foe)
 	foe._rising = 0.0
 	# He stands spent after a blow, so nothing but his body can hurt.

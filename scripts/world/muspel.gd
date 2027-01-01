@@ -15,8 +15,6 @@ const AIM_TIME := 0.72
 const SWEEP_TIME := 0.1
 const OPEN_TIME := 1.0
 const REST := 1.1
-## On the whole map, about to sweep at once.
-const MOST_SWEEPING := 2
 ## The share of a blow's fire that he feels.
 const FIRE_FELT := 0.5
 ## Each time the ground he set on fire burns the hunter, it takes this share of what the sword does.
@@ -38,9 +36,6 @@ var _age := 0.0
 
 func setup(p_level: Level, at: Vector2) -> void:
 	super(p_level, at)
-	kind_name = "Son of Muspel"
-	tip_title = "Sons of Muspel"
-	tip = Bestiary.tip(tip_title)
 	_rest = randf_range(0.1, 0.8)
 	_age = randf()
 
@@ -58,7 +53,7 @@ func _ready() -> void:
 	super()
 
 
-func is_sweeping() -> bool:
+func is_striking() -> bool:
 	return _state == State.WINDUP
 
 
@@ -90,7 +85,7 @@ func _think(delta: float) -> void:
 			var sees := level.map.has_line(ground, target.ground)
 			if gap > SWEEP_FROM * 0.75 or not sees:
 				_walk_to_player(delta)
-			if _rest <= 0.0 and gap <= SWEEP_FROM and sees and level.muspels_sweeping() < MOST_SWEEPING:
+			if _rest <= 0.0 and gap <= SWEEP_FROM and sees and may_strike():
 				_aim()
 		State.WINDUP:
 			_timer -= delta

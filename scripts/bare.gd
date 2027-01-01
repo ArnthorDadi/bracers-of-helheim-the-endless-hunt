@@ -9,7 +9,7 @@ extends RefCounted
 ## fight with all the bosses so far.
 static var length := 9
 const ROUND := 3
-## What the dead gain with each round after the first: health and damage in percent of what stands in KINDS, and more
+## What the dead gain with each round after the first: health and damage in percent of what stands in Foes.all, and more
 ## of them in each group.
 static var round_health := 40.0
 static var round_damage := 20.0
@@ -157,22 +157,6 @@ const NUMBERS: Array[Array] = [
 	[&"spring_share", "Stages", "Spring: heals (%)", 0.0, 100.0, 5.0],
 ]
 const MOST_LEVEL := 50
-## The dead: [the name of their scene, words, the stage they first come on, health, damage, speed]. What stands here is
-## what they have in the first round: only round_health and round_damage add to it, later. Their damage is what a blow takes from him.
-## A first stage of 0 is for those who have none: they always come, or stand at the end of one.
-const KINDS: Array[Array] = [
-	[&"draugr", "Draugr", 0, 13.0, 6.0, 185.0], [&"archer", "Archer", 2, 9.0, 9.0, 190.0], [&"leaper", "Leaper", 1, 10.0, 8.0, 210.0],
-	[&"spearman", "Spearman", 1, 12.0, 8.0, 175.0], [&"muspel", "Son of Muspel (fire)", 2, 18.0, 10.0, 170.0],
-	[&"bloated", "Bloated", 3, 25.0, 15.0, 125.0], [&"warlock", "Seidkona (mends, casts)", 3, 9.0, 7.0, 195.0],
-	[&"wolf", "Wolf", 4, 9.0, 10.0, 315.0], [&"chanter", "Chanter (shields)", 5, 13.0, 6.0, 215.0],
-	[&"shield_bearer", "Shield-bearer", 6, 20.0, 6.0, 185.0], [&"hexer", "Hexer (curses)", 7, 13.0, 8.0, 225.0],
-	[&"swift", "Elite: Swift", 0, 61.0, 12.0, 260.0], [&"hulking", "Elite: Hulking", 0, 123.0, 20.0, 160.0], [&"ancient", "Elite: Ancient", 0, 92.0, 15.0, 205.0],
-	[&"volatile", "Elite: Volatile", 0, 70.0, 12.0, 195.0], [&"twin", "Elite: Twin-souled", 0, 70.0, 12.0, 185.0],
-	[&"jarl", "Boss: Hrodvar", 0, 1120.0, 44.0, 125.0], [&"seer", "Boss: Gullveig", 0, 1140.0, 32.0, 120.0], [&"garm", "Boss: Garm", 0, 1000.0, 28.0, 165.0],
-]
-## Those of them that are elites, in the order of Draugr.ELITES.
-const ELITES: Array[StringName] = [&"swift", &"hulking", &"ancient", &"volatile", &"twin"]
-const BOSSES: Array[StringName] = [&"jarl", &"seer", &"garm"]
 ## What the file calls each number of a kind, and how far it can go.
 const COLUMNS: Array[String] = ["health", "damage", "speed", "first_stage"]
 const MOST_OF: Array[float] = [20000.0, 500.0, 600.0, 11.0]
@@ -265,12 +249,12 @@ static func is_finale(stage: int) -> bool:
 	return stage % ROUND == 0 or stage >= length and round_of(stage) > 1
 
 
-## Who fights there, in the order they come: each its place in Level.BOSSES, and the round it is from. Those of the
+## Who fights there, in the order they come: each its place in Foes.bosses, and the round it is from. Those of the
 ## earlier rounds are as they were then.
 static func lords_of(stage: int) -> Array[Vector2i]:
 	var all: Array[Vector2i] = []
 	for round_from: int in range(1, round_of(stage) + 1):
-		for kind: int in BOSSES.size():
+		for kind: int in Foes.bosses().size():
 			all.append(Vector2i(kind, round_from))
 	return all
 
@@ -304,7 +288,7 @@ static func is_last(stage: int) -> bool:
 ## What one who stands there has: health, damage and speed. An elite has its name's numbers whatever it is an elite
 ## of.
 static func strength_of(enemy: Draugr) -> Vector3:
-	var own := numbers_of(ELITES[enemy.elite_at] if enemy.elite_at >= 0 else enemy.kind)
+	var own := numbers_of(Foes.elites()[enemy.elite_at].id if enemy.elite_at >= 0 else enemy.kind)
 	if enemy.is_champion:
 		own.x = champion_health
 	return in_round(own, stage_from(enemy))
@@ -334,10 +318,8 @@ static func kind_row(kind: StringName) -> Array:
 
 
 static func kind_shipped(kind: StringName) -> Array:
-	for row: Array in KINDS:
-		if row[0] == kind:
-			return [row[3], row[4], row[5], row[2]]
-	return [1.0, 0.0, 0.0, 0]
+	var foe := Foes.of(kind)
+	return [foe.health, foe.damage, foe.speed, foe.first_stage] if foe != null else [1.0, 0.0, 0.0, 0]
 
 
 ## Which of the COLUMNS a kind has.
@@ -358,10 +340,8 @@ static func set_kind(kind: StringName, column: int, value: float) -> void:
 
 
 static func _first_stage(kind: StringName) -> int:
-	for row: Array in KINDS:
-		if row[0] == kind:
-			return row[2]
-	return 0
+	var foe := Foes.of(kind)
+	return foe.first_stage if foe != null else 0
 
 
 static func number(id: StringName) -> Variant:
@@ -493,14 +473,14 @@ static func written() -> String:
 	lines.append_array(["; These are never offered in the run.", "artifacts_off=%s" % _names(switched_off)])
 	lines.append("level_ups=%s" % level_ups)
 	lines.append_array(["", "[enemies]", "", "; What each has in the first three stages. round_health and round_damage add to it later. Damage is what a hit takes from your health. First stage %d: never comes." % NEVER])
-	for row: Array in KINDS:
+	for foe: Foe in Foes.all:
 		var parts: Dictionary[String, String] = {}
 		var own: Array[String] = []
-		for column: int in columns(row[0]):
-			parts[COLUMNS[column]] = _plain(kind_row(row[0])[column])
-			if not is_equal_approx(kind_row(row[0])[column], kind_shipped(row[0])[column]):
+		for column: int in columns(foe.id):
+			parts[COLUMNS[column]] = _plain(kind_row(foe.id)[column])
+			if not is_equal_approx(kind_row(foe.id)[column], kind_shipped(foe.id)[column]):
 				own.append(COLUMNS[column])
-		lines.append(entry(row[0], parts, own))
+		lines.append(entry(foe.id, parts, own))
 	lines.append_array(Tuning.written())
 	return "\n".join(lines) + "\n"
 
@@ -596,13 +576,13 @@ static func _read(from: String) -> bool:
 				var relic := StringName(str(id))
 				if not Artifacts.row(relic).is_empty() and not Artifacts.LEFT_OUT.has(relic) and not list[1].has(relic):
 					list[1].append(relic)
-	for row: Array in KINDS:
-		var own: Variant = file.get_value("enemies", row[0], {})
+	for foe: Foe in Foes.all:
+		var own: Variant = file.get_value("enemies", foe.id, {})
 		if own is Dictionary:
-			for column: int in columns(row[0]):
+			for column: int in columns(foe.id):
 				var value: Variant = own.get(COLUMNS[column])
 				if value is float or value is int:
-					set_kind(row[0], column, clampf(float(value), 1.0 if column == 0 or column == 3 else 0.0, MOST_OF[column]))
+					set_kind(foe.id, column, clampf(float(value), 1.0 if column == 0 or column == 3 else 0.0, MOST_OF[column]))
 	if _is_old(file):
 		_read_old(file)
 	return true
@@ -634,18 +614,18 @@ static func _read_old(file: ConfigFile) -> void:
 	var all := Vector3(old.call("foe_health", 0.65) / 0.65, old.call("foe_damage", 1.0) * harm, old.call("foe_speed", 1.0))
 	var bosses := Vector3(old.call("boss_health", 1.0), old.call("boss_damage", 1.0), 1.0)
 	var turned: Variant = file.get_value("build", "kinds", {})
-	for row: Array in KINDS:
-		var kind: StringName = row[0]
-		var name: StringName = &"elite" if ELITES.has(kind) else kind
+	for foe: Foe in Foes.all:
+		var kind := foe.id
+		var name: StringName = &"elite" if foe.rank == Foe.Rank.ELITE else kind
 		var own: Variant = file.get_value("enemies", name, turned.get(name, []) if turned is Dictionary else [])
-		var times := all * (bosses if BOSSES.has(kind) else Vector3.ONE)
+		var times := all * (bosses if foe.rank == Foe.Rank.BOSS else Vector3.ONE)
 		if own is Array and own.size() == 4:
 			times *= Vector3(own[0], own[1], own[2])
-			if row[2] > 0:
+			if foe.first_stage > 0:
 				set_kind(kind, 3, clampf(float(own[3]), 1.0, float(NEVER)))
 		for column: int in columns(kind):
 			if column < 3:
-				set_kind(kind, column, clampf(snappedf(row[3 + column] * times[column], [1.0, 0.1, 1.0][column]), 1.0 if column == 0 else 0.0, MOST_OF[column]))
+				set_kind(kind, column, clampf(snappedf(kind_shipped(kind)[column] * times[column], [1.0, 0.1, 1.0][column]), 1.0 if column == 0 else 0.0, MOST_OF[column]))
 	for rune: Rune in RuneLibrary.shipped():
 		# The spear was a throw then: nothing of that fits what it is now.
 		if not RUNES.has(rune.id) or rune.id == Spear.RUNE:

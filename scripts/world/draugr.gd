@@ -10,14 +10,6 @@ enum Pose { STAND, COIL, CLAW, LIFT, SMASH }
 const RADIUS := 16.0
 const REACH := 44.0
 const BOSS_RIM := Color(1.0, 0.78, 0.36)
-## Name, colour, size, and what he does when he dies. What else he has is in Bare.KINDS.
-const ELITES: Array[Array] = [
-	["Swift", Color(1.0, 0.95, 0.4), 1.25, &""],
-	["Hulking", Color(1.0, 0.5, 0.45), 1.7, &""],
-	["Ancient", Color(0.7, 0.6, 1.0), 1.4, &""],
-	["Volatile", Color(1.0, 0.6, 0.2), 1.35, &"bursts"],
-	["Twin-souled", Color(0.5, 1.0, 0.75), 1.35, &"splits"],
-]
 ## How near in front of the hunter (lower on the screen) an enemy hides him, and how thin it goes then.
 ## Names nearer than this, across and up, lie on each other; a name steps up this far, this many times at most.
 const NAME_WIDE := 130.0
@@ -118,7 +110,7 @@ var _name_lift := 0.0
 var _name_tag: Node2D
 var elite_color := Color.WHITE
 ## &"bursts", &"splits" or nothing.
-## Which of the ELITES he is, or -1.
+## Which of Foes.elites he is, or -1.
 var elite_at := -1
 var elite_trait := &""
 var ailments := Ailments.new()
@@ -181,13 +173,19 @@ func setup(p_level: Level, at: Vector2) -> void:
 	level = p_level
 	ground = at
 	position = Iso.to_screen(at)
+	kind = StringName(scene_file_path.get_file().get_basename())
 	kind_name = Lore.folk(level.biome.kind)
+	var foe := Foes.of(kind)
+	if foe != null and foe.rank == Foe.Rank.PLAIN:
+		kind_name = foe.spoken.replace("%s", kind_name)
+		tip_title = foe.title
+		tip = foe.advice
 	_own_pace = randf_range(150.0, 205.0) / 177.5
 	_fan = randf_range(-1.0, 1.0)
 	_walk = randf() * TAU
 
 
-## He has the plain numbers of his kind (Bare.KINDS). As hurt as he was before: the dev menu turns them while he stands
+## He has the plain numbers of his kind (Foe). As hurt as he was before: the dev menu turns them while he stands
 ## there. Not all of a kind are as fast as each other, but bosses are.
 func take_numbers() -> void:
 	var has := Bare.strength_of(self)
@@ -231,21 +229,21 @@ func _light_rim() -> void:
 
 
 func make_elite(index: int) -> void:
-	var elite: Array = ELITES[index]
+	var elite := Foes.elites()[index]
 	elite_at = index
-	elite_name = "%s %s" % [elite[0], kind_name]
+	elite_name = elite.spoken % kind_name
 	shard_worth = Growth.ELITE
-	elite_color = elite[1]
+	elite_color = elite.color
 	_light_rim()
-	elite_trait = elite[3]
-	if Bestiary.elite_title(elite_trait) != "":
-		tip_title = Bestiary.elite_title(elite_trait)
-		tip = Bestiary.tip(tip_title)
-	_full_scale *= float(elite[2])
+	elite_trait = elite.trait_name
+	if elite.title != "":
+		tip_title = elite.title
+		tip = elite.advice
+	_full_scale *= elite.size
 	_body.scale = _full_scale
 	take_numbers()
-	radius *= elite[2]
-	bar_height *= elite[2]
+	radius *= elite.size
+	bar_height *= elite.size
 	_place_bar()
 	knockback_taken = 0.3
 	fling_taken = 0.6
@@ -288,6 +286,16 @@ func spoken_name() -> String:
 	if tip != "":
 		tips_heard[spoken] = "%s: %s" % [tip_title, tip]
 	return spoken
+
+
+## Whether he is about to strike in the way of his kind, so that the others of it wait.
+func is_striking() -> bool:
+	return false
+
+
+## Whether few enough of his kind are about to strike that he may too.
+func may_strike() -> bool:
+	return level.striking(kind) < Foes.of(kind).most_at_once
 
 
 func wake() -> void:

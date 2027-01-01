@@ -14,8 +14,6 @@ const AIM_TIME := 0.65
 const LOCK_TIME := 0.25
 const RELOAD := 1.7
 const FOLLOW_THROUGH := 0.3
-## Archers that may take aim at once, on the whole map.
-const MOST_AIMING := 5
 ## It shoots at where he will be if he keeps going, this share of the way: a straight run is no longer safe.
 const LEAD := 0.75
 ## From this stage on a second arrow follows the first after a short draw.
@@ -32,9 +30,6 @@ var _aim_line := Node2D.new()
 
 func setup(p_level: Level, at: Vector2) -> void:
 	super(p_level, at)
-	tip_title = "Archers"
-	kind_name = "%s Archer" % kind_name
-	tip = Bestiary.tip(tip_title)
 	_reload_left = randf_range(0.2, RELOAD * 0.6)
 	_aim_line.z_index = -1
 	_aim_line.material = Iso.glow()
@@ -42,7 +37,7 @@ func setup(p_level: Level, at: Vector2) -> void:
 	add_child(_aim_line)
 
 
-func is_aiming() -> bool:
+func is_striking() -> bool:
 	return _state == State.WINDUP
 
 
@@ -64,7 +59,7 @@ func _think(delta: float) -> void:
 				_walk_to_player(delta)
 			elif gap < TOO_CLOSE:
 				_walk_along(target.ground.direction_to(ground), delta * BACK_OFF)
-			if _reload_left <= 0.0 and _sees_player and gap <= SHOOT_RANGE and level.archers_aiming() < MOST_AIMING:
+			if _reload_left <= 0.0 and _sees_player and gap <= SHOOT_RANGE and may_strike():
 				_state = State.WINDUP
 				_timer = AIM_TIME
 				level.sound(&"bow_draw", ground)

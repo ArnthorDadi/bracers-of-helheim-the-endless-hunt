@@ -43,6 +43,7 @@ func _initialize() -> void:
 	_test_hover_card()
 	_test_button_note()
 	_test_low_cards()
+	_test_foes()
 	_test_layers()
 	_test_palette()
 	_test_carved_letters()
@@ -60,8 +61,6 @@ const STILL_USED: Array[String] = [
 	"runes/skill_spec.gd uses loot/artifacts.gd",
 	"runes/skill_use.gd uses world/draugr.gd",
 	"loot/artifacts.gd uses world/spear.gd",
-	"loot/cards.gd uses world/bestiary.gd",
-	"loot/cards.gd uses world/level.gd",
 	"loot/inventory.gd uses world/spear.gd",
 	"loot/keeping.gd uses ui/dealt_card.gd",
 	"world/floor_sign.gd uses ui/palette.gd",
@@ -1561,7 +1560,7 @@ func _test_sight() -> void:
 func _test_words() -> void:
 	_check("the breath after a blow caps a swarm at 2.5 blows a second and never slows a lone draugr", [Player.HIT_GRACE, Player.HIT_GRACE < Draugr.WINDUP + Draugr.RECOVER], [0.4, true])
 	_check("every place has its dead and its line, and a name gets the right article",
-		[Lore.FOLK.size(), Lore.LINES.size(), Biome.Kind.size(), Lore.a("Eldthrall"), Lore.a("Hrimthrall Archer"), Lore.a(Lore.WOLF),
+		[Lore.FOLK.size(), Lore.LINES.size(), Biome.Kind.size(), Lore.a("Eldthrall"), Lore.a("Hrimthrall Archer"), Lore.a(Foes.of(&"wolf").spoken),
 			Lore.LINES.values().all(func(line: Array) -> bool: return line.size() == 2 and not (line[1] as String).contains("Hrodvar"))],
 		[3, 3, 3, "an Eldthrall", "a Hrimthrall Archer", "a Fenris Whelp", true])
 	var arrow := Pointer.image(Pointer.Kind.ARROW)
@@ -1587,7 +1586,7 @@ func _test_words() -> void:
 		named[one] = true
 	_check("no rune, artifact, boon or rise shares its name with another", [named_twice, named.size() > 80], [[] as Array[String], true])
 	_check("every boss has a name and a line on how he fights, short enough for his card",
-		[Level.BOSS_TITLES.size(), Level.BOSS_WAYS.size(), Level.BOSS_WAYS.all(func(way: String) -> bool: return way.length() > 30 and way.length() <= 90)], [3, 3, true])
+		[Foes.bosses().size(), Foes.bosses().all(func(foe: Foe) -> bool: return foe.advice.length() > 30 and foe.advice.length() <= 90)], [3, true])
 
 
 func _test_keys() -> void:
@@ -1780,6 +1779,19 @@ func _is_cut_off(boss: Boss) -> bool:
 			if (x % size == 0 or x % size == size - 1 or y % size == 0) and frames.get_pixel(x, y).a > 0.0:
 				return true
 	return false
+
+
+func _test_foes() -> void:
+	var odd: Array[StringName] = []
+	for foe: Foe in Foes.all:
+		var carded := foe.page > 0 or foe.rank == Foe.Rank.BOSS
+		if foe.word == "" or foe.told == "" or foe.health <= 1.0 or foe.damage <= 0.0 or foe.speed <= 0.0 or not ResourceLoader.exists(foe.scene_path()) \
+				or carded != (foe.title != "") or carded != (foe.advice != "") or (foe.learned != "") != (foe.rank == Foe.Rank.BOSS) or Foes.of(foe.id) != foe:
+			odd.append(foe.id)
+	_check("every kind of the dead has all that is told of it", odd, [] as Array[StringName])
+	# A save knows them by these names, and the lords by their order.
+	_check("the names a save knows them by stand, the lords last", Foes.with_cards().map(func(foe: Foe) -> String: return foe.title), ["Spearmen", "Leapers", "Archers", "Wolves", "Shield-bearers", "Bloated draugr", "Hexers", "Chanters",
+		"Seidkonur", "Sons of Muspel", "Volatile elites", "Twin-souled elites", "Hrodvar, the Barrow Jarl", "Gullveig, the Bone Seer", "Garm, Hound of Hel"])
 
 
 func _test_layers() -> void:

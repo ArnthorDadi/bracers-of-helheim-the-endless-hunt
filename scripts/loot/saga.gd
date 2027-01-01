@@ -42,7 +42,7 @@ var known: Array[StringName] = RuneLibrary.STARTING.duplicate()
 var main_rune: StringName = &"mjolnir"
 ## Titles of all he has been told of: enemies, tips and lessons.
 var met: Array[String] = []
-## How often each boss has fallen to him, in the order of Level.BOSSES.
+## How often each boss has fallen to him, in the order of Foes.bosses.
 var trophies: Array[int] = [0, 0, 0]
 ## How many of each kind of the dead he has slain in all his hunts, by the name on its card.
 var kills: Dictionary = {}

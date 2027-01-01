@@ -5,7 +5,7 @@ extends Node2D
 ## A portal has taken the player. `finished` follows when he is through.
 signal leaving
 signal finished
-## A boss is down: his place in Bare.BOSSES.
+## A boss is down: his place in Foes.bosses.
 signal boss_felled(kind: int)
 ## The boss is down.
 signal cleared
@@ -27,21 +27,8 @@ signal tip(title: String, text: String)
 signal met(enemy: Draugr, title: String, words: Array[String])
 signal announced(title: String, line: String, color: Color, at: Vector2)
 
-const DRAUGR: PackedScene = preload("res://scenes/draugr.tscn")
-const ARCHER: PackedScene = preload("res://scenes/archer.tscn")
-const BLOATED: PackedScene = preload("res://scenes/bloated.tscn")
-const SHIELD_BEARER: PackedScene = preload("res://scenes/shield_bearer.tscn")
-const HEXER: PackedScene = preload("res://scenes/hexer.tscn")
-const CHANTER: PackedScene = preload("res://scenes/chanter.tscn")
-const WARLOCK: PackedScene = preload("res://scenes/warlock.tscn")
-const WOLF: PackedScene = preload("res://scenes/wolf.tscn")
-const LEAPER: PackedScene = preload("res://scenes/leaper.tscn")
-const SPEARMAN: PackedScene = preload("res://scenes/spearman.tscn")
-const MUSPEL: PackedScene = preload("res://scenes/muspel.tscn")
 ## The queen of the dead. No stage holds her yet.
 const HEL := preload("res://scenes/hel.tscn")
-## They take turns, stage by stage.
-const BOSSES: Array[PackedScene] = [preload("res://scenes/jarl.tscn"), preload("res://scenes/seer.tscn"), preload("res://scenes/garm.tscn")]
 const WAKE_RANGE := 520.0
 ## From here on the clock is red and each second is heard.
 const LAST_SECONDS := 30.0
@@ -122,7 +109,7 @@ var _room_empty_for := 0.0
 var boss: Boss
 ## Who else must fall before the way on opens: the bosses who joined the first, or the champions of a stage without one.
 var guards: Array[Draugr] = []
-## The bosses still to join: each its place in BOSSES and the round it is from (Bare.lords_of).
+## The bosses still to join: each its place in Foes.bosses and the round it is from (Bare.lords_of).
 var coming: Array[Vector2i] = []
 ## Those who have come, whose health says when the next does.
 var _lords: Array[Boss] = []
@@ -138,8 +125,10 @@ var seals: Array[Seal] = []
 var shut_room: RoomPlan.Room
 ## Rooms that will not shut on him again.
 var cleared_rooms: Array[RoomPlan.Room] = []
-## Which of BOSSES came first here. Below zero where another waits.
+## Which of the lords (Foes.bosses) came first here. Below zero where another waits.
 var boss_kind := -1
+## The dead of every kind, held here so that none has to be read from disk in the middle of a fight.
+var _bodies: Array = Foes.all.map(func(foe: Foe) -> PackedScene: return foe.scene())
 var portal: Portal
 var kills := 0
 ## The chests that stand on this map, the hoard among them, and how many of them he has opened.
@@ -345,7 +334,6 @@ func _enter_map(p_map: DungeonMap) -> void:
 func spawn(scene: PackedScene, at: Vector2) -> Draugr:
 	var enemy: Draugr = scene.instantiate()
 	enemy.setup(self, map.constrain(at, Draugr.RADIUS))
-	enemy.kind = scene.resource_path.get_file().get_basename()
 	enemy.rolled = Keeping.roll_dead()
 	enemy.rolled_rare = Keeping.roll_dead_rare()
 	enemy.take_numbers()
@@ -356,7 +344,7 @@ func spawn(scene: PackedScene, at: Vector2) -> Draugr:
 
 ## A draugr that attacks at once.
 func raise_draugr(at: Vector2) -> void:
-	wake(spawn(DRAUGR, at))
+	wake(spawn(Foes.of(&"draugr").scene(), at))
 
 
 ## Enemies standing on the map, the boss not counted.
@@ -373,7 +361,7 @@ func hidden() -> int:
 ## A draugr that climbs out of the ground and then attacks.
 func dig_up(at: Vector2) -> void:
 	graves = maxi(0, graves - 1)
-	var enemy := spawn(DRAUGR, at)
+	var enemy := spawn(Foes.of(&"draugr").scene(), at)
 	enemy.rise()
 	wake(enemy)
 
@@ -415,8 +403,8 @@ func _meet_boss(lord: Boss) -> void:
 	var words: Array[String] = []
 	if player.inventory.saga.meet(lord.title):
 		words.append(way_of(lord.title))
-	if lord.has_learned() and BOSS_TITLES.has(lord.title) and player.inventory.saga.meet(LEARNED + lord.title):
-		words.append(LEARNED_WAYS[BOSS_TITLES.find(lord.title)])
+	if lord.has_learned() and Foes.boss_at(lord.title) >= 0 and player.inventory.saga.meet(LEARNED + lord.title):
+		words.append(Foes.titled(lord.title).learned)
 	if not words.is_empty():
 		met.emit(lord, lord.title, words)
 
@@ -567,7 +555,7 @@ func on_enemy_died(enemy: Draugr) -> void:
 		return
 	guards.erase(enemy)
 	if enemy is Boss:
-		boss_felled.emit(Bare.BOSSES.find(enemy.kind))
+		boss_felled.emit(Foes.bosses().find(Foes.of(enemy.kind)))
 	if enemy == boss:
 		boss = null
 		# Whoever of them still stands is the one his name and health are shown for.
@@ -646,26 +634,9 @@ func _call_pack(caller: Draugr) -> void:
 	caller.pack.clear()
 
 
-func leapers_leaping() -> int:
-	return awake.filter(func(enemy: Draugr) -> bool: return enemy is Leaper and (enemy as Leaper).is_leaping()).size()
-
-
-## About to sweep, on the whole map.
-func muspels_sweeping() -> int:
-	return awake.filter(func(enemy: Draugr) -> bool: return enemy is Muspel and (enemy as Muspel).is_sweeping()).size()
-
-
-## About to thrust, on the whole map.
-func spearmen_thrusting() -> int:
-	return awake.filter(func(enemy: Draugr) -> bool: return enemy is Spearman and (enemy as Spearman).is_thrusting()).size()
-
-
-func wolves_pouncing() -> int:
-	return awake.filter(func(enemy: Draugr) -> bool: return enemy is Wolf and (enemy as Wolf).is_pouncing()).size()
-
-
-func archers_aiming() -> int:
-	return awake.reduce(func(count: int, enemy: Draugr) -> int: return count + int(enemy is Archer and (enemy as Archer).is_aiming()), 0)
+## How many of a kind are about to strike, on the whole map. They take turns (Draugr.may_strike).
+func striking(kind: StringName) -> int:
+	return awake.reduce(func(count: int, enemy: Draugr) -> int: return count + int(enemy.kind == kind and enemy.is_striking()), 0)
 
 
 ## Graves open where the room's drawing has them, and all around him where it has none, but never right under him.
@@ -744,7 +715,7 @@ func _tick_finale(delta: float) -> void:
 
 func _enter() -> void:
 	var who: Vector2i = coming.pop_front()
-	var lord := spawn(BOSSES[who.x], _enters_at) as Boss
+	var lord := spawn(Foes.bosses()[who.x].scene(), _enters_at) as Boss
 	lord.stand_together(who.y)
 	_lords.append(lord)
 	if boss == null:
@@ -829,16 +800,16 @@ func _teach(room: RoomPlan.Room) -> void:
 	var middle := DungeonMap.to_ground(Vector2(room.heart()) + Vector2(0.5, 0.5))
 	match lesson:
 		&"hammer":
-			spawn(DRAUGR, StageBuilder.new(self).places_around(room, middle, 1)[0])
+			spawn(Foes.of(&"draugr").scene(), StageBuilder.new(self).places_around(room, middle, 1)[0])
 		&"dodge":
-			var one := spawn(SPEARMAN, StageBuilder.new(self).places_around(room, middle, 1)[0])
+			var one := spawn(Foes.of(&"spearman").scene(), StageBuilder.new(self).places_around(room, middle, 1)[0])
 			one.max_health = LESSON_HEALTH
 			one.health = LESSON_HEALTH
 			_lay_sign(&"dodge", middle.lerp(player.ground, 0.55))
 		&"horde":
 			var horde: Array[Draugr] = []
 			for place: Vector2 in StageBuilder.new(self).places_around(room, middle, LESSON_HORDE):
-				horde.append(spawn(DRAUGR, place))
+				horde.append(spawn(Foes.of(&"draugr").scene(), place))
 			for enemy: Draugr in horde:
 				enemy.pack = horde
 	lesson_began.emit(lesson)
@@ -991,41 +962,26 @@ func _wake_nearby() -> void:
 			wake(enemy)
 
 
-## Their names, in the order of BOSSES. The bosses name themselves the same.
-const BOSS_TITLES: Array[String] = ["Hrodvar, the Barrow Jarl", "Gullveig, the Bone Seer", "Garm, Hound of Hel"]
-
-
-## How each of BOSSES fights, in a line: what to watch for and when to strike.
-const BOSS_WAYS: Array[String] = [
-	"Slams around him, leaps at you and throws his axe. Strike while his hands are empty.",
-	"Keeps away, throws spears in a fan and curses where you stand. Strike when she rests.",
-	"Charges along a strip he shows first. Strike when he is out of breath.",
-]
-## And what each has learned by the second round.
-const LEARNED_WAYS: Array[String] = [
-	"New: he splits the ground in eight lines. Stand between them.",
-	"New: she lays a ring of curses. Stay inside, then step out.",
-	"New: his charge leaves fire behind. Do not cross it.",
-]
 const HEL_WAY := "Spears in a full ring, curses beside you as well as on you, and a blast if you come close."
 
 
 ## How the boss of that name fights, or nothing for a name that is not a boss's.
 static func way_of(title: String) -> String:
-	if BOSS_TITLES.has(title):
-		return BOSS_WAYS[BOSS_TITLES.find(title)]
+	var at := Foes.boss_at(title)
+	if at >= 0:
+		return Foes.bosses()[at].advice
 	return HEL_WAY if title == Hel.TITLE else ""
 
 
-## Puts one of BOSSES in the middle of his arena.
+## Puts one of the lords (Foes.bosses) in the middle of his arena.
 func stand_boss(which: int) -> void:
 	boss_kind = which
-	boss = spawn(BOSSES[which], map.boss_at()) as Boss
+	boss = spawn(Foes.bosses()[which].scene(), map.boss_at()) as Boss
 
 
-## Which of BOSSES waits on this stage, where one stands alone: they take turns.
+## Which of the lords (Foes.bosses) waits on this stage, where one stands alone: they take turns.
 static func boss_of(stage: int) -> int:
-	return posmod(stage - 1, BOSSES.size())
+	return posmod(stage - 1, Foes.bosses().size())
 
 
 ## The share of his speed whoever stands here keeps: less in mud.

@@ -18,8 +18,6 @@ const APART := 62.0
 const OPEN_TIME := 0.85
 ## Before he may plant his feet again.
 const REST := 0.9
-## On the whole map, about to thrust at once.
-const MOST_THRUSTING := 3
 const SPEAR: Texture2D = preload("res://assets/sprites/spear.png")
 
 
@@ -34,9 +32,6 @@ var _spear := Sprite2D.new()
 
 func setup(p_level: Level, at: Vector2) -> void:
 	super(p_level, at)
-	kind_name = "%s Spearman" % kind_name
-	tip_title = "Spearmen"
-	tip = Bestiary.tip(tip_title)
 	_rest = randf_range(0.1, 0.8)
 
 
@@ -48,7 +43,7 @@ func _ready() -> void:
 	super()
 
 
-func is_thrusting() -> bool:
+func is_striking() -> bool:
 	return _state == State.WINDUP
 
 
@@ -62,7 +57,7 @@ func _think(delta: float) -> void:
 			var gap := target.ground.distance_to(ground)
 			if gap > THRUST_FROM * 0.8 or not level.map.has_line(ground, target.ground):
 				_walk_to_player(delta)
-			if _rest <= 0.0 and gap <= THRUST_FROM and level.spearmen_thrusting() < MOST_THRUSTING and level.map.has_line(ground, target.ground):
+			if _rest <= 0.0 and gap <= THRUST_FROM and may_strike() and level.map.has_line(ground, target.ground):
 				_plant()
 		State.WINDUP:
 			_timer -= delta

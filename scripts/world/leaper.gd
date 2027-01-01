@@ -15,8 +15,6 @@ const LEAP_HEIGHT := 70.0
 const LANDING := 52.0
 ## Before he may crouch again.
 const REST := 3.5
-## On the whole map, crouching or in the air at once.
-const MOST_LEAPING := 2
 const DUST := Color(0.75, 0.7, 0.6)
 
 var _leaping := false
@@ -28,14 +26,11 @@ var _ring: LandingRing
 
 func setup(p_level: Level, at: Vector2) -> void:
 	super(p_level, at)
-	tip_title = "Leapers"
-	tip = Bestiary.tip(tip_title)
-	kind_name = "%s Leaper" % kind_name
 	# The first comes a little later, so a pack does not open with it.
 	_rest = randf_range(0.4, 1.6)
 
 
-func is_leaping() -> bool:
+func is_striking() -> bool:
 	return _leaping
 
 
@@ -47,7 +42,7 @@ func _think(delta: float) -> void:
 	var target := level.player
 	var gap := target.ground.distance_to(ground)
 	if _state == State.CHASE and _rest <= 0.0 and not target.is_dead() and gap >= LEAP_FROM and gap <= LEAP_TO \
-			and level.leapers_leaping() < MOST_LEAPING and level.map.has_line(ground, target.ground):
+			and may_strike() and level.map.has_line(ground, target.ground):
 		_crouch()
 		return
 	super(delta)
