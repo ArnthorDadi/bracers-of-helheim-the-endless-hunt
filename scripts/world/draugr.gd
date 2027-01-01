@@ -306,6 +306,12 @@ func call_over(distance: float) -> void:
 	set_process(true)
 
 
+## Wakes by itself after this long.
+func heed(after: float) -> void:
+	_called = after
+	set_process(true)
+
+
 ## Climbs out of the ground first.
 func rise() -> void:
 	_rising = RISE_TIME

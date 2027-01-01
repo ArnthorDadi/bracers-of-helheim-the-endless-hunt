@@ -51,10 +51,10 @@ func cover(map: DungeonMap) -> void:
 		old.clear()
 	for i: int in map.plan.rooms.size():
 		var room := map.plan.rooms[i]
-		var half := room.half if room.kind != RoomPlan.Kind.BOSS else Vector2i.ONE * ceili(DungeonMap.ARENA)
-		_claim(Rect2i(room.at - half, half * 2 + Vector2i.ONE), i, func(cell: Vector2i) -> bool: return map.room_at(cell) == room)
+		_claim(Rect2i(room.at - room.half, room.half * 2 + Vector2i.ONE), i, func(cell: Vector2i) -> bool: return map.room_at(cell) == room)
 	for i: int in map.plan.ways.size():
-		_claim(map.plan.cut_of(map.plan.ways[i]), -1 - i, func(cell: Vector2i) -> bool: return not _region.has(cell))
+		# With the bays to each side of it.
+		_claim(map.plan.cut_of(map.plan.ways[i]).grow(1), -1 - i, func(cell: Vector2i) -> bool: return not _region.has(cell))
 	queue_redraw()
 	_leaving.queue_redraw()
 

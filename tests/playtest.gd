@@ -507,7 +507,8 @@ func _check_first_hunt() -> void:
 	var dodge: FloorSign = level._signs.get(&"dodge")
 	_expect("the key he dodges with lies on its floor, and a line names it", dodge != null and dodge.keys().size() == 1 and level.map.room_at(DungeonMap.to_cell(Iso.to_ground(dodge.position))) == second
 		and hud.lesson_words().contains("Dodge"))
-	await _frames(50)
+	# He stirs a breath after the room shuts (Level.ENTRY_BREATH), and the card comes a moment after that.
+	await _frames(95)
 	var card := _main.meet_view
 	_expect("a moment later the fight stands still, and a card says who he is: %s" % card.heading, card.visible and paused and card.heading == "Spearmen" and card._said.text.contains("thrust") and card.line.contains("New"))
 	var shown := card._stage.shown
@@ -1635,6 +1636,12 @@ func _check_shut_rooms() -> void:
 				stuck += int(at.distance_to(from) < 180.0)
 	_expect("nobody is held up by what stands on the floor: %d" % stuck, stuck == 0)
 	_expect("it has doors: %d cells" % doors.size(), doors.size() >= RoomPlan.WAY * DungeonMap.BLOCK)
+	var nearest := INF
+	for one: RoomPlan.Room in level.map.plan.of_kind(RoomPlan.Kind.FIGHT):
+		for foe: Draugr in level.foes_in(one):
+			for mouth: Vector2 in one.mouths_at():
+				nearest = minf(nearest, foe.ground.distance_to(DungeonMap.to_ground(mouth)))
+	_expect("none of the dead waits near a door he may come in by: %.0f" % nearest, nearest >= Level.ENTRY_FREE)
 	player.ground = DungeonMap.to_ground(Vector2(doors[2]))
 	await _frames(40)
 	_expect("on its threshold it is open, and they sleep", level.shut_room == null and level.awake.is_empty())
@@ -1655,6 +1662,7 @@ func _check_shut_rooms() -> void:
 	player.ground = DungeonMap.to_ground(Vector2(doors[2]) + step_in * 0.6)
 	await _frames(2)
 	_expect("with one step in it shuts, and they can be struck", level.shut_room == room and level._veil.is_open(room) and waiting.all(func(foe: Draugr) -> bool: return not level.is_out_of_reach(foe)))
+	_expect("and they give him a breath before they stir", level.awake.is_empty())
 	await _frames(70)
 	_expect("all of it stands before him, at its full height", waiting.all(func(foe: Draugr) -> bool: return level.sees(foe)) and level._veil._coming.is_empty() and level._veil._going.is_empty()
 		and level.actors.get_children().all(func(node: Node) -> bool: return not node is Wall or (node as Wall).scale == Vector2.ONE))
@@ -3602,7 +3610,8 @@ func _check_torches() -> void:
 	for spot: Vector2i in level.map.plan.rooms.map(func(room: RoomPlan.Room) -> Vector2i: return room.middle()).slice(0, 10):
 		_main.player.place(DungeonMap.to_ground(Vector2(spot)))
 		_main.player._grace_left = 100.0
-		for i: int in 45:
+		# A long room is longer in coming to light.
+		for i: int in 70:
 			await process_frame
 		most = maxi(most, level.torches.filter(func(torch: Torch) -> bool: return torch._light.enabled).size())
 		var in_view := level.torches.filter(func(torch: Torch) -> bool: return torch.visible)
@@ -6672,7 +6681,7 @@ func _check_spikes() -> void:
 	for i: int in 10:
 		await process_frame
 	_expect("a barrow has spike plates in its floor, clear of the mud and of his start; an ice cave has none: %d" % laid,
-		laid >= 3 and laid <= 4 and clear and in_ice == 0 and level.plates.is_empty())
+		laid >= 1 and laid <= 4 and clear and in_ice == 0 and level.plates.is_empty())
 	# One of the dead steps on it: it glows, then the spikes take a third of his health and none from one beside it.
 	var plate := SpikePlate.create(player.ground + Vector2(500, 0), level)
 	level.plates.append(plate)

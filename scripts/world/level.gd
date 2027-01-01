@@ -59,6 +59,8 @@ const TORCH_GAP := 7.0
 ## How far apart the dead of a group stand, and the turn from one of them to the next in their spiral.
 const RANK_GAP := 46.0
 const GOLDEN_TURN := 2.39996
+## Places tried for each of a group before the rest stand at its mark.
+const SPIRAL_TRIES := 5
 ## From this stage on the kinds that leap and cast come in greater number.
 const MORE_KINDS_FROM := 3
 ## Archers in a pack on the first stage they come, and at most.
@@ -89,6 +91,19 @@ const PROPPED := 0.16
 const PROP_FREE := 3.0
 ## How much room a landmark keeps to itself, in cells.
 const LANDMARK_ROOM := 2.2
+## No one of the dead waits nearer than this to a door he may come in by, and when a room shuts on him they are this
+## long in coming to life: he has a place to stand and a breath to look before anything can hurt him.
+const ENTRY_FREE := 330.0
+const ENTRY_BREATH := 0.7
+## What a drawing can name to stand on its floor (RoomTemplate.THINGS): a small thing, or a great one.
+const THINGS: Dictionary[StringName, int] = {
+	&"urn": Prop.Kind.URN, &"pillar": Prop.Kind.PILLAR, &"rune_stone": Prop.Kind.RUNE_STONE, &"ice_spikes": Prop.Kind.ICE_SPIKES,
+	&"boulder": Prop.Kind.BOULDER, &"anvil": Prop.Kind.ANVIL, &"brazier": Prop.Kind.BRAZIER,
+}
+const GREAT_THINGS: Dictionary[StringName, int] = {
+	&"skull": Landmark.Kind.SKULL, &"prow": Landmark.Kind.PROW, &"sword": Landmark.Kind.SWORD, &"tree": Landmark.Kind.TREE,
+	&"statue": Landmark.Kind.STATUE, &"ribs": Landmark.Kind.RIBS, &"furnace": Landmark.Kind.FURNACE, &"stones": Landmark.Kind.STONES,
+}
 
 @export var player: Player
 
@@ -117,6 +132,8 @@ var is_show := false
 ## What this map is made of.
 var biome := Biome.of(Biome.Kind.BARROW)
 var map: DungeonMap
+## The drawings this hunt's floors have been laid from so far: the next floor takes others first.
+var seen_rooms: Array[String] = []
 ## The seed the map was built from, so a playtest can name a map to look at again.
 var map_seed_used := 0
 ## Everything alive, including sleepers.
@@ -165,6 +182,9 @@ var chests_opened := 0
 var torches: Array[Torch] = []
 ## Only to look at.
 var props: Array[Prop] = []
+## Those a drawing has standing on its floor, which he walks around: the small and the great.
+var things: Array[Prop] = []
+var great_things: Array[Landmark] = []
 ## The mud that lies on this stage.
 var mires: Array[Mire] = []
 ## The spike plates in this stage's floor.
@@ -310,7 +330,12 @@ func _clear(p_depth: int, map_seed: int) -> void:
 	# He still has the health he left the last stage with: a spring is a little likelier for one who is nearly done.
 	has_spring = Bare.finds_spring(depth, player.health / player.max_health(), map_seed)
 	has_shrine = Bare.finds_shrine(map_seed)
-	map = DungeonMap.new(map_seed, Bare.chests + int(has_spring) + int(has_shrine), Bare.fights_on(depth), biome.kind, Bare.round_of(depth))
+	if depth <= 1:
+		seen_rooms.clear()
+	map = DungeonMap.new(map_seed, Bare.chests + int(has_spring) + int(has_shrine), Bare.fights_on(depth), biome.kind, Bare.round_of(depth), seen_rooms.duplicate(), not lessons.is_empty())
+	for drawing: String in map.plan.drawings():
+		if not seen_rooms.has(drawing):
+			seen_rooms.append(drawing)
 	been.clear()
 	known.clear()
 	for child: Node in actors.get_children():
@@ -347,6 +372,7 @@ func _clear(p_depth: int, map_seed: int) -> void:
 	_build_walls()
 	_lay_floor()
 	_dress_rooms()
+	_stand_things()
 	_stand_props()
 	_lay_mires()
 	_lay_plates()
@@ -1035,12 +1061,13 @@ func _shut(room: RoomPlan.Room) -> void:
 	message.emit("The way is shut. Clear the room.", Seal.ROOM.lightened(0.35))
 	var inside := foes_in(room)
 	inside.sort_custom(func(a: Draugr, b: Draugr) -> bool: return a.ground.distance_squared_to(player.ground) < b.ground.distance_squared_to(player.ground))
-	for enemy: Draugr in inside:
+	for i: int in inside.size():
+		var enemy := inside[i]
 		# Even one who gets up a moment later.
 		enemy.unseen = false
-		# The first of a pack calls the rest, a moment after each other.
+		# He sees them before they stir: the nearest first, a breath after the bars fall, and each calls its pack.
 		if not awake.has(enemy) and not enemy.is_called():
-			wake(enemy)
+			enemy.heed(ENTRY_BREATH + i * 0.02)
 
 
 func _open_room() -> void:
@@ -1079,7 +1106,8 @@ func _wake_nearby() -> void:
 	if player.is_dead():
 		return
 	for enemy: Draugr in enemies:
-		if not awake.has(enemy) and enemy.ground.distance_to(player.ground) < WAKE_RANGE and not _waits_in_room(enemy) \
+		# One who is called already gets up in his own time: the breath he is given on coming in is not cut short.
+		if not awake.has(enemy) and not enemy.is_called() and enemy.ground.distance_to(player.ground) < WAKE_RANGE and not _waits_in_room(enemy) \
 				and map.has_line(enemy.ground, player.ground):
 			wake(enemy)
 
@@ -1178,10 +1206,30 @@ func _muster(room: RoomPlan.Room, spot: Vector2i, wanted: StringName, is_first: 
 			for i: int in HEXERS_EACH if depth >= _from(&"hexer") else 0:
 				host.append([HEXER, 2])
 	# Places around the mark, in a spiral as seeds lie in a sunflower, the nearest to the middle of the room first.
+	# None of them within ENTRY_FREE of a door he may come in by, nor in the rock or on what stands on the floor.
 	var turn := rng.randf() * TAU
+	var doors: Array[Vector2] = []
+	for mouth: Vector2 in room.mouths_at():
+		doors.append(DungeonMap.to_ground(mouth))
 	var places: Array[Vector2] = []
-	for i: int in host.size():
-		places.append(pack_at + Vector2.from_angle(turn + i * GOLDEN_TURN) * RANK_GAP * sqrt(i + 0.5))
+	for i: int in host.size() * SPIRAL_TRIES:
+		var place := pack_at + Vector2.from_angle(turn + i * GOLDEN_TURN) * RANK_GAP * sqrt(i + 0.5)
+		if _in_room(room, place) and not map.is_blocked(place) and doors.all(func(door: Vector2) -> bool: return door.distance_to(place) >= ENTRY_FREE) \
+				and not Array(map.props).any(func(prop: Vector2) -> bool: return prop.distance_to(place) < DungeonMap.PROP_RADIUS + Draugr.RADIUS):
+			places.append(place)
+			if places.size() == host.size():
+				break
+	# No room for them all around the mark: the rest stand on the floor nearest to it that is far enough from the
+	# doors, and make room for each other as they wake.
+	if places.size() < host.size():
+		var free: Array[Vector2] = []
+		for cell: Vector2i in map.cells_of(room):
+			var place := DungeonMap.to_ground(Vector2(cell))
+			if map.room_at(cell) == room and doors.all(func(door: Vector2) -> bool: return door.distance_to(place) >= ENTRY_FREE):
+				free.append(place)
+		free.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_squared_to(pack_at) < b.distance_squared_to(pack_at))
+		for i: int in host.size() - places.size():
+			places.append(pack_at if free.is_empty() else free[i % free.size()] + Vector2.from_angle(rng.randf() * TAU) * 6.0)
 	var heart := DungeonMap.to_ground(Vector2(room.heart()) + Vector2(0.5, 0.5))
 	places.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_squared_to(heart) < b.distance_squared_to(heart))
 	var order: Array = range(host.size())
@@ -1194,10 +1242,6 @@ func _muster(room: RoomPlan.Room, spot: Vector2i, wanted: StringName, is_first: 
 		pack.append(enemy)
 	for enemy: Draugr in pack:
 		enemy.pack = pack
-		# A pack stands in its room, all of it.
-		if not _in_room(room, enemy.ground):
-			enemy.ground = map.constrain(pack_at.lerp(enemy.ground, 0.4), Draugr.RADIUS)
-			enemy.position = Iso.to_screen(enemy.ground)
 
 
 ## Whether any of those a group is named for comes yet on this stage. A group whose kind does not is a horde.
@@ -1218,7 +1262,7 @@ func _comes(role: StringName) -> bool:
 ## great room twice.
 func _plan_waves() -> void:
 	for room: RoomPlan.Room in map.plan.of_kind(RoomPlan.Kind.FIGHT):
-		for wave: int in 0 if room.far < 2 else 2 if room.great else 1:
+		for wave: int in 0 if room.far < 2 else 2 if room.great or room.is_long() else 1:
 			ambushes.append(DungeonMap.to_ground(Vector2(room.heart())))
 
 
@@ -1276,19 +1320,14 @@ func _dress_rooms() -> void:
 		map.props.append(spring.ground)
 		actors.add_child(spring)
 		_light_way(map.plan.door_of(side), Vector2(side.middle()), Wellspring.COLOR, &"spring", func() -> bool: return is_instance_valid(spring) and not spring.spent)
-	for way: Vector2i in map.plan.ways:
-		for ends: Vector2i in [way, Vector2i(way.y, way.x)]:
-			if map.plan.rooms[ends.x].kind == RoomPlan.Kind.BOSS:
-				# Just outside the ring, where its bars will stand.
-				var toward := Vector2(map.plan.rooms[ends.y].at - map.plan.rooms[ends.x].at)
-				toward = Vector2(signf(toward.x), 0) if absf(toward.x) > absf(toward.y) else Vector2(0, signf(toward.y))
-				var gate := Vector2(map.arena) + Vector2(0.5, 0.5) + toward * (DungeonMap.ARENA + DungeonMap.ARENA_WALL) * DungeonMap.BLOCK
-				_light_way(gate, Vector2(map.arena), Seal.COLOR, &"boss", func() -> bool: return is_guarded() and not sealed)
+	# Just outside the arena, where its bars will stand.
+	var lair: RoomPlan.Room = map.plan.of_kind(RoomPlan.Kind.BOSS)[0]
+	_light_way(map.plan.gate_of(lair), Vector2(map.arena), Seal.COLOR, &"boss", func() -> bool: return is_guarded() and not sealed)
 
 
 ## Up to `count` rooms of the way that have a corner for it, no two of them next to each other while there are others.
 func _rooms_apart(count: int, dice: RandomNumberGenerator) -> Array[RoomPlan.Room]:
-	var left := map.plan.of_kind(RoomPlan.Kind.FIGHT).filter(func(room: RoomPlan.Room) -> bool: return room.has_corner())
+	var left := map.plan.of_kind(RoomPlan.Kind.FIGHT).filter(func(room: RoomPlan.Room) -> bool: return room.has_corner() and room.things.is_empty())
 	var chosen: Array[RoomPlan.Room] = []
 	while chosen.size() < count and not left.is_empty():
 		var apart := left.filter(func(room: RoomPlan.Room) -> bool: return not map.plan.ways.any(func(way: Vector2i) -> bool:
@@ -1310,6 +1349,25 @@ func _light_way(at: Vector2, to: Vector2, color: Color, holds_what: StringName, 
 	actors.add_child(light)
 
 
+## What the drawings of the rooms have standing on their floors: an anvil, a brazier, a great skull. He walks around
+## each, and so do the dead.
+func _stand_things() -> void:
+	things.clear()
+	great_things.clear()
+	for room: RoomPlan.Room in map.plan.rooms:
+		for thing: Array in room.things:
+			var ground := DungeonMap.to_ground(Vector2(thing[0]) + Vector2(0.5, 0.5))
+			if GREAT_THINGS.has(thing[1]):
+				var mark := Landmark.create(GREAT_THINGS[thing[1]], ground, biome)
+				great_things.append(mark)
+				actors.add_child(mark)
+			else:
+				var prop := Prop.create(THINGS[thing[1]], ground, biome, hash(thing[0]) + rng.seed)
+				things.append(prop)
+				actors.add_child(prop)
+			map.props.append(ground)
+
+
 ## Things to look at, against the walls at the back of the floor so nothing in front hides them: in a room where its
 ## drawing has them, and wherever its turn has left a wall behind one; in the ways, here and there.
 ## Their own dice: looks never change how a map plays.
@@ -1317,14 +1375,17 @@ func _stand_props() -> void:
 	props.clear()
 	if biome.props.is_empty():
 		return
+	var niches := {}
+	for block: Vector2i in map.plan.way_props:
+		niches[block] = true
 	var kept: Array[Vector2] = []
-	for mark: Landmark in landmarks:
+	for mark: Landmark in landmarks + great_things:
 		kept.append(DungeonMap.to_grid(mark.ground))
 	var dice := RandomNumberGenerator.new()
 	for x: int in DungeonMap.SIZE:
 		for y: int in DungeonMap.SIZE:
 			var cell := Vector2i(x, y)
-			if not map.is_floor(cell) or map.in_arena(cell) or Vector2(cell - map.start).length() < PROP_FREE:
+			if not map.is_floor(cell) or Vector2(cell - map.start).length() < PROP_FREE:
 				continue
 			var room := map.room_at(cell)
 			if room != null and not room.cells_of(RoomTemplate.PROP).has(cell):
@@ -1334,8 +1395,11 @@ func _stand_props() -> void:
 				if not map.is_floor(cell + side):
 					back += Vector2(side)
 			dice.seed = hash(cell) + rng.seed
-			if back == Vector2.ZERO or room == null and dice.randf() > PROPPED:
+			# In the niche of a way one stands in its back corner, and nowhere else in it.
+			var in_niche: bool = niches.get(cell / DungeonMap.BLOCK, false)
+			if back == Vector2.ZERO or room == null and not in_niche and dice.randf() > PROPPED:
 				continue
+			niches[cell / DungeonMap.BLOCK] = false
 			if kept.any(func(place: Vector2) -> bool: return place.distance_to(Vector2(cell)) < LANDMARK_ROOM):
 				continue
 			var kind := biome.props[dice.randi() % biome.props.size()]
