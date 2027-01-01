@@ -51,7 +51,7 @@ func _initialize() -> void:
 
 
 ## How many colours each folder of menu scripts still writes out itself. Lower it when one moves to Palette; never raise it.
-const COLORS_WRITTEN := {"ui": 117, "home": 3, "menu": 21}
+const COLORS_WRITTEN := {"ui": 117, "home": 3, "menu": 19}
 ## The folders each folder of rules may use besides itself: the rules know nothing of the floor, and the floor nothing of
 ## the screens. The screens (ui, home, menu) and the scripts in no folder may use them all.
 const MAY_USE := {"combat": [], "runes": ["combat"], "loot": ["combat", "runes"], "world": ["combat", "runes", "loot"]}
@@ -64,19 +64,11 @@ const STILL_USED: Array[String] = [
 	"loot/cards.gd uses world/level.gd",
 	"loot/inventory.gd uses world/spear.gd",
 	"loot/keeping.gd uses ui/dealt_card.gd",
-	"world/casting.gd uses menu/settings.gd",
-	"world/damage_number.gd uses menu/settings.gd",
-	"world/deep.gd uses menu/settings.gd",
-	"world/floor_sign.gd uses menu/keys.gd",
 	"world/floor_sign.gd uses ui/palette.gd",
 	"world/floor_sign.gd uses ui/type_scale.gd",
-	"world/gate_picture.gd uses menu/settings.gd",
-	"world/health_bar.gd uses menu/settings.gd",
 	"world/health_bar.gd uses ui/life_bar.gd",
 	"world/hels_hands.gd uses ui/rune_art.gd",
-	"world/range_ring.gd uses menu/settings.gd",
 	"world/realm_picture.gd uses ui/palette.gd",
-	"world/shake_camera.gd uses menu/settings.gd",
 ]
 
 
