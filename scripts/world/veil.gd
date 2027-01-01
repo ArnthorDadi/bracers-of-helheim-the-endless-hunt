@@ -27,7 +27,7 @@ var _sheets := {}
 var _hidden: Array[Array] = []
 ## By their ids: those not on the screen yet.
 var _dark := {}
-## The sheets that are being taken away: [region, from where, seconds].
+## The sheets that are being taken away: [region, from where, seconds, seconds until all of it is gone].
 var _going: Array[Array] = []
 ## What is still to appear: [the thing, seconds until then, how tall it is drawn, or 0 for one that does not fold up].
 var _coming: Array[Array] = []
@@ -144,7 +144,11 @@ func open(room: RoomPlan.Room, at: Vector2, at_once := false) -> void:
 	for region: int in opened:
 		_open[region] = true
 	if _sheets.erase(index) and not at_once:
-		_going.append([index, at, 0.0])
+		# It is gone when its furthest cell is.
+		var furthest := 0.0
+		for cell: Vector2i in _cells.get(index, []):
+			furthest = maxf(furthest, DungeonMap.to_ground(Vector2(cell)).distance_to(at))
+		_going.append([index, at, 0.0, FADE + furthest / SPEED])
 		_leaving.queue_redraw()
 	for i: int in range(_hidden.size() - 1, -1, -1):
 		if not (_hidden[i][1] as Array).any(func(region: int) -> bool: return opened.has(region)):
@@ -208,7 +212,7 @@ func _process(delta: float) -> void:
 		_leaving.queue_redraw()
 		for i: int in range(_going.size() - 1, -1, -1):
 			_going[i][2] += delta
-			if _going[i][2] > FADE + DungeonMap.SIDE * 30.0 / SPEED:
+			if _going[i][2] > _going[i][3]:
 				_going.remove_at(i)
 
 

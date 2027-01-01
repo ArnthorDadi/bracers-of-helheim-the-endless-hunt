@@ -292,11 +292,11 @@ func problems() -> Array[String]:
 		found.append("its weight is more than nothing")
 	var drawn := grid()
 	var lying := drawn.half
-	var floor := drawn.points_of(MARKS.replace(ROCK, "").replace(INNER, ""))
-	if floor.is_empty():
+	var open := drawn.points_of(MARKS.replace(ROCK, "").replace(INNER, ""))
+	if open.is_empty():
 		found.append("it has no floor")
 		return found
-	if _reached(floor[0], func(point: Vector2i) -> bool: return is_floor(drawn.at(point))).size() != floor.size():
+	if _reached(open[0], func(point: Vector2i) -> bool: return is_floor(drawn.at(point))).size() != open.size():
 		found.append("a part of its floor cannot be reached")
 	# Rock that the rock around the room does not reach stands in the room: it is drawn as INNER, so no way is cut through it.
 	var outer := _reached(-lying - Vector2i.ONE, func(point: Vector2i) -> bool: return absi(point.x) <= lying.x + 1 and absi(point.y) <= lying.y + 1 and drawn.at(point) == ROCK)

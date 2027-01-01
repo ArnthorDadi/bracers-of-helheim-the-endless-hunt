@@ -114,15 +114,17 @@ The unit tests check each of these.
 - No drawing comes twice on a floor while another fits, and one the hunt has had on an earlier floor comes only when
   no other fits.
 - Every kind of group (`ranged`, `shields`, `wolves`, `bloated`) waits somewhere on a floor, if one of the drawings
-  laid on it has a set with it: a room takes another of its sets for that.
-- None of the dead waits within `Level.ENTRY_FREE` of a door he may come in by, wherever their mark is, and when the
+  laid on it has a set with it: the sets are dealt to the rooms again until they do.
+- None of the dead waits within `Level.ENTRY_FREE` of any place where he can step in, wherever their mark is, and when the
   room shuts on him they are `Level.ENTRY_BREATH` in coming to life. A drawing need not keep this itself.
 - `patches` and `plates` in the balance numbers are the most mud and spikes a floor holds. A room's are laid whole or
   not at all.
 - What a room is known by (a skull, a prow) stands in a back corner that has open floor before it. A room without
   such a corner, or with things of its own, gets none.
-- On the first floor of one who is still taught, a fight room so many rooms from the start is laid from the first
-  drawing that `teaches` that number, as it lies first, with its first set: the same for everyone.
+- Patches of mud, water, ice or lava that lie close enough to touch are of one kind.
+- On the first floor of one who is still taught, a fight room so many rooms from the start, the great room too, is
+  laid from the first drawing that `teaches` that number and is not on the floor yet, as it lies first, with its first
+  set: the same for everyone.
 
 ## The ways between rooms
 

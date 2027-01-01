@@ -1639,9 +1639,9 @@ func _check_shut_rooms() -> void:
 	var nearest := INF
 	for one: RoomPlan.Room in level.map.plan.of_kind(RoomPlan.Kind.FIGHT):
 		for foe: Draugr in level.foes_in(one):
-			for mouth: Vector2 in one.mouths_at():
-				nearest = minf(nearest, foe.ground.distance_to(DungeonMap.to_ground(mouth)))
-	_expect("none of the dead waits near a door he may come in by: %.0f" % nearest, nearest >= Level.ENTRY_FREE)
+			for entry: Vector2i in level.map.entries_of(one):
+				nearest = minf(nearest, foe.ground.distance_to(DungeonMap.to_ground(Vector2(entry))))
+	_expect("none of the dead waits near any place where he can step in: %.0f" % nearest, nearest >= Level.ENTRY_FREE)
 	player.ground = DungeonMap.to_ground(Vector2(doors[2]))
 	await _frames(40)
 	_expect("on its threshold it is open, and they sleep", level.shut_room == null and level.awake.is_empty())
@@ -2768,7 +2768,11 @@ func _check_bolt() -> void:
 	thunderer._refresh()
 	thunderer._strike_bolt(SkillUse.of(thunderer.skills[0]))
 	_expect("leap sends it to two more", (wounds.call() as Array).size() == 6)
-	thunderer.aim = thunderer.ground + Vector2(0, -2000)
+	# Wherever none of them stands near the end of the bolt's reach.
+	for i: int in 16:
+		thunderer.aim = thunderer.ground + Vector2.from_angle(TAU * i / 16.0) * Player.BOLT_RANGE
+		if _main.level.nearest_enemy(thunderer.aim, Player.BOLT_AIM) == null:
+			break
 	var unhurt: Array = wounds.call()
 	thunderer._strike_bolt(SkillUse.of(thunderer.skills[0]))
 	_expect("aimed at nothing, it strikes nobody", wounds.call() == unhurt)
@@ -2980,6 +2984,8 @@ func _check_new_supports() -> void:
 	rune_arm.sockets[1] = RuneLibrary.find(&"maw")
 	caster._refresh()
 	var pulled: Draugr = _main.level.enemies.filter(func(enemy: Draugr) -> bool: return not enemy is Boss and enemy.knockback_taken >= 1.0)[0]
+	# Only the pull moves it, not its own feet.
+	pulled._speed = 0.0
 	pulled.max_health = 9000.0
 	pulled.health = 9000.0
 	var sink_middle := _main.level.map.constrain(pulled.ground + Vector2(70, 0), 14.0)
@@ -5738,7 +5744,7 @@ func _check_ranged_threat() -> void:
 	await process_frame
 	var level := _main.level
 	var player := _main.player
-	_expect("a warlock stands with those who shoot, from the third stage", level._comes(&"ranged") and level.depth >= Level._from(&"warlock"))
+	_expect("a warlock stands with those who shoot, from the third stage", _mustered(&"ranged").any(func(enemy: Draugr) -> bool: return enemy is Warlock))
 	for enemy: Draugr in level.enemies.duplicate():
 		enemy.queue_free()
 	level.enemies.clear()
@@ -6369,7 +6375,7 @@ func _check_mud() -> void:
 	for i: int in 10:
 		await process_frame
 	var laid := level.mires.size()
-	var far := level.mires.all(func(mire: Mire) -> bool: return level.map.takes_litter(DungeonMap.to_cell(mire.ground)) and not level.map.in_arena(DungeonMap.to_cell(mire.ground)))
+	var far := level.mires.all(func(mire: Mire) -> bool: return level.map.room_at(DungeonMap.to_cell(mire.ground)).kind == RoomPlan.Kind.FIGHT)
 	var first_pack: Vector2 = level.enemies[0].ground
 	var others := level.enemies.size()
 	Bare.patches = 0
@@ -6385,6 +6391,19 @@ func _check_mud() -> void:
 	_expect("mud covers whole tiles of open floor", level.mires.all(func(one: Mire) -> bool:
 		var middle := DungeonMap.to_cell(one.ground)
 		return one.tiles.size() >= 5 and one.tiles.all(func(tile: Vector2i) -> bool: return level.map.is_floor(middle + tile) and not level.map.in_arena(middle + tile) and one.holds(DungeonMap.to_ground(Vector2(middle + tile))))))
+	# Lava that is drawn over mud would burn him, or not, by which of them was laid first.
+	Bare.patches = 12
+	var mixed := 0
+	var touching := 0
+	for map_seed: int in 12:
+		_main.start_map(1, map_seed, Bare.BIOMES[map_seed % 3])
+		for one: Mire in level.mires:
+			for other: Mire in level.mires:
+				var apart := DungeonMap.to_cell(other.ground) - DungeonMap.to_cell(one.ground)
+				var touches := one != other and one.tiles.any(func(tile: Vector2i) -> bool: return other.tiles.has(tile - apart))
+				touching += int(touches)
+				mixed += int(touches and one.kind != other.kind)
+	_expect("where patches share a tile they are of one kind: %d that do" % (touching / 2), touching > 0 and mixed == 0)
 	Bare.patches = 0
 	_main.start_map(1, 5)
 	await process_frame
@@ -6671,7 +6690,7 @@ func _check_spikes() -> void:
 	for i: int in 10:
 		await process_frame
 	var laid := level.plates.size()
-	var clear := level.plates.all(func(one: SpikePlate) -> bool: return level.mire_at(one.ground) == null and level.map.takes_litter(DungeonMap.to_cell(one.ground)))
+	var clear := level.plates.all(func(one: SpikePlate) -> bool: return level.mire_at(one.ground) == null and level.map.room_at(DungeonMap.to_cell(one.ground)).kind == RoomPlan.Kind.FIGHT)
 	_main.start_map(1, 5, Biome.Kind.ICE)
 	for i: int in 10:
 		await process_frame

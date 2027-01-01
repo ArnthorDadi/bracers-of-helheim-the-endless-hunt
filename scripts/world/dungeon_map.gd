@@ -263,10 +263,23 @@ func room_spots() -> Array[Vector2i]:
 	return spots
 
 
-## Whether mud or spikes may lie here: not in a way everyone must pass, nor where a side room keeps what it holds.
-func takes_litter(cell: Vector2i) -> bool:
-	var room := room_at(cell)
-	return room != null and room.kind == RoomPlan.Kind.FIGHT
+## The cells of a room he first steps on, whichever way he comes: those beside its doors.
+func entries_of(room: RoomPlan.Room) -> Array[Vector2i]:
+	var found := {}
+	for door: Vector2i in doors_of(room):
+		for side: Vector2i in RoomPlan.SIDES:
+			if is_floor(door + side) and room.has_block((door + side) / BLOCK):
+				found[door + side] = true
+	var cells: Array[Vector2i] = []
+	cells.assign(found.keys())
+	return cells
+
+
+## The floor of a room that lies at least this far on the ground from every cell he can step in on.
+func clear_of_doors(room: RoomPlan.Room, away: float) -> Array[Vector2i]:
+	var entries := entries_of(room)
+	return cells_of(room).filter(func(cell: Vector2i) -> bool:
+		return room.has_block(cell / BLOCK) and entries.all(func(entry: Vector2i) -> bool: return to_ground(Vector2(entry - cell)).length() >= away))
 
 
 ## The cells of a room and of the half of each way out of it that is nearer to it.

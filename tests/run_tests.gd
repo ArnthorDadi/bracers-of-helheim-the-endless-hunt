@@ -238,6 +238,8 @@ func _test_rooms() -> void:
 	var longs := 0
 	var bayed := 0
 	var off_floor := 0
+	var least_safe := 1000
+	var in_doorway := 0
 	var unshown: Array[String] = []
 	for map_seed: int in 60:
 		# As few as a floor may have and as many as the last stages do.
@@ -251,10 +253,14 @@ func _test_rooms() -> void:
 		for room: RoomPlan.Room in plan.rooms:
 			for thing: Array in room.things:
 				off_floor += int(not map.is_floor(thing[0]) or map.room_at(thing[0]) != room)
+			if room.kind == RoomPlan.Kind.FIGHT:
+				least_safe = mini(least_safe, map.clear_of_doors(room, Level.ENTRY_FREE).size())
+			if room.has_corner():
+				in_doorway += int(map.entries_of(room).any(func(entry: Vector2i) -> bool: return Vector2(entry).distance_to(room.far_corner()) < 2.0))
 		# A role is missing from a floor only when none of the drawings laid on it has a set with it.
 		for role: StringName in RoomPlan.SHOWN:
 			var offered := plan.rooms.any(func(room: RoomPlan.Room) -> bool: return room.template.sets.any(func(one: Dictionary) -> bool: return one.values().has(role)))
-			if offered and plan._rooms_with(role) == 0:
+			if offered and not plan.rooms.any(func(room: RoomPlan.Room) -> bool: return room.groups.any(func(group: Array) -> bool: return group[1] == role)):
 				unshown.append("%d %s" % [map_seed, role])
 		for name: String in laid:
 			# A floor with more rooms than a realm has drawings for must take one twice.
@@ -306,6 +312,8 @@ func _test_rooms() -> void:
 	_check("rooms: the light of a side room lies in the way to it", bad_doors, 0)
 	_check("rooms: what a room is known by stands on its floor", bad_marks, 0)
 	_check("rooms: the dead wait in rooms, and not where he starts nor in a side room", bad_spots, 0)
+	_check("rooms: each has floor out of reach of every door for the dead to wait on: %d cells" % least_safe, least_safe >= 20, true)
+	_check("rooms: what a room is known by never stands in a doorway", in_doorway, 0)
 	_check("rooms: no two floors alike", shapes.size(), 60)
 	_check("rooms: some floors have a long room, two places wide: %d" % longs, longs >= 5 and longs <= 40, true)
 	_check("rooms: some ways have bays beside them: %d" % bayed, bayed >= 20, true)
@@ -320,8 +328,8 @@ func _test_rooms() -> void:
 		again += DungeonMap.new(map_seed, 2, 5, Biome.Kind.BARROW, 1, had).plan.drawings().filter(func(drawing: String) -> bool: return had.has(drawing)).size()
 		var first := DungeonMap.new(map_seed, 2, 5, Biome.Kind.BARROW, 1, [], true).plan
 		for room: RoomPlan.Room in first.of_kind(RoomPlan.Kind.FIGHT):
-			taught_wrong += int(not room.great and room.template.teaches != clampi(room.far, 1, RoomPlan.TEACH_FAR) or room.is_long())
-			if room.far == 1 and not room.great:
+			taught_wrong += int(room.template.teaches != clampi(room.far, 1, RoomPlan.TEACH_FAR) or room.is_long())
+			if room.far == 1:
 				taught[room.template.name] = true
 	_check("rooms: a drawing the hunt has had does not come again while others fit", again, 0)
 	_check("rooms: the rooms of the first lessons are the same for everyone: %s" % [taught.keys()], taught_wrong == 0 and taught.size() <= 2, true)

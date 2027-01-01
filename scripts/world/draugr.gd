@@ -302,8 +302,7 @@ func is_called() -> bool:
 
 ## Another draugr howled, `distance` away.
 func call_over(distance: float) -> void:
-	_called = distance / CALL_SPEED + randf() * 0.2
-	set_process(true)
+	heed(distance / CALL_SPEED + randf() * 0.2)
 
 
 ## Wakes by itself after this long.

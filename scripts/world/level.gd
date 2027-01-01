@@ -59,7 +59,7 @@ const TORCH_GAP := 7.0
 ## How far apart the dead of a group stand, and the turn from one of them to the next in their spiral.
 const RANK_GAP := 46.0
 const GOLDEN_TURN := 2.39996
-## Places tried for each of a group before the rest stand at its mark.
+## Places tried for each of a group before the rest stand on any floor near by.
 const SPIRAL_TRIES := 5
 ## From this stage on the kinds that leap and cast come in greater number.
 const MORE_KINDS_FROM := 3
@@ -91,7 +91,9 @@ const PROPPED := 0.16
 const PROP_FREE := 3.0
 ## How much room a landmark keeps to itself, in cells.
 const LANDMARK_ROOM := 2.2
-## No one of the dead waits nearer than this to a door he may come in by, and when a room shuts on him they are this
+## Cells between the middles of two patches of mud that cannot touch.
+const MIRES_APART := 5
+## No one of the dead waits nearer than this to any place where he can step into a room, and when a room shuts on him they are this
 ## long in coming to life: he has a place to stand and a breath to look before anything can hurt him.
 const ENTRY_FREE := 330.0
 const ENTRY_BREATH := 0.7
@@ -134,7 +136,8 @@ var biome := Biome.of(Biome.Kind.BARROW)
 var map: DungeonMap
 ## The drawings this hunt's floors have been laid from so far: the next floor takes others first.
 var seen_rooms: Array[String] = []
-## The seed the map was built from, so a playtest can name a map to look at again.
+## The seed the map was built from. With the same stage, realm, lessons, `seen_rooms` and health (a spring is likelier
+## for one who is nearly done) it is the same map again.
 var map_seed_used := 0
 ## Everything alive, including sleepers.
 var enemies: Array[Draugr] = []
@@ -182,8 +185,7 @@ var chests_opened := 0
 var torches: Array[Torch] = []
 ## Only to look at.
 var props: Array[Prop] = []
-## Those a drawing has standing on its floor, which he walks around: the small and the great.
-var things: Array[Prop] = []
+## The great ones of those a drawing has standing on its floor: a statue, a prow. He walks around them.
 var great_things: Array[Landmark] = []
 ## The mud that lies on this stage.
 var mires: Array[Mire] = []
@@ -802,10 +804,14 @@ func _spring_ambush() -> void:
 	for i: int in AMBUSH_SIZE + rng.randi_range(0, 3):
 		var at := player.ground
 		if not marks.is_empty():
-			at = map.constrain(DungeonMap.to_ground(Vector2(marks[i % marks.size()]) + Vector2(0.5, 0.5)) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, GRAVE_SPREAD), Draugr.RADIUS)
+			var mark := DungeonMap.to_ground(Vector2(marks[i % marks.size()]) + Vector2(0.5, 0.5))
+			at = map.constrain(mark + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, GRAVE_SPREAD), Draugr.RADIUS)
+			# Inside the bars, though the mark is beside them.
+			if not _in_room(shut_room, at):
+				at = mark
 		if at.distance_to(player.ground) <= 110.0:
 			at = map.constrain(player.ground + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(130.0, 290.0), Draugr.RADIUS)
-			if at.distance_to(player.ground) <= 110.0 or not map.has_line(player.ground, at):
+			if at.distance_to(player.ground) <= 110.0 or not map.has_line(player.ground, at) or shut_room != null and not _in_room(shut_room, at):
 				continue
 		add_effect(Grave.create(self, at, rng.randf() * 0.9))
 		graves += 1
@@ -950,16 +956,16 @@ func _teach(room: RoomPlan.Room) -> void:
 	var middle := DungeonMap.to_ground(Vector2(room.heart()) + Vector2(0.5, 0.5))
 	match lesson:
 		&"hammer":
-			spawn(DRAUGR, middle)
+			spawn(DRAUGR, _places_around(room, middle, 1)[0])
 		&"dodge":
-			var one := spawn(SPEARMAN, middle)
+			var one := spawn(SPEARMAN, _places_around(room, middle, 1)[0])
 			one.max_health = LESSON_HEALTH
 			one.health = LESSON_HEALTH
 			_lay_sign(&"dodge", middle.lerp(player.ground, 0.55))
 		&"horde":
 			var horde: Array[Draugr] = []
-			for i: int in LESSON_HORDE:
-				horde.append(spawn(DRAUGR, middle + Vector2.from_angle(TAU * i / LESSON_HORDE) * 110.0))
+			for place: Vector2 in _places_around(room, middle, LESSON_HORDE):
+				horde.append(spawn(DRAUGR, place))
 			for enemy: Draugr in horde:
 				enemy.pack = horde
 	lesson_began.emit(lesson)
@@ -1205,31 +1211,8 @@ func _muster(room: RoomPlan.Room, spot: Vector2i, wanted: StringName, is_first: 
 				host.append([WARLOCK, 2])
 			for i: int in HEXERS_EACH if depth >= _from(&"hexer") else 0:
 				host.append([HEXER, 2])
-	# Places around the mark, in a spiral as seeds lie in a sunflower, the nearest to the middle of the room first.
-	# None of them within ENTRY_FREE of a door he may come in by, nor in the rock or on what stands on the floor.
-	var turn := rng.randf() * TAU
-	var doors: Array[Vector2] = []
-	for mouth: Vector2 in room.mouths_at():
-		doors.append(DungeonMap.to_ground(mouth))
-	var places: Array[Vector2] = []
-	for i: int in host.size() * SPIRAL_TRIES:
-		var place := pack_at + Vector2.from_angle(turn + i * GOLDEN_TURN) * RANK_GAP * sqrt(i + 0.5)
-		if _in_room(room, place) and not map.is_blocked(place) and doors.all(func(door: Vector2) -> bool: return door.distance_to(place) >= ENTRY_FREE) \
-				and not Array(map.props).any(func(prop: Vector2) -> bool: return prop.distance_to(place) < DungeonMap.PROP_RADIUS + Draugr.RADIUS):
-			places.append(place)
-			if places.size() == host.size():
-				break
-	# No room for them all around the mark: the rest stand on the floor nearest to it that is far enough from the
-	# doors, and make room for each other as they wake.
-	if places.size() < host.size():
-		var free: Array[Vector2] = []
-		for cell: Vector2i in map.cells_of(room):
-			var place := DungeonMap.to_ground(Vector2(cell))
-			if map.room_at(cell) == room and doors.all(func(door: Vector2) -> bool: return door.distance_to(place) >= ENTRY_FREE):
-				free.append(place)
-		free.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_squared_to(pack_at) < b.distance_squared_to(pack_at))
-		for i: int in host.size() - places.size():
-			places.append(pack_at if free.is_empty() else free[i % free.size()] + Vector2.from_angle(rng.randf() * TAU) * 6.0)
+	var places := _places_around(room, pack_at, host.size())
+	# The nearest to the middle of the room first.
 	var heart := DungeonMap.to_ground(Vector2(room.heart()) + Vector2(0.5, 0.5))
 	places.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_squared_to(heart) < b.distance_squared_to(heart))
 	var order: Array = range(host.size())
@@ -1242,6 +1225,37 @@ func _muster(room: RoomPlan.Room, spot: Vector2i, wanted: StringName, is_first: 
 		pack.append(enemy)
 	for enemy: Draugr in pack:
 		enemy.pack = pack
+
+
+## Places for so many of the dead around `at`, in a spiral as seeds lie in a sunflower. All on the floor of the room,
+## and none within ENTRY_FREE of where he can step in.
+func _places_around(room: RoomPlan.Room, at: Vector2, count: int) -> Array[Vector2]:
+	var entries := map.entries_of(room).map(func(cell: Vector2i) -> Vector2: return DungeonMap.to_ground(Vector2(cell)))
+	var is_free := func(place: Vector2) -> bool:
+		return _in_room(room, place) and entries.all(func(entry: Vector2) -> bool: return entry.distance_to(place) >= ENTRY_FREE) \
+			and not Array(map.props).any(func(prop: Vector2) -> bool: return prop.distance_to(place) < DungeonMap.PROP_RADIUS + Draugr.RADIUS)
+	var turn := rng.randf() * TAU
+	var places: Array[Vector2] = []
+	for i: int in count * SPIRAL_TRIES:
+		if places.size() == count:
+			return places
+		var place := at + Vector2.from_angle(turn + i * GOLDEN_TURN) * RANK_GAP * sqrt(i + 0.5)
+		if map.is_blocked(place):
+			continue
+		# Off the walls first, as `spawn` would push him.
+		place = map.constrain(place, Draugr.RADIUS)
+		if is_free.call(place):
+			places.append(place)
+	# No room for them all there: the rest stand on the nearest floor that will do, and make room for each other as they
+	# wake.
+	var free: Array[Vector2] = []
+	for cell: Vector2i in map.clear_of_doors(room, ENTRY_FREE):
+		if is_free.call(DungeonMap.to_ground(Vector2(cell))):
+			free.append(DungeonMap.to_ground(Vector2(cell)))
+	free.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_squared_to(at) < b.distance_squared_to(at))
+	for i: int in count - places.size():
+		places.append(at if free.is_empty() else free[i % free.size()])
+	return places
 
 
 ## Whether any of those a group is named for comes yet on this stage. A group whose kind does not is a horde.
@@ -1352,7 +1366,6 @@ func _light_way(at: Vector2, to: Vector2, color: Color, holds_what: StringName, 
 ## What the drawings of the rooms have standing on their floors: an anvil, a brazier, a great skull. He walks around
 ## each, and so do the dead.
 func _stand_things() -> void:
-	things.clear()
 	great_things.clear()
 	for room: RoomPlan.Room in map.plan.rooms:
 		for thing: Array in room.things:
@@ -1363,7 +1376,6 @@ func _stand_things() -> void:
 				actors.add_child(mark)
 			else:
 				var prop := Prop.create(THINGS[thing[1]], ground, biome, hash(thing[0]) + rng.seed)
-				things.append(prop)
 				actors.add_child(prop)
 			map.props.append(ground)
 
@@ -1375,6 +1387,10 @@ func _stand_props() -> void:
 	props.clear()
 	if biome.props.is_empty():
 		return
+	var drawn := {}
+	for room: RoomPlan.Room in map.plan.rooms:
+		for cell: Vector2i in room.cells_of(RoomTemplate.PROP):
+			drawn[cell] = true
 	var niches := {}
 	for block: Vector2i in map.plan.way_props:
 		niches[block] = true
@@ -1388,7 +1404,7 @@ func _stand_props() -> void:
 			if not map.is_floor(cell) or Vector2(cell - map.start).length() < PROP_FREE:
 				continue
 			var room := map.room_at(cell)
-			if room != null and not room.cells_of(RoomTemplate.PROP).has(cell):
+			if room != null and not drawn.has(cell):
 				continue
 			var back := Vector2.ZERO
 			for side: Vector2i in [Vector2i(-1, 0), Vector2i(0, -1)]:
@@ -1416,10 +1432,26 @@ func _lay_mires() -> void:
 	mires.clear()
 	var dice := RandomNumberGenerator.new()
 	dice.seed = rng.seed * 31 + 977
-	for cell: Vector2i in _drawn(RoomTemplate.MIRE, Bare.patches, dice):
-		var mire := Mire.create(DungeonMap.to_ground(Vector2(cell)), dice.randi(), Mire.REACH, Mire.kind_of(biome, mires.size()), map)
-		mires.append(mire)
-		actors.add_child(mire)
+	for pool: Array in _pools(_drawn(RoomTemplate.MIRE, Bare.patches, dice)):
+		var kind := Mire.kind_of(biome, mires.size())
+		for cell: Vector2i in pool:
+			# From the middle of a tile, for it is cut from whole tiles.
+			var mire := Mire.create(DungeonMap.to_ground(Vector2(cell)), dice.randi(), Mire.REACH, kind, map)
+			mires.append(mire)
+			actors.add_child(mire)
+
+
+## These cells in groups: patches on two of one group may touch, so they are of one kind.
+static func _pools(cells: Array[Vector2i]) -> Array[Array]:
+	var pools: Array[Array] = []
+	for cell: Vector2i in cells:
+		var joined: Array = [cell]
+		for pool: Array in pools.duplicate():
+			if pool.any(func(other: Vector2i) -> bool: return maxi(absi(other.x - cell.x), absi(other.y - cell.y)) < MIRES_APART):
+				pools.erase(pool)
+				joined = pool + joined
+		pools.append(joined)
+	return pools
 
 
 ## Spike plates in a barrow's floor, where the drawings have them, and no more than Bare.plates on a floor: whole rooms

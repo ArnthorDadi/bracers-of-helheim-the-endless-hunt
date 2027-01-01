@@ -94,7 +94,9 @@ class Room:
 				var in_lane := doors.any(func(door: Vector2i) -> bool:
 					var side := RoomTemplate.side_of(door, half)
 					return absi((point.x - door.x) * absi(side.y) + (point.y - door.y) * absi(side.x)) <= RoomPlan.WAY / 2)
-				if tucked and open and not in_lane and x + y + absi(x - y) * 0.01 < back:
+				# What stands there stands a block in from the corner: never in the mouth of a way.
+				var before_door := mouths.values().any(func(mouth: Vector2i) -> bool: return RoomTemplate._apart(mouth, point + Vector2i.ONE) <= RoomTemplate.HAZARD_FREE)
+				if tucked and open and not in_lane and not before_door and x + y + absi(x - y) * 0.01 < back:
 					back = x + y + absi(x - y) * 0.01
 					_corner = Vector2((at + point) * DungeonMap.BLOCK) + Vector2.ONE * CORNER_IN
 
@@ -103,13 +105,6 @@ class Room:
 		var found: Array[Vector2i] = []
 		for point: Vector2i in drawn.points_of(marks) if drawn != null else []:
 			found.append((at + point) * DungeonMap.BLOCK)
-		return found
-
-	## The middle of each way's mouth, where he first stands in the room. In cells, with fractions.
-	func mouths_at() -> Array[Vector2]:
-		var found: Array[Vector2] = []
-		for door: Vector2i in mouths:
-			found.append(Vector2((at + mouths[door]) * DungeonMap.BLOCK) + Vector2(0.5, 0.5))
 		return found
 
 	## Open floor as near its middle as there is, in cells.
@@ -151,6 +146,8 @@ const LONG_FAR := 2
 const TEACH_FAR := 3
 ## The roles every floor shows, where its drawings can: a stage is not without those who shoot because of the dice.
 const SHOWN: Array[StringName] = [&"ranged", &"shields", &"wolves", &"bloated"]
+## Times the sets of the dead are dealt to the rooms before the best deal is taken. Most floors need fewer than ten.
+const DEALS := 80
 
 ## For the tool that takes pictures of one drawing: every room of its size is laid from it, turned so.
 static var only: RoomTemplate
@@ -175,7 +172,6 @@ var way_drawings: Array[WayTemplate] = []
 ## Blocks beside the ways that are floor too, and those of them where something stands against the wall.
 var bays: Array[Vector2i] = []
 var way_props: Array[Vector2i] = []
-var _set_of := {}
 
 
 ## `side_rooms` is how many ends hold something, `fights` how many rooms hold the dead. The realm and the round say which
@@ -239,7 +235,7 @@ func _init(rng: RandomNumberGenerator, side_rooms := 2, fights := 5, realm := Bi
 			other.doors.append(_way_doors.back()[1])
 	for room: Room in rooms:
 		_shape(room, rng)
-	_spread(rng)
+	_seat(rng)
 	_widen(rng)
 
 
@@ -346,10 +342,11 @@ func drawings() -> Array[String]:
 	return names
 
 
-## Which drawing a room is laid from, how it is turned, and which of its sets of the dead wait in it.
+## Which drawing a room is laid from, and how it is turned.
 func _shape(room: Room, rng: RandomNumberGenerator) -> void:
 	var size: StringName = {Kind.START: &"start", Kind.SIDE: &"side", Kind.BOSS: &"boss", Kind.FIGHT: &"long" if room.is_long() else &"great" if room.great else &"fight"}[room.kind]
-	var lies := func(one: RoomTemplate) -> bool: return one.size == size and not one.turns_for(room.doors, room.half).is_empty()
+	var opens := func(one: RoomTemplate) -> bool: return not one.turns_for(room.doors, room.half).is_empty()
+	var lies := func(one: RoomTemplate) -> bool: return one.size == size and opens.call(one)
 	var any := RoomTemplate.all().filter(func(one: RoomTemplate) -> bool: return one.teaches == 0 and lies.call(one))
 	var fitting := any.filter(func(one: RoomTemplate) -> bool: return one.fits(_realm, _round))
 	if fitting.is_empty():
@@ -361,22 +358,19 @@ func _shape(room: Room, rng: RandomNumberGenerator) -> void:
 	var drawing: RoomTemplate = RoomTemplate.plain(size) if pool.is_empty() else _pick(pool, rng)
 	var turns := drawing.turns_for(room.doors, room.half)
 	var turn := turns[rng.randi() % turns.size()]
-	var dead := rng.randi()
-	# A lesson is the same for everyone: the first drawing made for a room so far in, as it lies first, with its first set.
-	var lessons := RoomTemplate.all().filter(func(one: RoomTemplate) -> bool: return one.teaches == clampi(room.far, 1, TEACH_FAR) and lies.call(one))
-	if _teaching and size == &"fight" and not lessons.is_empty():
+	# A lesson is the same for everyone: the first drawing made for a room so far in that is not on this floor yet, as it
+	# lies first, with its first set (_seat). The great room too, for it may be the first he comes to.
+	var lessons := RoomTemplate.all().filter(func(one: RoomTemplate) -> bool: return one.teaches == clampi(room.far, 1, TEACH_FAR) and opens.call(one))
+	if _teaching and room.kind == Kind.FIGHT and not lessons.is_empty():
 		var untaught := lessons.filter(func(one: RoomTemplate) -> bool: return not _used.has(one))
 		drawing = lessons[0] if untaught.is_empty() else untaught[0]
 		turn = drawing.turns_for(room.doors, room.half)[0]
-		dead = 0
 	if only != null and only.size == size and lies.call(only):
 		drawing = only
 		turns = only.turns_for(room.doors, room.half)
 		turn = only_turn if turns.has(only_turn) else turns[rng.randi() % turns.size()]
 	_used.append(drawing)
 	room.lay(drawing, turn)
-	if not drawing.sets.is_empty():
-		_seat(room, dead % drawing.sets.size())
 
 
 ## One of these by the dice, each as often as its weight says.
@@ -392,46 +386,29 @@ static func _pick(pool: Array, rng: RandomNumberGenerator) -> RoomTemplate:
 	return pool.back()
 
 
-## This set of its drawing waits in the room.
-func _seat(room: Room, which: int) -> void:
-	_set_of[room] = which
-	room.groups.clear()
-	var dead: Dictionary = room.template.sets[which]
-	var marks := dead.keys()
-	marks.sort()
-	for mark: String in marks:
-		room.groups.append([room.cells_of(mark)[0], dead[mark]])
-
-
-## Every role in SHOWN waits somewhere on the floor, if a drawing that lies here has a set with it: a room takes another
-## of its sets, but never one that takes the only group of another role from the floor. Not in a lesson.
-func _spread(rng: RandomNumberGenerator) -> void:
-	var taking := rooms.filter(func(room: Room) -> bool: return _set_of.has(room) and room.template.teaches == 0)
-	var order: Array = range(taking.size())
-	for i: int in range(order.size() - 1, 0, -1):
-		var j := rng.randi() % (i + 1)
-		var kept: int = order[i]
-		order[i] = order[j]
-		order[j] = kept
-	for role: StringName in SHOWN:
-		if _rooms_with(role) > 0:
-			continue
-		for i: int in order:
-			var room: Room = taking[i]
-			var was: Dictionary = room.template.sets[_set_of[room]]
-			var given := -1
-			for which: int in room.template.sets.size():
-				var one: Dictionary = room.template.sets[which]
-				if one.values().has(role) and SHOWN.all(func(other: StringName) -> bool: return one.values().has(other) or not was.values().has(other) or _rooms_with(other) > 1):
-					given = which
-					break
-			if given >= 0:
-				_seat(room, given)
-				break
-
-
-func _rooms_with(role: StringName) -> int:
-	return rooms.filter(func(room: Room) -> bool: return room.groups.any(func(group: Array) -> bool: return group[1] == role)).size()
+## Which set of its drawing waits in each room. The sets are dealt again until every role in SHOWN that the drawings of
+## this floor have waits somewhere, and the best deal is taken. A lesson has its first set.
+func _seat(rng: RandomNumberGenerator) -> void:
+	var taking := rooms.filter(func(room: Room) -> bool: return not room.template.sets.is_empty())
+	var offered := SHOWN.filter(func(role: StringName) -> bool: return taking.any(func(room: Room) -> bool:
+		return room.template.sets.any(func(one: Dictionary) -> bool: return one.values().has(role))))
+	var best: Array[Dictionary] = []
+	var most := -1
+	for attempt: int in DEALS:
+		var deal: Array[Dictionary] = []
+		for room: Room in taking:
+			deal.append(room.template.sets[0 if room.template.teaches > 0 else rng.randi() % room.template.sets.size()])
+		var shown := offered.filter(func(role: StringName) -> bool: return deal.any(func(one: Dictionary) -> bool: return one.values().has(role))).size()
+		if shown > most:
+			most = shown
+			best = deal
+		if most == offered.size():
+			break
+	for i: int in taking.size():
+		var marks := best[i].keys()
+		marks.sort()
+		for mark: String in marks:
+			taking[i].groups.append([taking[i].cells_of(mark)[0], best[i][mark]])
 
 
 ## Some of the ways between the rooms where he fights are laid from a drawing too: a bay to each side, a niche with

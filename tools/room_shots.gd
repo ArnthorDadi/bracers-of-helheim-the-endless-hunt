@@ -1,5 +1,5 @@
 extends SceneTree
-## Saves a picture of every room where the dead wait on one floor of each realm, to look at what the drawings in
+## Saves a picture of every room on one floor of each realm, to look at what the drawings in
 ## data/rooms make. Each picture is named for the realm and the drawing.
 ## godot --fixed-fps 60 --script tools/room_shots.gd -- [output folder] [seed] [round]
 ## With the name of a drawing in place of the seed it saves that one drawing in each way it can lie, as floors have it:
@@ -9,13 +9,14 @@ extends SceneTree
 ## How much of the world a picture shows: a room is wider than a screen.
 const ZOOM := 0.56
 const ZOOM_LONG := 0.34
+## Floors tried to find one drawing lying in every way: a long room is not on every floor.
+const FLOORS_TRIED := 200
 
 var _out := "user://room_shots"
 var _seed := 3
 var _round := 1
-## The one drawing to take pictures of, and floors tried to find it lying in every way.
+## The one drawing to take pictures of.
 var _only := ""
-const FLOORS_TRIED := 24
 var _main: Main
 
 
@@ -70,9 +71,12 @@ func _one() -> void:
 	var stage: int = [1, 2, 3].filter(func(one: int) -> bool: return drawing.biomes.has(Bare.realm_of(one)))[0]
 	var depth := stage + (maxi(drawing.rounds.x, 1) - 1) * Bare.ROUND
 	var lain := {}
-	for floor: int in FLOORS_TRIED:
-		RoomPlan.only_turn = floor % RoomTemplate.TURNS
-		_main.start_map(depth, _seed + floor, Bare.realm_of(depth))
+	for attempt: int in FLOORS_TRIED:
+		RoomPlan.only_turn = range(RoomTemplate.TURNS).filter(func(turn: int) -> bool: return not lain.has(turn))[attempt % (RoomTemplate.TURNS - lain.size())]
+		_main.start_map(depth, _seed + attempt, Bare.realm_of(depth))
+		if not _main.level.map.plan.rooms.any(func(room: RoomPlan.Room) -> bool: return room.template == drawing and not lain.has(room.turn)):
+			await process_frame
+			continue
 		await _frames(20)
 		var rooms := _main.level.map.plan.rooms.filter(func(room: RoomPlan.Room) -> bool: return room.template == drawing and not lain.has(room.turn))
 		for room: RoomPlan.Room in rooms:
@@ -81,6 +85,9 @@ func _one() -> void:
 		if lain.size() == RoomTemplate.TURNS:
 			break
 	RoomPlan.only = null
+	RoomPlan.only_turn = -1
+	if lain.size() < RoomTemplate.TURNS:
+		print("lay in %d of %d ways on %d floors: not in %s" % [lain.size(), RoomTemplate.TURNS, FLOORS_TRIED, range(RoomTemplate.TURNS).filter(func(turn: int) -> bool: return not lain.has(turn))])
 
 
 func _rooms(realm: Biome.Kind) -> void:
