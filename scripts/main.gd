@@ -31,8 +31,8 @@ var run_intro := RunIntro.new()
 var _realms_told: Array[Biome.Kind] = []
 ## Whether a hoard is opened with its ceremony, which stops the fight. Tests that only fight turn it off.
 var ceremonies := true
-## Where the hoard stands whose prize he is choosing.
-var _hoard_at := Vector2.ZERO
+## How long the stage lasts for him, before he takes what he is offered.
+var _clock_before := 0.0
 ## Whether the game teaches itself to him: cards for whom he meets, and the lessons of a first hunt. The start menu
 ## turns it on. Scripted runs leave it off.
 var teaches := false
@@ -93,7 +93,6 @@ func _ready() -> void:
 	hud.fall = fall_screen
 	add_child(Deep.create(level))
 	hoard_view.visibility_changed.connect(_show_game_screen)
-	hoard_view.chosen.connect(_take_prize)
 	$Interface.add_child(hoard_view)
 	$Interface.add_child(level_view)
 	$Interface.add_child(meet_view)
@@ -117,7 +116,7 @@ func _ready() -> void:
 		_rise(rise)
 		if player.inventory.growth.waiting > 0:
 			level_view.open_for(player.inventory.growth))
-	level.hoard_opened.connect(_open_hoard)
+	level.offered.connect(_offer)
 	level.leveled.connect(_level_up)
 	level.message.connect(hud.show_message)
 	level.announced.connect(hud.announce)
@@ -176,36 +175,30 @@ func _keep_souls() -> void:
 		keep.end_run(level.depth, true)
 
 
-## The prize he chose of a hoard's three, or null when he leaves them all.
-func _take_prize(prize: Loot) -> void:
+## He took one of what he was offered, or left it all.
+func _take_prize(choice: Choice) -> void:
 	get_tree().paused = false
+	var prize := choice.prize
 	if prize == null:
 		hud.show_message("Left for the dead", HoardView.QUIET)
+		return
+	# The chest gives it up in light: gold, and wider in the prize's own colour.
+	level.add_effect(Burst.create(choice.at, PRIZE_LIGHT * 0.6, Palette.GOLD))
+	level.add_effect(Burst.create(choice.at, PRIZE_LIGHT, prize.color()))
+	hud.show_message(choice.said, prize.color())
+	if prize.kind == Loot.Kind.ARTIFACT:
+		if teaches and keep.meet("Artifacts"):
+			hud.show_tip("Artifacts", "Yours until this hunt ends. They stand at the top left.")
+		# One that lengthens the clock does so for the stage he stands in too.
+		if level.is_timed():
+			level.time_left += level.stage_time() - _clock_before
+		Sound.play(&"equip")
 	else:
-		# The chest gives it up in light: gold, and wider in the prize's own colour.
-		level.add_effect(Burst.create(_hoard_at, PRIZE_LIGHT * 0.6, Palette.GOLD))
-		level.add_effect(Burst.create(_hoard_at, PRIZE_LIGHT, prize.color()))
-		if prize.kind == Loot.Kind.ARTIFACT:
-			# One that lengthens the clock does so for the stage he stands in too.
-			var clock := level.stage_time()
-			hud.show_message(player.inventory.take_artifact(prize.artifact, prize.kept, prize.rare), prize.color())
-			if teaches and keep.meet("Artifacts"):
-				hud.show_tip("Artifacts", "Yours until this hunt ends. They stand at the top left.")
-			if level.is_timed():
-				level.time_left += level.stage_time() - clock
-			Sound.play(&"equip")
-		else:
-			# One he has grows, and a support goes into a socket of its own or replaces the one he chose.
-			var opens := player.inventory.opens_socket(prize.rune)
-			hud.show_message(player.inventory.take_rune(prize, hoard_view.replaced), prize.color())
-			if teaches and keep.meet("Runes"):
-				hud.show_tip("Runes", "They change how your skill strikes, until this hunt ends.")
-			Sound.play(&"socket")
-			if opens:
-				_socket_opens()
-	# One of a fallen boss's choices is made: the next follows, if one waits. A chest's hoard is none of them.
-	if hoard_view.is_boss():
-		level.pick_done.call_deferred()
+		if teaches and keep.meet("Runes"):
+			hud.show_tip("Runes", "They change how your skill strikes, until this hunt ends.")
+		Sound.play(&"socket")
+		if choice.opened_socket:
+			_socket_opens()
 
 
 ## A run from its first stage: his skill, and nothing else.
@@ -340,27 +333,21 @@ func _tick_meetings() -> void:
 
 ## The fight stands still while the hoard's reels spin and he takes one prize. Without the ceremony he is
 ## handed the best of them.
-func _open_hoard(prizes: Array[Loot], at: Vector2, golden := true, title := "") -> void:
-	_hoard_at = at
+func _offer(choice: Choice) -> void:
+	if player.is_dead():
+		return
 	_evolve()
-	if prizes.is_empty():
+	if choice.prizes.is_empty():
 		# All that could be in it is his already, or switched off in the dev menu.
 		hud.show_message("The chest is empty", Palette.QUIET)
 		return
-	if not ceremonies or player.is_dead():
-		# A rune is his at once where it can be: the next choice is rolled by what he holds.
-		var best := HoardView.best(prizes)
-		if best.kind != Loot.Kind.RUNE or player.inventory.take_rune(best) == "":
-			level.take_prize(best, at)
-		if title != "":
-			level.pick_done()
+	_clock_before = level.stage_time()
+	choice.made.connect(_take_prize)
+	if not ceremonies:
+		choice.take_best()
 		return
 	get_tree().paused = true
-	hoard_view.inventory = player.inventory
-	hoard_view.player = player
-	hoard_view.plain = not golden
-	hoard_view.words = title
-	hoard_view.open(prizes)
+	hoard_view.open(choice, player.health)
 
 
 ## A support he lacked is his: its socket opens on his arm.

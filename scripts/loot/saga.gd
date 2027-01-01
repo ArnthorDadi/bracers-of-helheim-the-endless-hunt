@@ -77,6 +77,8 @@ var _path := ""
 ## Whether something is still to be written, and for how long it has been.
 var _owes := false
 var _owed_for := 0.0
+## Whether the last try to write it failed.
+var _failed := false
 
 
 ## Reads him from this file, and keeps him in it from here on. With no path he is new and is never saved.
@@ -92,7 +94,7 @@ func open(path: String) -> SaveFile.Result:
 ## Writes what still waits, and lets go of the file: nothing that happens to him later is saved.
 func close() -> void:
 	if _owes:
-		_save()
+		_write()
 	_path = ""
 
 
@@ -102,7 +104,7 @@ func tick(delta: float) -> void:
 		return
 	_owed_for += delta
 	if _owed_for >= SAVE_WITHIN:
-		_save()
+		_write()
 
 
 func _owe() -> void:
@@ -110,11 +112,17 @@ func _owe() -> void:
 
 
 func _save() -> void:
-	_owes = false
-	_owed_for = 0.0
 	changed.emit()
-	if _path != "" and not SaveFile.write(_path, self):
+	_write()
+
+
+## What could not be written is tried again, and told of once.
+func _write() -> void:
+	_owed_for = 0.0
+	_owes = _path != "" and not SaveFile.write(_path, self)
+	if _owes and not _failed:
 		unwritten.emit()
+	_failed = _owes
 
 
 ## A hunt begins: what it can turn up is set by what he has held until now (Keeping.limit).

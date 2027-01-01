@@ -33,20 +33,12 @@ func _init() -> void:
 	bracer.sockets[0] = RuneLibrary.find(&"mjolnir")
 
 
-## Why a thing on the ground is not for him, or "" when he would take it. There is no bag: a rune is taken only when it
-## grows one he has or finds a socket.
-func why_left(loot: Loot) -> String:
-	if loot.kind == Loot.Kind.RUNE:
-		return "No socket for %s." % loot.rune.title if find_rune(loot.rune.id) == null and open_socket_for(loot.rune) < 0 else ""
-	return "You hold %s already." % Artifacts.title(loot.artifact) if artifacts.has(loot.artifact) else ""
-
-
 ## An artifact is his for the whole run: nothing is replaced, and his skills have it at once.
 func take_artifact(id: StringName, kept := Keeping.PLAIN, rare := 0) -> String:
 	if artifacts.has(id) or Artifacts.row(id).is_empty():
 		return ""
-	artifacts.take(id, kept, rare)
 	saga.note_artifact(id, kept, rare)
+	artifacts.take(id, kept, rare)
 	bless()
 	changed.emit()
 	return "%s is yours" % Artifacts.title(id)
@@ -58,14 +50,6 @@ func spare() -> bool:
 		return false
 	spared = true
 	return true
-
-
-## Takes a thing from the ground: a rune grows one he has or goes into the bracer. "" when it is left where it lies:
-## see `why_left`.
-func take_found(loot: Loot) -> String:
-	if why_left(loot) != "":
-		return ""
-	return take_artifact(loot.artifact, loot.kept, loot.rare) if loot.kind == Loot.Kind.ARTIFACT else take_rune(loot)
 
 
 ## He chooses a rise for a level he reached.
@@ -160,6 +144,10 @@ func swap_choices(rune: Rune) -> Array[Rune]:
 ## (the lowest of them when none is named). "" when there is no socket for it.
 func take_rune(loot: Loot, replaced: Rune = null) -> String:
 	saga.note_best(Saga.BEST_RUNE + loot.rune.id, loot.kept, loot.rare)
+	return _socket(loot, replaced)
+
+
+func _socket(loot: Loot, replaced: Rune) -> String:
 	var owned := find_rune(loot.rune.id)
 	# How its card was kept goes with the rune: a part of a level more or less.
 	if owned != null:
@@ -195,6 +183,27 @@ func take_rune(loot: Loot, replaced: Rune = null) -> String:
 	bracer.sockets[socket] = loot.rune
 	changed.emit()
 	return "New rune, socketed: %s!" % loot.rune.title
+
+
+## His things as they would be with this prize taken: a copy to read numbers from, of which nobody is told. A support
+## that must replace one of his, before he has said which, leaves them as they are.
+func tried(loot: Loot, replaced: Rune = null) -> Inventory:
+	if loot == null or loot.kind == Loot.Kind.RUNE and replaced == null and not swap_choices(loot.rune).is_empty():
+		return self
+	var copy := Inventory.new()
+	copy.saga = saga
+	copy.growth = growth
+	copy.artifacts = artifacts.copy()
+	copy.bracer = bracer.copy()
+	if loot.kind == Loot.Kind.ARTIFACT:
+		copy.artifacts.take(loot.artifact, loot.kept, loot.rare)
+		copy.bless()
+	else:
+		var one := Loot.of_rune(loot.rune.duplicate() as Rune)
+		one.kept = loot.kept
+		one.rare = loot.rare
+		copy._socket(one, copy.find_rune(replaced.id) if replaced != null else null)
+	return copy
 
 
 ## A support that would not feed the skill he casts. Never a skill rune, and never when he casts nothing.
@@ -258,3 +267,19 @@ func grant_socket() -> bool:
 
 func stat(id: StringName, base: float) -> float:
 	return StatMod.total(base, id, saga.boons.mods() + artifacts.mods() + growth.mods(), [])
+
+
+func max_health() -> float:
+	return maxf(1.0, stat(&"max_health", Bare.health))
+
+
+func crit_chance() -> float:
+	return clampf(stat(&"crit_chance", 0.0), 0.0, 1.0)
+
+
+func run_speed() -> float:
+	return stat(&"move_speed", Bare.run_speed)
+
+
+func max_dodges() -> int:
+	return int(stat(&"dodges", Bare.dodges))

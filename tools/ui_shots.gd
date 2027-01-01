@@ -110,7 +110,7 @@ func _run_screens() -> void:
 	paused = false
 
 	var prizes: Array[Loot] = [Loot.of_artifact(&"gungnir"), Loot.of_artifact(&"whetstone"), Loot.of_artifact(&"coal")]
-	_main._open_hoard(prizes, _main.player.ground)
+	_main._offer(Choice.new(_main.player.inventory, prizes, _main.player.ground))
 	await _frames(45)
 	await _shot("33_hoard_spinning")
 	await _frames(260)

@@ -472,12 +472,13 @@ func _test_inventory() -> void:
 	var relics := Inventory.new()
 	relics.bracer.sockets[0] = RuneLibrary.find(&"mjolnir")
 	var thrown_before := relics.bracer.boons.size()
-	var first := relics.take_found(Loot.of_artifact(&"gungnir"))
-	var again := relics.take_found(Loot.of_artifact(&"gungnir"))
+	var first := relics.take_artifact(&"gungnir")
+	var again := relics.take_artifact(&"gungnir")
 	_check("an artifact is taken once, for good, and his skills have it at once",
-		[first, again, relics.artifacts.held, relics.bracer.boons.size() - thrown_before, relics.why_left(Loot.of_artifact(&"gungnir")) != ""],
-		["Gungnir's Splinter is yours", "", [&"gungnir"] as Array[StringName], 2, true])
+		[first, again, relics.artifacts.held, relics.bracer.boons.size() - thrown_before],
+		["Gungnir's Splinter is yours", "", [&"gungnir"] as Array[StringName], 2])
 	relics.take_artifact(&"megingjord")
+	_test_choice()
 	_check("one that touches him and not his skills counts too", relics.stat(&"max_health", 100.0), 120.0)
 	var left := relics.artifacts.open([&"coal"] as Array[StringName])
 	_check("no pick offers one he holds, one already in it, or one the game leaves out", [left.has(&"gungnir"), left.has(&"coal"), Artifacts.LEFT_OUT.any(left.has), left.has(&"whetstone")], [false, false, false, true])
@@ -936,7 +937,7 @@ func _test_home() -> void:
 		[&"mjolnir", &"jotunn", &"storm"].map(func(skill: StringName) -> Array: return [&"gungnir", &"claw", &"scale", &"cinder", &"net", &"grip"].filter(func(id: StringName) -> bool: return Artifacts.fits(id, [skill] as Array[StringName]))),
 		[[&"gungnir", &"claw", &"grip"], [&"scale", &"cinder", &"net"], [&"claw"]])
 	var corner_view := HoardView.new()
-	corner_view.inventory = Inventory.new()
+	corner_view.choice = Choice.new(Inventory.new(), [] as Array[Loot])
 	var corner := func(id: StringName) -> String: return corner_view.corner_of(Loot.of_rune(RuneLibrary.find(id)))[0]
 	_check("a pick's card says what a rune means for what he carries: a new skill replaces his, one he has levels up, a support that would not feed it says so",
 		[corner.call(&"jotunn"), corner.call(&"mjolnir"), corner.call(&"tide"), corner.call(&"leap"), corner_view.corner_of(Loot.of_artifact(&"whetstone"))[0]],
@@ -1371,6 +1372,16 @@ func _test_souls() -> void:
 	told_late.append(on_disk.call())
 	_check("kills are written within seconds and when the saga is let go, and nothing after that", told_late, [0, 0, 2, 3, 3] as Array[int])
 	DirAccess.remove_absolute(kept_at)
+	# A folder that is not there cannot be written to.
+	var lost: Array[int] = [0, 0]
+	var unlucky := Saga.new()
+	unlucky.unwritten.connect(func() -> void: lost[0] += 1)
+	unlucky.changed.connect(func() -> void: lost[1] += 1)
+	unlucky.open("user://no_such_folder/saga.json")
+	unlucky.note_kill("Wolves", Keeping.WORN)
+	unlucky.tick(Saga.SAVE_WITHIN)
+	unlucky.tick(Saga.SAVE_WITHIN)
+	_check("what could not be written is still owed and told of once, and no page hears of a kill", [lost, unlucky._owes], [[1, 0] as Array[int], true])
 	RuneLibrary.known = known_then
 	var slayer := Saga.new()
 	_check("the first fall of a boss is told from the next", [slayer.take_trophy(1), slayer.take_trophy(1), slayer.take_trophy(9), slayer.trophies],
@@ -2323,3 +2334,44 @@ func _test_low_cards() -> void:
 func _begun_with(bag: Inventory) -> StringName:
 	bag.new_run()
 	return bag.bracer.main_rune().id
+
+
+## Being offered a few things and taking one: what it would do is read before, and is what it does.
+func _test_choice() -> void:
+	var numbers := func(of: Inventory) -> Array: return [of.max_health(), of.bracer.power(), of.crit_chance(), of.run_speed(), of.owned_runes(), of.artifacts.held.duplicate(), of.bracer.socket_count]
+	var as_tried := true
+	var untouched := true
+	var moved := 0
+	for prize: Loot in [Loot.of_artifact(&"hide"), Loot.of_artifact(&"whetstone"), Loot.of_rune(RuneLibrary.find(&"haste")), Loot.of_rune(RuneLibrary.find(&"mjolnir")), Loot.of_rune(RuneLibrary.find(&"jotunn"))]:
+		for kept: int in [Keeping.WORN, Keeping.PLAIN, Keeping.MINT]:
+			var bag := Inventory.new()
+			var offered := Choice.new(bag, [prize] as Array[Loot])
+			prize.kept = kept
+			if prize.kind == Loot.Kind.RUNE:
+				prize.rune.grade = 0.0
+			var before: Array = numbers.call(bag)
+			var tried: Array = numbers.call(bag.tried(prize))
+			untouched = untouched and numbers.call(bag) == before and bag.saga.best.is_empty() and bag.saga.seen.is_empty()
+			offered.take(prize)
+			as_tried = as_tried and numbers.call(bag) == tried
+			moved += int(tried != before)
+	_check("what a prize would make of him is what it makes of him, however its card was kept, and reading it changes nothing", [as_tried, untouched, moved], [true, true, 15])
+	var full := Inventory.new()
+	for id: StringName in [&"splinter", &"reach", &"haste", &"leap"]:
+		full.take_rune(Loot.of_rune(RuneLibrary.find(id)))
+	var fifth := Loot.of_rune(RuneLibrary.find(&"fang"))
+	var asks := Choice.new(full, [fifth] as Array[Loot])
+	var gives_up := full.find_rune(&"haste")
+	var swapped := full.tried(fifth, gives_up).owned_runes()
+	_check("a support with no socket asks which it replaces, and until he says so his numbers stay", [asks.swaps(fifth).size(), full.tried(fifth) == full, full.find_rune(&"haste") == gives_up], [4, true, true])
+	var heard: Array[Choice] = []
+	asks.made.connect(func(choice: Choice) -> void: heard.append(choice))
+	asks.take(fifth, gives_up)
+	asks.leave()
+	_check("a choice is answered once", [heard.size(), asks.prize == fifth, full.owned_runes() == swapped, full.find_rune(&"haste")], [1, true, true, null])
+	var left := Choice.new(full, [Loot.of_artifact(&"hide")] as Array[Loot])
+	left.leave()
+	_check("and may be left", [left.is_made, left.prize, full.artifacts.held], [true, null, [] as Array[StringName]])
+	var best := Choice.new(full, [Loot.of_rune(RuneLibrary.find(&"splinter")), Loot.of_artifact(&"hide")] as Array[Loot])
+	best.take_best()
+	_check("with nobody to choose, the best is taken", full.artifacts.held, [&"hide"] as Array[StringName])

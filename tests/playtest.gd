@@ -266,7 +266,7 @@ func _check_fight_sounds() -> void:
 	if _part == "still":
 		expected = [&"throw", &"hit", &"swipe", &"hurt", &"death"]
 	elif _part != "start":
-		expected.append_array([&"boss_roar", &"boss_slam", &"boss_fall", &"portal", &"portal_enter", &"land", &"drop_rare", &"pickup_rare", &"chest"])
+		expected.append_array([&"boss_roar", &"boss_slam", &"boss_fall", &"portal", &"portal_enter", &"land", &"chest"])
 		expected.append({&"mjolnir": &"throw", &"jotunn": &"slam", &"nifl": &"frost"}[BUILDS[_part][0]])
 	var silent := expected.filter(func(id: StringName) -> bool: return not Sound.play_counts.has(id))
 	_expect("sounds were heard, missing: %s" % [silent], silent.is_empty())
@@ -355,8 +355,8 @@ func _check_finds() -> void:
 	await _wait_real(4.0)
 	await _screenshot("finds_chest")
 	var relic := view._prizes[0].artifact
-	view.chosen.emit(view._prizes[0])
 	view.hide()
+	view.choice.take(view._prizes[0])
 	await process_frame
 	_expect("the one he takes is his", not paused and bag.artifacts.held == ([relic] as Array[StringName]))
 	# Switched off in the dev menu, an artifact is offered by nobody; with none left a chest is empty and holds nobody up.
@@ -392,8 +392,8 @@ func _check_finds() -> void:
 			await _wait_real(4.0)
 			await _screenshot("finds_boss")
 		var rune := view._prizes[0].rune.id
-		view.chosen.emit(view._prizes[0])
 		view.hide()
+		view.choice.take(view._prizes[0])
 		await _frames(3)
 		_expect("stage %d: %s feeds his skill" % [stage, rune], bag.bracer.supports().size() == stage and bag.find_rune(rune) != null and not level.picks_wait())
 	_expect("every support that fits can turn up: %d" % RuneLibrary.pool().filter(func(one: Rune) -> bool: return not one.is_skill() and one.supports(bag.bracer.main_rune())).size(), RuneLibrary.known.is_empty())
@@ -413,8 +413,8 @@ func _check_finds() -> void:
 	_expect("champions leave three great artifacts", view.visible and view._prizes.size() == 3 and view._prizes.all(func(one: Loot) -> bool: return one.kind == Loot.Kind.ARTIFACT and Artifacts.row(one.artifact).size() > 6))
 	await _wait_real(4.0)
 	await _screenshot("finds_champions")
-	view.chosen.emit(view._prizes[0])
 	view.hide()
+	view.choice.take(view._prizes[0])
 	await process_frame
 	_main._start_bare()
 	await process_frame
@@ -2187,10 +2187,7 @@ func _play_map(still: bool) -> float:
 		for stuck_node: Node in level.actors.get_children():
 			var stuck_at := Vector2.INF
 			var stuck_name := ""
-			if stuck_node is Drop and (stuck_node as Drop)._wanted():
-				stuck_at = (stuck_node as Drop).ground
-				stuck_name = "a drop (%s)" % (stuck_node as Drop).loot.title()
-			elif stuck_node is Chest and not (stuck_node as Chest).opened and level.boss != null:
+			if stuck_node is Chest and not (stuck_node as Chest).opened and level.boss != null:
 				stuck_at = (stuck_node as Chest).ground
 				stuck_name = "a chest"
 			if stuck_at.is_finite() and stuck_at.distance_to(_main.player.ground) < stuck_gap:
@@ -2249,9 +2246,7 @@ func _steer() -> void:
 			goal = foe.ground
 	for node: Node in level.actors.get_children() if level.shut_room == null else []:
 		var at := Vector2.INF
-		if node is Drop and (node as Drop)._wanted():
-			at = (node as Drop).ground
-		elif node is ExpShard:
+		if node is ExpShard:
 			at = (node as ExpShard).ground
 		elif node is Chest and not (node as Chest).opened and not (node as Chest).wants_blood and level.is_guarded():
 			at = (node as Chest).ground
@@ -2642,7 +2637,7 @@ func _health_of(id: StringName) -> float:
 	return StatMod.total(0.0, &"max_health", one.mods(), [])
 
 
-## A chest rattles first, then gives one prize, and it can be taken.
+## A chest rattles first, then gives one prize. No ceremony here, so he is handed the best of its three.
 func _check_loot_reveal() -> void:
 	await _open()
 	_main.start_map(1, 11)
@@ -2650,20 +2645,16 @@ func _check_loot_reveal() -> void:
 	var player := _main.player
 	var held := player.inventory.artifacts.held
 	level.actors.get_children().filter(func(node: Node) -> bool: return node is Chest).map(func(node: Node) -> void: node.free())
-	var drops := func() -> Array: return level.actors.get_children().filter(func(node: Node) -> bool: return node is Drop)
+	var offered: Array[Choice] = []
+	level.offered.connect(func(choice: Choice) -> void: offered.append(choice))
 	var chest := Chest.create(level, player.ground)
 	level.add_effect(chest)
 	for i: int in 5:
 		await process_frame
-	_expect("a touched chest rattles first", chest.opened and drops.call().is_empty())
+	_expect("a touched chest rattles first", chest.opened and offered.is_empty())
 	for i: int in 24:
 		await process_frame
-	# No ceremony here, so he is handed the best of its three.
-	_expect("then it gives one prize: %d" % drops.call().size(), drops.call().size() == 1)
-	var prize: StringName = (drops.call()[0] as Drop).loot.artifact
-	for i: int in 90:
-		await process_frame
-	_expect("and it ends up with him: %s" % [held], drops.call().is_empty() and held == ([prize] as Array[StringName]))
+	_expect("then it offers three, and one of them is his: %s" % [held], offered.size() == 1 and offered[0].prizes.size() == 3 and offered[0].is_made and held == ([offered[0].prize.artifact] as Array[StringName]))
 	await _close()
 
 
@@ -2796,23 +2787,22 @@ func _check_hoard() -> void:
 		hoard_frames += 1
 	var hoard_view := _main.hoard_view
 	_expect("touched, it rattles, then the fight stands still and its ceremony opens: after %d frames" % hoard_frames, hoard_view.visible and paused and hoard_frames > 20)
-	_expect("a chest's pick keeps the chest and shows his bracer and his numbers too", not hoard_view.is_boss() and hoard_view.player == _main.player
-		and not HoardView.bracer_lines(hoard_view.inventory.bracer).is_empty() and HoardView.stat_lines(hoard_view.player).size() == 7)
-	var numbers_now := HoardView.stat_lines(hoard_view.player)
-	var with_hide := HoardView.stat_lines_with(hoard_view.player, Loot.of_artifact(&"hide"))
-	var with_haste := HoardView.stat_lines_with(hoard_view.player, Loot.of_rune(RuneLibrary.find(&"haste")))
+	_expect("a chest's pick keeps the chest and shows his bracer and his numbers too", not hoard_view.is_boss() and hoard_view.choice.bag == _main.player.inventory
+		and not HoardView.bracer_lines(hoard_view.choice.bag.bracer).is_empty() and HoardView.stat_lines(_main.player.inventory, _main.player.health).size() == 7)
+	var numbers_now := HoardView.stat_lines(_main.player.inventory, _main.player.health)
+	var with_hide := HoardView.stat_lines(_main.player.inventory.tried(Loot.of_artifact(&"hide")), _main.player.health)
+	var with_haste := HoardView.stat_lines(_main.player.inventory.tried(Loot.of_rune(RuneLibrary.find(&"haste"))), _main.player.health)
 	_expect("his numbers show what the prize under the cursor would make of them, and trying it on leaves him as he was: health %s to %s, attack power %s to %s with a support" % [numbers_now[0][1], with_hide[0][1], numbers_now[1][1], with_haste[1][1]],
 		with_hide[0][1] == "%d / %d" % [ceili(_main.player.health), roundi(_main.player.max_health()) + roundi(_health_of(&"hide"))] and with_hide[6][1] == "%d" % (_main.player.inventory.artifacts.held.size() + 1)
-		and with_haste[1][1] != numbers_now[1][1] and HoardView.stat_lines(hoard_view.player) == numbers_now
+		and with_haste[1][1] != numbers_now[1][1] and HoardView.stat_lines(_main.player.inventory, _main.player.health) == numbers_now
 		and not _main.player.inventory.artifacts.has(&"hide") and _main.player.inventory.find_rune(&"haste") == null)
 	_expect("and each changed number is marked up or down: by the most health he can have, by the figure before a percent sign",
 		HoardView.way(numbers_now[0][1], with_hide[0][1]) == 1 and HoardView.way("100 / 180", "100 / 160") == -1 and HoardView.way("5%", "20%") == 1
 		and HoardView.way("212", "212") == 0 and HoardView.way("3", "2") == -1)
-	var hoard_drops := func() -> Array: return _main.level.actors.get_children().filter(func(node: Node) -> bool: return node is Drop)
 	_expect("a chest offers three prizes, all artifacts, and gives nothing yet: %d prizes" % hoard_view._prizes.size(),
-		hoard_drops.call().is_empty() and hoard_view._prizes.size() == 3
+		not hoard_view.choice.is_made and _main.player.inventory.artifacts.held.is_empty() and hoard_view._prizes.size() == 3
 			and hoard_view._prizes.all(func(prize: Loot) -> bool: return prize.kind == Loot.Kind.ARTIFACT))
-	var hoard_worths: Array = hoard_view._prizes.map(func(prize: Loot) -> int: return HoardView.worth(prize))
+	var hoard_worths: Array = hoard_view._prizes.map(func(prize: Loot) -> int: return Choice.worth(prize))
 	var hoard_sorted := hoard_worths.duplicate()
 	hoard_sorted.sort()
 	_expect("the cards are set the least first, the best last", hoard_worths == hoard_sorted)
@@ -2854,22 +2844,21 @@ func _check_hoard() -> void:
 		return hoard_view._cards[i].suit == (DealtCard.Suit.RUNE if hoard_view._prizes[i].kind == Loot.Kind.RUNE else DealtCard.Suit.ARTIFACT)))
 	var hoard_taken: Loot = hoard_view._prizes[0]
 	# The ring of the chest's opening stands still while the choice holds the fight, so count from there.
-	var hoard_rings := func() -> int: return _main.level.actors.get_children().filter(func(node: Node) -> bool: return node is Burst and (node as Burst).position.distance_to(Iso.to_screen(_main._hoard_at)) < 2.0).size()
+	var hoard_rings := func() -> int: return _main.level.actors.get_children().filter(func(node: Node) -> bool: return node is Burst and (node as Burst).position.distance_to(Iso.to_screen(hoard_view.choice.at)) < 2.0).size()
 	var hoard_rings_before: int = hoard_rings.call()
 	await hoard_press.call(&"ui_accept")
-	var hoard_out: Array = hoard_drops.call()
 	_expect("taking one closes it, the fight goes on, and that prize alone is his: %s" % hoard_taken.title(),
-		not hoard_view.visible and not paused and hoard_out.is_empty() and _main.player.inventory.artifacts.held == ([hoard_taken.artifact] as Array[StringName]))
+		not hoard_view.visible and not paused and _main.player.inventory.artifacts.held == ([hoard_taken.artifact] as Array[StringName]))
 	_expect("and the chest gives it up in two rings of light", hoard_rings.call() == hoard_rings_before + 2)
 	_main.ceremonies = false
 	_main.start_map(3, 5)
 	await process_frame
 	var plain_prizes: Array[Loot] = []
-	_main.level.hoard_opened.connect(func(prizes: Array[Loot], _at: Vector2, _golden: bool, _title: String) -> void: plain_prizes.assign(prizes), CONNECT_ONE_SHOT)
+	_main.level.offered.connect(func(choice: Choice) -> void: plain_prizes.assign(choice.prizes), CONNECT_ONE_SHOT)
 	_main.level.open_hoard(_main.level.map.boss_at())
 	await process_frame
-	_expect("without the ceremony he is handed one prize, and nothing stops: %d of %d on the ground" % [hoard_drops.call().size(), plain_prizes.size()],
-		not _main.hoard_view.visible and not paused and plain_prizes.size() == 3 and hoard_drops.call().size() == 1)
+	_expect("without the ceremony he is handed one of the three, and nothing stops",
+		not _main.hoard_view.visible and not paused and plain_prizes.size() == 3 and plain_prizes.any(func(one: Loot) -> bool: return _main.player.inventory.artifacts.has(one.artifact)))
 	var all_chests: Array = _main.level.actors.get_children().filter(func(node: Node) -> bool: return node is Chest)
 	var counted_before := [_main.level.chests_here, _main.level.chests_opened]
 	var small_chest: Chest = all_chests.filter(func(chest: Chest) -> bool: return not chest.wants_blood)[0]
@@ -4262,7 +4251,7 @@ func _check_armor_effects() -> void:
 	_expect("wounds close by themselves: %.1f" % player.health, absf(player.health - 16.0) < 0.3)
 	var pulled := func() -> bool:
 		var far := player.ground + Vector2(180, 0)
-		var drop := Drop.create(level, Loot.of_rune(RuneLibrary.find(&"haste")), far, far)
+		var drop := ExpShard.create(level, far, 1)
 		level.actors.add_child(drop)
 		for i: int in 60:
 			await process_frame
@@ -4272,7 +4261,7 @@ func _check_armor_effects() -> void:
 		return moved
 	var near_only: bool = await pulled.call()
 	wear.call(&"pickup", 1.0)
-	_expect("loot comes from further away", not near_only and await pulled.call())
+	_expect("what the dead leave comes from further away", not near_only and await pulled.call())
 	var dodge := func() -> float:
 		var from := player.ground
 		player._run_time = 0.0
@@ -5856,7 +5845,6 @@ func _check_exp_shards() -> void:
 	var shards: Array = of_kind.call(ExpShard)
 	_expect("a kill far off gives nothing yet and leaves a shard, an elite's worth more: %s" % [shards.map(func(shard: ExpShard) -> int: return shard.worth)],
 		growth.xp == xp_before and growth.level() == level_before and shards.map(func(shard: ExpShard) -> int: return shard.worth) == [Growth.KILL, Growth.ELITE])
-	_expect("and no loot, not even from an elite: %d drops" % of_kind.call(Drop).size(), of_kind.call(Drop).is_empty())
 	var lay: Vector2 = (shards[0] as ExpShard).ground
 	for frame: int in 60:
 		await process_frame
@@ -6091,13 +6079,13 @@ func _check_boss_pick() -> void:
 	await process_frame
 	_expect("his death has its moment first: the fight is not stopped at once", not view.visible and not paused and level.picks_wait())
 	await _until_shown(view)
-	_expect("then he lays out three supports under his name, each of which would open a socket: %s" % view.words,
-		view.visible and paused and view.is_boss() and view.words == "%s's spoils" % fallen and view._prizes.size() == Loot.RUNE_CHOICES
+	_expect("then he lays out three supports under his name, each of which would open a socket: %s" % view.choice.title,
+		view.visible and paused and view.is_boss() and view.choice.title == "%s's spoils" % fallen and view._prizes.size() == Loot.RUNE_CHOICES
 		and view._prizes.all(func(prize: Loot) -> bool: return prize.kind == Loot.Kind.RUNE and not prize.rune.is_skill() and prize.rune.supports(bag.bracer.main_rune()) and bag.opens_socket(prize.rune) and bag.rune_fate(prize.rune).begins_with("Opens a new socket")))
 	var his_bracer := HoardView.bracer_lines(bag.bracer)
-	var his_stats := HoardView.stat_lines(player)
+	var his_stats := HoardView.stat_lines(bag, player.health)
 	_expect("beside the three stand his bracer, main rune first, and his numbers: %s; %s" % [his_bracer.map(func(line: Array) -> String: return line[1]), his_stats.map(func(line: Array) -> String: return "%s %s" % line)],
-		view.player == player and his_bracer.size() == bag.bracer.socket_count and his_bracer[0][0] == bag.bracer.main_rune() and String(his_bracer[0][1]).begins_with("Main rune")
+		his_bracer.size() == bag.bracer.socket_count and his_bracer[0][0] == bag.bracer.main_rune() and String(his_bracer[0][1]).begins_with("Main rune")
 		and his_stats.size() == 7 and his_stats[0] == ["Health", "%d / %d" % [ceili(player.health), roundi(player.max_health())]] and his_stats[1] == ["Attack power", "%d" % roundi(bag.bracer.power())])
 	view._age = view.shown_after()
 	var fed := view._prizes[1].rune
@@ -6107,7 +6095,7 @@ func _check_boss_pick() -> void:
 		not view.visible and not paused and bag.bracer.socket_count == 2 and bag.bracer.supports() == ([fed] as Array[Rune])
 		and level.actors.get_children().any(func(node: Node) -> bool: return node is Awakening) and _main.hud._card.is_shown())
 	await _frames(2)
-	_expect("taken, the hunt goes on and the way on is open, with no choice left to come", level.open_pick < 0 and level._boss_pick_in <= 0.0 and not level.picks_wait())
+	_expect("taken, the hunt goes on and the way on is open, with no choice left to come", level._boss_pick_in <= 0.0 and not level.picks_wait())
 	level.boss = null
 	_main.start_map(3, 11)
 	await process_frame
@@ -6115,12 +6103,12 @@ func _check_boss_pick() -> void:
 	# An artifact taken from a pick is his at once, replaces nothing, and is not offered again.
 	var bracer_before := bag.bracer
 	var relics := level.relic_prizes(Vector2.ZERO, false)
-	_main._open_hoard(relics, player.ground, false)
+	_main._offer(Choice.new(bag, relics, player.ground, "", false))
 	await process_frame
 	view._age = view.shown_after()
 	var said := view.compare_words(relics[0])
-	view.chosen.emit(relics[0])
 	view.hide()
+	view.choice.take(relics[0])
 	await process_frame
 	_expect("an artifact taken from a pick is his at once, replaces nothing, and no later pick offers it: %s" % [bag.artifacts.held],
 		bag.artifacts.held == ([relics[0].artifact] as Array[StringName]) and bag.bracer == bracer_before and said.contains("replaces nothing")
@@ -6216,7 +6204,7 @@ func _check_side_weapons() -> void:
 	await process_frame
 	var wait_before := player.side_skills[0].cooldown
 	_main.ceremonies = false
-	_main._open_hoard([Loot.of_artifact(&"whetstone")] as Array[Loot], player.ground)
+	_main._offer(Choice.new(player.inventory, [Loot.of_artifact(&"whetstone")] as Array[Loot], player.ground))
 	await process_frame
 	_expect("a chest opened evolves his ripe side weapon: %s, ready sooner" % growth.side_title(Growth.SIDE_BASE + 3),
 		growth.is_evolved(Growth.SIDE_BASE + 3) and player.side_skills.size() == 1 and player.side_skills[0].cooldown < wait_before and _main.hud._messages.any(func(line: Variant) -> bool: return str(line).contains("evolves")))
@@ -6241,7 +6229,7 @@ func _check_rune_pick() -> void:
 	var support := RuneLibrary.find(&"splinter")
 	var skill := RuneLibrary.find(&"nifl")
 	var three: Array[Loot] = [Loot.of_artifact(&"hide"), Loot.of_rune(skill), Loot.of_rune(support)]
-	_main._open_hoard(three, player.ground, false)
+	_main._offer(Choice.new(bag, three, player.ground, "", false))
 	view._age = view.shown_after()
 	await process_frame
 	var support_words := view.compare_words(view._prizes[view._prizes.find(three[2])])
@@ -6253,7 +6241,7 @@ func _check_rune_pick() -> void:
 	await process_frame
 	_expect("a support he can use goes straight into the bracer and feeds his skill", bag.bracer.sockets.has(support) and player.skills.size() == 1 and player.skills[0].supports.has(support) and not paused)
 	var second: Array[Loot] = [Loot.of_artifact(&"hide"), Loot.of_rune(skill), Loot.of_rune(support)]
-	_main._open_hoard(second, player.ground, false)
+	_main._offer(Choice.new(bag, second, player.ground, "", false))
 	view._age = view.shown_after()
 	await process_frame
 	var level_before := support.level
@@ -6276,7 +6264,7 @@ func _check_rune_pick() -> void:
 			bag.bracer.sockets[bag.bracer.first_empty()] = filler
 	bag.changed.emit()
 	var third: Array[Loot] = [Loot.of_artifact(&"hide"), Loot.of_artifact(&"mask"), Loot.of_rune(haste)]
-	_main._open_hoard(third, player.ground, false)
+	_main._offer(Choice.new(bag, third, player.ground, "", false))
 	view._age = view.shown_after()
 	await process_frame
 	var fate := bag.rune_fate(haste)
@@ -6284,11 +6272,11 @@ func _check_rune_pick() -> void:
 	await process_frame
 	var asked := view.visible and view.is_swapping() and paused and bag.find_rune(&"haste") == null and view.swap_choices() == bag.bracer.supports() and view.swap_choices().size() == Bracer.MOST_SUPPORTS
 	var sockets_then := bag.bracer.sockets.duplicate()
-	var plain := HoardView.stat_lines(player)
-	var swapped := HoardView.stat_lines_with(player, third[2], view.swap_choices()[0])
+	var plain := HoardView.stat_lines(bag, player.health)
+	var swapped := HoardView.stat_lines(bag.tried(third[2], view.swap_choices()[0]), player.health)
 	_expect("while he chooses which support to give up, his numbers show the swap under the cursor, and trying it leaves his bracer as it was: attack power %s to %s" % [plain[1][1], swapped[1][1]],
 		view.previewed() == third[2] and view.given_up() == view.swap_choices()[view._cursor] and swapped != plain
-		and HoardView.stat_lines_with(player, third[2]) == plain and bag.bracer.sockets == sockets_then)
+		and HoardView.stat_lines(bag.tried(third[2]), player.health) == plain and bag.bracer.sockets == sockets_then)
 	view.keep()
 	await process_frame
 	var back := view.visible and not view.is_swapping() and view.is_choosing() and bag.bracer.sockets.has(reach)
