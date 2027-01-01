@@ -16,9 +16,8 @@ const BLOCK := 2
 const BLOCKS := 103
 ## Blocks around the edge that always stay solid.
 const RIM := 2
-## Radius of the boss's arena, and of the solid ring around it. In blocks, like all sizes below.
+## Radius of the boss's arena where no drawing is laid for it. In blocks.
 const ARENA := 5.4
-const ARENA_WALL := 2.0
 ## How far things that stand on the floor keep the player from their middle.
 const PROP_RADIUS := 40.0
 ## Room for a walker beside one of them.
@@ -34,13 +33,16 @@ var _propped := {}
 var _props_known := 0
 var plan: RoomPlan
 var _floor: PackedByteArray = []
+var _lair: RoomPlan.Room
 
 
-func _init(map_seed: int, side_rooms := 2, fights := 5) -> void:
+## `seen` names the drawings this hunt has had, and `teaching` says that it is the floor of the first lessons.
+func _init(map_seed: int, side_rooms := 2, fights := 5, realm := Biome.Kind.BARROW, in_round := 1, seen: Array[String] = [], teaching := false) -> void:
 	_floor.resize(SIZE * SIZE)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = map_seed
-	_cut_rooms(rng, side_rooms, fights)
+	plan = RoomPlan.new(rng, side_rooms, fights, realm, in_round, seen, teaching)
+	_cut_rooms()
 
 
 static func to_ground(cell: Vector2) -> Vector2:
@@ -73,23 +75,12 @@ func boss_at() -> Vector2:
 
 
 func in_arena(cell: Vector2i) -> bool:
-	return is_floor(cell) and Vector2(cell / BLOCK - arena / BLOCK).length() <= ARENA
+	return is_floor(cell) and _lair.has_block(cell / BLOCK)
 
 
 ## The floor cells just outside the arena that touch it: its gates.
 func gates() -> Array[Vector2i]:
-	var found: Array[Vector2i] = []
-	var reach := int((ARENA + ARENA_WALL + 1.0) * BLOCK)
-	for x: int in range(arena.x - reach, arena.x + reach + 1):
-		for y: int in range(arena.y - reach, arena.y + reach + 1):
-			var cell := Vector2i(x, y)
-			if not is_floor(cell) or in_arena(cell):
-				continue
-			for side: Vector2i in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]:
-				if in_arena(cell + side):
-					found.append(cell)
-					break
-	return found
+	return doors_of(_lair)
 
 
 ## Pushes a circle out of any walls it touches.
@@ -218,37 +209,33 @@ func follow(field: PackedInt32Array, ground: Vector2) -> Vector2:
 	return ground.direction_to(to_ground(Vector2(best if best != cell else behind)))
 
 
-## The rooms of a plan, the ways between them, and the arena last, so its ring closes on all but its gates.
-func _cut_rooms(rng: RandomNumberGenerator, side_rooms: int, fights: int) -> void:
-	plan = RoomPlan.new(rng, side_rooms, fights)
+## The rooms of a plan as they are drawn, and the ways between them with their bays.
+func _cut_rooms() -> void:
 	for room: RoomPlan.Room in plan.rooms:
+		if room.kind == RoomPlan.Kind.BOSS:
+			arena = room.middle()
+			_lair = room
 		for x: int in range(room.at.x - room.half.x, room.at.x + room.half.x + 1):
 			for y: int in range(room.at.y - room.half.y, room.at.y + room.half.y + 1):
-				if room.has_block(Vector2i(x, y)):
+				if RoomTemplate.is_floor(room.mark(Vector2i(x, y))):
 					_set_block(Vector2i(x, y), 1)
-		for rock: Vector2i in room.rocks:
-			_set_block(room.at + rock, 0)
 		if room.kind == RoomPlan.Kind.START:
-			start = room.middle()
-		elif room.kind == RoomPlan.Kind.BOSS:
-			arena = room.middle()
-			_close_ring(Vector2(room.at))
+			start = room.heart()
 	for way: Vector2i in plan.ways:
-		# Only the rock between two rooms: what stands on their floors stays.
+		# Only the rock between two rooms, and the rock of each that it comes in through: what stands on their floors stays.
 		var cut := plan.cut_of(way)
 		for x: int in range(cut.position.x, cut.end.x):
 			for y: int in range(cut.position.y, cut.end.y):
-				if not plan.rooms[way.x].has_block(Vector2i(x, y)) and not plan.rooms[way.y].has_block(Vector2i(x, y)):
+				if plan.rooms[way.x].lets_way(Vector2i(x, y)) and plan.rooms[way.y].lets_way(Vector2i(x, y)):
 					_set_block(Vector2i(x, y), 1)
+	for block: Vector2i in plan.bays:
+		_set_block(block, 1)
 
 
 ## The room a cell lies in. Null in the ways between them.
 func room_at(cell: Vector2i) -> RoomPlan.Room:
 	for room: RoomPlan.Room in plan.rooms:
-		if room.kind == RoomPlan.Kind.BOSS:
-			if in_arena(cell):
-				return room
-		elif room.has_block(cell / BLOCK):
+		if room.has_block(cell / BLOCK):
 			return room
 	return null
 
@@ -266,54 +253,39 @@ func doors_of(room: RoomPlan.Room) -> Array[Vector2i]:
 	return found
 
 
-## Where the dead wait in each room: two groups in a room of the way, three in a great one. None where he
-## starts, nor in the arena, nor in a side room: what that holds is his for the walk. And away from the doors, for he sees them only
-## as he steps in.
-func room_spots(rng: RandomNumberGenerator) -> Array[Vector2i]:
+## Where the dead wait in each room, as it is drawn: none where he starts, nor in the arena, nor in a side room, and
+## away from the doors, for he sees them only as he steps in.
+func room_spots() -> Array[Vector2i]:
 	var spots: Array[Vector2i] = []
 	for room: RoomPlan.Room in plan.rooms:
-		if room.kind == RoomPlan.Kind.FIGHT:
-			var count := 3 if room.half.x == 5 and room.half.y == 5 else 2
-			var turn := _clear_turn(room, count, rng.randf() * TAU)
-			for i: int in count:
-				var way := Vector2.from_angle(turn + TAU * i / count) * (mini(room.half.x, room.half.y) - 1.0) * BLOCK
-				spots.append(_nearest_floor(room.middle() + Vector2i(way.round())) if not is_floor(room.middle() + Vector2i(way.round())) else room.middle() + Vector2i(way.round()))
+		for group: Array in room.groups:
+			spots.append(group[0])
 	return spots
 
 
-## From `turn` on, the first way to stand `count` groups in a circle that keeps them all this far from every door, or the best.
-const DOOR_CLEAR := 5.5
+## The cells of a room he first steps on, whichever way he comes: those beside its doors.
+func entries_of(room: RoomPlan.Room) -> Array[Vector2i]:
+	var found := {}
+	for door: Vector2i in doors_of(room):
+		for side: Vector2i in RoomPlan.SIDES:
+			if is_floor(door + side) and room.has_block((door + side) / BLOCK):
+				found[door + side] = true
+	var cells: Array[Vector2i] = []
+	cells.assign(found.keys())
+	return cells
 
 
-func _clear_turn(room: RoomPlan.Room, count: int, turn: float) -> float:
-	var doors := doors_of(room)
-	var best := turn
-	var most := 0.0
-	for i: int in 24:
-		var tried := turn + TAU * i / 24.0
-		var nearest := INF
-		for group: int in count:
-			var spot := Vector2(room.middle()) + Vector2.from_angle(tried + TAU * group / count) * (mini(room.half.x, room.half.y) - 1.0) * BLOCK
-			for door: Vector2i in doors:
-				nearest = minf(nearest, spot.distance_to(Vector2(door)))
-		if nearest > most:
-			most = nearest
-			best = tried
-		if most >= DOOR_CLEAR:
-			break
-	return best
-
-
-## Whether mud or spikes may lie here: not in a way everyone must pass, nor where a side room keeps what it holds.
-func takes_litter(cell: Vector2i) -> bool:
-	var room := room_at(cell)
-	return room != null and room.kind == RoomPlan.Kind.FIGHT
+## The floor of a room that lies at least this far on the ground from every cell he can step in on.
+func clear_of_doors(room: RoomPlan.Room, away: float) -> Array[Vector2i]:
+	var entries := entries_of(room)
+	return cells_of(room).filter(func(cell: Vector2i) -> bool:
+		return room.has_block(cell / BLOCK) and entries.all(func(entry: Vector2i) -> bool: return to_ground(Vector2(entry - cell)).length() >= away))
 
 
 ## The cells of a room and of the half of each way out of it that is nearer to it.
 func cells_of(room: RoomPlan.Room) -> Array[Vector2i]:
 	var found: Array[Vector2i] = []
-	var reach := Vector2i.ONE * RoomPlan.STEP
+	var reach := room.half + Vector2i.ONE * (RoomPlan.STEP - RoomTemplate.HALF)
 	var low := (room.at - reach) * BLOCK
 	var high := (room.at + reach + Vector2i.ONE) * BLOCK
 	for x: int in range(low.x, high.x):
@@ -330,18 +302,14 @@ func cells_of(room: RoomPlan.Room) -> Array[Vector2i]:
 ## By the grid the rooms stand on, so a way is parted in its middle.
 func _nearest_room(cell: Vector2i) -> RoomPlan.Room:
 	var best: RoomPlan.Room = null
+	var least := INF
 	for room: RoomPlan.Room in plan.rooms:
-		if best == null or (cell - room.middle()).length_squared() < (cell - best.middle()).length_squared():
-			best = room
+		for centre: Vector2i in room.centres:
+			var apart := (cell - centre * BLOCK).length_squared()
+			if apart < least:
+				least = apart
+				best = room
 	return best
-
-
-func _close_ring(center: Vector2) -> void:
-	for x: int in range(RIM, BLOCKS - RIM):
-		for y: int in range(RIM, BLOCKS - RIM):
-			var gap := center.distance_to(Vector2(x, y))
-			if gap <= ARENA + ARENA_WALL:
-				_set_block(Vector2i(x, y), 1 if gap <= ARENA else 0)
 
 
 func _set_block(block: Vector2i, value: int) -> void:
