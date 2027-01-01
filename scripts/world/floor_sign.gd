@@ -21,7 +21,7 @@ static func create(p_which: StringName, ground: Vector2) -> FloorSign:
 	laid.position = Iso.to_screen(ground)
 	# On the floor, under everyone who stands on it.
 	laid.z_index = -4
-	laid.material = Draugr.unlit()
+	laid.material = CutOut.unlit()
 	return laid
 
 

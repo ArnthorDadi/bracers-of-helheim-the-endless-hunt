@@ -60,7 +60,7 @@ func cry_pitch() -> float:
 	return 1.45
 
 
-func setup(p_level: Level, at: Vector2) -> void:
+func setup(p_level: Fight, at: Vector2) -> void:
 	super(p_level, at)
 	short_name = "Gullveig"
 	subtitle = "She has seen you fall"

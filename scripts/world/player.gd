@@ -64,7 +64,7 @@ const STEP_TIME := 0.29
 const ARRIVE_TIME := 0.32
 const ARRIVE_HEIGHT := 330.0
 
-@export var level: Level
+@export var level: Fight
 
 var ground := Vector2.ZERO
 var health := 1.0
@@ -354,8 +354,9 @@ func arrive() -> void:
 	_body.position.y -= ARRIVE_HEIGHT
 
 
-## Called every frame while a portal takes him, with `share` going from 0 to 1.
-func pull_in(at: Vector2, share: float) -> void:
+## Called every frame while a portal takes him, with `share` going from 0 to 1. Its middle is
+## `height` above the floor.
+func pull_in(at: Vector2, share: float, height: float) -> void:
 	_taken = true
 	_bar.hide()
 	_dodge_left = 0.0
@@ -367,7 +368,7 @@ func pull_in(at: Vector2, share: float) -> void:
 	self_modulate.a = 1.0 - share
 	# In front of the portal, from whichever side he came.
 	z_index = 1
-	_body.vanish(share, Vector2(0, -Portal.HEIGHT))
+	_body.vanish(share, Vector2(0, -height))
 
 
 func heal(amount: float) -> void:

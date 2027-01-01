@@ -24,7 +24,7 @@ var _blast_left := 0.0
 var _blast_wait := 0.0
 
 
-func setup(p_level: Level, at: Vector2) -> void:
+func setup(p_level: Fight, at: Vector2) -> void:
 	super(p_level, at)
 	title = TITLE
 	short_name = "Hel"
@@ -40,7 +40,7 @@ func setup(p_level: Level, at: Vector2) -> void:
 
 ## She has no numbers of her own: they are the seer's, and more.
 func take_numbers() -> void:
-	var hers := Bare.in_round(Bare.numbers_of(&"seer"), Bare.stage_from(self))
+	var hers := Bare.in_round(Bare.numbers_of(&"seer"), stage_from())
 	grade()
 	hers.x *= Keeping.DEAD_HEALTH[kept] * Keeping.DEAD_RARE_HEALTH[rare]
 	hers.y *= Keeping.DEAD_DAMAGE[kept] * Keeping.DEAD_RARE_DAMAGE[rare]

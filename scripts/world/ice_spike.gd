@@ -16,7 +16,7 @@ var _age: float
 
 
 ## A wave of spikes that runs from the middle to the edge of the burst.
-static func burst(level: Level, at: Vector2, radius: float) -> void:
+static func burst(level: Fight, at: Vector2, radius: float) -> void:
 	var count := clampi(roundi(radius / 8.0), 8, 30)
 	var start := _rng.randf() * TAU
 	for i: int in count:

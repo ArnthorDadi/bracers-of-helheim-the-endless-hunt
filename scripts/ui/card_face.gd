@@ -61,7 +61,7 @@ static func dress(shown: DealtCard, cards: Cards, kind: int, key: Variant, as_ke
 				shown.draw_window = _draw_shadow.bind(RuneArt.texture(rune))
 			shown.held = "Your main rune" if chosen else ""
 			shown.rank = rarity if mine else 0
-			shown.kept = Keeping.look(keeping) if mine else DealtCard.Kept.PLAINLY
+			shown.kept = DealtCard.kept_as(keeping) if mine else DealtCard.Kept.PLAINLY
 			shown.note = Keeping.sort(keeping, shown.rank, shown.note) if mine else shown.note
 		Cards.Kind.ARTIFACTS:
 			var prize := Loot.of_artifact(key)
@@ -73,7 +73,7 @@ static func dress(shown: DealtCard, cards: Cards, kind: int, key: Variant, as_ke
 				rarity = 0
 			shown.body = Artifacts.says_kept(key, keeping, rarity)
 			shown.note = Keeping.sort(keeping, rarity, HoardView.tag(prize))
-			shown.kept = Keeping.look(keeping)
+			shown.kept = DealtCard.kept_as(keeping)
 			shown.note_color = Palette.QUIET
 			shown.color = Artifacts.tint(key)
 			var art := RuneArt.picture(StringName("relic_%s" % key), Artifacts.tint(key))
@@ -89,7 +89,7 @@ static func dress(shown: DealtCard, cards: Cards, kind: int, key: Variant, as_ke
 			shown.body = "Strikes by itself at whatever is near. At its highest level it can become %s." % grown[0] if mine else ""
 			shown.rank = rarity if mine else 0
 			shown.tag = Keeping.sort(keeping, shown.rank, "Weapon") if mine else ""
-			shown.kept = Keeping.look(keeping) if mine else DealtCard.Kept.PLAINLY
+			shown.kept = DealtCard.kept_as(keeping) if mine else DealtCard.Kept.PLAINLY
 			shown.tag_color = rune.color
 			shown.color = rune.color
 			shown.picture = RuneArt.texture(rune) if mine else null
@@ -106,7 +106,7 @@ static func dress(shown: DealtCard, cards: Cards, kind: int, key: Variant, as_ke
 			# A boss was counted by his trophies before the slain were.
 			var slain := maxi(saga.kills_of(title), saga.trophies[boss] if boss >= 0 else 0)
 			shown.note = Keeping.sort(keeping, rarity, "Boss" if boss >= 0 else "Elite" if elite else "Enemy") if mine else ""
-			shown.kept = Keeping.look(keeping) if mine else DealtCard.Kept.PLAINLY
+			shown.kept = DealtCard.kept_as(keeping) if mine else DealtCard.Kept.PLAINLY
 			shown.note_color = Palette.QUIET
 			shown.color = Palette.GOLD if boss >= 0 else foe.color if elite else Palette.ICE
 			shown.picture = null
@@ -126,7 +126,7 @@ static func dress(shown: DealtCard, cards: Cards, kind: int, key: Variant, as_ke
 			shown.note_color = Palette.QUIET
 			shown.tag = Keeping.named(keeping, String(Growth.TIERS[rarity][0])) if mine and rarity > 0 else ""
 			shown.tag_color = Growth.TIERS[rarity][2]
-			shown.kept = Keeping.look(keeping) if mine else DealtCard.Kept.PLAINLY
+			shown.kept = DealtCard.kept_as(keeping) if mine else DealtCard.Kept.PLAINLY
 			shown.color = tint
 			shown.picture = RuneArt.picture(LevelView.RISE_PICTURES[place], tint) if mine else null
 			shown.rank = rarity if mine else 0

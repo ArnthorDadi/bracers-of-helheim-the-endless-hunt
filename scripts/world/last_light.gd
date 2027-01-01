@@ -10,13 +10,13 @@ const HEIGHT := 60.0
 const GOLD := Color(1.0, 0.82, 0.45)
 const BITS: Array[Color] = [Color(1.0, 0.85, 0.4), Color(1.0, 0.95, 0.75), Color(0.86, 0.84, 0.74)]
 
-var _level: Level
+var _level: Fight
 var _ground: Vector2
 var _age := 0.0
 var _burst := false
 
 
-static func create(level: Level, at: Vector2) -> LastLight:
+static func create(level: Fight, at: Vector2) -> LastLight:
 	var light := LastLight.new()
 	light._level = level
 	light._ground = at

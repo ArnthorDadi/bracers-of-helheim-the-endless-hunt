@@ -182,11 +182,6 @@ static func roll(rng: RandomNumberGenerator, luck := 1.0) -> int:
 	return WORN if die > 1.0 - CHANCE_WORN else PLAIN
 
 
-## How a card kept so is drawn.
-static func look(kept: int) -> DealtCard.Kept:
-	return DealtCard.Kept.CASED if kept == MINT else DealtCard.Kept.BADLY if kept == WORN else DealtCard.Kept.PLAINLY
-
-
 ## `words` with the word for how it was kept before them: "Worn Rare". Plain adds nothing.
 static func named(kept: int, words: String) -> String:
 	return words if word(kept) == "" else word(kept) if words == "" else "%s %s" % [word(kept), words[0].to_lower() + words.substr(1)]

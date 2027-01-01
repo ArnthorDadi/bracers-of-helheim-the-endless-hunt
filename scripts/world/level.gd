@@ -1,5 +1,5 @@
 class_name Level
-extends Node2D
+extends Fight
 ## One stage: a floor of rooms, its walls, enemies, chests and the way out.
 
 ## A portal has taken the player. `finished` follows when he is through.
@@ -13,7 +13,6 @@ signal cleared
 signal souls_left(count: int)
 ## The boss is down and nothing else is left either. Once per map.
 signal swept
-signal message(text: String, color: Color)
 ## He reached a level, or several: whoever hears it lets him choose his rises (Inventory.take_rise).
 signal leveled
 ## Whether kills count towards levels. Off where a check needs his stats to stay what they are.
@@ -36,9 +35,6 @@ const HOUR := "the hour: your time ran out"
 const WAKE_CHECK := 0.2
 ## In cells. Further away, the dead lose his trail.
 const FIELD_LIMIT := 72
-const EXPLODE_RANGE := 120.0
-## Kills in one frame that count as a big moment.
-const MASS_KILL := 4
 ## The fewest that climb out in one wave.
 const AMBUSH_SIZE := 5
 ## How far from its mark in a room's drawing a grave opens.
@@ -57,9 +53,7 @@ const JOIN_FAR := 260.0
 const ENTRY_FREE := 330.0
 const ENTRY_BREATH := 0.7
 
-@export var player: Player
 
-var depth := 1
 ## Whether one he meets for the first time is shown on a card of its own (`met`). Without it, in a line (`tip`).
 var cards := false
 ## The lessons of a first hunt that this stage still gives, in the order he gets them (Main sets them before it is built):
@@ -78,20 +72,12 @@ var _signs: Dictionary[StringName, FloorSign] = {}
 ## The one spearman of the dodge lesson stands this much: the hammer would fell him before he ever thrust.
 const LESSON_HEALTH := 110.0
 const LESSON_HORDE := 6
-## A stage that only shows something off (ShowStage): no rooms, no sound, and nothing in it counts.
-var is_show := false
 
-## What this map is made of.
-var biome := Biome.of(Biome.Kind.BARROW)
-var map: DungeonMap
 ## The drawings this hunt's floors have been laid from so far: the next floor takes others first.
 var seen_rooms: Array[String] = []
 ## The seed the map was built from. With the same stage, realm, lessons, `seen_rooms` and health (a spring is likelier
 ## for one who is nearly done) it is the same map again.
 var map_seed_used := 0
-## Everything alive, including sleepers.
-var enemies: Array[Draugr] = []
-var awake: Array[Draugr] = []
 ## Times how often a kill leaves its shard. Checks that count shards set it high, so every kill leaves one.
 var shard_luck := 1.0
 ## Their own dice, so a map is the same whatever was killed on it.
@@ -106,7 +92,6 @@ var boss_fell := false
 var _empty_for := 0.0
 ## Seconds the shut room has been empty.
 var _room_empty_for := 0.0
-var boss: Boss
 ## Who else must fall before the way on opens: the bosses who joined the first, or the champions of a stage without one.
 var guards: Array[Draugr] = []
 ## The bosses still to join: each its place in Foes.bosses and the round it is from (Bare.lords_of).
@@ -118,8 +103,6 @@ var _entering := -1.0
 var _enters_at := Vector2.ZERO
 ## He is in the boss's arena and its gates are shut behind him, until the boss falls.
 var sealed := false
-## Off for a check that needs the arena's open floor without its fight.
-var locks := true
 var seals: Array[Seal] = []
 ## The room that is shut around him until none of the dead stands in it.
 var shut_room: RoomPlan.Room
@@ -127,8 +110,6 @@ var shut_room: RoomPlan.Room
 var cleared_rooms: Array[RoomPlan.Room] = []
 ## Which of the lords (Foes.bosses) came first here. Below zero where another waits.
 var boss_kind := -1
-## The dead of every kind, held here so that none has to be read from disk in the middle of a fight.
-var _bodies: Array = Foes.all.map(func(foe: Foe) -> PackedScene: return foe.scene())
 var portal: Portal
 var kills := 0
 ## The chests that stand on this map, the hoard among them, and how many of them he has opened.
@@ -139,8 +120,6 @@ var torches: Array[Torch] = []
 var props: Array[Prop] = []
 ## The great ones of those a drawing has standing on its floor: a statue, a prow. He walks around them.
 var great_things: Array[Landmark] = []
-## The mud that lies on this stage.
-var mires: Array[Mire] = []
 ## The spike plates in this stage's floor.
 var plates: Array[SpikePlate] = []
 ## What a floor has besides: a thing to know each room by, what the side rooms hold, and the lights in the ways.
@@ -157,8 +136,6 @@ var floor_pieces: Array[FloorTiles] = []
 var has_shrine := false
 var been: Array[RoomPlan.Room] = []
 var known: Array[RoomPlan.Room] = []
-## Steps to the player from the cells around him. Enemies follow it around corners.
-var player_field: PackedInt32Array = []
 var rng := RandomNumberGenerator.new()
 ## What is left of a stage's clock, where it has one (Bare.minutes).
 var time_left := 0.0
@@ -168,11 +145,6 @@ var timed := true
 var _veil: Veil
 var _player_cell := Vector2i(-1, -1)
 var _wake_left := 0.0
-var _kill_frame := -1
-var _kills_this_frame := 0
-
-@onready var actors: Node2D = $Actors
-@onready var hit_stop: HitStop = $HitStop
 
 
 func _process(delta: float) -> void:
@@ -331,22 +303,6 @@ func _enter_map(p_map: DungeonMap) -> void:
 	_veil.cover(map)
 
 
-func spawn(scene: PackedScene, at: Vector2) -> Draugr:
-	var enemy: Draugr = scene.instantiate()
-	enemy.setup(self, map.constrain(at, Draugr.RADIUS))
-	enemy.rolled = Keeping.roll_dead()
-	enemy.rolled_rare = Keeping.roll_dead_rare()
-	enemy.take_numbers()
-	enemies.append(enemy)
-	actors.add_child(enemy)
-	return enemy
-
-
-## A draugr that attacks at once.
-func raise_draugr(at: Vector2) -> void:
-	wake(spawn(Foes.of(&"draugr").scene(), at))
-
-
 ## Enemies standing on the map, the boss not counted.
 func left() -> int:
 	return enemies.size() - int(boss != null and enemies.has(boss)) - guards.size()
@@ -366,30 +322,28 @@ func dig_up(at: Vector2) -> void:
 	wake(enemy)
 
 
-## The first of a pack to wake calls the rest.
-func wake(enemy: Draugr) -> void:
-	if not awake.has(enemy):
-		awake.append(enemy)
-		if enemy.unseen:
-			enemy.unseen = false
-			_veil.show_thing(enemy)
-		enemy.wake()
-		_call_pack(enemy)
-		if enemy is Boss and is_guard(enemy):
-			_meet_boss(enemy as Boss)
-			Sound.play_music(&"boss")
-			player.camera.shake(8.0)
-			# Not in the middle of a fight with another.
-			if enemy == boss:
-				player.camera.look(enemy.position, 0.12, 1.0)
-			announced.emit((enemy as Boss).title, (enemy as Boss).subtitle if enemy == boss else "joins the fight", Color(1.0, 0.72, 0.55), enemy.position)
+func _bring_to_light(enemy: Draugr) -> void:
+	if enemy.unseen:
+		super(enemy)
+		_veil.show_thing(enemy)
+
+
+func _greet(enemy: Draugr) -> void:
+	if enemy is Boss and is_guard(enemy):
+		_meet_boss(enemy as Boss)
+		Sound.play_music(&"boss")
+		player.camera.shake(8.0)
+		# Not in the middle of a fight with another.
+		if enemy == boss:
+			player.camera.look(enemy.position, 0.12, 1.0)
+		announced.emit((enemy as Boss).title, (enemy as Boss).subtitle if enemy == boss else "joins the fight", Color(1.0, 0.72, 0.55), enemy.position)
+	else:
+		super(enemy)
+	if enemy.tip != "" and player.inventory.saga.meet(enemy.tip_title):
+		if cards:
+			met.emit(enemy, enemy.tip_title, [enemy.tip] as Array[String])
 		else:
-			sound(&"draugr_wake", enemy.ground)
-		if enemy.tip != "" and player.inventory.saga.meet(enemy.tip_title):
-			if cards:
-				met.emit(enemy, enemy.tip_title, [enemy.tip] as Array[String])
-			else:
-				tip.emit(enemy.tip_title, enemy.tip)
+			tip.emit(enemy.tip_title, enemy.tip)
 
 
 ## What is said of a boss under this name is not said again: his way of fighting, and what he has learned since.
@@ -412,41 +366,6 @@ func _meet_boss(lord: Boss) -> void:
 ## Whether this is on the screen, and not in a room he has not come into.
 func sees(thing: Node) -> bool:
 	return not _veil.hides(thing)
-
-
-## In a room that has not shut behind him yet: nothing he does reaches in there, and nothing he throws looks for them.
-func is_out_of_reach(enemy: Draugr) -> bool:
-	return locks and enemy.unseen
-
-
-## Enemies a circle touches, unless a wall is in between.
-func enemies_within(at: Vector2, radius: float) -> Array[Draugr]:
-	var found: Array[Draugr] = []
-	for enemy: Draugr in enemies:
-		if enemy.ground.distance_to(at) <= radius + enemy.radius and not is_out_of_reach(enemy) and map.has_line(at, enemy.ground):
-			found.append(enemy)
-	return found
-
-
-func nearest_enemy(at: Vector2, radius: float, skip: Array[Draugr] = []) -> Draugr:
-	var best: Draugr = null
-	var best_distance := radius
-	for enemy: Draugr in enemies:
-		var distance := enemy.ground.distance_to(at) - enemy.radius
-		if distance <= best_distance and not is_out_of_reach(enemy) and not skip.has(enemy) and map.has_line(at, enemy.ground):
-			best = enemy
-			best_distance = distance
-	return best
-
-
-func sound(id: StringName, at: Vector2, pitch: float = 1.0) -> void:
-	if is_show:
-		return
-	Sound.play_at(id, at, player.ground, pitch)
-
-
-func add_effect(effect: Node2D) -> void:
-	actors.add_child(effect)
 
 
 ## A chest offers three artifacts and he takes ONE of them.
@@ -529,8 +448,7 @@ func picks_wait() -> bool:
 
 
 func on_enemy_died(enemy: Draugr) -> void:
-	enemies.erase(enemy)
-	awake.erase(enemy)
+	super(enemy)
 	kills += 1
 	player.tally.kills += 1
 	player.inventory.saga.note_kill(enemy.card_title(), enemy.kept, enemy.rare)
@@ -600,45 +518,6 @@ func on_enemy_died(enemy: Draugr) -> void:
 	cleared.emit()
 
 
-## Freezes time for an elite, or for many kills at once.
-func _mark_big_kills(enemy: Draugr) -> void:
-	if _kill_frame != Engine.get_process_frames():
-		_kill_frame = Engine.get_process_frames()
-		_kills_this_frame = 0
-	_kills_this_frame += 1
-	if enemy.elite_at >= 0:
-		hit_stop.strike(0.09)
-	elif _kills_this_frame == MASS_KILL:
-		hit_stop.strike(0.07)
-
-
-func _explode(at: Vector2, damage: float) -> void:
-	# The delay turns chain reactions into a ripple.
-	var exploded_on := map
-	await get_tree().create_timer(0.12, false).timeout
-	if map != exploded_on:
-		return
-	add_effect(Burst.create(at, EXPLODE_RANGE, Color(0.5, 1.0, 0.6)))
-	sound(&"explode", at)
-	for enemy: Draugr in enemies_within(at, EXPLODE_RANGE):
-		enemy.take_hit({&"physical": damage}, Vector2.ZERO, at.direction_to(enemy.ground))
-
-
-func _call_pack(caller: Draugr) -> void:
-	if caller.pack.size() > 1:
-		sound(&"howl", caller.ground)
-		add_effect(Howl.create(caller.ground, caller.bar_height))
-		for other: Draugr in caller.pack:
-			if other != caller and is_instance_valid(other):
-				other.call_over(other.ground.distance_to(caller.ground))
-	caller.pack.clear()
-
-
-## How many of a kind are about to strike, on the whole map. They take turns (Draugr.may_strike).
-func striking(kind: StringName) -> int:
-	return awake.reduce(func(count: int, enemy: Draugr) -> int: return count + int(enemy.kind == kind and enemy.is_striking()), 0)
-
-
 ## Graves open where the room's drawing has them, and all around him where it has none, but never right under him.
 func _spring_ambush() -> void:
 	player.camera.shake(3.0)
@@ -670,13 +549,9 @@ func is_guard(enemy: Draugr) -> bool:
 	return enemy != null and (enemy == boss or guards.has(enemy))
 
 
-## Every boss in the fight, the first to come first.
+## Only those who keep the way on shut: one that was called up for a look is none of them.
 func lords() -> Array[Boss]:
-	var found: Array[Boss] = []
-	for enemy: Draugr in enemies:
-		if enemy is Boss and is_guard(enemy) and awake.has(enemy):
-			found.append(enemy)
-	return found
+	return super().filter(is_guard)
 
 
 ## Where whoever waits in the arena stands, while they still sleep. INF once they are awake or gone.
@@ -982,43 +857,5 @@ func stand_boss(which: int) -> void:
 ## Which of the lords (Foes.bosses) waits on this stage, where one stands alone: they take turns.
 static func boss_of(stage: int) -> int:
 	return posmod(stage - 1, Foes.bosses().size())
-
-
-## The share of his speed whoever stands here keeps: less in mud.
-func slow_at(at: Vector2) -> float:
-	var mire := mire_at(at)
-	return mire.slow() if mire != null else 1.0
-
-
-## Lightning struck `struck`. If he stands in water that can carry it, it runs through the pool: to every other
-## one of the dead in it, and a little of it to him if he wades there. Returns how many it reached.
-func arc(struck: Draugr, lightning: float) -> int:
-	var pool := mire_at(struck.ground)
-	if pool == null or not pool.carries() or lightning <= 0.0:
-		return 0
-	pool.charge()
-	var reached := 0
-	for enemy: Draugr in enemies.duplicate():
-		if enemy != struck and enemy.health > 0.0 and pool.holds(enemy.ground):
-			enemy.take_hit({&"lightning": lightning * Mire.ARC_SHARE}, Vector2.ZERO)
-			reached += 1
-	if pool.holds(player.ground) and not player.is_dead():
-		player.take_damage(minf(lightning * Mire.ARC_HIM, Bare.shock), false, "Lightning in the water", &"lightning")
-	sound(&"hit", pool.ground)
-	return reached
-
-
-## Whether one stands in water here that soaks him.
-func soaks_at(at: Vector2) -> bool:
-	var mire := mire_at(at)
-	return mire != null and mire.kind == Mire.Kind.WATER
-
-
-## The mud or water that lies here. Null on dry ground.
-func mire_at(at: Vector2) -> Mire:
-	for mire: Mire in mires:
-		if mire.holds(at):
-			return mire
-	return null
 
 

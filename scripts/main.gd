@@ -227,8 +227,8 @@ func _end_intro() -> void:
 
 
 func _tell_throw() -> void:
-	if bare == Spear.RUNE:
-		hud.show_message("%s: thrust    Hold it: spin    %s: throw, and call it back" % [Keys.name_of(&"skill_1"), Keys.name_of(Spear.THROW_KEY)], Palette.ICE)
+	if bare == SpearRune.ID:
+		hud.show_message("%s: thrust    Hold it: spin    %s: throw, and call it back" % [Keys.name_of(&"skill_1"), Keys.name_of(SpearRune.THROW_KEY)], Palette.ICE)
 
 
 ## Over the stopped fight. What he changes there holds at once.
@@ -293,7 +293,7 @@ func _begin_lesson(which: StringName) -> void:
 	match which:
 		&"hammer":
 			# The spear is swung by hand, and says so itself.
-			if skill != null and not Spear.wields(skill):
+			if skill != null and not SpearRune.wields(skill):
 				if Settings.auto_fire:
 					hud.teach(skill.title, "strikes by itself. Stay near them.")
 				else:

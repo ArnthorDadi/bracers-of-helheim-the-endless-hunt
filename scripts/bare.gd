@@ -285,28 +285,6 @@ static func is_last(stage: int) -> bool:
 	return stage >= length
 
 
-## What one who stands there has: health, damage and speed. An elite has its name's numbers whatever it is an elite
-## of.
-static func strength_of(enemy: Draugr) -> Vector3:
-	var own := numbers_of(Foes.elites()[enemy.elite_at].id if enemy.elite_at >= 0 else enemy.kind)
-	if enemy.is_champion:
-		own.x = champion_health
-	return in_round(own, stage_from(enemy))
-
-
-## The stage whose round gives him his strength: where he stands, or for a boss from an earlier round, that round's first.
-static func stage_from(enemy: Draugr) -> int:
-	var lord := enemy as Boss
-	return enemy.level.depth if lord == null or lord.of_round < 1 else (lord.of_round - 1) * ROUND + 1
-
-
-## What the touch of one of the dead takes from him.
-static func touch_of(enemy: Draugr) -> float:
-	if enemy is Boss:
-		return in_round(numbers_of(&"draugr"), stage_from(enemy)).y * touch_share / 100.0 * boss_touch
-	return enemy.damage * touch_share / 100.0
-
-
 static func numbers_of(kind: StringName) -> Vector3:
 	var own := kind_row(kind)
 	return Vector3(own[0], own[1], own[2])
@@ -628,7 +606,7 @@ static func _read_old(file: ConfigFile) -> void:
 				set_kind(kind, column, clampf(snappedf(kind_shipped(kind)[column] * times[column], [1.0, 0.1, 1.0][column]), 1.0 if column == 0 else 0.0, MOST_OF[column]))
 	for rune: Rune in RuneLibrary.shipped():
 		# The spear was a throw then: nothing of that fits what it is now.
-		if not RUNES.has(rune.id) or rune.id == Spear.RUNE:
+		if not RUNES.has(rune.id) or rune.id == SpearRune.ID:
 			continue
 		var held: Variant = file.get_value("runes", rune.id, {})
 		var its := func(part: String) -> float: return float(held.get(part, rune.get(part))) if held is Dictionary else float(rune.get(part))

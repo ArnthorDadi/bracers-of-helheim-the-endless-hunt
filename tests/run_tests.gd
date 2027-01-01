@@ -56,13 +56,11 @@ const COLORS_WRITTEN := {"ui": 117, "home": 3, "menu": 19}
 ## The folders each folder of rules may use besides itself: the rules know nothing of the floor, and the floor nothing of
 ## the screens. The screens (ui, home, menu) and the scripts in no folder may use them all.
 const MAY_USE := {"combat": [], "runes": ["combat"], "loot": ["combat", "runes"], "world": ["combat", "runes", "loot"]}
+## The most files that may all need each other, one way around or another. The number only goes down.
+const LOOP_MOST := 19
 ## Who still uses what it should not. Take a line away when it no longer does; never add one.
 const STILL_USED: Array[String] = [
 	"runes/skill_spec.gd uses loot/artifacts.gd",
-	"runes/skill_use.gd uses world/draugr.gd",
-	"loot/artifacts.gd uses world/spear.gd",
-	"loot/inventory.gd uses world/spear.gd",
-	"loot/keeping.gd uses ui/dealt_card.gd",
 	"world/floor_sign.gd uses ui/palette.gd",
 	"world/floor_sign.gd uses ui/type_scale.gd",
 	"world/health_bar.gd uses ui/life_bar.gd",
@@ -1813,6 +1811,31 @@ func _test_layers() -> void:
 					if from != "" and from != folder and not MAY_USE[folder].has(from) and not found.has(link):
 						found.append(link)
 	_check("no rule learns of the floor, and the floor of no screen", found.filter(func(link: String) -> bool: return not STILL_USED.has(link)), [] as Array[String])
+	# A file of a loop cannot be read, tried or changed without all the others.
+	var uses := {}
+	for name: String in home_of:
+		var all: Dictionary = {}
+		for line: String in FileAccess.get_file_as_string("res://scripts/" + home_of[name]).split("\n"):
+			for word: RegExMatch in named.search_all(quoted.sub(line, "", true).get_slice("#", 0)):
+				if home_of.has(word.get_string()) and word.get_string() != name:
+					all[word.get_string()] = true
+		uses[name] = all
+	var reached := {}
+	for name: String in uses:
+		var seen := {}
+		var next: Array = uses[name].keys()
+		while not next.is_empty():
+			var one: String = next.pop_back()
+			if not seen.has(one):
+				seen[one] = true
+				next.append_array(uses[one].keys())
+		reached[name] = seen
+	var most: Array = []
+	for name: String in reached:
+		var loop: Array = reached[name].keys().filter(func(other: String) -> bool: return reached[other].has(name))
+		if loop.size() > most.size():
+			most = loop
+	_check("the most files that all need each other, %d, is no more than it was: %s" % [most.size(), ", ".join(most)], most.size() <= LOOP_MOST, true)
 	_check("what is no longer used is off the list", STILL_USED.filter(func(link: String) -> bool: return not found.has(link)), [] as Array[String])
 
 
@@ -2165,7 +2188,7 @@ func _test_keeping() -> void:
 	_check("a rune from a case is a quarter of a level ahead, and its card says so: %s" % prize.says(),
 		[said != "", is_equal_approx(rune.grade, 0.25), is_equal_approx(rune.level_mod().value, 0.25 * rune.per_level), prize.says().contains("Mint: "), Loot.of_rune(rune).says() == rune.short],
 		[true, true, true, true, true])
-	_check("the words for it: %s, %s" % [Keeping.named(Keeping.WORN, "Rare"), Keeping.named(Keeping.MINT, "")], [Keeping.named(Keeping.WORN, "Rare"), Keeping.named(Keeping.MINT, ""), Keeping.named(Keeping.PLAIN, "Rare"), Keeping.look(Keeping.MINT)],
+	_check("the words for it: %s, %s" % [Keeping.named(Keeping.WORN, "Rare"), Keeping.named(Keeping.MINT, "")], [Keeping.named(Keeping.WORN, "Rare"), Keeping.named(Keeping.MINT, ""), Keeping.named(Keeping.PLAIN, "Rare"), DealtCard.kept_as(Keeping.MINT)],
 		["Worn rare", "Mint", "Rare", DealtCard.Kept.CASED])
 
 

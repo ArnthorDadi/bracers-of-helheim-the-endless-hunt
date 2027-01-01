@@ -15,7 +15,7 @@ var _rest_left := 0.0
 var _curse: Curse
 
 
-func setup(p_level: Level, at: Vector2) -> void:
+func setup(p_level: Fight, at: Vector2) -> void:
 	super(p_level, at)
 	shard_worth = Growth.RARE
 	_rest_left = randf_range(0.8, 2.0)

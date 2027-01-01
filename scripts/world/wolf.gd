@@ -32,10 +32,11 @@ var _heading := 1.0
 var _lane: Lane
 
 
-func setup(p_level: Level, at: Vector2) -> void:
+func setup(p_level: Fight, at: Vector2) -> void:
 	super(p_level, at)
 	cry = &"wolf_hurt"
 	bar_height = 62.0
+	_long = 1.6
 	shard_count = 6
 	# He ends up on his back.
 	body_middle = 11.0

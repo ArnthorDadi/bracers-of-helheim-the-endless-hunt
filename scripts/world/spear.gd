@@ -4,8 +4,6 @@ extends Node2D
 ## everyone in its way. The key held winds up a spin that hits all around him. The other key throws the spear, and it
 ## stays where it lands until he calls it back. Out of a dodge the first thrust reaches further.
 
-const RUNE := &"hrim"
-const THROW_KEY := &"skill_2"
 ## How long a press is remembered while he is not free to act on it.
 const WISH := 0.3
 ## After the wait of a thrust, how long the next one still follows it.
@@ -28,9 +26,6 @@ const PUSH := 90.0
 const HEAVY_PUSH := 230.0
 ## Between two spears of several.
 const APART := 0.22
-## As a side weapon it is only thrown, at one enemy: heavier and more seldom than a thrust.
-const SIDE_DAMAGE := 2.0
-const SIDE_WAIT := 2.625
 
 const LENGTH := 86.0
 const HAND := Vector2(0, -30)
@@ -63,11 +58,6 @@ var _pose_way := Vector2.RIGHT
 var _pose_reach := 0.0
 
 
-## Whether this is a skill he wields in this way.
-static func wields(rune: Rune) -> bool:
-	return rune.id == RUNE
-
-
 static func reach_of(_spec: SkillSpec) -> float:
 	return Bare.spear_reach
 
@@ -89,20 +79,6 @@ static func charge_time(spec: SkillSpec) -> float:
 ## The share of a hit each of the three thrusts lands.
 static func share_of(step: int) -> float:
 	return Bare.spear_heavy / 100.0 if step == 2 else 1.0
-
-
-## What a change made for thrown things does for this spear, as a sentence to put after its own words. "" for none.
-static func note(mods: Array[StatMod]) -> String:
-	if RuneLibrary.main != RUNE:
-		return ""
-	for mod: StatMod in mods:
-		if mod.value <= 0.0:
-			continue
-		match mod.stat:
-			&"chains": return " Your spear: thrusts leap."
-			&"returns": return " Your spear: thrusts hit twice."
-			&"projectiles": return " Your spear: more points."
-	return ""
 
 
 func is_out() -> bool:
@@ -133,7 +109,7 @@ func wield(index: int, delta: float, prey: Draugr) -> void:
 	var fresh := not player.is_back_from_pause()
 	var key := Casting.ACTIONS[0]
 	_strike_wish = WISH if fresh and Input.is_action_just_pressed(key) else maxf(0.0, _strike_wish - delta)
-	_throw_wish = WISH if fresh and Input.is_action_just_pressed(THROW_KEY) else maxf(0.0, _throw_wish - delta)
+	_throw_wish = WISH if fresh and Input.is_action_just_pressed(SpearRune.THROW_KEY) else maxf(0.0, _throw_wish - delta)
 	_lunge_left = LUNGE_WITHIN if player.is_dodging() else maxf(0.0, _lunge_left - delta)
 	if player.casting.cooldowns[index] <= 0.0:
 		_follow_left -= delta
@@ -234,7 +210,7 @@ func thrust(index: int) -> void:
 
 
 ## All whom a thrust from here goes through, near ones first.
-static func in_line(level: Level, from: Vector2, way: Vector2, reach: float, wide: float) -> Array[Draugr]:
+static func in_line(level: Fight, from: Vector2, way: Vector2, reach: float, wide: float) -> Array[Draugr]:
 	var found: Array[Draugr] = []
 	for enemy: Draugr in level.enemies:
 		var to := enemy.ground - from
@@ -337,13 +313,13 @@ func caught(spear: ThrownSpear) -> void:
 	thrown.erase(spear)
 	Sound.play(&"axe_catch", 4.0, 1.2)
 	for i: int in player.casting.skills.size():
-		if wields(player.casting.skills[i].rune):
+		if SpearRune.wields(player.casting.skills[i].rune):
 			player.casting.cooldowns[i] = maxf(player.casting.cooldowns[i], player.casting.skills[i].cooldown * CATCH_WAIT)
 
 
 ## Follows his body. Call after the body has been animated.
 func pose(delta: float) -> void:
-	visible = not player.casting.skills.is_empty() and wields(player.casting.skills[0].rune) and not is_out() and not player.is_dead()
+	visible = not player.casting.skills.is_empty() and SpearRune.wields(player.casting.skills[0].rune) and not is_out() and not player.is_dead()
 	if not visible:
 		return
 	_pose_age += delta

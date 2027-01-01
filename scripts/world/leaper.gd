@@ -24,7 +24,7 @@ var _to := Vector2.ZERO
 var _ring: LandingRing
 
 
-func setup(p_level: Level, at: Vector2) -> void:
+func setup(p_level: Fight, at: Vector2) -> void:
 	super(p_level, at)
 	# The first comes a little later, so a pack does not open with it.
 	_rest = randf_range(0.4, 1.6)

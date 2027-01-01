@@ -7,7 +7,7 @@ const TICK := 0.4
 const WIDTH := 34.0
 const COLOR := Element.COLORS[&"fire"]
 
-var _level: Level
+var _level: Fight
 var _damage: float
 ## Whose fire it is when it burns the hunter. Empty for his own.
 var _whose := ""
@@ -22,7 +22,7 @@ var _age := 0.0
 
 
 ## `damage` is what an enemy takes that stands in the fire until it goes out.
-static func create(level: Level, damage: float) -> FireTrail:
+static func create(level: Fight, damage: float) -> FireTrail:
 	var trail := FireTrail.new()
 	trail._level = level
 	trail._damage = damage * TICK / LIFE
@@ -33,7 +33,7 @@ static func create(level: Level, damage: float) -> FireTrail:
 
 
 ## A boss's: each time it burns the hunter it takes `damage`.
-static func create_his(level: Level, damage: float, whose: String) -> FireTrail:
+static func create_his(level: Fight, damage: float, whose: String) -> FireTrail:
 	var trail := create(level, damage)
 	trail._damage = damage
 	trail._whose = whose

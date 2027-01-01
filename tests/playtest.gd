@@ -1133,7 +1133,7 @@ func _check_range_ring() -> void:
 		var struck := player.casting.auto_mark(foe, RangeRing.reach_of(player))
 		_expect("%s: a ring at %d, only with auto attack on" % [skill[0], roundi(ring.reach)], hidden and ring.visible and struck == foe and is_equal_approx(ring.reach, RangeRing.reach_of(player))
 			and mark.call(ring.reach - 2.0) and not mark.call(ring.reach + 2.0))
-		if skill[0] == Spear.RUNE:
+		if skill[0] == SpearRune.ID:
 			player.spear.throw(0)
 			await _frames(2)
 			_expect("none while the spear is out", RangeRing.reach_of(player) == 0.0)
@@ -6719,7 +6719,7 @@ func _check_touch() -> void:
 	await process_frame
 	await process_frame
 	var touched := whole - player.health
-	var due := Bare.touch_of(foe)
+	var due := foe.touch_damage()
 	player._grace_left = 0.0
 	foe.ground = player.ground + Vector2(10, 0)
 	for i: int in 10:

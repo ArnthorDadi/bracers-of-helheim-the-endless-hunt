@@ -27,7 +27,7 @@ static func reach_of(player: Player) -> float:
 	if not Settings.auto_fire or player.casting.skills.is_empty() or player.is_dead() or player.won:
 		return 0.0
 	var spec := player.casting.skills[0]
-	if Spear.wields(spec.rune):
+	if SpearRune.wields(spec.rune):
 		return 0.0 if player.spear.is_out() else Spear.auto_reach(spec)
 	return Casting.auto_reach(spec)
 

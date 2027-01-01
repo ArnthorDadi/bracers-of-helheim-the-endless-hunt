@@ -37,7 +37,7 @@ func _process(delta: float) -> void:
 		_taking += delta
 		# Spins up.
 		_age += delta * (1.0 + 5.0 * taken_share())
-		_level.player.pull_in(_from.lerp(ground, smoothstep(0.0, 0.6, taken_share())), taken_share())
+		_level.player.pull_in(_from.lerp(ground, smoothstep(0.0, 0.6, taken_share())), taken_share(), HEIGHT)
 		if _taking >= TAKE_TIME:
 			set_process(false)
 			_level.finished.emit()
@@ -51,7 +51,7 @@ func _process(delta: float) -> void:
 		_taking = 0.0
 		_from = _level.player.ground
 		# Now, not next frame, or an enemy could still strike him down on his way.
-		_level.player.pull_in(_from, 0.0)
+		_level.player.pull_in(_from, 0.0, HEIGHT)
 		_level.leaving.emit()
 		_level.player.camera.look(position - Vector2(0, HEIGHT), 0.3, TAKE_TIME)
 		Sound.play(&"portal_enter")

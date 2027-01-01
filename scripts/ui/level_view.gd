@@ -89,7 +89,7 @@ func _fill() -> void:
 		shown.rank = rarity
 		shown.suit = DealtCard.Suit.WEAPON if side != null else DealtCard.Suit.RISE
 		var keeping := Growth.kept(rise)
-		shown.kept = Keeping.look(keeping)
+		shown.kept = DealtCard.kept_as(keeping)
 		shown.note = Keeping.named(keeping, "Side weapon" if side != null else String(Growth.TIERS[0][0]))
 		shown.tag = Keeping.named(keeping, String(Growth.TIERS[rarity][0])) if rarity > 0 else ""
 		shown.tag_color = Growth.TIERS[rarity][2]

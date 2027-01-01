@@ -16,7 +16,7 @@ const GHOSTS := 4
 ## Turned between two of the shapes that follow it.
 const GHOST_TURN := 0.35
 
-var _level: Level
+var _level: Fight
 var _thrower: Jarl
 var _ground: Vector2
 var _target: Vector2
@@ -30,7 +30,7 @@ var _whoosh_left := 0.0
 var _lane: Lane
 
 
-static func create(level: Level, thrower: Jarl, target: Vector2, damage: float) -> ThrownAxe:
+static func create(level: Fight, thrower: Jarl, target: Vector2, damage: float) -> ThrownAxe:
 	var axe := ThrownAxe.new()
 	axe._level = level
 	axe._thrower = thrower

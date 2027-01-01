@@ -35,7 +35,7 @@ var of_round := 0
 var _warnings: Array[Node2D] = []
 
 
-func setup(p_level: Level, at: Vector2) -> void:
+func setup(p_level: Fight, at: Vector2) -> void:
 	super(p_level, at)
 	# Hel has no record: she stands on no stage yet, and says her name herself.
 	if Foes.of(kind) != null:
@@ -84,7 +84,7 @@ static func far_windup(seconds: float) -> float:
 
 ## By the second round every boss has one more attack.
 func has_learned() -> bool:
-	return Bare.round_of(Bare.stage_from(self)) > 1
+	return Bare.round_of(stage_from()) > 1
 
 
 func spoken_name() -> String:
@@ -182,3 +182,13 @@ func _leave_body(fling: Vector2) -> void:
 
 func can_be_culled() -> bool:
 	return false
+
+
+## A lord from an earlier round has that round's strength: its first stage's.
+func stage_from() -> int:
+	return super() if of_round < 1 else (of_round - 1) * Bare.ROUND + 1
+
+
+## Touching a lord is as touching one of the crowd, and a little more: it is his blows that count.
+func touch_damage() -> float:
+	return Bare.in_round(Bare.numbers_of(&"draugr"), stage_from()).y * Bare.touch_share / 100.0 * Bare.boss_touch

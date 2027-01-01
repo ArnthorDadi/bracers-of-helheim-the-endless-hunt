@@ -267,7 +267,7 @@ func _tell_cards() -> void:
 		# red. So does a rune he has already, and a skill rune that would take the place of the skill he casts.
 		var corner := corner_of(said) if has else ["", QUIET]
 		card.note = Keeping.sort(said.kept, said.rare, corner[0]) if has else ""
-		card.kept = Keeping.look(said.kept) if has else DealtCard.Kept.PLAINLY
+		card.kept = DealtCard.kept_as(said.kept) if has else DealtCard.Kept.PLAINLY
 		card.note_color = corner[1]
 		card.color = said.color() if has else GOLD.darkened(0.3)
 		card.rank = rank

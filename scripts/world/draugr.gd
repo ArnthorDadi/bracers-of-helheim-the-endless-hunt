@@ -18,7 +18,6 @@ const NAME_STEPS := 4
 const COVER_WIDE := 44.0
 const COVER_DEEP := 84.0
 const COVER_ALPHA := 0.4
-const WOLF_LENGTH := 1.6
 ## A pile over him is thinned together, so this much of the hunter still shows through all of it,
 ## and no one of them goes thinner than the floor.
 const COVER_SHOWS := 0.45
@@ -59,8 +58,11 @@ const ICE: Array[Color] = [Color(0.75, 0.95, 1.0), Color(0.45, 0.75, 1.0), Color
 ## Real seconds that a critical hit stops time, and how hard it shakes the screen.
 const CRIT_STOP := 0.05
 const CRIT_SHAKE := 2.5
+## A Chanter's ward: the share of a blow that still comes through, and its light.
+const WARD := 0.4
+const WARD_COLOR := Color(0.35, 0.95, 0.85)
 
-var level: Level
+var level: Fight
 var ground := Vector2.ZERO
 ## The colour of the number that ends one a skill slays outright.
 const CULL_COLOR := Color("c8f0a0")
@@ -114,6 +116,8 @@ var elite_color := Color.WHITE
 var elite_at := -1
 var elite_trait := &""
 var ailments := Ailments.new()
+## How long he is beside the width of a man, for what he covers.
+var _long := 1.0
 ## Seconds a Chanter's ward still holds. While it does, blows do less.
 var ward_left := 0.0
 ## Everyone who comes when one of them is woken, including itself. Shared by them all, and
@@ -169,7 +173,7 @@ var _lava_left := 0.0
 @onready var _head: Sprite2D = $Body/Head
 
 
-func setup(p_level: Level, at: Vector2) -> void:
+func setup(p_level: Fight, at: Vector2) -> void:
 	level = p_level
 	ground = at
 	position = Iso.to_screen(at)
@@ -185,10 +189,28 @@ func setup(p_level: Level, at: Vector2) -> void:
 	_walk = randf() * TAU
 
 
+## What one who stands here has: health, damage and speed. An elite has its name's numbers whatever it is an elite of.
+func strength() -> Vector3:
+	var own := Bare.numbers_of(Foes.elites()[elite_at].id if elite_at >= 0 else kind)
+	if is_champion:
+		own.x = Bare.champion_health
+	return Bare.in_round(own, stage_from())
+
+
+## The stage whose round gives him his strength: where he stands.
+func stage_from() -> int:
+	return level.depth
+
+
+## What his touch takes from the hunter.
+func touch_damage() -> float:
+	return damage * Bare.touch_share / 100.0
+
+
 ## He has the plain numbers of his kind (Foe). As hurt as he was before: the dev menu turns them while he stands
 ## there. Not all of a kind are as fast as each other, but bosses are.
 func take_numbers() -> void:
-	var has := Bare.strength_of(self)
+	var has := strength()
 	grade()
 	has.x *= Keeping.DEAD_HEALTH[kept] * Keeping.DEAD_RARE_HEALTH[rare]
 	has.y *= Keeping.DEAD_DAMAGE[kept] * Keeping.DEAD_RARE_DAMAGE[rare]
@@ -253,23 +275,13 @@ func make_elite(index: int) -> void:
 
 
 const FOIL: Shader = preload("res://shaders/foil.gdshader")
-static var _paint: CanvasItemMaterial
 static var _foil: ShaderMaterial
-
-
-## What every cut-out is painted with, one for all: no light of the room falls on it, so the room can be dark and he not.
-## Lit by the room, the dead were grey on grey a few steps from the hunter.
-static func unlit() -> CanvasItemMaterial:
-	if _paint == null:
-		_paint = CanvasItemMaterial.new()
-		_paint.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
-	return _paint
 
 
 func _ready() -> void:
 	for part: Node in _body.get_children():
 		if part is Sprite2D:
-			(part as Sprite2D).material = unlit()
+			(part as Sprite2D).material = CutOut.unlit()
 	Paper.edge(_body)
 	_light_rim()
 	_full_scale = _body.scale
@@ -400,11 +412,11 @@ func _draw() -> void:
 	if _state == State.WINDUP:
 		draw_arc(Vector2.ZERO, radius * 1.6, 0.0, TAU, 24, Color(1.0, 0.25, 0.2, 0.9), 3.0)
 	if ward_left > 0.0:
-		draw_arc(Vector2.ZERO, radius * 1.45, 0.0, TAU, 24, Color(Chanter.COLOR, 0.9), 2.5)
+		draw_arc(Vector2.ZERO, radius * 1.45, 0.0, TAU, 24, Color(WARD_COLOR, 0.9), 2.5)
 	draw_set_transform(Vector2.ZERO)
 	if ward_left > 0.0:
 		# A shield in front of the chest.
-		draw_arc(Vector2(0, -bar_height * 0.45), radius * 1.3, -PI * 0.75, -PI * 0.25, 10, Color(Chanter.COLOR, 0.8), 3.0)
+		draw_arc(Vector2(0, -bar_height * 0.45), radius * 1.3, -PI * 0.75, -PI * 0.25, 10, Color(WARD_COLOR, 0.8), 3.0)
 	for i: int in ailments.burn_stacks():
 		Element.draw_mark(self, &"fire", Vector2(-14 + i * 8, -bar_height - 8.0), 5.0)
 	if ailments.shock > 0.0:
@@ -436,14 +448,14 @@ func take_hit(parts: Dictionary, knockback: Vector2, fling := knockback, crit :=
 		dealt += parts[element] * (Bare.soaked(element) if wet else 1.0)
 	dealt *= ailments.damage_taken()
 	if ward_left > 0.0:
-		dealt *= Chanter.WARD
+		dealt *= WARD
 	if Ailments.on:
 		ailments.apply_hit(parts, max_health)
 	_knockback += knockback * knockback_taken
 	_flash = hit_flash
 	level.sound(&"hit", ground)
 	var element := Element.strongest(parts)
-	_show_hit(dealt, fling, Chanter.COLOR if ward_left > 0.0 else Element.COLORS[element], crit, element)
+	_show_hit(dealt, fling, WARD_COLOR if ward_left > 0.0 else Element.COLORS[element], crit, element)
 	_lose_health(dealt, fling)
 	# One who falls has his death cry instead.
 	if health > 0.0 and dealt > 0.0 and _cry_left <= 0.0:
@@ -543,7 +555,7 @@ func _touch(delta: float) -> void:
 	if ground.distance_to(prey.ground) > touch_range() or not level.map.has_line(ground, prey.ground):
 		return
 	var before := prey.health
-	prey.take_damage(Bare.touch_of(self), false, spoken_name())
+	prey.take_damage(touch_damage(), false, spoken_name())
 	if prey.health < before:
 		_touch_wait = TOUCH_WAIT
 
@@ -735,8 +747,7 @@ func _animate() -> void:
 	_body.modulate = tint.lerp(Color(4, 4, 4), _flash)
 	# Standing in front of the hunter and over him, he goes thin as tracing paper: a man under a pile
 	# of draugr cannot be seen, and what cannot be seen cannot be played.
-	# A wolf is longer than a man is wide.
-	var size := maxf(1.0, radius / RADIUS) * (WOLF_LENGTH if self is Wolf else 1.0)
+	var size := maxf(1.0, radius / RADIUS) * _long
 	var over := not self is Boss and covers(position, level.player.position, size)
 	var frame := Engine.get_process_frames()
 	if frame != _cover_frame:

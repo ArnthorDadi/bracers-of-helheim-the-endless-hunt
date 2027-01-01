@@ -162,7 +162,7 @@ static func number_now(main: Main, id: StringName) -> String:
 	var player := main.player
 	match id:
 		&"spear_reach", &"spear_heavy", &"spear_charge", &"spear_spin", &"spear_spin_reach", &"spear_throw", &"spear_throw_reach":
-			return skill(main) if main.bare == Spear.RUNE else "You do not have the spear now. Choose it as the main rune on the Runes page."
+			return skill(main) if main.bare == SpearRune.ID else "You do not have the spear now. Choose it as the main rune on the Runes page."
 		&"crit", &"support_gain", &"artifact_gain":
 			return skill(main) + "\n" + enemy(main, &"draugr")
 		&"health":
@@ -240,7 +240,7 @@ static func part(id: StringName, row: Array) -> String:
 	var own: bool = rune != null and rune.is_skill() and OWN_PARTS.has(row[0]) and Tuning.rows(Tuning.Of.RUNE, id).has(row)
 	var scale := 100.0 if row[2] else 1.0
 	var says: String = OWN_PARTS[row[0]] if own else PARTS[row[0]]
-	if own and id == Spear.RUNE:
+	if own and id == SpearRune.ID:
 		says = SPEAR_PARTS.get(row[0], says)
 	return "%s\nIt ships with %s. You can set %s to %s." % [says, Tuning.shown(row, row[6]), Tuning.shown(row, row[3] / scale), Tuning.shown(row, row[4] / scale)]
 
@@ -310,7 +310,7 @@ static func skill(main: Main) -> String:
 
 
 static func told(spec: SkillSpec) -> String:
-	var spear := Spear.wields(spec.rune)
+	var spear := SpearRune.wields(spec.rune)
 	var words := _spear_told(spec) if spear else "%s damage a hit, one attack every %.2f seconds (%s damage a second to one enemy)." % [_amount(spec.hit_damage()), spec.cooldown, _amount(spec.hit_damage() / spec.cooldown)]
 	var more: PackedStringArray = []
 	match spec.rune.shape:
@@ -380,7 +380,7 @@ static func rune(main: Main, id: StringName, at: int) -> Array:
 	var found := RuneLibrary.find(id)
 	var says := found.description + _ailments(found.description)
 	if at == 0:
-		says += "\nMain rune: your attack. Aim with the mouse. The Player page has more numbers for it." if Spear.wields(found) else "\nMain rune: your attack. Hold the attack button and aim with the mouse. By itself: %d damage every %s seconds." % [roundi(found.damage), _short(found.cooldown)]
+		says += "\nMain rune: your attack. Aim with the mouse. The Player page has more numbers for it." if SpearRune.wields(found) else "\nMain rune: your attack. Hold the attack button and aim with the mouse. By itself: %d damage every %s seconds." % [roundi(found.damage), _short(found.cooldown)]
 	else:
 		says += "\nSupport rune: changes your main rune." + (" The same rune in two places counts twice." if Bare.supports.count(id) > 1 else "")
 	var worn: bool = id == (main.bare if at == 0 else Bare.supports[at - 1])

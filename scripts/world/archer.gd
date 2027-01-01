@@ -28,7 +28,7 @@ var _second := false
 var _aim_line := Node2D.new()
 
 
-func setup(p_level: Level, at: Vector2) -> void:
+func setup(p_level: Fight, at: Vector2) -> void:
 	super(p_level, at)
 	_reload_left = randf_range(0.2, RELOAD * 0.6)
 	_aim_line.z_index = -1

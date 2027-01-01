@@ -25,7 +25,7 @@ var _heat := Node2D.new()
 
 
 ## Adds the cracks and flying stones for a slam of this size.
-static func smash(level: Level, at: Vector2, radius: float, glow: Color) -> void:
+static func smash(level: Fight, at: Vector2, radius: float, glow: Color) -> void:
 	var crack := GroundCrack.new()
 	crack.position = Iso.to_screen(at)
 	# On the floor, under corpses and attack warnings.

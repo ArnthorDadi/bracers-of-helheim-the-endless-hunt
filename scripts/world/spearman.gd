@@ -30,7 +30,7 @@ var _lane: Lane
 var _spear := Sprite2D.new()
 
 
-func setup(p_level: Level, at: Vector2) -> void:
+func setup(p_level: Fight, at: Vector2) -> void:
 	super(p_level, at)
 	_rest = randf_range(0.1, 0.8)
 
@@ -38,7 +38,7 @@ func setup(p_level: Level, at: Vector2) -> void:
 func _ready() -> void:
 	_spear.texture = SPEAR
 	_spear.scale = _legs.scale
-	_spear.material = Draugr.unlit()
+	_spear.material = CutOut.unlit()
 	_body.add_child(_spear)
 	super()
 

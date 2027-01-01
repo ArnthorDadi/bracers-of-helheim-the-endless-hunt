@@ -14,7 +14,7 @@ const GORE: Array[Color] = [Color(0.75, 1.0, 0.3), Color(0.45, 0.6, 0.2), Color(
 var _blast: Blast
 
 
-func setup(p_level: Level, at: Vector2) -> void:
+func setup(p_level: Fight, at: Vector2) -> void:
 	super(p_level, at)
 	shard_worth = Growth.RARE
 	radius = 22.0

@@ -157,7 +157,7 @@ func _pin(piece: StringName, to: Node2D, on := &"") -> void:
 	var sprite := Sprite2D.new()
 	sprite.name = piece
 	sprite.texture = load(FOLDER % piece)
-	sprite.material = Draugr.unlit()
+	sprite.material = CutOut.unlit()
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	sprite.position = PINS[piece] - (PINS[on] if on != &"" else Vector2.ZERO)
 	to.add_child(sprite)

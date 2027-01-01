@@ -12,7 +12,7 @@ const LIFT := Vector2(0, -34)
 const LENGTH := 30.0
 const TIP := Color(1.0, 0.45, 0.3)
 
-var _level: Level
+var _level: Fight
 var _ground: Vector2
 var _direction: Vector2
 var _damage: float
@@ -25,7 +25,7 @@ var _is_spear := false
 var _lodged := -1.0
 
 
-static func create(level: Level, at: Vector2, direction: Vector2, damage: float, shooter: String) -> Arrow:
+static func create(level: Fight, at: Vector2, direction: Vector2, damage: float, shooter: String) -> Arrow:
 	var arrow := Arrow.new()
 	arrow._level = level
 	arrow._ground = at
@@ -38,7 +38,7 @@ static func create(level: Level, at: Vector2, direction: Vector2, damage: float,
 
 
 ## Flies as far as `target`.
-static func create_spear(level: Level, at: Vector2, target: Vector2, damage: float, thrower: String, speed: float) -> Arrow:
+static func create_spear(level: Fight, at: Vector2, target: Vector2, damage: float, thrower: String, speed: float) -> Arrow:
 	var spear := create(level, at, at.direction_to(target), damage, thrower)
 	spear._is_spear = true
 	spear._speed = speed
