@@ -15,7 +15,7 @@ const TURNS := 8
 const SIDES: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const SIDE_NAMES := "NESW"
 const SIZES: Array[StringName] = [&"start", &"side", &"fight", &"great", &"long", &"boss"]
-## Who a group is made of (Level._muster).
+## Who a group is made of (StageBuilder.muster).
 const ROLES: Array[StringName] = [&"horde", &"ranged", &"shields", &"wolves", &"bloated"]
 const BIOMES: Dictionary[String, Biome.Kind] = {"barrow": Biome.Kind.BARROW, "forge": Biome.Kind.FORGE, "ice": Biome.Kind.ICE}
 ## Rock that is not of the room, and rock that stands in it.
@@ -33,7 +33,7 @@ const HOLDS := "*"
 const GROUPS := "1234"
 ## Marks a drawing gives a meaning of its own: each stands for one of THINGS, by the drawing's `things`.
 const THING_MARKS := "ABCDEFGH"
-## What can stand on the floor of a room where it is drawn, to walk around (Level.THINGS).
+## What can stand on the floor of a room where it is drawn, to walk around (StageBuilder.THINGS).
 const THINGS: Array[StringName] = [&"urn", &"pillar", &"rune_stone", &"ice_spikes", &"boulder", &"anvil", &"brazier",
 	&"skull", &"prow", &"sword", &"tree", &"statue", &"ribs", &"furnace", &"stones"]
 const MARKS := "#o.~^gp*" + GROUPS + THING_MARKS

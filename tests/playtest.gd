@@ -430,6 +430,11 @@ func _until_shown(view: Control) -> void:
 			return
 
 
+## Open floor and no one on it but him, for a check of the fight itself: nothing to clear away, and no wall within reach.
+func _arena(depth := 1) -> void:
+	_main.level.build_open(depth, 11)
+
+
 ## Floor all around him, for what needs more room than the one he stands in.
 func _open_floor(blocks := 7) -> void:
 	var middle := DungeonMap.to_cell(_main.player.ground) / DungeonMap.BLOCK
@@ -457,7 +462,7 @@ func _fell_room(room: RoomPlan.Room) -> void:
 ## One more group of this role, in the first room where the dead wait: whatever the drawings of this floor hold.
 func _mustered(role: StringName) -> Array[Draugr]:
 	var room: RoomPlan.Room = _main.level.map.plan.of_kind(RoomPlan.Kind.FIGHT)[0]
-	_main.level._muster(room, room.groups[0][0], role, false)
+	StageBuilder.new(_main.level).muster(room, room.groups[0][0], role, false)
 	return _main.level.enemies.back().pack
 
 
@@ -2451,7 +2456,7 @@ func _check_hit_stops() -> void:
 ## A hit must rock the body away from the blow, and it must recover fully.
 func _check_hit_reactions() -> void:
 	await _open()
-	_main.start_map(5, 11)
+	_arena(5)
 	var level := _main.level
 	for elite: int in [-1, 1]:
 		# On the left it faces right, on the right it faces left.
@@ -2537,11 +2542,9 @@ func _check_skill_looks() -> void:
 ## Supports that change how a skill hits, against still targets in a row.
 func _check_supports() -> void:
 	await _open()
-	_main.start_map(1, 11)
+	_arena()
 	var level := _main.level
 	var player := _main.player
-	for enemy: Draugr in level.enemies.duplicate():
-		enemy.ground = Vector2(-9999, -9999)
 	var way := Vector2.ZERO
 	for i: int in 16:
 		var ray := Vector2.from_angle(TAU * i / 16.0)
@@ -2567,11 +2570,9 @@ func _check_supports() -> void:
 	# Another skill must not refill what one use can heal.
 	await _hits_on_row([&"jotunn", &"echo", &"oath"], way, 1.0, true)
 	_expect("each use has its own limit", is_equal_approx(player.health, 10.0 + SkillUse.MAX_HEALING))
-	# Leaving the map before the second hit. The same map again, so it would land on the target.
+	# Leaving the map before the second hit. The same floor again, so it would land on the target.
 	player._cast(0)
-	_main.start_map(1, 11)
-	for enemy: Draugr in level.enemies.duplicate():
-		enemy.ground = Vector2(-9999, -9999)
+	_arena()
 	var target := level.spawn(Level.DRAUGR, player.ground)
 	target.set_process(false)
 	for i: int in 40:
@@ -2661,9 +2662,7 @@ func _check_loot_reveal() -> void:
 ## Hits and low health redden the edges, the heart beats, and both end with the danger.
 func _check_danger() -> void:
 	await _open()
-	_main.start_map(1, 11)
-	for enemy: Draugr in _main.level.enemies.duplicate():
-		enemy.ground = Vector2(-9999, -9999)
+	_arena()
 	var player := _main.player
 	var view: DangerView = _main.get_node("Interface/DangerView")
 	var red := func() -> float: return (view.material as ShaderMaterial).get_shader_parameter(&"strength")
@@ -2917,7 +2916,7 @@ func _check_rot_and_trail() -> void:
 ## However hard a blow, it leaves a hale man standing, and the next can still kill him.
 func _check_hardest_blow() -> void:
 	await _open()
-	_main.start_map(2, 11)
+	_arena(2)
 	var struck := _main.player
 	struck.health = struck.max_health()
 	struck._grace_left = 0.0
@@ -2999,12 +2998,10 @@ func _check_new_supports() -> void:
 ## Hel herself. No stage has her yet, so she is stood in the first boss's place.
 func _check_hel() -> void:
 	await _open()
-	_main.start_map(1, 1)
+	_arena()
 	var level := _main.level
 	var player := _main.player
-	var at := level.boss.ground
-	level.enemies.erase(level.boss)
-	level.boss.free()
+	var at := level.map.boss_at()
 	var queen := level.spawn(Level.HEL, at) as Hel
 	level.boss = queen
 	_expect("she calls the dead three times", queen != null and queen._summons_left == 3 and queen.is_end and queen.title == Hel.TITLE)
@@ -4418,8 +4415,7 @@ func _check_bloated() -> void:
 		var pack: Array = _mustered(&"bloated")
 		var count := pack.filter(func(enemy: Draugr) -> bool: return enemy is Bloated).size()
 		_expect("bloated in a group of theirs on map %d: %d" % [depth, count], count == {2: 0, 3: 1, 6: 2, 9: 2}[depth])
-	_main.start_map(2, 11)
-	_open_floor()
+	_arena(2)
 	Ailments.on = true
 	var blasts := func() -> Array:
 		return level.actors.get_children().filter(func(node: Node) -> bool: return (node is Blast or node is Telegraph) and not node.is_queued_for_deletion())
@@ -4573,14 +4569,9 @@ func _check_hexer() -> void:
 	_main.start_map(7, 11)
 	await process_frame
 	var hexers := _mustered(&"ranged").filter(func(enemy: Draugr) -> bool: return enemy is Hexer)
-	_expect("then those who shoot have them: %d" % hexers.size(), hexers.size() == Level.HEXERS_EACH
+	_expect("then those who shoot have them: %d" % hexers.size(), hexers.size() == StageBuilder.HEXERS_EACH
 		and hexers.all(func(enemy: Draugr) -> bool: return not enemy.pack.any(func(other: Draugr) -> bool: return other is Wolf)))
-	for enemy: Draugr in level.enemies.duplicate():
-		level.enemies.erase(enemy)
-		enemy.queue_free()
-	level.ambushes.clear()
-	level.boss = null
-	level.guards.clear()
+	_arena(7)
 	var curses := func() -> Array:
 		return level.actors.get_children().filter(func(node: Node) -> bool: return node is Curse and not node.is_queued_for_deletion())
 	var home := level.map.boss_at()
@@ -4624,9 +4615,7 @@ func _check_elite_deaths() -> void:
 	await _open()
 	var level := _main.level
 	var player := _main.player
-	_main.start_map(2, 11)
-	await process_frame
-	_open_floor()
+	_arena(2)
 	Ailments.on = true
 	var kind := func(trait_name: StringName) -> int:
 		for i: int in Draugr.ELITES.size():
@@ -4732,13 +4721,9 @@ func _check_shield_bearer() -> void:
 	_main.start_map(6, 11)
 	await process_frame
 	var bearers := _mustered(&"shields").filter(func(enemy: Draugr) -> bool: return enemy is ShieldBearer)
-	_expect("then a shield wall has them: %d" % bearers.size(), bearers.size() == Level.SHIELDS_EACH
+	_expect("then a shield wall has them: %d" % bearers.size(), bearers.size() == StageBuilder.SHIELDS_EACH
 		and bearers.all(func(enemy: Draugr) -> bool: return not enemy.pack.any(func(other: Draugr) -> bool: return other is Wolf or other is Chanter)))
-	for enemy: Draugr in level.enemies.duplicate():
-		level.enemies.erase(enemy)
-		enemy.queue_free()
-	level.ambushes.clear()
-	level.boss = null
+	_arena(6)
 	var home := level.map.boss_at()
 	player.place(home + Vector2(0, 300))
 	player._grace_left = 100.0
@@ -4856,11 +4841,7 @@ func _check_chanter() -> void:
 	await process_frame
 	var chanters := level.enemies.filter(func(enemy: Draugr) -> bool: return enemy is Chanter)
 	_expect("later some packs have one: %d" % chanters.size(), chanters.size() >= 2 and chanters.all(func(enemy: Draugr) -> bool: return enemy.pack.filter(func(other: Draugr) -> bool: return other is Chanter).size() == 1 and not enemy.pack[0] is Wolf))
-	for enemy: Draugr in level.enemies.duplicate():
-		level.enemies.erase(enemy)
-		enemy.queue_free()
-	level.ambushes.clear()
-	level.boss = null
+	_arena(5)
 	var home := level.map.boss_at()
 	player.place(home + Vector2(0, 300))
 	player._grace_left = 100.0
@@ -4907,11 +4888,7 @@ func _check_wolves() -> void:
 	_expect("later a pack of wolves is wolves only, and smaller: %d" % wolf_pack.size(), mixed.is_empty() and wolf_pack.size() >= 4 and wolf_pack.size() < Bare.pack + Bare.round_pack + 5 and wolf_pack.all(func(enemy: Draugr) -> bool: return enemy is Wolf))
 	var elite := level.enemies.filter(func(enemy: Draugr) -> bool: return enemy is Wolf and enemy.elite_name != "")
 	_expect("their leader is a wolf too", elite.is_empty() or (elite[0] as Draugr).elite_name.ends_with(Lore.WOLF))
-	for enemy: Draugr in level.enemies.duplicate():
-		level.enemies.erase(enemy)
-		enemy.queue_free()
-	level.ambushes.clear()
-	level.boss = null
+	_arena(4)
 	var home := level.map.boss_at()
 	var lanes := func() -> Array:
 		return level.actors.get_children().filter(func(node: Node) -> bool: return node is Lane and not node.is_queued_for_deletion())
@@ -5086,7 +5063,7 @@ func _check_archers() -> void:
 	_expect("two in a group of those who shoot on the second", pack.filter(func(enemy: Draugr) -> bool: return enemy is Archer).size() == 2)
 
 	# He stands still.
-	clear.call()
+	_arena(2)
 	var way := Vector2.RIGHT
 	for turn: int in 16:
 		way = Vector2.from_angle(TAU * turn / 16.0)
@@ -5139,7 +5116,7 @@ func _check_archers() -> void:
 ## Kills fill a bar, a full bar is a level, and a level stops the fight for a choice of three small rises.
 func _check_levels() -> void:
 	await _open()
-	_main.start_map(3, 5)
+	_arena(3)
 	await process_frame
 	var level := _main.level
 	var player := _main.player
@@ -5147,8 +5124,6 @@ func _check_levels() -> void:
 	level.levels = true
 	level.shard_luck = 100.0
 	_main.ceremonies = true
-	for foe: Draugr in level.enemies.duplicate():
-		foe.process_mode = Node.PROCESS_MODE_DISABLED
 	var kill := func() -> void:
 		var foe := level.spawn(Level.DRAUGR, player.ground + Vector2(260, 0))
 		foe.take_hit({&"physical": 100000.0}, Vector2.ZERO, Vector2.RIGHT)
@@ -5285,15 +5260,11 @@ func _check_realms() -> void:
 ## With auto attack on in the settings, his skills go off by themselves at the nearest enemy.
 func _check_auto_fire() -> void:
 	await _open()
-	_main.start_map(2, 11)
+	_arena(2)
 	await process_frame
 	var level := _main.level
 	var player := _main.player
 	player._grace_left = 100.0
-	for enemy: Draugr in level.enemies.duplicate():
-		enemy.queue_free()
-	level.enemies.clear()
-	level.awake.clear()
 	var mark := level.spawn(Level.DRAUGR, player.ground + Vector2(Player.AUTO_RANGE - 120.0, 0))
 	mark._speed = 0.0
 	mark.max_health = 1e6
@@ -5313,7 +5284,6 @@ func _check_auto_fire() -> void:
 	for frame: int in 60:
 		await process_frame
 	Settings.auto_fire = false
-	# The map's own boss went with the rest above: one stands in for him.
 	var lord := level.spawn(Level.BOSSES[0], player.ground + Vector2(0, 150)) as Boss
 	lord._speed = 0.0
 	level.boss = lord
@@ -5482,8 +5452,8 @@ func _check_spearman() -> void:
 	await _open()
 	var level := _main.level
 	var player := _main.player
-	var of_nine := range(9).map(func(index: int) -> PackedScene: return level._kind(index, &"horde"))
-	var of_five := range(5).map(func(index: int) -> PackedScene: return level._kind(index, &"horde"))
+	var of_nine := range(9).map(func(index: int) -> PackedScene: return StageBuilder.new(level).kind_at(index, &"horde"))
+	var of_five := range(5).map(func(index: int) -> PackedScene: return StageBuilder.new(level).kind_at(index, &"horde"))
 	_expect("a group of the first stage has claws, spears and leapers, a small one too", [of_nine.count(Level.DRAUGR), of_nine.count(Level.SPEARMAN), of_nine.count(Level.LEAPER)] == [4, 3, 2]
 		and [of_five.count(Level.DRAUGR), of_five.count(Level.SPEARMAN), of_five.count(Level.LEAPER)] == [3, 1, 1])
 	for enemy: Draugr in level.enemies.duplicate():
@@ -5575,7 +5545,7 @@ func _check_muspel() -> void:
 	await _open()
 	var level := _main.level
 	var player := _main.player
-	var of_nine := func() -> Array: return range(9).map(func(index: int) -> PackedScene: return level._kind(index, &"horde"))
+	var of_nine := func() -> Array: return range(9).map(func(index: int) -> PackedScene: return StageBuilder.new(level).kind_at(index, &"horde"))
 	var in_barrow: int = of_nine.call().count(Level.MUSPEL)
 	_main._start_bare_stage(3)
 	var in_ice: int = of_nine.call().count(Level.MUSPEL)
@@ -5684,15 +5654,12 @@ func _check_leaper() -> void:
 	for depth: int in [1, 2, 3]:
 		level.depth = depth
 		var leapers := 0
-		for index: int in level.leapers_in_pack() + 4:
-			leapers += int(level._kind(index, &"horde") == Level.LEAPER and level._kind(index, &"ranged") != Level.LEAPER)
-		kinds.append(leapers == level.leapers_in_pack())
+		for index: int in StageBuilder.new(level).leapers_in_pack() + 4:
+			leapers += int(StageBuilder.new(level).kind_at(index, &"horde") == Level.LEAPER and StageBuilder.new(level).kind_at(index, &"ranged") != Level.LEAPER)
+		kinds.append(leapers == StageBuilder.new(level).leapers_in_pack())
 	level.depth = 2
-	_expect("as many leapers in a pack as the stage has: one at first, two from the third: %s" % [kinds], kinds == [true, true, true] and level.leapers_in_pack() == 1)
-	for enemy: Draugr in level.enemies.duplicate():
-		enemy.queue_free()
-	level.enemies.clear()
-	level.awake.clear()
+	_expect("as many leapers in a pack as the stage has: one at first, two from the third: %s" % [kinds], kinds == [true, true, true] and StageBuilder.new(level).leapers_in_pack() == 1)
+	_arena(2)
 	var results: Array = []
 	for stay: bool in [true, false]:
 		player._grace_left = 0.0
@@ -6632,7 +6599,7 @@ func _check_arc() -> void:
 	await _open()
 	var player: Player = _main.player
 	var level: Level = _main.level
-	_main.start_map(1, 5)
+	_arena()
 	for i: int in 10:
 		await process_frame
 	var pool := Mire.create(player.ground + Vector2(600, 0), 1, Mire.REACH, Mire.Kind.WATER)
@@ -6737,7 +6704,7 @@ func _check_touch() -> void:
 	await _open()
 	var player: Player = _main.player
 	var level: Level = _main.level
-	_main.start_map(1, 5)
+	_arena()
 	for i: int in 10:
 		await process_frame
 	var foe := level.spawn(Level.DRAUGR, player.ground + Vector2(400, 0))

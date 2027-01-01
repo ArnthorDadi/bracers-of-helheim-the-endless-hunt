@@ -479,6 +479,7 @@ func _test_inventory() -> void:
 		["Gungnir's Splinter is yours", "", [&"gungnir"] as Array[StringName], 2])
 	relics.take_artifact(&"megingjord")
 	_test_choice()
+	_test_open_floor()
 	_check("one that touches him and not his skills counts too", relics.stat(&"max_health", 100.0), 120.0)
 	var left := relics.artifacts.open([&"coal"] as Array[StringName])
 	_check("no pick offers one he holds, one already in it, or one the game leaves out", [left.has(&"gungnir"), left.has(&"coal"), Artifacts.LEFT_OUT.any(left.has), left.has(&"whetstone")], [false, false, false, true])
@@ -2337,6 +2338,13 @@ func _begun_with(bag: Inventory) -> StringName:
 
 
 ## Being offered a few things and taking one: what it would do is read before, and is what it does.
+func _test_open_floor() -> void:
+	var map := DungeonMap.open()
+	var middle := map.start_at()
+	_check("an open floor has no rooms, no arena and no gate, and nothing in his way for a long throw", [map.plan.rooms.is_empty(), map.in_arena(map.start), range(16).all(func(i: int) -> bool:
+		return map.has_line(middle, middle + Vector2.from_angle(TAU * i / 16.0) * 1400.0))], [true, false, true])
+
+
 func _test_choice() -> void:
 	var numbers := func(of: Inventory) -> Array: return [of.max_health(), of.bracer.power(), of.crit_chance(), of.run_speed(), of.owned_runes(), of.artifacts.held.duplicate(), of.bracer.socket_count]
 	var as_tried := true

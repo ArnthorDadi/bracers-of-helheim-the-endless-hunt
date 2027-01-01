@@ -45,6 +45,23 @@ func _init(map_seed: int, side_rooms := 2, fights := 5, realm := Biome.Kind.BARR
 	_cut_rooms()
 
 
+## Open floor and nothing more: no rooms, no ways, and walls only far off. Blocks from its middle to each side.
+static func open(reach := 24) -> DungeonMap:
+	var map := DungeonMap.new(0)
+	map._floor.fill(0)
+	map.plan.rooms.clear()
+	map.plan.ways.clear()
+	map.plan.bays.clear()
+	map._lair = null
+	var middle := Vector2i.ONE * (BLOCKS / 2)
+	for x: int in range(-reach, reach + 1):
+		for y: int in range(-reach, reach + 1):
+			map._set_block(middle + Vector2i(x, y), 1)
+	map.start = middle * BLOCK
+	map.arena = map.start
+	return map
+
+
 static func to_ground(cell: Vector2) -> Vector2:
 	return Vector2((cell.x - cell.y) * HALF, (cell.x + cell.y) * HALF)
 
@@ -75,7 +92,7 @@ func boss_at() -> Vector2:
 
 
 func in_arena(cell: Vector2i) -> bool:
-	return is_floor(cell) and _lair.has_block(cell / BLOCK)
+	return _lair != null and is_floor(cell) and _lair.has_block(cell / BLOCK)
 
 
 ## The floor cells just outside the arena that touch it: its gates.
