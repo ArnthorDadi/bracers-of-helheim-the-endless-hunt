@@ -24,10 +24,10 @@ var page: RunPage
 var _ending := false
 var _buttons := HBoxContainer.new()
 var _armed := false
-## What the hunt raised in his collection (RaisedView.raised_in), shown card by card over the page before the ways
+## What the hunt raised in his collection (Cards.raised), shown card by card over the page before the ways
 ## on are offered, and whose collection it is.
 var raised: Array[Array] = []
-var keep: Inventory
+var keep: Saga
 var raise := RaisedView.new()
 var _raise_shown := false
 ## A line over the buttons for one who falls for the first time. Empty for none.

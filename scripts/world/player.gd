@@ -291,7 +291,7 @@ func sprint() -> float:
 
 
 func crit_chance() -> float:
-	return clampf(inventory.stat(&"crit_chance", 0.0), 0.0, 1.0)
+	return inventory.crit_chance()
 
 
 ## Whether this hit of a skill is a critical one; `added` is what the skill's supports give. Draws no random number when it can't be.
@@ -308,11 +308,11 @@ static func crit_parts(parts: Dictionary) -> Dictionary:
 
 
 func max_health() -> float:
-	return maxf(1.0, inventory.stat(&"max_health", Bare.health))
+	return inventory.max_health()
 
 
 func max_dodges() -> int:
-	return int(inventory.stat(&"dodges", Bare.dodges))
+	return inventory.max_dodges()
 
 
 ## Share of a hit that gets through what shields him.
@@ -322,7 +322,7 @@ func damage_taken() -> float:
 
 ## On the ground, a second, before any sprint.
 func run_speed() -> float:
-	return inventory.stat(&"move_speed", Bare.run_speed)
+	return inventory.run_speed()
 
 
 ## Seconds until a used dodge is back.
@@ -391,11 +391,6 @@ func pull_in(at: Vector2, share: float) -> void:
 	# In front of the portal, from whichever side he came.
 	z_index = 1
 	_body.vanish(share, Vector2(0, -Portal.HEIGHT))
-
-
-## A small swell when something is picked up.
-func bump() -> void:
-	_body.bump()
 
 
 func heal(amount: float) -> void:

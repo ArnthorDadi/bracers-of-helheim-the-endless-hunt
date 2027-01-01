@@ -36,7 +36,7 @@ The small pictures under Pieces are cut from the big ones by hand (`sips -c`); t
 
 | Screen | Picture | Code |
 |---|---|---|
-| Collection | ![](shots/12_collection.jpg) | `home/collection_view.gd`, `home/prey_mark.gd` |
+| Collection | ![](shots/12_collection.jpg) | `home/collection_view.gd`, `loot/cards.gd`, `ui/card_face.gd` |
 
 Upgrades, Runes and Collection became one page on 2026-12-29, and New hunt starts the run of rooms at once. The pictures of the title and
 the collection are from before that. The hall was taken out on 2026-12-28. The older hunt went on 2026-12-29: its map, the Gear and Stats

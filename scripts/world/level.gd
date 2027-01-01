@@ -18,9 +18,8 @@ signal message(text: String, color: Color)
 signal leveled
 ## Whether kills count towards levels. Off where a check needs his stats to stay what they are.
 var levels := true
-## A chest or a boss offers these, at this place. Whoever hears it answers with take_prize for the one he takes.
-## `title` names whose it is when it is not a chest's: "Hrodvar's spoils".
-signal hoard_opened(prizes: Array[Loot], at: Vector2, golden: bool, title: String)
+## A chest, a boss or the champions offer him something. Whoever hears it sees that it is answered.
+signal offered(choice: Choice)
 ## Big words across the screen, about something at `at` on the screen plane.
 ## A few words about a kind of enemy the player meets for the first time.
 signal tip(title: String, text: String)
@@ -322,8 +321,7 @@ func _clear(p_depth: int, map_seed: int) -> void:
 	hit_stop.cancel()
 	_boss_pick_in = 0.0
 	_win_in = 0.0
-	_picks.clear()
-	open_pick = -1
+	_spoils = null
 	player.camera.stop_look()
 	rng.seed = map_seed
 	map_seed_used = map_seed
@@ -435,7 +433,7 @@ func wake(enemy: Draugr) -> void:
 			announced.emit((enemy as Boss).title, (enemy as Boss).subtitle if enemy == boss else "joins the fight", Color(1.0, 0.72, 0.55), enemy.position)
 		else:
 			sound(&"draugr_wake", enemy.ground)
-		if enemy.tip != "" and player.inventory.meet(enemy.tip_title):
+		if enemy.tip != "" and player.inventory.saga.meet(enemy.tip_title):
 			if cards:
 				met.emit(enemy, enemy.tip_title, [enemy.tip] as Array[String])
 			else:
@@ -451,9 +449,9 @@ func _meet_boss(lord: Boss) -> void:
 	if not cards or is_show:
 		return
 	var words: Array[String] = []
-	if player.inventory.meet(lord.title):
+	if player.inventory.saga.meet(lord.title):
 		words.append(way_of(lord.title))
-	if lord.has_learned() and BOSS_TITLES.has(lord.title) and player.inventory.meet(LEARNED + lord.title):
+	if lord.has_learned() and BOSS_TITLES.has(lord.title) and player.inventory.saga.meet(LEARNED + lord.title):
 		words.append(LEARNED_WAYS[BOSS_TITLES.find(lord.title)])
 	if not words.is_empty():
 		met.emit(lord, lord.title, words)
@@ -501,47 +499,36 @@ func add_effect(effect: Node2D) -> void:
 
 ## A chest offers three artifacts and he takes ONE of them.
 func open_hoard(at: Vector2, golden := true) -> void:
-	hoard_opened.emit(relic_prizes(at, false), at, golden, "")
+	offered.emit(Choice.new(player.inventory, relic_prizes(at, false), at, "", golden))
 
 
 ## What a fallen boss leaves is laid out for him to choose from, once his death has had its moment.
 const BOSS_PICK_WAIT := 0.9
-enum Pick { RUNES, ARTIFACTS }
 var _boss_pick_in := 0.0
 ## Real seconds until the valkyrie comes, once the last of the run is down.
 const WIN_WAIT := 1.6
 var _win_in := 0.0
 var _boss_pick_at := Vector2.ZERO
+## Whose spoils they are. "" when champions fell, who leave artifacts and no runes.
 var _boss_name := ""
-## The choices still to come, in the order they are shown.
-var _picks: Array[Pick] = []
-## The one on the screen, or -1: whoever shows it says when it is done (pick_done).
-var open_pick := -1
+## What he is offered of them, from when it is laid out until the next stage.
+var _spoils: Choice
 
 
-## The support runes a boss lays out: ones he lacks that feed his skill.
+## The support runes a boss lays out, by the dice of the place where he fell.
 func rune_prizes() -> Array[Loot]:
-	var dice := RandomNumberGenerator.new()
-	dice.seed = hash([map_seed_used, Vector2i(_boss_pick_at), depth])
-	return Loot.keep(Loot.rune_choices(player.inventory.bracer.main_rune(), player.inventory.owned_runes(), dice).slice(0, Bare.boss_runes), dice, player.inventory.stat(&"find", 1.0))
+	return Choice.roll_runes(player.inventory, _dice([map_seed_used, Vector2i(_boss_pick_at), depth]), Bare.boss_runes)
 
 
-## Three artifacts for him to take one of, by the dice of the place. `great` are only those with a larger boon and a price.
+## Three artifacts for him to take one of, by the dice of the place.
 func relic_prizes(at: Vector2, great: bool) -> Array[Loot]:
+	return Choice.roll_artifacts(player.inventory, _dice([map_seed_used, Vector2i(at), depth, "relics"]), great)
+
+
+static func _dice(of: Array) -> RandomNumberGenerator:
 	var dice := RandomNumberGenerator.new()
-	dice.seed = hash([map_seed_used, Vector2i(at), depth, "relics"])
-	var carried: Array[StringName] = []
-	for spec: SkillSpec in player.inventory.bracer.resolve():
-		carried.append(spec.rune.id)
-	var held := player.inventory.artifacts
-	var open := held.open().filter(func(id: StringName) -> bool: return Artifacts.fits(id, carried))
-	if great:
-		var large := open.filter(func(id: StringName) -> bool: return Artifacts.row(id).size() > 6)
-		open = large if large.size() >= 3 else open
-	var prizes: Array[Loot] = []
-	while prizes.size() < 3 and not open.is_empty():
-		prizes.append(Loot.of_artifact(open.pop_at(dice.randi() % open.size())))
-	return Loot.keep(prizes, dice, player.inventory.stat(&"find", 1.0))
+	dice.seed = hash(of)
+	return dice
 
 
 ## A boss leaves a choice of support runes, champions one of great artifacts. The last of the run leaves
@@ -551,8 +538,7 @@ func _leave_spoils(fallen: Draugr) -> void:
 		return
 	_boss_pick_at = fallen.ground
 	_boss_name = (fallen as Boss).short_name if fallen is Boss else ""
-	_picks.assign([Pick.RUNES if fallen is Boss else Pick.ARTIFACTS])
-	open_pick = -1
+	_spoils = null
 	_boss_pick_in = BOSS_PICK_WAIT
 
 
@@ -578,34 +564,16 @@ func _tick_boss_pick(delta: float) -> void:
 	_boss_pick_in -= delta
 	if _boss_pick_in > 0.0 or player.is_dead():
 		return
-	while not _picks.is_empty():
-		var pick: Pick = _picks.pop_front()
-		var prizes := rune_prizes() if pick == Pick.RUNES else relic_prizes(_boss_pick_at, true)
-		if prizes.is_empty():
-			continue
-		var named := "Spoils" if _boss_name == "" else "%s's spoils" % _boss_name
-		open_pick = pick
-		hoard_opened.emit(prizes, _boss_pick_at, true, "The champions' hoard" if pick == Pick.ARTIFACTS else named)
+	var prizes := rune_prizes() if _boss_name != "" else relic_prizes(_boss_pick_at, true)
+	if prizes.is_empty():
 		return
+	_spoils = Choice.new(player.inventory, prizes, _boss_pick_at, "%s's spoils" % _boss_name if _boss_name != "" else "The champions' hoard")
+	offered.emit(_spoils)
 
 
-## The boss still has a choice to lay out, or one is on the screen: the way on waits for it.
+## The boss still has a choice to lay out, or it is not answered yet: the way on waits for it.
 func picks_wait() -> bool:
-	return _boss_pick_in > 0.0 or open_pick >= 0 or not _picks.is_empty()
-
-
-## The choice on the screen is made, or was left: the next one follows, if one waits.
-func pick_done() -> void:
-	if open_pick < 0:
-		return
-	open_pick = -1
-	if not _picks.is_empty():
-		_boss_pick_in = BOSS_PICK_WAIT
-
-
-## The one prize he took from the hoard jumps out of it.
-func take_prize(prize: Loot, at: Vector2) -> void:
-	add_effect(Drop.create(self, prize, at, at))
+	return _boss_pick_in > 0.0 or _spoils != null and not _spoils.is_made
 
 
 func on_enemy_died(enemy: Draugr) -> void:
@@ -613,9 +581,9 @@ func on_enemy_died(enemy: Draugr) -> void:
 	awake.erase(enemy)
 	kills += 1
 	player.tally.kills += 1
-	player.inventory.note_kill(enemy.card_title(), enemy.kept, enemy.rare)
+	player.inventory.saga.note_kill(enemy.card_title(), enemy.kept, enemy.rare)
 	if enemy.rare == Keeping.LEGENDARY and enemy.card_title() != "":
-		souls_left.emit(Inventory.LEGENDARY_KILL_SOULS)
+		souls_left.emit(Saga.LEGENDARY_KILL_SOULS)
 	_mark_big_kills(enemy)
 	sound(&"draugr_die", enemy.ground)
 	player.heal(player.inventory.stat(&"life_on_kill", 0.0))
@@ -933,7 +901,7 @@ func _come_into(room: RoomPlan.Room) -> void:
 	for near: RoomPlan.Room in [room] + map.plan.beside(room):
 		if not known.has(near):
 			known.append(near)
-	if room.kind == RoomPlan.Kind.SIDE and not (shrine != null and _in_room(room, shrine.ground)) and chests_here > 0 and cards and player.inventory.meet("Chests"):
+	if room.kind == RoomPlan.Kind.SIDE and not (shrine != null and _in_room(room, shrine.ground)) and chests_here > 0 and cards and player.inventory.saga.meet("Chests"):
 		tip.emit("Chests", "Walk into it, and take one of what it holds.")
 	if shrine != null and _in_room(room, shrine.ground):
 		tip.emit("Shrine of Hel", "Her chest costs %d%% of your health. Touch it to pay." % roundi(Bare.shrine_price))

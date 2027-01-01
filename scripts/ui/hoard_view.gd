@@ -6,8 +6,6 @@ extends Control
 ## show, each card saying what its prize is and does: the mouse or left and right pick a card, a click or the accept key takes it. Any key turns
 ## every card at once before that. There is no way out but to choose.
 
-signal chosen(prize: Loot)
-
 const GOLD := Palette.GOLD
 const TITLE_COLOR := Color(1.0, 0.92, 0.6)
 const REELS := 3
@@ -52,22 +50,19 @@ const HIS_AT := Vector2(18.0, 176.0)
 const HIS_WIDE := 196.0
 const HIS_STEP := 24.0
 
-## Whose numbers stand beside the prizes. Without one only the bracer is shown.
-var player: Player
-## What the prizes are weighed against.
-var inventory: Inventory
-## A common chest, not a golden one.
-var plain := false
-## Whose hoard it is, when it is a boss's. "" for a chest's own title.
-var words := ""
+## What he is offered. It hears his answer.
+var choice: Choice
+## His health as it was opened: it stands still with the fight.
+var _health := 0.0
+## What his numbers would be with `_tried_for`: the prize, and the support given up for it. Worked out when that changes.
+var _would: Array[Array] = []
+var _tried_for: Array = []
 ## Beside the reels: all the prize under the cursor does.
 var _compare := RichTextLabel.new()
 var _compared: Loot
 var _prizes: Array[Loot] = []
 ## A support rune he took that has no socket: he is choosing which of his supports it replaces.
 var _swap: Loot
-## The support he chose to destroy for the rune he took, or null.
-var replaced: Rune
 var _age := 0.0
 ## How many reels have landed, and the picture each showed last, for their sounds.
 var _landed := 0
@@ -115,7 +110,7 @@ func _init() -> void:
 
 ## A fallen boss's prize, not a chest's.
 func is_boss() -> bool:
-	return words != ""
+	return choice != null and choice.title != ""
 
 
 ## What he wears in his bracer, top to bottom: [rune or null for an empty socket, what it is]. The main rune first.
@@ -133,15 +128,14 @@ static func bracer_lines(bracer: Bracer) -> Array[Array]:
 	return lines
 
 
-## What he is worth right now, as [name, number]: the few numbers a prize is weighed against.
-static func stat_lines(p_player: Player) -> Array[Array]:
-	var bag := p_player.inventory
+## What he is worth with these things, as [name, number]: the few numbers a prize is weighed against.
+static func stat_lines(bag: Inventory, health: float) -> Array[Array]:
 	return [
-		["Health", "%d / %d" % [ceili(p_player.health), roundi(p_player.max_health())]],
+		["Health", "%d / %d" % [ceili(health), roundi(bag.max_health())]],
 		["Attack power", "%d" % roundi(bag.bracer.power())],
-		["Critical hits", "%d%%" % roundi(p_player.crit_chance() * 100.0)],
-		["Run speed", "%d" % roundi(p_player.run_speed())],
-		["Dodges", "%d" % p_player.max_dodges()],
+		["Critical hits", "%d%%" % roundi(bag.crit_chance() * 100.0)],
+		["Run speed", "%d" % roundi(bag.run_speed())],
+		["Dodges", "%d" % bag.max_dodges()],
 		["Level", "%d" % bag.growth.level()],
 		["Artifacts", "%d" % bag.artifacts.held.size()],
 	]
@@ -153,49 +147,6 @@ static func way(was: String, now: String) -> int:
 	var before := was.get_slice(" ", was.get_slice_count(" ") - 1).to_float()
 	var after := now.get_slice(" ", now.get_slice_count(" ") - 1).to_float()
 	return signi(roundi(after - before))
-
-
-## His numbers as they would stand with this prize taken: an artifact held, a support in its empty socket, a rune
-## he has a level higher, a support in the place of the one he would give up for it. Tried on and taken off
-## again, with no word to anyone. A support that must replace one, before he has said which, leaves them as they are.
-static func stat_lines_with(p_player: Player, prize: Loot, replaced: Rune = null) -> Array[Array]:
-	var bag := p_player.inventory
-	if prize == null:
-		return stat_lines(p_player)
-	if prize.kind == Loot.Kind.ARTIFACT and not bag.artifacts.has(prize.artifact):
-		bag.artifacts.held.append(prize.artifact)
-		bag.bless()
-		var with_it := stat_lines(p_player)
-		bag.artifacts.held.erase(prize.artifact)
-		bag.bless()
-		return with_it
-	if prize.kind == Loot.Kind.RUNE:
-		var owned := bag.find_rune(prize.rune.id)
-		if owned != null:
-			owned.level += prize.rune.level
-			var grown := stat_lines(p_player)
-			owned.level -= prize.rune.level
-			return grown
-		var socket := bag.open_socket_for(prize.rune)
-		if socket >= 0 and not prize.rune.is_skill():
-			# A support he lacks may open its own socket: the numbers are those of the bracer with it open.
-			var opens := socket >= bag.bracer.socket_count
-			# Nothing is told of it (no signal): this runs each frame the card is looked at.
-			if opens:
-				bag.bracer.socket_count += 1
-			bag.bracer.sockets[socket] = prize.rune
-			var fed := stat_lines(p_player)
-			bag.bracer.sockets[socket] = null
-			if opens:
-				bag.bracer.socket_count -= 1
-			return fed
-		var given_up := bag.bracer.sockets.find(replaced) if replaced != null and bag.swap_choices(prize.rune).has(replaced) else -1
-		if given_up >= 0:
-			bag.bracer.sockets[given_up] = prize.rune
-			var swapped := stat_lines(p_player)
-			bag.bracer.sockets[given_up] = replaced
-			return swapped
-	return stat_lines(p_player)
 
 
 ## The prize his numbers are shown with: the one under the cursor, once he is choosing.
@@ -213,15 +164,15 @@ func given_up() -> Rune:
 
 ## His bracer and his numbers, left of the cards.
 func _draw_his(font: Font) -> void:
-	if inventory == null:
-		return
 	var at := HIS_AT
 	var panel := Rect2(at - Vector2(8, 26), Vector2(HIS_WIDE + 10.0, 0.0))
-	var lines := bracer_lines(inventory.bracer)
-	var stats: Array[Array] = stat_lines(player) if player != null else ([] as Array[Array])
+	var lines := bracer_lines(choice.bag.bracer)
+	var stats := stat_lines(choice.bag, _health)
 	var prize := previewed()
-	var would: Array[Array] = stat_lines_with(player, prize, given_up()) if player != null and prize != null else stats
-	panel.size.y = 30.0 + lines.size() * 40.0 + (34.0 + stats.size() * HIS_STEP if not stats.is_empty() else 0.0) + 8.0
+	if _tried_for != [prize, given_up()]:
+		_tried_for = [prize, given_up()]
+		_would = stat_lines(choice.bag.tried(prize, given_up()), _health)
+	panel.size.y = 30.0 + lines.size() * 40.0 + 34.0 + stats.size() * HIS_STEP + 8.0
 	draw_rect(panel, Color(PANEL, 0.82))
 	draw_rect(panel, Palette.BORDER, false, 2.0)
 	draw_string(font, at, "Your bracer", HORIZONTAL_ALIGNMENT_LEFT, HIS_WIDE, TypeScale.BODY, GOLD)
@@ -236,8 +187,6 @@ func _draw_his(font: Font) -> void:
 			draw_string(font, at + Vector2(38, 13), rune.title, HORIZONTAL_ALIGNMENT_LEFT, HIS_WIDE - 40.0, TypeScale.SMALL, rune.color)
 		draw_string(font, at + Vector2(38, 13 if rune == null else 28), line[1], HORIZONTAL_ALIGNMENT_LEFT, HIS_WIDE - 40.0, 12, Palette.TEXT)
 		at.y += 40.0
-	if stats.is_empty():
-		return
 	at.y += 22.0
 	draw_string(font, at, "You", HORIZONTAL_ALIGNMENT_LEFT, HIS_WIDE, TypeScale.BODY, GOLD)
 	for i: int in stats.size():
@@ -246,9 +195,9 @@ func _draw_his(font: Font) -> void:
 		draw_string(font, at, stat[0], HORIZONTAL_ALIGNMENT_LEFT, HIS_WIDE, TypeScale.SMALL, QUIET)
 		# What the prize under the cursor would make of a number stands in its place: green and up for more,
 		# red and down for less. Every number here is one he wants more of.
-		if would[i][1] != stat[1]:
-			var more := way(stat[1], would[i][1]) > 0
-			draw_string(font, at, "%s %s" % ["↑" if more else "↓", would[i][1]], HORIZONTAL_ALIGNMENT_RIGHT, HIS_WIDE - 6.0, TypeScale.SMALL, MORE if more else LESS)
+		if _would[i][1] != stat[1]:
+			var more := way(stat[1], _would[i][1]) > 0
+			draw_string(font, at, "%s %s" % ["↑" if more else "↓", _would[i][1]], HORIZONTAL_ALIGNMENT_RIGHT, HIS_WIDE - 6.0, TypeScale.SMALL, MORE if more else LESS)
 		else:
 			draw_string(font, at, stat[1], HORIZONTAL_ALIGNMENT_RIGHT, HIS_WIDE - 6.0, TypeScale.SMALL, Palette.TEXT)
 
@@ -325,10 +274,13 @@ func _tell_cards() -> void:
 	_stale = false
 
 
-## Spins for these prizes, the least of them first, so the best lands last.
-func open(prizes: Array[Loot]) -> void:
-	_prizes = prizes.slice(0, REELS)
-	_prizes.sort_custom(func(a: Loot, b: Loot) -> bool: return worth(a) < worth(b))
+## Spins for what he is offered, the least of it first, so the best lands last.
+func open(p_choice: Choice, health: float) -> void:
+	choice = p_choice
+	_health = health
+	_tried_for.clear()
+	_prizes = choice.prizes.slice(0, REELS)
+	_prizes.sort_custom(func(a: Loot, b: Loot) -> bool: return Choice.worth(a) < Choice.worth(b))
 	_age = 0.0
 	_landed = 0
 	_opened = false
@@ -337,7 +289,6 @@ func open(prizes: Array[Loot]) -> void:
 	_cursor = _prizes.size() - 1
 	_from = _cursor
 	_swap = null
-	replaced = null
 	_compared = null
 	_compare.hide()
 	_coins.clear()
@@ -349,23 +300,9 @@ func open(prizes: Array[Loot]) -> void:
 	queue_redraw()
 
 
-## Where a prize stands among the reels: an artifact lands after a rune.
-static func worth(loot: Loot) -> int:
-	return 1 if loot.kind == Loot.Kind.ARTIFACT else 0
-
-
 ## Seconds from the start until every reel has landed, or the third has gone dark.
 func shown_after() -> float:
 	return LANDS[2] if _prizes.size() >= REELS else TEASE_ENDS
-
-
-## The best of some prizes: what he is handed where there is no ceremony.
-static func best(prizes: Array[Loot]) -> Loot:
-	var found := prizes[0]
-	for prize: Loot in prizes:
-		if worth(prize) > worth(found):
-			found = prize
-	return found
 
 
 ## The row of his supports, one of which the rune he took replaces, and the way back.
@@ -373,10 +310,10 @@ func _draw_swap(font: Font) -> void:
 	_title("Replace which?", GOLD)
 	_say(font, Vector2(0, size.y * 0.13 + 52.0), "%s takes its socket. The one you choose is destroyed." % _swap.rune.title, TypeScale.LEAD, QUIET, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	var choices := swap_choices()
-	for choice: int in choices.size():
-		var rune := choices[choice]
-		var card := swap_rect(choice)
-		var on := choice == _cursor
+	for line: int in choices.size():
+		var rune := choices[line]
+		var card := swap_rect(line)
+		var on := line == _cursor
 		Paper.sheet(self, card)
 		draw_rect(card, PANEL)
 		_frame(card, on)
@@ -456,9 +393,7 @@ func leave_rect() -> Rect2:
 
 ## The supports he may give up for the rune he took.
 func swap_choices() -> Array[Rune]:
-	if _swap == null or inventory == null:
-		return []
-	return inventory.swap_choices(_swap.rune)
+	return choice.swaps(_swap) if choice != null else ([] as Array[Rune])
 
 
 ## Whether he is choosing which support the rune he took replaces.
@@ -467,22 +402,21 @@ func is_swapping() -> bool:
 
 
 ## Where a support he may give up stands: one line each, a list where the reels were.
-func swap_rect(choice: int) -> Rect2:
+func swap_rect(line: int) -> Rect2:
 	var first := _card(0)
-	return Rect2(first.position.x, first.position.y + choice * (SWAP_LINE + SWAP_GAP), _card(REELS - 1).end.x - first.position.x, SWAP_LINE)
+	return Rect2(first.position.x, first.position.y + line * (SWAP_LINE + SWAP_GAP), _card(REELS - 1).end.x - first.position.x, SWAP_LINE)
 
 
 ## He gives up this support for the rune he took.
-func replace(choice: int) -> void:
+func replace(line: int) -> void:
 	var choices := swap_choices()
-	if choice < 0 or choice >= choices.size():
+	if line < 0 or line >= choices.size():
 		return
-	replaced = choices[choice]
 	var prize := _swap
 	_swap = null
 	Sound.play(&"power_up")
 	hide()
-	chosen.emit(prize)
+	choice.take(prize, choices[line])
 
 
 ## Back to the three: he keeps his supports and may take another prize.
@@ -509,13 +443,13 @@ func _handle_swap(event: InputEvent) -> void:
 			if pressed:
 				keep()
 			return
-		for choice: int in count:
-			if swap_rect(choice).has_point((event as InputEventMouse).position):
-				if _cursor != choice:
-					_cursor = choice
+		for line: int in count:
+			if swap_rect(line).has_point((event as InputEventMouse).position):
+				if _cursor != line:
+					_cursor = line
 					UiSound.move()
 				if pressed:
-					replace(choice)
+					replace(line)
 		return
 	# A list, and under it the way back: up and down walk all of it, round and round.
 	for way: int in [-1, 1]:
@@ -536,15 +470,15 @@ func leave() -> void:
 		return
 	UiSound.back()
 	hide()
-	chosen.emit(null)
+	choice.leave()
 
 
 ## What stands beside the reels for a prize: all it does, its cost too. Its card has room for a word or two only.
 func compare_words(prize: Loot) -> String:
-	if inventory == null or prize == null:
+	if prize == null:
 		return ""
 	if prize.kind == Loot.Kind.RUNE:
-		return "%s\n%s\n%s\n\n%s" % [BuildText.colored(prize.rune.title, prize.color().to_html(false)), BuildText.quiet("Skill rune" if prize.rune.is_skill() else "Support rune"), prize.rune.description, BuildText.quiet(inventory.rune_fate(prize.rune))]
+		return "%s\n%s\n%s\n\n%s" % [BuildText.colored(prize.rune.title, prize.color().to_html(false)), BuildText.quiet("Skill rune" if prize.rune.is_skill() else "Support rune"), prize.rune.description, BuildText.quiet(choice.bag.rune_fate(prize.rune))]
 	return "%s\n%s\n%s\n\n%s" % [BuildText.colored(prize.title(), prize.color().to_html(false)), BuildText.quiet(Keeping.sort(prize.kept, prize.rare, tag(prize))), prize.says(),
 		BuildText.quiet("Yours for the whole run. It replaces nothing.")]
 
@@ -571,7 +505,7 @@ func take(reel: int) -> void:
 		leave()
 		return
 	var prize := _prizes[reel]
-	if prize.kind == Loot.Kind.RUNE and inventory != null and not inventory.swap_choices(prize.rune).is_empty():
+	if not choice.swaps(prize).is_empty():
 		# It has no socket of its own: he says which support it replaces, or thinks again.
 		_swap = prize
 		_cursor = 0
@@ -580,7 +514,7 @@ func take(reel: int) -> void:
 		return
 	Sound.play(&"power_up")
 	hide()
-	chosen.emit(prize)
+	choice.take(prize)
 
 
 func _process(delta: float) -> void:
@@ -649,7 +583,7 @@ func _draw() -> void:
 	var known := _age - shown_after()
 	if known >= 0.0:
 		var pop := 1.0 + 0.35 * maxf(0.0, 1.0 - known / 0.18)
-		var words := self.words if self.words != "" else "A chest" if plain else "A rich hoard"
+		var words := choice.title if choice.title != "" else "A rich hoard" if choice.golden else "A chest"
 		_title(words, BOSS_TITLE if is_boss() else TITLE_COLOR, pop)
 		_say(font, Vector2(0, size.y * 0.13 + 52.0), "Take one.", TypeScale.LEAD, QUIET, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 		_button(leave_rect(), "Leave them all", _cursor == _prizes.size())
@@ -754,12 +688,12 @@ const REPLACES := "Replaces your skill"
 ## The words and the colour of a card's corner, for him who holds this bag: a rune says what taking it means
 ## for what he carries (red for no use, green for a gain, gold for a trade), all else what kind of thing it is.
 func corner_of(prize: Loot) -> Array:
-	if prize.kind == Loot.Kind.RUNE and inventory != null:
-		if inventory.misfit(prize.rune):
+	if prize.kind == Loot.Kind.RUNE:
+		if choice.bag.misfit(prize.rune):
 			return [MISFIT, Palette.WORSE]
-		if inventory.find_rune(prize.rune.id) != null:
+		if choice.bag.find_rune(prize.rune.id) != null:
 			return [LEVELS, Palette.BETTER]
-		if inventory.replaces_skill(prize.rune):
+		if choice.bag.replaces_skill(prize.rune):
 			return [REPLACES, GOLD]
 	return [tag(prize), QUIET]
 

@@ -27,6 +27,8 @@ enum Suit { RISE, RUNE, ARTIFACT, WEAPON }
 enum Kept { BADLY, PLAINLY, CASED }
 
 const FACE := Vector2(232, 340)
+## Cards turned one after another climb this scale, in semitones.
+const SCALE: Array[int] = [0, 2, 4, 7, 9, 12]
 ## The better a card, the cleaner it is cut: a common one this many times as rough as its game cuts, the best this.
 const ROUGHEST := 1.7
 const CLEANEST := 0.15
@@ -311,7 +313,7 @@ func burst(of_rank: int) -> void:
 
 
 func _step_up() -> float:
-	return pow(2.0, Drop.SCALE[mini(_order * 2, Drop.SCALE.size() - 1)] / 12.0)
+	return pow(2.0, SCALE[mini(_order * 2, SCALE.size() - 1)] / 12.0)
 
 
 static func _hue_of(of_rank: int, die: float) -> Color:

@@ -419,7 +419,6 @@ static func dress(inventory: Inventory, main: StringName, keep := false) -> void
 	var had := _worn.duplicate()
 	_worn.clear()
 	_worn_relics.assign(artifacts)
-	inventory.main_rune = main
 	RuneLibrary.main = main
 	var bracer := inventory.bracer
 	bracer.sockets.fill(null)

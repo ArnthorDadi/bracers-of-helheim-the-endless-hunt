@@ -23,7 +23,7 @@ var _bare_seconds := 0.0
 var dev_menu := DevMenu.new()
 ## What outlasts the run: his souls, what they bought, and what he has slain and found. The run itself is
 ## never saved.
-var keep := Inventory.new()
+var keep := Saga.new()
 ## Whether each stage begins with its own scene. The scripted runs switch it off.
 var shows_intro := true
 var run_intro := RunIntro.new()
@@ -31,8 +31,8 @@ var run_intro := RunIntro.new()
 var _realms_told: Array[Biome.Kind] = []
 ## Whether a hoard is opened with its ceremony, which stops the fight. Tests that only fight turn it off.
 var ceremonies := true
-## Where the hoard stands whose prize he is choosing.
-var _hoard_at := Vector2.ZERO
+## How long the stage lasts for him, before he takes what he is offered.
+var _clock_before := 0.0
 ## Whether the game teaches itself to him: cards for whom he meets, and the lessons of a first hunt. The start menu
 ## turns it on. Scripted runs leave it off.
 var teaches := false
@@ -42,9 +42,6 @@ var meet_view := MeetView.new()
 ## Those whose card is still to come, each [enemy, title, words], and in how long.
 var _to_meet: Array[Array] = []
 var _meet_in := 0.0
-## How many names he knew when his save was last written.
-var _met_kept := 0
-var _best_kept := 0
 ## The lessons of a first hunt, in the order they are given, and the name each is kept under once he has done it.
 const LESSONS: Array[StringName] = [&"move", &"hammer", &"dodge", &"horde"]
 const LESSON := "lesson: "
@@ -62,11 +59,6 @@ var _undodged := 0
 @onready var _darkness: CanvasModulate = $Level/Darkness
 ## The first station on the new frame, which stops the game itself.
 var fall_screen := FallScreen.new()
-## The best keeping of every card as the hunt began: what is better at its end, the hunt raised.
-var _best_before: Dictionary = {}
-## And how rare the rarest he had held of each was, and how that one was kept.
-var _rare_before: Dictionary = {}
-var _shown_before: Dictionary = {}
 var hoard_view := HoardView.new()
 var level_view := LevelView.new()
 var exp_bar: ExpBar
@@ -76,9 +68,6 @@ func _ready() -> void:
 	Bare.load_once()
 	_read_keep()
 	Settings.load_once()
-	# From here on, a run only turns up the runes this player knows. With no save, as in a scripted run, it has them all.
-	RuneLibrary.known = keep.known if save_path != "" else ([] as Array[StringName])
-	RuneLibrary.main = player.inventory.main_rune
 	Sound.apply_settings()
 	# The arrowhead where he chooses, the aiming ring while he fights.
 	var pointer := Pointer.new()
@@ -104,7 +93,6 @@ func _ready() -> void:
 	hud.fall = fall_screen
 	add_child(Deep.create(level))
 	hoard_view.visibility_changed.connect(_show_game_screen)
-	hoard_view.chosen.connect(_take_prize)
 	$Interface.add_child(hoard_view)
 	$Interface.add_child(level_view)
 	$Interface.add_child(meet_view)
@@ -128,7 +116,7 @@ func _ready() -> void:
 		_rise(rise)
 		if player.inventory.growth.waiting > 0:
 			level_view.open_for(player.inventory.growth))
-	level.hoard_opened.connect(_open_hoard)
+	level.offered.connect(_offer)
 	level.leveled.connect(_level_up)
 	level.message.connect(hud.show_message)
 	level.announced.connect(hud.announce)
@@ -143,40 +131,30 @@ func _ready() -> void:
 	player.died.connect(func() -> void:
 		# The first fall is a lesson too: what he earned is not lost, and it buys something. A first hunt that
 		# ended before its boss earned nothing, so Hel makes it up to the price of the cheapest upgrade.
-		var first := teaches and player.inventory.meet(LESSON + "fall")
+		var first := teaches and keep.meet(LESSON + "fall")
 		if first and keep.souls < keep.boons.cheapest():
 			var gift := keep.boons.cheapest() - keep.souls
 			keep.earn_souls(gift)
 			player.tally.souls += gift
-		fall_screen.raised = RaisedView.raised_in(keep, _best_before, _rare_before, _shown_before)
+		fall_screen.raised = Cards.new(keep).raised()
 		fall_screen.fell(level, player.last_hit_by)
 		fall_screen.lesson = FALL_LESSON if first else ""
 		# At once, so leaving the game on the way down does not undo it.
 		keep.end_run(level.depth, false)
 		Sound.play(&"death")
 		_show_game_screen())
-	player.inventory.changed.connect(_keep_finds)
 	_start_bare()
 
 
-## What he owns between runs, read from his save. From here on every change of it is written at once.
+## What outlasts the run, read from his save and kept in it from here on.
 func _read_keep() -> void:
-	if save_path != "":
-		if SaveFile.read(save_path, keep) == SaveFile.Result.BROKEN:
-			hud.show_message("Your save could not be read. It was set aside, and you start with nothing.", Palette.DANGER)
-		keep.changed.connect(func() -> void:
-			if not SaveFile.write(save_path, keep):
-				hud.show_message("Could not save the game!", Palette.DANGER))
-	player.inventory.boons = keep.boons
-	# What he has been told of is one list, his for good.
-	player.inventory.met = keep.met
-	_met_kept = keep.met.size()
-	# So is the best keeping he has held of each card.
-	player.inventory.best = keep.best
-	player.inventory.rarest = keep.rarest
-	player.inventory.rarest_kept = keep.rarest_kept
-	player.inventory.kills = keep.kills
-	_best_kept = keep.best.hash()
+	keep.unwritten.connect(func() -> void: hud.show_message("Could not save the game!", Palette.DANGER))
+	if keep.open(save_path) == SaveFile.Result.BROKEN:
+		hud.show_message("Your save could not be read. It was set aside, and you start with nothing.", Palette.DANGER)
+	# With no save, as in a scripted run, a run turns up every rune.
+	if save_path == "":
+		RuneLibrary.known = [] as Array[StringName]
+	player.inventory.saga = keep
 
 
 ## A boss fell: counted among his trophies.
@@ -192,51 +170,35 @@ func _take_souls(souls: int) -> void:
 
 
 func _keep_souls() -> void:
-	_take_souls(Inventory.souls_for(level.depth))
+	_take_souls(Saga.souls_for(level.depth))
 	if Bare.is_last(level.depth):
 		keep.end_run(level.depth, true)
 
 
-## An artifact held for the first time is in his collection from then on.
-func _keep_finds() -> void:
-	var fresh := player.inventory.artifacts.held.filter(func(id: StringName) -> bool: return not keep.seen.has(id))
-	if not fresh.is_empty() or keep.met.size() != _met_kept or keep.best.hash() != _best_kept:
-		keep.seen.append_array(fresh)
-		_met_kept = keep.met.size()
-		_best_kept = keep.best.hash()
-		keep.changed.emit()
-
-
-## The prize he chose of a hoard's three, or null when he leaves them all.
-func _take_prize(prize: Loot) -> void:
+## He took one of what he was offered, or left it all.
+func _take_prize(choice: Choice) -> void:
 	get_tree().paused = false
+	var prize := choice.prize
 	if prize == null:
 		hud.show_message("Left for the dead", HoardView.QUIET)
+		return
+	# The chest gives it up in light: gold, and wider in the prize's own colour.
+	level.add_effect(Burst.create(choice.at, PRIZE_LIGHT * 0.6, Palette.GOLD))
+	level.add_effect(Burst.create(choice.at, PRIZE_LIGHT, prize.color()))
+	hud.show_message(choice.said, prize.color())
+	if prize.kind == Loot.Kind.ARTIFACT:
+		if teaches and keep.meet("Artifacts"):
+			hud.show_tip("Artifacts", "Yours until this hunt ends. They stand at the top left.")
+		# One that lengthens the clock does so for the stage he stands in too.
+		if level.is_timed():
+			level.time_left += level.stage_time() - _clock_before
+		Sound.play(&"equip")
 	else:
-		# The chest gives it up in light: gold, and wider in the prize's own colour.
-		level.add_effect(Burst.create(_hoard_at, PRIZE_LIGHT * 0.6, Palette.GOLD))
-		level.add_effect(Burst.create(_hoard_at, PRIZE_LIGHT, prize.color()))
-		if prize.kind == Loot.Kind.ARTIFACT:
-			# One that lengthens the clock does so for the stage he stands in too.
-			var clock := level.stage_time()
-			hud.show_message(player.inventory.take_artifact(prize.artifact, prize.kept, prize.rare), prize.color())
-			if teaches and player.inventory.meet("Artifacts"):
-				hud.show_tip("Artifacts", "Yours until this hunt ends. They stand at the top left.")
-			if level.is_timed():
-				level.time_left += level.stage_time() - clock
-			Sound.play(&"equip")
-		else:
-			# One he has grows, and a support goes into a socket of its own or replaces the one he chose.
-			var opens := player.inventory.opens_socket(prize.rune)
-			hud.show_message(player.inventory.take_rune(prize, hoard_view.replaced), prize.color())
-			if teaches and player.inventory.meet("Runes"):
-				hud.show_tip("Runes", "They change how your skill strikes, until this hunt ends.")
-			Sound.play(&"socket")
-			if opens:
-				_socket_opens()
-	# One of a fallen boss's choices is made: the next follows, if one waits. A chest's hoard is none of them.
-	if hoard_view.is_boss():
-		level.pick_done.call_deferred()
+		if teaches and keep.meet("Runes"):
+			hud.show_tip("Runes", "They change how your skill strikes, until this hunt ends.")
+		Sound.play(&"socket")
+		if choice.opened_socket:
+			_socket_opens()
 
 
 ## A run from its first stage: his skill, and nothing else.
@@ -244,12 +206,8 @@ func _start_bare(with_intro := shows_intro) -> void:
 	fall_screen.close_ending()
 	_bare_seconds = 0.0
 	player.tally = RunTally.new()
-	player.inventory.main_rune = bare
-	player.inventory.new_run()
-	Keeping.limit(keep.best, keep.known, keep.barred, keep.rarest)
-	_best_before = keep.best.duplicate()
-	_rare_before = keep.rarest.duplicate()
-	_shown_before = keep.rarest_kept.duplicate()
+	player.inventory.new_run(bare)
+	keep.begin_hunt()
 	Bare.dress(player.inventory, bare)
 	level.levels = Bare.level_ups
 	_start_bare_stage(1, false, with_intro)
@@ -303,6 +261,7 @@ func _process(delta: float) -> void:
 	if not get_tree().paused and not player.is_dead() and not fall_screen.is_ending():
 		_bare_seconds += delta
 		player.tally.seconds = _bare_seconds
+	keep.tick(delta)
 	_tick_meetings()
 	if player.is_dodging():
 		_undodged = 0
@@ -318,9 +277,7 @@ func teach_again() -> void:
 
 ## Everything he has been told of is told again: the cards, the lines, and from the next hunt the lessons.
 func forget_lessons() -> void:
-	keep.met.clear()
-	_met_kept = 0
-	keep.changed.emit()
+	keep.forget_met()
 
 
 ## The lessons he has not done yet. They are given on the first stage of a hunt, until each is done.
@@ -346,7 +303,7 @@ func _begin_lesson(which: StringName) -> void:
 
 
 func _end_lesson(which: StringName) -> void:
-	player.inventory.meet(LESSON + which)
+	keep.meet(LESSON + which)
 	if which != &"move":
 		hud.teach("", "")
 
@@ -376,27 +333,21 @@ func _tick_meetings() -> void:
 
 ## The fight stands still while the hoard's reels spin and he takes one prize. Without the ceremony he is
 ## handed the best of them.
-func _open_hoard(prizes: Array[Loot], at: Vector2, golden := true, title := "") -> void:
-	_hoard_at = at
+func _offer(choice: Choice) -> void:
+	if player.is_dead():
+		return
 	_evolve()
-	if prizes.is_empty():
+	if choice.prizes.is_empty():
 		# All that could be in it is his already, or switched off in the dev menu.
 		hud.show_message("The chest is empty", Palette.QUIET)
 		return
-	if not ceremonies or player.is_dead():
-		# A rune is his at once where it can be: the next choice is rolled by what he holds.
-		var best := HoardView.best(prizes)
-		if best.kind != Loot.Kind.RUNE or player.inventory.take_rune(best) == "":
-			level.take_prize(best, at)
-		if title != "":
-			level.pick_done()
+	_clock_before = level.stage_time()
+	choice.made.connect(_take_prize)
+	if not ceremonies:
+		choice.take_best()
 		return
 	get_tree().paused = true
-	hoard_view.inventory = player.inventory
-	hoard_view.player = player
-	hoard_view.plain = not golden
-	hoard_view.words = title
-	hoard_view.open(prizes)
+	hoard_view.open(choice, player.health)
 
 
 ## A support he lacked is his: its socket opens on his arm.
@@ -574,15 +525,21 @@ func _travel() -> void:
 	if is_queued_for_deletion():
 		return
 	if player.won:
-		fall_screen.raised = RaisedView.raised_in(keep, _best_before, _rare_before, _shown_before)
+		fall_screen.raised = Cards.new(keep).raised()
 		fall_screen.show_ending(level)
 		_show_game_screen()
 	else:
 		_start_bare_stage(level.depth + 1, true)
 
 
-## Back to the start menu. What he earned is already saved by then.
+## However he leaves the game, what the fight reported last is kept.
+func _exit_tree() -> void:
+	keep.close()
+
+
+## Back to the start menu, which reads his save anew: all of it is written by then.
 func leave() -> void:
+	keep.close()
 	get_tree().paused = false
 	var title: Title = (load("res://scenes/title.tscn") as PackedScene).instantiate()
 	title.save_path = save_path

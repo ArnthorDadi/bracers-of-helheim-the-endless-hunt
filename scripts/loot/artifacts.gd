@@ -224,6 +224,16 @@ func take(id: StringName, keeping := Keeping.PLAIN, rarity := 0) -> void:
 			rare[id] = rarity
 
 
+func copy() -> Artifacts:
+	var other := Artifacts.new()
+	other.held = held.duplicate()
+	other.kept = kept.duplicate()
+	other.rare = rare.duplicate()
+	other.fed = fed
+	other.grown = grown
+	return other
+
+
 ## Those that can be found and he does not hold, and that are none of `taken`.
 func open(taken: Array[StringName] = []) -> Array[StringName]:
 	var left: Array[StringName] = []

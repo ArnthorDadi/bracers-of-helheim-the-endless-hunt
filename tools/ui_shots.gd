@@ -48,9 +48,8 @@ func _title_flow() -> void:
 	await _shot("06_title_delete")
 	title.show_menu()
 	# A hunter with some runs behind him.
-	var bag := Inventory.new()
+	var bag := Saga.new()
 	bag.souls = 60
-	bag.renown = 40
 	bag.trophies.assign([2, 1, 0])
 	bag.records = {"runs": 9, "wins": 3, "deepest": 9}
 	for id: StringName in [&"gungnir", &"whetstone", &"gleipnir", &"coal", &"tear", &"pelt", &"claw", &"ring", &"horn"]:
@@ -111,7 +110,7 @@ func _run_screens() -> void:
 	paused = false
 
 	var prizes: Array[Loot] = [Loot.of_artifact(&"gungnir"), Loot.of_artifact(&"whetstone"), Loot.of_artifact(&"coal")]
-	_main._open_hoard(prizes, _main.player.ground)
+	_main._offer(Choice.new(_main.player.inventory, prizes, _main.player.ground))
 	await _frames(45)
 	await _shot("33_hoard_spinning")
 	await _frames(260)
