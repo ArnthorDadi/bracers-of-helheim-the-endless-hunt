@@ -3856,28 +3856,28 @@ func _check_menu_pages() -> void:
 		await process_frame
 	var stepped := shelf._tab == tabs.UPGRADES
 	# From the last tab to the first is all of the book: as many leaves go over as a turn has at most.
-	var riffled: bool = shelf._leaves == CollectionView.RIFFLE_MOST and shelf._turn < 1.0
+	var riffled: bool = shelf._leaf.leaves == TurningLeaf.RIFFLE_MOST and shelf._leaf.turn < 1.0
 	for frame: int in 900:
 		await process_frame
-		if shelf._turn >= 1.0 and shelf._tab_next < 0:
+		if shelf._leaf.turn >= 1.0 and shelf._tab_next < 0:
 			break
 	await _press(&"skill_3")
 	for frame: int in 900:
 		await process_frame
-		if shelf._turn >= 1.0 and shelf._tab_next < 0 and shelf._printing == 0:
+		if shelf._leaf.turn >= 1.0 and shelf._tab_next < 0 and shelf._leaf.printing == 0:
 			break
-	_expect("Q and E go between the tabs, round at the ends, and the leaves between go over", stepped and riffled and shelf._tab == tabs.RISES and shelf._turn >= 1.0)
+	_expect("Q and E go between the tabs, round at the ends, and the leaves between go over", stepped and riffled and shelf._tab == tabs.RISES and shelf._leaf.turn >= 1.0)
 	shelf.show_tab(tabs.UPGRADES)
 	shelf._marks[tabs.MAINS].chosen.emit()
 	for frame: int in 6:
 		await process_frame
-	var near: bool = shelf._tab == tabs.MAINS and shelf._leaves == 1 and shelf.page() == 0 and root.gui_get_focus_owner() == null
+	var near: bool = shelf._tab == tabs.MAINS and shelf._leaf.leaves == 1 and shelf.page() == 0 and root.gui_get_focus_owner() == null
 	shelf.show_tab(tabs.ENEMIES)
 	shelf._marks[tabs.SUPPORTS].chosen.emit()
 	for frame: int in 6:
 		await process_frame
-	_expect("a ribbon opens its tab at the first page with the mark on no card, by one leaf for the tab beside it and more for one further off: %d" % shelf._leaves,
-		near and shelf._tab == tabs.SUPPORTS and shelf.page() == 0 and shelf._leaves > 2)
+	_expect("a ribbon opens its tab at the first page with the mark on no card, by one leaf for the tab beside it and more for one further off: %d" % shelf._leaf.leaves,
+		near and shelf._tab == tabs.SUPPORTS and shelf.page() == 0 and shelf._leaf.leaves > 2)
 	shelf.show_tab(tabs.ENEMIES)
 	# What is his was all looked at as the book opened. What he comes by after is new until the mark is on it.
 	for key: Variant in shelf._keys:
@@ -3954,10 +3954,10 @@ func _check_menu_pages() -> void:
 		only and shelf._keys.size() == Cards.enemies().size() and shelf._marks[tabs.ENEMIES].count == "%d/%d" % [shelf.deck.count(tabs.ENEMIES), shelf._keys.size()] and whole[0] == his and whole[1] == holds.reduce(func(sum: int, many: int) -> int: return sum + many, 0))
 	(shelf.card("Spearmen") as Control).grab_focus()
 	await process_frame
-	_expect("an enemy he has met is shown large and says what to do about it", shelf._shown.title == "Spearmen" and shelf._shown.body.contains("thrust") and not shelf._shown.face_down and shelf._shown.draw_window.is_valid())
+	_expect("an enemy he has met is shown large and says what to do about it", shelf._raised.shown.title == "Spearmen" and shelf._raised.shown.body.contains("thrust") and not shelf._raised.shown.face_down and shelf._raised.shown.draw_window.is_valid())
 	(shelf.card("Archers") as Control).grab_focus()
 	await process_frame
-	_expect("one he has not lies face down with no name", shelf.card("Archers").face_down and shelf._shown.face_down and shelf._shown.title == "" and shelf._says.text.begins_with("Not yet met"))
+	_expect("one he has not lies face down with no name", shelf.card("Archers").face_down and shelf._raised.shown.face_down and shelf._raised.shown.title == "" and shelf._raised.says.text.begins_with("Not yet met"))
 	shelf._done.mark_quietly()
 	var reached := {}
 	# A line with nothing to stop on is none: the button under the shown card is not there for the dead.
@@ -3972,7 +3972,7 @@ func _check_menu_pages() -> void:
 	shelf.show_tab(tabs.SIDES)
 	(shelf.card(&"nifl") as Control).grab_focus()
 	await process_frame
-	_expect("a secondary weapon he has held says what it becomes", not shelf.card(&"nifl").face_down and shelf.card(&"storm").face_down and shelf._shown.body.contains("Fimbulwinter") and shelf._says.text.contains("Fimbulwinter"))
+	_expect("a secondary weapon he has held says what it becomes", not shelf.card(&"nifl").face_down and shelf.card(&"storm").face_down and shelf._raised.shown.body.contains("Fimbulwinter") and shelf._raised.says.text.contains("Fimbulwinter"))
 	shelf.show_tab(tabs.SUPPORTS)
 	(shelf._cards[-1] as Control).grab_focus()
 	for frame: int in 80:
@@ -3988,14 +3988,14 @@ func _check_menu_pages() -> void:
 	bag.souls += artifact_price
 	var had := bag.souls
 	await _press(&"ui_accept")
-	var offered: bool = shelf._buy.visible and shelf._buy.text == "Buy it" and shelf._shown.price == str(artifact_price) and shelf._shown.title != "" and shelf._shown.kept == DealtCard.Kept.BADLY
+	var offered: bool = shelf._raised.buy.visible and shelf._raised.buy.text == "Buy it" and shelf._raised.shown.price == str(artifact_price) and shelf._raised.shown.title != "" and shelf._raised.shown.kept == DealtCard.Kept.BADLY
 	await _press(&"ui_accept")
-	var hidden: bool = not unseen[2].is_shown() and not shelf._shown.is_shown()
+	var hidden: bool = not unseen[2].is_shown() and not shelf._raised.shown.is_shown()
 	for frame: int in 70:
 		await process_frame
-	_expect("a card that has just become his lies on its back and then turns over", hidden and unseen[2].is_shown() and shelf._shown.is_shown() and unseen[2].is_settled())
+	_expect("a card that has just become his lies on its back and then turns over", hidden and unseen[2].is_shown() and shelf._raised.shown.is_shown() and unseen[2].is_settled())
 	_expect("an artifact he has never held is shown dimmed, and souls buy its worn card: %s" % wanted,
-		offered and bag.seen.has(wanted) and bag.souls == had - artifact_price and bag.best_of(Saga.BEST_ARTIFACT + wanted) == Keeping.WORN and not unseen[2].aside and not shelf._buy.visible)
+		offered and bag.seen.has(wanted) and bag.souls == had - artifact_price and bag.best_of(Saga.BEST_ARTIFACT + wanted) == Keeping.WORN and not unseen[2].aside and not shelf._raised.buy.visible)
 	_expect("one he has is not for sale", not shelf.card(&"whetstone").aside and shelf.deck.offer(tabs.ARTIFACTS, &"whetstone").is_empty())
 
 	bag.meet("Wolves")
@@ -4006,31 +4006,31 @@ func _check_menu_pages() -> void:
 	var wolves := shelf.card("Wolves")
 	wolves.grab_focus()
 	await process_frame
-	var wolves_said: String = shelf._says.text
+	var wolves_said: String = shelf._raised.says.text
 	shelf.card("Archers").grab_focus()
 	await process_frame
 	_expect("an enemy's card says how many of its kind he has slain and is kept as the best of them, and the line under it says a hunt can raise a harder one",
 		wolves.held == "2 slain" and wolves.kept == DealtCard.Kept.PLAINLY and wolves.note == "Enemy" and wolves_said.begins_with("Best slain: plain. A hunt can raise one mint")
-		and shelf.card("Archers").held == "Not yet slain" and shelf.card("Archers").kept == DealtCard.Kept.BADLY and shelf._says.text.begins_with("Slay one"))
+		and shelf.card("Archers").held == "Not yet slain" and shelf.card("Archers").kept == DealtCard.Kept.BADLY and shelf._raised.says.text.begins_with("Slay one"))
 	shelf.show_tab(tabs.UPGRADES)
 	var vigor := shelf.card(VIGOR)
 	vigor.grab_focus()
 	await _press(&"ui_accept")
 	for frame: int in 20:
 		await process_frame
-	var lifted: bool = shelf._picked == shelf._keys.find(VIGOR) and shelf._shown.visible and shelf._shown.title == vigor.title and shelf._shown.scale.x > vigor.scale.x * 1.5 and vigor.modulate.a == 0.0
+	var lifted: bool = shelf._picked == shelf._keys.find(VIGOR) and shelf._raised.shown.visible and shelf._raised.shown.title == vigor.title and shelf._raised.shown.scale.x > vigor.scale.x * 1.5 and vigor.modulate.a == 0.0
 	await _press(&"ui_cancel")
 	for frame: int in 20:
 		await process_frame
 	_expect("a click lifts a card off the page, large, over the middle of the book, and Esc lets it down again with the book still open",
-		lifted and shelf._picked == -1 and shelf.visible and not shelf._shown.visible and vigor.modulate.a == 1.0 and vigor.has_focus())
+		lifted and shelf._picked == -1 and shelf.visible and not shelf._raised.shown.visible and vigor.modulate.a == 1.0 and vigor.has_focus())
 	vigor.grab_focus()
 	await _press(&"ui_accept")
 	_expect("accept on a card buys nothing: it takes the mark to the button under the shown card, the one way to pay",
-		bag.boons.ranks[VIGOR] == 0 and bag.souls == 3 and root.gui_get_focus_owner() == shelf._buy and shelf._on == shelf._keys.find(VIGOR))
+		bag.boons.ranks[VIGOR] == 0 and bag.souls == 3 and root.gui_get_focus_owner() == shelf._raised.buy and shelf._on == shelf._keys.find(VIGOR))
 	await _press(&"ui_accept")
 	_expect("accept on that button buys a rank, and it says what the next one lacks at once", bag.boons.ranks[VIGOR] == 1 and bag.souls == 1 and vigor.rank == 1 and vigor.held.begins_with("1 of 5")
-		and shelf._says.text == "" and shelf._buy.visible and shelf._buy.locked == "Need 3 more souls")
+		and shelf._raised.says.text == "" and shelf._raised.buy.visible and shelf._raised.buy.locked == "Need 3 more souls")
 	UiSound.heard.clear()
 	await _press(&"ui_accept")
 	_expect("one he cannot pay for refuses, with a sound", bag.boons.ranks[VIGOR] == 1 and bag.souls == 1 and UiSound.heard.has(&"deny"))
@@ -4041,17 +4041,17 @@ func _check_menu_pages() -> void:
 	frost.grab_focus()
 	await process_frame
 	await _press(&"ui_accept")
-	var frost_price: bool = shelf._buy.text == "Carve it" and shelf._buy.trailing == "" and shelf._buy.locked == "" and frost.aside and frost.price == "12"
+	var frost_price: bool = shelf._raised.buy.text == "Carve it" and shelf._raised.buy.trailing == "" and shelf._raised.buy.locked == "" and frost.aside and frost.price == "12"
 	await _press(&"ui_accept")
 	var old_face: bool = frost.aside and bag.known.has(&"nifl")
 	# Its new face is put on once its back is up.
 	for frame: int in 20:
 		await process_frame
 	_expect("a card he has just bought keeps its old face until it has turned away", old_face and not frost.aside)
-	var frost_known: bool = bag.known.has(&"nifl") and bag.souls == 1 and bag.main_rune == &"mjolnir" and shelf._buy.text == "Make it your main rune" and not frost.aside and root.gui_get_focus_owner() == shelf._buy
+	var frost_known: bool = bag.known.has(&"nifl") and bag.souls == 1 and bag.main_rune == &"mjolnir" and shelf._raised.buy.text == "Make it your main rune" and not frost.aside and root.gui_get_focus_owner() == shelf._raised.buy
 	await _press(&"ui_accept")
 	_expect("the button under a card carves a rune for souls, then makes a skill his main rune, and goes when there is no more to do",
-		frost_price and frost_known and bag.main_rune == &"nifl" and frost.held == "Your main rune" and not shelf._buy.visible and root.gui_get_focus_owner() == frost)
+		frost_price and frost_known and bag.main_rune == &"nifl" and frost.held == "Your main rune" and not shelf._raised.buy.visible and root.gui_get_focus_owner() == frost)
 	bag.note_best(Saga.BEST_RUNE + "nifl", Keeping.WORN)
 	bag.note_best(Saga.BEST_RUNE + "nifl", Keeping.MINT)
 	bag.note_best(Saga.BEST_RUNE + "nifl", Keeping.PLAIN)
@@ -4072,22 +4072,22 @@ func _check_menu_pages() -> void:
 	var reach_before: Variant = Keeping.reach
 	bag.souls += 100
 	shelf._refresh()
-	var all_three: bool = shelf.deck.keepings(tabs.MAINS, &"nifl") == ([Keeping.WORN, Keeping.PLAIN, Keeping.MINT] as Array[int]) and shelf._extras.size() == 2 and shelf._bars.size() == 2 and shelf._bars[0].text == "Remove" and shelf._shown.scale.x < CollectionView.LIFTED
+	var all_three: bool = shelf.deck.keepings(tabs.MAINS, &"nifl") == ([Keeping.WORN, Keeping.PLAIN, Keeping.MINT] as Array[int]) and shelf._raised.extras.size() == 2 and shelf._raised.bars.size() == 2 and shelf._raised.bars[0].text == "Remove" and shelf._raised.shown.scale.x < LiftedCard.SHARES[0]
 	var had_souls := bag.souls
-	var worn_first: bool = not bag.bar(frost_key, Keeping.PLAIN) and shelf._bars[1].locked == "Worn first" and bag.souls == had_souls
-	shelf._bars[0].chosen.emit()
+	var worn_first: bool = not bag.bar(frost_key, Keeping.PLAIN) and shelf._raised.bars[1].locked == "Worn first" and bag.souls == had_souls
+	shelf._raised.bars[0].chosen.emit()
 	Keeping.limit(bag.best, bag.known, bag.barred)
-	var no_worn: bool = bag.is_barred(frost_key, Keeping.WORN) and bag.souls == had_souls - Saga.bar_price(frost_key, Keeping.WORN) and Saga.bar_price(frost_key, Keeping.WORN) == Saga.card_price(frost_key) and Keeping.within(frost_key, Keeping.WORN) == Keeping.PLAIN and Keeping.within(frost_key, Keeping.PLAIN) == Keeping.PLAIN and shelf._bars[0].text == "Put back" and shelf._extras[0].aside
-	shelf._bars[1].chosen.emit()
+	var no_worn: bool = bag.is_barred(frost_key, Keeping.WORN) and bag.souls == had_souls - Saga.bar_price(frost_key, Keeping.WORN) and Saga.bar_price(frost_key, Keeping.WORN) == Saga.card_price(frost_key) and Keeping.within(frost_key, Keeping.WORN) == Keeping.PLAIN and Keeping.within(frost_key, Keeping.PLAIN) == Keeping.PLAIN and shelf._raised.bars[0].text == "Put back" and shelf._raised.extras[0].aside
+	shelf._raised.bars[1].chosen.emit()
 	Keeping.limit(bag.best, bag.known, bag.barred)
-	var refined: bool = Keeping.is_refined(frost_key) and is_equal_approx(Keeping.legendary_chance(frost_key, 0.04), 0.1) and is_equal_approx(Keeping.legendary_chance(Saga.BEST_RUNE + "mjolnir", 0.04), 0.04) and shelf.deck.is_refined(tabs.MAINS, &"nifl") and shelf._says.text.begins_with("Worn and plain are out")
+	var refined: bool = Keeping.is_refined(frost_key) and is_equal_approx(Keeping.legendary_chance(frost_key, 0.04), 0.1) and is_equal_approx(Keeping.legendary_chance(Saga.BEST_RUNE + "mjolnir", 0.04), 0.04) and shelf.deck.is_refined(tabs.MAINS, &"nifl") and shelf._raised.says.text.begins_with("Worn and plain are out")
 	var only_mint: bool = bag.souls == had_souls - Saga.bar_price(frost_key, Keeping.WORN) - Saga.bar_price(frost_key, Keeping.PLAIN) and Keeping.within(frost_key, Keeping.WORN) == Keeping.MINT and Keeping.within(frost_key, Keeping.PLAIN) == Keeping.MINT and Saga.bar_price(frost_key, Keeping.PLAIN) > Saga.bar_price(frost_key, Keeping.WORN)
 	had_souls = bag.souls
 	# They come back the other way: the worn waits for the plain.
-	var plain_back_first: bool = not bag.unbar(frost_key, Keeping.WORN) and shelf._bars[0].locked == "Plain first"
-	shelf._bars[1].chosen.emit()
+	var plain_back_first: bool = not bag.unbar(frost_key, Keeping.WORN) and shelf._raised.bars[0].locked == "Plain first"
+	shelf._raised.bars[1].chosen.emit()
 	var plain_back: bool = not bag.is_barred(frost_key, Keeping.PLAIN) and bag.is_barred(frost_key, Keeping.WORN)
-	shelf._bars[0].chosen.emit()
+	shelf._raised.bars[0].chosen.emit()
 	Keeping.limit(bag.best, bag.known, bag.barred)
 	_expect("souls keep a worse keeping of a card out of his hunts, the worn first and the plain after it for more, and with both out it comes legendary one time in ten, and they come back in the other way for nothing; the best he has held cannot be kept out",
 		all_three and worn_first and no_worn and only_mint and refined and plain_back_first and plain_back and not bag.is_barred(frost_key, Keeping.WORN) and bag.souls == had_souls and Keeping.within(frost_key, Keeping.WORN) == Keeping.WORN
@@ -4103,7 +4103,7 @@ func _check_menu_pages() -> void:
 	await _press(&"ui_accept")
 	await _press(&"ui_accept")
 	_expect("a rune out of reach says what it does and how far off it is, and a press carves nothing",
-		shelf._buy.locked == "Need 11 more souls" and shelf._shown.body != "" and shelf._shown.title != "" and not bag.known.has(&"storm"))
+		shelf._raised.buy.locked == "Need 11 more souls" and shelf._raised.shown.body != "" and shelf._raised.shown.title != "" and not bag.known.has(&"storm"))
 	await _press(&"ui_cancel")
 	await _press(&"ui_cancel")
 	await process_frame
