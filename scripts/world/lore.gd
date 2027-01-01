@@ -8,8 +8,6 @@ const FOLK := {
 	Biome.Kind.ICE: "Hrimthrall",
 	Biome.Kind.FORGE: "Eldthrall",
 }
-## Wolves are the same brood wherever they run.
-const WOLF := "Fenris Whelp"
 ## Said once a run, the first time he sets foot in a place: its realm, and whose dead these are.
 const LINES := {
 	Biome.Kind.BARROW: ["Midgard's barrows", "Oath-breakers lie here, and the mound gives them no rest."],

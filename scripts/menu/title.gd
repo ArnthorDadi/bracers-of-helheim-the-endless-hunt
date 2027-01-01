@@ -23,7 +23,7 @@ var _curtain := ColorRect.new()
 func _ready() -> void:
 	Settings.load_once()
 	# Anew each time: the file may have been changed by hand.
-	Bare.load_now()
+	BalanceFile.load_now()
 	Settings.apply_to_window(get_window())
 	Sound.apply_settings()
 	Pointer.use(Pointer.Kind.ARROW)
@@ -81,9 +81,9 @@ func show_menu() -> void:
 	var note := ""
 	if broken:
 		note = "Your save cannot be read. It is set aside, and you start with nothing"
-	elif Bare.unreadable:
+	elif BalanceFile.unreadable:
 		note = "balance.cfg cannot be read. Playing with the shipped numbers"
-	_art.add_row("New hunt", play, TitleGate.Mood.READY, note, DANGER if broken or Bare.unreadable else MenuList.NOTE)
+	_art.add_row("New hunt", play, TitleGate.Mood.READY, note, DANGER if broken or BalanceFile.unreadable else MenuList.NOTE)
 	_art.add_row("Collection", show_collection, TitleGate.Mood.MARKS, "")
 	_art.add_row("Settings", show_settings, TitleGate.Mood.MARKS, "")
 	_art.add_row("Quit", get_tree().quit, TitleGate.Mood.LEAVE, "", MenuList.NOTE, DANGER)

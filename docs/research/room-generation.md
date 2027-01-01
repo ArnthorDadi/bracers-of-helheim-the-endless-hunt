@@ -1,6 +1,6 @@
 # How Hades and The Binding of Isaac build their rooms
 
-Researched 2026-12-31, for the room templates of a hunt.
+Researched 2026-12-31, for the room templates of a hunt. They are built: how a room is drawn today is in [rooms.md](../rooms.md), and where the two differ that page holds.
 
 How to read this: every linked claim was checked against the linked page during the research, some of them through a fetch tool that summarises, so check a page before quoting it publicly. "Primary" is a developer's own words, an official post, the game's own scripts, or a tool's code for what that tool reads. "Secondary" is a wiki, community docs, press or analysis. Each game's section ends with what could not be verified. The section "What this means for our rooms" is my inference.
 

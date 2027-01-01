@@ -61,7 +61,7 @@ static func dress(shown: DealtCard, cards: Cards, kind: int, key: Variant, as_ke
 				shown.draw_window = _draw_shadow.bind(RuneArt.texture(rune))
 			shown.held = "Your main rune" if chosen else ""
 			shown.rank = rarity if mine else 0
-			shown.kept = Keeping.look(keeping) if mine else DealtCard.Kept.PLAINLY
+			shown.kept = DealtCard.kept_as(keeping) if mine else DealtCard.Kept.PLAINLY
 			shown.note = Keeping.sort(keeping, shown.rank, shown.note) if mine else shown.note
 		Cards.Kind.ARTIFACTS:
 			var prize := Loot.of_artifact(key)
@@ -73,7 +73,7 @@ static func dress(shown: DealtCard, cards: Cards, kind: int, key: Variant, as_ke
 				rarity = 0
 			shown.body = Artifacts.says_kept(key, keeping, rarity)
 			shown.note = Keeping.sort(keeping, rarity, HoardView.tag(prize))
-			shown.kept = Keeping.look(keeping)
+			shown.kept = DealtCard.kept_as(keeping)
 			shown.note_color = Palette.QUIET
 			shown.color = Artifacts.tint(key)
 			var art := RuneArt.picture(StringName("relic_%s" % key), Artifacts.tint(key))
@@ -89,28 +89,29 @@ static func dress(shown: DealtCard, cards: Cards, kind: int, key: Variant, as_ke
 			shown.body = "Strikes by itself at whatever is near. At its highest level it can become %s." % grown[0] if mine else ""
 			shown.rank = rarity if mine else 0
 			shown.tag = Keeping.sort(keeping, shown.rank, "Weapon") if mine else ""
-			shown.kept = Keeping.look(keeping) if mine else DealtCard.Kept.PLAINLY
+			shown.kept = DealtCard.kept_as(keeping) if mine else DealtCard.Kept.PLAINLY
 			shown.tag_color = rune.color
 			shown.color = rune.color
 			shown.picture = RuneArt.texture(rune) if mine else null
 		Cards.Kind.ENEMIES:
 			var title: String = key
-			var boss := Level.BOSS_TITLES.find(title)
-			var elite := Bestiary.tint(title) != Color.WHITE
+			var foe := Foes.titled(title)
+			var boss := Foes.boss_at(title)
+			var elite := foe.rank == Foe.Rank.ELITE
 			# One of the dead is a creature of the game the runes are from.
 			shown.suit = DealtCard.Suit.RUNE
 			shown.title = title if mine else ""
-			shown.body = (Level.BOSS_WAYS[boss] if boss >= 0 else Bestiary.tip(title)) if mine else ""
+			shown.body = foe.advice if mine else ""
 			# How he is kept is the best of his kind ever slain, and his foot says how many of them fell.
 			# A boss was counted by his trophies before the slain were.
 			var slain := maxi(saga.kills_of(title), saga.trophies[boss] if boss >= 0 else 0)
 			shown.note = Keeping.sort(keeping, rarity, "Boss" if boss >= 0 else "Elite" if elite else "Enemy") if mine else ""
-			shown.kept = Keeping.look(keeping) if mine else DealtCard.Kept.PLAINLY
+			shown.kept = DealtCard.kept_as(keeping) if mine else DealtCard.Kept.PLAINLY
 			shown.note_color = Palette.QUIET
-			shown.color = Palette.GOLD if boss >= 0 else Bestiary.tint(title) if elite else Palette.ICE
+			shown.color = Palette.GOLD if boss >= 0 else foe.color if elite else Palette.ICE
 			shown.picture = null
 			if mine:
-				shown.draw_window = _draw_dead.bind(Bestiary.picture(scene_of(title)), Bestiary.tint(title))
+				shown.draw_window = _draw_dead.bind(Bestiary.picture(foe.scene_path()), foe.color)
 			shown.held = "" if not mine else "Not yet slain" if slain == 0 else "%d slain" % slain
 			# How rare the rarest of his kind ever slain was.
 			shown.rank = rarity if mine else 0
@@ -125,7 +126,7 @@ static func dress(shown: DealtCard, cards: Cards, kind: int, key: Variant, as_ke
 			shown.note_color = Palette.QUIET
 			shown.tag = Keeping.named(keeping, String(Growth.TIERS[rarity][0])) if mine and rarity > 0 else ""
 			shown.tag_color = Growth.TIERS[rarity][2]
-			shown.kept = Keeping.look(keeping) if mine else DealtCard.Kept.PLAINLY
+			shown.kept = DealtCard.kept_as(keeping) if mine else DealtCard.Kept.PLAINLY
 			shown.color = tint
 			shown.picture = RuneArt.picture(LevelView.RISE_PICTURES[place], tint) if mine else null
 			shown.rank = rarity if mine else 0
@@ -206,13 +207,6 @@ static func soul_line(saga: Saga, boon: int) -> String:
 ## What one of the dead kept so has over a worn one: "+50% health, +25% damage, 2x exp".
 static func dead_words(kept: int) -> String:
 	return "+%d%% health, +%d%% damage, %sx exp" % [roundi((Keeping.DEAD_HEALTH[kept] - 1.0) * 100.0), roundi((Keeping.DEAD_DAMAGE[kept] - 1.0) * 100.0), String.num(Keeping.DEAD_PAYS[kept])]
-
-
-static func scene_of(title: String) -> String:
-	var boss := Level.BOSS_TITLES.find(title)
-	if boss >= 0:
-		return Level.BOSSES[boss].resource_path
-	return Bestiary.KINDS.filter(func(kind: Array) -> bool: return kind[0] == title)[0][1]
 
 
 ## The picture of a card he does not have, in its window: only its shadow, so he wonders what it is.

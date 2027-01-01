@@ -27,6 +27,11 @@ const SHEET := 2400.0
 static var on := true
 
 
+## Whether bodies and walls are paper. Each takes the look when it is made.
+static func set_on(wanted: bool) -> void:
+	on = wanted
+
+
 ## Everything a body draws with becomes one piece of paper. Its parts keep their order and their own paint.
 static func wrap(body: Node2D) -> void:
 	if on and not body.has_node(^"Paper"):

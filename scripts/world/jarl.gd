@@ -41,9 +41,8 @@ var _splits: Array[Vector2] = []
 var _axe: ThrownAxe
 
 
-func setup(p_level: Level, at: Vector2) -> void:
+func setup(p_level: Fight, at: Vector2) -> void:
 	super(p_level, at)
-	title = "Hrodvar, the Barrow Jarl"
 	short_name = "Hrodvar"
 	subtitle = "Lord of this barrow"
 	radius = 30.0

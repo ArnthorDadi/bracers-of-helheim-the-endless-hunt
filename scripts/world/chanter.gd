@@ -4,26 +4,20 @@ extends Draugr
 ## he is dead. A ring on the ground shows how far his chant reaches.
 
 const REACH_OF_CHANT := 210.0
-## What is left of a blow to someone he wards.
-const WARD := 0.4
 ## How long a ward lasts once his chant no longer reaches.
 const WARD_TIME := 0.35
 const RENEW := 0.15
 const COMFORT := 280.0
 const TOO_CLOSE := 190.0
 const BACK_OFF := 0.8
-const COLOR := Color(0.35, 0.95, 0.85)
 
 var _renew_left := 0.0
 var _ring := Node2D.new()
 var _age := 0.0
 
 
-func setup(p_level: Level, at: Vector2) -> void:
+func setup(p_level: Fight, at: Vector2) -> void:
 	super(p_level, at)
-	tip_title = "Chanters"
-	tip = Bestiary.tip(tip_title)
-	kind_name = "Chanter"
 	shard_worth = Growth.RARE
 	_ring.z_index = -1
 	_ring.material = Iso.glow()
@@ -78,8 +72,8 @@ func _draw_ring() -> void:
 	if _asleep or health <= 0.0 or _rising > 0.0:
 		return
 	_ring.draw_set_transform(Vector2.ZERO, 0.0, Iso.SQUASH)
-	_ring.draw_circle(Vector2.ZERO, REACH_OF_CHANT, Color(COLOR, 0.05))
-	_ring.draw_arc(Vector2.ZERO, REACH_OF_CHANT, 0.0, TAU, 64, Color(COLOR, 0.45), 2.5)
+	_ring.draw_circle(Vector2.ZERO, REACH_OF_CHANT, Color(WARD_COLOR, 0.05))
+	_ring.draw_arc(Vector2.ZERO, REACH_OF_CHANT, 0.0, TAU, 64, Color(WARD_COLOR, 0.45), 2.5)
 	# His chant, going out.
 	var out := fposmod(_age * 0.6, 1.0)
-	_ring.draw_arc(Vector2.ZERO, REACH_OF_CHANT * out, 0.0, TAU, 48, Color(COLOR, 0.35 * (1.0 - out)), 2.0)
+	_ring.draw_arc(Vector2.ZERO, REACH_OF_CHANT * out, 0.0, TAU, 48, Color(WARD_COLOR, 0.35 * (1.0 - out)), 2.0)

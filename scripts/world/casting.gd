@@ -46,7 +46,7 @@ func refresh() -> void:
 		running[skills[i].rune.id] = cooldowns[i]
 	skills = _him.inventory.bracer.resolve()
 	for spec: SkillSpec in skills:
-		spec.crit_chance += Bare.crit
+		spec.crit_chance += HunterNumbers.crit
 	cooldowns.resize(skills.size())
 	for i: int in skills.size():
 		cooldowns[i] = minf(running.get(skills[i].rune.id, 0.0), skills[i].cooldown)
@@ -69,7 +69,7 @@ func tick(delta: float) -> void:
 	var prey: Draugr = _him.level.nearest_enemy(_him.ground, AUTO_RANGE) if Settings.auto_fire else null
 	for i: int in skills.size():
 		cooldowns[i] = maxf(0.0, cooldowns[i] - delta)
-		if Spear.wields(skills[i].rune):
+		if SpearRune.wields(skills[i].rune):
 			_him.spear.wield(i, delta, prey)
 			continue
 		if cooldowns[i] > 0.0 or _him.is_dodging():
@@ -153,7 +153,7 @@ static func locks(spec: SkillSpec) -> bool:
 func lock_target(spec: SkillSpec) -> Draugr:
 	if not locks(spec):
 		return null
-	var reach := Bare.spear_throw_reach if Spear.wields(spec.rune) else BOLT_RANGE if spec.rune.shape == Rune.Shape.BOLT else LOCK_RANGE
+	var reach := HunterNumbers.spear_throw_reach if SpearRune.wields(spec.rune) else BOLT_RANGE if spec.rune.shape == Rune.Shape.BOLT else LOCK_RANGE
 	var best: Draugr = null
 	var nearest := INF
 	for enemy: Draugr in _him.level.enemies:
@@ -168,7 +168,7 @@ func lock_target(spec: SkillSpec) -> Draugr:
 func locked() -> Draugr:
 	if _him.is_dead() or _him.won or skills.is_empty() or not locks(skills[0]):
 		return null
-	var wielded := Spear.wields(skills[0].rune)
+	var wielded := SpearRune.wields(skills[0].rune)
 	if wielded and _him.spear.is_out():
 		return null
 	# With auto attack on it is his own hand that picks, until he takes over. It never throws the spear.
@@ -209,7 +209,7 @@ static func auto_reach(spec: SkillSpec) -> float:
 ## `mark` is whom his own hand picked. A ranged attack he aims himself finds its own.
 func cast(index: int, mark: Draugr = null) -> void:
 	var spec := skills[index]
-	if Spear.wields(spec.rune):
+	if SpearRune.wields(spec.rune):
 		_him.spear.thrust(index)
 		return
 	cooldowns[index] = spec.cooldown

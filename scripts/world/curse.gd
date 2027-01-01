@@ -5,7 +5,7 @@ extends Node2D
 const RADIUS := 72.0
 const FUSE := 0.9
 
-var _level: Level
+var _level: Fight
 var _ground: Vector2
 var _damage: float
 var _name: String
@@ -13,7 +13,7 @@ var _fuse := FUSE
 var _age := 0.0
 
 
-static func create(level: Level, at: Vector2, damage: float, laid_by: String, fuse := FUSE) -> Curse:
+static func create(level: Fight, at: Vector2, damage: float, laid_by: String, fuse := FUSE) -> Curse:
 	var curse := Curse.new()
 	curse._level = level
 	curse._ground = at

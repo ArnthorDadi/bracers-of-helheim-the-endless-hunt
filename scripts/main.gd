@@ -65,7 +65,7 @@ var exp_bar: ExpBar
 
 
 func _ready() -> void:
-	Bare.load_once()
+	BalanceFile.load_once()
 	_read_keep()
 	Settings.load_once()
 	Sound.apply_settings()
@@ -153,7 +153,7 @@ func _read_keep() -> void:
 		hud.show_message("Your save could not be read. It was set aside, and you start with nothing.", Palette.DANGER)
 	# With no save, as in a scripted run, a run turns up every rune.
 	if save_path == "":
-		RuneLibrary.known = [] as Array[StringName]
+		RuneLibrary.know([])
 	player.inventory.saga = keep
 
 
@@ -208,8 +208,8 @@ func _start_bare(with_intro := shows_intro) -> void:
 	player.tally = RunTally.new()
 	player.inventory.new_run(bare)
 	keep.begin_hunt()
-	Bare.dress(player.inventory, bare)
-	level.levels = Bare.level_ups
+	player.inventory.dress(bare)
+	level.levels = Build.level_ups
 	_start_bare_stage(1, false, with_intro)
 	if not with_intro:
 		_tell_throw()
@@ -227,8 +227,8 @@ func _end_intro() -> void:
 
 
 func _tell_throw() -> void:
-	if bare == Spear.RUNE:
-		hud.show_message("%s: thrust    Hold it: spin    %s: throw, and call it back" % [Keys.name_of(&"skill_1"), Keys.name_of(Spear.THROW_KEY)], Palette.ICE)
+	if bare == SpearRune.ID:
+		hud.show_message("%s: thrust    Hold it: spin    %s: throw, and call it back" % [Keys.name_of(&"skill_1"), Keys.name_of(SpearRune.THROW_KEY)], Palette.ICE)
 
 
 ## Over the stopped fight. What he changes there holds at once.
@@ -243,7 +243,7 @@ func _start_bare_stage(stage: int, as_he_is := false, with_intro := shows_intro)
 	var left := player.health
 	if with_intro:
 		get_tree().paused = true
-		run_intro.open(stage, Bare.length)
+		run_intro.open(stage, StageNumbers.length)
 	start_map(stage, randi(), Bare.realm_of(stage))
 	if as_he_is:
 		player.health = clampf(left, 1.0, player.max_health())
@@ -293,7 +293,7 @@ func _begin_lesson(which: StringName) -> void:
 	match which:
 		&"hammer":
 			# The spear is swung by hand, and says so itself.
-			if skill != null and not Spear.wields(skill):
+			if skill != null and not SpearRune.wields(skill):
 				if Settings.auto_fire:
 					hud.teach(skill.title, "strikes by itself. Stay near them.")
 				else:

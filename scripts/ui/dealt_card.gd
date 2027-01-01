@@ -163,6 +163,11 @@ var _dim := 0.0
 var _age := 0.0
 
 
+## How a card kept so (Keeping) is drawn.
+static func kept_as(kept_so: int) -> Kept:
+	return Kept.CASED if kept_so == Keeping.MINT else Kept.BADLY if kept_so == Keeping.WORN else Kept.PLAINLY
+
+
 func _init(face := FACE) -> void:
 	super()
 	custom_minimum_size = face

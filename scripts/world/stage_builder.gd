@@ -146,12 +146,12 @@ func _has_floor(area: Rect2i) -> bool:
 	return false
 
 
-## What makes a floor easy to read: a few of the rooms have a thing of their own to know them by (Bare.monuments;
+## What makes a floor easy to read: a few of the rooms have a thing of their own to know them by (StageNumbers.monuments;
 ## in every room they would be nothing to look at), every side room holds something, and a light in the way there says what. The boss's gates burn red from the start.
 func _dress_rooms() -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = _rng.seed * 41 + 577
-	var marked := _rooms_apart(Bare.monuments, dice)
+	var marked := _rooms_apart(StageNumbers.monuments, dice)
 	var kinds := Landmark.pick(marked.size(), _biome.kind, dice)
 	for i: int in marked.size():
 		var mark := Landmark.create(kinds[i], DungeonMap.to_ground(marked[i].far_corner()), _biome)
@@ -160,7 +160,7 @@ func _dress_rooms() -> void:
 		_actors.add_child(mark)
 	var sides := _map.plan.of_kind(RoomPlan.Kind.SIDE)
 	# The first of them, as good as any: which places have a side room is by the map's dice.
-	for i: int in mini(Bare.chests, sides.size()):
+	for i: int in mini(StageNumbers.chests, sides.size()):
 		var side: RoomPlan.Room = sides.pop_front()
 		var chest := Chest.create(_level, DungeonMap.to_ground(Vector2(side.holds())), true)
 		_actors.add_child(chest)
@@ -266,12 +266,12 @@ func _stand_props() -> void:
 			_actors.add_child(prop)
 
 
-## Mud where the drawings of the rooms have it. Bare.patches is the most a floor holds: a room's mud is laid whole or not
+## Mud where the drawings of the rooms have it. StageNumbers.patches is the most a floor holds: a room's mud is laid whole or not
 ## at all, room after room in an order of its own dice, so the map is built the same with or without it.
 func _lay_mires() -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = _rng.seed * 31 + 977
-	for pool: Array in _pools(_drawn(RoomTemplate.MIRE, Bare.patches, dice)):
+	for pool: Array in _pools(_drawn(RoomTemplate.MIRE, StageNumbers.patches, dice)):
 		var kind := Mire.kind_of(_biome, _level.mires.size())
 		for cell: Vector2i in pool:
 			# From the middle of a tile, for it is cut from whole tiles.
@@ -293,14 +293,14 @@ static func _pools(cells: Array[Vector2i]) -> Array[Array]:
 	return pools
 
 
-## Spike plates in a barrow's floor, where the drawings have them, and no more than Bare.plates on a floor: whole rooms
+## Spike plates in a barrow's floor, where the drawings have them, and no more than StageNumbers.plates on a floor: whole rooms
 ## of them, as the mud. Their own dice.
 func _lay_plates() -> void:
 	if _biome.kind != Biome.Kind.BARROW:
 		return
 	var dice := RandomNumberGenerator.new()
 	dice.seed = _rng.seed * 37 + 1231
-	for cell: Vector2i in _drawn(RoomTemplate.PLATE, Bare.plates, dice):
+	for cell: Vector2i in _drawn(RoomTemplate.PLATE, StageNumbers.plates, dice):
 		var plate := SpikePlate.create(DungeonMap.to_ground(Vector2(cell) + Vector2(0.5, 0.5)), _level)
 		_level.plates.append(plate)
 		_actors.add_child(plate)
@@ -339,9 +339,9 @@ func _populate() -> void:
 func _place_champions() -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = _level.map_seed_used * 53 + 211
-	var names: Array = range(Draugr.ELITES.size())
-	for i: int in Bare.champions:
-		var champion := _level.spawn(_scene(&"draugr"), _map.boss_at() + Vector2.from_angle(TAU * i / Bare.champions) * 130.0)
+	var names: Array = range(Foes.elites().size())
+	for i: int in StageNumbers.champions:
+		var champion := _level.spawn(Foes.of(&"draugr").scene(), _map.boss_at() + Vector2.from_angle(TAU * i / StageNumbers.champions) * 130.0)
 		champion.is_champion = true
 		champion.make_elite(names.pop_at(dice.randi() % names.size()))
 		_level.guards.append(champion)
@@ -359,30 +359,30 @@ func first_packs(packs: Array[Vector2i]) -> Array[Vector2i]:
 func muster(room: RoomPlan.Room, spot: Vector2i, wanted: StringName, is_first: bool) -> void:
 	var role := wanted if _comes(wanted) else &"horde"
 	var pack_at := DungeonMap.to_ground(Vector2(spot) + Vector2(0.5, 0.5))
-	var size := float(Bare.pack + Bare.round_pack * (Bare.round_of(_depth) - 1) + _rng.randi_range(0, 4))
+	var size := float(StageNumbers.pack + StageNumbers.round_pack * (Bare.round_of(_depth) - 1) + _rng.randi_range(0, 4))
 	# Who, and how far back each stands: 0 in front, 2 behind.
 	var host: Array[Array] = []
 	for i: int in roundi(size * (WOLF_PACK_SHARE if role == &"wolves" else FIRST_PACK_SHARE if is_first else 1.0)):
-		var scene := _scene(&"wolf") if role == &"wolves" else kind_at(i, role)
-		host.append([scene, 2 if scene == _scene(&"archer") else 1])
+		var scene := Foes.of(&"wolf").scene() if role == &"wolves" else kind_at(i, role)
+		host.append([scene, 2 if scene == Foes.of(&"archer").scene() else 1])
 	# In the last round each group has a named one, before that most of them.
 	var is_led := _rng.randf() < 0.6 or Bare.round_of(_depth) >= 3
 	var leads := -1
 	if is_led and not is_first:
 		leads = host.size()
-		host.append([_scene(&"wolf") if role == &"wolves" else _scene(&"draugr"), 1])
+		host.append([Foes.of(&"wolf").scene() if role == &"wolves" else Foes.of(&"draugr").scene(), 1])
 	if not is_first:
 		if role == &"shields":
 			for i: int in SHIELDS_EACH:
-				host.append([_scene(&"shield_bearer"), 0])
+				host.append([Foes.of(&"shield_bearer").scene(), 0])
 		# Never with the shield-bearers: her shields on theirs would be too much.
 		if role == &"horde" and _depth >= _from(&"chanter"):
-			host.append([_scene(&"chanter"), 2])
+			host.append([Foes.of(&"chanter").scene(), 2])
 		if role == &"ranged":
 			if _depth >= _from(&"warlock"):
-				host.append([_scene(&"warlock"), 2])
+				host.append([Foes.of(&"warlock").scene(), 2])
 			for i: int in HEXERS_EACH if _depth >= _from(&"hexer") else 0:
-				host.append([_scene(&"hexer"), 2])
+				host.append([Foes.of(&"hexer").scene(), 2])
 	var places := places_around(room, pack_at, host.size())
 	# The nearest to the middle of the room first.
 	var heart := DungeonMap.to_ground(Vector2(room.heart()) + Vector2(0.5, 0.5))
@@ -393,7 +393,7 @@ func muster(room: RoomPlan.Room, spot: Vector2i, wanted: StringName, is_first: b
 	for i: int in order.size():
 		var enemy := _level.spawn(host[order[i]][0], places[i])
 		if order[i] == leads:
-			enemy.make_elite(_rng.randi() % Draugr.ELITES.size())
+			enemy.make_elite(_rng.randi() % Foes.elites().size())
 		pack.append(enemy)
 	for enemy: Draugr in pack:
 		enemy.pack = pack
@@ -459,15 +459,15 @@ func kind_at(index: int, role: StringName) -> PackedScene:
 		&"ranged":
 			named = archers_in_pack()
 			if index < named:
-				return _scene(&"archer")
+				return Foes.of(&"archer").scene()
 		&"bloated":
 			named = bloated_in_pack()
 			if index < named:
-				return _scene(&"bloated")
+				return Foes.of(&"bloated").scene()
 		&"horde":
 			named = leapers_in_pack()
 			if index < named:
-				return _scene(&"leaper")
+				return Foes.of(&"leaper").scene()
 	return _common(index - named)
 
 
@@ -475,17 +475,17 @@ func kind_at(index: int, role: StringName) -> PackedScene:
 ## spear, and every sixth leaps. In the forges every sixth is a son of Muspel.
 func _common(index: int) -> PackedScene:
 	if index % 3 == 1 and _depth >= _from(&"spearman"):
-		return _scene(&"spearman")
+		return Foes.of(&"spearman").scene()
 	if index % 6 == 2 and _biome.kind == Biome.Kind.FORGE and _depth >= _from(&"muspel"):
-		return _scene(&"muspel")
+		return Foes.of(&"muspel").scene()
 	if index % 6 == 5 and _depth >= _from(&"leaper"):
-		return _scene(&"leaper")
-	return _scene(&"draugr")
+		return Foes.of(&"leaper").scene()
+	return Foes.of(&"draugr").scene()
 
 
-## The stage a kind first comes on (Bare.KINDS). The dev menu can turn it.
+## The stage a kind first comes on (Foe). The dev menu can turn it.
 static func _from(kind: StringName) -> int:
-	return Bare.kind_row(kind)[3]
+	return FoeNumbers.kind_row(kind)[3]
 
 
 ## One more every second stage.
@@ -502,8 +502,3 @@ func bloated_in_pack() -> int:
 
 func leapers_in_pack() -> int:
 	return 0 if _depth < _from(&"leaper") else 1 if _depth < MORE_KINDS_FROM else 2
-
-
-## Looked up as it is needed: a constant of Level's would have the two scripts wait for each other as they load.
-static func _scene(kind: StringName) -> PackedScene:
-	return load("res://scenes/%s.tscn" % kind)

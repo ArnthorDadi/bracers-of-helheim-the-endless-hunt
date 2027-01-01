@@ -42,7 +42,7 @@ var known: Array[StringName] = RuneLibrary.STARTING.duplicate()
 var main_rune: StringName = &"mjolnir"
 ## Titles of all he has been told of: enemies, tips and lessons.
 var met: Array[String] = []
-## How often each boss has fallen to him, in the order of Level.BOSSES.
+## How often each boss has fallen to him, in the order of Foes.bosses.
 var trophies: Array[int] = [0, 0, 0]
 ## How many of each kind of the dead he has slain in all his hunts, by the name on its card.
 var kills: Dictionary = {}
@@ -86,8 +86,8 @@ var _failed := false
 func open(path: String) -> SaveFile.Result:
 	var result := SaveFile.read(path, self) if path != "" else SaveFile.Result.MISSING
 	_path = path
-	RuneLibrary.known = known
-	RuneLibrary.main = main_rune
+	RuneLibrary.know(known)
+	RuneLibrary.choose(main_rune)
 	return result
 
 
@@ -271,7 +271,7 @@ func choose_main(id: StringName) -> bool:
 	if rune == null or not rune.is_skill() or not known.has(id):
 		return false
 	main_rune = id
-	RuneLibrary.main = id
+	RuneLibrary.choose(id)
 	_save()
 	return true
 

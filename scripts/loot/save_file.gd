@@ -153,7 +153,7 @@ static func _parse(path: String) -> Dictionary:
 	if version < 6:
 		data["records"] = {}
 	if version < 8 and data.get("records") is Dictionary and _is_number(data.get("depth")):
-		data["records"].merge({"runs": 0, "wins": 0, "deepest": clampi(int(data["depth"]), 1, Bare.length + 1) - 1})
+		data["records"].merge({"runs": 0, "wins": 0, "deepest": clampi(int(data["depth"]), 1, StageNumbers.length + 1) - 1})
 	if version < 9:
 		data["souls"] = 0
 		data["boons"] = []

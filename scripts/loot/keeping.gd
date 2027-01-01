@@ -49,7 +49,7 @@ const REFINED_LEGENDARY := 0.1
 
 ## Whether both worse keepings of a card are kept out of the hunt under way.
 static func is_refined(key: String) -> bool:
-	var out: Array = kept_out.get(key, [])
+	var out: Array = _kept_out.get(key, [])
 	return out.has(WORN) and out.has(PLAIN)
 
 
@@ -109,35 +109,46 @@ static func roll_dead() -> int:
 
 ## The best keeping each card can come in on the hunt under way, by Saga's keys: one step above the best he
 ## had held of it when the hunt began (`limit`). A card not here comes worn at best. Null where nothing limits it.
-static var reach: Variant = null
+static var _reach: Variant = null
 ## How rare one of the dead can rise on the hunt under way, by Saga's keys. One not here rises common.
-static var rare_reach: Dictionary = {}
+static var _rare_reach: Dictionary = {}
 
 
 ## A rolled rarity of one of the dead, brought down to what his kind can be on this hunt.
 static func within_rare(key: String, rare: int) -> int:
-	return mini(rare, int(rare_reach.get(key, 0)))
+	return mini(rare, int(_rare_reach.get(key, 0)))
 
 
 ## The keepings of each card he has paid to keep out of his hunts, by the same keys (Saga.barred).
-static var kept_out: Dictionary = {}
+static var _kept_out: Dictionary = {}
 
 
 ## Sets what a hunt can turn up from what his collection holds: `best` is Saga.best as the hunt begins. A card
 ## he has never held can only come worn, a worn one plain at best, a plain one mint. So one hunt raises a card one
 ## step. A rune he knows he bought, and a bought card is a worn one.
 static func limit(best: Dictionary, known: Array[StringName], barred := {}, rarest := {}) -> void:
-	kept_out = barred.duplicate(true)
+	_kept_out = barred.duplicate(true)
 	# One of the dead rises no rarer than one step above the rarest of his kind ever slain.
-	rare_reach = {}
+	_rare_reach = {}
 	for key: String in best:
-		rare_reach[key] = mini(LEGENDARY, int(rarest.get(key, 0)) + 1)
+		_rare_reach[key] = mini(LEGENDARY, int(rarest.get(key, 0)) + 1)
 	var most := {}
 	for id: StringName in known:
 		most[Saga.BEST_RUNE + id] = PLAIN
 	for key: String in best:
 		most[key] = above(best[key])
-	reach = most
+	_reach = most
+
+
+## No hunt sets what can turn up: everything can, as in a scripted run.
+static func lift() -> void:
+	_kept_out = {}
+	_rare_reach = {}
+	_reach = null
+
+
+static func is_limited() -> bool:
+	return _reach != null
 
 
 ## The keeping one step better: worn, plain, mint.
@@ -147,13 +158,13 @@ static func above(kept: int) -> int:
 
 ## A rolled keeping, brought down to what this card can come in on this hunt.
 static func within(key: String, kept: int) -> int:
-	if reach == null:
+	if _reach == null:
 		return kept
-	var most: int = reach.get(key, WORN)
+	var most: int = _reach.get(key, WORN)
 	var comes := kept if worth(kept) <= worth(most) else most
 	# One he has paid to keep out comes as the worst he has left in instead. They go out in order, the worst
 	# first, so that is the next better one. The best he has held is never kept out, so there is always one.
-	var out: Array = kept_out.get(key, [])
+	var out: Array = _kept_out.get(key, [])
 	if out.has(comes):
 		for left: int in [WORN, PLAIN, MINT]:
 			if not out.has(left) and worth(left) <= worth(most):
@@ -180,11 +191,6 @@ static func roll(rng: RandomNumberGenerator, luck := 1.0) -> int:
 	if die < CHANCE_MINT * luck:
 		return MINT
 	return WORN if die > 1.0 - CHANCE_WORN else PLAIN
-
-
-## How a card kept so is drawn.
-static func look(kept: int) -> DealtCard.Kept:
-	return DealtCard.Kept.CASED if kept == MINT else DealtCard.Kept.BADLY if kept == WORN else DealtCard.Kept.PLAINLY
 
 
 ## `words` with the word for how it was kept before them: "Worn Rare". Plain adds nothing.

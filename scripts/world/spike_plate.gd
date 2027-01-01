@@ -25,10 +25,10 @@ const IRON := Color(0.72, 0.74, 0.8)
 var ground := Vector2.ZERO
 var state := State.IDLE
 var _left := 0.0
-var _level: Level
+var _level: Fight
 
 
-static func create(at: Vector2, level: Level) -> SpikePlate:
+static func create(at: Vector2, level: Fight) -> SpikePlate:
 	var plate := SpikePlate.new()
 	plate.ground = at
 	plate._level = level
@@ -95,7 +95,7 @@ func strike() -> int:
 			caught += 1
 	var player := _level.player
 	if holds(player.ground) and not player.is_dead():
-		player.take_damage(Bare.spikes, false, "Spikes")
+		player.take_damage(GroundNumbers.spikes, false, "Spikes")
 	_level.sound(&"hit", ground)
 	queue_redraw()
 	return caught

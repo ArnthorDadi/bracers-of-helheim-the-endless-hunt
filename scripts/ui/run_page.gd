@@ -58,7 +58,7 @@ func show_win(level: Level) -> void:
 	_words_at = Valkyrie.DONE - EARLY
 	_page_at = _words_at + STAND
 	_killer = "The last of them lies still"
-	_numbers[0] = ["Stages cleared", level.depth, "%d of %d" % [level.depth, Bare.length], Palette.GOLD]
+	_numbers[0] = ["Stages cleared", level.depth, "%d of %d" % [level.depth, StageNumbers.length], Palette.GOLD]
 
 
 func show_fall(level: Level, killer: String) -> void:
@@ -81,7 +81,7 @@ func _count(level: Level) -> void:
 	var tally := player.tally
 	_close = ""
 	_numbers = [
-		["Stage reached", level.depth, "%d of %d" % [level.depth, Bare.length], Palette.TEXT],
+		["Stage reached", level.depth, "%d of %d" % [level.depth, StageNumbers.length], Palette.TEXT],
 		["Time", -1, RunTally.clock(tally.seconds), Palette.TEXT],
 		["Kills", tally.kills, str(tally.kills), Palette.TEXT],
 		["Level", player.inventory.growth.level(), str(player.inventory.growth.level()), Palette.GOLD],

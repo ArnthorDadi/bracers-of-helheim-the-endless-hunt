@@ -28,7 +28,7 @@ const SPEAR_EDGE := Color(0.05, 0.1, 0.2, 0.9)
 ## Its own dice, so looks never change how a fight plays out.
 static var _rng := RandomNumberGenerator.new()
 
-var _level: Level
+var _level: Fight
 var _use: SkillUse
 var _spec: SkillSpec
 var _ground: Vector2
@@ -48,7 +48,7 @@ var _hit: Array[Draugr] = []
 var _trail: PackedVector2Array = []
 
 
-static func create(level: Level, use: SkillUse, at: Vector2, direction: Vector2, target: Draugr = null) -> Hammer:
+static func create(level: Fight, use: SkillUse, at: Vector2, direction: Vector2, target: Draugr = null) -> Hammer:
 	var hammer := Hammer.new()
 	hammer._level = level
 	hammer._use = use

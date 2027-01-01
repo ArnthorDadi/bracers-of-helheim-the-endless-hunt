@@ -33,7 +33,7 @@ static var _built: Dictionary[float, Slices] = {}
 
 ## The golden one of a stage.
 var hoard := false
-## It stands in a shrine of Hel: whoever opens it pays with a share of his health (Bare.shrine_price).
+## It stands in a shrine of Hel: whoever opens it pays with a share of his health (StageNumbers.shrine_price).
 var wants_blood := false
 const BLOOD := Color(1.0, 0.16, 0.3)
 ## He was told that he has too little, and is not told again until he has stepped back.
@@ -116,7 +116,7 @@ func _process(delta: float) -> void:
 ## Hel drinks, but never his last breath: who has too little keeps it, and her chest stays shut.
 func _pay() -> bool:
 	var player := _level.player
-	var price := player.max_health() * Bare.shrine_price / 100.0
+	var price := player.max_health() * StageNumbers.shrine_price / 100.0
 	if player.health <= price + 1.0:
 		if not _refused:
 			_level.message.emit("Hel wants %d health. You have too little." % ceili(price), BLOOD.lightened(0.3))

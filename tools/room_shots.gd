@@ -46,7 +46,7 @@ func _run() -> void:
 	# The dark around the rooms is drawn for one screen: a picture from further off would show where it ends.
 	for deep: Node in _main.get_children().filter(func(node: Node) -> bool: return node is Deep):
 		(deep as Deep).visible = false
-	Bare.deathless = true
+	Build.set_deathless(true)
 	if _only != "":
 		await _one()
 		print("saved to %s" % ProjectSettings.globalize_path(_out))

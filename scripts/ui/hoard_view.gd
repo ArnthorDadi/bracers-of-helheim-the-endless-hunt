@@ -237,8 +237,7 @@ func _draw_picture(canvas: CanvasItem, prize: Loot, rect: Rect2) -> void:
 		ItemArt.draw_count(canvas, rect, prize.rune.level)
 
 
-## How rare a prize's card looks, by the places of Growth.TIERS. Prizes have no rarity of their own: it is a look and
-## nothing more. An artifact with a great boon and a price is legendary, a rune is epic, the rest are plain.
+## How rare a prize is, by the places of Growth.TIERS: its card shows it.
 static func rank_of(prize: Loot) -> int:
 	return prize.rare
 
@@ -267,7 +266,7 @@ func _tell_cards() -> void:
 		# red. So does a rune he has already, and a skill rune that would take the place of the skill he casts.
 		var corner := corner_of(said) if has else ["", QUIET]
 		card.note = Keeping.sort(said.kept, said.rare, corner[0]) if has else ""
-		card.kept = Keeping.look(said.kept) if has else DealtCard.Kept.PLAINLY
+		card.kept = DealtCard.kept_as(said.kept) if has else DealtCard.Kept.PLAINLY
 		card.note_color = corner[1]
 		card.color = said.color() if has else GOLD.darkened(0.3)
 		card.rank = rank

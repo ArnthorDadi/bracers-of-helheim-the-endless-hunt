@@ -365,3 +365,7 @@ func _fade_layer() -> void:
 	_layer_fade = create_tween().set_ignore_time_scale()
 	_layer_fade.tween_property(_layer, "volume_db", 0.0 if fight_on and not hushed else SILENT, HUSH if hushed else FIGHT_IN if fight_on else FIGHT_OUT) \
 		.set_trans(Tween.TRANS_EXPO if fight_on else Tween.TRANS_SINE).set_ease(Tween.EASE_OUT if fight_on else Tween.EASE_IN)
+
+
+static func set_danger(near: float) -> void:
+	danger = near
