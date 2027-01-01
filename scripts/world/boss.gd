@@ -37,6 +37,9 @@ var _warnings: Array[Node2D] = []
 
 func setup(p_level: Level, at: Vector2) -> void:
 	super(p_level, at)
+	# Hel has no record: she stands on no stage yet, and says her name herself.
+	if Foes.of(kind) != null:
+		title = Foes.of(kind).title
 	knockback_taken = 0.0
 	hit_flash = 0.25
 	cry = &"brute_hurt"

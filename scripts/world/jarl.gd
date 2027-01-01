@@ -43,7 +43,6 @@ var _axe: ThrownAxe
 
 func setup(p_level: Level, at: Vector2) -> void:
 	super(p_level, at)
-	title = Foes.of(kind).title
 	short_name = "Hrodvar"
 	subtitle = "Lord of this barrow"
 	radius = 30.0

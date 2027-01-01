@@ -62,7 +62,6 @@ func cry_pitch() -> float:
 
 func setup(p_level: Level, at: Vector2) -> void:
 	super(p_level, at)
-	title = Foes.of(kind).title
 	short_name = "Gullveig"
 	subtitle = "She has seen you fall"
 	summoned = 5
