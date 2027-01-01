@@ -4,7 +4,7 @@ Read from the code on 2026-12-31 (branch `feat/collection-tabs`), with the shipp
 changed in `balance.cfg`. Souls are the only currency.
 
 Where the numbers live: `scripts/loot/inventory.gd` (card prices, removal prices, souls for a boss and for a mint
-enemy), `scripts/home/boons.gd` (upgrades), `scripts/bare.gd` (number of stages).
+enemy), `scripts/loot/boons.gd` (upgrades), `scripts/bare.gd` (number of stages).
 
 ## How time is counted
 

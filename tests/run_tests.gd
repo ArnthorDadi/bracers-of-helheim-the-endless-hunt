@@ -43,6 +43,7 @@ func _initialize() -> void:
 	_test_hover_card()
 	_test_button_note()
 	_test_low_cards()
+	_test_layers()
 	_test_palette()
 	_test_carved_letters()
 	print("%d passed, %d failed" % [_passed, _failed])
@@ -51,6 +52,32 @@ func _initialize() -> void:
 
 ## How many colours each folder of menu scripts still writes out itself. Lower it when one moves to Palette; never raise it.
 const COLORS_WRITTEN := {"ui": 117, "home": 3, "menu": 21}
+## The folders each folder of rules may use besides itself: the rules know nothing of the floor, and the floor nothing of
+## the screens. The screens (ui, home, menu) and the scripts in no folder may use them all.
+const MAY_USE := {"combat": [], "runes": ["combat"], "loot": ["combat", "runes"], "world": ["combat", "runes", "loot"]}
+## Who still uses what it should not. Take a line away when it no longer does; never add one.
+const STILL_USED: Array[String] = [
+	"runes/skill_spec.gd uses loot/artifacts.gd",
+	"runes/skill_use.gd uses world/draugr.gd",
+	"loot/artifacts.gd uses world/spear.gd",
+	"loot/cards.gd uses world/bestiary.gd",
+	"loot/cards.gd uses world/level.gd",
+	"loot/inventory.gd uses world/spear.gd",
+	"loot/keeping.gd uses ui/dealt_card.gd",
+	"world/casting.gd uses menu/settings.gd",
+	"world/damage_number.gd uses menu/settings.gd",
+	"world/deep.gd uses menu/settings.gd",
+	"world/floor_sign.gd uses menu/keys.gd",
+	"world/floor_sign.gd uses ui/palette.gd",
+	"world/floor_sign.gd uses ui/type_scale.gd",
+	"world/gate_picture.gd uses menu/settings.gd",
+	"world/health_bar.gd uses menu/settings.gd",
+	"world/health_bar.gd uses ui/life_bar.gd",
+	"world/hels_hands.gd uses ui/rune_art.gd",
+	"world/range_ring.gd uses menu/settings.gd",
+	"world/realm_picture.gd uses ui/palette.gd",
+	"world/shake_camera.gd uses menu/settings.gd",
+]
 
 
 func _check(label: String, actual: Variant, expected: Variant) -> void:
@@ -1761,6 +1788,28 @@ func _is_cut_off(boss: Boss) -> bool:
 			if (x % size == 0 or x % size == size - 1 or y % size == 0) and frames.get_pixel(x, y).a > 0.0:
 				return true
 	return false
+
+
+func _test_layers() -> void:
+	var home_of := {}
+	for entry: Dictionary in ProjectSettings.get_global_class_list():
+		home_of[String(entry["class"])] = String(entry["path"]).trim_prefix("res://scripts/")
+	var quoted := RegEx.create_from_string("\"(?:\\\\.|[^\"\\\\])*\"")
+	var named := RegEx.create_from_string("\\b[A-Z]\\w+\\b")
+	var found: Array[String] = []
+	for folder: String in MAY_USE:
+		for file: String in DirAccess.get_files_at("res://scripts/" + folder):
+			if not file.ends_with(".gd"):
+				continue
+			for line: String in FileAccess.get_file_as_string("res://scripts/%s/%s" % [folder, file]).split("\n"):
+				for word: RegExMatch in named.search_all(quoted.sub(line, "", true).get_slice("#", 0)):
+					var used: String = home_of.get(word.get_string(), "")
+					var link := "%s/%s uses %s" % [folder, file, used]
+					var from := used.get_base_dir()
+					if from != "" and from != folder and not MAY_USE[folder].has(from) and not found.has(link):
+						found.append(link)
+	_check("no rule learns of the floor, and the floor of no screen", found.filter(func(link: String) -> bool: return not STILL_USED.has(link)), [] as Array[String])
+	_check("what is no longer used is off the list", STILL_USED.filter(func(link: String) -> bool: return not found.has(link)), [] as Array[String])
 
 
 func _test_palette() -> void:
