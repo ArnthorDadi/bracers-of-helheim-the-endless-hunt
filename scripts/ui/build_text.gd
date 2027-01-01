@@ -64,7 +64,7 @@ static func colored(text: String, color: String) -> String:
 
 
 static func key(number: int) -> String:
-	return Keys.name_of(Player.SKILL_ACTIONS[number]) if number < Player.SKILL_ACTIONS.size() else "No key"
+	return Keys.name_of(Casting.ACTIONS[number]) if number < Casting.ACTIONS.size() else "No key"
 
 
 static func skill(p_rune: Rune, socket: int, p_bracer: Bracer) -> PackedStringArray:

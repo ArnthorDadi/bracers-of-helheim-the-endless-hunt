@@ -789,7 +789,7 @@ func _alone_with(boss: Boss) -> void:
 			level.awake.erase(enemy)
 			enemy.queue_free()
 	level.ambushes.clear()
-	_main.player.skills.clear()
+	_main.player.casting.skills.clear()
 	_main.player.place(level.map.boss_at() + Vector2(150.0, 0.0))
 	_main.player.health = _main.player.max_health()
 	boss.summoned = 0
@@ -841,7 +841,7 @@ func _check_near() -> void:
 	await _open("", &"jotunn")
 	var level := _main.level
 	var player := _main.player
-	player.skills.clear()
+	player.casting.skills.clear()
 	level.locks = false
 	var foe: Draugr = level.enemies.filter(func(one: Draugr) -> bool: return one.kind == &"draugr" and one.elite_name == "")[0]
 	var touch := func(who: Draugr, gap: float) -> float:
@@ -892,9 +892,9 @@ func _check_bare() -> void:
 	var level := _main.level
 	var player := _main.player
 	var chests := func() -> int: return level.actors.get_children().filter(func(node: Node) -> bool: return node is Chest).size()
-	_expect("a run begins in the fight, with the skill he chose", level.depth == 1 and player.skills.size() == 1 and player.skills[0].rune.id == &"jotunn")
-	_expect("he strikes as his rune says: every %.2fs for %d" % [player.skills[0].cooldown, roundi(player.skills[0].hit_damage())],
-		is_equal_approx(player.skills[0].cooldown, 1.3) and is_equal_approx(player.skills[0].hit_damage(), 59.0) and is_equal_approx(RuneLibrary.find(&"jotunn").damage, 59.0))
+	_expect("a run begins in the fight, with the skill he chose", level.depth == 1 and player.casting.skills.size() == 1 and player.casting.skills[0].rune.id == &"jotunn")
+	_expect("he strikes as his rune says: every %.2fs for %d" % [player.casting.skills[0].cooldown, roundi(player.casting.skills[0].hit_damage())],
+		is_equal_approx(player.casting.skills[0].cooldown, 1.3) and is_equal_approx(player.casting.skills[0].hit_damage(), 59.0) and is_equal_approx(RuneLibrary.find(&"jotunn").damage, 59.0))
 	# A number of an enemy is the number: what it says is what he has, and what his blow takes.
 	var off: Array = level.enemies.filter(func(one: Draugr) -> bool:
 		var has := Bare.numbers_of(Bare.ELITES[one.elite_at] if one.elite_at >= 0 else one.kind)
@@ -907,7 +907,7 @@ func _check_bare() -> void:
 	player.health = player.max_health()
 	player._grace_left = 0.0
 	_expect("it says how long it is", Run.title(1) == "Stage 1 of 9")
-	_expect("no bonus and no side weapon", player.inventory.bracer.boons.is_empty() and player.side_skills.is_empty())
+	_expect("no bonus and no side weapon", player.inventory.bracer.boons.is_empty() and player.casting.side_skills.is_empty())
 	_expect("one chest stands on the map, and the bosses and the dead do", chests.call() == 1 + int(level.has_shrine) and level.boss != null and level.enemies.size() > 10)
 	await _check_bare_rooms()
 	var foe: Draugr = level.enemies[0]
@@ -966,7 +966,7 @@ func _check_bare() -> void:
 	await process_frame
 	_expect("he stands on the floor again, whole and seen", not is_instance_valid(player.last_scene) and player._body.visible and player._body._torso.position == player._body._torso_at and player.z_index == 0 and player.self_modulate.a == 1.0
 		and (player._body.get_node(^"Paper").material as ShaderMaterial).get_shader_parameter(&"hole") == Vector4.ZERO and not Sound.hushed and _main.hud.modulate.a == 1.0 and player.tally.kills == 0)
-	_expect("and he fights again at once", level.depth == 1 and not player.is_dead() and player.skills[0].rune.id == &"jotunn")
+	_expect("and he fights again at once", level.depth == 1 and not player.is_dead() and player.casting.skills[0].rune.id == &"jotunn")
 	await _close()
 
 
@@ -977,7 +977,7 @@ func _check_plain_start() -> void:
 	var bracer := player.inventory.bracer
 	var plain := func() -> bool:
 		return bracer.boons.is_empty() and bracer.supports().is_empty()
-	_expect("his bracer gives nothing", plain.call() and player.max_health() == Bare.health and player.crit_chance() == 0.0 and player.skills[0].hit_damage() == Bare.RUNES[&"mjolnir"][0])
+	_expect("his bracer gives nothing", plain.call() and player.max_health() == Bare.health and player.crit_chance() == 0.0 and player.casting.skills[0].hit_damage() == Bare.RUNES[&"mjolnir"][0])
 	# Three in a row before him, two of them shoulder to shoulder.
 	for enemy: Draugr in _main.level.enemies.duplicate():
 		enemy.ground = Vector2(-9999, -9999)
@@ -989,7 +989,7 @@ func _check_plain_start() -> void:
 		foe.set_process(false)
 		row.append(foe)
 	player.aim = player.ground + Vector2(300, 0)
-	player._cast(0)
+	player.casting.cast(0)
 	await _frames(50)
 	_expect("the hammer hits one and stops: %s" % [row.map(func(foe: Draugr) -> float: return 5000.0 - foe.health)], row.filter(func(foe: Draugr) -> bool: return foe.health < 5000.0).size() == 1)
 	_main.level.levels = false
@@ -1036,19 +1036,19 @@ func _check_lock_on() -> void:
 		player.aim = past
 		await _frames(3)
 		if [&"jotunn", &"nifl", &"surtr"].has(skill):
-			_expect("%s lands where he points, and marks no one" % skill, player.locked() == null and player.lock_target(player.skills[0]) == null)
+			_expect("%s lands where he points, and marks no one" % skill, player.casting.locked() == null and player.casting.lock_target(player.casting.skills[0]) == null)
 		elif skill == &"hrim":
 			player.spear.thrust(0)
 			_expect("a thrust goes where he points", is_equal_approx(player.aim.x, past.x))
 			lost.call()
 			await _frames(40)
-			var mark := player.locked()
+			var mark := player.casting.locked()
 			player.spear.throw(0)
 			await _frames(30)
 			_expect("the thrown spear flies at the marked one", mark == foes[1] and lost.call()[1])
 		else:
-			var mark := player.locked()
-			player._cast(0)
+			var mark := player.casting.locked()
+			player.casting.cast(0)
 			await _frames(40)
 			var hit: Array = lost.call()
 			var only: Array = [false, true, false] if skill == &"mjolnir" else [true, true, true]
@@ -1057,13 +1057,13 @@ func _check_lock_on() -> void:
 		if skill == &"mjolnir":
 			# The one it flies at runs aside: it follows.
 			player.aim = past
-			player._cast(0)
+			player.casting.cast(0)
 			places[foes[1]] = home + Vector2(150, 110)
 			await _frames(40)
 			_expect("the hammer follows one that moves", lost.call() == [false, true, false])
 			# It falls while the hammer is on its way: the next one near is struck.
 			player.aim = past
-			player._cast(0)
+			player.casting.cast(0)
 			await _frames(4)
 			places[foes[1]] = Vector2(-9999, -9999)
 			level.enemies.erase(foes[1])
@@ -1072,26 +1072,26 @@ func _check_lock_on() -> void:
 			level.enemies.append(foes[1])
 			places[foes[1]] = home + Vector2(160, 0)
 			# Three at once: one for each.
-			player.skills[0].projectiles = 3
+			player.casting.skills[0].projectiles = 3
 			player.aim = past
 			await _frames(2)
-			player._cast(0)
+			player.casting.cast(0)
 			await _frames(60)
 			_expect("three hammers strike three enemies", lost.call() == [true, true, true])
-			player.skills[0].projectiles = 1
+			player.casting.skills[0].projectiles = 1
 			# And a leap still goes on.
-			player.skills[0].chains = 1
+			player.casting.skills[0].chains = 1
 			player.aim = past
-			player._cast(0)
+			player.casting.cast(0)
 			await _frames(60)
 			_expect("a leap goes on to one more", lost.call().count(true) == 2)
 			# Side weapons fly at theirs too, however many stand before it.
 			player._refresh()
 			player.inventory.growth.taken.assign([Growth.SIDE_BASE + Growth.SIDE.find(&"hrim")])
 			player.inventory.changed.emit()
-			player.side_cooldowns[0] = 99.0
+			player.casting.side_cooldowns[0] = 99.0
 			await _frames(2)
-			player._cast_side(0, foes[2])
+			player.casting.cast_side(0, foes[2])
 			await _frames(40)
 			_expect("so does a side weapon", lost.call() == [false, false, true])
 			# Nobody there: it flies where he points.
@@ -1099,8 +1099,8 @@ func _check_lock_on() -> void:
 				places[foe] = Vector2(-9999, -9999)
 			await _frames(2)
 			player.aim = past
-			player._cast(0)
-			_expect("with no one there it flies where he points", player.locked() == null and is_equal_approx(player.aim.x, past.x))
+			player.casting.cast(0)
+			_expect("with no one there it flies where he points", player.casting.locked() == null and is_equal_approx(player.aim.x, past.x))
 			var shoots := func(mods: Array[StatMod]) -> bool: return mods.any(func(mod: StatMod) -> bool: return mod.stat == &"pierces")
 			_expect("nothing that shoots through is found", not RuneLibrary.pool().any(func(rune: Rune) -> bool: return shoots.call(rune.mods) or rune.id == &"lance")
 				and not Artifacts.here().any(func(one: Array) -> bool: return shoots.call(Artifacts.gives(one[0]))) and not Bare.SKILLS.any(func(row: Array) -> bool: return row[0] == &"lance")
@@ -1130,7 +1130,7 @@ func _check_range_ring() -> void:
 		var mark := func(at: float) -> bool:
 			foe.ground = player.ground + Vector2(at + foe.radius, 0)
 			return foe.ground.distance_to(player.ground) - foe.radius <= RangeRing.reach_of(player)
-		var struck := player.auto_mark(foe, RangeRing.reach_of(player))
+		var struck := player.casting.auto_mark(foe, RangeRing.reach_of(player))
 		_expect("%s: a ring at %d, only with auto attack on" % [skill[0], roundi(ring.reach)], hidden and ring.visible and struck == foe and is_equal_approx(ring.reach, RangeRing.reach_of(player))
 			and mark.call(ring.reach - 2.0) and not mark.call(ring.reach + 2.0))
 		if skill[0] == Spear.RUNE:
@@ -1270,7 +1270,7 @@ func _check_hrim() -> void:
 	_expect("out of a dodge it reaches further", lunged[3] == 25.0 and lost.call()[3] == 0.0)
 	await _frames(40)
 	# What was made for throws is worth something here too.
-	var spec := player.skills[0]
+	var spec := player.casting.skills[0]
 	spec.chains = 1
 	spec.returns = true
 	places[distant] = home + Vector2(145, 0).rotated(turn)
@@ -1308,7 +1308,7 @@ func _check_hrim() -> void:
 	_expect("no spear for one with a hammer", not _main.player.spear.visible)
 	_main.player.inventory.growth.taken.assign([Growth.SIDE_BASE + Growth.SIDE.find(&"hrim")])
 	_main.player.inventory.changed.emit()
-	var thrown: SkillSpec = _main.player.side_skills[0]
+	var thrown: SkillSpec = _main.player.casting.side_skills[0]
 	_expect("as a side weapon it is thrown, as before: %.2f each %.2f s" % [thrown.hit_damage(), thrown.cooldown], is_equal_approx(thrown.hit_damage(), 50.0 * Growth.side_power(1)) and is_equal_approx(thrown.cooldown, 1.05))
 	await _close()
 
@@ -1655,7 +1655,7 @@ func _check_shut_rooms() -> void:
 	var far_off: Array = level.map.plan.rooms.filter(func(one: RoomPlan.Room) -> bool: return not level.known.has(one))
 	_expect("and nothing at all of the rooms further off: %d" % far_off.size(), not far_off.is_empty() and far_off.all(func(one: RoomPlan.Room) -> bool: return not level._veil.shows(one.heart())))
 	player.aim = waiting[0].ground
-	_expect("nothing of his looks for them", level.nearest_enemy(player.ground, 3000.0) == null and level.enemies_within(waiting[0].ground, 500.0).is_empty() and player.locked() == null)
+	_expect("nothing of his looks for them", level.nearest_enemy(player.ground, 3000.0) == null and level.enemies_within(waiting[0].ground, 500.0).is_empty() and player.casting.locked() == null)
 	var whole := waiting[0].health
 	waiting[0].take_hit({&"physical": 1e6}, Vector2.ZERO)
 	_expect("and nothing strikes them", waiting[0].health == whole and level.awake.is_empty())
@@ -1746,7 +1746,7 @@ func _check_dev() -> void:
 	var silent: Array = Bare.NUMBERS.filter(func(row: Array) -> bool: return DevWords.number(row).length() < 40 or DevWords.number_now(_main, row[0]) == "")
 	silent.append_array(Bare.KINDS.filter(func(row: Array) -> bool: return DevWords.KINDS.get(row[0], "") == "" or DevWords.enemy(_main, row[0]) == "" or DevWords.enemy_short(_main, row[0]) == ""))
 	_expect("every number and every enemy is explained: %s" % [silent], silent.is_empty())
-	var asked_before := [player.skills[0].hit_damage(), player.max_health(), player.inventory.artifacts.held.size(), level.depth, level.enemies.size()]
+	var asked_before := [player.casting.skills[0].hit_damage(), player.max_health(), player.inventory.artifacts.held.size(), level.depth, level.enemies.size()]
 	for one: Array in Artifacts.ALL:
 		DevWords.artifact(_main, one[0], false)
 		DevWords.with_artifact(_main, one[0])
@@ -1754,12 +1754,12 @@ func _check_dev() -> void:
 		if not rune.is_skill() and rune.supports(player.inventory.bracer.main_rune()):
 			DevWords.rune(_main, rune.id, 1)
 	player.inventory.changed.emit()
-	_expect("asking changes nothing", asked_before == [player.skills[0].hit_damage(), player.max_health(), player.inventory.artifacts.held.size(), level.depth, level.enemies.size()])
+	_expect("asking changes nothing", asked_before == [player.casting.skills[0].hit_damage(), player.max_health(), player.inventory.artifacts.held.size(), level.depth, level.enemies.size()])
 	var common: Draugr = level.enemies.filter(func(one: Draugr) -> bool: return one.kind == &"draugr" and one.elite_name == "")[0]
 	_expect("what it says of an enemy is what that enemy has, and of the boss", DevWords.enemy_short(_main, &"draugr").begins_with("%d health, %d damage" % [common.max_health, common.damage])
 		and DevWords.enemy_short(_main, &"jarl").begins_with("%d health, %d damage" % [level.boss.max_health, level.boss.damage]))
 	var quick := DevWords.skill_with(_main, &"haste", 1)
-	_expect("a rune that makes him faster does so at this pace too", is_equal_approx(quick.cooldown, player.skills[0].cooldown / 1.25) and quick.hit_damage() < player.skills[0].hit_damage())
+	_expect("a rune that makes him faster does so at this pace too", is_equal_approx(quick.cooldown, player.casting.skills[0].cooldown / 1.25) and quick.hit_damage() < player.casting.skills[0].hit_damage())
 	# Q and E go around the pages, each with a list, pictures and words for every row.
 	var seen: Array[int] = []
 	for i: int in DevMenu.TITLES.size():
@@ -1825,7 +1825,7 @@ func _check_dev() -> void:
 		return not took)
 	_expect("each number turns: %s" % [stuck], stuck.is_empty() and Bare.changed().is_empty())
 	var foe: Draugr = level.enemies.filter(func(one: Draugr) -> bool: return one.kind == &"draugr" and one.elite_name == "")[0]
-	var was := [foe.max_health, foe.damage, level.boss.max_health, level.boss.damage, player.skills[0].hit_damage(), player.skills[0].cooldown]
+	var was := [foe.max_health, foe.damage, level.boss.max_health, level.boss.damage, player.casting.skills[0].hit_damage(), player.casting.skills[0].cooldown]
 	player.health = player.max_health() * 0.5
 	foe.health = foe.max_health * 0.5
 	menu.turn_kind(foe.kind, 0, 26.0)
@@ -1833,7 +1833,7 @@ func _check_dev() -> void:
 	menu.turn_kind(level.boss.kind, 0, 2000.0)
 	menu.turn(&"health", 300.0)
 	_expect("the dead who stand there follow, as hurt as they were, and the boss", foe.max_health == 26.0 and is_equal_approx(foe.health, 13.0) and foe.damage == 11.0 and level.boss.max_health == 2000.0 and level.boss.damage == was[3])
-	_expect("so does he: %d of %d" % [player.health, player.max_health()], is_equal_approx(player.max_health(), 300.0) and is_equal_approx(player.health, 150.0) and is_equal_approx(player.skills[0].hit_damage(), was[4]))
+	_expect("so does he: %d of %d" % [player.health, player.max_health()], is_equal_approx(player.max_health(), 300.0) and is_equal_approx(player.health, 150.0) and is_equal_approx(player.casting.skills[0].hit_damage(), was[4]))
 	# A new one is as strong as those who were turned.
 	seed(4)
 	var late := level.spawn(Level.DRAUGR, foe.ground)
@@ -1842,7 +1842,7 @@ func _check_dev() -> void:
 	Bare.levels[0] = 5
 	Bare.levels[1] = 3
 	menu._dress()
-	_expect("a support rune and levels change his skill", player.skills[0].projectiles == 3 and player.inventory.bracer.supports().size() == 1 and player.inventory.bracer.supports()[0].level == 3 and player.inventory.bracer.main_rune().level == 5)
+	_expect("a support rune and levels change his skill", player.casting.skills[0].projectiles == 3 and player.inventory.bracer.supports().size() == 1 and player.inventory.bracer.supports()[0].level == 3 and player.inventory.bracer.main_rune().level == 5)
 	for page: int in [DevMenu.Page.PLAYER, DevMenu.Page.STAGES, DevMenu.Page.TOOLS]:
 		menu.show_tab(page)
 		await _frames(3)
@@ -1867,7 +1867,7 @@ func _check_dev() -> void:
 	_expect("all of it is kept", is_equal_approx(Bare.health, 300.0) and Bare.numbers_of(&"draugr") == Vector3(26.0, 11.0, 185.0) and Bare.supports[0] == &"splinter" and Bare.levels[0] == 5)
 	menu.go_to_stage(3)
 	await process_frame
-	_expect("it goes to a stage, with the build", level.depth == 3 and not paused and player.skills[0].projectiles == 3)
+	_expect("it goes to a stage, with the build", level.depth == 3 and not paused and player.casting.skills[0].projectiles == 3)
 	player.inventory.saga.meet("Draugr")
 	player.inventory.saga.meet(Main.LESSON + "move")
 	_main.teaches = false
@@ -1879,11 +1879,11 @@ func _check_dev() -> void:
 	_main.bare = &"jotunn"
 	_main._start_bare()
 	await process_frame
-	_expect("a support that does not fit the skill is left out", player.skills[0].rune.id == &"jotunn" and player.inventory.bracer.supports().is_empty())
+	_expect("a support that does not fit the skill is left out", player.casting.skills[0].rune.id == &"jotunn" and player.inventory.bracer.supports().is_empty())
 	menu.open()
 	menu.reset()
 	menu.close()
-	_expect("reset, he and the dead are as shipped", not Bare.is_tuned() and is_equal_approx(player.max_health(), 30.0) and player.skills[0].rune.id == &"jotunn")
+	_expect("reset, he and the dead are as shipped", not Bare.is_tuned() and is_equal_approx(player.max_health(), 30.0) and player.casting.skills[0].rune.id == &"jotunn")
 	# One kind alone, and artifacts.
 	menu.open()
 	_main._start_bare_stage(2)
@@ -2084,18 +2084,18 @@ func _check_dev_parts(menu: DevMenu) -> void:
 	_expect("nothing turned, the words are the game's own", RuneLibrary.find(&"splinter").description.begins_with("+2 projectiles") and Artifacts.says(&"gungnir") == Artifacts.row(&"gungnir")[2] and Growth.says(0) == "+2% damage")
 	var row_of := func(of: Tuning.Of, id: StringName, part: StringName) -> Array: return Tuning.rows(of, id).filter(func(one: Array) -> bool: return one[0] == part)[0]
 	var turn := func(of: Tuning.Of, id: StringName, part: StringName, to: float) -> void: menu.turn_part(of, id, row_of.call(of, id, part), to)
-	var was: SkillSpec = player.skills[0]
+	var was: SkillSpec = player.casting.skills[0]
 	var plain := [was.hit_damage(), was.projectiles, was.chains, was.radius]
 	turn.call(Tuning.Of.RUNE, &"mjolnir", &"damage", 98.0)
 	turn.call(Tuning.Of.RUNE, &"mjolnir", &"projectiles", 3.0)
 	turn.call(Tuning.Of.RUNE, &"mjolnir", &"chains", 2.0)
 	turn.call(Tuning.Of.RUNE, &"mjolnir", &"radius", 32.0)
-	var now: SkillSpec = player.skills[0]
+	var now: SkillSpec = player.casting.skills[0]
 	_expect("his main rune follows at once", is_equal_approx(now.hit_damage(), plain[0] * 2.0) and now.projectiles == plain[1] + 2 and now.chains == plain[2] + 2 and is_equal_approx(now.radius, plain[3] * 2.0))
 	menu.choose_rune(1, &"splinter")
 	turn.call(Tuning.Of.RUNE, &"splinter", &"projectiles", 5.0)
 	turn.call(Tuning.Of.RUNE, &"splinter", &"damage", -0.25)
-	_expect("so does a support, and its words: %s" % RuneLibrary.find(&"splinter").description, player.skills[0].projectiles == 8 and is_equal_approx(player.skills[0].hit_damage(), plain[0] * 2.0 * 0.75) and RuneLibrary.find(&"splinter").description == "Throws 5 more. 25% less damage.")
+	_expect("so does a support, and its words: %s" % RuneLibrary.find(&"splinter").description, player.casting.skills[0].projectiles == 8 and is_equal_approx(player.casting.skills[0].hit_damage(), plain[0] * 2.0 * 0.75) and RuneLibrary.find(&"splinter").description == "Throws 5 more. 25% less damage.")
 	menu.hold(&"mask", true)
 	turn.call(Tuning.Of.ARTIFACT, &"mask", &"max_health", 70.0)
 	_expect("so does an artifact: %s" % Artifacts.says(&"mask"), is_equal_approx(player.max_health(), Bare.health + 70.0) and Artifacts.says(&"mask").contains("+70 max health"))
@@ -2111,11 +2111,11 @@ func _check_dev_parts(menu: DevMenu) -> void:
 	menu._dress()
 	_expect("and levels, experience and side weapons", Growth.need(3) == 7 and Growth.pays(Growth.KILL) == 4 and Growth.pays(Growth.BOSS) == 10 and is_equal_approx(bag.side_specs()[0].hit_damage(), 59.0))
 	turn.call(Tuning.Of.RUNE, &"claim", &"cull", 0.5)
-	var held_back: float = player.skills[0].hit_damage()
+	var held_back: float = player.casting.skills[0].hit_damage()
 	turn.call(Tuning.Of.RUNE, &"splinter", &"damage", 8.0)
-	var stopped: float = player.skills[0].hit_damage()
+	var stopped: float = player.casting.skills[0].hit_damage()
 	menu.turn(&"support_gain", 20.0)
-	_expect("the most that supports add can be lifted", stopped > held_back and is_equal_approx(player.skills[0].hit_damage(), plain[0] * 2.0 * 9.0) and is_equal_approx(stopped, plain[0] * 2.0 * 1.6))
+	_expect("the most that supports add can be lifted", stopped > held_back and is_equal_approx(player.casting.skills[0].hit_damage(), plain[0] * 2.0 * 9.0) and is_equal_approx(stopped, plain[0] * 2.0 * 1.6))
 	# In the menu itself: the panel has a slider for each, and turning one is turning the number.
 	menu._scrolled.clear()
 	for page: int in [DevMenu.Page.RUNES, DevMenu.Page.ARTIFACTS, DevMenu.Page.UPGRADES]:
@@ -2225,7 +2225,7 @@ func _watch_stall(time: float) -> void:
 		_stall_since = time
 		print("stall: map %d, %s at %s, he at %s, gap %.0f, health %.0f of %.0f, awake %s, state %s, ward %.1f, trait %s, his skill %s" % [_main.level.map_seed_used, stalled_foe.spoken_name(), DungeonMap.to_grid(stalled_foe.ground),
 			DungeonMap.to_grid(_main.player.ground), stalled_foe.ground.distance_to(_main.player.ground), stalled_foe.health, stalled_foe.max_health, _main.level.awake.has(stalled_foe),
-			stalled_foe._state, stalled_foe.ward_left, stalled_foe.elite_trait, _main.player.skills[0].rune.id if not _main.player.skills.is_empty() else &"none"])
+			stalled_foe._state, stalled_foe.ward_left, stalled_foe.elite_trait, _main.player.casting.skills[0].rune.id if not _main.player.casting.skills.is_empty() else &"none"])
 
 
 ## Fights what it sees, then loots, then opens chests, then heads for the boss.
@@ -2300,7 +2300,7 @@ func _fight_from(enemy: Draugr, still: bool) -> void:
 	if enemy != null:
 		player.aim = enemy.ground
 		if not still:
-			var melee := not player.skills.is_empty() and player.skills[0].rune.shape in [Rune.Shape.SLAM, Rune.Shape.NOVA]
+			var melee := not player.casting.skills.is_empty() and player.casting.skills[0].rune.shape in [Rune.Shape.SLAM, Rune.Shape.NOVA]
 			var away := enemy.ground.direction_to(player.ground)
 			var wanted := (70.0 if melee else 230.0) + enemy.radius
 			move = away * clampf((wanted - enemy.ground.distance_to(player.ground)) / 40.0, -1.0, 1.0) + away.orthogonal() * 0.7
@@ -2346,7 +2346,7 @@ func _walk(move: Vector2) -> void:
 
 func _power() -> int:
 	var sum := 0.0
-	for spec: SkillSpec in _main.player.skills:
+	for spec: SkillSpec in _main.player.casting.skills:
 		sum += spec.power()
 	return roundi(sum)
 
@@ -2526,7 +2526,7 @@ func _check_skill_looks() -> void:
 		bag.bracer.sockets.fill(null)
 		bag.bracer.sockets[0] = RuneLibrary.find(id)
 		bag.changed.emit()
-		_main.player._cast(0)
+		_main.player.casting.cast(0)
 	var made := func(type: Variant) -> Array: return level.actors.get_children().filter(func(node: Node) -> bool: return is_instance_of(node, type))
 	_expect("each skill shows its own mark", made.call(GroundCrack).size() == 1 and made.call(IceSpike).size() > 8 and made.call(Hammer).size() == 1)
 	var hammer: Hammer = made.call(Hammer)[0]
@@ -2571,7 +2571,7 @@ func _check_supports() -> void:
 	await _hits_on_row([&"jotunn", &"echo", &"oath"], way, 1.0, true)
 	_expect("each use has its own limit", is_equal_approx(player.health, 10.0 + SkillUse.MAX_HEALING))
 	# Leaving the map before the second hit. The same floor again, so it would land on the target.
-	player._cast(0)
+	player.casting.cast(0)
 	_arena()
 	var target := level.spawn(Level.DRAUGR, player.ground)
 	target.set_process(false)
@@ -2613,13 +2613,13 @@ func _hits_on_row(runes: Array[StringName], way: Vector2, gap: float, twice := f
 		row.append(target)
 	player.health = 10.0
 	player.aim = player.ground + way * gap
-	player._cast(0)
+	player.casting.cast(0)
 	if twice:
 		# A plain skill used before the second hit lands.
 		await process_frame
-		player.skills.append(SkillSpec.build(RuneLibrary.find(&"nifl"), [], []))
-		player.cooldowns.append(0.0)
-		player._cast(player.skills.size() - 1)
+		player.casting.skills.append(SkillSpec.build(RuneLibrary.find(&"nifl"), [], []))
+		player.casting.cooldowns.append(0.0)
+		player.casting.cast(player.casting.skills.size() - 1)
 	for i: int in 150:
 		await process_frame
 	var hits: Array[float] = []
@@ -2748,7 +2748,7 @@ func _check_bolt() -> void:
 		lost.sort()
 		return lost
 	thunderer.aim = crowd[0].ground
-	thunderer._strike_bolt(SkillUse.of(thunderer.skills[0]))
+	thunderer.casting._strike_bolt(SkillUse.of(thunderer.casting.skills[0]))
 	var bolt_wounds: Array = wounds.call()
 	_expect("a bolt strikes four enemies, each softer than the last: %s" % [bolt_wounds], bolt_wounds.size() == 4 and bolt_wounds[3] > bolt_wounds[2] and bolt_wounds[2] > bolt_wounds[1] and bolt_wounds[1] > bolt_wounds[0])
 	_expect("and is seen", _main.find_children("*", "", true, false).any(func(node: Node) -> bool: return node is Bolt))
@@ -2756,15 +2756,15 @@ func _check_bolt() -> void:
 		foe.health = 9000.0
 	storm_arm.sockets[1] = RuneLibrary.find(&"leap")
 	thunderer._refresh()
-	thunderer._strike_bolt(SkillUse.of(thunderer.skills[0]))
+	thunderer.casting._strike_bolt(SkillUse.of(thunderer.casting.skills[0]))
 	_expect("leap sends it to two more", (wounds.call() as Array).size() == 6)
 	# Wherever none of them stands near the end of the bolt's reach.
 	for i: int in 16:
-		thunderer.aim = thunderer.ground + Vector2.from_angle(TAU * i / 16.0) * Player.BOLT_RANGE
-		if _main.level.nearest_enemy(thunderer.aim, Player.BOLT_AIM) == null:
+		thunderer.aim = thunderer.ground + Vector2.from_angle(TAU * i / 16.0) * Casting.BOLT_RANGE
+		if _main.level.nearest_enemy(thunderer.aim, Casting.BOLT_AIM) == null:
 			break
 	var unhurt: Array = wounds.call()
-	thunderer._strike_bolt(SkillUse.of(thunderer.skills[0]))
+	thunderer.casting._strike_bolt(SkillUse.of(thunderer.casting.skills[0]))
 	_expect("aimed at nothing, it strikes nobody", wounds.call() == unhurt)
 	await _close()
 
@@ -2896,7 +2896,7 @@ func _check_rot_and_trail() -> void:
 	for rot_frame: int in 20:
 		await process_frame
 	_expect("one slain beside another bursts on him for 12%% of its health: %.1f of %.1f" % [1000.0 - rot_near.health, rot_worth], absf(1000.0 - rot_near.health - rot_worth) < 0.01)
-	_expect("his dodge would burn for half of his hardest hit: %.1f" % rot_player.fire_damage(), is_equal_approx(rot_player.fire_damage(), rot_player.skills[0].hit_damage() * 0.5) and rot_player.fire_damage() > 0.0)
+	_expect("his dodge would burn for half of his hardest hit: %.1f" % rot_player.fire_damage(), is_equal_approx(rot_player.fire_damage(), rot_player.casting.skills[0].hit_damage() * 0.5) and rot_player.fire_damage() > 0.0)
 	rot_near.health = 1000.0
 	var rot_press := InputEventAction.new()
 	rot_press.action = &"dodge"
@@ -2978,20 +2978,20 @@ func _check_new_supports() -> void:
 	pulled.health = 9000.0
 	var sink_middle := _main.level.map.constrain(pulled.ground + Vector2(70, 0), 14.0)
 	var sink_before := pulled.ground.distance_to(sink_middle)
-	caster._hit_area(SkillUse.of(caster.skills[0]), sink_middle, 150.0)
+	caster.casting._hit_area(SkillUse.of(caster.casting.skills[0]), sink_middle, 150.0)
 	for i: int in 12:
 		await process_frame
 	_expect("a pulling slam drags an enemy to its middle: %d to %d" % [sink_before, pulled.ground.distance_to(sink_middle)], sink_before > 30.0 and pulled.ground.distance_to(sink_middle) < sink_before * 0.6)
 	rune_arm.sockets[1] = RuneLibrary.find(&"pyre")
 	caster._refresh()
 	var unburnt := pulled.health
-	caster._burn_ground(caster.skills[0], pulled.ground)
+	caster.casting._burn_ground(caster.casting.skills[0], pulled.ground)
 	for i: int in 50:
 		await process_frame
 	_expect("a burning slam leaves fire that hurts whoever stays: %d" % roundi(unburnt - pulled.health), pulled.health < unburnt)
 	rune_arm.sockets[1] = RuneLibrary.find(&"eye")
 	caster._refresh()
-	_expect("the eye adds its chance to the skill, and a sure hit is critical", is_equal_approx(caster.skills[0].crit_chance, 0.1) and caster.rolls_crit(1.0) and not caster.rolls_crit(0.0))
+	_expect("the eye adds its chance to the skill, and a sure hit is critical", is_equal_approx(caster.casting.skills[0].crit_chance, 0.1) and caster.casting.rolls_crit(1.0) and not caster.casting.rolls_crit(0.0))
 	await _close()
 
 
@@ -3194,7 +3194,7 @@ func _check_dodge() -> void:
 	for i: int in 55:
 		await process_frame
 	_expect("a long run becomes a sprint", speed.call() > walking * 1.3 and player.sprint() == 1.0)
-	player._cast(0)
+	player.casting.cast(0)
 	await process_frame
 	await process_frame
 	_expect("an attack ends it", is_equal_approx(speed.call(), walking))
@@ -3245,29 +3245,29 @@ func _check_skill_bar() -> void:
 	player.inventory.bracer.sockets[0] = RuneLibrary.find(&"nifl")
 	player.inventory.changed.emit()
 	var skill := -1
-	for i: int in player.skills.size():
-		if player.skills[i].cooldown >= SkillBar.SLOW:
+	for i: int in player.casting.skills.size():
+		if player.casting.skills[i].cooldown >= SkillBar.SLOW:
 			skill = i
 	_expect("there is a slow skill to test", skill >= 0)
 	if skill < 0:
 		await _close()
 		return
-	var id := player.skills[skill].rune.id
+	var id := player.casting.skills[skill].rune.id
 	await process_frame
-	player._cast(skill)
+	player.casting.cast(skill)
 	await process_frame
 	await process_frame
 	var marks := _main.level.actors.get_children().filter(func(child: Node) -> bool: return child is RuneMark)
 	_expect("his rune burns on the floor, under enemy warnings", marks.size() == 1 and marks[0].z_index < -1)
 	_expect("the skill kicks", bar._kicks[id] > 0.0 and bar._flashes[id] == 0.0)
 	var flashed := 0.0
-	for i: int in ceili(player.skills[skill].cooldown * 60.0) + 3:
+	for i: int in ceili(player.casting.skills[skill].cooldown * 60.0) + 3:
 		await process_frame
-		if player.cooldowns[skill] > 0.0:
+		if player.casting.cooldowns[skill] > 0.0:
 			flashed = maxf(flashed, bar._flashes[id])
 	_expect("it flashes when ready, not before", flashed == 0.0 and bar._flashes[id] > 0.0)
 	_expect("the rune on the floor is gone", not is_instance_valid(marks[0]))
-	player._cast(skill)
+	player.casting.cast(skill)
 	await process_frame
 	var rune := player.inventory.bracer.sockets[1]
 	player.inventory.bracer.sockets[1] = null
@@ -3277,7 +3277,7 @@ func _check_skill_bar() -> void:
 	player.inventory.changed.emit()
 	await process_frame
 	_expect("a rune put back doesn't flash", bar._flashes[id] == 0.0)
-	player._cast(skill)
+	player.casting.cast(skill)
 	await process_frame
 	_main.hunt_again()
 	for i: int in 5:
@@ -3543,7 +3543,7 @@ func _check_viking_moves() -> void:
 	var stopped := player.ground
 	await wait.call(60)
 	_expect("he slides a little and settles", player.ground.distance_to(stopped) > 5.0 and player.ground.distance_to(stopped) < 30.0 and absf(body._lean) < 0.005 and absf(body._stretch) < 0.005)
-	for shape: Rune.Shape in Player.CAST_SOUNDS:
+	for shape: Rune.Shape in Casting.SOUNDS:
 		body.swing(shape, Vector2.RIGHT)
 		var most := 0.0
 		for i: int in 60:
@@ -4116,7 +4116,7 @@ func _check_menu_pages() -> void:
 	await _press(&"ui_cancel")
 	await _choose("New hunt")
 	_main = await _wait_for_main()
-	_expect("the next hunt begins with it, and has what he bought", _main != null and _main.bare == &"nifl" and _main.player.skills[0].rune.id == &"nifl" and is_equal_approx(_main.player.max_health(), Bare.health + 3.0)
+	_expect("the next hunt begins with it, and has what he bought", _main != null and _main.bare == &"nifl" and _main.player.casting.skills[0].rune.id == &"nifl" and is_equal_approx(_main.player.max_health(), Bare.health + 3.0)
 		and _main.player.health == _main.player.max_health() and RuneLibrary.pool().size() == bag.known.size())
 	await _close()
 	RuneLibrary.known = [] as Array[StringName]
@@ -4291,7 +4291,7 @@ func _check_armor_effects() -> void:
 	await _screenshot("armor_fire")
 	for i: int in 125:
 		await process_frame
-	var share := (1000.0 - burning.health) / player.skills[0].hit_damage()
+	var share := (1000.0 - burning.health) / player.casting.skills[0].hit_damage()
 	_expect("fire on the ground burns for what it says: %.2f of 0.50" % share, absf(share - 0.5) < 0.02)
 	_expect("and goes out", not level.actors.get_children().any(func(node: Node) -> bool: return node is FireTrail))
 
@@ -5265,18 +5265,18 @@ func _check_auto_fire() -> void:
 	var level := _main.level
 	var player := _main.player
 	player._grace_left = 100.0
-	var mark := level.spawn(Level.DRAUGR, player.ground + Vector2(Player.AUTO_RANGE - 120.0, 0))
+	var mark := level.spawn(Level.DRAUGR, player.ground + Vector2(Casting.AUTO_RANGE - 120.0, 0))
 	mark._speed = 0.0
 	mark.max_health = 1e6
 	mark.health = 1e6
 	for frame: int in 40:
 		await process_frame
-	var idle: bool = mark.health == mark.max_health and player.cooldowns[0] == 0.0
+	var idle: bool = mark.health == mark.max_health and player.casting.cooldowns[0] == 0.0
 	Settings.auto_fire = true
 	for frame: int in 60:
 		await process_frame
 	var struck: bool = mark.health < mark.max_health
-	mark.ground = player.ground + Vector2(Player.AUTO_RANGE + 200.0, 0)
+	mark.ground = player.ground + Vector2(Casting.AUTO_RANGE + 200.0, 0)
 	mark.position = Iso.to_screen(mark.ground)
 	for frame: int in 120:
 		await process_frame
@@ -5288,17 +5288,17 @@ func _check_auto_fire() -> void:
 	lord._speed = 0.0
 	level.boss = lord
 	level.awake.append(lord)
-	player._auto_casts = 0
-	var first_mark := player.auto_mark(mark, 2000.0)
-	player._auto_casts = 1
-	var second_mark := player.auto_mark(mark, 2000.0)
-	var out_of_reach := player.auto_mark(mark, 60.0)
+	player.casting._auto_casts = 0
+	var first_mark := player.casting.auto_mark(mark, 2000.0)
+	player.casting._auto_casts = 1
+	var second_mark := player.casting.auto_mark(mark, 2000.0)
+	var out_of_reach := player.casting.auto_mark(mark, 60.0)
 	level.awake.erase(lord)
-	var asleep_mark := player.auto_mark(mark, 2000.0)
+	var asleep_mark := player.casting.auto_mark(mark, 2000.0)
 	level.boss = null
 	level.enemies.erase(lord)
 	lord.queue_free()
-	player._auto_casts = 0
+	player.casting._auto_casts = 0
 	_expect("with the boss in the fight, in reach and in sight, every second blow of his own hand is at the boss; asleep or out of reach, none is",
 		[first_mark, second_mark, out_of_reach, asleep_mark] == [mark, lord, null, mark])
 	var slam := SkillSpec.new()
@@ -5306,7 +5306,7 @@ func _check_auto_fire() -> void:
 	slam.radius = 100.0
 	_expect("with auto attack off he waits for a key, with it on he strikes the nearest enemy by himself, and none too far off: %s %s %s" % [idle, struck, mark.health == left],
 		idle and struck and mark.health == left)
-	_expect("a slam waits until it would land: %d" % roundi(Player.auto_reach(slam)), Player.auto_reach(slam) == Player.AUTO_SLAM + 80.0 and Player.auto_reach(player.skills[0]) == Player.AUTO_RANGE)
+	_expect("a slam waits until it would land: %d" % roundi(Casting.auto_reach(slam)), Casting.auto_reach(slam) == Casting.AUTO_SLAM + 80.0 and Casting.auto_reach(player.casting.skills[0]) == Casting.AUTO_RANGE)
 	await _close()
 
 
@@ -5379,7 +5379,7 @@ func _check_rebind() -> void:
 		not menu.is_waiting() and dodge.text == "Dodge:  Q" and Keys.name_of(&"skill_3") == "Space" and menu._note.text.contains("In a menu: tab to the left took Space"))
 	_expect("the keys follow, and he has one attack key and no key for a second rune",
 		InputMap.event_is_action(key, &"dodge") and not InputMap.event_is_action(key, &"skill_3") and BuildText.key(0) == "Left click" and BuildText.key(1) == "No key"
-		and Player.SKILL_ACTIONS.size() == 1 and not rows.any(func(row: Button) -> bool: return row.text.contains("rune")))
+		and Casting.ACTIONS.size() == 1 and not rows.any(func(row: Button) -> bool: return row.text.contains("rune")))
 	Keys.reset()
 	Settings._loaded = false
 	Settings.load_once()
@@ -5425,7 +5425,7 @@ func _check_windups() -> void:
 	await _open()
 	var level := _main.level
 	var player := _main.player
-	player.skills.clear()
+	player.casting.skills.clear()
 	Bare.deathless = true
 	var shown: Array[float] = []
 	for scene: PackedScene in [Level.BOSSES[0], Level.BOSSES[1], Level.BOSSES[2]]:
@@ -5460,7 +5460,7 @@ func _check_spearman() -> void:
 		enemy.queue_free()
 	level.enemies.clear()
 	level.awake.clear()
-	player.skills.clear()
+	player.casting.skills.clear()
 	var results: Array = []
 	for how: String in ["stays", "steps", "dodges"]:
 		player._grace_left = 0.0
@@ -5560,7 +5560,7 @@ func _check_muspel() -> void:
 	for old: Mire in level.mires:
 		old.queue_free()
 	level.mires.clear()
-	player.skills.clear()
+	player.casting.skills.clear()
 	var stood := player.ground
 	var fires := func() -> Array: return level.actors.get_children().filter(func(node: Node) -> bool: return node is FireTrail and not node.is_queued_for_deletion())
 	var results: Array = []
@@ -6115,7 +6115,7 @@ func _check_side_weapons() -> void:
 	stood.set_process(false)
 	stood.max_health = 1000.0
 	stood.health = 1000.0
-	var side_had := player.side_skills.size() == 1 and player.skills.is_empty() and player.side_skills[0].rune.id == &"storm"
+	var side_had := player.casting.side_skills.size() == 1 and player.casting.skills.is_empty() and player.casting.side_skills[0].rune.id == &"storm"
 	for i: int in 90:
 		await process_frame
 	_expect("a side weapon fires on its own at what is near, and stands on the HUD beside his skill: %d dealt" % roundi(stood.max_health - stood.health),
@@ -6135,7 +6135,7 @@ func _check_side_weapons() -> void:
 	await process_frame
 	_expect("his first level offers a side weapon as its last card, never his main rune, and taking it arms him: %s" % Growth.title(last),
 		Growth.is_side(last) and Growth.side_rune(last).id != &"mjolnir" and not view.visible and growth.sides() == ([Growth.kind(last)] as Array[int])
-		and player.side_skills.size() == 1 and player.side_skills[0].rune.id == Growth.side_rune(last).id and player.skills.size() == 1)
+		and player.casting.side_skills.size() == 1 and player.casting.side_skills[0].rune.id == Growth.side_rune(last).id and player.casting.skills.size() == 1)
 	# The two buttons under the cards: one deals them anew, a few times a hunt; one lets the level pass.
 	growth.waiting = 1
 	_main._level_up()
@@ -6169,12 +6169,12 @@ func _check_side_weapons() -> void:
 	growth.taken.append(Growth.evolves_with(Growth.SIDE_BASE + 3))
 	player.inventory.changed.emit()
 	await process_frame
-	var wait_before := player.side_skills[0].cooldown
+	var wait_before := player.casting.side_skills[0].cooldown
 	_main.ceremonies = false
 	_main._offer(Choice.new(player.inventory, [Loot.of_artifact(&"whetstone")] as Array[Loot], player.ground))
 	await process_frame
 	_expect("a chest opened evolves his ripe side weapon: %s, ready sooner" % growth.side_title(Growth.SIDE_BASE + 3),
-		growth.is_evolved(Growth.SIDE_BASE + 3) and player.side_skills.size() == 1 and player.side_skills[0].cooldown < wait_before and _main.hud._messages.any(func(line: Variant) -> bool: return str(line).contains("evolves")))
+		growth.is_evolved(Growth.SIDE_BASE + 3) and player.casting.side_skills.size() == 1 and player.casting.side_skills[0].cooldown < wait_before and _main.hud._messages.any(func(line: Variant) -> bool: return str(line).contains("evolves")))
 	await _close()
 
 
@@ -6206,7 +6206,7 @@ func _check_rune_pick() -> void:
 		and skill_words.contains("Skill rune") and skill_words.contains("Taking it destroys"))
 	view.take(view._prizes.find(three[2]))
 	await process_frame
-	_expect("a support he can use goes straight into the bracer and feeds his skill", bag.bracer.sockets.has(support) and player.skills.size() == 1 and player.skills[0].supports.has(support) and not paused)
+	_expect("a support he can use goes straight into the bracer and feeds his skill", bag.bracer.sockets.has(support) and player.casting.skills.size() == 1 and player.casting.skills[0].supports.has(support) and not paused)
 	var second: Array[Loot] = [Loot.of_artifact(&"hide"), Loot.of_rune(skill), Loot.of_rune(support)]
 	_main._offer(Choice.new(bag, second, player.ground, "", false))
 	view._age = view.shown_after()
@@ -6219,7 +6219,7 @@ func _check_rune_pick() -> void:
 	view.take(view._prizes.find(second[1]))
 	await process_frame
 	_expect("a skill rune taken takes the place of the one he cast, which is destroyed, the pick names supports that will not feed it, and a rune he has would grow: %s / %s" % [idle_words, bag.rune_fate(support)],
-		idle_right and not support.supports(skill) and bag.bracer.main_rune() == skill and bag.find_rune(cast_before.id) == null and player.skills.size() == 1 and player.skills[0].rune == skill
+		idle_right and not support.supports(skill) and bag.bracer.main_rune() == skill and bag.find_rune(cast_before.id) == null and player.casting.skills.size() == 1 and player.casting.skills[0].rune == skill
 		and again_words.contains("it becomes level %d" % (level_before + second[2].rune.level)))
 	# Every socket is open and filled: a support he does not have must take the place of one he has.
 	var reach := RuneLibrary.find(&"reach")
@@ -6254,7 +6254,7 @@ func _check_rune_pick() -> void:
 	await process_frame
 	_expect("a support with no socket asks which of his supports it replaces, he may think again, and the one he names is destroyed: %s" % fate,
 		fate.contains("you choose which") and asked and back and not view.visible and not paused and bag.bracer.sockets[socket] == haste and bag.find_rune(&"reach") == null
-		and bag.bracer.sockets.has(support) and player.skills[0].supports.has(haste))
+		and bag.bracer.sockets.has(support) and player.casting.skills[0].supports.has(haste))
 	_main.ceremonies = false
 	await _close()
 
@@ -6278,10 +6278,10 @@ func _check_paper_look() -> void:
 		reset_brings_it and wrapped.call(player) and player.has_node(^"Grain") and kinds.size() >= 3 and not kinds.values().has(false))
 	var cast_before: int = Sound.play_counts.get(&"cast", 0)
 	player.aim = player.ground + Vector2(200, 0)
-	player._cast(0)
+	player.casting.cast(0)
 	for frame: int in 30:
 		await process_frame
-	_expect("wrapped in paper he still casts and walks: nothing of him was lost", player.skills.size() == 1 and is_instance_valid(player.camera) and not player.is_dead())
+	_expect("wrapped in paper he still casts and walks: nothing of him was lost", player.casting.skills.size() == 1 and is_instance_valid(player.camera) and not player.is_dead())
 	# The many are not wrapped: a wrapped body costs a copy of the screen, and a swarm is seventy of them.
 	var foe: Draugr = level.enemies[0]
 	var edge := foe.find_child("Edge", true, false) as PaperEdge

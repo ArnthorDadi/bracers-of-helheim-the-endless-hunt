@@ -185,9 +185,7 @@ func _follow(delta: float) -> void:
 
 func _strike(target: Draugr) -> void:
 	_hit.append(target)
-	var crit := _level.player.rolls_crit(_spec.crit_chance)
-	_use.strike(target, Player.crit_parts(_spec.parts) if crit else _spec.parts, _direction * 90.0, _direction * 90.0, crit)
-	_level.player.heal(_use.healing())
+	_level.player.casting.strike(_use, target, _direction * 90.0, _direction * 90.0)
 	if _returning:
 		return
 	if _pierces_left > 0:

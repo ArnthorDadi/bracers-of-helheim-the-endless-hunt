@@ -1123,7 +1123,7 @@ func _test_crits() -> void:
 	keen.artifacts.take(&"tyr_hand")
 	keen.saga.boons.ranks[8] = 2
 	_check("Tyr's Hand and the well both sharpen his eye", snappedf(keen.stat(&"crit_chance", 0.0), 0.001), 0.14)
-	_check("a critical hit lands twice as hard", Player.crit_parts({&"physical": 10.0, &"fire": 2.0}), {&"physical": 20.0, &"fire": 4.0})
+	_check("a critical hit lands twice as hard", Casting.crit_parts({&"physical": 10.0, &"fire": 2.0}), {&"physical": 20.0, &"fire": 4.0})
 
 
 func _write_text(path: String, text: String) -> void:
@@ -1446,7 +1446,7 @@ func _test_souls() -> void:
 		[CardFace.soul_line(well_bag, 1), CardFace.soul_line(well_bag, 0)], ["You have it in full", "%d more souls buy it" % well_bag.boons.cost(0)])
 	well_bag.souls = 100
 	_check("with the souls for it, a click buys it", CardFace.soul_line(well_bag, 0), "Click to buy it for %d souls" % well_bag.boons.cost(0))
-	_check("the bolt has thunder of its own, and a critical hit a sound", [Player.CAST_SOUNDS[Rune.Shape.BOLT], Sound.EFFECTS.has(&"thunder"), Sound.EFFECTS.has(&"crit"), ResourceLoader.exists("res://assets/audio/sfx/crit.ogg"), ResourceLoader.exists("res://assets/audio/sfx/thunder.ogg")], [&"thunder", true, true, true, true])
+	_check("the bolt has thunder of its own, and a critical hit a sound", [Casting.SOUNDS[Rune.Shape.BOLT], Sound.EFFECTS.has(&"thunder"), Sound.EFFECTS.has(&"crit"), ResourceLoader.exists("res://assets/audio/sfx/crit.ogg"), ResourceLoader.exists("res://assets/audio/sfx/thunder.ogg")], [&"thunder", true, true, true, true])
 	var bolt_rune := RuneLibrary.find(&"storm")
 	var carve_bag := Saga.new()
 	carve_bag.souls = 8
