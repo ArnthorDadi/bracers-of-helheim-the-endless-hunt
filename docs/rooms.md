@@ -86,7 +86,7 @@ each short: `N` names both of that side, `N1` the first of them alone and `N2` t
 
 Things by name. Small: `urn`, `pillar`, `rune_stone`, `ice_spikes`, `boulder`, `anvil`, `brazier`. Great: `skull`,
 `prow`, `sword`, `tree`, `statue`, `ribs`, `furnace`, `stones`. A new one is drawn in `scripts/world/prop.gd` or
-`landmark.gd` and named in `RoomTemplate.THINGS` and `Level.THINGS`.
+`landmark.gd` and named in `RoomTemplate.THINGS` and `StageBuilder.THINGS`.
 
 ## The sets
 
