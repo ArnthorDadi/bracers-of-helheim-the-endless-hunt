@@ -44,6 +44,7 @@ func _initialize() -> void:
 	_test_button_note()
 	_test_low_cards()
 	_test_foes()
+	_test_scripts()
 	_test_layers()
 	_test_palette()
 	_test_carved_letters()
@@ -1790,6 +1791,22 @@ func _test_foes() -> void:
 	# A save knows them by these names, and the lords by their order.
 	_check("the names a save knows them by stand, the lords last", Foes.with_cards().map(func(foe: Foe) -> String: return foe.title), ["Spearmen", "Leapers", "Archers", "Wolves", "Shield-bearers", "Bloated draugr", "Hexers", "Chanters",
 		"Seidkonur", "Sons of Muspel", "Volatile elites", "Twin-souled elites", "Hrodvar, the Barrow Jarl", "Gullveig, the Bone Seer", "Garm, Hound of Hel"])
+
+
+## One that cannot be read says so only when something asks for it, and a play part that cannot be read still ends well.
+func _test_scripts() -> void:
+	var broken: Array[String] = []
+	var folders: Array[String] = ["res://scripts", "res://tests"]
+	while not folders.is_empty():
+		var folder: String = folders.pop_back()
+		for inner: String in DirAccess.get_directories_at(folder):
+			folders.append(folder.path_join(inner))
+		for file: String in DirAccess.get_files_at(folder):
+			if file.ends_with(".gd"):
+				var script := load(folder.path_join(file)) as GDScript
+				if script == null or not script.can_instantiate():
+					broken.append(file)
+	_check("every script can be read, the play parts too", broken, [] as Array[String])
 
 
 func _test_layers() -> void:
