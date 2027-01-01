@@ -1,5 +1,7 @@
 # UI overhaul plan
 
+**Finished, and kept as history.** Every task is done but 15, the owner's own hunt. Much of what the tasks name is gone since: the hall with its well, forge, rune stone and map table, and the older hunt with its merchant, omens, rest sites, blessings and bracer screen. Their files (`well_view.gd`, `merchant_view.gd` and the like) are not in the repo. What holds today is in the [UX rules](ux-rules.md), the [style](style.md) and the [inventory](inventory.md).
+
 Goal: every menu looks and behaves like it belongs with the title screen. The title screen is the approved look.
 
 Background and sources: [../research/game-ui-overhaul-process.md](../research/game-ui-overhaul-process.md).

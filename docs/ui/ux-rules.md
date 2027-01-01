@@ -1,8 +1,8 @@
 # UX rules
 
-What every menu does the same way. Task 2 of the [overhaul plan](overhaul-plan.md). The shared pieces (tasks 7 to 12) build these in; the audits (tasks 29 to 31) check them.
+What every menu does the same way. The shared pieces build these in: `ScreenFrame`, `ChoiceScreen`, `MenuList`, `CarvedButton` and `UiSound`. Pictures of every screen are in the [inventory](inventory.md).
 
-Where a rule changes what the game does today, "Today" says how. Pictures of today are in the [inventory](inventory.md).
+Where the game does not keep a rule today, "Not so today" says how.
 
 ## What a screen must make obvious
 
@@ -10,22 +10,22 @@ At a glance, without reading the body text:
 
 1. **Where he is:** one heading, top left.
 2. **What he can choose, and which one is marked.**
-3. **What it costs or gives, and which keys act.**
+3. **What it costs or gives.**
 
 ## Layout
 
-- **One box.** Everything sits in a 1280×720 box in the middle of the window. A wider or taller window shows more backdrop, never moved content. *Today: station screens are pinned to the top left.*
+- **One box.** Everything sits in a 1280×720 box in the middle of the window. A wider or taller window shows more backdrop, never moved content.
 - **Margins:** 80 px left and right, 48 px top, 32 px bottom.
-- **Heading:** top left of the box, carved. One per screen.
+- **Heading:** top left of the box, carved. One per screen. The collection has none: the book says what it is. *Not so today: the hoard's stands in the middle.*
 - **Sub-line:** one sentence under the heading, quiet colour. Says what to do here, not a story. Optional.
-- **Purse:** on the heading's line, at the right edge of the box. Only the currencies this screen spends. *Today: five different places.*
-- **Hint line:** bottom right of the box, quiet colour, on every screen: `Arrows  choose    Enter  select    Esc  back`. A screen adds its own keys to the left of these. A screen with no way back leaves "Esc back" out. *Today: three forms, and none on the screens that stop a fight.*
-- **Choices:** in the middle. Lists in one column, and cards in one column too, but for the collectable cards (`DealtCard`: level up and the hoard), which stand side by side, three at most.
+- **Purse:** on the heading's line, at the right edge of the box. Only what this screen spends. Souls are the only money, and the collection the only screen that spends them.
+- **Hint line:** bottom right of the box, quiet colour, and only for a key he could not guess. That the arrows choose, Enter takes and Esc goes back goes without saying: the line that said so on every screen was taken out on 2026-12-27.
+- **Choices:** in the middle. Lists in one column, and cards in one column too, but for the collectable cards (`DealtCard`), which stand side by side: three at most on level up and in the hoard, and six to a page in the collection's book.
 
 ## How many choices
 
 - **Cards:** at most 4 in a column. More becomes a list.
-- **List rows:** at most 12 on screen. More scrolls, and the list shows that it does.
+- **List rows:** at most 12 on screen. More scrolls, and the list shows that it does. *Not so today: Settings has 13, and does not scroll.*
 - **Buttons beside the main choice** (reroll, skip, leave): at most 2, below the cards, smaller than a card.
 
 ## Keys
@@ -35,30 +35,31 @@ The same on every screen. He can change the keys; these are the actions.
 | Action | Keys as shipped | Does |
 |---|---|---|
 | Move | Arrows, and the move keys (W A S D) | Next choice. Up and down in a column. Left and right change a slider, or step between buttons or collectable cards side by side. |
-| Accept | Enter, Space, left click | Takes the marked choice. This is the engine's fixed accept action; the dodge key does not accept. *Today: the hoard also takes the dodge key.* |
+| Accept | Enter, Space, left click | Takes the marked choice. This is the engine's fixed accept action; the dodge key does not accept. *Not so today: the hoard also takes the dodge key.* |
 | Back | Esc | One step back: sub-page to page, page to game. |
 | Tab left, tab right | Q, E | On tabbed screens only. |
 
 - **The mouse marks what it is over** and a click takes it. Keys and mouse always agree on which choice is marked.
 - **A row of collectable cards:** left and right walk it round the ends. Down goes to the buttons under it, one by one, and then back to the card he was on.
-- **Lists and columns wrap:** down from the last is the first. Where buttons stand under the cards, cards and buttons are one loop: down from the last card is the left button, down from a button is the first card, up from the first card is the left button. Left and right step between buttons side by side and do nothing on a card. *Today: menus wrap; choice screens stop on up and down, and left and right walk the cards round.*
-- **A choice he cannot take stays visible**, dimmed, says why ("12 more renown carves it"), and can be marked but not taken. Accept on it plays the deny sound. *Today: menus skip a row he cannot take.*
+- **Lists and columns wrap:** down from the last is the first. Where buttons stand under the cards, cards and buttons are one loop: down from the last card is the left button, down from a button is the first card, up from the first card is the left button. Left and right step between buttons side by side and do nothing on a card.
+- **A choice he cannot take stays visible**, dimmed, says why ("Need 12 more souls"), and can be marked but not taken. Accept on it plays the deny sound.
 
 ## Screens that stop a fight
 
-Level up and the hoard.
+Level up, the hoard, and the card that shows an enemy he meets for the first time.
 
 - **The game pauses** when one opens and runs again when it closes. The screen does this itself; no caller has to.
-- **It does not listen for 0.6 seconds** after it opens, for keys or mouse, so a blow he was throwing does not choose for him: left click is both attack and accept. The cards show that they are not ready (dimmed), then light. *Today: 0.3, 0.4 and 0.6 on different screens.*
+- **It does not listen for 0.6 seconds** after it opens, for keys or mouse, so a blow he was throwing does not choose for him: left click is both attack and accept. Level up's cards still turn over for a while after that: a press then turns them all, and takes none. *Not so today: the hoard waits 0.3.*
 - **Nothing behind it takes input** while it is open.
 - **Esc where there is a way out** (hoard's "Leave them all") takes that way out.
-- **Esc where there is none** (level up) opens the pause menu over the screen. He can always reach settings or leave the game; he cannot skip the choice. Closing the pause menu comes back to the choice with the game still paused, and the 0.6 seconds start again. "Back to the menu" is not shown there: leaving would lose the choice, so the pause menu says "Choose first, then you can leave." *Today: Esc does nothing there.*
-- **The hoard** opens its own way: the 0.6 seconds guard the key that lands the spinning pictures, and Esc leaves only once they have landed.
+- **Esc where there is none** (level up) opens the pause menu over the screen. He can always reach settings or leave the game; he cannot skip the choice. Closing the pause menu comes back to the choice with the game still paused, and the 0.6 seconds start again. "Back to the menu" is not shown there: leaving would lose the choice, so the pause menu says "Choose first, then you can leave."
+- **The hoard** opens its own way: the wait guards the key that turns all its cards over at once, and Esc leaves only once they are turned.
+- **The card of an enemy** has nothing to choose: accept, a click or Esc goes on to the next one met, or back to the fight.
 
 ## Backdrop and the HUD
 
-- **A full screen hides the HUD** and the minimap, and dims the game behind it to one strength. *Today: four backdrop strengths (0.78, 0.8, 0.84, 0.96); only the hoard hides the HUD.*
-- **The pause menu** dims the game and hides the HUD the same way.
+- **A full screen hides the HUD** and the minimap, and dims the game behind it to one strength.
+- **The pause menu** dims the game the same way. *Not so today: the HUD shows through it, faintly.*
 - **A side panel** (stage cleared) is part of the HUD and hides nothing.
 
 ## Text
@@ -78,10 +79,9 @@ Level up and the hoard.
 
 ## Picked while writing this
 
-The plan left these open. They are choices, not facts, and cheap to change before task 8:
+These were choices, not facts:
 
 - Purse at the right of the heading's line.
-- Hint line bottom right, as on the title.
-- 0.6 seconds of not listening, the longest in use today.
+- 0.6 seconds of not listening, the longest in use at the time.
 - Lists wrap.
 - Esc on a forced choice opens the pause menu.

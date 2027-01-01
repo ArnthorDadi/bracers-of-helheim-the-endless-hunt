@@ -2,6 +2,8 @@
 
 Researched 2026-12-30.
 
+Built since: the first hunt teaches itself (`Main.LESSON`, and the `learn_` drawings in `data/rooms/`), and a card shows each enemy the first time he meets it (`MeetView`). The suggestions below are what was proposed, not a description of the game.
+
 How to read this: every link was opened during the research unless marked. Pages were read through a fetch tool that summarises, so check the page before quoting one publicly. I searched Steam patch notes for words like "tutorial" and "new players" through Steam's public news feed, because the linked pages need a browser to show their text. "Unverified" means from memory. "Snippet only" means I saw it in a search result but not on the page. The last section is my inference.
 
 ## Summary

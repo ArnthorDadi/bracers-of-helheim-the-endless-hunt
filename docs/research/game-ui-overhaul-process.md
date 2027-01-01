@@ -2,6 +2,8 @@
 
 Researched 2026-12-25. The repo had no notes folder, so this file starts `docs/research/`.
 
+The research stands. "Applied to this project" at the end describes the game as it was that day and is history: the work was done by the [overhaul plan](../ui/overhaul-plan.md), and many of the screens and files it names are gone.
+
 How to read the citations: every link below was opened during this research unless it sits in the "Could not verify" section. Pages were read through a fetch tool that returns a summary with quotes, so short quotes are as that tool relayed them; check the page before quoting one publicly. The last section, "Applied to this project", is my inference and is not sourced fact.
 
 ## Summary

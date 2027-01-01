@@ -45,6 +45,7 @@ func _initialize() -> void:
 	_test_low_cards()
 	_test_foes()
 	_test_scripts()
+	_test_docs()
 	_test_layers()
 	_test_palette()
 	_test_carved_letters()
@@ -1807,6 +1808,43 @@ func _test_scripts() -> void:
 				if script == null or not script.can_instantiate():
 					broken.append(file)
 	_check("every script can be read, the play parts too", broken, [] as Array[String])
+
+
+## The pages that say how the game is now name files, scripts and what is in them. Those that are history may name what is
+## gone: the research, the overhaul plan, and the last part of the inventory. Numbers and behaviour are not checked.
+func _test_docs() -> void:
+	var gone: Array[String] = []
+	var pages: Array[String] = ["res://docs/economy.md", "res://docs/rooms.md", "res://docs/ui/style.md", "res://docs/ui/ux-rules.md", "res://docs/ui/inventory.md"]
+	for file: String in DirAccess.get_files_at("res://docs/decisions"):
+		pages.append("res://docs/decisions".path_join(file))
+	var classes := {}
+	for named: Dictionary in ProjectSettings.get_global_class_list():
+		classes[String(named["class"])] = named["path"]
+	var link := RegEx.create_from_string("\\]\\(([^)#:]+)\\)")
+	var code := RegEx.create_from_string("`([^`\\n]+)`")
+	var member := RegEx.create_from_string("^([A-Z]\\w+)\\.(\\w+)")
+	for page: String in pages:
+		var text := FileAccess.get_file_as_string(page).get_slice("# How it was before the overhaul", 0)
+		_check("%s is there" % page, text != "", true)
+		for found: RegExMatch in link.search_all(text):
+			if not FileAccess.file_exists(page.get_base_dir().path_join(found.get_string(1)).simplify_path()):
+				gone.append("%s: %s" % [page.get_file(), found.get_string(1)])
+		for found: RegExMatch in code.search_all(text):
+			var words := found.get_string(1)
+			var of := member.search(words)
+			if words.get_extension() in ["gd", "gdshader"] and not words.contains(" "):
+				# A page may leave out the folder, or the "scripts" before it.
+				var there := ["res://", "res://scripts/", "res://scripts/menu/", "res://scripts/world/"].any(func(folder: String) -> bool: return FileAccess.file_exists(folder + words))
+				if not there:
+					gone.append("%s: %s" % [page.get_file(), words])
+			elif of != null and classes.has(of.get_string(1)):
+				# What it inherits is not looked for: a page names the script that holds the thing.
+				var source := FileAccess.get_file_as_string(classes[of.get_string(1)])
+				if RegEx.create_from_string("\\b(func|var|const|signal|enum|class) %s\\b|\\benum [^}]*\\b%s\\b" % [of.get_string(2), of.get_string(2)]).search(source) == null:
+					gone.append("%s: %s" % [page.get_file(), words])
+			elif of != null and not ClassDB.class_exists(of.get_string(1)):
+				gone.append("%s: %s" % [page.get_file(), words])
+	_check("what the docs name is there", gone, [] as Array[String])
 
 
 func _test_layers() -> void:

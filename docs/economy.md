@@ -1,10 +1,10 @@
 # Souls: every price and reward
 
-Read from the code on 2026-12-31 (branch `feat/collection-tabs`), with the shipped numbers: 9 stages, nothing
-changed in `balance.cfg`. Souls are the only currency.
+Counted from the code on 2027-01-01, with the shipped numbers: 9 stages, nothing changed in `balance.cfg`. Souls are the only currency.
 
-Where the numbers live: `scripts/loot/inventory.gd` (card prices, removal prices, souls for a boss and for a mint
-enemy), `scripts/loot/boons.gd` (upgrades), `scripts/bare.gd` (number of stages).
+Where the numbers live: `scripts/loot/saga.gd` (card prices, removal prices, souls for a boss and for a legendary
+enemy), `scripts/loot/boons.gd` (upgrades), `scripts/loot/keeping.gd` (rarity, and worn, plain and mint),
+`scripts/bare.gd` (number of stages).
 
 ## How time is counted
 
@@ -97,20 +97,20 @@ With both removed the card also comes legendary 10 times in 100 instead of 4. Th
 |---|---|---|---|---|---|---|---|
 | 6-soul rune | 31 | 6 | 12 | 18 | 0.56 | 1.2 | 3.0 |
 | 12-soul rune | 6 | 12 | 24 | 36 | 1.1 | 2.4 | 6.0 |
-| 6-soul artifact | 19 | 6 | 12 | 18 | 0.56 | 1.2 | 3.0 |
+| 6-soul artifact | 21 | 6 | 12 | 18 | 0.56 | 1.2 | 3.0 |
 | 12-soul artifact | 13 | 12 | 24 | 36 | 1.1 | 2.4 | 6.0 |
 | Secondary weapon | 7 | 12 | 24 | 36 | 1.1 | 2.4 | 6.0 |
 | Level-up card | 7 | 6 | 12 | 18 | 0.56 | 1.2 | 3.0 |
-| **Both, all 83 cards** | | | | **1962** | **61** | **131** | **327** |
+| **Both, all 85 cards** | | | | **1998** | **62** | **133** | **333** |
 
 ### Everything
 
 | Sink | Souls | Share | Full wins |
 |---|---|---|---|
 | Upgrades | 239 | 9% | 7.5 |
-| Cards | 486 | 19% | 15.2 |
-| Removals | 1962 | 73% | 61 |
-| **All** | **2687** | | **84** |
+| Cards | 486 | 18% | 15.2 |
+| Removals | 1998 | 73% | 62 |
+| **All** | **2723** | | **85** |
 
 ## Rarity
 
@@ -142,7 +142,7 @@ Still standing:
 
 1. **Both versions out makes every drop of that card mint.** 18 or 36 souls a card. Strong for a favourite main
    rune; the price is the same whether the card matters or not.
-2. **Removals are seven tenths of everything.** 1962 of 2687 souls. Meant as the long tail after upgrades and cards
+2. **Removals are seven tenths of everything.** 1998 of 2723 souls. Meant as the long tail after upgrades and cards
    are done at about 23 full wins.
 3. **The last boss pays 9 of 32.** A hunt that falls at stage 8 gets 23.
 4. **One price for every support rune and every plain artifact.** 6 souls, whatever it does.

@@ -237,8 +237,7 @@ func _draw_picture(canvas: CanvasItem, prize: Loot, rect: Rect2) -> void:
 		ItemArt.draw_count(canvas, rect, prize.rune.level)
 
 
-## How rare a prize's card looks, by the places of Growth.TIERS. Prizes have no rarity of their own: it is a look and
-## nothing more. An artifact with a great boon and a price is legendary, a rune is epic, the rest are plain.
+## How rare a prize is, by the places of Growth.TIERS: its card shows it.
 static func rank_of(prize: Loot) -> int:
 	return prize.rare
 

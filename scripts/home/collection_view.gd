@@ -1,15 +1,15 @@
 class_name CollectionView
 extends ScreenFrame
-## A page of the start menu, in six tabs, and every thing on it a collectable card (DealtCard): the upgrades his souls
-## buy, the main and the support runes his souls carve, the artifacts and the secondary weapons he has held, and the
-## enemies he has met. Q and E go between the tabs. The cards of a tab lie side by side, as large as they all fit,
-## and the one the mark is on is shown at its full size beside them, with a line under it for what a click does.
+## A page of the start menu, a book with a ribbon for each of its seven tabs, and every thing in it a collectable card
+## (DealtCard): the upgrades his souls buy, the main and the support runes his souls carve, the artifacts and the
+## secondary weapons he has held, the enemies he has met, and the cards a level offers. Q and E go between the
+## tabs. The cards of a tab lie side by side on its pages, and the one he clicks is lifted off the page, large.
 ## A secondary weapon he has never held and an enemy he has never met lie face down. A rune he does not know and an
 ## artifact he has never held are shown, dimmed, with their price: souls buy them.
 ## A rune, an artifact and a secondary weapon are shown as the best of that card he has held on any hunt: worn,
 ## plain or mint (Saga.best).
-## The button under the shown card buys an upgrade, a rune or an artifact, and makes a main rune he knows the one
-## every hunt begins with. A click on a card only takes the mark to that button.
+## The button under the lifted card buys an upgrade, a rune or an artifact, and makes a main rune he knows the one
+## every hunt begins with.
 
 const TITLES: Array[String] = ["Upgrades", "Main skills", "Support skills", "Artifacts", "Secondary weapons", "Enemies", "Level-up cards"]
 ## Under the heading while a tab is open: what its cards are and how he comes by them.
