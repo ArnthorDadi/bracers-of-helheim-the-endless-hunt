@@ -71,7 +71,7 @@ var max_health := 1.0
 ## The name of its scene, set as it comes: what the dev menu knows it by.
 var kind: StringName = &"draugr"
 var damage := 8.0
-## Touching him hurts (Bare.touch_of), and not again for so many seconds. The wound-up blow stays the hard one.
+## Touching him hurts (touch_damage), and not again for so many seconds. The wound-up blow stays the hard one.
 const TOUCH_WAIT := 1.0
 var _touch_wait := 0.0
 var radius := RADIUS
@@ -191,9 +191,9 @@ func setup(p_level: Fight, at: Vector2) -> void:
 
 ## What one who stands here has: health, damage and speed. An elite has its name's numbers whatever it is an elite of.
 func strength() -> Vector3:
-	var own := Bare.numbers_of(Foes.elites()[elite_at].id if elite_at >= 0 else kind)
+	var own := FoeNumbers.numbers_of(Foes.elites()[elite_at].id if elite_at >= 0 else kind)
 	if is_champion:
-		own.x = Bare.champion_health
+		own.x = DeadNumbers.champion_health
 	return Bare.in_round(own, stage_from())
 
 
@@ -204,7 +204,7 @@ func stage_from() -> int:
 
 ## What his touch takes from the hunter.
 func touch_damage() -> float:
-	return damage * Bare.touch_share / 100.0
+	return damage * DeadNumbers.touch_share / 100.0
 
 
 ## He has the plain numbers of his kind (Foe). As hurt as he was before: the dev menu turns them while he stands
@@ -227,8 +227,8 @@ func card_title() -> String:
 
 ## Settles how he is kept from his roll: no better than one step above the best of his kind ever slain.
 func grade() -> void:
-	kept = Keeping.within(Saga.BEST_ENEMY + card_title(), rolled) if card_title() != "" and Keeping.reach != null else Keeping.WORN
-	rare = Keeping.within_rare(Saga.BEST_ENEMY + card_title(), rolled_rare) if card_title() != "" and Keeping.reach != null else 0
+	kept = Keeping.within(Saga.BEST_ENEMY + card_title(), rolled) if card_title() != "" and Keeping.is_limited() else Keeping.WORN
+	rare = Keeping.within_rare(Saga.BEST_ENEMY + card_title(), rolled_rare) if card_title() != "" and Keeping.is_limited() else 0
 	_light_rim()
 
 
@@ -382,7 +382,7 @@ func _process(delta: float) -> void:
 			return
 	# Drawing again every frame would be over a quarter of the work in a swarm.
 	ward_left = maxf(0.0, ward_left - delta)
-	_soaked_left = Bare.soak_time if level.soaks_at(ground) else maxf(0.0, _soaked_left - delta)
+	_soaked_left = GroundNumbers.soak_time if level.soaks_at(ground) else maxf(0.0, _soaked_left - delta)
 	var marks := Vector4i(int(_state == State.WINDUP) + 2 * int(is_soaked()), ailments.burn_stacks(), int(ailments.shock > 0.0), int(ward_left > 0.0))
 	if marks != _marks:
 		_marks = marks
@@ -392,10 +392,10 @@ func _process(delta: float) -> void:
 ## Lava under him burns him too, once he is awake: a pack that sleeps in it is still there when the hunter comes.
 func _scald() -> void:
 	var mire := level.mire_at(ground)
-	if mire == null or mire.kind != Mire.Kind.LAVA or Bare.lava_foes <= 0.0:
+	if mire == null or mire.kind != Mire.Kind.LAVA or GroundNumbers.lava_foes <= 0.0:
 		return
-	_lava_left = Bare.lava_wait
-	var burn := Bare.lava_foes * (Bare.soaked(&"fire") if is_soaked() else 1.0)
+	_lava_left = GroundNumbers.lava_wait
+	var burn := GroundNumbers.lava_foes * (GroundNumbers.soaked(&"fire") if is_soaked() else 1.0)
 	_flash = maxf(_flash, hit_flash * 0.6)
 	level.add_effect(DamageNumber.create(position + Vector2(0, 10.0 - bar_height), burn, Mire.LAVA_LIGHT, 0.8))
 	_lose_health(burn)
@@ -445,7 +445,7 @@ func take_hit(parts: Dictionary, knockback: Vector2, fling := knockback, crit :=
 	var dealt := 0.0
 	var wet := is_soaked()
 	for element: StringName in parts:
-		dealt += parts[element] * (Bare.soaked(element) if wet else 1.0)
+		dealt += parts[element] * (GroundNumbers.soaked(element) if wet else 1.0)
 	dealt *= ailments.damage_taken()
 	if ward_left > 0.0:
 		dealt *= WARD
@@ -562,7 +562,7 @@ func _touch(delta: float) -> void:
 
 ## How near he must be, middle to middle, to be hurt by its touch.
 func touch_range() -> float:
-	return radius + Player.RADIUS + Bare.touch_reach
+	return radius + Player.RADIUS + DeadNumbers.touch_reach
 
 
 func _show_swipe(color: Color) -> void:

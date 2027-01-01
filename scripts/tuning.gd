@@ -239,6 +239,15 @@ static func shown(row: Array, value: float) -> String:
 	return _share(value) if row[2] else _plain(value)
 
 
+## A thing of several numbers on one line: those that were turned, or behind a ";" all of them when none was.
+static func entry(id: StringName, parts: Dictionary[String, String], turned: Array[String]) -> String:
+	var shown: PackedStringArray = []
+	for part: String in parts:
+		if turned.is_empty() or turned.has(part):
+			shown.append("\"%s\": %s" % [part, parts[part]])
+	return "%s%s={%s}" % [";" if turned.is_empty() else "", id, ", ".join(shown)]
+
+
 ## All of them for the file, a thing to a line.
 static func written() -> PackedStringArray:
 	var lines: PackedStringArray = []
@@ -251,7 +260,7 @@ static func written() -> PackedStringArray:
 				parts[String(row[0])] = str(snappedf(now(of, id, row), 0.00001))
 				if not is_equal_approx(now(of, id, row), row[6]):
 					own.append(String(row[0]))
-			lines.append(Bare.entry(id, parts, own))
+			lines.append(entry(id, parts, own))
 	return lines
 
 

@@ -24,6 +24,9 @@ var saga := Saga.new():
 		saga.changed.connect(bless)
 		bless()
 var rng := RandomNumberGenerator.new()
+## What he was last dressed in, runes with their levels and artifacts: all he has beyond it he found.
+var _worn: Dictionary[StringName, int] = {}
+var _worn_relics: Array[StringName] = []
 
 
 func _init() -> void:
@@ -31,6 +34,47 @@ func _init() -> void:
 	rng.randomize()
 	bracer.socket_count = 1
 	bracer.sockets[0] = RuneLibrary.find(&"mjolnir")
+
+
+## His skill rune and the supports that fit it, in a bracer of their own whose grade gives nothing, and his artifacts.
+## With `keep` what he has found in this run stays his: the dev menu dresses him again at every change.
+func dress(main: StringName, keep := false) -> void:
+	# What he has by finds alone: whole runes, and levels of those he began with.
+	var grown: Dictionary[StringName, int] = {}
+	var relics: Array[StringName] = []
+	if keep:
+		for rune: Rune in bracer.sockets:
+			if rune != null and rune.level > _worn.get(rune.id, 0):
+				grown[rune.id] = rune.level - _worn.get(rune.id, 0)
+		relics.assign(artifacts.held.filter(func(id: StringName) -> bool: return not _worn_relics.has(id)))
+	var had := _worn.duplicate()
+	_worn.clear()
+	_worn_relics.assign(Build.artifacts)
+	RuneLibrary.choose(main)
+	bracer.sockets.fill(null)
+	bracer.sockets[0] = RuneLibrary.find(main)
+	bracer.sockets[0].level = Build.levels[0] + grown.get(main, 0)
+	_worn[main] = Build.levels[0]
+	bracer.socket_count = 1
+	for i: int in Build.supports.size():
+		var rune := RuneLibrary.find(Build.supports[i]) if Build.supports[i] != &"" else null
+		if rune != null and rune.supports(bracer.sockets[0]):
+			rune.level = Build.levels[i + 1] + grown.get(rune.id, 0)
+			_worn[rune.id] = Build.levels[i + 1]
+			bracer.sockets[bracer.socket_count] = rune
+			bracer.socket_count += 1
+	for id: StringName in grown:
+		var rune := RuneLibrary.find(id)
+		if not had.has(id) and not _worn.has(id) and rune.supports(bracer.sockets[0]) and bracer.socket_count < Bracer.MAX_SOCKETS:
+			rune.level = grown[id]
+			bracer.sockets[bracer.socket_count] = rune
+			bracer.socket_count += 1
+	artifacts.held.assign(Build.artifacts)
+	for id: StringName in relics:
+		if not Build.artifacts.has(id):
+			artifacts.held.append(id)
+	bless()
+	changed.emit()
 
 
 ## An artifact is his for the whole run: nothing is replaced, and his skills have it at once.
@@ -270,7 +314,7 @@ func stat(id: StringName, base: float) -> float:
 
 
 func max_health() -> float:
-	return maxf(1.0, stat(&"max_health", Bare.health))
+	return maxf(1.0, stat(&"max_health", HunterNumbers.health))
 
 
 func crit_chance() -> float:
@@ -278,8 +322,8 @@ func crit_chance() -> float:
 
 
 func run_speed() -> float:
-	return stat(&"move_speed", Bare.run_speed)
+	return stat(&"move_speed", HunterNumbers.run_speed)
 
 
 func max_dodges() -> int:
-	return int(stat(&"dodges", Bare.dodges))
+	return int(stat(&"dodges", HunterNumbers.dodges))

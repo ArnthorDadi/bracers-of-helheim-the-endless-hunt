@@ -3,7 +3,7 @@ extends Node2D
 ## A patch of mud, ice, water or lava on the floor: a place to lead the dead through, and one not to be caught in.
 ## Mud slows whoever walks in it. It sticks to his boots: he stays slow and his dodge short for a while
 ## after (Player). On ice he slides the way he came until he is off it. Water slows a little, carries lightning, and soaks
-## whoever was in it: for a while lightning does more to him and fire less (Bare.soaked).
+## whoever was in it: for a while lightning does more to him and fire less (GroundNumbers.soaked).
 ## Lava slows, and burns whoever stands in it, him (Player) and the dead (Draugr).
 ## A dodge begun outside crosses any of them at full speed.
 ## It covers whole tiles of the floor and is cut from paper like the rest of the world: a sheet laid on the stones,
@@ -54,7 +54,7 @@ const OUTER_WATER := 0.55
 
 ## Lightning that strikes one of the dead in water runs through the pool: every other one standing in it takes
 ## this share of the blow's lightning, and he himself a small share if he stands in it, never more than
-## Bare.shock. A pool carries one such charge every ARC_WAIT seconds.
+## GroundNumbers.shock. A pool carries one such charge every ARC_WAIT seconds.
 const ARC_SHARE := 0.6
 const ARC_HIM := 0.15
 const ARC_WAIT := 0.8
@@ -223,8 +223,8 @@ func slow() -> float:
 		Kind.ICE:
 			return 1.0
 		Kind.LAVA:
-			return Bare.lava_speed / 100.0
-	return Bare.mud_speed / 100.0
+			return GroundNumbers.lava_speed / 100.0
+	return GroundNumbers.mud_speed / 100.0
 
 
 ## Drops that run off one who is soaked, down both his sides. `age` moves them; one that stays still does not.

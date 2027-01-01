@@ -54,8 +54,8 @@ func _initialize() -> void:
 		_out = args[1]
 	seed(1)
 	Settings.path = ""
-	Bare.path = ""
-	Bare.old_path = ""
+	BalanceFile.path = ""
+	BalanceFile.old_path = ""
 	_run.call_deferred()
 
 
@@ -186,6 +186,9 @@ func _run() -> void:
 		await _choose("Quit")
 		await create_timer(1.0).timeout
 		_expect("Quit closes the game", false)
+	# The bot's runs may be turned from outside (BARE); a check puts back what it turned, or the next one is played on it.
+	if not _part.begins_with("bare"):
+		_expect("the checks left every number as they found it: %s" % Balance.told(Build.skill), not Balance.is_tuned() and not Build.deathless)
 	quit(1 if _failed else 0)
 
 
@@ -237,9 +240,9 @@ func _one_map(runes: Array) -> void:
 	inventory.changed.emit()
 	_main.start_map(1, 11)
 	# These ask whether a skill can clear a stage, not whether the bot can stay alive on it.
-	Bare.deathless = _part != "still" and _part != "start"
+	Build.set_deathless(_part != "still" and _part != "start")
 	var time := await _play_map(_part == "still")
-	Bare.deathless = false
+	Build.set_deathless(false)
 	if _part == "still":
 		_expect("standing still gets you killed", _main.player.is_dead())
 	elif _part != "start":
@@ -284,7 +287,7 @@ func _bare_run(map_seed: int) -> void:
 	if knobs.size() == 2:
 		for foe: Foe in Foes.all:
 			for column: int in 2:
-				Bare.set_kind(foe.id, column, Bare.kind_shipped(foe.id)[column] * knobs[column])
+				FoeNumbers.set_kind(foe.id, column, FoeNumbers.kind_shipped(foe.id)[column] * knobs[column])
 	var only := OS.get_environment("BARE_SKILLS").split(",", false)
 	for skill: Array in Bare.SKILLS:
 		if not only.is_empty() and not only.has(String(skill[0])):
@@ -292,7 +295,7 @@ func _bare_run(map_seed: int) -> void:
 		seed(map_seed)
 		await _open("", skill[0])
 		_main.level.locks = true
-		_main.level.levels = Bare.level_ups
+		_main.level.levels = Build.level_ups
 		# How much of his health each stage took, in how many hits, and how much of it once its boss was up.
 		var took: Array = [0, 0.0, 0.0]
 		_main.player.hurt.connect(func(share: float) -> void:
@@ -300,7 +303,7 @@ func _bare_run(map_seed: int) -> void:
 			took[1] += share
 			if _main.level.sealed:
 				took[2] += share)
-		for stage: int in range(1, Bare.length + 1):
+		for stage: int in range(1, StageNumbers.length + 1):
 			took.assign([0, 0.0, 0.0])
 			var time := await _play_map(false)
 			var won := _main.fall_screen.is_ending()
@@ -311,7 +314,7 @@ func _bare_run(map_seed: int) -> void:
 			print("    level %d, %d of the dead left standing" % [_main.player.inventory.growth.level(), _main.level.left()])
 			print("    %d hits took %.0f%%, %.0f%% of it with the boss up" % [took[0], took[1] * 100.0, took[2] * 100.0])
 			# BARE_ON=1 goes on after a fall, with the levels he had, to see how the later stages stand.
-			if not won and _main.level.depth == stage and OS.get_environment("BARE_ON") != "" and stage < Bare.length:
+			if not won and _main.level.depth == stage and OS.get_environment("BARE_ON") != "" and stage < StageNumbers.length:
 				_main._start_bare_stage(stage + 1)
 				await process_frame
 				continue
@@ -377,7 +380,7 @@ func _check_finds() -> void:
 	await _frames(5)
 	_expect("with all of them off a chest is empty and the fight goes on", not view.visible and not paused)
 	_main.dev_menu.switch_all(true)
-	_expect("and all can be switched on again", Bare.switched_off.is_empty() and level.relic_prizes(Vector2.ZERO, false).size() == 3)
+	_expect("and all can be switched on again", Build.switched_off.is_empty() and level.relic_prizes(Vector2.ZERO, false).size() == 3)
 	# A boss's runes, until every socket is taken.
 	for stage: int in range(1, 5):
 		if stage > 1:
@@ -420,6 +423,7 @@ func _check_finds() -> void:
 	await process_frame
 	_expect("a new run begins with none of it", bag.artifacts.held.is_empty() and bag.bracer.supports().is_empty() and level.depth == 1)
 	_main.ceremonies = false
+	Balance.reset()
 	await _close()
 
 
@@ -488,7 +492,7 @@ func _check_first_hunt() -> void:
 	var met := _main.keep.met
 	player.use_mouse = false
 	level.levels = false
-	Bare.deathless = true
+	Build.set_deathless(true)
 	Settings.auto_fire = false
 	await _frames(30)
 	_expect("a first hunt has four lessons to give: %s" % [level.lessons], level.lessons == Main.LESSONS)
@@ -595,7 +599,7 @@ func _check_first_hunt() -> void:
 	_main.forget_lessons()
 	_expect("Show hints again: everything is told anew", met.is_empty() and _main.lessons_left() == Main.LESSONS)
 	# The first fall says what is not lost.
-	Bare.deathless = false
+	Build.set_deathless(false)
 	player.fall_now("a test")
 	await _frames(5)
 	_expect("the first fall says that souls stay", _main.fall_screen.lesson.contains("Souls") and met.has("lesson: fall"))
@@ -607,7 +611,7 @@ func _check_first_hunt() -> void:
 	player.fall_now("a test")
 	await _frames(5)
 	_expect("the second fall does not, and gives nothing", _main.fall_screen.lesson == "" and _main.keep.souls == price)
-	Bare.deathless = false
+	Build.set_deathless(false)
 	await _close()
 
 
@@ -625,7 +629,7 @@ func _check_rounds() -> void:
 	_main._start_bare_stage(4)
 	await process_frame
 	var jarl := level.boss as Jarl
-	_expect("in the second round he has as much more health and damage as the round gives: %.0f, %.1f" % [jarl.max_health, jarl.damage], jarl.has_learned() and is_equal_approx(jarl.max_health, roundf(1120.0 * (1.0 + Bare.round_health / 100.0))) and is_equal_approx(jarl.damage, snappedf(44.0 * (1.0 + Bare.round_damage / 100.0), 0.1)))
+	_expect("in the second round he has as much more health and damage as the round gives: %.0f, %.1f" % [jarl.max_health, jarl.damage], jarl.has_learned() and is_equal_approx(jarl.max_health, roundf(1120.0 * (1.0 + DeadNumbers.round_health / 100.0))) and is_equal_approx(jarl.damage, snappedf(44.0 * (1.0 + DeadNumbers.round_damage / 100.0), 0.1)))
 	await _alone_with(jarl)
 	for between: bool in [false, true]:
 		player.place(jarl.ground + Vector2(200.0, 0.0))
@@ -689,8 +693,8 @@ func _check_rounds() -> void:
 	await process_frame
 	var names: Array = level.guards.map(func(one: Draugr) -> String: return one.elite_name)
 	_expect("champions hold the arena, no two alike: %s" % [names], level.boss == null and level.guards.size() == 4 and names.all(func(one: String) -> bool: return names.count(one) == 1))
-	_expect("with their own health: %.0f" % level.guards[0].max_health, level.guards.all(func(one: Draugr) -> bool: return is_equal_approx(one.max_health, roundf(Bare.champion_health * (1.0 + 2.0 * Bare.round_health / 100.0)))))
-	_expect("they wait", level.is_timed() == (level.timed and Bare.minutes > 0.0) and level.is_guarded() and level.guards.all(func(one: Draugr) -> bool: return not level.awake.has(one)))
+	_expect("with their own health: %.0f" % level.guards[0].max_health, level.guards.all(func(one: Draugr) -> bool: return is_equal_approx(one.max_health, roundf(DeadNumbers.champion_health * (1.0 + 2.0 * DeadNumbers.round_health / 100.0)))))
+	_expect("they wait", level.is_timed() == (level.timed and StageNumbers.minutes > 0.0) and level.is_guarded() and level.guards.all(func(one: Draugr) -> bool: return not level.awake.has(one)))
 	for enemy: Draugr in level.enemies.duplicate():
 		if not level.is_guard(enemy):
 			enemy.take_hit({&"physical": 1e9}, Vector2.ZERO)
@@ -760,7 +764,7 @@ func _check_rounds() -> void:
 					came.append([Foes.boss_at(lord.title), roundi(lord.max_health), lord.has_learned()])
 					lord._timer = 100.0
 			most = maxi(most, level.lords().size())
-			if level.lords().size() == Bare.lords_most or level.coming.is_empty() and level._entering < 0.0:
+			if level.lords().size() == StageNumbers.lords_most or level.coming.is_empty() and level._entering < 0.0:
 				if i % 40 == 0 and not level.lords().is_empty():
 					if stage == 9 and met.size() == 6:
 						await _screenshot("phases_nine")
@@ -774,7 +778,7 @@ func _check_rounds() -> void:
 				break
 		var wanted: Array = []
 		for one: Vector2i in Bare.lords_of(stage):
-			wanted.append([one.x, roundi([1120.0, 1140.0, 1000.0][one.x] * (1.0 + (one.y - 1) * Bare.round_health / 100.0)), one.y > 1])
+			wanted.append([one.x, roundi([1120.0, 1140.0, 1000.0][one.x] * (1.0 + (one.y - 1) * DeadNumbers.round_health / 100.0)), one.y > 1])
 		_expect("stage %d: %d bosses, each as in its own phase, three at once at most: %s" % [stage, wanted.size(), came], came == wanted and most == 3)
 		_expect("stage %d: then the way on opens" % stage, (level.portal != null or Bare.is_last(stage)) and not level.sealed)
 	await _close()
@@ -897,12 +901,12 @@ func _check_bare() -> void:
 		is_equal_approx(player.casting.skills[0].cooldown, 1.3) and is_equal_approx(player.casting.skills[0].hit_damage(), 59.0) and is_equal_approx(RuneLibrary.find(&"jotunn").damage, 59.0))
 	# A number of an enemy is the number: what it says is what he has, and what his blow takes.
 	var off: Array = level.enemies.filter(func(one: Draugr) -> bool:
-		var has := Bare.numbers_of(Foes.elites()[one.elite_at].id if one.elite_at >= 0 else one.kind)
+		var has := FoeNumbers.numbers_of(Foes.elites()[one.elite_at].id if one.elite_at >= 0 else one.kind)
 		return one.max_health != has.x or one.damage != has.y or absf(one._speed / has.z - 1.0) > 0.16)
 	_expect("each has the plain numbers of its kind: %s" % [off], off.is_empty())
 	var before_blow := player.health
 	player._grace_left = 0.0
-	player.take_damage(Bare.numbers_of(&"draugr").y)
+	player.take_damage(FoeNumbers.numbers_of(&"draugr").y)
 	_expect("a blow takes its number from him", is_equal_approx(before_blow - player.health, 6.0))
 	player.health = player.max_health()
 	player._grace_left = 0.0
@@ -917,7 +921,7 @@ func _check_bare() -> void:
 	_expect("no hit burns, chills or shocks", foe.ailments.burn_stacks() == 0 and not foe.ailments.is_chilled() and foe.ailments.shock == 0.0)
 	var places: Array = [level.biome.kind]
 	var bosses: Array = [level.boss_kind]
-	for stage: int in range(1, Bare.length + 1):
+	for stage: int in range(1, StageNumbers.length + 1):
 		player.health = 20.0
 		# Champions, or bosses who join one after the other: until nobody keeps the way shut.
 		for i: int in 1500:
@@ -932,7 +936,7 @@ func _check_bare() -> void:
 			await process_frame
 			# Whoever is still up does not decide this check.
 			player.health = 20.0
-		if stage == Bare.length:
+		if stage == StageNumbers.length:
 			break
 		_expect("stage %d: its boss leaves the way on and no choice" % stage, level.portal != null and not _main.hoard_view.visible and not level.picks_wait())
 		_expect("stage %d: with levels off he takes no rise" % stage, player.inventory.growth.taken.is_empty())
@@ -945,7 +949,7 @@ func _check_bare() -> void:
 			if level.depth > stage or _main.fall_screen.is_ending():
 				break
 		# An artifact he found may leave him less than that at most.
-		_expect("the next stage follows at once, and he brings his wounds: %.1f health, stage %d" % [player.health, level.depth], level.depth == stage + 1 and player.health == minf(20.0, player.max_health()) and player.health < Bare.health and not paused)
+		_expect("the next stage follows at once, and he brings his wounds: %.1f health, stage %d" % [player.health, level.depth], level.depth == stage + 1 and player.health == minf(20.0, player.max_health()) and player.health < HunterNumbers.health and not paused)
 		places.append(level.biome.kind)
 		bosses.append(level.boss_kind)
 	places.sort()
@@ -977,7 +981,7 @@ func _check_plain_start() -> void:
 	var bracer := player.inventory.bracer
 	var plain := func() -> bool:
 		return bracer.boons.is_empty() and bracer.supports().is_empty()
-	_expect("his bracer gives nothing", plain.call() and player.max_health() == Bare.health and player.crit_chance() == 0.0 and player.casting.skills[0].hit_damage() == Bare.RUNES[&"mjolnir"][0])
+	_expect("his bracer gives nothing", plain.call() and player.max_health() == HunterNumbers.health and player.crit_chance() == 0.0 and player.casting.skills[0].hit_damage() == Bare.RUNES[&"mjolnir"][0])
 	# Three in a row before him, two of them shoulder to shoulder.
 	for enemy: Draugr in _main.level.enemies.duplicate():
 		enemy.ground = Vector2(-9999, -9999)
@@ -1006,7 +1010,7 @@ func _check_lock_on() -> void:
 		var level := _main.level
 		var player := _main.player
 		Settings.auto_fire = false
-		Bare.deathless = true
+		Build.set_deathless(true)
 		level.levels = false
 		for enemy: Draugr in level.enemies.duplicate():
 			enemy.ground = Vector2(-9999, -9999)
@@ -1107,7 +1111,7 @@ func _check_lock_on() -> void:
 				and not Growth.new().side_offers().has(Growth.SIDE_BASE + Growth.SIDE.find(&"lance")))
 			_expect("what leaps is", RuneLibrary.pool().any(func(rune: Rune) -> bool: return rune.id == &"leap") and Artifacts.can_be_found(&"claw") and Artifacts.can_be_found(&"gleipnir"))
 		process_frame.disconnect(pin)
-		Bare.deathless = false
+		Build.set_deathless(false)
 		await _close()
 	Settings.auto_fire = auto
 
@@ -1164,7 +1168,7 @@ func _check_hrim() -> void:
 			room = clear
 			way = line
 	var turn := way.angle()
-	Bare.deathless = true
+	Build.set_deathless(true)
 	var stand := func(offset: Vector2) -> Draugr:
 		var foe := level.spawn(Foes.of(&"draugr").scene(), player.ground + offset.rotated(turn))
 		foe.ground = player.ground + offset.rotated(turn)
@@ -1301,7 +1305,7 @@ func _check_hrim() -> void:
 	await _frames(3)
 	_expect("he has it again on the next stage", not spear.is_out() and spear.visible)
 	Settings.auto_fire = auto
-	Bare.deathless = false
+	Build.set_deathless(false)
 	await _close()
 	# For the others nothing is changed.
 	await _open()
@@ -1333,17 +1337,17 @@ func _check_scarce_health() -> void:
 	var odds: Array = [often.call(1, 0.05), often.call(3, 0.05), often.call(4, 1.0), often.call(9, 0.5), often.call(4, 0.05)]
 	_expect("springs come from phase 2 on, one stage in three, a little oftener to the nearly dead: %s" % [odds],
 		odds[0] == 0.0 and odds[1] == 0.0 and absf(odds[2] - 33.0) < 3.0 and absf(odds[3] - 33.0) < 3.0 and absf(odds[4] - 45.0) < 3.0)
-	var chance := Bare.spring_chance
-	var shrines := Bare.shrine_chance
-	Bare.shrine_chance = 0.0
-	Bare.spring_chance = 100.0
+	var chance := StageNumbers.spring_chance
+	var shrines := StageNumbers.shrine_chance
+	Balance.set_number(&"shrine_chance", 0.0)
+	Balance.set_number(&"spring_chance", 100.0)
 	_main._start_bare_stage(4)
 	var sure := [level.springs.size(), level.map.plan.of_kind(RoomPlan.Kind.SIDE).size()]
-	Bare.spring_chance = 0.0
+	Balance.set_number(&"spring_chance", 0.0)
 	_main._start_bare_stage(4)
 	_expect("a stage has a room for the spring only when there is one", sure == [1, 2] and level.springs.is_empty() and level.map.plan.of_kind(RoomPlan.Kind.SIDE).size() == 1)
-	Bare.spring_chance = chance
-	Bare.shrine_chance = shrines
+	Balance.set_number(&"spring_chance", chance)
+	Balance.set_number(&"shrine_chance", shrines)
 	# Nothing that heals for nothing is ever offered.
 	var dice := RandomNumberGenerator.new()
 	var found := {}
@@ -1415,7 +1419,7 @@ func _check_bare_rooms() -> void:
 	kinds.sort()
 	var twice := range(1, kinds.size()).any(func(i: int) -> bool: return kinds[i] == kinds[i - 1])
 	var sides := plan.of_kind(RoomPlan.Kind.SIDE).size()
-	_expect("%d rooms: a monument in %d of them, no two the same" % [plan.rooms.size(), kinds.size()], kinds.size() == Bare.monuments and kinds.size() < plan.of_kind(RoomPlan.Kind.FIGHT).size() and not twice
+	_expect("%d rooms: a monument in %d of them, no two the same" % [plan.rooms.size(), kinds.size()], kinds.size() == StageNumbers.monuments and kinds.size() < plan.of_kind(RoomPlan.Kind.FIGHT).size() and not twice
 		and level.landmarks.all(func(mark: Landmark) -> bool: return level.map.room_at(DungeonMap.to_cell(mark.ground)).kind == RoomPlan.Kind.FIGHT))
 	_expect("every side room holds something, with a light before it, and the gate is lit", sides == 1 + int(level.has_shrine) and level.springs.is_empty() and level.chests_here == sides and level.doorlights.size() == sides + 1
 		and level.doorlights.all(func(light: Doorlight) -> bool: return light.is_lit() and level.map.is_floor(DungeonMap.to_cell(light.ground))))
@@ -1494,18 +1498,18 @@ func _check_finding_the_way() -> void:
 
 ## A shrine's chest costs blood and never the last of it. Further in, the dead come in waves. No clock runs.
 func _check_shrine_and_waves() -> void:
-	var chance := Bare.shrine_chance
-	Bare.shrine_chance = 100.0
+	var chance := StageNumbers.shrine_chance
+	Balance.set_number(&"shrine_chance", 100.0)
 	await _open()
 	_main.ceremonies = true
 	var level := _main.level
 	var player := _main.player
 	Settings.auto_fire = false
 	level.levels = false
-	_expect("no clock runs on a floor of rooms", not level.is_timed() and Bare.minutes == 0.0)
-	Bare.minutes = 5.0
+	_expect("no clock runs on a floor of rooms", not level.is_timed() and StageNumbers.minutes == 0.0)
+	Balance.set_number(&"minutes", 5.0)
 	_expect("but one can be set", level.is_timed() and level.stage_time() == 300.0)
-	Bare.minutes = 0.0
+	Balance.set_number(&"minutes", 0.0)
 	var shrine := level.shrine
 	_expect("a shrine stands in a side room of its own", shrine != null and level.map.room_at(DungeonMap.to_cell(shrine.ground)).kind == RoomPlan.Kind.SIDE and level.doorlights.any(func(light: Doorlight) -> bool: return light.holds_what == &"blood"))
 	player.health = player.max_health() * 0.2
@@ -1519,11 +1523,11 @@ func _check_shrine_and_waves() -> void:
 	await _until_shown(_main.hoard_view)
 	_expect("from one who has it she takes a fifth, and offers three artifacts: %.1f" % player.health, shrine.opened and is_equal_approx(player.health, player.max_health() * 0.8) and _main.hoard_view._prizes.size() == 3)
 	await _close()
-	Bare.shrine_chance = chance
+	Balance.set_number(&"shrine_chance", chance)
 	await _open()
 	level = _main.level
 	player = _main.player
-	Bare.deathless = true
+	Build.set_deathless(true)
 	level.levels = false
 	level.locks = true
 	var fights := level.map.plan.of_kind(RoomPlan.Kind.FIGHT)
@@ -1544,7 +1548,7 @@ func _check_shrine_and_waves() -> void:
 			break
 	_expect("but when few are left, and the room stays shut", level.shut_room == deep and level._ambushes_in(deep).size() == waves - 1 and level.graves > 0)
 	Settings.auto_fire = true
-	Bare.deathless = false
+	Build.set_deathless(false)
 	await _close()
 
 
@@ -1610,10 +1614,10 @@ func _check_shut_rooms() -> void:
 	await _open()
 	var level := _main.level
 	var player := _main.player
-	Bare.deathless = true
+	Build.set_deathless(true)
 	Settings.auto_fire = false
 	level.locks = true
-	level.levels = Bare.level_ups
+	level.levels = Build.level_ups
 	var stood := level.enemies.size()
 	await _frames(400)
 	_expect("nobody comes while he stands at the start: %d" % level.enemies.size(), level.enemies.size() == stood and level.awake.is_empty() and level.shut_room == null)
@@ -1722,14 +1726,14 @@ func _check_shut_rooms() -> void:
 	_main._start_bare_stage(2)
 	_expect("the next stage begins open", level.shut_room == null and level.cleared_rooms.is_empty())
 	Settings.auto_fire = true
-	Bare.deathless = false
+	Build.set_deathless(false)
 	await _close()
 
 
 ## The dev menu: what is turned there holds at once, is kept, and goes back.
 func _check_dev() -> void:
-	Bare.path = "user://playtest_dev_%d.cfg" % OS.get_process_id()
-	DirAccess.remove_absolute(Bare.path)
+	BalanceFile.path = "user://playtest_dev_%d.cfg" % OS.get_process_id()
+	DirAccess.remove_absolute(BalanceFile.path)
 	await _open()
 	var menu: DevMenu = _main.dev_menu
 	var player := _main.player
@@ -1741,9 +1745,9 @@ func _check_dev() -> void:
 	await process_frame
 	await process_frame
 	_expect("P opens it over the stopped fight", menu.visible and paused)
-	_expect("nothing is changed at first", not Bare.is_tuned())
+	_expect("nothing is changed at first", not Balance.is_tuned())
 	# Everything on the pages is explained, and asking changes nothing.
-	var silent: Array = Bare.NUMBERS.filter(func(row: Array) -> bool: return DevWords.number(row).length() < 40 or DevWords.number_now(_main, row[0]) == "")
+	var silent: Array = Balance.NUMBERS.filter(func(row: Array) -> bool: return DevWords.number(row).length() < 40 or DevWords.number_now(_main, row[0]) == "")
 	silent.append_array(Foes.all.filter(func(foe: Foe) -> bool: return foe.told == "" or DevWords.enemy(_main, foe.id) == "" or DevWords.enemy_short(_main, foe.id) == "").map(func(foe: Foe) -> StringName: return foe.id))
 	_expect("every number and every enemy is explained: %s" % [silent], silent.is_empty())
 	var asked_before := [player.casting.skills[0].hit_damage(), player.max_health(), player.inventory.artifacts.held.size(), level.depth, level.enemies.size()]
@@ -1797,12 +1801,12 @@ func _check_dev() -> void:
 	_expect("passing over it is not yet pointing at it", menu._lit != tile)
 	await _frames(20)
 	var named := (tile.get_node(^"Line/Words").get_child(0) as Label).text
-	_expect("pointing at a rune tells about it before it is chosen: %s" % named, menu._place == 1 and menu._list.get_child(0).get_child_count() > 15 and menu._title.text == named and menu._now.text.contains("Without") and Bare.supports[0] == &"")
+	_expect("pointing at a rune tells about it before it is chosen: %s" % named, menu._place == 1 and menu._list.get_child(0).get_child_count() > 15 and menu._title.text == named and menu._now.text.contains("Without") and Build.supports[0] == &"")
 	await _screenshot("dev_runes")
 	await _click(tile)
 	await process_frame
 	await process_frame
-	_expect("pressing it takes it", RuneLibrary.find(Bare.supports[0]).title == named and player.inventory.bracer.supports().size() == 1 and (places.call()[1].get_node(^"Line/Words").get_child(0) as Label).text == named)
+	_expect("pressing it takes it", RuneLibrary.find(Build.supports[0]).title == named and player.inventory.bracer.supports().size() == 1 and (places.call()[1].get_node(^"Line/Words").get_child(0) as Label).text == named)
 	menu.choose_rune(1, &"")
 	# A number is turned in its field, and one still being typed holds when the page is left.
 	menu.show_tab(DevMenu.Page.PLAYER)
@@ -1813,17 +1817,17 @@ func _check_dev() -> void:
 	typed.get_line_edit().text = "140"
 	await _press(&"skill_4")
 	await process_frame
-	_expect("a number being typed holds when he leaves", is_equal_approx(Bare.health, 140.0) and menu._tab == DevMenu.Page.ENEMIES)
+	_expect("a number being typed holds when he leaves", is_equal_approx(HunterNumbers.health, 140.0) and menu._tab == DevMenu.Page.ENEMIES)
 	menu.turn(&"health", 30.0)
 	await _check_dev_parts(menu)
 	# Every number of the table can be turned and is what it was turned to.
-	var stuck: Array = Bare.NUMBERS.filter(func(row: Array) -> bool:
+	var stuck: Array = Balance.NUMBERS.filter(func(row: Array) -> bool:
 		var goal: float = row[3] + row[5] * 2.0
-		Bare.set_number(row[0], goal)
-		var took := is_equal_approx(float(Bare.number(row[0])), goal)
-		Bare.set_number(row[0], float(Bare.shipped(row[0])))
+		Balance.set_number(row[0], goal)
+		var took := is_equal_approx(float(Balance.number(row[0])), goal)
+		Balance.set_number(row[0], float(Balance.shipped(row[0])))
 		return not took)
-	_expect("each number turns: %s" % [stuck], stuck.is_empty() and Bare.changed().is_empty())
+	_expect("each number turns: %s" % [stuck], stuck.is_empty() and Balance.changed().is_empty())
 	var foe: Draugr = level.enemies.filter(func(one: Draugr) -> bool: return one.kind == &"draugr" and one.elite_name == "")[0]
 	var was := [foe.max_health, foe.damage, level.boss.max_health, level.boss.damage, player.casting.skills[0].hit_damage(), player.casting.skills[0].cooldown]
 	player.health = player.max_health() * 0.5
@@ -1838,33 +1842,33 @@ func _check_dev() -> void:
 	seed(4)
 	var late := level.spawn(Foes.of(&"draugr").scene(), foe.ground)
 	_expect("whoever comes later is as strong", late.max_health == 26.0 and late.damage == 11.0)
-	Bare.supports[0] = &"splinter"
-	Bare.levels[0] = 5
-	Bare.levels[1] = 3
+	Build.set_support(0, &"splinter")
+	Build.set_level(0, 5)
+	Build.set_level(1, 3)
 	menu._dress()
 	_expect("a support rune and levels change his skill", player.casting.skills[0].projectiles == 3 and player.inventory.bracer.supports().size() == 1 and player.inventory.bracer.supports()[0].level == 3 and player.inventory.bracer.main_rune().level == 5)
 	for page: int in [DevMenu.Page.PLAYER, DevMenu.Page.STAGES, DevMenu.Page.TOOLS]:
 		menu.show_tab(page)
 		await _frames(3)
 		await _screenshot("dev_%s" % DevMenu.TITLES[page].to_lower())
-	Bare.deathless = true
+	Build.set_deathless(true)
 	player.take_damage(1000.0)
 	_expect("he can be kept from harm", is_equal_approx(player.health, 150.0))
-	Bare.deathless = false
-	var told := Bare.told(_main.bare)
+	Build.set_deathless(false)
+	var told := Balance.told(_main.bare)
 	_expect("it says what was changed", told.contains("support = splinter, level 3") and told.contains("health = 300.0 (was 30.0)") and not told.contains("run_speed"))
 	Input.parse_input_event(key)
 	await process_frame
 	await process_frame
 	_expect("P goes back to the fight", not menu.visible and not paused)
-	var text := FileAccess.get_file_as_string(Bare.path)
+	var text := FileAccess.get_file_as_string(BalanceFile.path)
 	_expect("the file has every number, rune and enemy, a line each, those not turned as remarks", text.contains("\nhealth=300.0\n") and text.contains("\n;run_speed=235.0\n") and text.contains("supports=[\"splinter\", ") and text.contains("\n;archer={\"health\": 9.0, \"damage\": 9.0, \"speed\": 190.0, \"first_stage\": 2}\n"))
 	# As if the game was started again.
-	Bare.reset()
-	_expect("a reset is the shipped game", not Bare.is_tuned())
-	Bare._loaded = false
-	Bare.load_once()
-	_expect("all of it is kept", is_equal_approx(Bare.health, 300.0) and Bare.numbers_of(&"draugr") == Vector3(26.0, 11.0, 185.0) and Bare.supports[0] == &"splinter" and Bare.levels[0] == 5)
+	Balance.reset()
+	_expect("a reset is the shipped game", not Balance.is_tuned())
+	BalanceFile._loaded = false
+	BalanceFile.load_once()
+	_expect("all of it is kept", is_equal_approx(HunterNumbers.health, 300.0) and FoeNumbers.numbers_of(&"draugr") == Vector3(26.0, 11.0, 185.0) and Build.supports[0] == &"splinter" and Build.levels[0] == 5)
 	menu.go_to_stage(3)
 	await process_frame
 	_expect("it goes to a stage, with the build", level.depth == 3 and not paused and player.casting.skills[0].projectiles == 3)
@@ -1883,7 +1887,7 @@ func _check_dev() -> void:
 	menu.open()
 	menu.reset()
 	menu.close()
-	_expect("reset, he and the dead are as shipped", not Bare.is_tuned() and is_equal_approx(player.max_health(), 30.0) and player.casting.skills[0].rune.id == &"jotunn")
+	_expect("reset, he and the dead are as shipped", not Balance.is_tuned() and is_equal_approx(player.max_health(), 30.0) and player.casting.skills[0].rune.id == &"jotunn")
 	# One kind alone, and artifacts.
 	menu.open()
 	_main._start_bare_stage(2)
@@ -1915,14 +1919,14 @@ func _check_dev() -> void:
 	await _screenshot("dev_enemies")
 	menu._back.pressed.emit()
 	await _frames(2)
-	_expect("one enemy goes back to what it ships as, and no other", archer.max_health == 9.0 and not menu._back.visible and not Bare.kinds.has(&"archer") and level.boss.max_health == 500.0 and (menu._own.find_children("*", "SpinBox", true, false)[0] as SpinBox).value == 9.0)
+	_expect("one enemy goes back to what it ships as, and no other", archer.max_health == 9.0 and not menu._back.visible and not FoeNumbers.is_turned(&"archer") and level.boss.max_health == 500.0 and (menu._own.find_children("*", "SpinBox", true, false)[0] as SpinBox).value == 9.0)
 	menu._own.find_children("*", "SpinBox", true, false)[0].value = 30.0
 	_expect("a slider turns it", archer.max_health == 30.0 and menu._back.visible)
 	# Every kind has its usual first stage, and one can be let in early or kept out.
-	_expect("each kind has its usual first stage, and leapers and spearmen come at once", Bare._first_stage(&"leaper") == 1 and Bare._first_stage(&"spearman") == 1
-		and [&"archer", &"bloated", &"warlock", &"wolf", &"chanter", &"shield_bearer", &"hexer"].all(func(kind: StringName) -> bool: return Bare._first_stage(kind) > 1))
+	_expect("each kind has its usual first stage, and leapers and spearmen come at once", FoeNumbers.first_stage(&"leaper") == 1 and FoeNumbers.first_stage(&"spearman") == 1
+		and [&"archer", &"bloated", &"warlock", &"wolf", &"chanter", &"shield_bearer", &"hexer"].all(func(kind: StringName) -> bool: return FoeNumbers.first_stage(kind) > 1))
 	menu.turn_kind(&"hexer", 3, 1.0)
-	menu.turn_kind(&"archer", 3, Bare.NEVER)
+	menu.turn_kind(&"archer", 3, FoeNumbers.NEVER)
 	_main._start_bare_stage(2)
 	_expect("hexers can come early and archers never", level.enemies.any(func(one: Draugr) -> bool: return one.kind == &"hexer") and not level.enemies.any(func(one: Draugr) -> bool: return one is Archer))
 	menu.show_tab(DevMenu.Page.ARTIFACTS)
@@ -1936,7 +1940,7 @@ func _check_dev() -> void:
 	var fourth := menu._list.get_child(0).get_child(3)
 	var fourth_id: StringName = Artifacts.ALL[3][0]
 	var its_switch := fourth.get_node(^"Line/Switch") as Button
-	var was_held := Bare.artifacts.duplicate()
+	var was_held := Build.artifacts.duplicate()
 	var middle := its_switch.get_global_rect().get_center()
 	for down: bool in [true, false]:
 		var click := InputEventMouseButton.new()
@@ -1946,26 +1950,26 @@ func _check_dev() -> void:
 		click.global_position = middle
 		root.push_input(click, true)
 	await _frames(2)
-	_expect("a click on its switch takes it out of the run, and does not hold it", Bare.switched_off == ([fourth_id] as Array[StringName]) and its_switch.text == "Off" and Bare.artifacts == was_held and menu._does.text.contains("Switched off"))
+	_expect("a click on its switch takes it out of the run, and does not hold it", Build.switched_off == ([fourth_id] as Array[StringName]) and its_switch.text == "Off" and Build.artifacts == was_held and menu._does.text.contains("Switched off"))
 	await _screenshot("dev_artifacts")
 	_expect("a long list scrolls", menu._list.get_v_scroll_bar().max_value > menu._list.size.y * 2.0)
-	_expect("all of it is told", Bare.told(_main.bare).contains("artifacts = mask, gungnir") and Bare.told(_main.bare).contains("hexer: first_stage = 1 (was 7)"))
+	_expect("all of it is told", Balance.told(_main.bare).contains("artifacts = mask, gungnir") and Balance.told(_main.bare).contains("hexer: first_stage = 1 (was 7)"))
 	menu.close()
-	Bare.reset()
-	Bare._loaded = false
-	Bare.load_once()
+	Balance.reset()
+	BalanceFile._loaded = false
+	BalanceFile.load_once()
 	_main._start_bare()
-	_expect("so is what was switched off", Bare.switched_off == ([fourth_id] as Array[StringName]) and Bare.is_tuned())
-	_expect("and kept for the next run", player.inventory.artifacts.held.size() == 2 and Bare.kind_row(&"hexer")[3] == 1 and Bare.kind_row(&"archer")[0] == 30.0)
+	_expect("so is what was switched off", Build.switched_off == ([fourth_id] as Array[StringName]) and Balance.is_tuned())
+	_expect("and kept for the next run", player.inventory.artifacts.held.size() == 2 and FoeNumbers.kind_row(&"hexer")[3] == 1 and FoeNumbers.kind_row(&"archer")[0] == 30.0)
 	menu.hold(&"gungnir", false)
 	_expect("one can be put away", player.inventory.artifacts.held == ([&"mask"] as Array[StringName]))
 	menu.open()
 	menu.show_tab(0)
 	menu.reset()
 	menu.close()
-	_expect("a reset takes them all", Bare.switched_off.is_empty() and not Bare.is_tuned() and player.inventory.artifacts.held.is_empty() and is_equal_approx(player.max_health(), 30.0))
+	_expect("a reset takes them all", Build.switched_off.is_empty() and not Balance.is_tuned() and player.inventory.artifacts.held.is_empty() and is_equal_approx(player.max_health(), 30.0))
 	# Rises, as in a hunt: a level gained offers a choice, and what he takes is his.
-	_expect("levels are on as it ships", Bare.level_ups and level.levels)
+	_expect("levels are on as it ships", Build.level_ups and level.levels)
 	_main._start_bare()
 	_main.ceremonies = true
 	level.shard_luck = 100.0
@@ -1983,7 +1987,7 @@ func _check_dev() -> void:
 	_main.level_view.close()
 	paused = false
 	_expect("what he takes is his", growth.taken.size() == 1)
-	Bare.reset()
+	Balance.reset()
 	_main._start_bare()
 	_expect("a new run starts without it", player.inventory.growth.taken.is_empty() and level.levels)
 	level.shard_luck = 1.0
@@ -1995,57 +1999,57 @@ func _check_dev() -> void:
 	menu.turn(&"run_speed", 300.0)
 	menu.choose_rune(0, &"storm")
 	await _frames(40)
-	var now := FileAccess.get_file_as_string(Bare.path)
+	var now := FileAccess.get_file_as_string(BalanceFile.path)
 	_expect("what nobody turned is only a remark there, so it follows the game", now.contains("\n;health=30.0\n") and now.contains("\n;draugr={\"health\": 13.0") and now.contains("\n;mjolnir={") and not now.contains("\nhealth="))
 	_expect("a change is in the file at once, and the skill", now.contains("\nrun_speed=300.0\n") and now.contains("skill=\"storm\""))
 	menu.close()
 	_expect("and back when it closes", _main.hud.visible)
-	_write(Bare.path, now.replace("run_speed=300.0", "run_speed=320").replace(";wolf={\"health\": 9.0", "wolf={\"health\": 22"))
+	_write(BalanceFile.path, now.replace("run_speed=300.0", "run_speed=320").replace(";wolf={\"health\": 9.0", "wolf={\"health\": 22"))
 	menu.open()
 	menu.close()
-	_expect("looking alone does not write over it", FileAccess.get_file_as_string(Bare.path).contains("run_speed=320"))
-	Bare.load_now()
-	_expect("a file changed elsewhere holds", is_equal_approx(Bare.run_speed, 320.0) and Bare.kind_row(&"wolf")[0] == 22.0 and Bare.skill == &"storm")
+	_expect("looking alone does not write over it", FileAccess.get_file_as_string(BalanceFile.path).contains("run_speed=320"))
+	BalanceFile.load_now()
+	_expect("a file changed elsewhere holds", is_equal_approx(HunterNumbers.run_speed, 320.0) and FoeNumbers.kind_row(&"wolf")[0] == 22.0 and Build.skill == &"storm")
 	# A merge left unfinished is not written over.
 	var torn := "<<<<<<< HEAD\n[numbers]\nhealth=200.0\n=======\nhealth=300.0\n>>>>>>> other\n"
-	_write(Bare.path, torn)
-	Bare.load_now()
-	Bare.health = 500.0
-	_expect("a file that cannot be read is left alone", Bare.unreadable and not Bare.save() and FileAccess.get_file_as_string(Bare.path) == torn)
+	_write(BalanceFile.path, torn)
+	BalanceFile.load_now()
+	Balance.set_number(&"health", 500.0)
+	_expect("a file that cannot be read is left alone", BalanceFile.unreadable and not BalanceFile.save() and FileAccess.get_file_as_string(BalanceFile.path) == torn)
 	# What was turned before the file was in the repo comes along, once.
-	DirAccess.remove_absolute(Bare.path)
-	Bare.old_path = Bare.path + ".before"
-	_write(Bare.old_path, "[numbers]\n\nhealth=250.0\n\n[build]\n\nsupports=Array[StringName]([&\"splinter\", &\"\", &\"\", &\"\"])\nlevels=Array[int]([3, 1, 1, 1, 1])\nlevel_ups=false\nartifacts=Array[StringName]([&\"pelt\"])\nkinds=Dictionary[StringName, Array]({\n&\"archer\": [3.0, 1.0, 1.0, 2]\n})\n")
-	Bare.load_now()
-	_expect("the old file is taken over, its times made plain numbers", is_equal_approx(Bare.health, 250.0) and Bare.supports[0] == &"splinter" and Bare.levels[0] == 3 and Bare.artifacts == ([&"pelt"] as Array[StringName]) and Bare.kind_row(&"archer")[0] == 27.0 and Tuning.count() == 0
-		and FileAccess.get_file_as_string(Bare.path).contains("health=250.0") and not FileAccess.file_exists(Bare.old_path))
-	DirAccess.remove_absolute(Bare.old_path + ".old")
-	Bare.old_path = ""
+	DirAccess.remove_absolute(BalanceFile.path)
+	BalanceFile.old_path = BalanceFile.path + ".before"
+	_write(BalanceFile.old_path, "[numbers]\n\nhealth=250.0\n\n[build]\n\nsupports=Array[StringName]([&\"splinter\", &\"\", &\"\", &\"\"])\nlevels=Array[int]([3, 1, 1, 1, 1])\nlevel_ups=false\nartifacts=Array[StringName]([&\"pelt\"])\nkinds=Dictionary[StringName, Array]({\n&\"archer\": [3.0, 1.0, 1.0, 2]\n})\n")
+	BalanceFile.load_now()
+	_expect("the old file is taken over, its times made plain numbers", is_equal_approx(HunterNumbers.health, 250.0) and Build.supports[0] == &"splinter" and Build.levels[0] == 3 and Build.artifacts == ([&"pelt"] as Array[StringName]) and FoeNumbers.kind_row(&"archer")[0] == 27.0 and Tuning.count() == 0
+		and FileAccess.get_file_as_string(BalanceFile.path).contains("health=250.0") and not FileAccess.file_exists(BalanceFile.old_path))
+	DirAccess.remove_absolute(BalanceFile.old_path + ".old")
+	BalanceFile.old_path = ""
 	# So is one from when the repo had them as times something: harder, slower and with one enemy and one rune turned.
-	_write(Bare.path, "[numbers]\nharm=1.0\nfoe_health=1.3\nboss_health=0.5\nwait=1.05\nthrough=1\ncrowd=1.5\n\n[enemies]\nwolf=[2.0, 0.5, 1.0, 1]\nelite=[0.5, 1.0, 1.0, 0]\n\n[runes]\nmjolnir={\"damage\": 44.0, \"cooldown\": 0.45}\n")
-	Bare.load_now()
-	_expect("an older file of the repo is made plain", Bare.numbers_of(&"draugr") == Vector3(26.0, 12.0, 185.0) and Bare.numbers_of(&"wolf") == Vector3(36.0, 10.0, 315.0) and Bare.kind_row(&"wolf")[3] == 1 and Bare.numbers_of(&"swift").x == 61.0
-		and Bare.patches == 6 and Bare.numbers_of(&"jarl") == Vector3(1120.0, 88.0, 125.0) and Bare.spikes == 8.0 and is_equal_approx(RuneLibrary.find(&"mjolnir").cooldown, 1.5) and absf(RuneLibrary.find(&"mjolnir").damage - 146.67) < 0.01 and RuneLibrary.find(&"mjolnir").pierces == 0)
-	_write(Bare.path, "[numbers]\nmud=0.5\nspring_heal=0.3\nspring_might=2.0\nspring_time=20.0\n")
-	Bare.load_now()
-	_expect("so are the mud and the spring", Bare.patches == 3 and Bare.plates == 2 and Bare.spring_share == 30.0)
+	_write(BalanceFile.path, "[numbers]\nharm=1.0\nfoe_health=1.3\nboss_health=0.5\nwait=1.05\nthrough=1\ncrowd=1.5\n\n[enemies]\nwolf=[2.0, 0.5, 1.0, 1]\nelite=[0.5, 1.0, 1.0, 0]\n\n[runes]\nmjolnir={\"damage\": 44.0, \"cooldown\": 0.45}\n")
+	BalanceFile.load_now()
+	_expect("an older file of the repo is made plain", FoeNumbers.numbers_of(&"draugr") == Vector3(26.0, 12.0, 185.0) and FoeNumbers.numbers_of(&"wolf") == Vector3(36.0, 10.0, 315.0) and FoeNumbers.kind_row(&"wolf")[3] == 1 and FoeNumbers.numbers_of(&"swift").x == 61.0
+		and StageNumbers.patches == 6 and FoeNumbers.numbers_of(&"jarl") == Vector3(1120.0, 88.0, 125.0) and GroundNumbers.spikes == 8.0 and is_equal_approx(RuneLibrary.find(&"mjolnir").cooldown, 1.5) and absf(RuneLibrary.find(&"mjolnir").damage - 146.67) < 0.01 and RuneLibrary.find(&"mjolnir").pierces == 0)
+	_write(BalanceFile.path, "[numbers]\nmud=0.5\nspring_heal=0.3\nspring_might=2.0\nspring_time=20.0\n")
+	BalanceFile.load_now()
+	_expect("so are the mud and the spring", StageNumbers.patches == 3 and StageNumbers.plates == 2 and StageNumbers.spring_share == 30.0)
 	# One number of an enemy and of a rune turned: the others of the two are not held on to.
-	Bare.reset()
-	Bare.set_kind(&"wolf", 0, 22.0)
+	Balance.reset()
+	FoeNumbers.set_kind(&"wolf", 0, 22.0)
 	Tuning.turn(Tuning.Of.RUNE, &"mjolnir", Tuning.rows(Tuning.Of.RUNE, &"mjolnir")[0], 60.0)
-	Bare.save()
-	var few := FileAccess.get_file_as_string(Bare.path)
-	Bare.load_now()
-	_expect("only what was turned is kept, and it is read back", few.contains("\nwolf={\"health\": 22.0}\n") and few.contains("\nmjolnir={\"damage\": 60.0}\n") and Bare.numbers_of(&"wolf") == Vector3(22.0, 10.0, 315.0) and is_equal_approx(RuneLibrary.find(&"mjolnir").damage, 60.0) and Bare.changed().is_empty())
+	BalanceFile.save()
+	var few := FileAccess.get_file_as_string(BalanceFile.path)
+	BalanceFile.load_now()
+	_expect("only what was turned is kept, and it is read back", few.contains("\nwolf={\"health\": 22.0}\n") and few.contains("\nmjolnir={\"damage\": 60.0}\n") and FoeNumbers.numbers_of(&"wolf") == Vector3(22.0, 10.0, 315.0) and is_equal_approx(RuneLibrary.find(&"mjolnir").damage, 60.0) and Balance.changed().is_empty())
 	# A game without the file plays as it ships.
-	DirAccess.remove_absolute(Bare.path)
-	Bare.load_now()
-	_expect("without a file the game is as it ships", not Bare.unreadable and not Bare.is_tuned())
-	Bare.reset()
-	Bare.skill = &"mjolnir"
+	DirAccess.remove_absolute(BalanceFile.path)
+	BalanceFile.load_now()
+	_expect("without a file the game is as it ships", not BalanceFile.unreadable and not Balance.is_tuned())
+	Balance.reset()
+	Build.set_skill(&"mjolnir")
 	await _close()
-	DirAccess.remove_absolute(Bare.path)
-	Bare.path = ""
+	DirAccess.remove_absolute(BalanceFile.path)
+	BalanceFile.path = ""
 
 
 ## Every number inside each rune, artifact and rise: it turns, it is told, it is kept, and it is what he fights with.
@@ -2098,11 +2102,11 @@ func _check_dev_parts(menu: DevMenu) -> void:
 	_expect("so does a support, and its words: %s" % RuneLibrary.find(&"splinter").description, player.casting.skills[0].projectiles == 8 and is_equal_approx(player.casting.skills[0].hit_damage(), plain[0] * 2.0 * 0.75) and RuneLibrary.find(&"splinter").description == "Throws 5 more. 25% less damage.")
 	menu.hold(&"mask", true)
 	turn.call(Tuning.Of.ARTIFACT, &"mask", &"max_health", 70.0)
-	_expect("so does an artifact: %s" % Artifacts.says(&"mask"), is_equal_approx(player.max_health(), Bare.health + 70.0) and Artifacts.says(&"mask").contains("+70 max health"))
+	_expect("so does an artifact: %s" % Artifacts.says(&"mask"), is_equal_approx(player.max_health(), HunterNumbers.health + 70.0) and Artifacts.says(&"mask").contains("+70 max health"))
 	bag.growth.taken.assign([1, 1 + Growth.TIER_STEP * 3])
 	turn.call(Tuning.Of.UPGRADE, &"hide", &"max_health", 10.0)
 	turn.call(Tuning.Of.UPGRADE, &"rarity", &"times_3", 5.0)
-	_expect("so does what he took at a level, and how much a legendary one is", is_equal_approx(player.max_health(), Bare.health + 70.0 + 10.0 + 50.0) and bag.growth.words(1 + Growth.TIER_STEP * 3) == "+50 max health")
+	_expect("so does what he took at a level, and how much a legendary one is", is_equal_approx(player.max_health(), HunterNumbers.health + 70.0 + 10.0 + 50.0) and bag.growth.words(1 + Growth.TIER_STEP * 3) == "+50 max health")
 	turn.call(Tuning.Of.UPGRADE, &"levels", &"first", 5.0)
 	turn.call(Tuning.Of.UPGRADE, &"levels", &"step", 1.0)
 	turn.call(Tuning.Of.UPGRADE, &"side", &"share", 1.0)
@@ -2143,20 +2147,20 @@ func _check_dev_parts(menu: DevMenu) -> void:
 				await _frames(3)
 				await _screenshot("dev_upgrades_%d" % at)
 			_expect("a click on an upgrade brings its numbers", menu._title.text == "Might" and menu._own.get_child_count() == 1)
-	var told := Bare.told(_main.bare)
+	var told := Balance.told(_main.bare)
 	_expect("it is told as the menu shows it", told.contains("rune splinter: projectiles = 5 (was 2)") and told.contains("artifact mask: max_health = 70 (was -15)") and told.contains("upgrade side: share = 100% (was 25%)"))
-	_expect("it is written", Bare.save())
+	_expect("it is written", BalanceFile.save())
 	var turned := Tuning.changes()
-	Bare.reset()
+	Balance.reset()
 	_expect("a reset takes all of it back", Tuning.count() == 0 and is_equal_approx(RuneLibrary.find(&"claim").mods[0].value, 0.08))
-	Bare.load_now()
+	BalanceFile.load_now()
 	_expect("and read again it is the same", Tuning.changes() == turned and turned.size() == 10)
 	# A file from before it had these.
-	var file := FileAccess.get_file_as_string(Bare.path)
-	_write(Bare.path, file.left(file.find("[runes]")))
-	Bare.load_now()
-	_expect("an older file still holds", Tuning.count() == 0 and is_equal_approx(Bare.support_gain, 20.0))
-	Bare.reset()
+	var file := FileAccess.get_file_as_string(BalanceFile.path)
+	_write(BalanceFile.path, file.left(file.find("[runes]")))
+	BalanceFile.load_now()
+	_expect("an older file still holds", Tuning.count() == 0 and is_equal_approx(HunterNumbers.support_gain, 20.0))
+	Balance.reset()
 	bag.growth.taken.clear()
 	menu._place = 1
 	menu.show_tab(DevMenu.Page.ENEMIES)
@@ -3038,7 +3042,7 @@ func _check_end_bosses() -> void:
 	_main.start_map(Bare.ROUND + 1, 5, Bare.realm_of(Bare.ROUND + 1))
 	var learned := _main.level.boss
 	_expect("in the second he has learned, is stronger, and still calls twice",
-		learned.has_learned() and learned.max_health > Bare.numbers_of(Foes.bosses()[_main.level.boss_kind].id).x and learned._summons_left == 2)
+		learned.has_learned() and learned.max_health > FoeNumbers.numbers_of(Foes.bosses()[_main.level.boss_kind].id).x and learned._summons_left == 2)
 	_main.player.place(_main.level.map.constrain(learned.ground + Vector2(-400, 0), 14.0))
 	_main.player._grace_left = 99.0
 	_main.level.wake(learned)
@@ -3359,7 +3363,7 @@ func _check_fall() -> void:
 			break
 	var page := screen.page
 	_expect("the killer is named: %s" % page._killer, page.words == RunPage.FALL_WORDS and page._killer.begins_with("Slain by an Ancient"))
-	_expect("the end is summed up: %s" % [page._numbers], page._numbers[0][2] == "3 of %d" % Bare.length and page._numbers.size() == 5)
+	_expect("the end is summed up: %s" % [page._numbers], page._numbers[0][2] == "3 of %d" % StageNumbers.length and page._numbers.size() == 5)
 	for i: int in 900:
 		if screen.is_armed() and root.gui_get_focus_owner() != null:
 			break
@@ -3530,7 +3534,7 @@ func _check_viking_moves() -> void:
 	var start := player.ground
 	Input.action_press(&"move_right")
 	await wait.call(2)
-	_expect("he sets off at full speed", player.ground.x - start.x > Bare.run_speed / 60.0 * 2.0 * 0.95)
+	_expect("he sets off at full speed", player.ground.x - start.x > HunterNumbers.run_speed / 60.0 * 2.0 * 0.95)
 	_expect("setting off kicks up extra dust", puffs.call() == 2)
 	await wait.call(28)
 	_expect("he leans into the run", body._lean > 0.08)
@@ -4069,7 +4073,6 @@ func _check_menu_pages() -> void:
 	await _press(&"ui_accept")
 	var frost_key := Saga.BEST_RUNE + "nifl"
 	var souls_before := bag.souls
-	var reach_before: Variant = Keeping.reach
 	bag.souls += 100
 	shelf._refresh()
 	var all_three: bool = shelf.deck.keepings(tabs.MAINS, &"nifl") == ([Keeping.WORN, Keeping.PLAIN, Keeping.MINT] as Array[int]) and shelf._raised.extras.size() == 2 and shelf._raised.bars.size() == 2 and shelf._raised.bars[0].text == "Remove" and shelf._raised.shown.scale.x < LiftedCard.SHARES[0]
@@ -4094,8 +4097,7 @@ func _check_menu_pages() -> void:
 		and not bag.can_bar(frost_key, Keeping.MINT) and not bag.bar(Saga.BEST_RUNE + "mjolnir", Keeping.WORN))
 	bag.barred.clear()
 	bag.earn_souls(souls_before - bag.souls)
-	Keeping.reach = reach_before
-	Keeping.kept_out = {}
+	Keeping.lift()
 	await _press(&"ui_cancel")
 	shelf.show_tab(tabs.MAINS if RuneLibrary.find(&"storm").is_skill() else tabs.SUPPORTS)
 	shelf.card(&"storm").grab_focus()
@@ -4116,10 +4118,10 @@ func _check_menu_pages() -> void:
 	await _press(&"ui_cancel")
 	await _choose("New hunt")
 	_main = await _wait_for_main()
-	_expect("the next hunt begins with it, and has what he bought", _main != null and _main.bare == &"nifl" and _main.player.casting.skills[0].rune.id == &"nifl" and is_equal_approx(_main.player.max_health(), Bare.health + 3.0)
+	_expect("the next hunt begins with it, and has what he bought", _main != null and _main.bare == &"nifl" and _main.player.casting.skills[0].rune.id == &"nifl" and is_equal_approx(_main.player.max_health(), HunterNumbers.health + 3.0)
 		and _main.player.health == _main.player.max_health() and RuneLibrary.pool().size() == bag.known.size())
 	await _close()
-	RuneLibrary.known = [] as Array[StringName]
+	RuneLibrary.know([])
 	paused = false
 	DirAccess.remove_absolute(path)
 
@@ -4596,7 +4598,7 @@ func _check_hexer() -> void:
 		waited += 1
 	var from := player.ground
 	for i: int in int(Curse.FUSE * 60.0) + 5:
-		player.ground = from + Vector2(minf(Curse.RADIUS + 30.0, Bare.run_speed * STEP * i), 0)
+		player.ground = from + Vector2(minf(Curse.RADIUS + 30.0, HunterNumbers.run_speed * STEP * i), 0)
 		await process_frame
 	_expect("and misses who steps out", player.health == player.max_health())
 	waited = 0
@@ -4777,8 +4779,8 @@ func _check_garm() -> void:
 		return level.actors.get_children().filter(func(node: Node) -> bool: return is_instance_of(node, kind) and not node.is_queued_for_deletion())
 	level.wake(garm)
 	# Both charges together take more than he begins with, and a death would stop the world before the second is over.
-	var usual := Bare.health
-	Bare.health = 300.0
+	var usual := HunterNumbers.health
+	Balance.set_number(&"health", 300.0)
 	for attack: Garm.Attack in [Garm.Attack.CHARGE, Garm.Attack.SNAP]:
 		var what: String = Garm.Attack.keys()[attack].to_lower()
 		for step_aside: bool in [false, true]:
@@ -4792,7 +4794,7 @@ func _check_garm() -> void:
 			var was_charging := false
 			for i: int in 200:
 				if step_aside:
-					player.ground = from + Vector2(minf(110.0, Bare.run_speed * STEP * i), 0)
+					player.ground = from + Vector2(minf(110.0, HunterNumbers.run_speed * STEP * i), 0)
 				await process_frame
 				if garm._state == Draugr.State.WINDUP and not garm._charging and was_charging:
 					charges += 1
@@ -4803,7 +4805,7 @@ func _check_garm() -> void:
 			_expect("his %s %s" % [what, "misses who steps aside" if step_aside else "hurts who stands still"], (player.health >= player.max_health()) == step_aside)
 			if attack == Garm.Attack.CHARGE and not step_aside:
 				_expect("he charges again, then is winded: %d" % charges, charges == 2 and garm._state == Draugr.State.RECOVER and garm._timer > 1.0)
-	Bare.health = usual
+	Balance.set_number(&"health", usual)
 	_expect("no warning is left", shown.call(Lane).is_empty() and shown.call(Telegraph).is_empty())
 	# One of these ways leads through the gate, and the strip is long enough to leave by it.
 	var stayed := true
@@ -4885,7 +4887,7 @@ func _check_wolves() -> void:
 	var mixed := packs.keys().filter(func(pack: Array) -> bool:
 		return pack.any(func(enemy: Draugr) -> bool: return enemy is Wolf) and not pack.all(func(enemy: Draugr) -> bool: return enemy is Wolf))
 	var wolf_pack := _mustered(&"wolves")
-	_expect("later a pack of wolves is wolves only, and smaller: %d" % wolf_pack.size(), mixed.is_empty() and wolf_pack.size() >= 4 and wolf_pack.size() < Bare.pack + Bare.round_pack + 5 and wolf_pack.all(func(enemy: Draugr) -> bool: return enemy is Wolf))
+	_expect("later a pack of wolves is wolves only, and smaller: %d" % wolf_pack.size(), mixed.is_empty() and wolf_pack.size() >= 4 and wolf_pack.size() < StageNumbers.pack + StageNumbers.round_pack + 5 and wolf_pack.all(func(enemy: Draugr) -> bool: return enemy is Wolf))
 	var elite := level.enemies.filter(func(enemy: Draugr) -> bool: return enemy is Wolf and enemy.elite_name != "")
 	_expect("their leader is a wolf too", elite.is_empty() or (elite[0] as Draugr).elite_name.ends_with(Foes.of(&"wolf").spoken))
 	_arena(4)
@@ -4907,7 +4909,7 @@ func _check_wolves() -> void:
 				crouched += STEP
 				seen_lane = seen_lane or not lanes.call().is_empty()
 				if step_aside:
-					player.ground = home + Vector2(0, minf(70.0, Bare.run_speed * crouched))
+					player.ground = home + Vector2(0, minf(70.0, HunterNumbers.run_speed * crouched))
 			if wolf._state == Draugr.State.RECOVER:
 				farthest = wolf.ground.distance_to(home + Vector2(190, 0))
 				break
@@ -5087,7 +5089,7 @@ func _check_archers() -> void:
 	archer._reload_left = 99.0
 	var from := player.ground
 	for i: int in 60:
-		player.ground = from + way.orthogonal() * minf(45.0, Bare.run_speed * STEP * i)
+		player.ground = from + way.orthogonal() * minf(45.0, HunterNumbers.run_speed * STEP * i)
 		await process_frame
 	_expect("a step aside is enough", player.health == player.max_health())
 	player.ground = from
@@ -5426,7 +5428,7 @@ func _check_windups() -> void:
 	var level := _main.level
 	var player := _main.player
 	player.casting.skills.clear()
-	Bare.deathless = true
+	Build.set_deathless(true)
 	var shown: Array[float] = []
 	for scene: PackedScene in [Foes.bosses()[0].scene(), Foes.bosses()[1].scene(), Foes.bosses()[2].scene()]:
 		var boss: Boss = level.spawn(scene, player.ground + Vector2(100, 0))
@@ -5443,7 +5445,7 @@ func _check_windups() -> void:
 		level.enemies.erase(boss)
 		level.awake.erase(boss)
 	_expect("each attack of a boss shows for its share of the time: %s" % [shown], str(shown) == str([0.595, 0.7, 0.475, 0.55, 0.475, 0.225, 0.25, 0.49, 0.45, 0.56, 0.49]))
-	Bare.deathless = false
+	Build.set_deathless(false)
 	await _frames(3)
 
 
@@ -5958,7 +5960,7 @@ func _check_pointers() -> void:
 func _check_clock() -> void:
 	await _open()
 	_expect("no clock as the game ships", not _main.level.is_timed())
-	Bare.minutes = 5.0
+	Balance.set_number(&"minutes", 5.0)
 	_main.start_map(3, 11)
 	await process_frame
 	var level := _main.level
@@ -5997,7 +5999,7 @@ func _check_clock() -> void:
 	for frame: int in 420:
 		await process_frame
 	_expect("with the boss down the clock stops and he lives", not level.is_timed() and not _main.player.is_dead() and level.time_left > 4.0)
-	Bare.minutes = 0.0
+	Balance.set_number(&"minutes", 0.0)
 	await _close()
 
 
@@ -6080,12 +6082,12 @@ func _check_boss_pick() -> void:
 	_expect("an artifact taken from a pick is his at once, replaces nothing, and no later pick offers it: %s" % [bag.artifacts.held],
 		bag.artifacts.held == ([relics[0].artifact] as Array[StringName]) and bag.bracer == bracer_before and said.contains("replaces nothing")
 		and bag.bracer.boons.size() > 0 and range(20).all(func(i: int) -> bool: return level.relic_prizes(Vector2(i * 40.0, 0.0), false).all(func(prize: Loot) -> bool: return prize.artifact != relics[0].artifact)))
-	Bare.minutes = 5.0
+	Balance.set_number(&"minutes", 5.0)
 	var before_glass := level.stage_time()
 	bag.artifacts.held.append(&"hourglass")
 	var with_glass := level.stage_time()
 	bag.artifacts.held.erase(&"hourglass")
-	Bare.minutes = 0.0
+	Balance.set_number(&"minutes", 0.0)
 	_expect("Skuld's Hourglass makes a stage's clock run 45 seconds longer", with_glass == before_glass + 45.0)
 	_expect("on the game screen the picture under the pointer is found, and says its name and what it gives; beside the pictures nothing is said",
 		Hud.artifact_index(Hud.artifact_rect(1).get_center(), 2) == 1 and Hud.artifact_index(Hud.artifact_rect(1).get_center(), 1) == -1
@@ -6262,7 +6264,7 @@ func _check_rune_pick() -> void:
 ## The paper-cutout look: on as the game comes, every body one piece of cut paper, and a switch that turns it off.
 func _check_paper_look() -> void:
 	var was := Paper.on
-	Paper.on = false
+	Paper.set_on(false)
 	Settings.reset()
 	var reset_brings_it := Paper.on
 	await _open()
@@ -6318,11 +6320,11 @@ func _check_paper_look() -> void:
 				edged_torches += int(torch.get_children().filter(func(child: Node) -> bool: return child is Node2D and (child as Node2D).material == Paper.flat()).size() == 4)
 	_expect("props, chests and the walls' torches have a paper edge too: %d of %d props, %d of %d chests, %d of %d torches" % [edged_props, props, edged_chests, chests, edged_torches, torches],
 		props > 0 and edged_props == props and chests > 0 and edged_chests == chests and torches > 0 and edged_torches == torches)
-	Paper.on = false
+	Paper.set_on(false)
 	_main.start_map(4, 11)
 	await process_frame
 	_expect("switched off, enemies of the next stage are as they were drawn before", _main.level.enemies.all(func(enemy: Draugr) -> bool: return not wrapped.call(enemy)))
-	Paper.on = was
+	Paper.set_on(was)
 	await _close()
 
 
@@ -6332,7 +6334,7 @@ func _check_mud() -> void:
 	var player: Player = _main.player
 	var level: Level = _main.level
 	# As shipped a stage has mud, away from his start and out of the boss's arena; the same map is the same without it.
-	Bare.patches = 6
+	Balance.set_number(&"patches", 6)
 	_main.start_map(1, 5)
 	for i: int in 10:
 		await process_frame
@@ -6340,21 +6342,21 @@ func _check_mud() -> void:
 	var far := level.mires.all(func(mire: Mire) -> bool: return level.map.room_at(DungeonMap.to_cell(mire.ground)).kind == RoomPlan.Kind.FIGHT)
 	var first_pack: Vector2 = level.enemies[0].ground
 	var others := level.enemies.size()
-	Bare.patches = 0
+	Balance.set_number(&"patches", 0)
 	_main.start_map(1, 5)
 	for i: int in 10:
 		await process_frame
 	_expect("a stage has mud, never at his start nor in the boss's arena, and none when it is turned off; the dead stand where they stood: %d patches" % laid,
 		laid >= 3 and laid <= 6 and far and level.mires.is_empty() and level.enemies[0].ground == first_pack and level.enemies.size() == others)
 	# Its tiles are the floor's own, never a wall or the arena.
-	Bare.patches = 6
+	Balance.set_number(&"patches", 6)
 	_main.start_map(1, 5)
 	await process_frame
 	_expect("mud covers whole tiles of open floor", level.mires.all(func(one: Mire) -> bool:
 		var middle := DungeonMap.to_cell(one.ground)
 		return one.tiles.size() >= 5 and one.tiles.all(func(tile: Vector2i) -> bool: return level.map.is_floor(middle + tile) and not level.map.in_arena(middle + tile) and one.holds(DungeonMap.to_ground(Vector2(middle + tile))))))
 	# Lava that is drawn over mud would burn him, or not, by which of them was laid first.
-	Bare.patches = 12
+	Balance.set_number(&"patches", 12)
 	var mixed := 0
 	var touching := 0
 	for map_seed: int in 12:
@@ -6366,7 +6368,7 @@ func _check_mud() -> void:
 				touching += int(touches)
 				mixed += int(touches and one.kind != other.kind)
 	_expect("where patches share a tile they are of one kind: %d that do" % (touching / 2), touching > 0 and mixed == 0)
-	Bare.patches = 0
+	Balance.set_number(&"patches", 0)
 	_main.start_map(1, 5)
 	await process_frame
 	# In it he and the dead walk at a little over half their speed; out of it as ever.
@@ -6388,7 +6390,7 @@ func _check_mud() -> void:
 	level.actors.add_child(pool)
 	_expect("water is wider than mud and holds less",
 		level.slow_at(pool.ground) == Mire.WADE and Mire.WADE > mire.slow() and pool.reach > mire.reach and level.slow_at(pool.ground + Vector2(Mire.REACH + 20.0, 0)) == Mire.WADE)
-	Bare.patches = 6
+	Balance.set_number(&"patches", 6)
 	await _close()
 
 
@@ -6397,7 +6399,7 @@ func _check_bare_floor() -> void:
 	await _open("", &"jotunn")
 	var player := _main.player
 	var level := _main.level
-	Bare.deathless = true
+	Build.set_deathless(true)
 	var found := {}
 	for stage: int in [1, 2, 3]:
 		_main._start_bare_stage(stage)
@@ -6405,10 +6407,10 @@ func _check_bare_floor() -> void:
 		found[stage] = level.mires.map(func(one: Mire) -> Mire.Kind: return one.kind)
 		if stage == 1:
 			# A room's mud is laid whole or not at all, so a floor may hold a little less than the most it may.
-			_expect("no more lie there than it says: %d patches, %d plates" % [level.mires.size(), level.plates.size()], level.mires.size() >= 3 and level.mires.size() <= Bare.patches and level.plates.size() <= Bare.plates)
+			_expect("no more lie there than it says: %d patches, %d plates" % [level.mires.size(), level.plates.size()], level.mires.size() >= 3 and level.mires.size() <= StageNumbers.patches and level.plates.size() <= StageNumbers.plates)
 	_expect("mud and water in the barrow, lava and mud in the forge, ice and water in the ice", found[1].has(Mire.Kind.MUD) and found[1].has(Mire.Kind.WATER) and not found[1].has(Mire.Kind.ICE)
 		and found[2].has(Mire.Kind.LAVA) and found[2].all(func(kind: Mire.Kind) -> bool: return kind in [Mire.Kind.MUD, Mire.Kind.LAVA]) and found[3].has(Mire.Kind.ICE) and found[3].has(Mire.Kind.WATER) and not found[3].has(Mire.Kind.MUD))
-	Bare.patches = 0.0
+	Balance.set_number(&"patches", 0.0)
 	_main._start_bare_stage(1)
 	await process_frame
 	for foe: Draugr in level.enemies.duplicate():
@@ -6452,7 +6454,7 @@ func _check_bare_floor() -> void:
 	var short: float = await dash.call()
 	_expect("a dodge in mud goes half as far: %.0f of %.0f" % [short, far], absf(short / far - 0.5) < 0.04)
 	player.place(home)
-	player._mud_left = Bare.mud_time
+	player._mud_left = GroundNumbers.mud_time
 	Input.action_press(&"move_left")
 	await process_frame
 	await process_frame
@@ -6503,7 +6505,7 @@ func _check_bare_floor() -> void:
 	await process_frame
 	_expect("water neither carries him on nor sticks", not player.is_sliding() and not player.is_muddy() and level.slow_at(player.ground) == Mire.WADE)
 	# Water soaks him and the dead: lightning does more, fire less, and it dries off.
-	Bare.deathless = false
+	Build.set_deathless(false)
 	var blow := func(element: StringName) -> float:
 		player.health = player.max_health()
 		player._grace_left = 0.0
@@ -6541,11 +6543,11 @@ func _check_bare_floor() -> void:
 	player._grace_left = 0.0
 	player.ground = lava.ground + Vector2(tile, 0)
 	await _frames(3)
-	_expect("lava burns him as he steps in, and slows him: %.1f" % player.health, player.max_health() - player.health == Bare.lava_damage and level.slow_at(player.ground) == Bare.lava_speed / 100.0)
+	_expect("lava burns him as he steps in, and slows him: %.1f" % player.health, player.max_health() - player.health == GroundNumbers.lava_damage and level.slow_at(player.ground) == GroundNumbers.lava_speed / 100.0)
 	player.take_damage(5.0)
-	_expect("a claw still hurts him in it", player.max_health() - player.health == Bare.lava_damage + 5.0)
+	_expect("a claw still hurts him in it", player.max_health() - player.health == GroundNumbers.lava_damage + 5.0)
 	await _frames(60)
-	_expect("it burns on, right after a claw too: %.1f" % player.health, player.max_health() - player.health == Bare.lava_damage * 3.0 + 5.0)
+	_expect("it burns on, right after a claw too: %.1f" % player.health, player.max_health() - player.health == GroundNumbers.lava_damage * 3.0 + 5.0)
 	player.ground = home
 	var out := player.health
 	await _frames(60)
@@ -6559,7 +6561,7 @@ func _check_bare_floor() -> void:
 	player._lava_left = 0.0
 	player.health = player.max_health()
 	await _frames(3)
-	_expect("less while he is soaked", is_equal_approx(player.max_health() - player.health, Bare.lava_damage * 0.5))
+	_expect("less while he is soaked", is_equal_approx(player.max_health() - player.health, GroundNumbers.lava_damage * 0.5))
 	# The dead burn too, but not in their sleep, and one can die of it.
 	foe.set_process(true)
 	foe.health = 1000.0
@@ -6569,7 +6571,7 @@ func _check_bare_floor() -> void:
 	for i: int in 60:
 		foe.ground = lava.ground + Vector2(tile, 0)
 		await process_frame
-	_expect("lava burns one of the dead: %.1f" % foe.health, foe.health < 1000.0 and foe.health >= 1000.0 - Bare.lava_foes * 3.0)
+	_expect("lava burns one of the dead: %.1f" % foe.health, foe.health < 1000.0 and foe.health >= 1000.0 - GroundNumbers.lava_foes * 3.0)
 	var sleeper := level.spawn(Foes.of(&"draugr").scene(), lava.ground + Vector2(tile, 0))
 	# At once, before he notices the hunter beside him.
 	var asleep := sleeper._asleep
@@ -6577,7 +6579,7 @@ func _check_bare_floor() -> void:
 	var slept_well := asleep and sleeper.health == sleeper.max_health
 	level.wake(sleeper)
 	sleeper._process(0.1)
-	_expect("not one who sleeps, until he wakes", slept_well and sleeper.health == sleeper.max_health - Bare.lava_foes)
+	_expect("not one who sleeps, until he wakes", slept_well and sleeper.health == sleeper.max_health - GroundNumbers.lava_foes)
 	level.enemies.erase(sleeper)
 	level.awake.erase(sleeper)
 	sleeper.queue_free()
@@ -6592,6 +6594,7 @@ func _check_bare_floor() -> void:
 	player._lava_left = 0.0
 	await _frames(3)
 	_expect("it can kill him", player.is_dead() and player.last_hit_by == "Lava")
+	Balance.set_number(&"patches", 6)
 	await _close()
 
 
@@ -6625,7 +6628,7 @@ func _check_arc() -> void:
 	var after_second := foes[1].health
 	foes[3].take_hit({&"lightning": 50.0}, Vector2.ZERO)
 	_expect("lightning that strikes one of the dead in water runs to the others in the pool, 60%% of it, once a while; steel does not, nor does mud carry it: %d, %d, %d" % [roundi(after_steel), roundi(after_bolt), roundi(after_second)],
-		after_steel == 1000.0 and absf(after_bolt - (1000.0 - 50.0 * Mire.ARC_SHARE * Bare.soaked(&"lightning"))) < 0.5 and after_second == after_bolt and foes[2].health == 1000.0 and foes[4].health == 1000.0)
+		after_steel == 1000.0 and absf(after_bolt - (1000.0 - 50.0 * Mire.ARC_SHARE * GroundNumbers.soaked(&"lightning"))) < 0.5 and after_second == after_bolt and foes[2].health == 1000.0 and foes[4].health == 1000.0)
 	# He takes a little of it if he wades there, never more than a cap of his health; nothing on dry ground.
 	pool._arc_left = 0.0
 	player._grace_left = 0.0
@@ -6638,7 +6641,7 @@ func _check_arc() -> void:
 	foes[0].take_hit({&"lightning": 5000.0}, Vector2.ZERO)
 	var wet_loss := whole - player.health
 	_expect("it reaches him too if he stands in the pool, capped: %.1f lost of %d" % [wet_loss, roundi(player.max_health())],
-		dry_loss == 0.0 and wet_loss > 0.0 and wet_loss <= Bare.shock * Bare.soaked(&"lightning") + 0.01)
+		dry_loss == 0.0 and wet_loss > 0.0 and wet_loss <= GroundNumbers.shock * GroundNumbers.soaked(&"lightning") + 0.01)
 	await _close()
 
 
@@ -6646,8 +6649,8 @@ func _check_spikes() -> void:
 	await _open()
 	var player: Player = _main.player
 	var level: Level = _main.level
-	Bare.patches = 6
-	Bare.plates = 4
+	Balance.set_number(&"patches", 6)
+	Balance.set_number(&"plates", 4)
 	_main.start_map(1, 5)
 	for i: int in 10:
 		await process_frame
@@ -6657,7 +6660,7 @@ func _check_spikes() -> void:
 	for i: int in 10:
 		await process_frame
 	var in_ice := level.plates.size()
-	Bare.plates = 0
+	Balance.set_number(&"plates", 0)
 	_main.start_map(1, 5)
 	for i: int in 10:
 		await process_frame
@@ -6695,8 +6698,8 @@ func _check_spikes() -> void:
 	plate.tick(SpikePlate.WAIT)
 	var lost := whole - player.health
 	_expect("it rests and works again; of him the spikes take a little: %.1f of %d" % [lost, roundi(player.max_health())],
-		resting and still and lost > 0.0 and is_equal_approx(lost, Bare.spikes))
-	Bare.plates = 4
+		resting and still and lost > 0.0 and is_equal_approx(lost, GroundNumbers.spikes))
+	Balance.set_number(&"plates", 4)
 	await _close()
 
 

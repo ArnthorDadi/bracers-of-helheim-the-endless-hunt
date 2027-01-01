@@ -12,4 +12,4 @@ Only the run through rooms is left. The menu has four rows: New hunt, Collection
 
 ## What follows
 
-The map of paths, its merchant, orbs, gold and blessings are gone and are not brought back in passing. The numbers of the run are in `Bare`.
+The map of paths, its merchant, orbs, gold and blessings are gone and are not brought back in passing. The rules of the run are in `Bare`, its numbers in `scripts/numbers/`.

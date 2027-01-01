@@ -37,7 +37,7 @@ func _process(delta: float) -> void:
 		delta /= Engine.time_scale
 		_next_flash = 0.0
 	var danger := _danger()
-	Sound.danger = danger
+	Sound.set_danger(danger)
 	_beat_left = maxf(0.0, _beat_left - delta)
 	if danger > 0.0 and _beat_left <= 0.0:
 		_beat_left = lerpf(CALM_BEAT, FAST_BEAT, danger)

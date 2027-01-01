@@ -137,7 +137,7 @@ var has_shrine := false
 var been: Array[RoomPlan.Room] = []
 var known: Array[RoomPlan.Room] = []
 var rng := RandomNumberGenerator.new()
-## What is left of a stage's clock, where it has one (Bare.minutes).
+## What is left of a stage's clock, where it has one (StageNumbers.minutes).
 var time_left := 0.0
 ## Off for a check that needs a stage without its clock.
 var timed := true
@@ -186,9 +186,9 @@ func is_timed() -> bool:
 
 ## How long a stage's clock runs, longer with what he holds for it. 0 for a stage without one.
 func stage_time() -> float:
-	if Bare.minutes <= 0.0:
+	if StageNumbers.minutes <= 0.0:
 		return 0.0
-	return Bare.minutes * 60.0 + (player.inventory.stat(&"stage_time", 0.0) if player != null else 0.0)
+	return StageNumbers.minutes * 60.0 + (player.inventory.stat(&"stage_time", 0.0) if player != null else 0.0)
 
 
 func _run_clock(delta: float) -> void:
@@ -210,7 +210,7 @@ func build(p_depth: int, map_seed: int, realm := Biome.Kind.BARROW) -> void:
 	has_shrine = Bare.finds_shrine(map_seed)
 	if depth <= 1:
 		seen_rooms.clear()
-	_enter_map(DungeonMap.new(map_seed, Bare.chests + int(has_spring) + int(has_shrine), Bare.fights_on(depth), biome.kind, Bare.round_of(depth), seen_rooms.duplicate(), not lessons.is_empty()))
+	_enter_map(DungeonMap.new(map_seed, StageNumbers.chests + int(has_spring) + int(has_shrine), Bare.fights_on(depth), biome.kind, Bare.round_of(depth), seen_rooms.duplicate(), not lessons.is_empty()))
 	for drawing: String in map.plan.drawings():
 		if not seen_rooms.has(drawing):
 			seen_rooms.append(drawing)
@@ -388,7 +388,7 @@ var _spoils: Choice
 
 ## The support runes a boss lays out, by the dice of the place where he fell.
 func rune_prizes() -> Array[Loot]:
-	return Choice.roll_runes(player.inventory, _dice([map_seed_used, Vector2i(_boss_pick_at), depth]), Bare.boss_runes)
+	return Choice.roll_runes(player.inventory, _dice([map_seed_used, Vector2i(_boss_pick_at), depth]), StageNumbers.boss_runes)
 
 
 ## Three artifacts for him to take one of, by the dice of the place.
@@ -405,7 +405,7 @@ static func _dice(of: Array) -> RandomNumberGenerator:
 ## A boss leaves a choice of support runes, champions one of great artifacts. The last of the run leaves
 ## nothing: there is no fight left to use it in.
 func _leave_spoils(fallen: Draugr) -> void:
-	if Bare.is_last(depth) or fallen is Boss and Bare.boss_runes < 1:
+	if Bare.is_last(depth) or fallen is Boss and StageNumbers.boss_runes < 1:
 		return
 	_boss_pick_at = fallen.ground
 	_boss_name = (fallen as Boss).short_name if fallen is Boss else ""
@@ -564,7 +564,7 @@ func waiting_at() -> Vector2:
 
 ## Where all of them wait the bosses join each other: the second when the first is down to half his health, and each
 ## one after when the last to come is down to half of his, or when fewer than two still stand. Never more at once than
-## Bare.lords_most.
+## StageNumbers.lords_most.
 func _tick_finale(delta: float) -> void:
 	if coming.is_empty() or player.is_dead() or player.won:
 		return
@@ -578,7 +578,7 @@ func _tick_finale(delta: float) -> void:
 		standing += int(is_instance_valid(lord) and lord.health > 0.0)
 	var newest: Variant = _lords.back()
 	var is_worn: bool = not is_instance_valid(newest) or newest.health <= newest.max_health * JOIN_AT
-	if standing < Bare.lords_most and (is_worn or standing < mini(_lords.size(), 2)):
+	if standing < StageNumbers.lords_most and (is_worn or standing < mini(_lords.size(), 2)):
 		_entering = JOIN_TIME
 		# Across the arena's middle from the hunter, or as far that way as there is room.
 		var middle := map.boss_at()
@@ -655,7 +655,7 @@ func _come_into(room: RoomPlan.Room) -> void:
 	if room.kind == RoomPlan.Kind.SIDE and not (shrine != null and is_in_room(room, shrine.ground)) and chests_here > 0 and cards and player.inventory.saga.meet("Chests"):
 		tip.emit("Chests", "Walk into it, and take one of what it holds.")
 	if shrine != null and is_in_room(room, shrine.ground):
-		tip.emit("Shrine of Hel", "Her chest costs %d%% of your health. Touch it to pay." % roundi(Bare.shrine_price))
+		tip.emit("Shrine of Hel", "Her chest costs %d%% of your health. Touch it to pay." % roundi(StageNumbers.shrine_price))
 
 
 ## This room is a lesson: whoever waited in it is gone, and it holds what the lesson needs. Before the room comes to

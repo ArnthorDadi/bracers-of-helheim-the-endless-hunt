@@ -195,7 +195,7 @@ func arc(struck: Draugr, lightning: float) -> int:
 			enemy.take_hit({&"lightning": lightning * Mire.ARC_SHARE}, Vector2.ZERO)
 			reached += 1
 	if pool.holds(player.ground) and not player.is_dead():
-		player.take_damage(minf(lightning * Mire.ARC_HIM, Bare.shock), false, "Lightning in the water", &"lightning")
+		player.take_damage(minf(lightning * Mire.ARC_HIM, GroundNumbers.shock), false, "Lightning in the water", &"lightning")
 	sound(&"hit", pool.ground)
 	return reached
 

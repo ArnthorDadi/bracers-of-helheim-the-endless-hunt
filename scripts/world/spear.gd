@@ -59,7 +59,7 @@ var _pose_reach := 0.0
 
 
 static func reach_of(_spec: SkillSpec) -> float:
-	return Bare.spear_reach
+	return HunterNumbers.spear_reach
 
 
 ## How near an enemy must be before his own hand thrusts, with auto attack on.
@@ -69,16 +69,16 @@ static func auto_reach(spec: SkillSpec) -> float:
 
 ## How far around him a spin hits. What makes a throw thicker makes it wider.
 static func spin_reach(spec: SkillSpec) -> float:
-	return Bare.spear_spin_reach * spec.radius / maxf(1.0, spec.rune.radius)
+	return HunterNumbers.spear_spin_reach * spec.radius / maxf(1.0, spec.rune.radius)
 
 
 static func charge_time(spec: SkillSpec) -> float:
-	return Bare.spear_charge * spec.cooldown / maxf(0.01, spec.rune.cooldown)
+	return HunterNumbers.spear_charge * spec.cooldown / maxf(0.01, spec.rune.cooldown)
 
 
 ## The share of a hit each of the three thrusts lands.
 static func share_of(step: int) -> float:
-	return Bare.spear_heavy / 100.0 if step == 2 else 1.0
+	return HunterNumbers.spear_heavy / 100.0 if step == 2 else 1.0
 
 
 func is_out() -> bool:
@@ -278,7 +278,7 @@ func spin(index: int) -> void:
 	level.add_effect(Dust.create(player.ground, 10, Vector2.ZERO))
 	var use := SkillUse.of(spec)
 	for enemy: Draugr in level.enemies_within(player.ground, reach):
-		strike(use, enemy, player.ground.direction_to(enemy.ground), Bare.spear_spin / 100.0, HEAVY_PUSH)
+		strike(use, enemy, player.ground.direction_to(enemy.ground), HunterNumbers.spear_spin / 100.0, HEAVY_PUSH)
 
 
 func throw(index: int) -> void:

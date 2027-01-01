@@ -45,7 +45,7 @@ func _ready() -> void:
 		_commit())
 	# Bodies and walls take the look when they are made, so a change shows from the next stage.
 	_shown[&"paper_look"] = add_switch("Paper look (from the next stage)", Paper.on, func(on: bool) -> void:
-		Paper.on = on
+		Paper.set_on(on)
 		_commit())
 	_shown[&"screen_effects"] = add_slider("Screen effects", Settings.screen_effects, func(value: float) -> void:
 		Settings.screen_effects = value

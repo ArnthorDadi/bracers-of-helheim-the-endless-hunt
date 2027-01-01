@@ -47,6 +47,7 @@ func _initialize() -> void:
 	_test_scripts()
 	_test_docs()
 	_test_layers()
+	_test_shared_state()
 	_test_palette()
 	_test_carved_letters()
 	print("%d passed, %d failed" % [_passed, _failed])
@@ -56,10 +57,12 @@ func _initialize() -> void:
 ## How many colours each folder of menu scripts still writes out itself. Lower it when one moves to Palette; never raise it.
 const COLORS_WRITTEN := {"ui": 117, "home": 3, "menu": 19}
 ## The folders each folder of rules may use besides itself: the rules know nothing of the floor, and the floor nothing of
-## the screens. The screens (ui, home, menu) and the scripts in no folder may use them all.
-const MAY_USE := {"combat": [], "runes": ["combat"], "loot": ["combat", "runes"], "world": ["combat", "runes", "loot"]}
+## the screens. The numbers know nothing at all. The screens (ui, home, menu) and the scripts in no folder may use them all.
+const MAY_USE := {"numbers": [], "combat": ["numbers"], "runes": ["numbers", "combat"], "loot": ["numbers", "combat", "runes"], "world": ["numbers", "combat", "runes", "loot"]}
 ## The most files that may all need each other, one way around or another. The number only goes down.
 const LOOP_MOST := 19
+## Who may change what another script keeps for all (its static variables): the page on which he sets them.
+const MAY_SET := {"Settings": "scripts/menu/settings_menu.gd"}
 ## Who still uses what it should not. Take a line away when it no longer does; never add one.
 const STILL_USED: Array[String] = [
 	"runes/skill_spec.gd uses loot/artifacts.gd",
@@ -154,7 +157,7 @@ func _test_supports() -> void:
 	var heaped := _bracer([&"jotunn", &"weight", &"rage", &"ember", &"focus"]).resolve()[0]
 	var one_heavy := _bracer([&"jotunn", &"weight"]).resolve()[0]
 	_check("support runes together add no more than their limit to a hit, and one alone under it is not held back",
-		[is_equal_approx(heaped.hit_damage(), smash.damage * (1.0 + SkillSpec.SUPPORT_GAIN_MOST)), heaped.supports_held_back, heaped.parts.has(&"fire"),
+		[is_equal_approx(heaped.hit_damage(), smash.damage * (1.0 + HunterNumbers.support_gain)), heaped.supports_held_back, heaped.parts.has(&"fire"),
 			is_equal_approx(one_heavy.hit_damage(), smash.damage * 1.45), one_heavy.supports_held_back, heaped.artifacts_held_back],
 		[true, true, true, true, false, false])
 	var laden := Inventory.new()
@@ -168,7 +171,7 @@ func _test_supports() -> void:
 	var all_relics: SkillSpec = laden.bracer.resolve()[0]
 	_check("artifacts together add no more than their limit to a hit, and one alone under it is not held back",
 		[is_equal_approx(one_relic.hit_damage(), unladen * 1.15), one_relic.artifacts_held_back,
-			is_equal_approx(all_relics.hit_damage(), unladen * (1.0 + SkillSpec.ARTIFACT_GAIN_MOST)), all_relics.artifacts_held_back, all_relics.supports_held_back],
+			is_equal_approx(all_relics.hit_damage(), unladen * (1.0 + HunterNumbers.artifact_gain)), all_relics.artifacts_held_back, all_relics.supports_held_back],
 		[true, false, true, true, false])
 	var armed := Inventory.new()
 	armed.growth.waiting = 1
@@ -679,8 +682,8 @@ func _test_reading() -> void:
 	_check("something on the screen is pointed at where it is", Hud.edge_point(Vector2(700, 300), Vector2(640, 360), Rect2(40, 40, 1200, 640)), Vector2(700, 300))
 	var known_before := RuneLibrary.known
 	var main_before := RuneLibrary.main
-	RuneLibrary.known = [] as Array[StringName]
-	RuneLibrary.main = &""
+	RuneLibrary.know([])
+	RuneLibrary.choose(&"")
 	var sleep_dice := RandomNumberGenerator.new()
 	sleep_dice.seed = 21
 	var hammer := RuneLibrary.find(&"mjolnir")
@@ -702,8 +705,8 @@ func _test_reading() -> void:
 	var few_offered := Loot.rune_choices(hammer, few, sleep_dice)
 	_check("where fewer than three are left to find, runes he holds stand beside them to grow; with every rune his, all three are his own",
 		[few_offered.size(), few_offered.filter(func(loot: Loot) -> bool: return not few.has(loot.rune.id)).size() <= 2, Loot.rune_choices(hammer, all_runes, sleep_dice).all(func(loot: Loot) -> bool: return all_runes.has(loot.rune.id))], [3, true, true])
-	RuneLibrary.known = known_before
-	RuneLibrary.main = main_before
+	RuneLibrary.know(known_before)
+	RuneLibrary.choose(main_before)
 	var prize_dice := RandomNumberGenerator.new()
 	prize_dice.seed = 4
 	var hungry_dice := RandomNumberGenerator.new()
@@ -1201,10 +1204,9 @@ func _test_saves() -> void:
 	SaveFile.write(path, slayer.saga)
 	var reslayer := Saga.new()
 	SaveFile.read(path, reslayer)
-	var reach_before: Variant = Keeping.reach
 	Keeping.limit(reslayer.best, reslayer.known)
 	var risen: Array = [Keeping.within(Saga.BEST_ENEMY + "Wolves", Keeping.MINT), Keeping.within(Saga.BEST_ENEMY + "Archers", Keeping.MINT), Keeping.within(Saga.BEST_ENEMY + "Archers", Keeping.WORN)]
-	Keeping.reach = reach_before
+	Keeping.lift()
 	_check("the slain are counted by kind and outlast the run and the save, with the best of each; a kind rises one step above the best slain, and one never slain only worn",
 		[reslayer.kills_of("Wolves"), reslayer.kills_of("Archers"), reslayer.kills.size(), reslayer.best_of(Saga.BEST_ENEMY + "Wolves"), risen, Keeping.DEAD_HEALTH[Keeping.WORN], Keeping.DEAD_PAYS[Keeping.MINT] > Keeping.DEAD_PAYS[Keeping.PLAIN]],
 		[3, 0, 1, Keeping.PLAIN, [Keeping.MINT, Keeping.WORN, Keeping.WORN], 1.0, true])
@@ -1232,8 +1234,6 @@ func _test_saves() -> void:
 		[grown, RaisedView.sort_of(grown[0], false), RaisedView.sort_of(grown[0], true), RaisedView.words_of(grown[0])],
 		[[["artifact: whetstone", Keeping.MINT, Keeping.WORN, 1, 3]], "Rare mint", "Legendary worn", "%s: rare mint > legendary worn" % Artifacts.title(&"whetstone")])
 	# A rise of a level is a card like the others: one step a hunt, its worse keepings kept out for souls, and raised.
-	var reach_was: Variant = Keeping.reach
-	var out_was := Keeping.kept_out
 	var stat_bag := Saga.new()
 	stat_bag.souls = 100
 	stat_bag.note_best(Saga.RISE + "0", Keeping.MINT, 1)
@@ -1250,9 +1250,7 @@ func _test_saves() -> void:
 	Keeping.limit({"enemy: Wolves": Keeping.WORN, "enemy: Archers": Keeping.WORN}, [], {}, {"enemy: Archers": 2})
 	_check("one of the dead rises no rarer than one step above the rarest of his kind ever slain, and one never slain common",
 		[Keeping.within_rare("enemy: Wolves", 3), Keeping.within_rare("enemy: Archers", 3), Keeping.within_rare("enemy: Spearmen", 3), Keeping.within_rare("enemy: Archers", 1)], [1, 3, 0, 1])
-	Keeping.rare_reach = {}
-	Keeping.reach = reach_was
-	Keeping.kept_out = out_was
+	Keeping.lift()
 	var graded := Inventory.new()
 	graded.take_artifact(&"whetstone", Keeping.WORN)
 	graded.saga.note_best(Saga.BEST_RUNE + "leap", Keeping.MINT)
@@ -1278,7 +1276,7 @@ func _test_saves() -> void:
 	var capped: Array[Loot] = Loot.keep([Loot.of_artifact(&"whetstone")] as Array[Loot], RandomNumberGenerator.new(), 100.0)
 	Keeping.limit(buyer.best, buyer.known)
 	reached.append(Keeping.within(Saga.BEST_RUNE + "reach", Keeping.MINT))
-	Keeping.reach = null
+	Keeping.lift()
 	_check("a bought card is worn, and a hunt turns a card up one step above the best he held when it began, never two",
 		[buyer.best_of(Saga.BEST_RUNE + "reach"), reached, capped[0].kept],
 		[Keeping.PLAIN, [Keeping.PLAIN, Keeping.WORN, Keeping.WORN, Keeping.MINT, Keeping.PLAIN, Keeping.MINT], Keeping.WORN])
@@ -1318,7 +1316,7 @@ func _test_saves() -> void:
 			wrong.append(version)
 	_check("every older save loads, with a start for what it had not heard of", [unread, wrong], [[] as Array[int], [] as Array[int]])
 	DirAccess.remove_absolute(path)
-	RuneLibrary.main = &""
+	RuneLibrary.choose(&"")
 
 
 ## What outlasts a run: souls and what they buy, the runes they carve, bosses felled, runs counted.
@@ -1326,12 +1324,12 @@ func _test_souls() -> void:
 	var hunter := Saga.new()
 	hunter.end_run(4, false)
 	_check("a fall at stage 4 counts three stages cleared", hunter.records, {"runs": 1, "wins": 0, "deepest": 3})
-	hunter.end_run(Bare.length, true)
-	_check("a won run counts its last stage", hunter.records, {"runs": 2, "wins": 1, "deepest": Bare.length})
+	hunter.end_run(StageNumbers.length, true)
+	_check("a won run counts its last stage", hunter.records, {"runs": 2, "wins": 1, "deepest": StageNumbers.length})
 	hunter.end_run(2, false)
-	_check("and a worse one after it takes nothing back", hunter.records, {"runs": 3, "wins": 1, "deepest": Bare.length})
+	_check("and a worse one after it takes nothing back", hunter.records, {"runs": 3, "wins": 1, "deepest": StageNumbers.length})
 	_check("bosses take turns", range(1, 7).map(func(stage: int) -> int: return Level.boss_of(stage)), [0, 1, 2, 0, 1, 2])
-	_check("deeper bosses leave more souls, the last one a handful more", [Saga.souls_for(1), Saga.souls_for(3), Saga.souls_for(Bare.length)], [2, 2, 2 + (Bare.length - 1) / 3 + Saga.WIN_SOULS])
+	_check("deeper bosses leave more souls, the last one a handful more", [Saga.souls_for(1), Saga.souls_for(3), Saga.souls_for(StageNumbers.length)], [2, 2, 2 + (StageNumbers.length - 1) / 3 + Saga.WIN_SOULS])
 	_check("no boss leaves less than the cheapest upgrade costs", Saga.souls_for(1) >= Boons.new().cheapest(), true)
 	# Every card is rare as well as kept: the collection shows the rarest, and the best kept at that rarity.
 	var collector := Saga.new()
@@ -1401,7 +1399,8 @@ func _test_souls() -> void:
 	unlucky.tick(Saga.SAVE_WITHIN)
 	unlucky.tick(Saga.SAVE_WITHIN)
 	_check("what could not be written is still owed and told of once, and no page hears of a kill", [lost, unlucky._owes], [[1, 0] as Array[int], true])
-	RuneLibrary.known = known_then
+	RuneLibrary.know(known_then)
+	RuneLibrary.choose(&"")
 	var slayer := Saga.new()
 	_check("the first fall of a boss is told from the next", [slayer.take_trophy(1), slayer.take_trophy(1), slayer.take_trophy(9), slayer.trophies],
 		[true, false, false, [0, 2, 0] as Array[int]])
@@ -1438,14 +1437,14 @@ func _test_souls() -> void:
 	carver.saga.earn_souls(50)
 	_check("a known rune and an unheard-of one are not carved", [carver.saga.learn_rune(&"nifl"), carver.saga.learn_rune(&"nonsense"), carver.saga.souls], [false, false, 50])
 	_check("while nobody says what he knows, every rune can be found", RuneLibrary.pool().size(), RuneLibrary.all().size() - Bare.NO_RUNES.size())
-	RuneLibrary.known = carver.saga.known
-	RuneLibrary.main = &""
+	RuneLibrary.know(carver.saga.known)
+	RuneLibrary.choose(&"")
 	var found_ids := RuneLibrary.pool().map(func(rune: Rune) -> StringName: return rune.id)
 	_check("only known runes can be found", [found_ids.size(), found_ids.has(&"eye"), found_ids.has(&"leap")], [9, true, false])
-	RuneLibrary.known = []
+	RuneLibrary.know([])
 	_check("he chooses his main rune among the skill runes he knows, and his next run begins with it", [carver.saga.choose_main(&"storm"), carver.saga.choose_main(&"oath"), carver.saga.choose_main(&"jotunn"), _begun_with(carver), RuneLibrary.main],
 		[false, false, true, &"jotunn", &"jotunn"])
-	RuneLibrary.main = &""
+	RuneLibrary.choose(&"")
 	var well_prices := Boons.new()
 	var all_ranks := func(priced: int) -> int: return range(1, int(Boons.ALL[priced][5]) + 1).reduce(func(sum: int, rank: int) -> int: return sum + int(Boons.ALL[priced][6]) * rank, 0)
 	_check("Mending costs what Iron hide and Wrath cost, and Vigor, the weakest of the four, less",
@@ -1485,6 +1484,7 @@ func _test_souls() -> void:
 	_check("a card that has become his is new until he looks at it, and then until it is kept better",
 		[deck.is_new(skills, &"nifl"), deck.look(skills, &"nifl"), deck.look(skills, &"nifl"), deck.is_raised(skills, &"nifl"), buyer_saga.looked],
 		[true, true, false, false, ["1:nifl"] as Array[String]])
+	RuneLibrary.choose(&"")
 	buyer_saga.note_best(Saga.BEST_RUNE + "nifl", Keeping.PLAIN)
 	_check("one kept better since is raised, and its worse keeping is beside it", [deck.is_new(skills, &"nifl"), deck.is_raised(skills, &"nifl"), deck.keepings(skills, &"nifl"), deck.pips(skills, &"nifl")],
 		[false, true, [Keeping.WORN, Keeping.PLAIN] as Array[int], 2])
@@ -1892,6 +1892,53 @@ func _test_layers() -> void:
 			most = loop
 	_check("the most files that all need each other, %d, is no more than it was: %s" % [most.size(), ", ".join(most)], most.size() <= LOOP_MOST, true)
 	_check("what is no longer used is off the list", STILL_USED.filter(func(link: String) -> bool: return not found.has(link)), [] as Array[String])
+
+
+## What a script keeps for all is changed in that script and nowhere else: whoever asks why it changed has one file to read.
+## The checks and tools may set what is not a number of the run; those they turn through Balance and Build too.
+func _test_shared_state() -> void:
+	var home_of := {}
+	var kept := RegEx.create_from_string("(?m)^static var (\\w+)")
+	for entry: Dictionary in ProjectSettings.get_global_class_list():
+		home_of[String(entry["class"])] = String(entry["path"]).trim_prefix("res://")
+	var shared := {}
+	for name: String in home_of:
+		shared[name] = kept.search_all(FileAccess.get_file_as_string("res://" + home_of[name])).map(func(one: RegExMatch) -> String: return one.get_string(1))
+	var changed := RegEx.create_from_string("\\b([A-Z]\\w+)\\.(\\w+)(?:\\[[^\\]]*\\])*(?:\\s*(?:[-+*/%|&]|\\*\\*)?=(?!=)|\\.(?:append|append_array|push_back|push_front|insert|erase|remove_at|pop_back|pop_front|pop_at|clear|assign|fill|resize|sort|sort_custom|shuffle|reverse|merge|set|get_or_add)\\()")
+	var found: Array[String] = []
+	for file: String in _scripts_in("res://scripts") + _scripts_in("res://tests") + _scripts_in("res://tools"):
+		var at := 0
+		for line: String in FileAccess.get_file_as_string("res://" + file).split("\n"):
+			at += 1
+			if line.strip_edges().begins_with("#"):
+				continue
+			for one: RegExMatch in changed.search_all(line):
+				var name := one.get_string(1)
+				if not shared.has(name) or not shared[name].has(one.get_string(2)) or home_of[name] == file or MAY_SET.get(name, "") == file:
+					continue
+				if file.begins_with("scripts/") or String(home_of[name]).begins_with("scripts/numbers/"):
+					found.append("%s:%d changes %s.%s" % [file, at, name, one.get_string(2)])
+	_check("what a script keeps for all is changed by that script alone", found, [] as Array[String])
+	# A number in no row could not be turned, and one in two groups would be turned in one and read in the other.
+	var numbers: Array = []
+	for group: Script in Balance.groups():
+		numbers.append_array(shared[String(group.get_global_name())])
+	var rows: Array = Balance.NUMBERS.map(func(row: Array) -> String: return String(row[0]))
+	numbers.sort()
+	rows.sort()
+	_check("every number of the run is in one group and can be turned", numbers, rows)
+	_check("the checks left what is kept for all as they found it",
+		[Balance.is_tuned(), Build.deathless, Keeping.is_limited(), RuneLibrary.known, RuneLibrary.main], [false, false, false, [] as Array[StringName], &""])
+
+
+func _scripts_in(folder: String) -> Array[String]:
+	var found: Array[String] = []
+	for file: String in DirAccess.get_files_at(folder):
+		if file.ends_with(".gd"):
+			found.append(folder.path_join(file).trim_prefix("res://"))
+	for inner: String in DirAccess.get_directories_at(folder):
+		found.append_array(_scripts_in(folder.path_join(inner)))
+	return found
 
 
 func _test_palette() -> void:

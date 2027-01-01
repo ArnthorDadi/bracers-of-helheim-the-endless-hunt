@@ -2,7 +2,7 @@ class_name Foes
 ## Every kind of the dead there is. A new kind is a scene, a record here and a place in StageBuilder.
 
 ## Every kind, in the order of the developer menu. What stands here is what they have in the first round: only
-## Bare.round_health and Bare.round_damage add to it, later. An elite has its own numbers, whatever kind it is an elite of.
+## DeadNumbers.round_health and DeadNumbers.round_damage add to it, later. An elite has its own numbers, whatever kind it is an elite of.
 static var all: Array[Foe] = [
 	_make(&"draugr", "Draugr", 0, 13.0, 6.0, 185.0,
 		"The common dead. Walks up to you and claws. About half of every group."),

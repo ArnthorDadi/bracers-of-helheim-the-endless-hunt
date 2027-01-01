@@ -45,7 +45,7 @@ static func runes() -> Array[Rune]:
 static func artifacts() -> Array[StringName]:
 	var ids: Array[StringName] = []
 	for one: Array in Artifacts.here():
-		if Bare.minutes > 0.0 or not Artifacts.touches(one[0], &"stage_time"):
+		if StageNumbers.minutes > 0.0 or not Artifacts.touches(one[0], &"stage_time"):
 			ids.append(one[0])
 	return ids
 

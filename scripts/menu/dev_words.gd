@@ -154,7 +154,7 @@ const AILMENTS := "Burn, chill and shock are switched off in this run, so here i
 
 ## What a number does, how it ships and how far it goes.
 static func number(row: Array) -> String:
-	return "%s\nThe game ships with %s. You can set %s to %s." % [NUMBERS[row[0]], _short(Bare.shipped(row[0])), _short(row[3]), _short(row[4])]
+	return "%s\nThe game ships with %s. You can set %s to %s." % [NUMBERS[row[0]], _short(Balance.shipped(row[0])), _short(row[3]), _short(row[4])]
 
 
 static func number_now(main: Main, id: StringName) -> String:
@@ -169,36 +169,36 @@ static func number_now(main: Main, id: StringName) -> String:
 			return "You have %d health.\n%s\n%s" % [roundi(player.max_health()), _hits_you(main, &"draugr"), _hits_you(main, _boss(main))]
 		&"run_speed":
 			return "You run at %d, and at %d in a sprint.\nA Draugr moves at about %d, the boss at %d." % [roundi(player.run_speed()), roundi(player.run_speed() * (1.0 + Player.SPRINT)),
-				roundi(Bare.numbers_of(&"draugr").z), roundi(Bare.numbers_of(_boss(main)).z)]
+				roundi(FoeNumbers.numbers_of(&"draugr").z), roundi(FoeNumbers.numbers_of(_boss(main)).z)]
 		&"dodges", &"dodge_wait":
 			return "You hold %d, and each is back after %.1f seconds." % [player.max_dodges(), player.dodge_refill()]
 		&"pack":
-			return "A group has %d to %d enemies in this phase.\n%d enemies are on the map now." % [Bare.pack + Bare.round_pack * (Bare.round_of(level.depth) - 1), Bare.pack + Bare.round_pack * (Bare.round_of(level.depth) - 1) + 4, level.enemies.size()]
+			return "A group has %d to %d enemies in this phase.\n%d enemies are on the map now." % [StageNumbers.pack + StageNumbers.round_pack * (Bare.round_of(level.depth) - 1), StageNumbers.pack + StageNumbers.round_pack * (Bare.round_of(level.depth) - 1) + 4, level.enemies.size()]
 		&"round_health", &"round_damage":
 			var each: Array[String] = []
 			for round: int in range(1, 4):
-				var has := Bare.in_round(Bare.numbers_of(&"draugr"), 1 + (round - 1) * Bare.ROUND)
+				var has := Bare.in_round(FoeNumbers.numbers_of(&"draugr"), 1 + (round - 1) * Bare.ROUND)
 				each.append("Phase %d: a Draugr has %s health and %s damage." % [round, _amount(has.x), _amount(has.y)])
 			return "\n".join(each)
 		&"round_pack":
-			return "Groups of at least %d, then %d, then %d." % [Bare.pack, Bare.pack + Bare.round_pack, Bare.pack + Bare.round_pack * 2]
+			return "Groups of at least %d, then %d, then %d." % [StageNumbers.pack, StageNumbers.pack + StageNumbers.round_pack, StageNumbers.pack + StageNumbers.round_pack * 2]
 		&"champions", &"champion_health":
-			return "In phase 3: %d champions with %s health each." % [Bare.champions, _amount(Bare.in_round(Vector3(Bare.champion_health, 0.0, 0.0), Bare.ROUND * 2 + 1).x)]
+			return "In phase 3: %d champions with %s health each." % [StageNumbers.champions, _amount(Bare.in_round(Vector3(DeadNumbers.champion_health, 0.0, 0.0), Bare.ROUND * 2 + 1).x)]
 		&"lords_most":
-			return "Stage 3 has %d bosses, stage 6 has %d and stage 9 has %d. At most %d at once." % [Bare.lords_of(3).size(), Bare.lords_of(6).size(), Bare.lords_of(9).size(), Bare.lords_most]
+			return "Stage 3 has %d bosses, stage 6 has %d and stage 9 has %d. At most %d at once." % [Bare.lords_of(3).size(), Bare.lords_of(6).size(), Bare.lords_of(9).size(), StageNumbers.lords_most]
 		&"soak_time", &"soak_lightning", &"soak_fire":
-			return "A hit of 20 does %s to the soaked if it is lightning, and %s if it is fire." % [_amount(20.0 * Bare.soaked(&"lightning")), _amount(20.0 * Bare.soaked(&"fire"))]
+			return "A hit of 20 does %s to the soaked if it is lightning, and %s if it is fire." % [_amount(20.0 * GroundNumbers.soaked(&"lightning")), _amount(20.0 * GroundNumbers.soaked(&"fire"))]
 		&"boss_near":
 			return "Seconds of warning now: slam %s, leap %s, staff %s, bite %s, charge %s." % [Jarl.SLAM_TIME, Jarl.LEAP_TIME, Seer.SWEEP_TIME, Garm.SNAP_TIME, Garm.CROUCH_TIME].map(func(time: float) -> String: return "%.2f" % Boss.near_windup(time))
 		&"boss_far":
 			return "Seconds of warning now: axe %s, ground split %s, spears %s, each curse %s." % [Jarl.THROW_TIME, Jarl.QUAKE_TIME, Seer.SPEAR_TIME, Curse.FUSE].map(func(time: float) -> String: return "%.2f" % Boss.far_windup(time))
 		&"touch_reach", &"touch_share", &"boss_touch":
-			var common := Bare.in_round(Bare.numbers_of(&"draugr"), level.depth).y * Bare.touch_share / 100.0
-			return "Contact with a Draugr takes %s from you now, with a boss %s.\nYou have %d health." % [_amount(hurt(main, common)), _amount(hurt(main, common * Bare.boss_touch)), roundi(player.max_health())]
+			var common := Bare.in_round(FoeNumbers.numbers_of(&"draugr"), level.depth).y * DeadNumbers.touch_share / 100.0
+			return "Contact with a Draugr takes %s from you now, with a boss %s.\nYou have %d health." % [_amount(hurt(main, common)), _amount(hurt(main, common * DeadNumbers.boss_touch)), roundi(player.max_health())]
 		&"spikes", &"shock":
-			return "It takes %s of your %d health." % [_amount(hurt(main, float(Bare.number(id)) * (Bare.soaked(&"lightning") if id == &"shock" else 1.0))), roundi(player.max_health())]
+			return "It takes %s of your %d health." % [_amount(hurt(main, float(Balance.number(id)) * (GroundNumbers.soaked(&"lightning") if id == &"shock" else 1.0))), roundi(player.max_health())]
 		&"length":
-			return "You are on stage %d of %d." % [level.depth, Bare.length]
+			return "You are on stage %d of %d." % [level.depth, StageNumbers.length]
 		&"chests":
 			return "On this stage: %d, and %d opened. You hold %d artifacts." % [level.chests_here, level.chests_opened, player.inventory.artifacts.held.size()]
 		&"boss_runes":
@@ -210,12 +210,12 @@ static func number_now(main: Main, id: StringName) -> String:
 			return "On this stage: %d of mud, %d of ice, %d of water, %d of lava, and %d spike plates." % [lie.call(Mire.Kind.MUD), lie.call(Mire.Kind.ICE), lie.call(Mire.Kind.WATER), lie.call(Mire.Kind.LAVA), level.plates.size()]
 		&"mud_speed", &"mud_dodge", &"mud_time":
 			var length := Player.DODGE_SPEED * player.dodge_time()
-			return "In mud you run at %d instead of %d, and a dash goes %d instead of %d.\nIt holds on for %s seconds." % [roundi(player.run_speed() * Bare.mud_speed / 100.0), roundi(player.run_speed()), roundi(length * Bare.mud_dodge / 100.0), roundi(length), _short(Bare.mud_time)]
+			return "In mud you run at %d instead of %d, and a dash goes %d instead of %d.\nIt holds on for %s seconds." % [roundi(player.run_speed() * GroundNumbers.mud_speed / 100.0), roundi(player.run_speed()), roundi(length * GroundNumbers.mud_dodge / 100.0), roundi(length), _short(GroundNumbers.mud_time)]
 		&"lava_foes":
-			return "A Draugr has %s health and loses %s a second in lava." % [_amount(Bare.in_round(Bare.numbers_of(&"draugr"), level.depth).x), _amount(Bare.lava_foes / Bare.lava_wait)]
+			return "A Draugr has %s health and loses %s a second in lava." % [_amount(Bare.in_round(FoeNumbers.numbers_of(&"draugr"), level.depth).x), _amount(GroundNumbers.lava_foes / GroundNumbers.lava_wait)]
 		&"lava_damage", &"lava_wait", &"lava_speed":
-			var burn := hurt(main, Bare.lava_damage)
-			return "Lava takes %s of your %d health every %s seconds: %s a second.\nIn it you run at %d instead of %d." % [_amount(burn), roundi(player.max_health()), _short(Bare.lava_wait), _amount(burn / Bare.lava_wait), roundi(player.run_speed() * Bare.lava_speed / 100.0), roundi(player.run_speed())]
+			var burn := hurt(main, GroundNumbers.lava_damage)
+			return "Lava takes %s of your %d health every %s seconds: %s a second.\nIn it you run at %d instead of %d." % [_amount(burn), roundi(player.max_health()), _short(GroundNumbers.lava_wait), _amount(burn / GroundNumbers.lava_wait), roundi(player.run_speed() * GroundNumbers.lava_speed / 100.0), roundi(player.run_speed())]
 		&"minutes":
 			if not level.is_timed():
 				return "No clock runs."
@@ -225,12 +225,12 @@ static func number_now(main: Main, id: StringName) -> String:
 		&"shrine_chance":
 			return "This stage has %s." % ("none" if level.shrine == null else "one, %s" % ("used" if level.shrine.opened else "not used yet"))
 		&"shrine_price":
-			return "It takes %s of your %d health." % [_amount(player.max_health() * Bare.shrine_price / 100.0), roundi(player.max_health())]
+			return "It takes %s of your %d health." % [_amount(player.max_health() * StageNumbers.shrine_price / 100.0), roundi(player.max_health())]
 		&"spring_share":
 			return "It would give you %s of your %d health." % [_amount(Wellspring.gives(player)), roundi(player.max_health())]
 		&"spring_chance", &"spring_more":
 			var here := "This stage has none." if level.springs.is_empty() else "This stage has one, %s." % ("used" if level.springs[0].spent else "not used yet")
-			return "%s\nA stage of phase 2 or 3 has one with %d%%, or %d%% when you are nearly dead." % [here, roundi(minf(100.0, Bare.spring_chance)), roundi(minf(100.0, Bare.spring_chance + Bare.spring_more))]
+			return "%s\nA stage of phase 2 or 3 has one with %d%%, or %d%% when you are nearly dead." % [here, roundi(minf(100.0, StageNumbers.spring_chance)), roundi(minf(100.0, StageNumbers.spring_chance + StageNumbers.spring_more))]
 	return ""
 
 
@@ -272,7 +272,7 @@ static func upgrade_short(id: StringName) -> String:
 static func upgrade(main: Main, id: StringName) -> Array:
 	var growth := main.player.inventory.growth
 	var says: String = RISES[id] + " You choose it at a level, as often as it is offered." if RISES.has(id) else GROUPS[id]
-	if not Bare.level_ups:
+	if not Build.level_ups:
 		says += "\nLevel ups are off now. Switch them on at the top of the list."
 	var now: PackedStringArray = []
 	match id:
@@ -341,9 +341,9 @@ static func told(spec: SkillSpec) -> String:
 		more.append("slays below %d%% health" % roundi(spec.cull * 100.0))
 	words += " It " + ", ".join(more) + "."
 	if spec.supports_held_back:
-		words += " Support runes are at the most they may add to a hit (%d%%, set on the Player page)." % roundi(Bare.support_gain * 100.0)
+		words += " Support runes are at the most they may add to a hit (%d%%, set on the Player page)." % roundi(HunterNumbers.support_gain * 100.0)
 	if spec.artifacts_held_back:
-		words += " Artifacts are at the most they may add to a hit (%d%%, set on the Player page)." % roundi(Bare.artifact_gain * 100.0)
+		words += " Artifacts are at the most they may add to a hit (%d%%, set on the Player page)." % roundi(HunterNumbers.artifact_gain * 100.0)
 	return words
 
 
@@ -352,24 +352,24 @@ static func _spear_told(spec: SkillSpec) -> String:
 	var round_time := spec.cooldown * (2.0 + Spear.HEAVY_WAIT)
 	return "Thrusts of %s, %s and %s damage in %.2f seconds (%s damage a second to one enemy), %d far. The spin deals %s after %.2f seconds of holding, and the throw %s each way." % [
 		_amount(hit), _amount(hit), _amount(hit * Spear.share_of(2)), round_time, _amount(hit * (2.0 + Spear.share_of(2)) / round_time), roundi(Spear.reach_of(spec)),
-		_amount(hit * Bare.spear_spin / 100.0), Spear.charge_time(spec), _amount(hit * Bare.spear_throw / 100.0)]
+		_amount(hit * HunterNumbers.spear_spin / 100.0), Spear.charge_time(spec), _amount(hit * HunterNumbers.spear_throw / 100.0)]
 
 
 ## His skill with another rune in one place: 0 is the main rune, 1 to 4 the supports. Nothing is changed by asking.
 static func skill_with(main: Main, id: StringName, at: int, level := 0) -> SkillSpec:
 	var ids: Array[StringName] = [main.bare]
-	ids.append_array(Bare.supports)
+	ids.append_array(Build.supports)
 	ids[at] = id
 	var skill_rune := RuneLibrary.find(ids[0])
-	skill_rune.level = level if at == 0 and level > 0 else Bare.levels[0]
+	skill_rune.level = level if at == 0 and level > 0 else Build.levels[0]
 	var linked: Array[Rune] = []
 	for i: int in range(1, ids.size()):
 		var rune := RuneLibrary.find(ids[i]) if ids[i] != &"" else null
 		if rune != null and rune.supports(skill_rune):
-			rune.level = level if at == i and level > 0 else Bare.levels[i]
+			rune.level = level if at == i and level > 0 else Build.levels[i]
 			linked.append(rune)
 	var spec := SkillSpec.build(skill_rune, linked, main.player.inventory.bracer.skill_mods())
-	spec.crit_chance += Bare.crit
+	spec.crit_chance += HunterNumbers.crit
 	return spec
 
 
@@ -382,8 +382,8 @@ static func rune(main: Main, id: StringName, at: int) -> Array:
 	if at == 0:
 		says += "\nMain rune: your attack. Aim with the mouse. The Player page has more numbers for it." if SpearRune.wields(found) else "\nMain rune: your attack. Hold the attack button and aim with the mouse. By itself: %d damage every %s seconds." % [roundi(found.damage), _short(found.cooldown)]
 	else:
-		says += "\nSupport rune: changes your main rune." + (" The same rune in two places counts twice." if Bare.supports.count(id) > 1 else "")
-	var worn: bool = id == (main.bare if at == 0 else Bare.supports[at - 1])
+		says += "\nSupport rune: changes your main rune." + (" The same rune in two places counts twice." if Build.supports.count(id) > 1 else "")
+	var worn: bool = id == (main.bare if at == 0 else Build.supports[at - 1])
 	var now := ("With it: " if worn else "With this one: ") + told(skill_with(main, id, at))
 	if at > 0:
 		now += "\nWithout: " + _brief(skill_with(main, &"", at))
@@ -395,9 +395,9 @@ static func rune(main: Main, id: StringName, at: int) -> Array:
 static func rune_level(main: Main, id: StringName, at: int) -> Array:
 	if id == &"":
 		return ["Level", "The level of the support rune in this place. There is none.", ""]
-	var level := Bare.levels[at]
+	var level := Build.levels[at]
 	var says := ("Each level of the main rune adds %s%% of its first damage." if at == 0 else "Each level of a support rune adds %s%% to your damage. What else the rune does stays the same.") % _short(RuneLibrary.find(id).per_level * 100.0)
-	return ["%s: level" % RuneLibrary.find(id).title, says + " On a run you raise it by finding the same rune again. From 1 to %d." % Bare.MOST_LEVEL,
+	return ["%s: level" % RuneLibrary.find(id).title, says + " On a run you raise it by finding the same rune again. From 1 to %d." % Build.MOST_LEVEL,
 		"Level %d: %s\nLevel %d: %s" % [level, _brief(skill_with(main, id, at, level)), level + 1, _brief(skill_with(main, id, at, level + 1))]]
 
 
@@ -409,8 +409,8 @@ static func artifact(main: Main, id: StringName, needs_levels: bool) -> String:
 		says += "\nOnly of use with level ups switched on: without them there is no experience to gather."
 	if id == &"ring":
 		says += " It makes the better upgrades come up more often."
-	says += "\nSwitched off: no chest and no champion offers it." if Bare.switched_off.has(id) else "\nIt can be found. The switch on its row takes it out of the run."
-	return says + "\nYou hold it now. Click to put it away." if Bare.artifacts.has(id) else says + "\nClick to hold it."
+	says += "\nSwitched off: no chest and no champion offers it." if Build.switched_off.has(id) else "\nIt can be found. The switch on its row takes it out of the run."
+	return says + "\nYou hold it now. Click to put it away." if Build.artifacts.has(id) else says + "\nClick to hold it."
 
 
 ## What he has with an artifact and without it. Nothing is changed by asking.
@@ -438,15 +438,15 @@ static func hurt(main: Main, damage: float) -> float:
 static func column(kind: StringName, at: int) -> String:
 	var says := KIND_COLUMNS[at]
 	if at == 2:
-		says = says % roundi(Bare.run_speed)
+		says = says % roundi(HunterNumbers.run_speed)
 	elif at == 1 and kind == &"chanter":
-		says = "It never attacks. Only contact with it hurts you, for %d%% of this." % roundi(Bare.touch_share)
-	return "%s\nIt ships with %s." % [says, _short(Bare.kind_shipped(kind)[at])]
+		says = "It never attacks. Only contact with it hurts you, for %d%% of this." % roundi(DeadNumbers.touch_share)
+	return "%s\nIt ships with %s." % [says, _short(FoeNumbers.kind_shipped(kind)[at])]
 
 
 ## What a kind has on the stage he stands on.
 static func _now(main: Main, kind: StringName) -> Vector3:
-	return Bare.in_round(Bare.numbers_of(kind), main.level.depth)
+	return Bare.in_round(FoeNumbers.numbers_of(kind), main.level.depth)
 
 
 static func enemy(main: Main, kind: StringName) -> String:
@@ -481,7 +481,7 @@ static func _falls(main: Main, health: float) -> String:
 
 
 static func _hits_you(main: Main, kind: StringName) -> String:
-	var harm := hurt(main, _now(main, kind).y * (Bare.touch_share / 100.0 if kind == &"chanter" else 1.0))
+	var harm := hurt(main, _now(main, kind).y * (DeadNumbers.touch_share / 100.0 if kind == &"chanter" else 1.0))
 	if harm < 0.01:
 		return "%s cannot hurt you." % name_of(kind)
 	return "%s hits you for %s: %d hits kill you." % [name_of(kind), _amount(harm), ceili(main.player.max_health() / harm - 0.001)]

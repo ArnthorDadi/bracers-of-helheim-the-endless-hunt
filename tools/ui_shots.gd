@@ -96,7 +96,7 @@ func _pause() -> void:
 
 func _run_screens() -> void:
 	await _open()
-	_main.run_intro.open(1, Bare.length)
+	_main.run_intro.open(1, StageNumbers.length)
 	paused = true
 	# It closes by itself, and counts frames: no longer than this.
 	for i: int in 130:
@@ -177,7 +177,7 @@ func _ends() -> void:
 	await _close()
 
 	await _open()
-	_main.start_map(Bare.length, 11)
+	_main.start_map(StageNumbers.length, 11)
 	await _frames(30)
 	_main.fall_screen.show_ending(_main.level)
 	_main._show_game_screen()

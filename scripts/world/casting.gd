@@ -46,7 +46,7 @@ func refresh() -> void:
 		running[skills[i].rune.id] = cooldowns[i]
 	skills = _him.inventory.bracer.resolve()
 	for spec: SkillSpec in skills:
-		spec.crit_chance += Bare.crit
+		spec.crit_chance += HunterNumbers.crit
 	cooldowns.resize(skills.size())
 	for i: int in skills.size():
 		cooldowns[i] = minf(running.get(skills[i].rune.id, 0.0), skills[i].cooldown)
@@ -153,7 +153,7 @@ static func locks(spec: SkillSpec) -> bool:
 func lock_target(spec: SkillSpec) -> Draugr:
 	if not locks(spec):
 		return null
-	var reach := Bare.spear_throw_reach if SpearRune.wields(spec.rune) else BOLT_RANGE if spec.rune.shape == Rune.Shape.BOLT else LOCK_RANGE
+	var reach := HunterNumbers.spear_throw_reach if SpearRune.wields(spec.rune) else BOLT_RANGE if spec.rune.shape == Rune.Shape.BOLT else LOCK_RANGE
 	var best: Draugr = null
 	var nearest := INF
 	for enemy: Draugr in _him.level.enemies:

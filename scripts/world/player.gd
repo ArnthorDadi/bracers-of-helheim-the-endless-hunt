@@ -194,7 +194,7 @@ func _process(delta: float) -> void:
 	if on_feet:
 		_kick_up_dust(move)
 	position = Iso.to_screen(ground)
-	camera.look_ahead(Iso.to_screen(_velocity.limit_length(Bare.run_speed * 2.0)) * LOOK_AHEAD, sprint())
+	camera.look_ahead(Iso.to_screen(_velocity.limit_length(HunterNumbers.run_speed * 2.0)) * LOOK_AHEAD, sprint())
 	_body.animate(delta, _dodge_way * 2.5 if is_dodging() else move * (1.0 + sprint()), _facing)
 	_body.dash(Iso.to_screen(_dodge_way).normalized(), _dodge_left / _dodge_time)
 	spear.pose(delta)
@@ -307,7 +307,7 @@ func run_speed() -> float:
 
 ## Seconds until a used dodge is back.
 func dodge_refill() -> float:
-	return Bare.dodge_wait / inventory.stat(&"dodge_recharge", 1.0)
+	return HunterNumbers.dodge_wait / inventory.stat(&"dodge_recharge", 1.0)
 
 
 func dodge_time() -> float:
@@ -383,7 +383,7 @@ func heading() -> Vector2:
 
 ## `element` counts when he is soaked. `heavy` hits freeze time for a moment. Only elites and the boss land them.
 func take_damage(amount: float, heavy := false, attacker := "", element := &"") -> void:
-	if is_dead() or _taken or won or _grace_left > 0.0 or is_dodging() or Bare.deathless:
+	if is_dead() or _taken or won or _grace_left > 0.0 or is_dodging() or Build.deathless:
 		return
 	if puppet:
 		_grace_left = HIT_GRACE
@@ -398,7 +398,7 @@ func take_damage(amount: float, heavy := false, attacker := "", element := &"") 
 ## Fire under him. It burns whether or not something has just hit him, and it spares him nothing that comes after:
 ## else he would be safe from the dead in it. Returns whether it did.
 func burn(amount: float, whose: String) -> bool:
-	if amount <= 0.0 or is_dead() or _taken or won or is_dodging() or _arrive_left > 0.0 or Bare.deathless or puppet:
+	if amount <= 0.0 or is_dead() or _taken or won or is_dodging() or _arrive_left > 0.0 or Build.deathless or puppet:
 		return false
 	var sparks := Dust.create(ground, 6, Vector2.ZERO)
 	sparks.color = Mire.LAVA_HOT
@@ -410,7 +410,7 @@ func burn(amount: float, whose: String) -> bool:
 func _lose(amount: float, heavy: bool, attacker: String, element: StringName) -> void:
 	last_hit_by = attacker
 	if is_soaked():
-		amount *= Bare.soaked(element)
+		amount *= GroundNumbers.soaked(element)
 	amount = minf(amount * damage_taken(), max_health() * HARDEST_BLOW)
 	tally.suffer(attacker, minf(amount, health))
 	health = maxf(0.0, health - amount)
@@ -484,7 +484,7 @@ func last_killer_shown(depth: int) -> void:
 
 ## Nothing saves him from this: no grace and no dodge.
 func fall_now(cause: String) -> void:
-	if is_dead() or won or Bare.deathless:
+	if is_dead() or won or Build.deathless:
 		return
 	last_hit_by = cause
 	health = 0.0
@@ -498,15 +498,15 @@ func fall_now(cause: String) -> void:
 func _feel_floor(delta: float) -> void:
 	var mire := level.mire_at(ground)
 	if mire != null and mire.kind == Mire.Kind.MUD:
-		_mud_left = maxf(Bare.mud_time, 0.001)
+		_mud_left = maxf(GroundNumbers.mud_time, 0.001)
 	else:
 		_mud_left = maxf(0.0, _mud_left - delta)
-	_body.muddy(minf(1.0, 0.35 + 0.65 * _mud_left / maxf(Bare.mud_time, 0.001)) if is_muddy() else 0.0)
-	soaked_left = Bare.soak_time if level.soaks_at(ground) else maxf(0.0, soaked_left - delta)
+	_body.muddy(minf(1.0, 0.35 + 0.65 * _mud_left / maxf(GroundNumbers.mud_time, 0.001)) if is_muddy() else 0.0)
+	soaked_left = GroundNumbers.soak_time if level.soaks_at(ground) else maxf(0.0, soaked_left - delta)
 	_drip_age += delta
 	_lava_left -= delta
-	if mire != null and mire.kind == Mire.Kind.LAVA and _lava_left <= 0.0 and burn(Bare.lava_damage, "Lava"):
-		_lava_left = Bare.lava_wait
+	if mire != null and mire.kind == Mire.Kind.LAVA and _lava_left <= 0.0 and burn(GroundNumbers.lava_damage, "Lava"):
+		_lava_left = GroundNumbers.lava_wait
 	if mire == null or mire.kind != Mire.Kind.ICE:
 		_slide = Vector2.ZERO
 	elif not is_sliding() and _velocity != Vector2.ZERO:
@@ -551,7 +551,7 @@ func _run(move: Vector2, delta: float) -> void:
 		return
 	if move != Vector2.ZERO:
 		var mire := level.mire_at(ground)
-		_velocity = move * run_speed() * (1.0 + SPRINT * sprint()) * spear.drag() * minf(Bare.mud_speed / 100.0 if is_muddy() else 1.0, mire.slow() if mire != null else 1.0)
+		_velocity = move * run_speed() * (1.0 + SPRINT * sprint()) * spear.drag() * minf(GroundNumbers.mud_speed / 100.0 if is_muddy() else 1.0, mire.slow() if mire != null else 1.0)
 		# What holds him shows at his feet: he kicks it up as he wades.
 		_splash_left -= delta
 		if (mire != null or is_muddy()) and _splash_left <= 0.0:
@@ -598,7 +598,7 @@ func _start_dodge(move: Vector2) -> void:
 	if is_sliding():
 		_dodge_way = _slide.normalized()
 	# As long as ever, so that nothing hurts him for as long: in mud he only gets less far.
-	_dodge_speed = DODGE_SPEED * (Bare.mud_dodge / 100.0 if is_muddy() else 1.0)
+	_dodge_speed = DODGE_SPEED * (GroundNumbers.mud_dodge / 100.0 if is_muddy() else 1.0)
 	_facing = _dodge_way
 	_face_aim_left = 0.0
 	_ghost_left = 0.0
@@ -625,7 +625,7 @@ func _dodge(delta: float) -> void:
 	camera.fall_behind(Iso.to_screen(_dodge_way * far))
 	if is_instance_valid(_dash):
 		_dash.follow(ground)
-	_velocity = _dodge_way * Bare.run_speed
+	_velocity = _dodge_way * HunterNumbers.run_speed
 	_run_time = SPRINT_AFTER + SPRINT_BUILD
 	_ghost_left -= far
 	if _ghost_left <= 0.0:
@@ -652,7 +652,7 @@ static func _dodged(share: float) -> float:
 
 ## Streaks of air behind a sprint.
 func _draw_wind() -> void:
-	var strength := sprint() if _velocity.length() > Bare.run_speed else 0.0
+	var strength := sprint() if _velocity.length() > HunterNumbers.run_speed else 0.0
 	if strength <= 0.0:
 		return
 	var back := -Iso.to_screen(_velocity).normalized()

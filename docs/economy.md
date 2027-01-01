@@ -4,11 +4,11 @@ Counted from the code on 2027-01-01, with the shipped numbers: 9 stages, nothing
 
 Where the numbers live: `scripts/loot/saga.gd` (card prices, removal prices, souls for a boss and for a legendary
 enemy), `scripts/loot/boons.gd` (upgrades), `scripts/loot/keeping.gd` (rarity, and worn, plain and mint),
-`scripts/bare.gd` (number of stages).
+`scripts/numbers/stage_numbers.gd` (number of stages).
 
 ## How time is counted
 
-The game has no clock on a stage (`Bare.minutes` is 0), so the code cannot say how many minutes anything takes.
+The game has no clock on a stage (`StageNumbers.minutes` is 0), so the code cannot say how many minutes anything takes.
 Time is given in hunts instead, counting boss souls only. Three hunts to measure by:
 
 | Hunt | Souls |

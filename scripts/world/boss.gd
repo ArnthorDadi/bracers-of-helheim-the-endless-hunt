@@ -75,11 +75,11 @@ func _walks_to(gap: float) -> float:
 
 ## How long a blow of his own body shows before it lands, and how long one that reaches far does.
 static func near_windup(seconds: float) -> float:
-	return seconds * Bare.boss_near / 100.0
+	return seconds * DeadNumbers.boss_near / 100.0
 
 
 static func far_windup(seconds: float) -> float:
-	return seconds * Bare.boss_far / 100.0
+	return seconds * DeadNumbers.boss_far / 100.0
 
 
 ## By the second round every boss has one more attack.
@@ -191,4 +191,4 @@ func stage_from() -> int:
 
 ## Touching a lord is as touching one of the crowd, and a little more: it is his blows that count.
 func touch_damage() -> float:
-	return Bare.in_round(Bare.numbers_of(&"draugr"), stage_from()).y * Bare.touch_share / 100.0 * Bare.boss_touch
+	return Bare.in_round(FoeNumbers.numbers_of(&"draugr"), stage_from()).y * DeadNumbers.touch_share / 100.0 * DeadNumbers.boss_touch

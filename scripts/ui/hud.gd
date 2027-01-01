@@ -353,7 +353,7 @@ func _draw_skills() -> void:
 		_centered("No skill rune!", size.y - 50, TypeScale.LIST, Palette.DANGER)
 	# His side weapons stand small beside it: the rune, its level, and dark from below while it is not ready.
 	# Every place he has for one is shown, the empty ones as frames: a level of a weapon takes no place.
-	if not Bare.level_ups:
+	if not Build.level_ups:
 		return
 	var growth := player.inventory.growth
 	for i: int in range(player.casting.side_skills.size(), Growth.side_cap()):

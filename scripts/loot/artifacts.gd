@@ -196,7 +196,7 @@ static func here() -> Array[Array]:
 ## False for one switched off in the dev menu: nothing offers it. One he holds stays his. Time is worth nothing where no
 ## clock runs.
 static func can_be_found(id: StringName) -> bool:
-	return not LEFT_OUT.has(id) and not Bare.switched_off.has(id) and (Bare.minutes > 0.0 or not touches(id, &"stage_time"))
+	return not LEFT_OUT.has(id) and not Build.switched_off.has(id) and (StageNumbers.minutes > 0.0 or not touches(id, &"stage_time"))
 
 
 func has(id: StringName) -> bool:
@@ -249,7 +249,7 @@ func mods() -> Array[StatMod]:
 		all.append_array(gives_kept(id, kept.get(id, Keeping.PLAIN), rare.get(id, 0)))
 	if grown > 0:
 		all.append(StatMod.make(&"max_health", StatMod.Kind.FLAT, float(grown)))
-	# A skill holds back what artifacts add to its hit past SkillSpec.ARTIFACT_GAIN_MOST, so it must know them.
+	# A skill holds back what artifacts add to its hit past HunterNumbers.artifact_gain, so it must know them.
 	for mod: StatMod in all:
 		mod.source = SOURCE
 	return all

@@ -16,3 +16,4 @@ A decision that no longer holds is not deleted: its second line says which one t
 9. [Bots look for bugs, people judge the balance](09-people-judge-balance.md)
 10. [Rules know nothing of screens, and a test guards it](10-rules-know-no-screens.md)
 11. [A fight knows nothing of the stage around it, and a test holds the loop](11-a-fight-knows-no-stage.md)
+12. [What is shared has one place where it changes, and a test guards it](12-shared-numbers-have-one-door.md)

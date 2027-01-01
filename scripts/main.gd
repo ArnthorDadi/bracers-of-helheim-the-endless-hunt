@@ -65,7 +65,7 @@ var exp_bar: ExpBar
 
 
 func _ready() -> void:
-	Bare.load_once()
+	BalanceFile.load_once()
 	_read_keep()
 	Settings.load_once()
 	Sound.apply_settings()
@@ -153,7 +153,7 @@ func _read_keep() -> void:
 		hud.show_message("Your save could not be read. It was set aside, and you start with nothing.", Palette.DANGER)
 	# With no save, as in a scripted run, a run turns up every rune.
 	if save_path == "":
-		RuneLibrary.known = [] as Array[StringName]
+		RuneLibrary.know([])
 	player.inventory.saga = keep
 
 
@@ -208,8 +208,8 @@ func _start_bare(with_intro := shows_intro) -> void:
 	player.tally = RunTally.new()
 	player.inventory.new_run(bare)
 	keep.begin_hunt()
-	Bare.dress(player.inventory, bare)
-	level.levels = Bare.level_ups
+	player.inventory.dress(bare)
+	level.levels = Build.level_ups
 	_start_bare_stage(1, false, with_intro)
 	if not with_intro:
 		_tell_throw()
@@ -243,7 +243,7 @@ func _start_bare_stage(stage: int, as_he_is := false, with_intro := shows_intro)
 	var left := player.health
 	if with_intro:
 		get_tree().paused = true
-		run_intro.open(stage, Bare.length)
+		run_intro.open(stage, StageNumbers.length)
 	start_map(stage, randi(), Bare.realm_of(stage))
 	if as_he_is:
 		player.health = clampf(left, 1.0, player.max_health())

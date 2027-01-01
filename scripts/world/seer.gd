@@ -75,7 +75,7 @@ func _process(delta: float) -> void:
 	_sweep_wait = maxf(0.0, _sweep_wait - delta)
 	_appear = maxf(0.0, _appear - delta)
 	if delta > 0.0:
-		_his_speed = ((level.player.ground - _seen_at) / delta).limit_length(Bare.run_speed)
+		_his_speed = ((level.player.ground - _seen_at) / delta).limit_length(HunterNumbers.run_speed)
 	_seen_at = level.player.ground
 	super(delta)
 
