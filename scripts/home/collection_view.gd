@@ -7,7 +7,7 @@ extends ScreenFrame
 ## A secondary weapon he has never held and an enemy he has never met lie face down. A rune he does not know and an
 ## artifact he has never held are shown, dimmed, with their price: souls buy them.
 ## A rune, an artifact and a secondary weapon are shown as the best of that card he has held on any hunt: worn,
-## plain or mint (Inventory.best).
+## plain or mint (Saga.best).
 ## The button under the shown card buys an upgrade, a rune or an artifact, and makes a main rune he knows the one
 ## every hunt begins with. A click on a card only takes the mark to that button.
 
@@ -229,7 +229,7 @@ const UPGRADE_RANKS: Array[float] = [0.0, 0.01, 0.5, 1.0]
 ## A keeping in words, as Keeping counts them.
 const KEPT_WORDS: Array[String] = ["plain", "worn", "mint"]
 
-var inventory: Inventory
+var saga: Saga
 var tabs := MenuTabs.new(TITLES, 0.0)
 ## The cards lie on a sheet over the book. Those of the leaf that lies open show: `_page` is the one he turned
 ## to, and `_lying` the one whose cards are there, which follows once the leaf that turns has left the page.
@@ -416,20 +416,20 @@ func _init() -> void:
 func open() -> void:
 	super()
 	_done.position = Vector2(30.0, -DONE_OVER)
-	_souls_said = inventory.souls
+	_souls_said = saga.souls
 	# A save from before new things were marked: all he has, he has looked at.
-	if not inventory.looked_known:
-		inventory.looked_known = true
+	if not saga.looked_known:
+		saga.looked_known = true
 		for tab: int in TITLES.size():
 			for key: Variant in keys_of(tab):
-				if has(tab, key) and not inventory.looked.has(_name_of(tab, key)):
-					inventory.looked.append(_name_of(tab, key))
+				if has(tab, key) and not saga.looked.has(_name_of(tab, key)):
+					saga.looked.append(_name_of(tab, key))
 	# How well kept a thing was when he last looked is kept from now on: what he has looked at, he saw as it is.
 	for tab: int in TITLES.size():
 		for key: Variant in keys_of(tab):
 			var named := _name_of(tab, key)
-			if inventory.looked.has(named) and not inventory.looked_tiers.has(named):
-				inventory.looked_tiers[named] = _standing(tab, key)
+			if saga.looked.has(named) and not saga.looked_tiers.has(named):
+				saga.looked_tiers[named] = _standing(tab, key)
 	_enter = 0.0 if Settings.screen_effects else ENTER + SHOWS
 	_opened = _enter > 0.0
 	_after_open.call_deferred()
@@ -571,8 +571,8 @@ func _process(delta: float) -> void:
 	# A card that bursts shakes the page, and what he paid is counted off his purse.
 	_shake = maxf(0.0, _shake - SHAKE_FADE * delta)
 	position = Vector2(randf_range(-_shake, _shake), randf_range(-_shake, _shake)) if _shake > 0.0 and Settings.screen_effects else Vector2.ZERO
-	if inventory != null and (not is_equal_approx(_souls_said, inventory.souls)):
-		_souls_said = move_toward(_souls_said, inventory.souls, maxf(1.0, absf(inventory.souls - _souls_said)) * COUNT_SPEED * delta)
+	if saga != null and (not is_equal_approx(_souls_said, saga.souls)):
+		_souls_said = move_toward(_souls_said, saga.souls, maxf(1.0, absf(saga.souls - _souls_said)) * COUNT_SPEED * delta)
 		_say_purse()
 	_nudge = fmod(_nudge + delta, NUDGE_EVERY)
 	var beat := clampf(_nudge / NUDGE, 0.0, 1.0)
@@ -670,7 +670,7 @@ func kinds(tab: int, key: Variant) -> Array[int]:
 	if _kept_key(tab, key) == "" or not has(tab, key):
 		return out
 	for kept: int in [Keeping.WORN, Keeping.PLAIN, Keeping.MINT]:
-		if Keeping.worth(kept) <= Keeping.worth(inventory.best_of(_kept_key(tab, key))):
+		if Keeping.worth(kept) <= Keeping.worth(saga.best_of(_kept_key(tab, key))):
 			out.append(kept)
 	return out
 
@@ -678,7 +678,7 @@ func kinds(tab: int, key: Variant) -> Array[int]:
 ## Whether he has paid to keep both worse keepings of this out of his hunts.
 func is_refined(tab: int, key: Variant) -> bool:
 	var named := _kept_key(tab, key)
-	return named != "" and inventory.is_barred(named, Keeping.WORN) and inventory.is_barred(named, Keeping.PLAIN)
+	return named != "" and saga.is_barred(named, Keeping.WORN) and saga.is_barred(named, Keeping.PLAIN)
 
 
 ## Beside the lifted card, the worse keepings he has had of it, and under each the button that keeps it out of
@@ -701,7 +701,7 @@ func _lay_kinds() -> void:
 	var foot := _kind_at(0).y + DealtCard.FACE.y * _lift_share()
 	for place: int in had.size() - 1:
 		var kept := had[place]
-		var out := inventory.is_barred(named, kept)
+		var out := saga.is_barred(named, kept)
 		var card := DealtCard.new()
 		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.focus_mode = Control.FOCUS_NONE
@@ -714,13 +714,13 @@ func _lay_kinds() -> void:
 		card.held = "Kept out of hunts" if out else ""
 		card.settle_look()
 		_extras.append(card)
-		var price := 0 if out else Inventory.bar_price(named, kept)
-		var short := price - inventory.souls
+		var price := 0 if out else Saga.bar_price(named, kept)
+		var short := price - saga.souls
 		var button := CarvedButton.new("Put back" if out else "Remove")
 		button.height = TypeScale.CARVED_LIST
 		button.trailing = "" if out else "%d" % price
 		# In order: the worn goes out before the plain, and comes back after it.
-		button.locked = ("Plain first" if out else "Worn first") if not inventory.bar_in_turn(named, kept) else "%d short" % short if short > 0 else ""
+		button.locked = ("Plain first" if out else "Worn first") if not saga.bar_in_turn(named, kept) else "%d short" % short if short > 0 else ""
 		button.chosen.connect(_bar.bind(kept))
 		# The drop that souls are shown by, before what it costs.
 		button.draw.connect(func() -> void:
@@ -749,7 +749,7 @@ func _bar(kept: int) -> void:
 		return
 	var named := _kept_key(_tab, _keys[_picked])
 	var at := kinds(_tab, _keys[_picked]).find(kept)
-	if not (inventory.unbar(named, kept) if inventory.is_barred(named, kept) else inventory.bar(named, kept)):
+	if not (saga.unbar(named, kept) if saga.is_barred(named, kept) else saga.bar(named, kept)):
 		UiSound.deny()
 		return
 	Sound.play(&"equip")
@@ -1056,15 +1056,15 @@ func card(key: Variant) -> DealtCard:
 func has(tab: int, key: Variant) -> bool:
 	match tab:
 		Tab.UPGRADES:
-			return inventory.boons.ranks[key] > 0
+			return saga.boons.ranks[key] > 0
 		Tab.MAINS, Tab.SUPPORTS:
-			return inventory.known.has(key)
+			return saga.known.has(key)
 		Tab.ARTIFACTS:
-			return inventory.seen.has(key)
+			return saga.seen.has(key)
 		Tab.SIDES:
 			return has_held(key)
 		Tab.RISES:
-			return inventory.best.has(Inventory.RISE + str(key))
+			return saga.best.has(Saga.RISE + str(key))
 	return has_met(key)
 
 
@@ -1097,12 +1097,12 @@ static func scene_of(title: String) -> String:
 ## Whether he has seen this enemy. A boss he has slain he has met, whatever his save says of it.
 func has_met(title: String) -> bool:
 	var boss := Level.BOSS_TITLES.find(title)
-	return inventory.met.has(title) or (boss >= 0 and inventory.trophies[boss] > 0)
+	return saga.met.has(title) or (boss >= 0 and saga.trophies[boss] > 0)
 
 
 ## Whether he has ever held this side weapon.
 func has_held(id: StringName) -> bool:
-	return inventory.met.has(Inventory.SIDE + id)
+	return saga.met.has(Saga.SIDE + id)
 
 
 ## The artifacts a hunt can turn up.
@@ -1168,7 +1168,7 @@ func _refresh() -> void:
 	_signed.clear()
 	for key: Variant in _keys:
 		_signed.append([can_buy(_tab, key), is_new(_tab, key), pips(_tab, key), is_raised(_tab, key),
-			(inventory.barred.get(_kept_key(_tab, key), []) as Array).map(func(kept: int) -> int: return Keeping.worth(kept))])
+			(saga.barred.get(_kept_key(_tab, key), []) as Array).map(func(kept: int) -> int: return Keeping.worth(kept))])
 	for tab: int in _marks.size():
 		var all := keys_of(tab)
 		_marks[tab].count = "%d/%d" % [count(tab), all.size()]
@@ -1228,22 +1228,22 @@ func _show() -> void:
 func offer(tab: int, key: Variant) -> Array:
 	match tab:
 		Tab.UPGRADES:
-			var price := inventory.boons.cost(key)
+			var price := saga.boons.cost(key)
 			if price == 0:
 				return []
-			var short := price - inventory.souls
+			var short := price - saga.souls
 			return ["Buy a rank", "%d %s" % [price, "soul" if price == 1 else "souls"], "Need %d more %s" % [short, "soul" if short == 1 else "souls"] if short > 0 else ""]
 		Tab.MAINS, Tab.SUPPORTS:
 			var rune := RuneLibrary.find(key)
-			if not inventory.known.has(key):
-				var short := Inventory.rune_price(rune) - inventory.souls
-				return ["Carve it", "%d souls" % Inventory.rune_price(rune), "Need %d more %s" % [short, "soul" if short == 1 else "souls"] if short > 0 else ""]
-			if rune.is_skill() and key != inventory.main_rune:
+			if not saga.known.has(key):
+				var short := Saga.rune_price(rune) - saga.souls
+				return ["Carve it", "%d souls" % Saga.rune_price(rune), "Need %d more %s" % [short, "soul" if short == 1 else "souls"] if short > 0 else ""]
+			if rune.is_skill() and key != saga.main_rune:
 				return ["Make it your main rune", "", ""]
 		Tab.ARTIFACTS:
-			if not inventory.seen.has(key):
-				var short := Inventory.artifact_price(key) - inventory.souls
-				return ["Buy it", "%d souls" % Inventory.artifact_price(key), "Need %d more %s" % [short, "soul" if short == 1 else "souls"] if short > 0 else ""]
+			if not saga.seen.has(key):
+				var short := Saga.artifact_price(key) - saga.souls
+				return ["Buy it", "%d souls" % Saga.artifact_price(key), "Need %d more %s" % [short, "soul" if short == 1 else "souls"] if short > 0 else ""]
 	return []
 
 
@@ -1266,7 +1266,7 @@ func _offer() -> void:
 ## Makes a card say all of one thing: which game it is of, its name, picture and words, and how rare it looks.
 ## The best keeping he has held of a card, or `as_kept` where a card is to show another one.
 func _kept_as(named: String, as_kept: int) -> int:
-	return as_kept if as_kept >= 0 else inventory.shown_kept(named)
+	return as_kept if as_kept >= 0 else saga.shown_kept(named)
 
 
 func dress(shown: DealtCard, tab: int, key: Variant, as_kept := -1) -> void:
@@ -1283,8 +1283,8 @@ func dress(shown: DealtCard, tab: int, key: Variant, as_kept := -1) -> void:
 	match tab:
 		Tab.UPGRADES:
 			var boon: int = key
-			var rank: int = inventory.boons.ranks[boon]
-			var price := inventory.boons.cost(boon)
+			var rank: int = saga.boons.ranks[boon]
+			var price := saga.boons.cost(boon)
 			shown.suit = DealtCard.Suit.RISE
 			shown.title = Boons.ALL[boon][0]
 			shown.body = Boons.gives(boon)
@@ -1301,7 +1301,7 @@ func dress(shown: DealtCard, tab: int, key: Variant, as_kept := -1) -> void:
 		Tab.MAINS, Tab.SUPPORTS:
 			var rune := RuneLibrary.find(key)
 			var prize := Loot.of_rune(rune)
-			var chosen: bool = key == inventory.main_rune
+			var chosen: bool = key == saga.main_rune
 			shown.suit = DealtCard.Suit.RUNE
 			shown.title = rune.title
 			shown.body = rune.description
@@ -1313,16 +1313,16 @@ func dress(shown: DealtCard, tab: int, key: Variant, as_kept := -1) -> void:
 			if not mine:
 				shown.draw_window = _draw_shadow.bind(RuneArt.texture(rune))
 			shown.held = "Your main rune" if chosen else ""
-			shown.rank = inventory.rarest_of(Inventory.BEST_RUNE + key) if mine else 0
-			shown.kept = Keeping.look(_kept_as(Inventory.BEST_RUNE + key, as_kept)) if mine else DealtCard.Kept.PLAINLY
-			shown.note = Keeping.sort(_kept_as(Inventory.BEST_RUNE + key, as_kept), shown.rank, shown.note) if mine else shown.note
+			shown.rank = saga.rarest_of(Saga.BEST_RUNE + key) if mine else 0
+			shown.kept = Keeping.look(_kept_as(Saga.BEST_RUNE + key, as_kept)) if mine else DealtCard.Kept.PLAINLY
+			shown.note = Keeping.sort(_kept_as(Saga.BEST_RUNE + key, as_kept), shown.rank, shown.note) if mine else shown.note
 		Tab.ARTIFACTS:
 			var prize := Loot.of_artifact(key)
 			shown.suit = DealtCard.Suit.ARTIFACT
 			shown.title = Artifacts.title(key)
 			# One he does not have is shown as the worn card souls buy.
-			var keeping := _kept_as(Inventory.BEST_ARTIFACT + key, as_kept) if mine else Keeping.WORN
-			var rarity := inventory.rarest_of(Inventory.BEST_ARTIFACT + key) if mine else 0
+			var keeping := _kept_as(Saga.BEST_ARTIFACT + key, as_kept) if mine else Keeping.WORN
+			var rarity := saga.rarest_of(Saga.BEST_ARTIFACT + key) if mine else 0
 			shown.body = Artifacts.says_kept(key, keeping, rarity)
 			shown.note = Keeping.sort(keeping, rarity, HoardView.tag(prize))
 			shown.kept = Keeping.look(keeping)
@@ -1339,8 +1339,8 @@ func dress(shown: DealtCard, tab: int, key: Variant, as_kept := -1) -> void:
 			shown.suit = DealtCard.Suit.WEAPON
 			shown.title = rune.title if mine else ""
 			shown.body = "Strikes by itself at whatever is near. At its highest level it can become %s." % grown[0] if mine else ""
-			var keeping := _kept_as(Inventory.SIDE + key, as_kept)
-			shown.rank = inventory.rarest_of(Inventory.SIDE + key) if mine else 0
+			var keeping := _kept_as(Saga.SIDE + key, as_kept)
+			shown.rank = saga.rarest_of(Saga.SIDE + key) if mine else 0
 			shown.tag = Keeping.sort(keeping, shown.rank, "Weapon") if mine else ""
 			shown.kept = Keeping.look(keeping) if mine else DealtCard.Kept.PLAINLY
 			shown.tag_color = rune.color
@@ -1355,10 +1355,10 @@ func dress(shown: DealtCard, tab: int, key: Variant, as_kept := -1) -> void:
 			shown.title = title if mine else ""
 			shown.body = (Level.BOSS_WAYS[boss] if boss >= 0 else Bestiary.tip(title)) if mine else ""
 			# How he is kept is the best of his kind ever slain, and his foot says how many of them fell.
-			var best_slain := inventory.shown_kept(Inventory.BEST_ENEMY + title)
-			var rarest_slain := inventory.rarest_of(Inventory.BEST_ENEMY + title)
+			var best_slain := saga.shown_kept(Saga.BEST_ENEMY + title)
+			var rarest_slain := saga.rarest_of(Saga.BEST_ENEMY + title)
 			# A boss was counted by his trophies before the slain were.
-			var slain := maxi(inventory.kills_of(title), inventory.trophies[boss] if boss >= 0 else 0)
+			var slain := maxi(saga.kills_of(title), saga.trophies[boss] if boss >= 0 else 0)
 			shown.note = Keeping.sort(best_slain, rarest_slain, "Boss" if boss >= 0 else "Elite" if elite else "Enemy") if mine else ""
 			shown.kept = Keeping.look(best_slain) if mine else DealtCard.Kept.PLAINLY
 			shown.note_color = Palette.QUIET
@@ -1371,9 +1371,9 @@ func dress(shown: DealtCard, tab: int, key: Variant, as_kept := -1) -> void:
 			shown.rank = rarest_slain if mine else 0
 		Tab.RISES:
 			var place: int = key
-			var named := Inventory.RISE + str(place)
+			var named := Saga.RISE + str(place)
 			var keeping := _kept_as(named, as_kept)
-			var rarity := inventory.rarest_of(named)
+			var rarity := saga.rarest_of(named)
 			var tint: Color = Growth.RISES[place][5]
 			shown.suit = DealtCard.Suit.RISE
 			shown.title = Growth.RISES[place][0] if mine else ""
@@ -1415,28 +1415,28 @@ func says(tab: int, key: Variant) -> Array:
 			# With the button under it there is room for one short line, and the card says what a rank gives itself:
 			# only what all his ranks give together is said here.
 			if not offer(tab, key).is_empty():
-				var all := StatMod.times(Boons.gives(key), inventory.boons.ranks[key]) if inventory.boons.ranks[key] >= 2 else ""
+				var all := StatMod.times(Boons.gives(key), saga.boons.ranks[key]) if saga.boons.ranks[key] >= 2 else ""
 				return ["You have %s" % all if all != "" else "", Palette.SOUL]
 			return ["%s\n%s" % [gives_text(key), soul_line(key)], Palette.SOUL]
 		Tab.MAINS, Tab.SUPPORTS:
-			if not inventory.known.has(key):
+			if not saga.known.has(key):
 				return ["A bought card comes worn", Palette.SOUL]
 			# The button under it has room for one short line above it.
 			if not offer(tab, key).is_empty():
-				return ["Best held: %s" % KEPT_WORDS[inventory.best_of(Inventory.BEST_RUNE + key)], Palette.SOUL]
-			return ["%s\n%s" % [rune_line(RuneLibrary.find(key), inventory), best_words(Inventory.BEST_RUNE + key)], Palette.SOUL]
+				return ["Best held: %s" % KEPT_WORDS[saga.best_of(Saga.BEST_RUNE + key)], Palette.SOUL]
+			return ["%s\n%s" % [rune_line(RuneLibrary.find(key), saga), best_words(Saga.BEST_RUNE + key)], Palette.SOUL]
 		Tab.ARTIFACTS:
-			return [best_words(Inventory.BEST_ARTIFACT + key) if has(tab, key) else "A bought card comes worn", Palette.SOUL]
+			return [best_words(Saga.BEST_ARTIFACT + key) if has(tab, key) else "A bought card comes worn", Palette.SOUL]
 		Tab.SIDES:
 			var grown: Array = Growth.EVOLVED[Growth.SIDE.find(key)]
-			return ["%s\n%s: %s" % [best_words(Inventory.SIDE + key), grown[0], str(grown[2]).to_lower()] if has(tab, key) else "Not yet held. A level can offer a secondary weapon.", Palette.QUIET]
+			return ["%s\n%s: %s" % [best_words(Saga.SIDE + key), grown[0], str(grown[2]).to_lower()] if has(tab, key) else "Not yet held. A level can offer a secondary weapon.", Palette.QUIET]
 		Tab.RISES:
-			return ["The best of it you have chosen: %s." % Keeping.sort(inventory.shown_kept(Inventory.RISE + str(key)), inventory.rarest_of(Inventory.RISE + str(key)), "Card").to_lower() if has(tab, key) else "Not yet chosen. A level offers three of these.", Palette.QUIET]
+			return ["The best of it you have chosen: %s." % Keeping.sort(saga.shown_kept(Saga.RISE + str(key)), saga.rarest_of(Saga.RISE + str(key)), "Card").to_lower() if has(tab, key) else "Not yet chosen. A level offers three of these.", Palette.QUIET]
 	if not has(tab, key):
 		return ["Not yet met. You will know it when you see it.", Palette.QUIET]
 	# What the best of his kind he has slain was, and what a harder one is to him.
-	var slain := inventory.best_of(Inventory.BEST_ENEMY + key)
-	if inventory.kills_of(key) == 0:
+	var slain := saga.best_of(Saga.BEST_ENEMY + key)
+	if saga.kills_of(key) == 0:
 		return ["Slay one, and the next hunt can raise a plain one: %s." % dead_words(Keeping.PLAIN), Palette.QUIET]
 	return ["Best slain: %s.%s" % [KEPT_WORDS[slain], "" if slain == Keeping.MINT else " A hunt can raise one %s: %s." % [KEPT_WORDS[Keeping.above(slain)], dead_words(Keeping.above(slain))]], Palette.QUIET]
 
@@ -1459,41 +1459,41 @@ static func _name_of(tab: int, key: Variant) -> String:
 
 ## Whether this is his and he has not had the mark on it yet. Not upgrades: those he buys here.
 func is_new(tab: int, key: Variant) -> bool:
-	return tab != Tab.UPGRADES and has(tab, key) and not inventory.looked.has(_name_of(tab, key))
+	return tab != Tab.UPGRADES and has(tab, key) and not saga.looked.has(_name_of(tab, key))
 
 
 ## Whether a hunt has turned this up better kept than it was when he last looked at it.
 func is_raised(tab: int, key: Variant) -> bool:
-	return not is_new(tab, key) and _standing(tab, key) > int(inventory.looked_tiers.get(_name_of(tab, key), 99))
+	return not is_new(tab, key) and _standing(tab, key) > int(saga.looked_tiers.get(_name_of(tab, key), 99))
 
 
 func _look(tab: int, key: Variant) -> void:
 	var seen := is_new(tab, key) or is_raised(tab, key)
 	if is_new(tab, key):
-		inventory.looked.append(_name_of(tab, key))
+		saga.looked.append(_name_of(tab, key))
 	if has(tab, key) and tab != Tab.UPGRADES:
-		inventory.looked_tiers[_name_of(tab, key)] = _standing(tab, key)
+		saga.looked_tiers[_name_of(tab, key)] = _standing(tab, key)
 	if seen:
-		inventory.changed.emit()
+		saga.note_looked()
 		_refresh.call_deferred()
 
 
 ## How many keepings of a thing he has had, 0 to 3: worn, then plain, then mint. None for upgrades.
 func pips(tab: int, key: Variant) -> int:
-	if tab == Tab.UPGRADES or not has(tab, key) or (tab == Tab.ENEMIES and inventory.kills_of(key) == 0):
+	if tab == Tab.UPGRADES or not has(tab, key) or (tab == Tab.ENEMIES and saga.kills_of(key) == 0):
 		return 0
-	return [2, 1, 3][inventory.best_of(_best_key(tab, key))]
+	return [2, 1, 3][saga.best_of(_best_key(tab, key))]
 
 
-## The name Inventory keeps the best of a tab's thing by.
+## The name Saga keeps the best of a tab's thing by.
 static func _best_key(tab: int, key: Variant) -> String:
-	return str([Inventory.BEST_RUNE, Inventory.BEST_RUNE, Inventory.BEST_ARTIFACT, Inventory.SIDE, Inventory.BEST_ENEMY, Inventory.RISE][tab - 1]) + str(key)
+	return str([Saga.BEST_RUNE, Saga.BEST_RUNE, Saga.BEST_ARTIFACT, Saga.SIDE, Saga.BEST_ENEMY, Saga.RISE][tab - 1]) + str(key)
 
 
 ## How good the best of a thing he has is, as one number: how rare first, then how it was kept. What the star on a
 ## card is told by.
 func _standing(tab: int, key: Variant) -> int:
-	return 0 if pips(tab, key) == 0 else inventory.rarest_of(_best_key(tab, key)) * 10 + pips(tab, key)
+	return 0 if pips(tab, key) == 0 else saga.rarest_of(_best_key(tab, key)) * 10 + pips(tab, key)
 
 
 ## How much of everything in the book is his: [his, all].
@@ -1507,7 +1507,7 @@ func in_all() -> Array[int]:
 
 
 func _draw_signs() -> void:
-	if inventory == null:
+	if saga == null:
 		return
 	# Only the cards of the leaf that lies open, and of them those that are there.
 	var first := _lying * SPREAD
@@ -1553,8 +1553,8 @@ func _draw_signs_on(on: CanvasItem, which: Array, signed: Array, places: Array, 
 
 ## Which keeping of a card is the best he has held, in words.
 func best_words(key: String) -> String:
-	var kept := inventory.best_of(key)
-	var rarity := inventory.rarest_of(key)
+	var kept := saga.best_of(key)
+	var rarity := saga.rarest_of(key)
 	return "%sBest held: %s.%s" % ["Rarest held: %s. " % Keeping.RARE_WORDS[rarity].to_lower() if rarity > 0 else "", KEPT_WORDS[kept], "" if kept == Keeping.MINT else " A hunt can turn up one %s." % KEPT_WORDS[Keeping.above(kept)]]
 
 
@@ -1593,9 +1593,9 @@ func _spend(at: int) -> void:
 		Tab.MAINS, Tab.SUPPORTS:
 			press_rune(_keys[at])
 		Tab.ARTIFACTS:
-			if inventory.seen.has(_keys[at]):
+			if saga.seen.has(_keys[at]):
 				return
-			if not inventory.buy_artifact(_keys[at]):
+			if not saga.buy_artifact(_keys[at]):
 				UiSound.deny()
 				return
 			Sound.play(&"equip")
@@ -1603,8 +1603,8 @@ func _spend(at: int) -> void:
 
 
 func buy(boon: int) -> void:
-	var first: bool = inventory.boons.ranks[boon] == 0
-	if not inventory.buy_boon(boon):
+	var first: bool = saga.boons.ranks[boon] == 0
+	if not saga.buy_boon(boon):
 		UiSound.deny()
 		return
 	Sound.play(&"equip")
@@ -1613,12 +1613,12 @@ func buy(boon: int) -> void:
 
 ## Carves a rune he does not know, or makes a skill he knows his main rune.
 func press_rune(id: StringName) -> void:
-	var first := not inventory.known.has(id)
+	var first := not saga.known.has(id)
 	if first:
-		if not inventory.learn_rune(id):
+		if not saga.learn_rune(id):
 			UiSound.deny()
 			return
-	elif id == inventory.main_rune or not inventory.choose_main(id):
+	elif id == saga.main_rune or not saga.choose_main(id):
 		return
 	# One that becomes his sounds when it turns over.
 	Sound.play(&"equip" if first else &"power_up")
@@ -1646,7 +1646,7 @@ func _bought(key: Variant, first: bool) -> void:
 
 ## How far a boon is and what a rank gives, and what he has of it once that is more than one rank.
 func gives_text(boon: int) -> String:
-	var rank: int = inventory.boons.ranks[boon]
+	var rank: int = saga.boons.ranks[boon]
 	var gives := Boons.gives(boon)
 	if rank >= 2 and StatMod.times(gives, rank) != "":
 		gives += ", you have %s" % StatMod.times(gives, rank)
@@ -1655,36 +1655,28 @@ func gives_text(boon: int) -> String:
 
 ## What stands between him and the next rank.
 func soul_line(boon: int) -> String:
-	var price := inventory.boons.cost(boon)
+	var price := saga.boons.cost(boon)
 	if price == 0:
 		return "You have it in full"
-	if inventory.souls >= price:
+	if saga.souls >= price:
 		return "Click to buy it for %d %s" % [price, "soul" if price == 1 else "souls"]
-	var short := price - inventory.souls
+	var short := price - saga.souls
 	return "%d more %s it" % [short, "soul buys" if short == 1 else "souls buy"]
 
 
 ## What a click on this rune does, or what stands between him and it.
-static func rune_line(rune: Rune, bag: Inventory) -> String:
+static func rune_line(rune: Rune, bag: Saga) -> String:
 	if bag.known.has(rune.id):
 		if not rune.is_skill():
 			return "You know it: a hunt can turn it up"
 		return "Your main rune: every hunt begins with it" if rune.id == bag.main_rune else "Click to make it your main rune"
-	var price := Inventory.rune_price(rune)
+	var price := Saga.rune_price(rune)
 	return "Click to carve it for %d souls" % price if bag.souls >= price else "%d more souls carve it" % (price - bag.souls)
-
-
-## His records in one line. Only those he has.
-static func record_words(records: Dictionary) -> String:
-	var said: PackedStringArray = ["Hunts %d" % records["runs"], "Won %d" % records["wins"]]
-	if int(records["deepest"]) > 0:
-		said.append("Deepest stage cleared %d" % records["deepest"])
-	return "     ".join(said)
 
 
 func _draw() -> void:
 	super()
-	if inventory == null or _tab < 0:
+	if saga == null or _tab < 0:
 		return
 	_draw_book()
 	if _enter < ENTER:

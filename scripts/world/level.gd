@@ -435,7 +435,7 @@ func wake(enemy: Draugr) -> void:
 			announced.emit((enemy as Boss).title, (enemy as Boss).subtitle if enemy == boss else "joins the fight", Color(1.0, 0.72, 0.55), enemy.position)
 		else:
 			sound(&"draugr_wake", enemy.ground)
-		if enemy.tip != "" and player.inventory.meet(enemy.tip_title):
+		if enemy.tip != "" and player.inventory.saga.meet(enemy.tip_title):
 			if cards:
 				met.emit(enemy, enemy.tip_title, [enemy.tip] as Array[String])
 			else:
@@ -451,9 +451,9 @@ func _meet_boss(lord: Boss) -> void:
 	if not cards or is_show:
 		return
 	var words: Array[String] = []
-	if player.inventory.meet(lord.title):
+	if player.inventory.saga.meet(lord.title):
 		words.append(way_of(lord.title))
-	if lord.has_learned() and BOSS_TITLES.has(lord.title) and player.inventory.meet(LEARNED + lord.title):
+	if lord.has_learned() and BOSS_TITLES.has(lord.title) and player.inventory.saga.meet(LEARNED + lord.title):
 		words.append(LEARNED_WAYS[BOSS_TITLES.find(lord.title)])
 	if not words.is_empty():
 		met.emit(lord, lord.title, words)
@@ -613,9 +613,9 @@ func on_enemy_died(enemy: Draugr) -> void:
 	awake.erase(enemy)
 	kills += 1
 	player.tally.kills += 1
-	player.inventory.note_kill(enemy.card_title(), enemy.kept, enemy.rare)
+	player.inventory.saga.note_kill(enemy.card_title(), enemy.kept, enemy.rare)
 	if enemy.rare == Keeping.LEGENDARY and enemy.card_title() != "":
-		souls_left.emit(Inventory.LEGENDARY_KILL_SOULS)
+		souls_left.emit(Saga.LEGENDARY_KILL_SOULS)
 	_mark_big_kills(enemy)
 	sound(&"draugr_die", enemy.ground)
 	player.heal(player.inventory.stat(&"life_on_kill", 0.0))
@@ -933,7 +933,7 @@ func _come_into(room: RoomPlan.Room) -> void:
 	for near: RoomPlan.Room in [room] + map.plan.beside(room):
 		if not known.has(near):
 			known.append(near)
-	if room.kind == RoomPlan.Kind.SIDE and not (shrine != null and _in_room(room, shrine.ground)) and chests_here > 0 and cards and player.inventory.meet("Chests"):
+	if room.kind == RoomPlan.Kind.SIDE and not (shrine != null and _in_room(room, shrine.ground)) and chests_here > 0 and cards and player.inventory.saga.meet("Chests"):
 		tip.emit("Chests", "Walk into it, and take one of what it holds.")
 	if shrine != null and _in_room(room, shrine.ground):
 		tip.emit("Shrine of Hel", "Her chest costs %d%% of your health. Touch it to pay." % roundi(Bare.shrine_price))

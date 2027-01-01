@@ -930,7 +930,7 @@ func _check_bare() -> void:
 		if stage == Bare.length:
 			break
 		_expect("stage %d: its boss leaves the way on and no choice" % stage, level.portal != null and not _main.hoard_view.visible and not level.picks_wait())
-		_expect("stage %d: he earns nothing" % stage, player.inventory.souls == 0 and player.inventory.growth.taken.is_empty())
+		_expect("stage %d: with levels off he takes no rise" % stage, player.inventory.growth.taken.is_empty())
 		player.ground = level.portal.ground + Vector2(200.0, 0.0)
 		await process_frame
 		await process_frame
@@ -1391,7 +1391,7 @@ func _check_scarce_health() -> void:
 	level.on_enemy_died(mint_foe)
 	mint_foe.queue_free()
 	_expect("a legendary one of the dead leaves a soul, kept at once and counted for the hunt's end; a mint common one leaves none",
-		none_for_worn and _main.keep.souls == souls_then + Inventory.LEGENDARY_KILL_SOULS and player.tally.souls == tally_then + Inventory.LEGENDARY_KILL_SOULS)
+		none_for_worn and _main.keep.souls == souls_then + Saga.LEGENDARY_KILL_SOULS and player.tally.souls == tally_then + Saga.LEGENDARY_KILL_SOULS)
 	kill.call(30)
 	_main._travel()
 	kill.call(20)
@@ -1863,12 +1863,12 @@ func _check_dev() -> void:
 	menu.go_to_stage(3)
 	await process_frame
 	_expect("it goes to a stage, with the build", level.depth == 3 and not paused and player.skills[0].projectiles == 3)
-	player.inventory.meet("Draugr")
-	player.inventory.meet(Main.LESSON + "move")
+	player.inventory.saga.meet("Draugr")
+	player.inventory.saga.meet(Main.LESSON + "move")
 	_main.teaches = false
 	_main.teach_again()
 	await process_frame
-	_expect("the tutorial can be played again: nothing is met, every lesson is left, and he is on stage 1", player.inventory.met.is_empty() and _main.lessons_left() == Main.LESSONS and level.cards and level.depth == 1 and not paused)
+	_expect("the tutorial can be played again: nothing is met, every lesson is left, and he is on stage 1", player.inventory.saga.met.is_empty() and _main.lessons_left() == Main.LESSONS and level.cards and level.depth == 1 and not paused)
 	_main.teaches = false
 	level.cards = false
 	_main.bare = &"jotunn"
@@ -3743,13 +3743,17 @@ func _check_title() -> void:
 	_main.player.inventory.take_artifact(&"whetstone")
 	var earned := _read(path)
 	_expect("a stage pays souls, a boss is counted, and an artifact is remembered: all of it saved at once",
-		earned.souls == Inventory.souls_for(1) and earned.trophies[0] == 2 and earned.seen == ([&"whetstone"] as Array[StringName])
+		earned.souls == Saga.souls_for(1) and earned.trophies[0] == 2 and earned.seen == ([&"whetstone"] as Array[StringName])
 		and _main.player.tally.souls == earned.souls)
-	_expect("and the run itself is not", earned.artifacts.held.is_empty())
+	var written: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	_expect("and the run itself is not", not written.has("artifacts") and not written.has("bracer"))
+	_main.keep.note_kill("Wolves", Keeping.WORN)
+	_main.keep.note_kill("Wolves", Keeping.WORN)
 	await _press(&"ui_cancel")
 	await _choose("Back to the menu")
 	await process_frame
 	_expect("title music returns", Sound.music_playing == &"title")
+	_expect("what he slew last is saved as he leaves", _read(path).kills_of("Wolves") == 2)
 	_expect("leaving shows the menu, unpaused, with what he earned", not paused and _at_menu() and not _has_button("Continue"))
 	var scene := (root.find_children("*", "Title", true, false).back() as Title)._art
 	var chosen := func(text: String) -> void:
@@ -3798,8 +3802,8 @@ func _check_title() -> void:
 	DirAccess.remove_absolute(Settings.path)
 
 
-func _read(path: String) -> Inventory:
-	var bag := Inventory.new()
+func _read(path: String) -> Saga:
+	var bag := Saga.new()
 	SaveFile.read(path, bag)
 	return bag
 
@@ -3818,17 +3822,17 @@ func _check_menu_rows() -> void:
 ## The collection: what he has found is lit, and what he buys and chooses there is saved.
 func _check_menu_pages() -> void:
 	var path := "user://playtest_pages_%d.json" % OS.get_process_id()
-	var first := Inventory.new()
+	var first := Saga.new()
 	first.take_trophy(1)
 	first.souls = first.boons.cost(VIGOR) + 1
 	first.seen.append(&"whetstone")
-	first.met.assign(["Spearmen", "lesson: move", Inventory.SIDE + "nifl"])
+	first.met.assign(["Spearmen", "lesson: move", Saga.SIDE + "nifl"])
 	SaveFile.write(path, first)
 	await _open_title(path)
 	await _choose("Collection")
 	await process_frame
 	var shelf := root.find_children("*", "CollectionView", true, false)[0] as CollectionView
-	var bag := shelf.inventory
+	var bag := shelf.saga
 	var tabs := CollectionView.Tab
 	_expect("it opens on the first of seven tabs with the mark on Done, so a held Enter buys nothing: %s" % [shelf.tabs.titles],
 		shelf._tab == tabs.UPGRADES and shelf.tabs.titles == (["Upgrades", "Main skills", "Support skills", "Artifacts", "Secondary weapons", "Enemies", "Level-up cards"] as Array[String])
@@ -3909,7 +3913,7 @@ func _check_menu_pages() -> void:
 	shelf.show_tab(tabs.ARTIFACTS, false)
 	shelf._look(tabs.ARTIFACTS, &"whetstone")
 	var no_star: bool = not shelf.is_raised(tabs.ARTIFACTS, &"whetstone")
-	bag.note_best(Inventory.BEST_ARTIFACT + "whetstone", Keeping.MINT)
+	bag.note_best(Saga.BEST_ARTIFACT + "whetstone", Keeping.MINT)
 	shelf._refresh()
 	var starred: bool = shelf.is_raised(tabs.ARTIFACTS, &"whetstone") and shelf._signed[shelf._keys.find(&"whetstone")][3] and not shelf.is_new(tabs.ARTIFACTS, &"whetstone")
 	(shelf.card(&"whetstone") as Control).grab_focus()
@@ -3994,7 +3998,7 @@ func _check_menu_pages() -> void:
 	var wanted: StringName = shelf._keys[shelf._cards.find(unseen[2])]
 	(unseen[2] as Control).grab_focus()
 	await process_frame
-	var artifact_price := Inventory.artifact_price(wanted)
+	var artifact_price := Saga.artifact_price(wanted)
 	bag.souls += artifact_price
 	var had := bag.souls
 	await _press(&"ui_accept")
@@ -4005,7 +4009,7 @@ func _check_menu_pages() -> void:
 		await process_frame
 	_expect("a card that has just become his lies on its back and then turns over", hidden and unseen[2].is_shown() and shelf._shown.is_shown() and unseen[2].is_settled())
 	_expect("an artifact he has never held is shown dimmed, and souls buy its worn card: %s" % wanted,
-		offered and bag.seen.has(wanted) and bag.souls == had - artifact_price and bag.best_of(Inventory.BEST_ARTIFACT + wanted) == Keeping.WORN and not unseen[2].aside and not shelf._buy.visible)
+		offered and bag.seen.has(wanted) and bag.souls == had - artifact_price and bag.best_of(Saga.BEST_ARTIFACT + wanted) == Keeping.WORN and not unseen[2].aside and not shelf._buy.visible)
 	_expect("one he has is not for sale", not shelf.card(&"whetstone").aside and shelf.offer(tabs.ARTIFACTS, &"whetstone").is_empty())
 
 	bag.meet("Wolves")
@@ -4047,7 +4051,7 @@ func _check_menu_pages() -> void:
 
 	shelf.show_tab(tabs.MAINS)
 	var frost := shelf.card(&"nifl")
-	bag.souls += Inventory.SKILL_PRICE
+	bag.souls += Saga.SKILL_PRICE
 	frost.grab_focus()
 	await process_frame
 	await _press(&"ui_accept")
@@ -4062,14 +4066,14 @@ func _check_menu_pages() -> void:
 	await _press(&"ui_accept")
 	_expect("the button under a card carves a rune for souls, then makes a skill his main rune, and goes when there is no more to do",
 		frost_price and frost_known and bag.main_rune == &"nifl" and frost.held == "Your main rune" and not shelf._buy.visible and root.gui_get_focus_owner() == frost)
-	bag.note_best(Inventory.BEST_RUNE + "nifl", Keeping.WORN)
-	bag.note_best(Inventory.BEST_RUNE + "nifl", Keeping.MINT)
-	bag.note_best(Inventory.BEST_RUNE + "nifl", Keeping.PLAIN)
-	bag.note_best(Inventory.BEST_ARTIFACT + "whetstone", Keeping.WORN)
+	bag.note_best(Saga.BEST_RUNE + "nifl", Keeping.WORN)
+	bag.note_best(Saga.BEST_RUNE + "nifl", Keeping.MINT)
+	bag.note_best(Saga.BEST_RUNE + "nifl", Keeping.PLAIN)
+	bag.note_best(Saga.BEST_ARTIFACT + "whetstone", Keeping.WORN)
 	shelf._refresh()
 	shelf.show_tab(tabs.ARTIFACTS)
 	_expect("a card is shown as the best of it he has held: a mint rune stays mint after a plain one, a worn artifact is worn",
-		bag.best_of(Inventory.BEST_RUNE + "nifl") == Keeping.MINT and shelf.card(&"whetstone").kept == DealtCard.Kept.BADLY and shelf.card(&"whetstone").note.begins_with("Worn") and shelf.card(&"mjolnir") == null)
+		bag.best_of(Saga.BEST_RUNE + "nifl") == Keeping.MINT and shelf.card(&"whetstone").kept == DealtCard.Kept.BADLY and shelf.card(&"whetstone").note.begins_with("Worn") and shelf.card(&"mjolnir") == null)
 	shelf.show_tab(tabs.MAINS)
 	_expect("a card he bought is a worn one until a hunt turns up a better", shelf.card(&"mjolnir").kept == DealtCard.Kept.BADLY and bag.best["rune: nifl"] == Keeping.MINT and shelf.card(&"nifl").kept == DealtCard.Kept.CASED)
 	# A card he has held mint is lifted with its worn and its plain beside it, and souls keep those out of his hunts.
@@ -4077,7 +4081,7 @@ func _check_menu_pages() -> void:
 	shelf.card(&"nifl").grab_focus()
 	await process_frame
 	await _press(&"ui_accept")
-	var frost_key := Inventory.BEST_RUNE + "nifl"
+	var frost_key := Saga.BEST_RUNE + "nifl"
 	var souls_before := bag.souls
 	var reach_before: Variant = Keeping.reach
 	bag.souls += 100
@@ -4087,11 +4091,11 @@ func _check_menu_pages() -> void:
 	var worn_first: bool = not bag.bar(frost_key, Keeping.PLAIN) and shelf._bars[1].locked == "Worn first" and bag.souls == had_souls
 	shelf._bars[0].chosen.emit()
 	Keeping.limit(bag.best, bag.known, bag.barred)
-	var no_worn: bool = bag.is_barred(frost_key, Keeping.WORN) and bag.souls == had_souls - Inventory.bar_price(frost_key, Keeping.WORN) and Inventory.bar_price(frost_key, Keeping.WORN) == Inventory.card_price(frost_key) and Keeping.within(frost_key, Keeping.WORN) == Keeping.PLAIN and Keeping.within(frost_key, Keeping.PLAIN) == Keeping.PLAIN and shelf._bars[0].text == "Put back" and shelf._extras[0].aside
+	var no_worn: bool = bag.is_barred(frost_key, Keeping.WORN) and bag.souls == had_souls - Saga.bar_price(frost_key, Keeping.WORN) and Saga.bar_price(frost_key, Keeping.WORN) == Saga.card_price(frost_key) and Keeping.within(frost_key, Keeping.WORN) == Keeping.PLAIN and Keeping.within(frost_key, Keeping.PLAIN) == Keeping.PLAIN and shelf._bars[0].text == "Put back" and shelf._extras[0].aside
 	shelf._bars[1].chosen.emit()
 	Keeping.limit(bag.best, bag.known, bag.barred)
-	var refined: bool = Keeping.is_refined(frost_key) and is_equal_approx(Keeping.legendary_chance(frost_key, 0.04), 0.1) and is_equal_approx(Keeping.legendary_chance(Inventory.BEST_RUNE + "mjolnir", 0.04), 0.04) and shelf.is_refined(tabs.MAINS, &"nifl") and shelf._says.text.begins_with("Worn and plain are out")
-	var only_mint: bool = bag.souls == had_souls - Inventory.bar_price(frost_key, Keeping.WORN) - Inventory.bar_price(frost_key, Keeping.PLAIN) and Keeping.within(frost_key, Keeping.WORN) == Keeping.MINT and Keeping.within(frost_key, Keeping.PLAIN) == Keeping.MINT and Inventory.bar_price(frost_key, Keeping.PLAIN) > Inventory.bar_price(frost_key, Keeping.WORN)
+	var refined: bool = Keeping.is_refined(frost_key) and is_equal_approx(Keeping.legendary_chance(frost_key, 0.04), 0.1) and is_equal_approx(Keeping.legendary_chance(Saga.BEST_RUNE + "mjolnir", 0.04), 0.04) and shelf.is_refined(tabs.MAINS, &"nifl") and shelf._says.text.begins_with("Worn and plain are out")
+	var only_mint: bool = bag.souls == had_souls - Saga.bar_price(frost_key, Keeping.WORN) - Saga.bar_price(frost_key, Keeping.PLAIN) and Keeping.within(frost_key, Keeping.WORN) == Keeping.MINT and Keeping.within(frost_key, Keeping.PLAIN) == Keeping.MINT and Saga.bar_price(frost_key, Keeping.PLAIN) > Saga.bar_price(frost_key, Keeping.WORN)
 	had_souls = bag.souls
 	# They come back the other way: the worn waits for the plain.
 	var plain_back_first: bool = not bag.unbar(frost_key, Keeping.WORN) and shelf._bars[0].locked == "Plain first"
@@ -4101,10 +4105,9 @@ func _check_menu_pages() -> void:
 	Keeping.limit(bag.best, bag.known, bag.barred)
 	_expect("souls keep a worse keeping of a card out of his hunts, the worn first and the plain after it for more, and with both out it comes legendary one time in ten, and they come back in the other way for nothing; the best he has held cannot be kept out",
 		all_three and worn_first and no_worn and only_mint and refined and plain_back_first and plain_back and not bag.is_barred(frost_key, Keeping.WORN) and bag.souls == had_souls and Keeping.within(frost_key, Keeping.WORN) == Keeping.WORN
-		and not bag.can_bar(frost_key, Keeping.MINT) and not bag.bar(Inventory.BEST_RUNE + "mjolnir", Keeping.WORN))
+		and not bag.can_bar(frost_key, Keeping.MINT) and not bag.bar(Saga.BEST_RUNE + "mjolnir", Keeping.WORN))
 	bag.barred.clear()
-	bag.souls = souls_before
-	bag.changed.emit()
+	bag.earn_souls(souls_before - bag.souls)
 	Keeping.reach = reach_before
 	Keeping.kept_out = {}
 	await _press(&"ui_cancel")
@@ -4121,6 +4124,10 @@ func _check_menu_pages() -> void:
 	var kept := _read(path)
 	_expect("Esc leaves for the menu, on the row it was opened from, and what he bought and chose is saved", not ScreenFrame.any_open() and not paused and (root.gui_get_focus_owner() as Button).text == "Collection"
 		and kept.known.has(&"nifl") and kept.souls == 1 and kept.main_rune == &"nifl" and kept.boons.ranks[VIGOR] == 1)
+	await _choose("Settings")
+	await _choose("Show hints again")
+	_expect("Show hints again in the menu is saved too", not kept.met.is_empty() and _read(path).met.is_empty())
+	await _press(&"ui_cancel")
 	await _choose("New hunt")
 	_main = await _wait_for_main()
 	_expect("the next hunt begins with it, and has what he bought", _main != null and _main.bare == &"nifl" and _main.player.skills[0].rune.id == &"nifl" and is_equal_approx(_main.player.max_health(), Bare.health + 3.0)
@@ -4710,7 +4717,7 @@ func _check_tips() -> void:
 	_expect("every kind with a trick has a tip: %s" % [kinds.keys()], ["Archers", "Bloated draugr", "Wolves", "Chanters", "Shield-bearers", "Hexers"].all(func(title: String) -> bool: return kinds.has(title)))
 	for enemy: Draugr in kinds.values():
 		level.wake(enemy)
-	_expect("each is told once, however many wake", hud._tips.size() == kinds.size() and _main.player.inventory.met.size() == kinds.size())
+	_expect("each is told once, however many wake", hud._tips.size() == kinds.size() and _main.player.inventory.saga.met.size() == kinds.size())
 	for i: int in 3:
 		await process_frame
 	var first: String = hud._tips[0][0]

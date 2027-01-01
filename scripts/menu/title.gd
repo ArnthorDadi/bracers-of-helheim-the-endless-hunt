@@ -13,7 +13,7 @@ const OLD := ".old"
 var save_path := "user://save.json"
 
 ## What the save holds, for the pages that show and spend it.
-var _bag: Inventory
+var _saga: Saga
 var _page: MenuList
 var _leaving := false
 var _art := TitleGate.new()
@@ -75,8 +75,8 @@ func show_menu() -> void:
 		_page = null
 	_art.clear_rows()
 	var broken := save_path != "" and FileAccess.file_exists(save_path) and not SaveFile.can_read(save_path)
-	_read_bag()
-	_art.depth = _bag.records["deepest"]
+	_read_saga()
+	_art.depth = _saga.records["deepest"]
 	# No row has a line under the list. Only what he must know is said there: a save or his numbers that cannot be read.
 	var note := ""
 	if broken:
@@ -91,35 +91,28 @@ func show_menu() -> void:
 
 
 ## Reads the save anew. A broken one is set aside.
-func _read_bag() -> void:
-	_bag = Inventory.new()
-	if save_path != "":
-		SaveFile.read(save_path, _bag)
-	RuneLibrary.known = _bag.known
-	RuneLibrary.main = _bag.main_rune
+func _read_saga() -> void:
+	_saga = Saga.new()
+	_saga.open(save_path)
 
 
 ## The skill a hunt begins with: his main rune, or the first where that one has no place in it.
 func first_skill() -> StringName:
-	return _bag.main_rune if Bare.SKILLS.any(func(row: Array) -> bool: return row[0] == _bag.main_rune) else Bare.SKILLS[0][0]
+	return _saga.main_rune if Bare.SKILLS.any(func(row: Array) -> bool: return row[0] == _saga.main_rune) else Bare.SKILLS[0][0]
 
 
 func show_collection() -> void:
 	var page := CollectionView.new()
-	page.inventory = _bag
+	page.saga = _saga
 	_open_screen(page)
 
 
-## A full page over the menu. What he buys or chooses there is written at once.
+## A full page over the menu.
 func _open_screen(page: ScreenFrame) -> void:
 	_art.show_rows(false)
 	# The name over the gate would show through beside the page's heading.
 	_art.modulate = Color.WHITE.darkened(0.7)
 	add_child(page)
-	var keep := func() -> void:
-		if save_path != "":
-			SaveFile.write(save_path, _bag)
-	_bag.changed.connect(keep)
 	page.closed.connect(func() -> void:
 		page.queue_free()
 		_art.modulate = Color.WHITE
@@ -135,9 +128,7 @@ func show_settings() -> void:
 	menu.closed.connect(show_menu)
 	menu.controls_wanted.connect(show_controls)
 	menu.wipe_wanted.connect(ask_wipe)
-	menu.hints_wanted.connect(func() -> void:
-		_bag.met.clear()
-		_bag.changed.emit())
+	menu.hints_wanted.connect(_saga.forget_met)
 	_open(menu)
 
 

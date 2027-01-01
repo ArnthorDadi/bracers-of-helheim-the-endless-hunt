@@ -107,10 +107,10 @@ static func roll_dead() -> int:
 	return MINT if die < DEAD_MINT else PLAIN if die < DEAD_MINT + DEAD_PLAIN else WORN
 
 
-## The best keeping each card can come in on the hunt under way, by Inventory's keys: one step above the best he
+## The best keeping each card can come in on the hunt under way, by Saga's keys: one step above the best he
 ## had held of it when the hunt began (`limit`). A card not here comes worn at best. Null where nothing limits it.
 static var reach: Variant = null
-## How rare one of the dead can rise on the hunt under way, by Inventory's keys. One not here rises common.
+## How rare one of the dead can rise on the hunt under way, by Saga's keys. One not here rises common.
 static var rare_reach: Dictionary = {}
 
 
@@ -119,11 +119,11 @@ static func within_rare(key: String, rare: int) -> int:
 	return mini(rare, int(rare_reach.get(key, 0)))
 
 
-## The keepings of each card he has paid to keep out of his hunts, by the same keys (Inventory.barred).
+## The keepings of each card he has paid to keep out of his hunts, by the same keys (Saga.barred).
 static var kept_out: Dictionary = {}
 
 
-## Sets what a hunt can turn up from what his collection holds: `best` is Inventory.best as the hunt begins. A card
+## Sets what a hunt can turn up from what his collection holds: `best` is Saga.best as the hunt begins. A card
 ## he has never held can only come worn, a worn one plain at best, a plain one mint. So one hunt raises a card one
 ## step. A rune he knows he bought, and a bought card is a worn one.
 static func limit(best: Dictionary, known: Array[StringName], barred := {}, rarest := {}) -> void:
@@ -134,7 +134,7 @@ static func limit(best: Dictionary, known: Array[StringName], barred := {}, rare
 		rare_reach[key] = mini(LEGENDARY, int(rarest.get(key, 0)) + 1)
 	var most := {}
 	for id: StringName in known:
-		most[Inventory.BEST_RUNE + id] = PLAIN
+		most[Saga.BEST_RUNE + id] = PLAIN
 	for key: String in best:
 		most[key] = above(best[key])
 	reach = most

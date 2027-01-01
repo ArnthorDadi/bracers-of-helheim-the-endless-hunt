@@ -48,9 +48,8 @@ func _title_flow() -> void:
 	await _shot("06_title_delete")
 	title.show_menu()
 	# A hunter with some runs behind him.
-	var bag := Inventory.new()
+	var bag := Saga.new()
 	bag.souls = 60
-	bag.renown = 40
 	bag.trophies.assign([2, 1, 0])
 	bag.records = {"runs": 9, "wins": 3, "deepest": 9}
 	for id: StringName in [&"gungnir", &"whetstone", &"gleipnir", &"coal", &"tear", &"pelt", &"claw", &"ring", &"horn"]:

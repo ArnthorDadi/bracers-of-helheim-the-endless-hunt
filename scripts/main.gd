@@ -23,7 +23,7 @@ var _bare_seconds := 0.0
 var dev_menu := DevMenu.new()
 ## What outlasts the run: his souls, what they bought, and what he has slain and found. The run itself is
 ## never saved.
-var keep := Inventory.new()
+var keep := Saga.new()
 ## Whether each stage begins with its own scene. The scripted runs switch it off.
 var shows_intro := true
 var run_intro := RunIntro.new()
@@ -42,9 +42,6 @@ var meet_view := MeetView.new()
 ## Those whose card is still to come, each [enemy, title, words], and in how long.
 var _to_meet: Array[Array] = []
 var _meet_in := 0.0
-## How many names he knew when his save was last written.
-var _met_kept := 0
-var _best_kept := 0
 ## The lessons of a first hunt, in the order they are given, and the name each is kept under once he has done it.
 const LESSONS: Array[StringName] = [&"move", &"hammer", &"dodge", &"horde"]
 const LESSON := "lesson: "
@@ -62,11 +59,6 @@ var _undodged := 0
 @onready var _darkness: CanvasModulate = $Level/Darkness
 ## The first station on the new frame, which stops the game itself.
 var fall_screen := FallScreen.new()
-## The best keeping of every card as the hunt began: what is better at its end, the hunt raised.
-var _best_before: Dictionary = {}
-## And how rare the rarest he had held of each was, and how that one was kept.
-var _rare_before: Dictionary = {}
-var _shown_before: Dictionary = {}
 var hoard_view := HoardView.new()
 var level_view := LevelView.new()
 var exp_bar: ExpBar
@@ -76,9 +68,6 @@ func _ready() -> void:
 	Bare.load_once()
 	_read_keep()
 	Settings.load_once()
-	# From here on, a run only turns up the runes this player knows. With no save, as in a scripted run, it has them all.
-	RuneLibrary.known = keep.known if save_path != "" else ([] as Array[StringName])
-	RuneLibrary.main = player.inventory.main_rune
 	Sound.apply_settings()
 	# The arrowhead where he chooses, the aiming ring while he fights.
 	var pointer := Pointer.new()
@@ -143,40 +132,30 @@ func _ready() -> void:
 	player.died.connect(func() -> void:
 		# The first fall is a lesson too: what he earned is not lost, and it buys something. A first hunt that
 		# ended before its boss earned nothing, so Hel makes it up to the price of the cheapest upgrade.
-		var first := teaches and player.inventory.meet(LESSON + "fall")
+		var first := teaches and keep.meet(LESSON + "fall")
 		if first and keep.souls < keep.boons.cheapest():
 			var gift := keep.boons.cheapest() - keep.souls
 			keep.earn_souls(gift)
 			player.tally.souls += gift
-		fall_screen.raised = RaisedView.raised_in(keep, _best_before, _rare_before, _shown_before)
+		fall_screen.raised = RaisedView.raised_in(keep, keep.best_then, keep.rarest_then, keep.rarest_kept_then)
 		fall_screen.fell(level, player.last_hit_by)
 		fall_screen.lesson = FALL_LESSON if first else ""
 		# At once, so leaving the game on the way down does not undo it.
 		keep.end_run(level.depth, false)
 		Sound.play(&"death")
 		_show_game_screen())
-	player.inventory.changed.connect(_keep_finds)
 	_start_bare()
 
 
-## What he owns between runs, read from his save. From here on every change of it is written at once.
+## What outlasts the run, read from his save and kept in it from here on.
 func _read_keep() -> void:
-	if save_path != "":
-		if SaveFile.read(save_path, keep) == SaveFile.Result.BROKEN:
-			hud.show_message("Your save could not be read. It was set aside, and you start with nothing.", Palette.DANGER)
-		keep.changed.connect(func() -> void:
-			if not SaveFile.write(save_path, keep):
-				hud.show_message("Could not save the game!", Palette.DANGER))
-	player.inventory.boons = keep.boons
-	# What he has been told of is one list, his for good.
-	player.inventory.met = keep.met
-	_met_kept = keep.met.size()
-	# So is the best keeping he has held of each card.
-	player.inventory.best = keep.best
-	player.inventory.rarest = keep.rarest
-	player.inventory.rarest_kept = keep.rarest_kept
-	player.inventory.kills = keep.kills
-	_best_kept = keep.best.hash()
+	keep.unwritten.connect(func() -> void: hud.show_message("Could not save the game!", Palette.DANGER))
+	if keep.open(save_path) == SaveFile.Result.BROKEN:
+		hud.show_message("Your save could not be read. It was set aside, and you start with nothing.", Palette.DANGER)
+	# With no save, as in a scripted run, a run turns up every rune.
+	if save_path == "":
+		RuneLibrary.known = [] as Array[StringName]
+	player.inventory.saga = keep
 
 
 ## A boss fell: counted among his trophies.
@@ -192,19 +171,9 @@ func _take_souls(souls: int) -> void:
 
 
 func _keep_souls() -> void:
-	_take_souls(Inventory.souls_for(level.depth))
+	_take_souls(Saga.souls_for(level.depth))
 	if Bare.is_last(level.depth):
 		keep.end_run(level.depth, true)
-
-
-## An artifact held for the first time is in his collection from then on.
-func _keep_finds() -> void:
-	var fresh := player.inventory.artifacts.held.filter(func(id: StringName) -> bool: return not keep.seen.has(id))
-	if not fresh.is_empty() or keep.met.size() != _met_kept or keep.best.hash() != _best_kept:
-		keep.seen.append_array(fresh)
-		_met_kept = keep.met.size()
-		_best_kept = keep.best.hash()
-		keep.changed.emit()
 
 
 ## The prize he chose of a hoard's three, or null when he leaves them all.
@@ -220,7 +189,7 @@ func _take_prize(prize: Loot) -> void:
 			# One that lengthens the clock does so for the stage he stands in too.
 			var clock := level.stage_time()
 			hud.show_message(player.inventory.take_artifact(prize.artifact, prize.kept, prize.rare), prize.color())
-			if teaches and player.inventory.meet("Artifacts"):
+			if teaches and keep.meet("Artifacts"):
 				hud.show_tip("Artifacts", "Yours until this hunt ends. They stand at the top left.")
 			if level.is_timed():
 				level.time_left += level.stage_time() - clock
@@ -229,7 +198,7 @@ func _take_prize(prize: Loot) -> void:
 			# One he has grows, and a support goes into a socket of its own or replaces the one he chose.
 			var opens := player.inventory.opens_socket(prize.rune)
 			hud.show_message(player.inventory.take_rune(prize, hoard_view.replaced), prize.color())
-			if teaches and player.inventory.meet("Runes"):
+			if teaches and keep.meet("Runes"):
 				hud.show_tip("Runes", "They change how your skill strikes, until this hunt ends.")
 			Sound.play(&"socket")
 			if opens:
@@ -244,12 +213,8 @@ func _start_bare(with_intro := shows_intro) -> void:
 	fall_screen.close_ending()
 	_bare_seconds = 0.0
 	player.tally = RunTally.new()
-	player.inventory.main_rune = bare
-	player.inventory.new_run()
-	Keeping.limit(keep.best, keep.known, keep.barred, keep.rarest)
-	_best_before = keep.best.duplicate()
-	_rare_before = keep.rarest.duplicate()
-	_shown_before = keep.rarest_kept.duplicate()
+	player.inventory.new_run(bare)
+	keep.begin_hunt()
 	Bare.dress(player.inventory, bare)
 	level.levels = Bare.level_ups
 	_start_bare_stage(1, false, with_intro)
@@ -303,6 +268,7 @@ func _process(delta: float) -> void:
 	if not get_tree().paused and not player.is_dead() and not fall_screen.is_ending():
 		_bare_seconds += delta
 		player.tally.seconds = _bare_seconds
+	keep.tick(delta)
 	_tick_meetings()
 	if player.is_dodging():
 		_undodged = 0
@@ -318,9 +284,7 @@ func teach_again() -> void:
 
 ## Everything he has been told of is told again: the cards, the lines, and from the next hunt the lessons.
 func forget_lessons() -> void:
-	keep.met.clear()
-	_met_kept = 0
-	keep.changed.emit()
+	keep.forget_met()
 
 
 ## The lessons he has not done yet. They are given on the first stage of a hunt, until each is done.
@@ -346,7 +310,7 @@ func _begin_lesson(which: StringName) -> void:
 
 
 func _end_lesson(which: StringName) -> void:
-	player.inventory.meet(LESSON + which)
+	keep.meet(LESSON + which)
 	if which != &"move":
 		hud.teach("", "")
 
@@ -574,15 +538,21 @@ func _travel() -> void:
 	if is_queued_for_deletion():
 		return
 	if player.won:
-		fall_screen.raised = RaisedView.raised_in(keep, _best_before, _rare_before, _shown_before)
+		fall_screen.raised = RaisedView.raised_in(keep, keep.best_then, keep.rarest_then, keep.rarest_kept_then)
 		fall_screen.show_ending(level)
 		_show_game_screen()
 	else:
 		_start_bare_stage(level.depth + 1, true)
 
 
-## Back to the start menu. What he earned is already saved by then.
+## However he leaves the game, what the fight reported last is kept.
+func _exit_tree() -> void:
+	keep.close()
+
+
+## Back to the start menu, which reads his save anew: all of it is written by then.
 func leave() -> void:
+	keep.close()
 	get_tree().paused = false
 	var title: Title = (load("res://scenes/title.tscn") as PackedScene).instantiate()
 	title.save_path = save_path

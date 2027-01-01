@@ -127,7 +127,7 @@ func _test_supports() -> void:
 	var thunder := _bracer([&"storm", &"leap", &"splinter", &"reach"]).resolve()[0]
 	_check("a bolt jumps three times, and leap adds two", [thunder.chains, thunder.projectiles, thunder.ignored.size()], [5, 0, 2])
 	_check("only leap takes its damage", thunder.hit_damage(), lightning.damage * 0.75)
-	_check("the bolt is carved for the price of a skill", [RuneLibrary.STARTING.has(&"storm"), Inventory.rune_price(RuneLibrary.find(&"storm"))], [false, Inventory.SKILL_PRICE])
+	_check("the bolt is carved for the price of a skill", [RuneLibrary.STARTING.has(&"storm"), Saga.rune_price(RuneLibrary.find(&"storm"))], [false, Saga.SKILL_PRICE])
 	var quake := _bracer([&"jotunn", &"echo", &"weight", &"rime"]).resolve()[0]
 	_check("echo hits again", quake.aftershock, 0.25)
 	_check("weight hits harder", float(quake.parts[&"physical"]), smash.damage * 0.9 * 1.45)
@@ -929,7 +929,7 @@ func _test_home() -> void:
 	var lance_leap: SkillSpec = _bracer([&"lance", &"leap"]).resolve()[0]
 	_check("Gungnir's Flight is a seventh skill: a physical spear that passes through nobody with no support and 2 with one, does not leap, costs what a skill costs, and has a picture",
 		[lance != null and lance.is_skill(), lance.shape, lance.element, Hammer.is_spear(lance), lance_plain.pierces, lance_fang.pierces, lance_leap.chains, lance_leap.ignored.size(),
-			Inventory.rune_price(lance) == Inventory.rune_price(RuneLibrary.find(&"hrim")), RuneArt.PICTURES.has(&"lance"), RuneLibrary.STARTING.has(&"lance"),
+			Saga.rune_price(lance) == Saga.rune_price(RuneLibrary.find(&"hrim")), RuneArt.PICTURES.has(&"lance"), RuneLibrary.STARTING.has(&"lance"),
 			RuneLibrary.all().filter(func(rune: Rune) -> bool: return rune.is_skill()).size(), RuneLibrary.find(&"hrim").pierces],
 		[true, Rune.Shape.PROJECTILE, &"physical", true, 0, 2, 0, 1, true, true, false, 7, 0])
 	_check("a pick holds nothing that the shape of his skill cannot use: more thrown is for a throw, leaps for a throw or a bolt, a blast's for a blast",
@@ -1119,7 +1119,7 @@ func _test_crits() -> void:
 	rng.seed = 6
 	var keen := Inventory.new()
 	keen.artifacts.take(&"tyr_hand")
-	keen.boons.ranks[8] = 2
+	keen.saga.boons.ranks[8] = 2
 	_check("Tyr's Hand and the well both sharpen his eye", snappedf(keen.stat(&"crit_chance", 0.0), 0.001), 0.14)
 	_check("a critical hit lands twice as hard", Player.crit_parts({&"physical": 10.0, &"fire": 2.0}), {&"physical": 20.0, &"fire": 4.0})
 
@@ -1134,22 +1134,22 @@ func _write_text(path: String, text: String) -> void:
 func _test_saves() -> void:
 	var path := "user://test_save_%d.json" % OS.get_process_id()
 	var bag := Inventory.new()
-	_check("a kind of enemy is met once", [bag.meet("Wolves"), bag.meet("Wolves"), bag.met], [true, false, ["Wolves"] as Array[String]])
-	bag.earn_souls(40)
-	bag.buy_boon(0)
-	bag.earn_souls(30)
-	bag.learn_rune(&"storm")
-	bag.choose_main(&"storm")
-	bag.take_trophy(1)
+	_check("a kind of enemy is met once", [bag.saga.meet("Wolves"), bag.saga.meet("Wolves"), bag.saga.met], [true, false, ["Wolves"] as Array[String]])
+	bag.saga.earn_souls(40)
+	bag.saga.buy_boon(0)
+	bag.saga.earn_souls(30)
+	bag.saga.learn_rune(&"storm")
+	bag.saga.choose_main(&"storm")
+	bag.saga.take_trophy(1)
 	bag.take_artifact(&"whetstone")
-	bag.end_run(4, false)
-	_check("the save is written", SaveFile.write(path, bag), true)
+	bag.saga.end_run(4, false)
+	_check("the save is written", SaveFile.write(path, bag.saga), true)
 	var again := Inventory.new()
-	var same_list := again.known
+	var same_list := again.saga.known
 	_check("and read back: tips, souls, upgrades, runes, trophies, records and the artifacts he has seen",
-		[SaveFile.read(path, again), again.met, again.souls, again.boons.ranks, again.known, again.trophies, again.records, again.seen, again.main_rune],
-		[SaveFile.Result.LOADED, bag.met, bag.souls, bag.boons.ranks, bag.known, bag.trophies, bag.records, bag.seen, &"storm"])
-	_check("the runes go into the list he already had, for the rune library looks at that one", is_same(same_list, again.known), true)
+		[SaveFile.read(path, again.saga), again.saga.met, again.saga.souls, again.saga.boons.ranks, again.saga.known, again.saga.trophies, again.saga.records, again.saga.seen, again.saga.main_rune],
+		[SaveFile.Result.LOADED, bag.saga.met, bag.saga.souls, bag.saga.boons.ranks, bag.saga.known, bag.saga.trophies, bag.saga.records, bag.saga.seen, &"storm"])
+	_check("the runes go into the list he already had, for the rune library looks at that one", is_same(same_list, again.saga.known), true)
 	_check("what he wore on the run is not in it", [again.artifacts.has(&"whetstone"), again.growth.level()], [false, 1])
 	again.new_run()
 	_check("the next run begins with the rune he chose and nothing else", again.owned_runes(), [&"storm"] as Array[StringName])
@@ -1165,7 +1165,7 @@ func _test_saves() -> void:
 			refused.append(harm[0])
 	_check("a damaged save is refused, and so is one from a newer game", refused.size(), harms.size())
 	_write_text(path, "{ half a fi")
-	var untouched := Inventory.new()
+	var untouched := Saga.new()
 	untouched.souls = 7
 	_check("a broken file is set aside and changes nothing", [SaveFile.read(path, untouched), untouched.souls, FileAccess.file_exists(path)], [SaveFile.Result.BROKEN, 7, false])
 	for left: String in DirAccess.get_files_at("user://"):
@@ -1173,23 +1173,23 @@ func _test_saves() -> void:
 			DirAccess.remove_absolute("user://" + left)
 	_check("no file is no save", [SaveFile.read(path, untouched), SaveFile.can_read(path)], [SaveFile.Result.MISSING, false])
 	var slayer := Inventory.new()
-	slayer.note_kill("Wolves", Keeping.WORN)
-	slayer.note_kill("Wolves", Keeping.PLAIN)
-	slayer.note_kill("Wolves", Keeping.WORN)
-	slayer.note_kill("", Keeping.MINT)
+	slayer.saga.note_kill("Wolves", Keeping.WORN)
+	slayer.saga.note_kill("Wolves", Keeping.PLAIN)
+	slayer.saga.note_kill("Wolves", Keeping.WORN)
+	slayer.saga.note_kill("", Keeping.MINT)
 	slayer.new_run()
-	SaveFile.write(path, slayer)
-	var reslayer := Inventory.new()
+	SaveFile.write(path, slayer.saga)
+	var reslayer := Saga.new()
 	SaveFile.read(path, reslayer)
 	var reach_before: Variant = Keeping.reach
 	Keeping.limit(reslayer.best, reslayer.known)
-	var risen: Array = [Keeping.within(Inventory.BEST_ENEMY + "Wolves", Keeping.MINT), Keeping.within(Inventory.BEST_ENEMY + "Archers", Keeping.MINT), Keeping.within(Inventory.BEST_ENEMY + "Archers", Keeping.WORN)]
+	var risen: Array = [Keeping.within(Saga.BEST_ENEMY + "Wolves", Keeping.MINT), Keeping.within(Saga.BEST_ENEMY + "Archers", Keeping.MINT), Keeping.within(Saga.BEST_ENEMY + "Archers", Keeping.WORN)]
 	Keeping.reach = reach_before
 	_check("the slain are counted by kind and outlast the run and the save, with the best of each; a kind rises one step above the best slain, and one never slain only worn",
-		[reslayer.kills_of("Wolves"), reslayer.kills_of("Archers"), reslayer.kills.size(), reslayer.best_of(Inventory.BEST_ENEMY + "Wolves"), risen, Keeping.DEAD_HEALTH[Keeping.WORN], Keeping.DEAD_PAYS[Keeping.MINT] > Keeping.DEAD_PAYS[Keeping.PLAIN]],
+		[reslayer.kills_of("Wolves"), reslayer.kills_of("Archers"), reslayer.kills.size(), reslayer.best_of(Saga.BEST_ENEMY + "Wolves"), risen, Keeping.DEAD_HEALTH[Keeping.WORN], Keeping.DEAD_PAYS[Keeping.MINT] > Keeping.DEAD_PAYS[Keeping.PLAIN]],
 		[3, 0, 1, Keeping.PLAIN, [Keeping.MINT, Keeping.WORN, Keeping.WORN], 1.0, true])
 	DirAccess.remove_absolute(path)
-	var raiser := Inventory.new()
+	var raiser := Saga.new()
 	raiser.met.assign(["Wolves"])
 	raiser.seen.assign([&"whetstone"])
 	raiser.best = {"artifact: whetstone": Keeping.MINT, "enemy: Wolves": Keeping.PLAIN, "enemy: Archers": Keeping.PLAIN, "rune: leap": Keeping.PLAIN, "artifact: gungnir": Keeping.WORN}
@@ -1197,7 +1197,7 @@ func _test_saves() -> void:
 		[RaisedView.raised_in(raiser, {"artifact: whetstone": Keeping.PLAIN, "artifact: gungnir": Keeping.WORN})],
 		[[["enemy: Wolves", Keeping.WORN, Keeping.PLAIN], ["artifact: whetstone", Keeping.PLAIN, Keeping.MINT]]])
 	# One that grew rarer on the hunt is raised too, though it is kept worse: the collection shows the rarer one.
-	var rarer := Inventory.new()
+	var rarer := Saga.new()
 	rarer.seen.assign([&"whetstone", &"gungnir"])
 	rarer.note_best("artifact: whetstone", Keeping.MINT, 1)
 	rarer.note_best("artifact: gungnir", Keeping.PLAIN, 3)
@@ -1213,18 +1213,18 @@ func _test_saves() -> void:
 	# A rise of a level is a card like the others: one step a hunt, its worse keepings kept out for souls, and raised.
 	var reach_was: Variant = Keeping.reach
 	var out_was := Keeping.kept_out
-	var stat_bag := Inventory.new()
+	var stat_bag := Saga.new()
 	stat_bag.souls = 100
-	stat_bag.note_best(Inventory.RISE + "0", Keeping.MINT, 1)
+	stat_bag.note_best(Saga.RISE + "0", Keeping.MINT, 1)
 	var stat_before := stat_bag.best.duplicate()
-	Keeping.limit({Inventory.RISE + "1": Keeping.WORN}, [])
+	Keeping.limit({Saga.RISE + "1": Keeping.WORN}, [])
 	var stepped := [Keeping.within(Growth.card_key(0), Keeping.MINT), Keeping.within(Growth.card_key(1), Keeping.MINT), Keeping.within(Growth.card_key(Growth.SIDE_BASE), Keeping.MINT)]
-	var paid := [stat_bag.bar(Inventory.RISE + "0", Keeping.WORN), stat_bag.bar(Inventory.RISE + "0", Keeping.PLAIN), stat_bag.souls, Inventory.card_price(Inventory.RISE + "0")]
+	var paid := [stat_bag.bar(Saga.RISE + "0", Keeping.WORN), stat_bag.bar(Saga.RISE + "0", Keeping.PLAIN), stat_bag.souls, Saga.card_price(Saga.RISE + "0")]
 	Keeping.limit(stat_bag.best, [], stat_bag.barred)
-	stat_bag.note_best(Inventory.RISE + "2", Keeping.PLAIN, 0)
+	stat_bag.note_best(Saga.RISE + "2", Keeping.PLAIN, 0)
 	_check("a rise comes one step above the best he has chosen, its worse keepings are kept out for a support's price, and with both out it is mint and legendary more often; one he chose better is raised",
-		[stepped, paid, Keeping.within(Growth.card_key(0), Keeping.WORN), is_equal_approx(Keeping.legendary_chance(Growth.card_key(0), 0.04), 0.1), RaisedView.raised_in(stat_bag, stat_before), RaisedView.words_of([Inventory.RISE + "2", Keeping.WORN, Keeping.PLAIN])],
-		[[Keeping.WORN, Keeping.PLAIN, Keeping.WORN], [true, true, 100 - 6 - 12, 6], Keeping.MINT, true, [[Inventory.RISE + "2", Keeping.WORN, Keeping.PLAIN]], "Eye: worn > plain"])
+		[stepped, paid, Keeping.within(Growth.card_key(0), Keeping.WORN), is_equal_approx(Keeping.legendary_chance(Growth.card_key(0), 0.04), 0.1), RaisedView.raised_in(stat_bag, stat_before), RaisedView.words_of([Saga.RISE + "2", Keeping.WORN, Keeping.PLAIN])],
+		[[Keeping.WORN, Keeping.PLAIN, Keeping.WORN], [true, true, 100 - 6 - 12, 6], Keeping.MINT, true, [[Saga.RISE + "2", Keeping.WORN, Keeping.PLAIN]], "Eye: worn > plain"])
 	Keeping.limit({"enemy: Wolves": Keeping.WORN, "enemy: Archers": Keeping.WORN}, [], {}, {"enemy: Archers": 2})
 	_check("one of the dead rises no rarer than one step above the rarest of his kind ever slain, and one never slain common",
 		[Keeping.within_rare("enemy: Wolves", 3), Keeping.within_rare("enemy: Archers", 3), Keeping.within_rare("enemy: Spearmen", 3), Keeping.within_rare("enemy: Archers", 1)], [1, 3, 0, 1])
@@ -1233,32 +1233,32 @@ func _test_saves() -> void:
 	Keeping.kept_out = out_was
 	var graded := Inventory.new()
 	graded.take_artifact(&"whetstone", Keeping.WORN)
-	graded.note_best(Inventory.BEST_RUNE + "leap", Keeping.MINT)
-	graded.note_best(Inventory.BEST_RUNE + "leap", Keeping.WORN)
+	graded.saga.note_best(Saga.BEST_RUNE + "leap", Keeping.MINT)
+	graded.saga.note_best(Saga.BEST_RUNE + "leap", Keeping.WORN)
 	graded.new_run()
 	graded.take_artifact(&"whetstone", Keeping.PLAIN)
-	SaveFile.write(path, graded)
-	var regraded := Inventory.new()
+	SaveFile.write(path, graded.saga)
+	var regraded := Saga.new()
 	var spoiled: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
 	_check("the best keeping he has held of a card outlasts the run and the save: plain beats worn, and nothing beats mint",
-		[SaveFile.read(path, regraded), regraded.best_of(Inventory.BEST_ARTIFACT + "whetstone"), regraded.best_of(Inventory.BEST_RUNE + "leap"), regraded.best_of(Inventory.BEST_RUNE + "reach")],
+		[SaveFile.read(path, regraded), regraded.best_of(Saga.BEST_ARTIFACT + "whetstone"), regraded.best_of(Saga.BEST_RUNE + "leap"), regraded.best_of(Saga.BEST_RUNE + "reach")],
 		[SaveFile.Result.LOADED, Keeping.PLAIN, Keeping.MINT, Keeping.WORN])
-	var buyer := Inventory.new()
+	var buyer := Saga.new()
 	buyer.souls = 100
 	buyer.learn_rune(&"reach")
-	buyer.note_best(Inventory.SIDE + "nifl", Keeping.PLAIN)
+	buyer.note_best(Saga.SIDE + "nifl", Keeping.PLAIN)
 	Keeping.limit(buyer.best, buyer.known)
-	var reached: Array = [Keeping.within(Inventory.BEST_RUNE + "reach", Keeping.MINT), Keeping.within(Inventory.BEST_RUNE + "reach", Keeping.WORN),
-		Keeping.within(Inventory.BEST_ARTIFACT + "whetstone", Keeping.MINT), Keeping.within(Inventory.SIDE + "nifl", Keeping.MINT)]
+	var reached: Array = [Keeping.within(Saga.BEST_RUNE + "reach", Keeping.MINT), Keeping.within(Saga.BEST_RUNE + "reach", Keeping.WORN),
+		Keeping.within(Saga.BEST_ARTIFACT + "whetstone", Keeping.MINT), Keeping.within(Saga.SIDE + "nifl", Keeping.MINT)]
 	# What he takes on the hunt does not move what that hunt can turn up.
-	buyer.note_best(Inventory.BEST_RUNE + "reach", Keeping.PLAIN)
-	reached.append(Keeping.within(Inventory.BEST_RUNE + "reach", Keeping.MINT))
+	buyer.note_best(Saga.BEST_RUNE + "reach", Keeping.PLAIN)
+	reached.append(Keeping.within(Saga.BEST_RUNE + "reach", Keeping.MINT))
 	var capped: Array[Loot] = Loot.keep([Loot.of_artifact(&"whetstone")] as Array[Loot], RandomNumberGenerator.new(), 100.0)
 	Keeping.limit(buyer.best, buyer.known)
-	reached.append(Keeping.within(Inventory.BEST_RUNE + "reach", Keeping.MINT))
+	reached.append(Keeping.within(Saga.BEST_RUNE + "reach", Keeping.MINT))
 	Keeping.reach = null
 	_check("a bought card is worn, and a hunt turns a card up one step above the best he held when it began, never two",
-		[buyer.best_of(Inventory.BEST_RUNE + "reach"), reached, capped[0].kept],
+		[buyer.best_of(Saga.BEST_RUNE + "reach"), reached, capped[0].kept],
 		[Keeping.PLAIN, [Keeping.PLAIN, Keeping.WORN, Keeping.WORN, Keeping.MINT, Keeping.PLAIN, Keeping.MINT], Keeping.WORN])
 	spoiled["best"] = {"rune: leap": 9, "rune: reach": "x", "artifact: whetstone": 2}
 	_write_text(path, JSON.stringify(spoiled))
@@ -1272,8 +1272,8 @@ func _test_saves() -> void:
 	_write_text(path, JSON.stringify(old))
 	var moved := Inventory.new()
 	_check("a save with a run in it keeps what outlasts a run and leaves the run behind; the skill he cast is the one he begins with",
-		[SaveFile.read(path, moved), moved.souls, moved.boons.ranks, moved.known, moved.main_rune, moved.seen, moved.artifacts.has(&"whetstone")],
-		[SaveFile.Result.LOADED, bag.souls, bag.boons.ranks, bag.known, &"jotunn", [&"whetstone"] as Array[StringName], false])
+		[SaveFile.read(path, moved.saga), moved.saga.souls, moved.saga.boons.ranks, moved.saga.known, moved.saga.main_rune, moved.saga.seen, moved.artifacts.has(&"whetstone")],
+		[SaveFile.Result.LOADED, bag.saga.souls, bag.saga.boons.ranks, bag.saga.known, &"jotunn", [&"whetstone"] as Array[StringName], false])
 	# Each part, and the first version that wrote it.
 	var parts := {"met": 5, "records": 6, "souls": 9, "boons": 9, "known": 10}
 	var unread: Array[int] = []
@@ -1289,7 +1289,7 @@ func _test_saves() -> void:
 		if version >= 9 and version < 11:
 			older["boons"] = [1, 0, 0, 0, 0, 0, 0, 0]
 		_write_text(path, JSON.stringify(older))
-		var reader := Inventory.new()
+		var reader := Saga.new()
 		if SaveFile.read(path, reader) != SaveFile.Result.LOADED:
 			unread.append(version)
 		elif reader.boons.ranks.size() != Boons.COUNT or (version < 9 and reader.souls != 0) or (version < 10 and reader.known != RuneLibrary.STARTING) or (version < 8 and reader.records["deepest"] != 5):
@@ -1301,7 +1301,7 @@ func _test_saves() -> void:
 
 ## What outlasts a run: souls and what they buy, the runes they carve, bosses felled, runs counted.
 func _test_souls() -> void:
-	var hunter := Inventory.new()
+	var hunter := Saga.new()
 	hunter.end_run(4, false)
 	_check("a fall at stage 4 counts three stages cleared", hunter.records, {"runs": 1, "wins": 0, "deepest": 3})
 	hunter.end_run(Bare.length, true)
@@ -1309,10 +1309,10 @@ func _test_souls() -> void:
 	hunter.end_run(2, false)
 	_check("and a worse one after it takes nothing back", hunter.records, {"runs": 3, "wins": 1, "deepest": Bare.length})
 	_check("bosses take turns", range(1, 7).map(func(stage: int) -> int: return Level.boss_of(stage)), [0, 1, 2, 0, 1, 2])
-	_check("deeper bosses leave more souls, the last one a handful more", [Inventory.souls_for(1), Inventory.souls_for(3), Inventory.souls_for(Bare.length)], [2, 2, 2 + (Bare.length - 1) / 3 + Inventory.WIN_SOULS])
-	_check("no boss leaves less than the cheapest upgrade costs", Inventory.souls_for(1) >= Boons.new().cheapest(), true)
+	_check("deeper bosses leave more souls, the last one a handful more", [Saga.souls_for(1), Saga.souls_for(3), Saga.souls_for(Bare.length)], [2, 2, 2 + (Bare.length - 1) / 3 + Saga.WIN_SOULS])
+	_check("no boss leaves less than the cheapest upgrade costs", Saga.souls_for(1) >= Boons.new().cheapest(), true)
 	# Every card is rare as well as kept: the collection shows the rarest, and the best kept at that rarity.
-	var collector := Inventory.new()
+	var collector := Saga.new()
 	collector.note_best("rune: nifl", Keeping.MINT, 2)
 	collector.note_best("rune: nifl", Keeping.WORN, 3)
 	var worn_legendary := [collector.rarest_of("rune: nifl"), collector.shown_kept("rune: nifl"), collector.best_of("rune: nifl")]
@@ -1320,7 +1320,7 @@ func _test_souls() -> void:
 	collector.note_best("rune: nifl", Keeping.MINT, 0)
 	_check("a worn legendary is shown before a mint epic, and a better kept legendary after it; the best keeping ever held is remembered beside it",
 		[worn_legendary, collector.rarest_of("rune: nifl"), collector.shown_kept("rune: nifl")], [[3, Keeping.WORN, Keeping.MINT], 3, Keeping.PLAIN])
-	var old_save := Inventory.new()
+	var old_save := Saga.new()
 	old_save.best["rune: nifl"] = Keeping.MINT
 	var before_rarity := [old_save.rarest_of("rune: nifl"), old_save.shown_kept("rune: nifl")]
 	old_save.note_best("rune: nifl", Keeping.WORN, 0)
@@ -1343,30 +1343,53 @@ func _test_souls() -> void:
 	riser.take_rise(Growth.kept_as(0 + 3 * Growth.TIER_STEP, Keeping.WORN))
 	var rare_side := Growth.kept_as(Growth.SIDE_BASE + 2 + 2 * Growth.TIER_STEP, Keeping.MINT)
 	_check("a rise he chose and a side weapon are remembered by how rare they were",
-		[riser.rarest_of(Inventory.RISE + "0"), riser.shown_kept(Inventory.RISE + "0"), Growth.is_side(rare_side), Growth.tier(rare_side), Growth.kind(rare_side) - Growth.SIDE_BASE], [3, Keeping.WORN, true, 2, 2])
-	var slayer := Inventory.new()
+		[riser.saga.rarest_of(Saga.RISE + "0"), riser.saga.shown_kept(Saga.RISE + "0"), Growth.is_side(rare_side), Growth.tier(rare_side), Growth.kind(rare_side) - Growth.SIDE_BASE], [3, Keeping.WORN, true, 2, 2])
+	# A kill is told of by no signal, for there can be many in a frame. It is still not lost.
+	var kept_at := "user://test_saga_%d.json" % OS.get_process_id()
+	var on_disk := func() -> int:
+		var read := Saga.new()
+		SaveFile.read(kept_at, read)
+		return read.kills_of("Wolves")
+	var known_then := RuneLibrary.known
+	var fighter := Saga.new()
+	fighter.open(kept_at)
+	fighter.note_kill("Wolves", Keeping.WORN)
+	fighter.note_kill("Wolves", Keeping.WORN)
+	var told_late: Array[int] = [on_disk.call()]
+	fighter.tick(Saga.SAVE_WITHIN / 2.0)
+	told_late.append(on_disk.call())
+	fighter.tick(Saga.SAVE_WITHIN / 2.0)
+	told_late.append(on_disk.call())
+	fighter.note_kill("Wolves", Keeping.WORN)
+	fighter.close()
+	told_late.append(on_disk.call())
+	fighter.earn_souls(1)
+	fighter.note_kill("Wolves", Keeping.WORN)
+	fighter.close()
+	told_late.append(on_disk.call())
+	_check("kills are written within seconds and when the saga is let go, and nothing after that", told_late, [0, 0, 2, 3, 3] as Array[int])
+	DirAccess.remove_absolute(kept_at)
+	RuneLibrary.known = known_then
+	var slayer := Saga.new()
 	_check("the first fall of a boss is told from the next", [slayer.take_trophy(1), slayer.take_trophy(1), slayer.take_trophy(9), slayer.trophies],
 		[true, false, false, [0, 2, 0] as Array[int]])
-	var plaque_bag := Inventory.new()
-	plaque_bag.trophies = [0, 1, 3] as Array[int]
-	_check("a boss's plaque says whose it is and how often he fell", range(3).map(func(kind: int) -> String: return PreyMark.words(plaque_bag, kind)[1]), ["Not yet slain", "Slain once", "Slain 3 times"])
 	var blessed := Inventory.new()
 	var plain_hit: float = blessed.bracer.resolve()[0].parts.values().reduce(func(sum: float, part: float) -> float: return sum + part, 0.0)
 	var lucky := Inventory.new()
 	var unbought := lucky.spare()
-	lucky.boons.ranks[Boons.SECOND_CHANCE] = 1
+	lucky.saga.boons.ranks[Boons.SECOND_CHANCE] = 1
 	var saves: Array = [lucky.spare(), lucky.spare()]
 	lucky.new_run()
 	_check("the second chance saves him once a hunt, and only when he has bought it; it changes no stat",
-		[unbought, saves, lucky.spare(), lucky.boons.mods().size(), Boons.offered().has(Boons.SECOND_CHANCE)], [false, [true, false], true, 0, true])
-	_check("without souls the well gives nothing", [blessed.buy_boon(0), blessed.boons.ranks[0], blessed.boons.mods().size()], [false, 0, 0])
-	blessed.earn_souls(40)
-	_check("a rank is bought with souls, and the next costs as much again", [blessed.boons.cost(0), blessed.buy_boon(0), blessed.souls, blessed.boons.cost(0), blessed.stat(&"max_health", 100.0)], [2, true, 38, 4, 103.0])
-	_check("a boon with one rank is full after it", [blessed.buy_boon(7), blessed.boons.cost(7), blessed.buy_boon(7), blessed.souls, blessed.stat(&"dodges", 1.0)], [true, 0, false, 26, 2.0])
-	blessed.buy_boon(3)
+		[unbought, saves, lucky.spare(), lucky.saga.boons.mods().size(), Boons.offered().has(Boons.SECOND_CHANCE)], [false, [true, false], true, 0, true])
+	_check("without souls the well gives nothing", [blessed.saga.buy_boon(0), blessed.saga.boons.ranks[0], blessed.saga.boons.mods().size()], [false, 0, 0])
+	blessed.saga.earn_souls(40)
+	_check("a rank is bought with souls, and the next costs as much again", [blessed.saga.boons.cost(0), blessed.saga.buy_boon(0), blessed.saga.souls, blessed.saga.boons.cost(0), blessed.stat(&"max_health", 100.0)], [2, true, 38, 4, 103.0])
+	_check("a boon with one rank is full after it", [blessed.saga.buy_boon(7), blessed.saga.boons.cost(7), blessed.saga.buy_boon(7), blessed.saga.souls, blessed.stat(&"dodges", 1.0)], [true, 0, false, 26, 2.0])
+	blessed.saga.buy_boon(3)
 	var wrath_hit: float = blessed.bracer.resolve()[0].parts.values().reduce(func(sum: float, part: float) -> float: return sum + part, 0.0)
 	_check("wrath makes his skills hit harder", is_equal_approx(wrath_hit, plain_hit * 1.06), true)
-	blessed.buy_boon(5)
+	blessed.saga.buy_boon(5)
 	_check("storm adds lightning to them", blessed.bracer.resolve()[0].parts.get(&"lightning", 0.0) > 0.0, true)
 	var other_bracer := Bracer.new()
 	other_bracer.sockets[0] = RuneLibrary.find(&"jotunn")
@@ -1376,32 +1399,32 @@ func _test_souls() -> void:
 	blessed.new_run()
 	_check("the bracer of a new run has them from the start", [blessed.bracer != other_run, blessed.bracer.boons.size()], [true, 4])
 	var carver := Inventory.new()
-	_check("he starts knowing two skills and five supports", [carver.known.size(), carver.known.has(&"mjolnir"), carver.known.has(&"jotunn"), carver.known.has(&"nifl")], [7, true, true, false])
-	_check("no souls carve nothing", [carver.learn_rune(&"nifl"), carver.known.size()], [false, 7])
-	carver.earn_souls(Inventory.SKILL_PRICE + Inventory.SUPPORT_PRICE)
-	_check("a skill costs two supports", [carver.learn_rune(&"nifl"), carver.souls, carver.learn_rune(&"eye"), carver.souls, carver.known.size()], [true, Inventory.SUPPORT_PRICE, true, 0, 9])
-	carver.earn_souls(50)
-	_check("a known rune and an unheard-of one are not carved", [carver.learn_rune(&"nifl"), carver.learn_rune(&"nonsense"), carver.souls], [false, false, 50])
+	_check("he starts knowing two skills and five supports", [carver.saga.known.size(), carver.saga.known.has(&"mjolnir"), carver.saga.known.has(&"jotunn"), carver.saga.known.has(&"nifl")], [7, true, true, false])
+	_check("no souls carve nothing", [carver.saga.learn_rune(&"nifl"), carver.saga.known.size()], [false, 7])
+	carver.saga.earn_souls(Saga.SKILL_PRICE + Saga.SUPPORT_PRICE)
+	_check("a skill costs two supports", [carver.saga.learn_rune(&"nifl"), carver.saga.souls, carver.saga.learn_rune(&"eye"), carver.saga.souls, carver.saga.known.size()], [true, Saga.SUPPORT_PRICE, true, 0, 9])
+	carver.saga.earn_souls(50)
+	_check("a known rune and an unheard-of one are not carved", [carver.saga.learn_rune(&"nifl"), carver.saga.learn_rune(&"nonsense"), carver.saga.souls], [false, false, 50])
 	_check("while nobody says what he knows, every rune can be found", RuneLibrary.pool().size(), RuneLibrary.all().size() - Bare.NO_RUNES.size())
-	RuneLibrary.known = carver.known
+	RuneLibrary.known = carver.saga.known
 	RuneLibrary.main = &""
 	var found_ids := RuneLibrary.pool().map(func(rune: Rune) -> StringName: return rune.id)
 	_check("only known runes can be found", [found_ids.size(), found_ids.has(&"eye"), found_ids.has(&"leap")], [9, true, false])
 	RuneLibrary.known = []
-	_check("he chooses his main rune among the skill runes he knows, and the bracer holds it", [carver.choose_main(&"storm"), carver.choose_main(&"oath"), carver.choose_main(&"jotunn"), carver.bracer.main_rune().id, RuneLibrary.main],
+	_check("he chooses his main rune among the skill runes he knows, and his next run begins with it", [carver.saga.choose_main(&"storm"), carver.saga.choose_main(&"oath"), carver.saga.choose_main(&"jotunn"), _begun_with(carver), RuneLibrary.main],
 		[false, false, true, &"jotunn", &"jotunn"])
 	RuneLibrary.main = &""
 	var well_prices := Boons.new()
 	var all_ranks := func(priced: int) -> int: return range(1, int(Boons.ALL[priced][5]) + 1).reduce(func(sum: int, rank: int) -> int: return sum + int(Boons.ALL[priced][6]) * rank, 0)
 	_check("Mending costs what Iron hide and Wrath cost, and Vigor, the weakest of the four, less",
 		[well_prices.cost(1), well_prices.cost(2), well_prices.cost(3), well_prices.cost(0), all_ranks.call(1), all_ranks.call(0)], [3, 3, 3, 2, 45, 30])
-	var well_bag := Inventory.new()
+	var well_bag := Saga.new()
 	well_bag.boons.ranks[0] = 2
 	well_bag.boons.ranks[1] = 5
 	well_bag.boons.ranks[6] = 2
 	well_bag.boons.ranks[7] = 1
 	var well_rows := CollectionView.new()
-	well_rows.inventory = well_bag
+	well_rows.saga = well_bag
 	_check("an upgrade says how far a boon is and what he has of it once that is more than one rank",
 		[well_rows.gives_text(0), well_rows.gives_text(1), well_rows.gives_text(6), well_rows.gives_text(7), well_rows.gives_text(8)],
 		["2 of 5   +3 max health, you have +6", "5 of 5   +0.4 health a second, you have +2",
@@ -1414,7 +1437,7 @@ func _test_souls() -> void:
 	well_rows.free()
 	_check("the bolt has thunder of its own, and a critical hit a sound", [Player.CAST_SOUNDS[Rune.Shape.BOLT], Sound.EFFECTS.has(&"thunder"), Sound.EFFECTS.has(&"crit"), ResourceLoader.exists("res://assets/audio/sfx/crit.ogg"), ResourceLoader.exists("res://assets/audio/sfx/thunder.ogg")], [&"thunder", true, true, true, true])
 	var bolt_rune := RuneLibrary.find(&"storm")
-	var carve_bag := Inventory.new()
+	var carve_bag := Saga.new()
 	carve_bag.souls = 8
 	var carve_short := CollectionView.rune_line(bolt_rune, carve_bag)
 	carve_bag.souls = 12
@@ -2275,3 +2298,8 @@ func _test_low_cards() -> void:
 	card.low = false
 	_check("and stands whole again", card.custom_minimum_size.y, ChoiceCard.SIZE.y)
 	card.free()
+
+
+func _begun_with(bag: Inventory) -> StringName:
+	bag.new_run()
+	return bag.bracer.main_rune().id

@@ -257,9 +257,9 @@ func offer() -> Array[int]:
 	return picked
 
 
-## The name Inventory keeps the best of this rise or side weapon by.
+## The name Saga keeps the best of this rise or side weapon by.
 static func card_key(rise: int) -> String:
-	return Inventory.SIDE + SIDE[kind(rise) - SIDE_BASE] if is_side(rise) else Inventory.RISE + str(kind(rise))
+	return Saga.SIDE + SIDE[kind(rise) - SIDE_BASE] if is_side(rise) else Saga.RISE + str(kind(rise))
 
 
 func rerolls_left() -> int:
