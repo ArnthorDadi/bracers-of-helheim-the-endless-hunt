@@ -615,12 +615,23 @@ func _check_first_hunt() -> void:
 	_expect("and offers him his cards before another hunt", _main.fall_screen.buttons().map(func(way: CarvedButton) -> String: return way.text) == ["See your cards", "Hunt again", "Back to the menu"])
 	var price := _main.keep.boons.cheapest()
 	_expect("and leaves him enough of them for one upgrade: %d of %d" % [_main.keep.souls, price], price > 0 and _main.keep.souls == price and player.tally.souls == price)
+	# And Odin lends him his main rune as a mint legendary, last of what the hunt raised.
+	var keep := _main.keep
+	var lent: Array = _main.fall_screen.raised.back() if not _main.fall_screen.raised.is_empty() else []
+	_expect("Odin lends him his main rune, a mint legendary, and it is not noted as held: %s" % [lent],
+		keep.lent == Saga.Lent.OUT and keep.lent_rune == _main.bare and RaisedView.is_odins(lent) and lent[2] == Keeping.MINT and lent[4] == Keeping.LEGENDARY and lent[5] == RaisedView.LENDS
+			and not keep.best.has(Saga.BEST_RUNE + _main.bare))
 	_main.hunt_again()
 	await _frames(20)
 	_expect("and a hunt after it gives the lessons he has not done", level.lessons == Main.LESSONS)
+	var grade: float = player.inventory.bracer.main_rune().grade
+	_expect("on that hunt his main rune is the mint legendary: %.3f of a level more" % grade, is_equal_approx(grade, Keeping.card_times(Keeping.MINT, Keeping.LEGENDARY) - 1.0) and keep.lent == Saga.Lent.OUT)
 	player.fall_now("a test")
 	await _frames(5)
 	_expect("the second fall does not, and gives nothing", _main.fall_screen.lesson == "" and _main.fall_screen.buttons().size() == 2 and _main.keep.souls == price)
+	var back: Array = _main.fall_screen.raised.back() if not _main.fall_screen.raised.is_empty() else []
+	_expect("Odin takes it back, and he is not lent one again; nothing of it is his: %s" % [back],
+		keep.lent == Saga.Lent.BACK and RaisedView.is_odins(back) and back[5] == RaisedView.TAKES and not keep.best.has(Saga.BEST_RUNE + _main.bare) and not keep.lend(_main.bare))
 	_expect("but the collection still owes him its lesson", _main.keep.owes_cards_lesson())
 	Build.set_deathless(false)
 	await _close()
@@ -3975,7 +3986,7 @@ func _check_menu_pages() -> void:
 	var bag := shelf.deck.saga
 	var tabs := Cards.Kind
 	_expect("it opens on the first of seven tabs with the mark on Done, so a held Enter buys nothing: %s" % [shelf.tabs.titles],
-		shelf._tab == tabs.UPGRADES and shelf.tabs.titles == (["Upgrades", "Main skills", "Support skills", "Artifacts", "Secondary weapons", "Enemies", "Level-up cards"] as Array[String])
+		shelf._tab == tabs.UPGRADES and shelf.tabs.titles == (["Upgrades", "Main runes", "Support runes", "Artifacts", "Secondary weapons", "Enemies", "Level-up cards"] as Array[String])
 		and root.gui_get_focus_owner() == shelf._done and not _has_button("New hunt"))
 	var skills := Cards.runes().filter(func(rune: Rune) -> bool: return rune.is_skill()).size()
 	var holds: Array[int] = [Boons.offered().size(), skills, Cards.runes().size() - skills, Cards.artifacts().size(), Growth.SIDE.size(), Cards.enemies().size(), Growth.RISES.size() - 1]
@@ -4167,7 +4178,7 @@ func _check_menu_pages() -> void:
 	shelf.card("Archers").grab_focus()
 	await process_frame
 	_expect("an enemy's card says how many of its kind he has slain and is kept as the best of them, and the line under it says a hunt can raise a harder one",
-		wolves.held == "2 slain" and wolves.kept == DealtCard.Kept.PLAINLY and wolves.note == "Enemy" and wolves_said.begins_with("Best slain: plain. A hunt can raise one mint")
+		wolves.held == "2 slain" and wolves.kept == DealtCard.Kept.PLAINLY and wolves.note == "Enemy" and wolves_said.begins_with("Best slain: plain. Next hunt a mint one can come")
 		and shelf.card("Archers").held == "Not yet slain" and shelf.card("Archers").kept == DealtCard.Kept.BADLY and shelf._raised.says.text.begins_with("Slay one"))
 	shelf.show_tab(tabs.UPGRADES)
 	var vigor := shelf.card(VIGOR)
@@ -4198,7 +4209,7 @@ func _check_menu_pages() -> void:
 	frost.grab_focus()
 	await process_frame
 	await _press(&"ui_accept")
-	var frost_price: bool = shelf._raised.buy.text == "Carve it" and shelf._raised.buy.trailing == "" and shelf._raised.buy.locked == "" and frost.aside and frost.price == "12"
+	var frost_price: bool = shelf._raised.buy.text == "Buy it" and shelf._raised.buy.trailing == "" and shelf._raised.buy.locked == "" and frost.aside and frost.price == "12"
 	await _press(&"ui_accept")
 	var old_face: bool = frost.aside and bag.known.has(&"nifl")
 	# Its new face is put on once its back is up.
@@ -4236,7 +4247,7 @@ func _check_menu_pages() -> void:
 	var no_worn: bool = bag.is_barred(frost_key, Keeping.WORN) and bag.souls == had_souls - Saga.bar_price(frost_key, Keeping.WORN) and Saga.bar_price(frost_key, Keeping.WORN) == Saga.card_price(frost_key) and Keeping.within(frost_key, Keeping.WORN) == Keeping.PLAIN and Keeping.within(frost_key, Keeping.PLAIN) == Keeping.PLAIN and shelf._raised.bars[0].text == "Put back" and shelf._raised.extras[0].aside
 	shelf._raised.bars[1].chosen.emit()
 	Keeping.limit(bag.best, bag.known, bag.barred)
-	var refined: bool = Keeping.is_refined(frost_key) and is_equal_approx(Keeping.legendary_chance(frost_key, 0.04), 0.1) and is_equal_approx(Keeping.legendary_chance(Saga.BEST_RUNE + "mjolnir", 0.04), 0.04) and shelf.deck.is_refined(tabs.MAINS, &"nifl") and shelf._raised.says.text.begins_with("Worn and plain are out")
+	var refined: bool = Keeping.is_refined(frost_key) and is_equal_approx(Keeping.legendary_chance(frost_key, 0.04), 0.1) and is_equal_approx(Keeping.legendary_chance(Saga.BEST_RUNE + "mjolnir", 0.04), 0.04) and shelf.deck.is_refined(tabs.MAINS, &"nifl") and shelf._raised.says.text.begins_with("Worn and plain are removed")
 	var only_mint: bool = bag.souls == had_souls - Saga.bar_price(frost_key, Keeping.WORN) - Saga.bar_price(frost_key, Keeping.PLAIN) and Keeping.within(frost_key, Keeping.WORN) == Keeping.MINT and Keeping.within(frost_key, Keeping.PLAIN) == Keeping.MINT and Saga.bar_price(frost_key, Keeping.PLAIN) > Saga.bar_price(frost_key, Keeping.WORN)
 	had_souls = bag.souls
 	# They come back the other way: the worn waits for the plain.

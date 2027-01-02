@@ -132,7 +132,7 @@ func offer(kind: int, key: Variant) -> Array:
 			var rune := RuneLibrary.find(key)
 			if not saga.known.has(key):
 				var short := Saga.rune_price(rune) - saga.souls
-				return ["Carve it", "%d souls" % Saga.rune_price(rune), "Need %d more %s" % [short, "soul" if short == 1 else "souls"] if short > 0 else ""]
+				return ["Buy it", "%d souls" % Saga.rune_price(rune), "Need %d more %s" % [short, "soul" if short == 1 else "souls"] if short > 0 else ""]
 			if rune.is_skill() and key != saga.main_rune:
 				return ["Make it your main rune", "", ""]
 		Kind.ARTIFACTS:

@@ -28,6 +28,7 @@ static func write(path: String, saga: Saga) -> bool:
 		"rarest": saga.rarest,
 		"rarest_kept": saga.rarest_kept,
 		"barred": saga.barred,
+		"lent": [saga.lent, String(saga.lent_rune)],
 		"kills": saga.kills,
 		"looked": saga.looked,
 		"looked_tiers": saga.looked_tiers,
@@ -87,6 +88,13 @@ static func read(path: String, saga: Saga) -> Result:
 		if key is String and _in_range(rarest[key], 0, Keeping.RARE_TIMES.size() - 1) and rarest_kept is Dictionary and _in_range(rarest_kept.get(key), 0, Keeping.TIMES.size() - 1):
 			saga.rarest[key] = int(rarest[key])
 			saga.rarest_kept[key] = int(rarest_kept[key])
+	# Saves from before Odin lent a card have none: it is still to come.
+	saga.lent = Saga.Lent.NOT
+	saga.lent_rune = &""
+	var lent: Variant = data.get("lent")
+	if lent is Array and (lent as Array).size() == 2 and _in_range(lent[0], 0, Saga.Lent.size() - 1) and lent[1] is String:
+		saga.lent = int(lent[0]) as Saga.Lent
+		saga.lent_rune = StringName(lent[1])
 	saga.barred.clear()
 	var barred: Variant = data.get("barred")
 	for key: Variant in barred if barred is Dictionary else {}:

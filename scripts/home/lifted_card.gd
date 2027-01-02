@@ -36,6 +36,8 @@ var bars: Array[CarvedButton] = []
 ## The buttons under the cards, in a line the mark walks: `bars` and `buy`.
 var stops: Array[Control] = []
 var _kinds := 1
+## 1 while Odin's card stands beside it: the rune he was lent, which Odin has again.
+var _odin := 0
 var _nudge := 0.0
 var _veil := Control.new()
 var _book: OpenBook
@@ -70,6 +72,7 @@ func _init(book: OpenBook) -> void:
 func lie() -> void:
 	up = 0.0
 	_kinds = 1
+	_odin = 0
 	_veil.queue_redraw()
 	lay(null, 0, null)
 	says.size = Vector2(WIDE, 0)
@@ -105,7 +108,7 @@ func tick(delta: float, is_up: bool, is_there: bool, from: Vector2, from_share: 
 
 ## Where it stands: over the middle of the book.
 func at() -> Vector2:
-	return stands_at(_kinds - 1)
+	return stands_at(_kinds - 1 - _odin)
 
 
 ## How large a lifted card is: smaller with the other keepings of it beside it.
@@ -135,7 +138,9 @@ func lay(deck: Cards, tab: int, key: Variant) -> void:
 		_place()
 		return
 	var had := deck.keepings(tab, key)
-	_kinds = maxi(1, had.size())
+	# Odin's card of the rune he was lent stands at the right, past the best he has: what there is to find.
+	_odin = int(tab == Cards.Kind.MAINS and key == deck.saga.lent_rune and deck.saga.lent == Saga.Lent.BACK and had.size() <= 2)
+	_kinds = maxi(1, had.size()) + _odin
 	var named := Cards.key_of(tab, key)
 	var foot := stands_at(0).y + DealtCard.FACE.y * share()
 	for place: int in had.size() - 1:
@@ -150,7 +155,7 @@ func lay(deck: Cards, tab: int, key: Variant) -> void:
 		CardFace.dress(card, deck, tab, key, kept)
 		card.price = ""
 		card.aside = out
-		card.held = "Kept out of hunts" if out else ""
+		card.held = "Removed from hunts" if out else ""
 		card.settle_look()
 		extras.append(card)
 		var price := 0 if out else Saga.bar_price(named, kept)
@@ -173,6 +178,18 @@ func lay(deck: Cards, tab: int, key: Variant) -> void:
 		button.position = Vector2(card.position.x + DealtCard.FACE.x * share() / 2.0 - button.size.x / 2.0, foot + BAR_UNDER)
 		bars.append(button)
 		stops.append(button)
+	if _odin > 0:
+		var odins := DealtCard.new()
+		odins.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		odins.focus_mode = Control.FOCUS_NONE
+		odins.scale = Vector2.ONE * share()
+		odins.position = stands_at(_kinds - 1)
+		add_child(odins)
+		CardFace.dress(odins, deck, tab, key, Keeping.MINT, Keeping.LEGENDARY)
+		odins.price = ""
+		odins.held = CardFace.ODINS
+		odins.settle_look()
+		extras.append(odins)
 	stops.append(buy)
 	_place()
 

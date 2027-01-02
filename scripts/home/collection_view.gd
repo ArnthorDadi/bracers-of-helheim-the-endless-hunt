@@ -11,7 +11,7 @@ extends ScreenFrame
 ## The button under the lifted card buys an upgrade, a rune or an artifact, and makes a main rune he knows the one
 ## every hunt begins with.
 
-const TITLES: Array[String] = ["Upgrades", "Main skills", "Support skills", "Artifacts", "Secondary weapons", "Enemies", "Level-up cards"]
+const TITLES: Array[String] = ["Upgrades", "Main runes", "Support runes", "Artifacts", "Secondary weapons", "Enemies", "Level-up cards"]
 ## Under the heading while a tab is open: what its cards are and how he comes by them.
 const LINES: Array[String] = [
 	"Souls buy these, and no fall takes them.",
@@ -720,7 +720,11 @@ func _show() -> void:
 	_dress(_raised.shown, _keys[_lifted if _picked < 0 and _raised.up > 0.0 and _lifted >= 0 and _lifted < _keys.size() else _on])
 	var said := CardFace.says(deck, _tab, _keys[_on])
 	# With both worse keepings out, the lifted card comes legendary more often: said first.
-	_raised.say(("Worn and plain are out: it comes legendary 1 time in 10.\n" if _picked >= 0 and deck.is_refined(_tab, _keys[_on]) else "") + str(said[0]))
+	var first := "Worn and plain are removed: it comes legendary 1 time in 10.\n" if _picked >= 0 and deck.is_refined(_tab, _keys[_on]) else ""
+	# What Remove does, until he has removed one.
+	if first == "" and _picked >= 0 and not _raised.bars.is_empty() and deck.saga.barred.is_empty():
+		first = CardFace.REMOVES + "\n"
+	_raised.say(first + str(said[0]))
 
 
 func _draw_signs() -> void:

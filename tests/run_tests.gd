@@ -1526,7 +1526,7 @@ func _test_souls() -> void:
 	carve_bag.souls = 12
 	_check("the collection says what stands between him and a rune, and what a click on one he knows does",
 		[carve_short, CardFace.rune_line(bolt_rune, carve_bag), CardFace.rune_line(RuneLibrary.find(&"mjolnir"), carve_bag), CardFace.rune_line(RuneLibrary.find(&"jotunn"), carve_bag), CardFace.rune_line(RuneLibrary.find(&"reach"), carve_bag)],
-		["4 more souls carve it", "Click to carve it for 12 souls", "Your main rune: every hunt begins with it", "Click to make it your main rune", "You know it: a hunt can turn it up"])
+		["4 more souls buy it", "Click to buy it for 12 souls", "Your main rune: every hunt begins with it", "Click to make it your main rune", "You know it: a hunt can turn it up"])
 	# The cards of his collection, with no page to show them.
 	var buyer_saga := Saga.new()
 	buyer_saga.souls = Saga.SKILL_PRICE + 2
