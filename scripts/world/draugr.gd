@@ -93,7 +93,7 @@ var shard_count := 9
 var body_middle := 16.0
 var lies_at := PI / 2.0
 var kind_name := "Draugr"
-## Shown the first time the player meets this kind. Kinds without a trick have none.
+## Shown the first time the player meets this kind (Foe.title). A lord has none here: his card says his own way.
 var tip_title := ""
 ## How he rose (Keeping): `rolled` is the die, `kept` what his kind can be on this hunt. Worn is the kind as it was.
 var rolled := Keeping.WORN
@@ -761,7 +761,8 @@ func _animate() -> void:
 		over = false
 	var before := _cover
 	_cover = move_toward(_cover, 1.0 if over else 0.0, 0.12)
-	_body.modulate.a = lerpf(1.0, cover_alpha(_cover_seen), _cover)
+	# On a stage that shows him off there is no hunter to see behind him.
+	_body.modulate.a = 1.0 if level.is_show else lerpf(1.0, cover_alpha(_cover_seen), _cover)
 	# His name is drawn with the marks, which are not drawn again every frame.
 	if elite_name != "":
 		if _name_tag == null:
