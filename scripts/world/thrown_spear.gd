@@ -34,7 +34,7 @@ static func create(spear: Spear, use: SkillUse, at: Vector2, direction: Vector2,
 	made._ground = at
 	made._direction = direction
 	made._target = target
-	made._left = Bare.spear_throw_reach
+	made._left = HunterNumbers.spear_throw_reach
 	made.material = Iso.glow()
 	made.position = Iso.to_screen(at)
 	made._trail.append(made.position)
@@ -112,7 +112,7 @@ func _sweep(from: Vector2, to: Vector2) -> void:
 		var near := Geometry2D.get_closest_point_to_segment(enemy.ground, from, to)
 		if not _hit.has(enemy) and not _spear.player.level.is_out_of_reach(enemy) and near.distance_to(enemy.ground) <= wide + enemy.radius:
 			_hit.append(enemy)
-			_spear._strike(_use, enemy, _direction, Bare.spear_throw / 100.0, Spear.PUSH)
+			_spear.strike(_use, enemy, _direction, HunterNumbers.spear_throw / 100.0, Spear.PUSH)
 
 
 func _draw() -> void:

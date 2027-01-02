@@ -13,6 +13,14 @@ const BEFORE := 0.5
 const AFTER := 1.4
 ## The same after a key hurried it there, and how long a card slides in or off.
 const AFTER_HURRIED := 0.7
+## Odin's card is looked at this long: there is a line to read under it.
+const ODIN_STAYS := 4.5
+## Odin's card, as one of these with a heading and a line of its own after it: lent after a first fall, it turns
+## from the card he has to a mint legendary; taken back after the hunt it was lent for, it turns the other way.
+const LENDS := "Odin lends you this"
+const LENDS_LINE := "Hel is no place to walk unarmed. One hunt, then it is mine again."
+const TAKES := "Odin takes it back"
+const TAKES_LINE := "Now find your own."
 const SLIDE := 0.38
 enum { COMING, LYING, TURNING, SHOWN }
 ## A key is not heard this long after a card comes, so the one that hurried him here skips nothing.
@@ -21,9 +29,9 @@ const CARD_SCALE := 1.25
 const SHAKE_FADE := 40.0
 const KEPT_WORDS: Array[String] = ["Plain", "Worn", "Mint"]
 
-## Each is [Inventory's key of the card, how it was kept, how it is kept now].
+## Each as Cards.raised says it.
 var _raised: Array[Array] = []
-var _inventory: Inventory
+var _deck: Cards
 var _at := -1
 var _age := 0.0
 var _stage := COMING
@@ -35,45 +43,56 @@ var _stays := AFTER
 var _settled := 0.0
 var _shake := 0.0
 var _card: DealtCard
-## Dresses the cards as the collection does. Never in the tree.
-var _dresser := CollectionView.new()
 
 
-## What a hunt raised: every card kept better now than `before` (Inventory.best as the hunt began) that is his to
-## see in the collection. The dead first.
-## A card that grew rarer has how rare it was and is after how it was kept: [key, was, now, rare was, rare now].
-## `rare_before` and `shown_before` are Inventory.rarest and rarest_kept as the hunt began; without them only how
-## cards were kept is weighed.
-static func raised_in(inventory: Inventory, before: Dictionary, rare_before: Variant = null, shown_before := {}) -> Array[Array]:
-	var dead: Array[Array] = []
-	var cards: Array[Array] = []
-	var dresser := CollectionView.new()
-	dresser.inventory = inventory
-	for key: String in inventory.best:
-		var was := int(before.get(key, Keeping.WORN))
-		var now := int(inventory.best[key])
-		var place := place_of(key)
-		if place.is_empty() or not dresser.has(place[0], place[1]):
-			continue
-		# The card his collection shows: the rarest, and the best kept at that rarity.
-		var shown_was := int(shown_before.get(key, was))
-		var shown_now := inventory.shown_kept(key) if rare_before is Dictionary else now
-		var rare_now := inventory.rarest_of(key)
-		var rare_was := int(rare_before.get(key, 0)) if rare_before is Dictionary else rare_now
-		if rare_now > rare_was:
-			(dead if place[0] == CollectionView.Tab.ENEMIES else cards).append([key, shown_was, shown_now, rare_was, rare_now])
-		elif Keeping.worth(shown_now) > Keeping.worth(shown_was):
-			(dead if place[0] == CollectionView.Tab.ENEMIES else cards).append([key, shown_was, shown_now])
-	dresser.free()
-	return dead + cards
-
-
-## The tab and the key in the collection of one of Inventory's keys of a kept card, or [] for none.
 ## One of them in words for the page of the run: "Wolves: worn > plain".
 static func words_of(one: Array) -> String:
-	var place := place_of(one[0])
-	var named: String = place[1] if place[0] == CollectionView.Tab.ENEMIES else str(Growth.RISES[place[1]][0]) if place[0] == CollectionView.Tab.RISES else Artifacts.title(place[1]) if place[0] == CollectionView.Tab.ARTIFACTS else RuneLibrary.find(place[1]).title
+	var place := Cards.at_key(one[0])
+	var named: String = place[1] if place[0] == Cards.Kind.ENEMIES else str(Growth.RISES[place[1]][0]) if place[0] == Cards.Kind.RISES else Artifacts.title(place[1]) if place[0] == Cards.Kind.ARTIFACTS else RuneLibrary.find(place[1]).title
 	return "%s: %s > %s" % [named, sort_of(one, false).to_lower(), sort_of(one, true).to_lower()]
+
+
+static func odins(saga: Saga, rune: StringName, lends: bool) -> Array:
+	var key := Saga.BEST_RUNE + rune
+	var his := [saga.shown_kept(key), saga.rarest_of(key)]
+	if lends:
+		return [key, his[0], Keeping.MINT, his[1], Keeping.LEGENDARY, LENDS, LENDS_LINE]
+	return [key, Keeping.MINT, his[0], Keeping.LEGENDARY, his[1], TAKES, TAKES_LINE]
+
+
+static func is_odins(one: Array) -> bool:
+	return one.size() >= 7
+
+
+## What a raised card means for his next hunt, in a line: a card gives more, one of the dead is harder and pays
+## more, and either can come one step better still, until it is mint.
+static func gain_of(one: Array) -> String:
+	if is_odins(one):
+		return one[6]
+	var dead: bool = Cards.at_key(one[0])[0] == Cards.Kind.ENEMIES
+	var now := int(one[2])
+	var next := "" if now == Keeping.MINT else " Next hunt %s can come %s." % ["one" if dead else "it", KEPT_WORDS[Keeping.above(now)].to_lower()]
+	if dead:
+		return "Harder ones leave more exp.%s" % next
+	return ("The rarer it is, the more it gives.%s" if is_rarer(one) else "The better it is, the more it gives.%s") % next
+
+
+## Odin looks on from the dark behind his card, in cut paper: his eye at `eye`, his patch at `patch`, each `big`
+## from its middle to its corner. `open` is how far the eye is open, 0 to 1.
+static func draw_odin(on: CanvasItem, eye: Vector2, patch: Vector2, big: float, open := 1.0) -> void:
+	var lid := PackedVector2Array()
+	for i: int in 13:
+		var along := i / 12.0
+		lid.append(eye + Vector2(lerpf(-big, big, along), -sin(along * PI) * big * 0.55 * open))
+	for i: int in range(1, 12):
+		var along := 1.0 - i / 12.0
+		lid.append(eye + Vector2(lerpf(-big, big, along), sin(along * PI) * big * 0.4 * open))
+	on.draw_colored_polygon(lid, Palette.GOLD)
+	on.draw_circle(eye, big * 0.27 * open, Palette.DARK)
+	# The cord runs up over his brow to the eye, and away behind his head.
+	on.draw_line(patch + Vector2(-big * 0.9, -big * 0.45), eye + Vector2(big * 1.3, -big * 1.5), Palette.QUIET, 3.0, true)
+	on.draw_line(patch + Vector2(big * 0.9, -big * 0.5), patch + Vector2(big * 2.6, big * 0.1), Palette.QUIET, 3.0, true)
+	on.draw_colored_polygon(PackedVector2Array([patch + Vector2(-big, -big * 0.5), patch + Vector2(big, -big * 0.6), patch + Vector2(big * 0.75, big * 0.55), patch + Vector2(-big * 0.7, big * 0.5)]), Palette.QUIET)
 
 
 ## Whether this one grew rarer, and not only better kept.
@@ -88,35 +107,18 @@ static func sort_of(one: Array, now: bool) -> String:
 	return kept if rarity == "" else "%s %s" % [rarity, kept.to_lower()]
 
 
-static func place_of(key: String) -> Array:
-	for way: Array in [[Inventory.BEST_ENEMY, CollectionView.Tab.ENEMIES], [Inventory.BEST_RUNE, CollectionView.Tab.MAINS],
-			[Inventory.BEST_ARTIFACT, CollectionView.Tab.ARTIFACTS], [Inventory.SIDE, CollectionView.Tab.SIDES], [Inventory.RISE, CollectionView.Tab.RISES]]:
-		if key.begins_with(way[0]):
-			var named := key.substr(String(way[0]).length())
-			if way[1] == CollectionView.Tab.RISES:
-				return [way[1], named.to_int()] if named.is_valid_int() and named.to_int() < Growth.RISES.size() else []
-			return [way[1], named if way[1] == CollectionView.Tab.ENEMIES else StringName(named)]
-	return []
-
-
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 
 
-func _exit_tree() -> void:
-	if is_instance_valid(_dresser):
-		_dresser.free()
-
-
 func is_open() -> bool:
 	return visible
 
 
-func open(inventory: Inventory, raised: Array[Array]) -> void:
-	_inventory = inventory
-	_dresser.inventory = inventory
+func open(saga: Saga, raised: Array[Array]) -> void:
+	_deck = Cards.new(saga)
 	_raised = raised
 	_at = -1
 	for old: DealtCard in [_card, _gone]:
@@ -146,7 +148,7 @@ func hurry() -> void:
 	_stage = SHOWN
 	_slid = 1.0
 	_settled = _age
-	_stays = AFTER_HURRIED
+	_stays = ODIN_STAYS * 0.6 if is_odins(_raised[_at]) else AFTER_HURRIED
 	queue_redraw()
 
 
@@ -186,6 +188,9 @@ func _next() -> void:
 	queue_redraw()
 	if _at >= _raised.size():
 		return
+	# Odin's has a line to read.
+	if is_odins(_raised[_at]):
+		_stays = ODIN_STAYS
 	_card = DealtCard.new()
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_card.focus_mode = Control.FOCUS_NONE
@@ -206,20 +211,9 @@ func _dress(now: bool) -> void:
 	if _card == null:
 		return
 	var one := _raised[_at]
-	var key: String = one[0]
-	var place := place_of(key)
-	# The collection dresses a card by the best he has held: for the old face that is put back for a moment.
-	var real := [_inventory.best[key], _inventory.rarest.get(key), _inventory.rarest_kept.get(key)]
-	_inventory.best[key] = one[2] if now else one[1]
-	_inventory.rarest[key] = (one[4] if now else one[3]) if is_rarer(one) else _inventory.rarest_of(key)
-	_inventory.rarest_kept[key] = one[2] if now else one[1]
-	_dresser.dress(_card, place[0], place[1])
-	_inventory.best[key] = real[0]
-	for kept: Array in [[_inventory.rarest, real[1]], [_inventory.rarest_kept, real[2]]]:
-		if kept[1] == null:
-			(kept[0] as Dictionary).erase(key)
-		else:
-			kept[0][key] = kept[1]
+	var place := Cards.at_key(one[0])
+	var rarity: int = (one[4] if now else one[3]) if is_rarer(one) else -1
+	CardFace.dress(_card, _deck, place[0], place[1], one[2] if now else one[1], rarity)
 	_card.price = ""
 
 
@@ -271,9 +265,16 @@ func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	var face := DealtCard.FACE * CARD_SCALE
 	var top := (size.y - face.y) / 2.0 - 0.0
-	var dead: bool = place_of(one[0])[0] == CollectionView.Tab.ENEMIES
-	var heading := ("You slew a rarer one" if dead else "You held a rarer one") if is_rarer(one) else "You slew a harder one" if dead else "You held a better one"
-	draw_string(font, Vector2(0, top - 30.0), heading, HORIZONTAL_ALIGNMENT_CENTER, size.x, TypeScale.LIST, Palette.GOLD)
+	var dead: bool = Cards.at_key(one[0])[0] == Cards.Kind.ENEMIES
+	if is_odins(one):
+		draw_odin(self, Vector2(size.x / 2.0 - face.x / 2.0 - 150.0, size.y * 0.3), Vector2(size.x / 2.0 + face.x / 2.0 + 150.0, size.y * 0.3), 58.0, clampf(_age * 2.0, 0.0, 1.0))
+	var heading: String = one[5] if is_odins(one) else ("You slew a rarer one" if dead else "You held a rarer one") if is_rarer(one) else "You slew a harder one" if dead else "You held a better one"
+	# Over the label of its case, where the card that lies there is in one.
+	var cased: bool = one[2 if _stage == SHOWN else 1] == Keeping.MINT
+	draw_string(font, Vector2(0, top - (DealtCard.LABEL * CARD_SCALE + 36.0 if cased else 30.0)), heading, HORIZONTAL_ALIGNMENT_CENTER, size.x, TypeScale.LIST, Palette.GOLD)
 	var words := "%s  >  %s" % [sort_of(one, false), sort_of(one, true)] if _stage == SHOWN else sort_of(one, false)
 	draw_string(font, Vector2(0, top + face.y + 46.0), words, HORIZONTAL_ALIGNMENT_CENTER, size.x, TypeScale.LIST, Palette.LIT if _stage == SHOWN else Palette.QUIET)
-	draw_string(font, Vector2(0, top + face.y + 76.0), "%d of %d" % [_at + 1, _raised.size()], HORIZONTAL_ALIGNMENT_CENTER, size.x, TypeScale.SMALL, Palette.QUIET)
+	# What the step is worth to him, once it has come round.
+	if _stage == SHOWN:
+		draw_string(font, Vector2(0, top + face.y + 72.0), gain_of(one), HORIZONTAL_ALIGNMENT_CENTER, size.x, TypeScale.BODY, Palette.TEXT)
+	draw_string(font, Vector2(0, top + face.y + 98.0), "%d of %d" % [_at + 1, _raised.size()], HORIZONTAL_ALIGNMENT_CENTER, size.x, TypeScale.SMALL, Palette.QUIET)

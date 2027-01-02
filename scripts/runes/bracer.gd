@@ -16,6 +16,16 @@ func _init() -> void:
 	sockets.resize(MAX_SOCKETS)
 
 
+## Another just like it, with runes of its own.
+func copy() -> Bracer:
+	var other := Bracer.new()
+	other.socket_count = socket_count
+	for i: int in sockets.size():
+		other.sockets[i] = sockets[i].duplicate() as Rune if sockets[i] != null else null
+	other.boons = boons
+	return other
+
+
 func first_empty() -> int:
 	for i: int in socket_count:
 		if sockets[i] == null:

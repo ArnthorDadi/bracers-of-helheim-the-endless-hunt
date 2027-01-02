@@ -50,7 +50,7 @@ func _process(delta: float) -> void:
 
 ## The health it holds for him: a share of all of his, as a rest gives.
 static func gives(player: Player) -> float:
-	return player.max_health() * Bare.spring_share / 100.0 * player.inventory.stat(&"spring", 1.0)
+	return player.max_health() * StageNumbers.spring_share / 100.0 * player.inventory.stat(&"spring", 1.0)
 
 
 func _give() -> void:

@@ -4,4 +4,4 @@ extends RefCounted
 
 
 static func title(stage: int) -> String:
-	return "Stage %d of %d" % [mini(stage, Bare.length), Bare.length]
+	return "Stage %d of %d" % [mini(stage, StageNumbers.length), StageNumbers.length]

@@ -166,7 +166,7 @@ func open(room: RoomPlan.Room, at: Vector2, at_once := false) -> void:
 	for cell: Vector2i in _region:
 		if shows(cell) and not shown.has(_region[cell]):
 			changed[cell / FloorTiles.CELLS] = true
-	for piece: FloorTiles in _level.floor_pieces():
+	for piece: FloorTiles in _level.floor_pieces:
 		if changed.has(piece.place()) and not _pieces.has(piece):
 			_pieces.append(piece)
 	_pieces.sort_custom(func(a: FloorTiles, b: FloorTiles) -> bool: return a.middle().distance_squared_to(at) > b.middle().distance_squared_to(at))

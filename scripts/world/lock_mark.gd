@@ -23,9 +23,9 @@ func _init() -> void:
 
 func _process(delta: float) -> void:
 	_age += delta
-	var next := player.locked()
+	var next := player.casting.locked()
 	if next != null:
-		_color = player.skills[0].rune.color.lightened(0.35)
+		_color = player.casting.skills[0].rune.color.lightened(0.35)
 		if next != _on or modulate.a <= 0.0:
 			_close = 0.0
 			if modulate.a <= 0.0:

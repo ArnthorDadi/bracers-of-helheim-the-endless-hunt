@@ -74,7 +74,6 @@ var _turn := 1.0
 var _time := 0.0
 var _walk := 0.0
 var _swing := 0.0
-var _bump := 0.0
 var _lean := 0.0
 var _lean_speed := 0.0
 ## Above 0 is taller and thinner, below 0 is lower and wider.
@@ -158,7 +157,7 @@ func _pin(piece: StringName, to: Node2D, on := &"") -> void:
 	var sprite := Sprite2D.new()
 	sprite.name = piece
 	sprite.texture = load(FOLDER % piece)
-	sprite.material = Draugr.unlit()
+	sprite.material = CutOut.unlit()
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	sprite.position = PINS[piece] - (PINS[on] if on != &"" else Vector2.ZERO)
 	to.add_child(sprite)
@@ -283,10 +282,6 @@ func land() -> void:
 	_stretch_speed -= 9.0
 
 
-func bump() -> void:
-	_bump = 1.0
-
-
 ## `move` is where the feet go, `facing` is where he looks. Both on the ground.
 func animate(delta: float, move: Vector2, facing: Vector2) -> void:
 	var moving := move != Vector2.ZERO
@@ -305,8 +300,7 @@ func animate(delta: float, move: Vector2, facing: Vector2) -> void:
 	_turn = lerpf(_turn, _side, 1.0 - exp(-16.0 * delta))
 	# Longer strides when `move` is more than a walk.
 	_walk = _walk + delta * maxf(1.0, move.length()) if moving else 0.0
-	_bump = maxf(0.0, _bump - delta * 6.0)
-	var pulse := 1.0 + sin(_time * 3.0) * 0.025 + _bump * 0.12
+	var pulse := 1.0 + sin(_time * 3.0) * 0.025
 	scale = Vector2(_base_scale.x * _turn * (pulse - _stretch * 0.7), _base_scale.y * (pulse + _stretch))
 	rotation = sin(_walk * 12.0) * 0.08 + _swing * 0.3 * _side + _lean
 	position = _base_position + _lunge + Vector2(0, -absf(sin(_walk * 12.0)) * 3.0)
@@ -439,7 +433,6 @@ func _rest() -> void:
 	_pieces[&"eyes"].visible = true
 	_turn = _side
 	_swing = 0.0
-	_bump = 0.0
 	_lean = 0.0
 	_lean_speed = 0.0
 	_stretch = 0.0

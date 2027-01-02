@@ -138,7 +138,7 @@ func _process(delta: float) -> void:
 		var share := player.inventory.growth.share()
 		# A new level, or a new hunt, starts the bar over.
 		_level_shown = share if share < _level_shown else move_toward(_level_shown, share, LEVEL_FILL_SPEED * level.hit_stop.real_delta)
-		_skills.update(player.skills, player.cooldowns, delta)
+		_skills.update(player.casting.skills, player.casting.cooldowns, delta)
 		_health.update(player.health, player.max_health(), delta)
 		if level.boss != null:
 			_boss_health.update(level.boss.health, level.boss.max_health, delta)
@@ -348,25 +348,25 @@ func _draw_dodges() -> void:
 
 
 func _draw_skills() -> void:
-	_skills.draw(self, size, player.skills, player.cooldowns)
-	if player.skills.is_empty():
+	_skills.draw(self, size, player.casting.skills, player.casting.cooldowns)
+	if player.casting.skills.is_empty():
 		_centered("No skill rune!", size.y - 50, TypeScale.LIST, Palette.DANGER)
 	# His side weapons stand small beside it: the rune, its level, and dark from below while it is not ready.
 	# Every place he has for one is shown, the empty ones as frames: a level of a weapon takes no place.
-	if not Bare.level_ups:
+	if not Build.level_ups:
 		return
 	var growth := player.inventory.growth
-	for i: int in range(player.side_skills.size(), Growth.side_cap()):
+	for i: int in range(player.casting.side_skills.size(), Growth.side_cap()):
 		draw_rect(side_rect(i, size), Color(Palette.PANEL, 0.5))
 		draw_rect(side_rect(i, size), Color(Palette.BORDER, 0.6), false, 1.0)
-	for i: int in player.side_skills.size():
-		var spec := player.side_skills[i]
+	for i: int in player.casting.side_skills.size():
+		var spec := player.casting.side_skills[i]
 		# By its rune, not its place among those he took: one that is also his main rune is not fired and not shown.
 		var rise := Growth.SIDE_BASE + Growth.SIDE.find(spec.rune.id)
 		var rect := side_rect(i, size)
 		draw_rect(rect, Color(Palette.PANEL, 0.85))
 		draw_texture_rect(RuneArt.texture(spec.rune), rect.grow(-3.0), false)
-		var wait := clampf(player.side_cooldowns[i] / maxf(spec.cooldown, 0.01), 0.0, 1.0)
+		var wait := clampf(player.casting.side_cooldowns[i] / maxf(spec.cooldown, 0.01), 0.0, 1.0)
 		draw_rect(Rect2(rect.position.x, rect.end.y - rect.size.y * wait, rect.size.x, rect.size.y * wait), Color(0, 0, 0, 0.55))
 		# An evolved one wears gold and no number.
 		if growth.is_evolved(rise):
@@ -418,7 +418,7 @@ func _draw_boss_bar() -> void:
 		if fades > 0.0:
 			var ways: Array[String] = [Level.way_of(level.boss.title)]
 			if level.boss.has_learned():
-				ways.append(Level.LEARNED_WAYS[maxi(0, Level.BOSS_TITLES.find(level.boss.title))])
+				ways.append(Foes.bosses()[maxi(0, Foes.boss_at(level.boss.title))].learned)
 			for i: int in ways.size():
 				_centered(ways[i], 98 + BOSS_DOWN + i * 22, TypeScale.BODY, Color(Palette.TEXT, fades))
 	var bar := _boss_health.draw(self, Rect2(size.x / 2.0 - 240, 52 + BOSS_DOWN, 480, BOSS_TALL), BOSS_FILL, BOSS_FRAME, _boss_filled)

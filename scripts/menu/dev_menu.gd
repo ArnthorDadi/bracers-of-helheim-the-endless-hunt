@@ -4,7 +4,7 @@ extends Control
 ## Small pages under one bar, as the menus of the bracer and the stats have: Q and E go between them. Each is a list
 ## with pictures, and beside it a panel that explains the one pointed at: what it does, and what it comes to now.
 ## A change holds at once, for him and for the dead that stand there; the rows with a star wait for the next stage.
-## All of it is written to balance.cfg in the project (Bare.save), and Copy puts it into words to send.
+## All of it is written to balance.cfg in the project (BalanceFile.save), and Copy puts it into words to send.
 
 enum Page { RUNES, ARTIFACTS, UPGRADES, PLAYER, ENEMIES, STAGES, TOOLS }
 
@@ -179,8 +179,8 @@ func _process(delta: float) -> void:
 
 func _save() -> void:
 	_save_in = SAVE_EACH
-	if not Bare.save():
-		_said.text = "Not saved: balance.cfg cannot be %s." % ("read" if Bare.unreadable else "written")
+	if not BalanceFile.save():
+		_said.text = "Not saved: balance.cfg cannot be %s." % ("read" if BalanceFile.unreadable else "written")
 
 
 func close() -> void:
@@ -252,7 +252,7 @@ func _fill() -> void:
 		_:
 			_add_panel(690.0)
 			var rows := _add_list(LEFT, 690.0 - GAP)
-			for number: Array in Bare.NUMBERS:
+			for number: Array in Balance.NUMBERS:
 				if number[1] == TITLES[_tab]:
 					_add_number(rows, number)
 			_start(rows.get_child(0))
@@ -410,9 +410,9 @@ func _show_parts(row: Control, icon: Callable, of: Tuning.Of, id: StringName, wo
 	_show(row, icon, words)
 	if level_at >= 0 and id != &"":
 		var level := _entry(_own, Callable(), "Level", "")
-		_add_slider(level, 1, Bare.MOST_LEVEL, 1, Bare.levels[level_at], func(value: float) -> void:
-			Bare.levels[level_at] = roundi(value)
-			_dress(), func() -> bool: return Bare.levels[level_at] != 1)
+		_add_slider(level, 1, Build.MOST_LEVEL, 1, Build.levels[level_at], func(value: float) -> void:
+			Build.set_level(level_at, roundi(value))
+			_dress(), func() -> bool: return Build.levels[level_at] != 1)
 		_explain(level, func() -> void: _tell(func() -> Array: return DevWords.rune_level(main, id, level_at)))
 	for part: Array in Tuning.rows(of, id):
 		var slider := _entry(_own, Callable(), part[1], "")
@@ -558,13 +558,13 @@ func _enemy_icon(kind: StringName) -> Callable:
 
 
 func _stand(frame: Icon, kind: StringName, side: float) -> void:
-	var scene := "draugr" if Bare.ELITES.has(kind) else String(kind)
-	var enemy: Draugr = (load("res://scenes/%s.tscn" % scene) as PackedScene).instantiate()
+	var foe := Foes.of(kind)
+	var enemy: Draugr = foe.scene().instantiate()
 	enemy.setup(main.level, main.player.ground)
 	enemy.process_mode = Node.PROCESS_MODE_DISABLED
 	frame.add_child(enemy)
-	if Bare.ELITES.has(kind):
-		enemy.make_elite(Bare.ELITES.find(kind))
+	if foe.rank == Foe.Rank.ELITE:
+		enemy.make_elite(Foes.elites().find(foe))
 		enemy._body.modulate = enemy.elite_color
 	enemy._bar.visible = false
 	if enemy is ShieldBearer:
@@ -585,7 +585,7 @@ func _fill_runes() -> void:
 	places.add_theme_constant_override("separation", 4)
 	_page.add_child(places)
 	var at_place: Button
-	for at: int in Bare.levels.size():
+	for at: int in Build.levels.size():
 		var id := rune_at(at)
 		var rune := RuneLibrary.find(id) if id != &"" else null
 		var icon := _rune_icon(id)
@@ -597,7 +597,7 @@ func _fill_runes() -> void:
 		row.custom_minimum_size.y = 64.0
 		_mark(row, at == _place)
 		var under := row.get_node(^"Line/Words").get_child(1) as Label
-		var write := func() -> void: under.text = ("Main rune" if at == 0 else "Support %d" % at) + (", level %d" % Bare.levels[at] if id != &"" else "")
+		var write := func() -> void: under.text = ("Main rune" if at == 0 else "Support %d" % at) + (", level %d" % Build.levels[at] if id != &"" else "")
 		write.call()
 		_rewrite.append(write)
 		_explain(row, func() -> void: _show_parts(row, icon, Tuning.Of.RUNE, id, func() -> Array: return DevWords.rune(main, id, at), at), true)
@@ -631,11 +631,11 @@ func _fill_artifacts() -> void:
 	var held := _words("", TypeScale.BODY, Palette.GOLD)
 	held.position = Vector2(LEFT + 8.0, TOP + 4.0)
 	_page.add_child(held)
-	var count := func() -> void: held.text = "You hold %d. %d of %d can be found." % [Bare.artifacts.size(), Artifacts.here().size() - Bare.switched_off.size(), Artifacts.here().size()]
+	var count := func() -> void: held.text = "You hold %d. %d of %d can be found." % [Build.artifacts.size(), Artifacts.here().size() - Build.switched_off.size(), Artifacts.here().size()]
 	count.call()
 	_rewrite.append(count)
 	var none := _button("Put all away", func() -> void:
-		Bare.artifacts.clear()
+		Build.hold_none()
 		_dress()
 		_fill.call_deferred())
 	none.position = Vector2(690.0 - GAP - BAR - 120.0, TOP)
@@ -650,13 +650,13 @@ func _fill_artifacts() -> void:
 	for one: Array in Artifacts.here():
 		var id: StringName = one[0]
 		var icon := _artifact_icon(id)
-		var row := _entry(rows, icon, one[1] + (" *" if NEEDS_LEVELS.has(id) else ""), Artifacts.says(id), func() -> void: hold(id, not Bare.artifacts.has(id)))
+		var row := _entry(rows, icon, one[1] + (" *" if NEEDS_LEVELS.has(id) else ""), Artifacts.says(id), func() -> void: hold(id, not Build.artifacts.has(id)))
 		var fits := Artifacts.fits(id, [main.bare] as Array[StringName])
 		var shown: Array[Node] = row.get_node(^"Line").get_children()
 		_tag(row, "Changed", Tuning.is_turned.bind(Tuning.Of.ARTIFACT, id))
-		_tag(row, "Held", func() -> bool: return Bare.artifacts.has(id))
+		_tag(row, "Held", func() -> bool: return Build.artifacts.has(id))
 		_keep_line(row, Artifacts.says.bind(id))
-		var switch := _button("", func() -> void: switch_artifact(id, Bare.switched_off.has(id)))
+		var switch := _button("", func() -> void: switch_artifact(id, Build.switched_off.has(id)))
 		switch.name = "Switch"
 		switch.custom_minimum_size.x = 54.0
 		switch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -665,14 +665,14 @@ func _fill_artifacts() -> void:
 		row.focus_neighbor_right = row.get_path_to(switch)
 		switch.focus_neighbor_left = switch.get_path_to(row)
 		var show_switch := func() -> void:
-			var off := Bare.switched_off.has(id)
+			var off := Build.switched_off.has(id)
 			switch.text = "Off" if off else "On"
 			switch.add_theme_color_override("font_color", Palette.QUIET if off else Palette.GOLD)
 			for part: Node in shown:
 				(part as Control).modulate.a = 0.4 if off else 1.0 if fits else 0.45
 		show_switch.call()
 		_rewrite.append(show_switch)
-		var mark := func() -> void: _mark(row, Bare.artifacts.has(id))
+		var mark := func() -> void: _mark(row, Build.artifacts.has(id))
 		mark.call()
 		_rewrite.append(mark)
 		_explain(row, func() -> void: _show_parts(row, icon, Tuning.Of.ARTIFACT, id, func() -> Array: return [one[1], DevWords.artifact(main, id, NEEDS_LEVELS.has(id)), DevWords.with_artifact(main, id)]), true)
@@ -690,8 +690,8 @@ func _fill_artifacts() -> void:
 func _fill_upgrades() -> void:
 	_add_panel(600.0, true)
 	var rows := _add_list(LEFT, 600.0 - GAP)
-	_add_switch(rows, &"level_ups", "Level ups with choices", "Killed enemies leave experience, and each level offers three upgrades to choose from. What you take is lost when the run starts over. Off, you never get stronger, and nothing else on this page matters.", func() -> bool: return Bare.level_ups, func(on: bool) -> void:
-		Bare.level_ups = on
+	_add_switch(rows, &"level_ups", "Level ups with choices", "Killed enemies leave experience, and each level offers three upgrades to choose from. What you take is lost when the run starts over. Off, you never get stronger, and nothing else on this page matters.", func() -> bool: return Build.level_ups, func(on: bool) -> void:
+		Build.set_level_ups(on)
 		main.level.levels = on)
 	for id: StringName in Tuning.ids(Tuning.Of.UPGRADE):
 		if id == Tuning.rise_id(Growth.RISES[Growth.BLOOD]):
@@ -707,41 +707,39 @@ func _fill_upgrades() -> void:
 
 ## Whether chests and champions can offer it, from the next one opened.
 func switch_artifact(id: StringName, on: bool) -> void:
-	Bare.switched_off.erase(id)
-	if not on:
-		Bare.switched_off.append(id)
+	Build.offer(id, on)
 	_changed()
 
 
 func switch_all(on: bool) -> void:
-	Bare.switched_off.clear()
+	# One that is no longer here would stay off without a switch to turn it on.
+	for id: StringName in Build.switched_off.duplicate():
+		Build.offer(id, true)
 	if not on:
 		for one: Array in Artifacts.here():
-			Bare.switched_off.append(one[0])
+			Build.offer(one[0], false)
 	_changed()
 
 
 func hold(id: StringName, on: bool) -> void:
-	Bare.artifacts.erase(id)
-	if on:
-		Bare.artifacts.append(id)
+	Build.hold(id, on)
 	_dress()
 
 
 func rune_at(at: int) -> StringName:
-	return main.bare if at == 0 else Bare.supports[at - 1]
+	return main.bare if at == 0 else Build.supports[at - 1]
 
 
 func choose_rune(at: int, id: StringName) -> void:
 	if at > 0:
-		Bare.supports[at - 1] = id
+		Build.set_support(at - 1, id)
 	else:
 		main.bare = id
-		Bare.skill = id
+		Build.set_skill(id)
 		var worn := RuneLibrary.find(id)
-		for i: int in Bare.supports.size():
-			if Bare.supports[i] != &"" and not RuneLibrary.find(Bare.supports[i]).supports(worn):
-				Bare.supports[i] = &""
+		for i: int in Build.supports.size():
+			if Build.supports[i] != &"" and not RuneLibrary.find(Build.supports[i]).supports(worn):
+				Build.set_support(i, &"")
 	_dress()
 
 
@@ -750,13 +748,13 @@ func _fill_enemies() -> void:
 	_add_panel(500.0)
 	var rows := _add_list(LEFT, 500.0 - GAP)
 	var chosen: Button
-	for row: Array in Bare.KINDS:
-		var kind: StringName = row[0]
+	for foe: Foe in Foes.all:
+		var kind := foe.id
 		var entry := _entry(rows, _enemy_icon(kind), DevWords.row_name(kind), "-", func() -> void: choose_foe(kind))
 		entry.set_meta(&"kind", kind)
 		var has := entry.get_node(^"Line/Words").get_child(1) as Label
 		var write := func() -> void:
-			_mark(entry, Bare.kinds.has(kind))
+			_mark(entry, FoeNumbers.is_turned(kind))
 			has.text = DevWords.enemy_short(main, kind)
 		write.call()
 		_rewrite.append(write)
@@ -779,21 +777,21 @@ func choose_foe(kind: StringName, anew := false) -> void:
 		return
 	if anew:
 		_lit = null
-	var words := func() -> Array: return [DevWords.row_name(kind), DevWords.KINDS[kind], DevWords.enemy(main, kind)]
+	var words := func() -> Array: return [DevWords.row_name(kind), Foes.of(kind).told, DevWords.enemy(main, kind)]
 	_show(entry, _enemy_icon(kind), words)
-	var boss := Bare.BOSSES.has(kind)
-	for column: int in Bare.columns(kind):
+	var boss := Foes.of(kind).rank == Foe.Rank.BOSS
+	for column: int in FoeNumbers.columns(kind):
 		var row := _entry(_own, _drawn([&"foe_health", &"foe_damage", &"foe_speed", &"length"][column]), ["Health", "Damage", "Speed", "First stage *"][column], "")
 		var least: float = [10.0 if boss else 1.0, 0.0, 0.0, 1.0][column]
-		var most: float = [5000.0 if boss else 500.0, 100.0, 600.0, float(Bare.NEVER)][column]
-		_add_slider(row, least, most, [10.0 if boss else 1.0, 0.5, 5.0, 1.0][column], Bare.kind_row(kind)[column], func(value: float) -> void: turn_kind(kind, column, value),
-			func() -> bool: return not is_equal_approx(Bare.kind_row(kind)[column], Bare.kind_shipped(kind)[column]))
+		var most: float = [5000.0 if boss else 500.0, 100.0, 600.0, float(FoeNumbers.NEVER)][column]
+		_add_slider(row, least, most, [10.0 if boss else 1.0, 0.5, 5.0, 1.0][column], FoeNumbers.kind_row(kind)[column], func(value: float) -> void: turn_kind(kind, column, value),
+			func() -> bool: return not is_equal_approx(FoeNumbers.kind_row(kind)[column], FoeNumbers.kind_shipped(kind)[column]))
 		_explain(row, func() -> void: _tell(func() -> Array:
 			var told: Array = words.call()
 			return [told[0], DevWords.column(kind, column), told[2]]))
-	_back.visible = Bare.kinds.has(kind)
+	_back.visible = FoeNumbers.is_turned(kind)
 	_undo = func() -> void:
-		_bring_in_line(func() -> void: Bare.kinds.erase(kind))
+		_bring_in_line(func() -> void: FoeNumbers.restore(kind))
 		choose_foe(kind, true)
 
 
@@ -807,7 +805,7 @@ func _forget(row: Node) -> void:
 func _add_number(rows: Control, number: Array) -> Button:
 	var id: StringName = number[0]
 	var row := _entry(rows, _drawn(id), number[2], "")
-	_add_slider(row, number[3], number[4], number[5], float(Bare.number(id)), func(value: float) -> void: turn(id, value), func() -> bool: return Bare.changed().has(id))
+	_add_slider(row, number[3], number[4], number[5], float(Balance.number(id)), func(value: float) -> void: turn(id, value), func() -> bool: return Balance.changed().has(id))
 	if rows != _own:
 		_explain(row, func() -> void: _show(row, _drawn(id), func() -> Array: return [number[2], DevWords.number(number), DevWords.number_now(main, id)]))
 	return row
@@ -847,9 +845,9 @@ func _fill_tools() -> void:
 		stage.apply()
 		go_to_stage(roundi(stage.value))))
 	_explain(go, func() -> void: _show(go, _drawn(&"go"), func() -> Array: return ["Go to stage", "Leaves this stage and starts the one you choose, at full health. If the run is shorter than that, it is made longer. Places and bosses take turns: barrow with Hrodvar, forge with Gullveig, ice with Garm, then again. Champions wait on 7 and 8, and all three bosses on 9.",
-		"You are on stage %d of %d." % [main.level.depth, Bare.length]]))
+		"You are on stage %d of %d." % [main.level.depth, StageNumbers.length]]))
 	stage.value_changed.connect(func(_to: float) -> void: _write())
-	_add_switch(rows, &"deathless", "Can't be hurt", "Nothing takes health from you, and running out of time does not kill you. Good for looking at enemies in peace. It turns off when you close the game.", func() -> bool: return Bare.deathless, func(on: bool) -> void: Bare.deathless = on)
+	_add_switch(rows, &"deathless", "Can't be hurt", "Nothing takes health from you, and running out of time does not kill you. Good for looking at enemies in peace. It turns off when you close the game.", func() -> bool: return Build.deathless, Build.set_deathless)
 	var actions: Array[Array] = [
 		[&"heal", "Heal", "Fills your health.", func() -> void:
 			main.player.health = main.player.max_health()
@@ -864,11 +862,11 @@ func _fill_tools() -> void:
 		[&"restart", "Restart the run", "Back to stage 1 with all you have set here. This is how rows with a star take hold.", func() -> void:
 			close()
 			main._start_bare(false)],
-		[&"teach", "Play the tutorial again", "Forgets every lesson, every card for an enemy and every hint he has had, and starts the run anew at stage 1 as a first hunt: the lessons of the first rooms, a card for each new enemy and boss, the words at the first chest and the first fall. The Collection's enemies and secondary weapons go dark again until they are met. Upgrades, souls and runes he knows stay.", func() -> void:
+		[&"teach", "Play the tutorial again", "Forgets every lesson, every card for an enemy and every hint he has had, and starts the run anew at stage 1 as a first hunt: the lessons of the first rooms, a card for each new enemy and boss, the words at the first chest, and when that hunt ends the way to the Collection and its first purchase. Upgrades, souls and every card in the Collection stay.", func() -> void:
 			close()
 			main.teach_again()],
 		[&"copy", "Copy my numbers", "Puts all you have changed on the clipboard as text, to paste to someone.", func() -> void:
-			DisplayServer.clipboard_set(Bare.told(main.bare))
+			DisplayServer.clipboard_set(Balance.told(main.bare))
 			_said.text = "Copied. Paste it anywhere."],
 		[&"reset", "Reset everything", "Sets every number on every page back to how the game ships, and takes off all support runes and artifacts, in balance.cfg too. Your main rune stays. This cannot be undone here: copy your numbers first.", func() -> void:
 			reset()
@@ -877,7 +875,7 @@ func _fill_tools() -> void:
 	for action: Array in actions:
 		var icon := _drawn(action[0])
 		var row := _entry(rows, icon, action[1], "", action[3])
-		_explain(row, func() -> void: _show(row, icon, func() -> Array: return [action[1], action[2], "%d lines to copy." % Bare.told(main.bare).split("\n").size() if action[0] == &"copy" else "You have %d of %d health." % [ceili(main.player.health), roundi(main.player.max_health())] if action[0] == &"heal" else "%d numbers are changed." % (Bare.changed().size() + Bare.kinds.size() + Tuning.count()) if action[0] == &"reset" else "You are on stage %d of %d. %d enemies are on the map." % [main.level.depth, Bare.length, main.level.enemies.size()]]))
+		_explain(row, func() -> void: _show(row, icon, func() -> Array: return [action[1], action[2], "%d lines to copy." % Balance.told(main.bare).split("\n").size() if action[0] == &"copy" else "You have %d of %d health." % [ceili(main.player.health), roundi(main.player.max_health())] if action[0] == &"heal" else "%d numbers are changed." % (Balance.changed().size() + FoeNumbers.turned().size() + Tuning.count()) if action[0] == &"reset" else "You are on stage %d of %d. %d enemies are on the map." % [main.level.depth, StageNumbers.length, main.level.enemies.size()]]))
 	_start(rows.get_child(1))
 
 
@@ -899,14 +897,14 @@ func _add_switch(rows: VBoxContainer, id: StringName, title: String, says: Strin
 
 ## Sets a number, and brings what stands in the fight in line with it.
 func turn(id: StringName, value: float) -> void:
-	_bring_in_line(Bare.set_number.bind(id, value))
+	_bring_in_line(Balance.set_number.bind(id, value))
 
 
 ## Sets a number of one kind: its health, damage, speed or first stage.
 func turn_kind(kind: StringName, column: int, value: float) -> void:
-	_bring_in_line(Bare.set_kind.bind(kind, column, value))
+	_bring_in_line(FoeNumbers.set_kind.bind(kind, column, value))
 	if _tab == Page.ENEMIES and _foe == kind and visible:
-		_back.visible = Bare.kinds.has(kind)
+		_back.visible = FoeNumbers.is_turned(kind)
 
 
 func _bring_in_line(change: Callable) -> void:
@@ -925,7 +923,7 @@ func _bring_in_line(change: Callable) -> void:
 func _dress() -> void:
 	var player := main.player
 	var share := player.health / player.max_health()
-	Bare.dress(player.inventory, main.bare, true)
+	player.inventory.dress(main.bare, true)
 	# An artifact can change how much he has.
 	if not player.is_dead():
 		player.health = share * player.max_health()
@@ -934,8 +932,8 @@ func _dress() -> void:
 
 func go_to_stage(stage: int) -> void:
 	# A run is at least as long as the stage he asks for.
-	if stage > Bare.length:
-		Bare.set_number(&"length", stage)
+	if stage > StageNumbers.length:
+		Balance.set_number(&"length", stage)
 	close()
 	main._start_bare_stage(stage, false, false)
 
@@ -952,8 +950,8 @@ func kill(boss: bool) -> int:
 
 
 func reset() -> void:
-	_bring_in_line(Bare.reset)
-	main.level.levels = Bare.level_ups
+	_bring_in_line(Balance.reset)
+	main.level.levels = Build.level_ups
 	_dress()
 
 

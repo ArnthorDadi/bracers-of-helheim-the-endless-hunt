@@ -90,8 +90,6 @@ func _draw() -> void:
 	for node: Node in level.actors.get_children():
 		if node is Chest and not (node as Chest).opened and level.knows((node as Chest).ground):
 			_sign(center, (node as Chest).ground, &"blood" if (node as Chest).wants_blood else &"chest", Chest.BLOOD if (node as Chest).wants_blood else Artifacts.COLOR)
-		elif node is Drop and (node as Drop).visible:
-			_mark(center, (node as Drop).ground, (node as Drop).loot.color())
 	if level.player.inventory.stat(&"warn", 0.0) > 0.0:
 		for spot: Vector2 in level.ambushes:
 			if level.knows(spot):

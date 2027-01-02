@@ -5,11 +5,6 @@ extends RefCounted
 ## Enemies a bolt of lightning jumps to with no support, and what is left of its damage after each jump.
 const BOLT_JUMPS := 3.0
 const BOLT_FALLOFF := 0.8
-## The most his support runes together can add to one hit, and the most his artifacts together can: a hit is
-## never more than this much above what it would be without them. Past it the hit is held back, whatever
-## mix of more damage and added elements made it so. His skill rune's own damage and level are not held back.
-const SUPPORT_GAIN_MOST := 0.6
-const ARTIFACT_GAIN_MOST := 0.4
 const ELEMENTS: Array[StringName] = [&"fire", &"ice", &"lightning"]
 
 var rune: Rune
@@ -92,11 +87,11 @@ static func build(p_rune: Rune, linked: Array[Rune], character_mods: Array[StatM
 
 ## What the two limits are in this run.
 static func support_gain() -> float:
-	return Bare.support_gain
+	return HunterNumbers.support_gain
 
 
 static func artifact_gain() -> float:
-	return Bare.artifact_gain
+	return HunterNumbers.artifact_gain
 
 
 ## One hit of this rune with these changes, all its elements together.

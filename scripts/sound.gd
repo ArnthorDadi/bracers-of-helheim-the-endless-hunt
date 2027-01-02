@@ -42,9 +42,7 @@ const EFFECTS := {
 	&"step": [-25.0, 0.2, 0.1],
 	&"rattle": [-9.0, 0.05, 0.2],
 	&"chest": [-6.0, 0.0, 0.1],
-	&"drop_rare": [-7.0, 0.03, 0.25],
 	&"pickup": [-15.0, 0.01, 0.06],
-	&"pickup_rare": [-7.0, 0.0, 0.2],
 	&"heal": [-12.0, 0.05, 0.1],
 	&"portal": [-5.0, 0.0, 0.5],
 	&"portal_enter": [-6.0, 0.0, 0.5],
@@ -367,3 +365,7 @@ func _fade_layer() -> void:
 	_layer_fade = create_tween().set_ignore_time_scale()
 	_layer_fade.tween_property(_layer, "volume_db", 0.0 if fight_on and not hushed else SILENT, HUSH if hushed else FIGHT_IN if fight_on else FIGHT_OUT) \
 		.set_trans(Tween.TRANS_EXPO if fight_on else Tween.TRANS_SINE).set_ease(Tween.EASE_OUT if fight_on else Tween.EASE_IN)
+
+
+static func set_danger(near: float) -> void:
+	danger = near

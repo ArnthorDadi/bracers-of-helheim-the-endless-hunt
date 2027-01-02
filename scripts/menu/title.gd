@@ -11,9 +11,11 @@ const OLD := ".old"
 
 ## Set before the scene enters the tree. Empty means no save, as scripted playtests need.
 var save_path := "user://save.json"
+## Set with it: he comes from the end of his first hunt to look at his cards.
+var opens_collection := false
 
 ## What the save holds, for the pages that show and spend it.
-var _bag: Inventory
+var _saga: Saga
 var _page: MenuList
 var _leaving := false
 var _art := TitleGate.new()
@@ -23,7 +25,7 @@ var _curtain := ColorRect.new()
 func _ready() -> void:
 	Settings.load_once()
 	# Anew each time: the file may have been changed by hand.
-	Bare.load_now()
+	BalanceFile.load_now()
 	Settings.apply_to_window(get_window())
 	Sound.apply_settings()
 	Pointer.use(Pointer.Kind.ARROW)
@@ -35,12 +37,15 @@ func _ready() -> void:
 	_curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_curtain.z_index = 10
 	add_child(_curtain)
-	create_tween().tween_property(_curtain, "modulate:a", 0.0, 0.9)
+	# Also while a page stands open and holds the game: it may open before the curtain is gone.
+	create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).tween_property(_curtain, "modulate:a", 0.0, 0.9)
 	# In the bottom corner, under the line that says what the chosen row is.
 	var version: String = ProjectSettings.get_setting("application/config/version", "")
 	if version != "":
 		add_child(_foot("v%s" % version, Vector2(-28.0, -12.0)))
 	show_menu()
+	if opens_collection:
+		show_collection()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -75,15 +80,15 @@ func show_menu() -> void:
 		_page = null
 	_art.clear_rows()
 	var broken := save_path != "" and FileAccess.file_exists(save_path) and not SaveFile.can_read(save_path)
-	_read_bag()
-	_art.depth = _bag.records["deepest"]
+	_read_saga()
+	_art.depth = _saga.records["deepest"]
 	# No row has a line under the list. Only what he must know is said there: a save or his numbers that cannot be read.
 	var note := ""
 	if broken:
 		note = "Your save cannot be read. It is set aside, and you start with nothing"
-	elif Bare.unreadable:
+	elif BalanceFile.unreadable:
 		note = "balance.cfg cannot be read. Playing with the shipped numbers"
-	_art.add_row("New hunt", play, TitleGate.Mood.READY, note, DANGER if broken or Bare.unreadable else MenuList.NOTE)
+	_art.add_row("New hunt", play, TitleGate.Mood.READY, note, DANGER if broken or BalanceFile.unreadable else MenuList.NOTE)
 	_art.add_row("Collection", show_collection, TitleGate.Mood.MARKS, "")
 	_art.add_row("Settings", show_settings, TitleGate.Mood.MARKS, "")
 	_art.add_row("Quit", get_tree().quit, TitleGate.Mood.LEAVE, "", MenuList.NOTE, DANGER)
@@ -91,35 +96,28 @@ func show_menu() -> void:
 
 
 ## Reads the save anew. A broken one is set aside.
-func _read_bag() -> void:
-	_bag = Inventory.new()
-	if save_path != "":
-		SaveFile.read(save_path, _bag)
-	RuneLibrary.known = _bag.known
-	RuneLibrary.main = _bag.main_rune
+func _read_saga() -> void:
+	_saga = Saga.new()
+	_saga.open(save_path)
 
 
 ## The skill a hunt begins with: his main rune, or the first where that one has no place in it.
 func first_skill() -> StringName:
-	return _bag.main_rune if Bare.SKILLS.any(func(row: Array) -> bool: return row[0] == _bag.main_rune) else Bare.SKILLS[0][0]
+	return _saga.main_rune if Bare.SKILLS.any(func(row: Array) -> bool: return row[0] == _saga.main_rune) else Bare.SKILLS[0][0]
 
 
 func show_collection() -> void:
 	var page := CollectionView.new()
-	page.inventory = _bag
+	page.deck = Cards.new(_saga)
 	_open_screen(page)
 
 
-## A full page over the menu. What he buys or chooses there is written at once.
+## A full page over the menu.
 func _open_screen(page: ScreenFrame) -> void:
 	_art.show_rows(false)
 	# The name over the gate would show through beside the page's heading.
 	_art.modulate = Color.WHITE.darkened(0.7)
 	add_child(page)
-	var keep := func() -> void:
-		if save_path != "":
-			SaveFile.write(save_path, _bag)
-	_bag.changed.connect(keep)
 	page.closed.connect(func() -> void:
 		page.queue_free()
 		_art.modulate = Color.WHITE
@@ -130,20 +128,21 @@ func _open_screen(page: ScreenFrame) -> void:
 
 func show_settings() -> void:
 	var menu := SettingsMenu.new()
-	menu.carved = true
+	# A form, filled in on an old leaf: the gate behind it is too busy to read rows against.
+	menu.inked = true
+	menu.sheet = true
 	menu.can_wipe = SaveFile.can_read(save_path)
 	menu.closed.connect(show_menu)
 	menu.controls_wanted.connect(show_controls)
 	menu.wipe_wanted.connect(ask_wipe)
-	menu.hints_wanted.connect(func() -> void:
-		_bag.met.clear()
-		_bag.changed.emit())
+	menu.hints_wanted.connect(_saga.forget_met)
 	_open(menu)
 
 
 func show_controls() -> void:
 	var menu := ControlsMenu.new()
-	menu.carved = true
+	menu.inked = true
+	menu.sheet = true
 	menu.closed.connect(show_settings)
 	_open(menu)
 

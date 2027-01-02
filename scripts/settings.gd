@@ -19,13 +19,18 @@ static var auto_fire := false
 static var _loaded := false
 
 
+## Thumbs on glass have no button to spare for it: he strikes by himself.
+static func strike_unasked() -> void:
+	auto_fire = true
+
+
 ## What the settings page shows, as the game came. His keys and what he picks up are not touched.
 static func reset() -> void:
 	fullscreen = false
 	vsync = true
 	damage_numbers = true
 	auto_fire = false
-	Paper.on = true
+	Paper.set_on(true)
 	screen_effects = 1.0
 	brightness = 0.5
 	sound_volume = 0.8
@@ -49,7 +54,7 @@ static func load_once() -> void:
 	music_volume = clampf(float(file.get_value("audio", "music_volume", music_volume)), 0.0, 1.0)
 	damage_numbers = bool(file.get_value("game", "damage_numbers", damage_numbers))
 	auto_fire = bool(file.get_value("game", "auto_fire", auto_fire))
-	Paper.on = bool(file.get_value("video", "paper_look", Paper.on))
+	Paper.set_on(bool(file.get_value("video", "paper_look", Paper.on)))
 	var own_keys := {}
 	if file.has_section("keys"):
 		for action: String in file.get_section_keys("keys"):

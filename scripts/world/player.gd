@@ -7,12 +7,6 @@ signal hurt(share: float)
 ## His second chance has just kept him alive.
 signal spared
 
-## How much harder a critical hit lands.
-const CRIT_DAMAGE := 2.0
-## Share of the way to the middle of a pulling skill that an enemy is thrown each second, at first.
-const PULL := 8.5
-## Between the flames a burning skill leaves.
-const FLAME_GAP := 52.0
 ## A run without attacking builds up to a sprint.
 const SPRINT := 0.38
 const SPRINT_AFTER := 0.45
@@ -69,27 +63,12 @@ const STEP_TIME := 0.29
 ## The fall onto a new map.
 const ARRIVE_TIME := 0.32
 const ARRIVE_HEIGHT := 330.0
-const AFTERSHOCK_DELAY := 0.4
-const CAST_SOUNDS := {Rune.Shape.PROJECTILE: &"throw", Rune.Shape.SLAM: &"slam", Rune.Shape.NOVA: &"frost", Rune.Shape.BOLT: &"thunder"}
-## How far a bolt of lightning reaches, and how near his aim its first enemy must stand.
-const BOLT_RANGE := 430.0
-const BOLT_AIM := 120.0
-## With auto attack on: how far off he picks a mark, and how far ahead of him a slam lands.
-const AUTO_RANGE := 420.0
-const AUTO_SLAM := 75.0
-## A ranged attack he aims himself locks on to an enemy this near him: the one nearest his pointer.
-const LOCK_RANGE := 560.0
-## He has one skill, and this casts it.
-const SKILL_ACTIONS: Array[StringName] = [&"skill_1"]
 
-@export var level: Level
+@export var level: Fight
 
 var ground := Vector2.ZERO
 var health := 1.0
 var inventory := Inventory.new()
-var skills: Array[SkillSpec] = []
-## Seconds left per skill, matching `skills`.
-var cooldowns: PackedFloat32Array = []
 var aim := Vector2.DOWN * 100.0
 ## Turned off by scripted playtests, which set `aim` themselves.
 var use_mouse := true
@@ -127,11 +106,6 @@ var _shoved: Array[Draugr] = []
 var _unpaused_at := -1
 ## Only when something he holds leaves one.
 var _trail: FireTrail
-## Blows his own hand has aimed, with auto attack on.
-var _auto_casts := 0
-## His side weapons (see Growth.SIDE) and how long until each fires again. They fire by themselves.
-var side_skills: Array[SkillSpec] = []
-var side_cooldowns: Array[float] = []
 var _grace_left := 0.0
 var _step_left := 0.0
 var _last_move := Vector2.ZERO
@@ -141,6 +115,8 @@ var _taken := false
 var _arrive_left := 0.0
 var _bar := HealthBar.new()
 var _beacon := Node2D.new()
+## His skills and side weapons, and all that comes of using them.
+var casting := Casting.new(self)
 ## Hrimnir's Spear, which he wields by hand.
 var spear := Spear.new()
 
@@ -194,8 +170,7 @@ func _process(delta: float) -> void:
 	var move := Vector2.ZERO if puppet else Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
 	dodges = minf(max_dodges(), dodges + delta / dodge_refill())
 	heal(inventory.stat(&"regen", 0.0) * delta)
-	# The key press that closed a menu is not a dodge.
-	if not puppet and Input.is_action_just_pressed(&"dodge") and Engine.get_process_frames() != _unpaused_at:
+	if not puppet and Input.is_action_just_pressed(&"dodge") and not is_back_from_pause():
 		_start_dodge(move)
 	if is_dodging():
 		_dodge(delta)
@@ -203,30 +178,8 @@ func _process(delta: float) -> void:
 		_run(move, delta)
 		if is_instance_valid(_dash):
 			_dash.hold_to(ground)
-	var prey: Draugr = level.nearest_enemy(ground, AUTO_RANGE) if Settings.auto_fire else null
-	for i: int in 0 if puppet else skills.size():
-		cooldowns[i] = maxf(0.0, cooldowns[i] - delta)
-		if Spear.wields(skills[i].rune):
-			spear.wield(i, delta, prey)
-			continue
-		if cooldowns[i] > 0.0 or is_dodging():
-			continue
-		if i < SKILL_ACTIONS.size() and Input.is_action_pressed(SKILL_ACTIONS[i]):
-			_cast(i)
-		else:
-			# His own hand, not the pointer, picks the mark.
-			var mark := auto_mark(prey, auto_reach(skills[i]))
-			if mark != null:
-				aim = mark.ground
-				_auto_casts += 1
-				_cast(i, mark)
-	for i: int in 0 if puppet else side_skills.size():
-		side_cooldowns[i] = maxf(0.0, side_cooldowns[i] - delta)
-		if side_cooldowns[i] > 0.0:
-			continue
-		var near := level.nearest_enemy(ground, auto_reach(side_skills[i]))
-		if near != null:
-			_cast_side(i, near)
+	if not puppet:
+		casting.tick(delta)
 	if is_sliding():
 		# He stands and glides: his feet do nothing.
 		move = Vector2.ZERO
@@ -241,7 +194,7 @@ func _process(delta: float) -> void:
 	if on_feet:
 		_kick_up_dust(move)
 	position = Iso.to_screen(ground)
-	camera.look_ahead(Iso.to_screen(_velocity.limit_length(Bare.run_speed * 2.0)) * LOOK_AHEAD, sprint())
+	camera.look_ahead(Iso.to_screen(_velocity.limit_length(HunterNumbers.run_speed * 2.0)) * LOOK_AHEAD, sprint())
 	_body.animate(delta, _dodge_way * 2.5 if is_dodging() else move * (1.0 + sprint()), _facing)
 	_body.dash(Iso.to_screen(_dodge_way).normalized(), _dodge_left / _dodge_time)
 	spear.pose(delta)
@@ -290,29 +243,56 @@ func sprint() -> float:
 	return clampf((_run_time - SPRINT_AFTER) / SPRINT_BUILD, 0.0, 1.0)
 
 
+## The way he looks, on the ground.
+func facing() -> Vector2:
+	return _facing.normalized()
+
+
+## From him to where he aims, or the way he looks when he aims at his own feet.
+func way_to_aim() -> Vector2:
+	return ground.direction_to(aim) if aim.distance_to(ground) > 1.0 else facing()
+
+
+## He looks this way for so many seconds, wherever he walks, and is no longer sprinting.
+func turn(way: Vector2, seconds: float) -> void:
+	_run_time = 0.0
+	_facing = way
+	_face_aim_left = seconds
+
+
+## His body goes along with a blow of this shape. `toward` is on the screen.
+func swing(shape: Rune.Shape, toward: Vector2) -> void:
+	_body.swing(shape, toward)
+
+
+## A blow carries him along, by this much speed. Not on ice, where nothing he does turns him.
+func carry(by: Vector2) -> void:
+	if not is_sliding():
+		_velocity += by
+
+
+## Whether the game stood still until this frame: the key press that closed a menu is no blow and no dodge.
+func is_back_from_pause() -> bool:
+	return Engine.get_process_frames() == _unpaused_at
+
+
+## Draws what he holds in front of his body, or behind it.
+func hold(thing: Node2D, behind: bool) -> void:
+	var at := _body.get_index()
+	if (thing.get_index() < at) != behind:
+		move_child(thing, at if behind or thing.get_index() < at else at + 1)
+
+
 func crit_chance() -> float:
-	return clampf(inventory.stat(&"crit_chance", 0.0), 0.0, 1.0)
-
-
-## Whether this hit of a skill is a critical one; `added` is what the skill's supports give. Draws no random number when it can't be.
-func rolls_crit(added := 0.0) -> bool:
-	var chance := clampf(crit_chance() + added, 0.0, 1.0)
-	return chance > 0.0 and randf() < chance
-
-
-static func crit_parts(parts: Dictionary) -> Dictionary:
-	var harder := {}
-	for element: StringName in parts:
-		harder[element] = parts[element] * CRIT_DAMAGE
-	return harder
+	return inventory.crit_chance()
 
 
 func max_health() -> float:
-	return maxf(1.0, inventory.stat(&"max_health", Bare.health))
+	return inventory.max_health()
 
 
 func max_dodges() -> int:
-	return int(inventory.stat(&"dodges", Bare.dodges))
+	return inventory.max_dodges()
 
 
 ## Share of a hit that gets through what shields him.
@@ -322,12 +302,12 @@ func damage_taken() -> float:
 
 ## On the ground, a second, before any sprint.
 func run_speed() -> float:
-	return inventory.stat(&"move_speed", Bare.run_speed)
+	return inventory.run_speed()
 
 
 ## Seconds until a used dodge is back.
 func dodge_refill() -> float:
-	return Bare.dodge_wait / inventory.stat(&"dodge_recharge", 1.0)
+	return HunterNumbers.dodge_wait / inventory.stat(&"dodge_recharge", 1.0)
 
 
 func dodge_time() -> float:
@@ -336,10 +316,7 @@ func dodge_time() -> float:
 
 ## What the fire behind a dodge does to an enemy that stays in it. 0 when nothing he holds leaves one.
 func fire_damage() -> float:
-	var strongest := 0.0
-	for spec: SkillSpec in skills:
-		strongest = maxf(strongest, spec.hit_damage())
-	return inventory.stat(&"fire_trail", 0.0) * strongest
+	return inventory.stat(&"fire_trail", 0.0) * casting.hardest_hit()
 
 
 ## Moves to the start of a map with full health.
@@ -367,7 +344,7 @@ func place(at: Vector2) -> void:
 	_run_time = 0.0
 	_dodge_left = 0.0
 	dodges = max_dodges()
-	cooldowns.fill(0.0)
+	casting.reset()
 	camera.reset_smoothing()
 
 
@@ -377,8 +354,9 @@ func arrive() -> void:
 	_body.position.y -= ARRIVE_HEIGHT
 
 
-## Called every frame while a portal takes him, with `share` going from 0 to 1.
-func pull_in(at: Vector2, share: float) -> void:
+## Called every frame while a portal takes him, with `share` going from 0 to 1. Its middle is
+## `height` above the floor.
+func pull_in(at: Vector2, share: float, height: float) -> void:
 	_taken = true
 	_bar.hide()
 	_dodge_left = 0.0
@@ -390,12 +368,7 @@ func pull_in(at: Vector2, share: float) -> void:
 	self_modulate.a = 1.0 - share
 	# In front of the portal, from whichever side he came.
 	z_index = 1
-	_body.vanish(share, Vector2(0, -Portal.HEIGHT))
-
-
-## A small swell when something is picked up.
-func bump() -> void:
-	_body.bump()
+	_body.vanish(share, Vector2(0, -height))
 
 
 func heal(amount: float) -> void:
@@ -410,7 +383,7 @@ func heading() -> Vector2:
 
 ## `element` counts when he is soaked. `heavy` hits freeze time for a moment. Only elites and the boss land them.
 func take_damage(amount: float, heavy := false, attacker := "", element := &"") -> void:
-	if is_dead() or _taken or won or _grace_left > 0.0 or is_dodging() or Bare.deathless:
+	if is_dead() or _taken or won or _grace_left > 0.0 or is_dodging() or Build.deathless:
 		return
 	if puppet:
 		_grace_left = HIT_GRACE
@@ -425,7 +398,7 @@ func take_damage(amount: float, heavy := false, attacker := "", element := &"") 
 ## Fire under him. It burns whether or not something has just hit him, and it spares him nothing that comes after:
 ## else he would be safe from the dead in it. Returns whether it did.
 func burn(amount: float, whose: String) -> bool:
-	if amount <= 0.0 or is_dead() or _taken or won or is_dodging() or _arrive_left > 0.0 or Bare.deathless or puppet:
+	if amount <= 0.0 or is_dead() or _taken or won or is_dodging() or _arrive_left > 0.0 or Build.deathless or puppet:
 		return false
 	var sparks := Dust.create(ground, 6, Vector2.ZERO)
 	sparks.color = Mire.LAVA_HOT
@@ -437,7 +410,7 @@ func burn(amount: float, whose: String) -> bool:
 func _lose(amount: float, heavy: bool, attacker: String, element: StringName) -> void:
 	last_hit_by = attacker
 	if is_soaked():
-		amount *= Bare.soaked(element)
+		amount *= GroundNumbers.soaked(element)
 	amount = minf(amount * damage_taken(), max_health() * HARDEST_BLOW)
 	tally.suffer(attacker, minf(amount, health))
 	health = maxf(0.0, health - amount)
@@ -511,7 +484,7 @@ func last_killer_shown(depth: int) -> void:
 
 ## Nothing saves him from this: no grace and no dodge.
 func fall_now(cause: String) -> void:
-	if is_dead() or won or Bare.deathless:
+	if is_dead() or won or Build.deathless:
 		return
 	last_hit_by = cause
 	health = 0.0
@@ -525,15 +498,15 @@ func fall_now(cause: String) -> void:
 func _feel_floor(delta: float) -> void:
 	var mire := level.mire_at(ground)
 	if mire != null and mire.kind == Mire.Kind.MUD:
-		_mud_left = maxf(Bare.mud_time, 0.001)
+		_mud_left = maxf(GroundNumbers.mud_time, 0.001)
 	else:
 		_mud_left = maxf(0.0, _mud_left - delta)
-	_body.muddy(minf(1.0, 0.35 + 0.65 * _mud_left / maxf(Bare.mud_time, 0.001)) if is_muddy() else 0.0)
-	soaked_left = Bare.soak_time if level.soaks_at(ground) else maxf(0.0, soaked_left - delta)
+	_body.muddy(minf(1.0, 0.35 + 0.65 * _mud_left / maxf(GroundNumbers.mud_time, 0.001)) if is_muddy() else 0.0)
+	soaked_left = GroundNumbers.soak_time if level.soaks_at(ground) else maxf(0.0, soaked_left - delta)
 	_drip_age += delta
 	_lava_left -= delta
-	if mire != null and mire.kind == Mire.Kind.LAVA and _lava_left <= 0.0 and burn(Bare.lava_damage, "Lava"):
-		_lava_left = Bare.lava_wait
+	if mire != null and mire.kind == Mire.Kind.LAVA and _lava_left <= 0.0 and burn(GroundNumbers.lava_damage, "Lava"):
+		_lava_left = GroundNumbers.lava_wait
 	if mire == null or mire.kind != Mire.Kind.ICE:
 		_slide = Vector2.ZERO
 	elif not is_sliding() and _velocity != Vector2.ZERO:
@@ -578,7 +551,7 @@ func _run(move: Vector2, delta: float) -> void:
 		return
 	if move != Vector2.ZERO:
 		var mire := level.mire_at(ground)
-		_velocity = move * run_speed() * (1.0 + SPRINT * sprint()) * spear.drag() * minf(Bare.mud_speed / 100.0 if is_muddy() else 1.0, mire.slow() if mire != null else 1.0)
+		_velocity = move * run_speed() * (1.0 + SPRINT * sprint()) * spear.drag() * minf(GroundNumbers.mud_speed / 100.0 if is_muddy() else 1.0, mire.slow() if mire != null else 1.0)
 		# What holds him shows at his feet: he kicks it up as he wades.
 		_splash_left -= delta
 		if (mire != null or is_muddy()) and _splash_left <= 0.0:
@@ -625,7 +598,7 @@ func _start_dodge(move: Vector2) -> void:
 	if is_sliding():
 		_dodge_way = _slide.normalized()
 	# As long as ever, so that nothing hurts him for as long: in mud he only gets less far.
-	_dodge_speed = DODGE_SPEED * (Bare.mud_dodge / 100.0 if is_muddy() else 1.0)
+	_dodge_speed = DODGE_SPEED * (GroundNumbers.mud_dodge / 100.0 if is_muddy() else 1.0)
 	_facing = _dodge_way
 	_face_aim_left = 0.0
 	_ghost_left = 0.0
@@ -652,7 +625,7 @@ func _dodge(delta: float) -> void:
 	camera.fall_behind(Iso.to_screen(_dodge_way * far))
 	if is_instance_valid(_dash):
 		_dash.follow(ground)
-	_velocity = _dodge_way * Bare.run_speed
+	_velocity = _dodge_way * HunterNumbers.run_speed
 	_run_time = SPRINT_AFTER + SPRINT_BUILD
 	_ghost_left -= far
 	if _ghost_left <= 0.0:
@@ -679,7 +652,7 @@ static func _dodged(share: float) -> float:
 
 ## Streaks of air behind a sprint.
 func _draw_wind() -> void:
-	var strength := sprint() if _velocity.length() > Bare.run_speed else 0.0
+	var strength := sprint() if _velocity.length() > HunterNumbers.run_speed else 0.0
 	if strength <= 0.0:
 		return
 	var back := -Iso.to_screen(_velocity).normalized()
@@ -688,155 +661,6 @@ func _draw_wind() -> void:
 		var share := fmod(_run_time * 2.6 + i * 0.37, 1.0)
 		var from := Vector2(0, -12.0 - 15.0 * i) + back * (18.0 + 60.0 * share)
 		draw_line(from, from + back * 34.0 * (1.0 - share * 0.5), Color(0.75, 0.9, 1.0, 0.4 * strength * sin(share * PI)), 2.0)
-
-
-## How near an enemy must be before a skill goes off by itself: a throw or a bolt from afar, a blast only when it would land.
-## Whom his own hand strikes at now: the nearest, and every second time the boss when he is in the fight,
-## in reach and in sight, so a crowd between them does not keep every blow from him. Null for nobody.
-func auto_mark(prey: Draugr, reach: float) -> Draugr:
-	var boss := level.boss
-	for lord: Boss in level.lords():
-		if ground.distance_to(lord.ground) < ground.distance_to(boss.ground):
-			boss = lord
-	if _auto_casts % 2 == 1 and boss != null and is_instance_valid(boss) and level.awake.has(boss) \
-			and ground.distance_to(boss.ground) - boss.radius <= reach and level.map.has_line(ground, boss.ground):
-		return boss
-	if prey != null and is_instance_valid(prey) and ground.distance_to(prey.ground) - prey.radius <= reach:
-		return prey
-	return null
-
-
-## Whether a skill flies at an enemy from afar, and so locks on to one. Blows close by land where he aims them.
-static func locks(spec: SkillSpec) -> bool:
-	return spec.rune.shape == Rune.Shape.PROJECTILE or spec.rune.shape == Rune.Shape.BOLT
-
-
-## The enemy nearest his pointer, of those a ranged attack can get to from here. Null when there is none.
-func lock_target(spec: SkillSpec) -> Draugr:
-	if not locks(spec):
-		return null
-	var reach := Bare.spear_throw_reach if Spear.wields(spec.rune) else BOLT_RANGE if spec.rune.shape == Rune.Shape.BOLT else LOCK_RANGE
-	var best: Draugr = null
-	var nearest := INF
-	for enemy: Draugr in level.enemies:
-		var off := enemy.ground.distance_to(aim) - enemy.radius
-		if off < nearest and enemy.ground.distance_to(ground) - enemy.radius <= reach and not level.is_out_of_reach(enemy) and level.map.has_line(ground, enemy.ground):
-			best = enemy
-			nearest = off
-	return best
-
-
-## Whom his main skill would fly at if it went off now, for the mark under them.
-func locked() -> Draugr:
-	if is_dead() or won or skills.is_empty() or not locks(skills[0]):
-		return null
-	var wielded := Spear.wields(skills[0].rune)
-	if wielded and spear.is_out():
-		return null
-	# With auto attack on it is his own hand that picks, until he takes over. It never throws the spear.
-	if Settings.auto_fire and not wielded and not Input.is_action_pressed(SKILL_ACTIONS[0]):
-		var own := auto_mark(level.nearest_enemy(ground, AUTO_RANGE), AUTO_RANGE)
-		if own != null:
-			return own
-	return lock_target(skills[0])
-
-
-## One enemy for each thing thrown: the locked one first, then those nearest to it. With fewer of them than that,
-## they are gone through again.
-func _marks(first: Draugr, count: int) -> Array[Draugr]:
-	var found: Array[Draugr] = []
-	if first == null:
-		return found
-	for enemy: Draugr in level.enemies:
-		if enemy != first and enemy.ground.distance_to(ground) - enemy.radius <= LOCK_RANGE and not level.is_out_of_reach(enemy) and level.map.has_line(ground, enemy.ground):
-			found.append(enemy)
-	found.sort_custom(func(a: Draugr, b: Draugr) -> bool: return a.ground.distance_squared_to(first.ground) < b.ground.distance_squared_to(first.ground))
-	found.push_front(first)
-	var others := mini(found.size(), count)
-	found.resize(count)
-	for i: int in range(others, count):
-		found[i] = found[i % others]
-	return found
-
-
-static func auto_reach(spec: SkillSpec) -> float:
-	match spec.rune.shape:
-		Rune.Shape.SLAM:
-			return AUTO_SLAM + spec.radius * 0.8
-		Rune.Shape.NOVA:
-			return spec.radius * 0.8
-	return AUTO_RANGE
-
-
-## `mark` is whom his own hand picked. A ranged attack he aims himself finds its own.
-func _cast(index: int, mark: Draugr = null) -> void:
-	var spec := skills[index]
-	if Spear.wields(spec.rune):
-		spear.thrust(index)
-		return
-	cooldowns[index] = spec.cooldown
-	_run_time = 0.0
-	var use := SkillUse.of(spec)
-	if mark == null:
-		mark = lock_target(spec)
-	if mark != null:
-		aim = mark.ground
-	var direction := ground.direction_to(aim) if aim.distance_to(ground) > 1.0 else _facing.normalized()
-	_facing = direction
-	_face_aim_left = 0.25
-	var toward := Iso.to_screen(direction).normalized()
-	_body.swing(spec.rune.shape, toward)
-	Sound.play(CAST_SOUNDS[spec.rune.shape])
-	level.add_effect(RuneMark.create(ground, spec.rune))
-	_release(use, direction, true, mark)
-
-
-## A side weapon goes off by itself at the one nearest him. It neither turns him nor stops his run.
-func _cast_side(index: int, mark: Draugr) -> void:
-	var spec := side_skills[index]
-	side_cooldowns[index] = spec.cooldown
-	var held_aim := aim
-	aim = mark.ground
-	var direction := ground.direction_to(aim) if aim.distance_to(ground) > 1.0 else _facing.normalized()
-	Sound.play(CAST_SOUNDS[spec.rune.shape])
-	_release(SkillUse.of(spec), direction, false, mark)
-	aim = held_aim
-
-
-## What a skill does once it is let go. `own` is false for a side weapon, which does not shake the view.
-func _release(use: SkillUse, direction: Vector2, own := true, mark: Draugr = null) -> void:
-	var spec := use.spec
-	var toward := Iso.to_screen(direction).normalized()
-	match spec.rune.shape:
-		Rune.Shape.PROJECTILE:
-			# Sorted behind him when he throws away from the viewer.
-			var behind := Vector2(0, 36) if toward.y < 0.0 else Vector2.ZERO
-			level.add_effect(Sparks.create(Iso.to_screen(ground) - behind, Vector2(0, -40) + toward * 20.0 + behind, toward, spec.rune.color, 0.6))
-			var marks := _marks(mark, spec.projectiles) if locks(spec) else ([] as Array[Draugr])
-			for i: int in spec.projectiles:
-				var spread := (i - (spec.projectiles - 1) / 2.0) * 0.22
-				# The middle one flies at the one he locked on to.
-				var nth := absi(i - spec.projectiles / 2) * 2 - int(i > spec.projectiles / 2)
-				level.add_effect(Hammer.create(level, use, ground, direction.rotated(spread), null if marks.is_empty() else marks[mini(nth, marks.size() - 1)]))
-		Rune.Shape.SLAM:
-			var at := ground + direction * minf(AUTO_SLAM, ground.distance_to(aim))
-			if not level.map.has_line(ground, at):
-				at = ground
-			GroundCrack.smash(level, at, spec.radius, spec.rune.color)
-			_hit_area(use, at, 150.0)
-			_aftershock(use, at)
-			_burn_ground(spec, at)
-			if own:
-				camera.shake(4.0)
-		Rune.Shape.NOVA:
-			IceSpike.burst(level, ground, spec.radius)
-			_hit_area(use, ground, 60.0)
-			_aftershock(use, ground)
-			_burn_ground(spec, ground)
-		Rune.Shape.BOLT:
-			_strike_bolt(use, mark)
-			if own:
-				camera.shake(2.5)
 
 
 func _fall_in(delta: float) -> void:
@@ -859,99 +683,10 @@ func _kick_up_dust(move: Vector2) -> void:
 	_last_move = move
 
 
-## Hits the same ground again a moment later.
-func _aftershock(use: SkillUse, at: Vector2) -> void:
-	if use.spec.aftershock <= 0.0:
-		return
-	var hit_on := level.map
-	await get_tree().create_timer(AFTERSHOCK_DELAY, false).timeout
-	if level.map != hit_on:
-		return
-	Sound.play(CAST_SOUNDS[use.spec.rune.shape])
-	_hit_area(use, at, 0.0, use.spec.aftershock)
-
-
-## Lightning to the enemy nearest his aim, then on to the nearest one not yet struck, each time a little weaker.
-func _strike_bolt(use: SkillUse, mark: Draugr = null) -> void:
-	var spec := use.spec
-	var reach := ground + ground.direction_to(aim) * minf(BOLT_RANGE, ground.distance_to(aim))
-	var struck: Array[Draugr] = []
-	var path: Array[Vector2] = [ground]
-	var share := 1.0
-	var target := mark if mark != null and locks(spec) else level.nearest_enemy(reach, BOLT_AIM)
-	while target != null and struck.size() <= spec.chains:
-		var from := path[-1]
-		var at := target.ground
-		struck.append(target)
-		path.append(at)
-		var parts := {}
-		for element: StringName in spec.parts:
-			parts[element] = spec.parts[element] * share
-		var crit := rolls_crit(spec.crit_chance)
-		use.strike(target, Player.crit_parts(parts) if crit else parts, from.direction_to(at) * 40.0, from.direction_to(at), crit)
-		heal(use.healing())
-		level.add_effect(Sparks.create(Iso.to_screen(at), Vector2(0, -Bolt.CHEST), Vector2.UP, spec.rune.color, 0.5))
-		share *= 1.0 - spec.rune.falloff
-		target = level.nearest_enemy(at, spec.radius, struck)
-	if struck.is_empty():
-		# Into the ground, so a miss is seen too.
-		path.append(reach if level.map.has_line(ground, reach) else ground)
-	level.add_effect(Bolt.create(path, spec.rune.color))
-
-
-## Fire over the ground that an area skill hit: rings of flames, close enough to leave no gap.
-func _burn_ground(spec: SkillSpec, at: Vector2) -> void:
-	if spec.burning <= 0.0:
-		return
-	var fire := FireTrail.create(level, spec.hit_damage() * spec.burning)
-	fire.hand = spec.rune.id
-	level.add_effect(fire)
-	var reach := 0.0
-	while reach <= maxf(0.0, spec.radius - FireTrail.WIDTH):
-		var flames := maxi(1, roundi(TAU * reach / FLAME_GAP))
-		for i: int in flames:
-			var flame := at + Vector2.from_angle(TAU * i / flames) * reach
-			if level.map.has_line(at, flame):
-				fire.light(flame)
-		reach += FLAME_GAP
-
-
-## `share` is how much of the skill's damage lands.
-func _hit_area(use: SkillUse, at: Vector2, knockback: float, share := 1.0) -> void:
-	var spec := use.spec
-	var parts := {}
-	for element: StringName in spec.parts:
-		parts[element] = spec.parts[element] * share
-	level.add_effect(Burst.create(at, spec.radius, spec.rune.color))
-	for enemy: Draugr in level.enemies_within(at, spec.radius):
-		var away := ground.direction_to(enemy.ground)
-		var crit := rolls_crit(spec.crit_chance)
-		# Fast enough to cover the way to the middle before it wears off.
-		var push := (at - enemy.ground) * PULL if spec.pulls else away * knockback
-		use.strike(enemy, Player.crit_parts(parts) if crit else parts, push, away, crit)
-		heal(use.healing())
-
-
 func _refresh() -> void:
-	# Keep running cooldowns, so reopening the bracer can't reset them.
-	var running := {}
-	for i: int in skills.size():
-		running[skills[i].rune.id] = cooldowns[i]
-	skills = inventory.bracer.resolve()
-	for spec: SkillSpec in skills:
-		spec.crit_chance += Bare.crit
+	casting.refresh()
 	var main := inventory.bracer.main_rune()
 	_body.light_bracer(main.color if main != null else VikingBody.GLOW_COLOR)
-	cooldowns.resize(skills.size())
-	for i: int in skills.size():
-		cooldowns[i] = minf(running.get(skills[i].rune.id, 0.0), skills[i].cooldown)
-	var side_running := {}
-	for i: int in side_skills.size():
-		side_running[side_skills[i].rune.id] = side_cooldowns[i]
-	side_skills = inventory.side_specs()
-	side_cooldowns.resize(side_skills.size())
-	for i: int in side_skills.size():
-		side_cooldowns[i] = minf(side_running.get(side_skills[i].rune.id, side_skills[i].cooldown * 0.5), side_skills[i].cooldown)
 	if not is_dead():
 		health = minf(health, max_health())
 	dodges = minf(dodges, max_dodges())

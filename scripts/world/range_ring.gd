@@ -24,18 +24,18 @@ func _init() -> void:
 
 ## How far his own hand strikes with his main skill. 0 while it does not.
 static func reach_of(player: Player) -> float:
-	if not Settings.auto_fire or player.skills.is_empty() or player.is_dead() or player.won:
+	if not Settings.auto_fire or player.casting.skills.is_empty() or player.is_dead() or player.won:
 		return 0.0
-	var spec := player.skills[0]
-	if Spear.wields(spec.rune):
+	var spec := player.casting.skills[0]
+	if SpearRune.wields(spec.rune):
 		return 0.0 if player.spear.is_out() else Spear.auto_reach(spec)
-	return Player.auto_reach(spec)
+	return Casting.auto_reach(spec)
 
 
 func _process(delta: float) -> void:
 	var to := reach_of(player)
 	if to > 0.0:
-		_color = player.skills[0].rune.color.lightened(0.3)
+		_color = player.casting.skills[0].rune.color.lightened(0.3)
 		reach = to if modulate.a <= 0.0 else lerpf(reach, to, 1.0 - exp(-12.0 * delta))
 	modulate.a = move_toward(modulate.a, 1.0 if to > 0.0 else 0.0, delta * FADE)
 	visible = modulate.a > 0.0

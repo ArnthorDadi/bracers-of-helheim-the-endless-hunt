@@ -6,11 +6,21 @@ extends RefCounted
 ## What he knows from the start: two skills and a handful of supports. The rest is carved at the rune stone.
 const STARTING: Array[StringName] = [&"mjolnir", &"jotunn", &"splinter", &"reach", &"haste", &"ember", &"weight"]
 
-## Ids of the runes the player knows. The game points this at his own list; empty means no one has, and nothing is held back.
+## Ids of the runes the player knows: his own list, which grows as he learns (know). Empty means no one has, and nothing is held back.
 static var known: Array[StringName] = []
 ## The skill rune he chose at the rune stone for his hunts. A hunt turns up that rune and the supports that
 ## feed it, and no other skill. Empty means no one has chosen, and nothing is held back for it.
 static var main: StringName = &""
+
+
+## From now on a hunt turns up no runes but these. It is the list itself, so what he learns later counts too.
+static func know(runes: Array[StringName]) -> void:
+	known = runes
+
+
+## The main rune of the hunts to come.
+static func choose(rune: StringName) -> void:
+	main = rune
 
 
 ## The runes of the run being played.

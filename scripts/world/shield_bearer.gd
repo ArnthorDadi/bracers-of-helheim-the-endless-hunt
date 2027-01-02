@@ -19,16 +19,13 @@ var _block_flash := 0.0
 var _lowered := 0.0
 
 
-func setup(p_level: Level, at: Vector2) -> void:
+func setup(p_level: Fight, at: Vector2) -> void:
 	super(p_level, at)
-	tip_title = "Shield-bearers"
-	tip = Bestiary.tip(tip_title)
-	kind_name = "Shield-bearer"
 	shard_worth = Growth.RARE
 	knockback_taken = 0.6
 	_shield.draw.connect(_draw_shield)
 	_shield.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	_shield.material = Draugr.unlit()
+	_shield.material = CutOut.unlit()
 	add_child(_shield)
 
 

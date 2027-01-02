@@ -35,7 +35,7 @@ static func turn_on() -> void:
 	if on:
 		return
 	on = true
-	Settings.auto_fire = true
+	Settings.strike_unasked()
 	for action: StringName in POINTER_ACTIONS:
 		for event: InputEvent in InputMap.action_get_events(action):
 			if event is InputEventMouseButton:

@@ -54,7 +54,7 @@ func is_wild() -> bool:
 
 ## While he lives, and over no screen but the one where he chooses.
 func _has_place() -> bool:
-	if hud.player.is_dead() or not Bare.level_ups:
+	if hud.player.is_dead() or not Build.level_ups:
 		return false
 	if DevMenu.shown:
 		return false

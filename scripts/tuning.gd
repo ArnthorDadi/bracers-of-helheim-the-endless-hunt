@@ -161,11 +161,11 @@ static func restore(of: Of, id: StringName) -> void:
 ## The runes with their numbers from Bare.RUNES and as they were turned, their words too.
 static func dress(runes: Array[Rune]) -> Array[Rune]:
 	for rune: Rune in runes:
-		if Spear.wields(rune):
+		if SpearRune.wields(rune):
 			rune.short = "Thrust, spin, throw"
-			rune.description = "Tap to thrust, and every third is heavy. Hold and let go to spin. %s throws it and calls it back. It goes through everyone." % Keys.name_of(Spear.THROW_KEY)
+			rune.description = "Tap to thrust, and every third is heavy. Hold and let go to spin. %s throws it and calls it back. It goes through everyone." % Keys.name_of(SpearRune.THROW_KEY)
 		if not rune.is_skill() and not is_turned(Of.RUNE, rune.id):
-			rune.description += Spear.note(rune.mods)
+			rune.description += SpearRune.note(rune.mods)
 			continue
 		var words := false
 		for mod: StatMod in rune.mods:
@@ -190,7 +190,7 @@ static func dress(runes: Array[Rune]) -> Array[Rune]:
 			rune.description = told(rune.mods)
 			rune.short = rune.description.get_slice(". ", 0).trim_suffix(".")
 		if not rune.is_skill():
-			rune.description += Spear.note(rune.mods)
+			rune.description += SpearRune.note(rune.mods)
 	return runes
 
 
@@ -239,6 +239,15 @@ static func shown(row: Array, value: float) -> String:
 	return _share(value) if row[2] else _plain(value)
 
 
+## A thing of several numbers on one line: those that were turned, or behind a ";" all of them when none was.
+static func entry(id: StringName, parts: Dictionary[String, String], turned: Array[String]) -> String:
+	var shown: PackedStringArray = []
+	for part: String in parts:
+		if turned.is_empty() or turned.has(part):
+			shown.append("\"%s\": %s" % [part, parts[part]])
+	return "%s%s={%s}" % [";" if turned.is_empty() else "", id, ", ".join(shown)]
+
+
 ## All of them for the file, a thing to a line.
 static func written() -> PackedStringArray:
 	var lines: PackedStringArray = []
@@ -251,7 +260,7 @@ static func written() -> PackedStringArray:
 				parts[String(row[0])] = str(snappedf(now(of, id, row), 0.00001))
 				if not is_equal_approx(now(of, id, row), row[6]):
 					own.append(String(row[0]))
-			lines.append(Bare.entry(id, parts, own))
+			lines.append(entry(id, parts, own))
 	return lines
 
 

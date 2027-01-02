@@ -4,7 +4,7 @@ extends Node2D
 
 const COLOR := Color(0.75, 1.0, 0.3)
 
-var _level: Level
+var _level: Fight
 var _ground: Vector2
 var _radius: float
 ## To the player.
@@ -31,7 +31,7 @@ static func create(source: Bloated, fuse: float) -> Blast:
 
 
 ## A blast that belongs to no living enemy.
-static func create_at(level: Level, ground: Vector2, radius: float, damage: float, name: String, fuse: float, color := COLOR, gore: Array[Color] = Bloated.GORE) -> Blast:
+static func create_at(level: Fight, ground: Vector2, radius: float, damage: float, name: String, fuse: float, color := COLOR, gore: Array[Color] = Bloated.GORE) -> Blast:
 	var blast := Blast.new()
 	blast._level = level
 	blast._ground = ground

@@ -60,9 +60,8 @@ func cry_pitch() -> float:
 	return 1.45
 
 
-func setup(p_level: Level, at: Vector2) -> void:
+func setup(p_level: Fight, at: Vector2) -> void:
 	super(p_level, at)
-	title = "Gullveig, the Bone Seer"
 	short_name = "Gullveig"
 	subtitle = "She has seen you fall"
 	summoned = 5
@@ -76,7 +75,7 @@ func _process(delta: float) -> void:
 	_sweep_wait = maxf(0.0, _sweep_wait - delta)
 	_appear = maxf(0.0, _appear - delta)
 	if delta > 0.0:
-		_his_speed = ((level.player.ground - _seen_at) / delta).limit_length(Bare.run_speed)
+		_his_speed = ((level.player.ground - _seen_at) / delta).limit_length(HunterNumbers.run_speed)
 	_seen_at = level.player.ground
 	super(delta)
 

@@ -23,12 +23,12 @@ static func keep(prizes: Array[Loot], rng: RandomNumberGenerator, luck := 1.0) -
 	for prize: Loot in prizes:
 		var rolled := Keeping.roll(rng, luck)
 		if prize.kind == Kind.RUNE:
-			prize.kept = Keeping.within(Inventory.BEST_RUNE + prize.rune.id, rolled)
+			prize.kept = Keeping.within(Saga.BEST_RUNE + prize.rune.id, rolled)
 		else:
-			prize.kept = Keeping.within(Inventory.BEST_ARTIFACT + prize.artifact, rolled) if Artifacts.keeps(prize.artifact) else Keeping.PLAIN
+			prize.kept = Keeping.within(Saga.BEST_ARTIFACT + prize.artifact, rolled) if Artifacts.keeps(prize.artifact) else Keeping.PLAIN
 	# And how rare each is, rolled after, so how they were kept is what it was before cards had a rarity.
 	for prize: Loot in prizes:
-		var rolled := Keeping.roll_rare(rng, luck, Inventory.BEST_RUNE + prize.rune.id if prize.kind == Kind.RUNE else Inventory.BEST_ARTIFACT + prize.artifact)
+		var rolled := Keeping.roll_rare(rng, luck, Saga.BEST_RUNE + prize.rune.id if prize.kind == Kind.RUNE else Saga.BEST_ARTIFACT + prize.artifact)
 		prize.rare = rolled if prize.kind == Kind.RUNE or Artifacts.keeps(prize.artifact) else 0
 	return prizes
 

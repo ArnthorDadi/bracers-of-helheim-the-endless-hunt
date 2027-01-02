@@ -21,8 +21,6 @@ const LANE_WIDTH := 20.0
 ## How close it must pass to bite him.
 const BITE := 26.0
 const TIRED := 0.8
-## Wolves that may crouch or leap at once, on the whole map.
-const MOST_POUNCING := 3
 ## Of the way around the circle in one gallop.
 const GALLOP := 62.0
 
@@ -34,13 +32,11 @@ var _heading := 1.0
 var _lane: Lane
 
 
-func setup(p_level: Level, at: Vector2) -> void:
+func setup(p_level: Fight, at: Vector2) -> void:
 	super(p_level, at)
-	tip_title = "Wolves"
-	tip = Bestiary.tip(tip_title)
-	kind_name = Lore.WOLF
 	cry = &"wolf_hurt"
 	bar_height = 62.0
+	_long = 1.6
 	shard_count = 6
 	# He ends up on his back.
 	body_middle = 11.0
@@ -49,7 +45,7 @@ func setup(p_level: Level, at: Vector2) -> void:
 	_timer = _pause()
 
 
-func is_pouncing() -> bool:
+func is_striking() -> bool:
 	return _state == State.WINDUP
 
 
@@ -87,7 +83,7 @@ func _hunt(delta: float) -> void:
 		_walk_along(way, delta)
 	if absf(ground.x - before.x) > 0.3 * ground.distance_to(before):
 		_heading = signf(ground.x - before.x)
-	if _timer <= 0.0 and _sees_player and gap < POUNCE_FROM and level.wolves_pouncing() < MOST_POUNCING:
+	if _timer <= 0.0 and _sees_player and gap < POUNCE_FROM and may_strike():
 		_crouch()
 
 

@@ -10,14 +10,6 @@ enum Pose { STAND, COIL, CLAW, LIFT, SMASH }
 const RADIUS := 16.0
 const REACH := 44.0
 const BOSS_RIM := Color(1.0, 0.78, 0.36)
-## Name, colour, size, and what he does when he dies. What else he has is in Bare.KINDS.
-const ELITES: Array[Array] = [
-	["Swift", Color(1.0, 0.95, 0.4), 1.25, &""],
-	["Hulking", Color(1.0, 0.5, 0.45), 1.7, &""],
-	["Ancient", Color(0.7, 0.6, 1.0), 1.4, &""],
-	["Volatile", Color(1.0, 0.6, 0.2), 1.35, &"bursts"],
-	["Twin-souled", Color(0.5, 1.0, 0.75), 1.35, &"splits"],
-]
 ## How near in front of the hunter (lower on the screen) an enemy hides him, and how thin it goes then.
 ## Names nearer than this, across and up, lie on each other; a name steps up this far, this many times at most.
 const NAME_WIDE := 130.0
@@ -26,7 +18,6 @@ const NAME_STEPS := 4
 const COVER_WIDE := 44.0
 const COVER_DEEP := 84.0
 const COVER_ALPHA := 0.4
-const WOLF_LENGTH := 1.6
 ## A pile over him is thinned together, so this much of the hunter still shows through all of it,
 ## and no one of them goes thinner than the floor.
 const COVER_SHOWS := 0.45
@@ -67,8 +58,11 @@ const ICE: Array[Color] = [Color(0.75, 0.95, 1.0), Color(0.45, 0.75, 1.0), Color
 ## Real seconds that a critical hit stops time, and how hard it shakes the screen.
 const CRIT_STOP := 0.05
 const CRIT_SHAKE := 2.5
+## A Chanter's ward: the share of a blow that still comes through, and its light.
+const WARD := 0.4
+const WARD_COLOR := Color(0.35, 0.95, 0.85)
 
-var level: Level
+var level: Fight
 var ground := Vector2.ZERO
 ## The colour of the number that ends one a skill slays outright.
 const CULL_COLOR := Color("c8f0a0")
@@ -77,7 +71,7 @@ var max_health := 1.0
 ## The name of its scene, set as it comes: what the dev menu knows it by.
 var kind: StringName = &"draugr"
 var damage := 8.0
-## Touching him hurts (Bare.touch_of), and not again for so many seconds. The wound-up blow stays the hard one.
+## Touching him hurts (touch_damage), and not again for so many seconds. The wound-up blow stays the hard one.
 const TOUCH_WAIT := 1.0
 var _touch_wait := 0.0
 var radius := RADIUS
@@ -99,7 +93,7 @@ var shard_count := 9
 var body_middle := 16.0
 var lies_at := PI / 2.0
 var kind_name := "Draugr"
-## Shown the first time the player meets this kind. Kinds without a trick have none.
+## Shown the first time the player meets this kind (Foe.title). A lord has none here: his card says his own way.
 var tip_title := ""
 ## How he rose (Keeping): `rolled` is the die, `kept` what his kind can be on this hunt. Worn is the kind as it was.
 var rolled := Keeping.WORN
@@ -118,10 +112,12 @@ var _name_lift := 0.0
 var _name_tag: Node2D
 var elite_color := Color.WHITE
 ## &"bursts", &"splits" or nothing.
-## Which of the ELITES he is, or -1.
+## Which of Foes.elites he is, or -1.
 var elite_at := -1
 var elite_trait := &""
 var ailments := Ailments.new()
+## How long he is beside the width of a man, for what he covers.
+var _long := 1.0
 ## Seconds a Chanter's ward still holds. While it does, blows do less.
 var ward_left := 0.0
 ## Everyone who comes when one of them is woken, including itself. Shared by them all, and
@@ -177,20 +173,44 @@ var _lava_left := 0.0
 @onready var _head: Sprite2D = $Body/Head
 
 
-func setup(p_level: Level, at: Vector2) -> void:
+func setup(p_level: Fight, at: Vector2) -> void:
 	level = p_level
 	ground = at
 	position = Iso.to_screen(at)
+	kind = StringName(scene_file_path.get_file().get_basename())
 	kind_name = Lore.folk(level.biome.kind)
+	var foe := Foes.of(kind)
+	if foe != null and foe.rank == Foe.Rank.PLAIN:
+		kind_name = foe.spoken.replace("%s", kind_name)
+		tip_title = foe.title
+		tip = foe.advice
 	_own_pace = randf_range(150.0, 205.0) / 177.5
 	_fan = randf_range(-1.0, 1.0)
 	_walk = randf() * TAU
 
 
-## He has the plain numbers of his kind (Bare.KINDS). As hurt as he was before: the dev menu turns them while he stands
+## What one who stands here has: health, damage and speed. An elite has its name's numbers whatever it is an elite of.
+func strength() -> Vector3:
+	var own := FoeNumbers.numbers_of(Foes.elites()[elite_at].id if elite_at >= 0 else kind)
+	if is_champion:
+		own.x = DeadNumbers.champion_health
+	return Bare.in_round(own, stage_from())
+
+
+## The stage whose round gives him his strength: where he stands.
+func stage_from() -> int:
+	return level.depth
+
+
+## What his touch takes from the hunter.
+func touch_damage() -> float:
+	return damage * DeadNumbers.touch_share / 100.0
+
+
+## He has the plain numbers of his kind (Foe). As hurt as he was before: the dev menu turns them while he stands
 ## there. Not all of a kind are as fast as each other, but bosses are.
 func take_numbers() -> void:
-	var has := Bare.strength_of(self)
+	var has := strength()
 	grade()
 	has.x *= Keeping.DEAD_HEALTH[kept] * Keeping.DEAD_RARE_HEALTH[rare]
 	has.y *= Keeping.DEAD_DAMAGE[kept] * Keeping.DEAD_RARE_DAMAGE[rare]
@@ -207,8 +227,8 @@ func card_title() -> String:
 
 ## Settles how he is kept from his roll: no better than one step above the best of his kind ever slain.
 func grade() -> void:
-	kept = Keeping.within(Inventory.BEST_ENEMY + card_title(), rolled) if card_title() != "" and Keeping.reach != null else Keeping.WORN
-	rare = Keeping.within_rare(Inventory.BEST_ENEMY + card_title(), rolled_rare) if card_title() != "" and Keeping.reach != null else 0
+	kept = Keeping.within(Saga.BEST_ENEMY + card_title(), rolled) if card_title() != "" and Keeping.is_limited() else Keeping.WORN
+	rare = Keeping.within_rare(Saga.BEST_ENEMY + card_title(), rolled_rare) if card_title() != "" and Keeping.is_limited() else 0
 	_light_rim()
 
 
@@ -231,21 +251,21 @@ func _light_rim() -> void:
 
 
 func make_elite(index: int) -> void:
-	var elite: Array = ELITES[index]
+	var elite := Foes.elites()[index]
 	elite_at = index
-	elite_name = "%s %s" % [elite[0], kind_name]
+	elite_name = elite.spoken % kind_name
 	shard_worth = Growth.ELITE
-	elite_color = elite[1]
+	elite_color = elite.color
 	_light_rim()
-	elite_trait = elite[3]
-	if Bestiary.elite_title(elite_trait) != "":
-		tip_title = Bestiary.elite_title(elite_trait)
-		tip = Bestiary.tip(tip_title)
-	_full_scale *= float(elite[2])
+	elite_trait = elite.trait_name
+	if elite.title != "":
+		tip_title = elite.title
+		tip = elite.advice
+	_full_scale *= elite.size
 	_body.scale = _full_scale
 	take_numbers()
-	radius *= elite[2]
-	bar_height *= elite[2]
+	radius *= elite.size
+	bar_height *= elite.size
 	_place_bar()
 	knockback_taken = 0.3
 	fling_taken = 0.6
@@ -255,23 +275,13 @@ func make_elite(index: int) -> void:
 
 
 const FOIL: Shader = preload("res://shaders/foil.gdshader")
-static var _paint: CanvasItemMaterial
 static var _foil: ShaderMaterial
-
-
-## What every cut-out is painted with, one for all: no light of the room falls on it, so the room can be dark and he not.
-## Lit by the room, the dead were grey on grey a few steps from the hunter.
-static func unlit() -> CanvasItemMaterial:
-	if _paint == null:
-		_paint = CanvasItemMaterial.new()
-		_paint.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
-	return _paint
 
 
 func _ready() -> void:
 	for part: Node in _body.get_children():
 		if part is Sprite2D:
-			(part as Sprite2D).material = unlit()
+			(part as Sprite2D).material = CutOut.unlit()
 	Paper.edge(_body)
 	_light_rim()
 	_full_scale = _body.scale
@@ -288,6 +298,16 @@ func spoken_name() -> String:
 	if tip != "":
 		tips_heard[spoken] = "%s: %s" % [tip_title, tip]
 	return spoken
+
+
+## Whether he is about to strike in the way of his kind, so that the others of it wait.
+func is_striking() -> bool:
+	return false
+
+
+## Whether few enough of his kind are about to strike that he may too.
+func may_strike() -> bool:
+	return level.striking(kind) < Foes.of(kind).most_at_once
 
 
 func wake() -> void:
@@ -362,7 +382,7 @@ func _process(delta: float) -> void:
 			return
 	# Drawing again every frame would be over a quarter of the work in a swarm.
 	ward_left = maxf(0.0, ward_left - delta)
-	_soaked_left = Bare.soak_time if level.soaks_at(ground) else maxf(0.0, _soaked_left - delta)
+	_soaked_left = GroundNumbers.soak_time if level.soaks_at(ground) else maxf(0.0, _soaked_left - delta)
 	var marks := Vector4i(int(_state == State.WINDUP) + 2 * int(is_soaked()), ailments.burn_stacks(), int(ailments.shock > 0.0), int(ward_left > 0.0))
 	if marks != _marks:
 		_marks = marks
@@ -372,10 +392,10 @@ func _process(delta: float) -> void:
 ## Lava under him burns him too, once he is awake: a pack that sleeps in it is still there when the hunter comes.
 func _scald() -> void:
 	var mire := level.mire_at(ground)
-	if mire == null or mire.kind != Mire.Kind.LAVA or Bare.lava_foes <= 0.0:
+	if mire == null or mire.kind != Mire.Kind.LAVA or GroundNumbers.lava_foes <= 0.0:
 		return
-	_lava_left = Bare.lava_wait
-	var burn := Bare.lava_foes * (Bare.soaked(&"fire") if is_soaked() else 1.0)
+	_lava_left = GroundNumbers.lava_wait
+	var burn := GroundNumbers.lava_foes * (GroundNumbers.soaked(&"fire") if is_soaked() else 1.0)
 	_flash = maxf(_flash, hit_flash * 0.6)
 	level.add_effect(DamageNumber.create(position + Vector2(0, 10.0 - bar_height), burn, Mire.LAVA_LIGHT, 0.8))
 	_lose_health(burn)
@@ -392,11 +412,11 @@ func _draw() -> void:
 	if _state == State.WINDUP:
 		draw_arc(Vector2.ZERO, radius * 1.6, 0.0, TAU, 24, Color(1.0, 0.25, 0.2, 0.9), 3.0)
 	if ward_left > 0.0:
-		draw_arc(Vector2.ZERO, radius * 1.45, 0.0, TAU, 24, Color(Chanter.COLOR, 0.9), 2.5)
+		draw_arc(Vector2.ZERO, radius * 1.45, 0.0, TAU, 24, Color(WARD_COLOR, 0.9), 2.5)
 	draw_set_transform(Vector2.ZERO)
 	if ward_left > 0.0:
 		# A shield in front of the chest.
-		draw_arc(Vector2(0, -bar_height * 0.45), radius * 1.3, -PI * 0.75, -PI * 0.25, 10, Color(Chanter.COLOR, 0.8), 3.0)
+		draw_arc(Vector2(0, -bar_height * 0.45), radius * 1.3, -PI * 0.75, -PI * 0.25, 10, Color(WARD_COLOR, 0.8), 3.0)
 	for i: int in ailments.burn_stacks():
 		Element.draw_mark(self, &"fire", Vector2(-14 + i * 8, -bar_height - 8.0), 5.0)
 	if ailments.shock > 0.0:
@@ -425,17 +445,17 @@ func take_hit(parts: Dictionary, knockback: Vector2, fling := knockback, crit :=
 	var dealt := 0.0
 	var wet := is_soaked()
 	for element: StringName in parts:
-		dealt += parts[element] * (Bare.soaked(element) if wet else 1.0)
+		dealt += parts[element] * (GroundNumbers.soaked(element) if wet else 1.0)
 	dealt *= ailments.damage_taken()
 	if ward_left > 0.0:
-		dealt *= Chanter.WARD
+		dealt *= WARD
 	if Ailments.on:
 		ailments.apply_hit(parts, max_health)
 	_knockback += knockback * knockback_taken
 	_flash = hit_flash
 	level.sound(&"hit", ground)
 	var element := Element.strongest(parts)
-	_show_hit(dealt, fling, Chanter.COLOR if ward_left > 0.0 else Element.COLORS[element], crit, element)
+	_show_hit(dealt, fling, WARD_COLOR if ward_left > 0.0 else Element.COLORS[element], crit, element)
 	_lose_health(dealt, fling)
 	# One who falls has his death cry instead.
 	if health > 0.0 and dealt > 0.0 and _cry_left <= 0.0:
@@ -535,14 +555,14 @@ func _touch(delta: float) -> void:
 	if ground.distance_to(prey.ground) > touch_range() or not level.map.has_line(ground, prey.ground):
 		return
 	var before := prey.health
-	prey.take_damage(Bare.touch_of(self), false, spoken_name())
+	prey.take_damage(touch_damage(), false, spoken_name())
 	if prey.health < before:
 		_touch_wait = TOUCH_WAIT
 
 
 ## How near he must be, middle to middle, to be hurt by its touch.
 func touch_range() -> float:
-	return radius + Player.RADIUS + Bare.touch_reach
+	return radius + Player.RADIUS + DeadNumbers.touch_reach
 
 
 func _show_swipe(color: Color) -> void:
@@ -727,8 +747,7 @@ func _animate() -> void:
 	_body.modulate = tint.lerp(Color(4, 4, 4), _flash)
 	# Standing in front of the hunter and over him, he goes thin as tracing paper: a man under a pile
 	# of draugr cannot be seen, and what cannot be seen cannot be played.
-	# A wolf is longer than a man is wide.
-	var size := maxf(1.0, radius / RADIUS) * (WOLF_LENGTH if self is Wolf else 1.0)
+	var size := maxf(1.0, radius / RADIUS) * _long
 	var over := not self is Boss and covers(position, level.player.position, size)
 	var frame := Engine.get_process_frames()
 	if frame != _cover_frame:
@@ -742,7 +761,8 @@ func _animate() -> void:
 		over = false
 	var before := _cover
 	_cover = move_toward(_cover, 1.0 if over else 0.0, 0.12)
-	_body.modulate.a = lerpf(1.0, cover_alpha(_cover_seen), _cover)
+	# On a stage that shows him off there is no hunter to see behind him.
+	_body.modulate.a = 1.0 if level.is_show else lerpf(1.0, cover_alpha(_cover_seen), _cover)
 	# His name is drawn with the marks, which are not drawn again every frame.
 	if elite_name != "":
 		if _name_tag == null:

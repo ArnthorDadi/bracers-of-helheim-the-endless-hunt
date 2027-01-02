@@ -89,20 +89,20 @@ func _fill() -> void:
 		shown.rank = rarity
 		shown.suit = DealtCard.Suit.WEAPON if side != null else DealtCard.Suit.RISE
 		var keeping := Growth.kept(rise)
-		shown.kept = Keeping.look(keeping)
-		shown.note = Keeping.named(keeping, "Side weapon" if side != null else String(Growth.TIERS[0][0]))
+		shown.kept = DealtCard.kept_as(keeping)
+		shown.note = Keeping.named(keeping, "Secondary weapon" if side != null else String(Growth.TIERS[0][0]))
 		shown.tag = Keeping.named(keeping, String(Growth.TIERS[rarity][0])) if rarity > 0 else ""
 		shown.tag_color = Growth.TIERS[rarity][2]
 	var left := _growth.rerolls_left()
 	_reroll.trailing = "%d left this hunt" % left if left > 0 else ""
 	_reroll.locked = "" if left > 0 else "None left this hunt"
-	_skip.trailing = "+%d exp, no rise" % _growth.skip_xp()
+	_skip.trailing = "+%d exp, no card" % _growth.skip_xp()
 
 
 ## The foot of a card: what he has of this rise now and what choosing it makes it, in the rise's own number ("Now +6, with this +12.").
 static func held_text(rise: int, held: int, worth := -1.0) -> String:
 	if Growth.is_side(rise):
-		return "New side weapon." if held == 0 else "Now level %d, with this level %d. Highest: %d." % [held, held + 1, Growth.side_most()]
+		return "New secondary weapon." if held == 0 else "Now level %d, with this level %d. Highest: %d." % [held, held + 1, Growth.side_most()]
 	if held == 0:
 		return "New to this hunt."
 	var words: String = Growth.says(rise)

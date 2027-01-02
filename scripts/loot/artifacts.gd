@@ -102,7 +102,7 @@ static func title(id: StringName) -> String:
 
 
 static func says(id: StringName) -> String:
-	return Tuning.says(Tuning.Of.ARTIFACT, id, row(id)[2], gives(id)) + Spear.note(gives(id))
+	return Tuning.says(Tuning.Of.ARTIFACT, id, row(id)[2], gives(id)) + SpearRune.note(gives(id))
 
 
 ## What it changes: its boon, and its price if it has one.
@@ -196,7 +196,7 @@ static func here() -> Array[Array]:
 ## False for one switched off in the dev menu: nothing offers it. One he holds stays his. Time is worth nothing where no
 ## clock runs.
 static func can_be_found(id: StringName) -> bool:
-	return not LEFT_OUT.has(id) and not Bare.switched_off.has(id) and (Bare.minutes > 0.0 or not touches(id, &"stage_time"))
+	return not LEFT_OUT.has(id) and not Build.switched_off.has(id) and (StageNumbers.minutes > 0.0 or not touches(id, &"stage_time"))
 
 
 func has(id: StringName) -> bool:
@@ -224,6 +224,16 @@ func take(id: StringName, keeping := Keeping.PLAIN, rarity := 0) -> void:
 			rare[id] = rarity
 
 
+func copy() -> Artifacts:
+	var other := Artifacts.new()
+	other.held = held.duplicate()
+	other.kept = kept.duplicate()
+	other.rare = rare.duplicate()
+	other.fed = fed
+	other.grown = grown
+	return other
+
+
 ## Those that can be found and he does not hold, and that are none of `taken`.
 func open(taken: Array[StringName] = []) -> Array[StringName]:
 	var left: Array[StringName] = []
@@ -239,7 +249,7 @@ func mods() -> Array[StatMod]:
 		all.append_array(gives_kept(id, kept.get(id, Keeping.PLAIN), rare.get(id, 0)))
 	if grown > 0:
 		all.append(StatMod.make(&"max_health", StatMod.Kind.FLAT, float(grown)))
-	# A skill holds back what artifacts add to its hit past SkillSpec.ARTIFACT_GAIN_MOST, so it must know them.
+	# A skill holds back what artifacts add to its hit past HunterNumbers.artifact_gain, so it must know them.
 	for mod: StatMod in all:
 		mod.source = SOURCE
 	return all
