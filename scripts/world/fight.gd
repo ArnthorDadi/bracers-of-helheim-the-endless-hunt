@@ -29,6 +29,8 @@ var boss: Boss
 var locks := true
 ## The mud that lies on this stage.
 var mires: Array[Mire] = []
+## What stands in the lord's arena (Cover), standing or broken.
+var covers: Array[Cover] = []
 ## Steps to the player from the cells around him. Enemies follow it around corners.
 var player_field: PackedInt32Array = []
 ## The dead of every kind, held here so that none has to be read from disk in the middle of a fight.
@@ -49,6 +51,59 @@ func spawn(scene: PackedScene, at: Vector2) -> Draugr:
 	enemies.append(enemy)
 	actors.add_child(enemy)
 	return enemy
+
+
+## Where a line along the ground from `from` to `to` ends: at the first thing standing in the arena that stops it.
+func line_to(from: Vector2, to: Vector2) -> Vector2:
+	var far := from.distance_to(to)
+	var way := from.direction_to(to)
+	var end := far
+	for cover: Cover in covers:
+		if not cover.stops_lines():
+			continue
+		var along := (cover.ground - from).dot(way)
+		if along <= 0.0 or along >= end + Cover.STOPS:
+			continue
+		if (from + way * along).distance_to(cover.ground) < Cover.STOPS:
+			end = minf(end, maxf(0.0, along - Cover.STOPS))
+	return from + way * end
+
+
+## A blow lands on all that stands within `radius` of `at`. `damage` is what spilled coals take each time, and `whose`
+## they are.
+func strike_covers(at: Vector2, radius: float, damage := 0.0, whose := "") -> void:
+	for cover: Cover in covers:
+		if cover.ground.distance_to(at) <= radius + Cover.STOPS:
+			_strike_cover(cover, damage, whose)
+
+
+## The same for all that stands within `width` of the line between two places.
+func strike_covers_along(from: Vector2, to: Vector2, width: float, damage := 0.0, whose := "") -> void:
+	for cover: Cover in covers:
+		if Geometry2D.get_closest_point_to_segment(cover.ground, from, to).distance_to(cover.ground) <= width + Cover.STOPS:
+			_strike_cover(cover, damage, whose)
+
+
+func _strike_cover(cover: Cover, damage: float, whose: String) -> void:
+	if not cover.strike():
+		return
+	add_effect(Burst.create(cover.ground, 44.0, Cover.DUST))
+	if cover.is_standing():
+		sound(&"boss_slam", cover.ground, 1.5)
+		return
+	# It is down: nobody walks around it any more.
+	var at := Array(map.props).find(cover.ground)
+	if at >= 0:
+		map.props.remove_at(at)
+	sound(&"boss_slam", cover.ground, 0.8)
+	GroundCrack.smash(self, cover.ground, 50.0, Cover.DUST)
+	if cover.kind == Cover.Kind.BRAZIER and damage > 0.0:
+		var coals := FireTrail.create_his(self, damage, whose)
+		coals.life = Cover.SPILL_LIFE
+		coals.wait(0.6)
+		for coal: Vector2 in cover.spill():
+			coals.light(coal)
+		add_effect(coals)
 
 
 ## A draugr that attacks at once.

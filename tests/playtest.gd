@@ -130,6 +130,7 @@ func _run() -> void:
 		await _check_dodge()
 	if _part == "bosses":
 		await _check_axe()
+		await _check_boss_turns()
 		await _check_garm()
 		await _check_seer()
 		await _check_end_bosses()
@@ -4667,7 +4668,8 @@ func _check_axe() -> void:
 		player.place(home + Vector2(0, 220))
 		player.health = player.max_health()
 		level.wake(boss)
-		boss._summons_left = 0
+		# Once he has raised the first, and not yet the second: after that he does not wait for it.
+		boss._summons_left = 1
 		boss._begin_attack(Jarl.Attack.THROW)
 		var hits := 0
 		var last := player.health
@@ -4697,6 +4699,202 @@ func _check_axe() -> void:
 	boss.take_hit({&"physical": 1e9}, Vector2.RIGHT)
 	await process_frame
 	_expect("the axe and its warning die with him", flying.call(ThrownAxe).is_empty() and flying.call(Lane).is_empty())
+	await _close()
+
+
+## What the fights of the lords gained: things that stand in the arena, stop lines and break; a turn at half health;
+## and two blows on the floor at once, once he has called the dead.
+func _check_boss_turns() -> void:
+	await _open()
+	var level := _main.level
+	var player := _main.player
+	var usual := HunterNumbers.health
+	Balance.set_number(&"health", 300.0)
+	var shown := func(kind: Variant) -> Array:
+		return level.actors.get_children().filter(func(node: Node) -> bool: return is_instance_of(node, kind) and not node.is_queued_for_deletion())
+	var alone := func(lord: Boss) -> void:
+		for enemy: Draugr in level.enemies.duplicate():
+			if enemy != lord:
+				level.enemies.erase(enemy)
+				level.awake.erase(enemy)
+				enemy.queue_free()
+	var bare_floor := func() -> void:
+		for cover: Cover in level.covers:
+			var at := Array(level.map.props).find(cover.ground)
+			if at >= 0:
+				level.map.props.remove_at(at)
+			cover.queue_free()
+		level.covers.clear()
+	var stand := func(kind: Cover.Kind, at: Vector2) -> Cover:
+		var cover := Cover.create(kind, at, level.biome, 5)
+		level.actors.add_child(cover)
+		level.covers.append(cover)
+		level.map.props.append(at)
+		return cover
+	var kinds_on := func(stage: int) -> Array:
+		_main.start_map(stage, 11)
+		await process_frame
+		var kinds := {}
+		for cover: Cover in level.covers:
+			kinds[cover.kind] = true
+		return kinds.keys()
+	# What stands where.
+	var seers: Array = await kinds_on.call(2)
+	var gathered: Array = await kinds_on.call(3)
+	var jarls: Array = await kinds_on.call(1)
+	_expect("pillars stand in Hrodvar's hall, rune stones in Gullveig's, and all three kinds where they gather: %s %s %s" % [jarls, seers, gathered],
+		jarls == [Cover.Kind.PILLAR] and seers == [Cover.Kind.STONE] and gathered.size() == 3)
+	var home := level.map.boss_at()
+	var gates := level.map.gates().map(func(gate: Vector2i) -> Vector2: return DungeonMap.to_ground(Vector2(gate)))
+	var well_stood := func(cover: Cover) -> bool:
+		return level.map.in_arena(DungeonMap.to_cell(cover.ground)) and Array(level.map.props).has(cover.ground) and cover.ground.distance_to(home) > 150.0 \
+			and not gates.any(func(gate: Vector2) -> bool: return gate.distance_to(cover.ground) < StageBuilder.COVER_FROM_GATE)
+	_expect("%d of them, each on the arena's floor and walked around, none at his feet and none by a gate" % level.covers.size(), level.covers.size() >= 3 and level.covers.all(well_stood))
+	# A pillar stops a line, takes two blows, and is then no longer in anyone's way.
+	var jarl := level.boss as Jarl
+	alone.call(jarl)
+	bare_floor.call()
+	var pillar: Cover = stand.call(Cover.Kind.PILLAR, home + Vector2(0, 200))
+	var stopped := level.line_to(home, home + Vector2(0, 400))
+	var past := level.line_to(home, home + Vector2(120, 400))
+	level.strike_covers(pillar.ground, 10.0)
+	var cracked := pillar.is_standing() and pillar.blows_left == 1
+	await _frames(30)
+	level.strike_covers(pillar.ground, 10.0)
+	_expect("a pillar stops a line that runs at it and no other, and falls at the second blow: %.0f" % stopped.distance_to(home),
+		stopped.distance_to(home) < 200.0 and stopped.distance_to(home) > 120.0 and past == home + Vector2(120, 400) and cracked and not pillar.is_standing()
+			and not Array(level.map.props).has(pillar.ground) and level.line_to(home, home + Vector2(0, 400)) == home + Vector2(0, 400))
+	# Hrodvar: the turn, the burning splits, and the leap while his axe is in the air.
+	level.wake(jarl)
+	jarl.ground = home
+	player.place(home + Vector2(0, 260))
+	_expect("above half his health he has not turned, and in the first round he does not split the ground", not jarl.has_turned and not jarl.has_learned())
+	jarl.health = jarl.max_health * 0.49
+	await _frames(2)
+	jarl._begin_attack(Jarl.Attack.QUAKE)
+	var burning := 0
+	for i: int in 260:
+		player.health = player.max_health()
+		# Out of the splits, so only their fire is counted.
+		player.ground = home + Vector2(0, 260).rotated(TAU / 16.0)
+		await process_frame
+		alone.call(level.boss)
+		if jarl._state == Draugr.State.CHASE:
+			jarl._timer = 9.0
+		burning += int(not shown.call(FireTrail).is_empty())
+	_expect("under half he has turned, splits the ground in the first round too, and the splits burn for seconds: %d frames" % burning, jarl.has_turned and burning > 180)
+	jarl.ground = home
+	jarl._summons_left = 0
+	jarl._state = Draugr.State.CHASE
+	jarl._begin_attack(Jarl.Attack.THROW)
+	var both := 0
+	var unarmed := 0
+	for i: int in 240:
+		player.health = player.max_health()
+		player.ground = home + Vector2(0, 260)
+		await process_frame
+		alone.call(level.boss)
+		var leaps: bool = jarl._attack == Jarl.Attack.LEAP and jarl._state == Draugr.State.WINDUP
+		both += int(leaps and not shown.call(ThrownAxe).is_empty() and not shown.call(Telegraph).is_empty())
+		unarmed += int(leaps and jarl._pose() == Draugr.Pose.CLAW)
+		if jarl._state == Draugr.State.CHASE:
+			jarl._timer = 9.0
+	_expect("once he has raised the second he leaps while his axe is in the air, empty-handed, and both are shown: %d frames" % both, both > 10 and unarmed > 10 and shown.call(ThrownAxe).is_empty())
+	# Garm: his last charge ends in his jaws, his fire lasts once he has turned, and a brazier goes over.
+	jarl.free()
+	level.enemies = level.enemies.filter(func(enemy: Variant) -> bool: return is_instance_valid(enemy))
+	level.awake = level.awake.filter(func(enemy: Variant) -> bool: return is_instance_valid(enemy))
+	level.boss = level.spawn(Foes.bosses()[2].scene(), home) as Boss
+	var garm := level.boss as Garm
+	level.wake(garm)
+	bare_floor.call()
+	for waits: bool in [true, false]:
+		garm.ground = home
+		garm._state = Draugr.State.CHASE
+		garm._summons_left = 1
+		garm._charges_left = 1
+		player.place(home + Vector2(0, 300))
+		garm._begin_attack(Garm.Attack.CHARGE)
+		var warned: bool = shown.call(Lane).size() == 1 and shown.call(Telegraph).size() == 1
+		var hits := 0
+		player.health = player.max_health()
+		var last := player.health
+		for i: int in 200:
+			# Off the strip, and either where it ends or well away from there.
+			player.ground = garm._bite_at + Vector2(70, 0) if waits else home + Vector2(220, 80)
+			await process_frame
+			alone.call(level.boss)
+			hits += int(player.health < last)
+			player.health = player.max_health()
+			last = player.health
+			# Until he has his breath back: after that he walks up to him, and his touch is another matter.
+			if i > 30 and garm._state == Draugr.State.CHASE:
+				break
+		if waits:
+			_expect("once he has called, his last charge shows a ring where it ends with its strip, and he bites whoever waits there: %d" % hits, warned and hits == 1)
+		else:
+			_expect("and nobody who keeps away from both: %d" % hits, hits == 0)
+	var brazier: Cover = stand.call(Cover.Kind.BRAZIER, home + Vector2(0, 200))
+	garm.health = garm.max_health * 0.49
+	garm.ground = home
+	garm._state = Draugr.State.CHASE
+	garm._charges_left = 1
+	player.place(home + Vector2(0, 300))
+	await _frames(2)
+	_expect("a brazier stops nothing", level.line_to(home, home + Vector2(0, 400)) == home + Vector2(0, 400))
+	garm._begin_attack(Garm.Attack.CHARGE)
+	var lit := 0
+	for i: int in 330:
+		player.ground = home + Vector2(260, 0)
+		player.health = player.max_health()
+		await process_frame
+		alone.call(level.boss)
+		if garm._state == Draugr.State.CHASE:
+			garm._timer = 9.0
+		lit += int(not shown.call(FireTrail).is_empty())
+	_expect("under half the ground burns where he charged in the first round too, three times as long, and his charge puts a brazier over: %d frames" % lit,
+		garm.has_turned and lit > 240 and not brazier.is_standing())
+	# Gullveig: a curse under him with her spears, a stone that stops one, and never where she was.
+	garm.free()
+	level.enemies = level.enemies.filter(func(enemy: Variant) -> bool: return is_instance_valid(enemy))
+	level.awake = level.awake.filter(func(enemy: Variant) -> bool: return is_instance_valid(enemy))
+	level.boss = level.spawn(Foes.bosses()[1].scene(), home) as Boss
+	var seer := level.boss as Seer
+	level.wake(seer)
+	bare_floor.call()
+	var stone: Cover = stand.call(Cover.Kind.STONE, home + Vector2(0, 200))
+	seer.ground = home
+	player.place(home + Vector2(0, 330))
+	seer._summons_left = 2
+	seer._begin_attack(Seer.Attack.SPEARS)
+	var plain: bool = shown.call(Curse).is_empty()
+	var short: float = seer._spear_ends[1].distance_to(home)
+	for i: int in 150:
+		player.ground = home + Vector2(0, 330)
+		player.health = player.max_health()
+		seer.ground = home
+		await process_frame
+		alone.call(level.boss)
+		if seer._state == Draugr.State.CHASE:
+			seer._timer = 9.0
+	_expect("a spear thrown at him behind a stone ends at the stone, and cracks it: %.0f" % short, plain and short < 200.0 and stone.blows_left == 1 and stone.is_standing())
+	seer._summons_left = 1
+	seer._state = Draugr.State.CHASE
+	seer._begin_attack(Seer.Attack.SPEARS)
+	_expect("once she has called, a curse lies under him as she draws back for her spears", shown.call(Curse).size() == 1 and shown.call(Lane).size() >= 3)
+	seer.health = seer.max_health * 0.49
+	var stood := seer.ground
+	var left := false
+	for i: int in 200:
+		player.ground = home + Vector2(0, 330)
+		player.health = player.max_health()
+		await process_frame
+		alone.call(level.boss)
+		left = left or seer.ground.distance_to(stood) > 100.0
+		if seer._state == Draugr.State.CHASE:
+			seer._timer = 9.0
+	_expect("under half she is somewhere else after what she does, and then stands to fight again", seer.has_turned and left and seer._state == Draugr.State.CHASE)
+	Balance.set_number(&"health", usual)
 	await _close()
 
 

@@ -41,6 +41,7 @@ func _process(delta: float) -> void:
 	var player := _level.player
 	if player.ground.distance_to(_ground) <= RADIUS and not player.is_dead():
 		player.take_damage(_damage, true, _name)
+	_level.strike_covers(_ground, RADIUS * 0.6)
 
 
 ## The same red as every other danger on the ground.

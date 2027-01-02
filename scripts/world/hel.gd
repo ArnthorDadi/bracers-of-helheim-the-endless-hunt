@@ -28,6 +28,7 @@ func setup(p_level: Fight, at: Vector2) -> void:
 	super(p_level, at)
 	title = TITLE
 	short_name = "Hel"
+	turn_text = "Hel is everywhere in her hall!"
 	subtitle = "Every hunt ends at her table"
 	call_text = "Hel empties her hall!"
 	summoned = 8
@@ -83,6 +84,7 @@ func _begin_attack(attack: Attack) -> void:
 	for i: int in RING:
 		_spear_ends.append(_line_end(Vector2.from_angle(first + TAU * i / RING), SPEAR_RANGE))
 		_warn(Lane.create(ground, _spear_ends[i], SPEAR_WIDTH, _timer / ailments.speed_factor()))
+	_curse_under()
 
 
 ## Every other curse falls beside him, so stepping aside is not always safe. The last is where he is going.
@@ -119,3 +121,4 @@ func _blast() -> void:
 	level.sound(&"boss_slam", ground)
 	if level.player.ground.distance_to(ground) <= BLAST_RADIUS:
 		level.player.take_damage(damage * BLAST_DAMAGE, true, spoken_name())
+	level.strike_covers(ground, BLAST_RADIUS * 0.7)

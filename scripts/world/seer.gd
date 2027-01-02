@@ -2,7 +2,9 @@ class_name Seer
 extends Boss
 ## Map boss. Keeps her distance, throws bone spears in a fan, and lays curses where the player
 ## stands, and the last one where he is going. When he gets close she is suddenly somewhere else, but has to rest after that.
-## She first swings her staff all around her.
+## She first swings her staff all around her. Once she has called the dead she lays a curse under him as she draws
+## back for her spears, so he leaves a ring while he minds the lanes. From half her health she is somewhere else after
+## everything she does. Her spears stop at the stones of her hall, and stones break under spears and curses.
 
 enum Attack { SPEARS, CURSES, RING, SWEEP }
 
@@ -40,6 +42,8 @@ const BLINK_TO := 310.0
 const BLINK_WAIT := 5.0
 const BLINK_REST := 0.9
 const APPEAR_TIME := 0.18
+## Once she has turned: how long she rests where she appears after an attack.
+const TURN_REST := 0.35
 const COLOR := Color(0.75, 0.5, 1.0)
 
 var _attack := Attack.CURSES
@@ -53,6 +57,8 @@ var _his_speed := Vector2.ZERO
 ## Looks only: she grows out of the ground where she appears.
 var _appear := 0.0
 var _side := 1.0
+## She has moved since her last attack.
+var _has_left := false
 
 
 ## A woman's voice.
@@ -63,6 +69,7 @@ func cry_pitch() -> float:
 func setup(p_level: Fight, at: Vector2) -> void:
 	super(p_level, at)
 	short_name = "Gullveig"
+	turn_text = "Gullveig will not stand still!"
 	subtitle = "She has seen you fall"
 	summoned = 5
 	radius = 26.0
@@ -127,6 +134,9 @@ func _think(delta: float) -> void:
 				_throw_spears()
 		State.RECOVER:
 			if _timer <= 0.0:
+				if has_turned and not _has_left and not level.is_show and _leave():
+					return
+				_has_left = false
 				_state = State.CHASE
 				_timer = PAUSE
 
@@ -178,6 +188,27 @@ func _begin_attack(attack: Attack) -> void:
 		var way := ground.direction_to(level.player.ground).rotated((i - (spears - 1) / 2.0) * SPREAD)
 		_spear_ends.append(_line_end(way, SPEAR_RANGE))
 		_warn(Lane.create(ground, _spear_ends[i], SPEAR_WIDTH, _timer / ailments.speed_factor()))
+	_curse_under()
+
+
+## Under him as she draws back for the spears, once she has called the dead: two things to mind at once.
+func _curse_under() -> void:
+	if has_called() and not level.is_show and not level.player.is_dead():
+		_warn(Curse.create(level, level.player.ground, damage * CURSE_DAMAGE, title, far_windup(Curse.FUSE)))
+		level.sound(&"hex", level.player.ground)
+
+
+## Somewhere else after an attack, and what she does next is what it would have been. False when there is nowhere.
+func _leave() -> bool:
+	var did := _attack
+	var wait := _blink_wait
+	if not _blink():
+		return false
+	_attack = did
+	_blink_wait = wait
+	_timer = TURN_REST
+	_has_left = true
+	return true
 
 
 func _sweep() -> void:
@@ -189,6 +220,7 @@ func _sweep() -> void:
 	level.sound(&"boss_slam", ground)
 	if level.player.ground.distance_to(ground) <= SWEEP_RADIUS:
 		level.player.take_damage(damage, true, title)
+	level.strike_covers(ground, SWEEP_RADIUS * 0.7)
 
 
 func _throw_spears() -> void:
@@ -197,8 +229,17 @@ func _throw_spears() -> void:
 	for end: Vector2 in _spear_ends:
 		if end != ground:
 			level.add_effect(Arrow.create_spear(level, ground, end, damage * SPEAR_DAMAGE, title, SPEAR_SPEED))
+			_strike_at_end(end, ground.distance_to(end) / SPEAR_SPEED)
 	level.player.camera.shake(3.0)
 	level.sound(&"throw", ground)
+
+
+## What stands where a spear ends is struck as the spear gets there.
+func _strike_at_end(end: Vector2, after: float) -> void:
+	var fight := level
+	get_tree().create_timer(after, false).timeout.connect(func() -> void:
+		if is_instance_valid(fight):
+			fight.strike_covers(end, 14.0))
 
 
 ## First the ring, then the one in its middle.

@@ -295,6 +295,7 @@ func _clear(p_depth: int, map_seed: int, realm: Biome.Kind) -> void:
 	landmarks.clear()
 	great_things.clear()
 	props.clear()
+	covers.clear()
 	springs.clear()
 	shrine = null
 	doorlights.clear()

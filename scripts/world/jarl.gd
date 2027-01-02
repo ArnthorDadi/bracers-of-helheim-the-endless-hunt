@@ -2,7 +2,9 @@ class_name Jarl
 extends Boss
 ## Map boss. Slams around itself, leaps at the player, and raises draugr at 2/3 and 1/3 health.
 ## By the second round of a run he also splits the ground in lines all around him.
-## Once he has raised the first, he also throws his axe, and stands empty-handed until it is back.
+## Once he has raised the first, he also throws his axe, and stands empty-handed until it is back. Once he has raised
+## the second he does not wait for it: he leaps while it is in the air. From half his health the ground he splits
+## burns where it split, in the first round too. His slam and his leap break what stands in his hall.
 
 enum Attack { SLAM, LEAP, THROW, QUAKE }
 
@@ -25,6 +27,12 @@ const QUAKE_WIDTH := 24.0
 const QUAKE_TIME := 1.1
 const QUAKE_CHANCE := 0.35
 const QUAKE_DAMAGE := 0.9
+## Once he has turned the splits burn: for how long, how far apart the flames stand, how far from him the first is,
+## and what they take each time, of his own blow.
+const CRACK_LIFE := 5.0
+const CRACK_GAP := 40.0
+const CRACK_FROM := 70.0
+const CRACK_DAMAGE := 0.3
 const REST := 0.5
 ## How long his axe stays on the ground.
 const SMASH_TIME := 0.35
@@ -44,6 +52,7 @@ var _axe: ThrownAxe
 func setup(p_level: Fight, at: Vector2) -> void:
 	super(p_level, at)
 	short_name = "Hrodvar"
+	turn_text = "Hrodvar splits the barrow open!"
 	subtitle = "Lord of this barrow"
 	radius = 30.0
 	bar_height = 228.0
@@ -53,6 +62,9 @@ func setup(p_level: Fight, at: Vector2) -> void:
 ## Axe up before a slam and in a leap, then down on the ground. He draws it back for a throw,
 ## and then his hands are empty.
 func _pose() -> Pose:
+	# His hands are empty while it flies, whatever he does.
+	if _attack != Attack.THROW and is_instance_valid(_axe):
+		return Pose.CLAW
 	if _attack == Attack.THROW:
 		if _state == State.WINDUP:
 			return Pose.COIL
@@ -105,12 +117,20 @@ func _think(delta: float) -> void:
 			if _timer <= 0.0 and not is_instance_valid(_axe):
 				_state = State.CHASE
 				_timer = PAUSE
+			elif _timer <= 0.0 and _attack == Attack.THROW and _leaps_unarmed():
+				_begin_attack(Attack.LEAP)
+
+
+## Whether he leaps at him while his axe is still in the air: once he has raised the second, and never on a card.
+func _leaps_unarmed() -> bool:
+	var gap := level.player.ground.distance_to(ground)
+	return _summons_left == 0 and not level.is_show and not level.player.is_dead() and gap < 520.0 and level.map.has_line(ground, level.player.ground)
 
 
 func _choose(gap: float) -> Attack:
 	if level.is_show:
 		return _next_shown()
-	if has_learned() and gap < QUAKE_REACH and _attack != Attack.QUAKE and randf() < QUAKE_CHANCE:
+	if (has_learned() or has_turned) and gap < QUAKE_REACH and _attack != Attack.QUAKE and randf() < QUAKE_CHANCE:
 		return Attack.QUAKE
 	# Not twice in a row, so there is always something else to watch for.
 	if _summons_left < 2 and gap > THROW_FROM and _attack != Attack.THROW and randf() < THROW_CHANCE:
@@ -123,7 +143,7 @@ func _next_shown() -> Attack:
 	var can: Array[Attack] = [Attack.SLAM, Attack.LEAP]
 	if _summons_left < 2:
 		can.append(Attack.THROW)
-	if has_learned():
+	if has_learned() or has_turned:
 		can.append(Attack.QUAKE)
 	return can[(can.find(_attack) + 1) % can.size()]
 
@@ -164,6 +184,24 @@ func _split_ground() -> void:
 		struck = struck or Geometry2D.get_closest_point_to_segment(level.player.ground, ground, end).distance_to(level.player.ground) <= QUAKE_WIDTH + 6.0
 	if struck:
 		level.player.take_damage(damage * QUAKE_DAMAGE, true, spoken_name())
+	for end: Vector2 in _splits:
+		level.strike_covers(end, 14.0)
+	if has_turned:
+		_burn_splits()
+
+
+## The splits stay open and burn. Not at his feet, and not for the first moment: the blow itself was that.
+func _burn_splits() -> void:
+	var fire := FireTrail.create_his(level, damage * CRACK_DAMAGE, spoken_name())
+	fire.life = CRACK_LIFE
+	fire.wait(0.6)
+	for end: Vector2 in _splits:
+		var far := ground.distance_to(end)
+		var at := CRACK_FROM
+		while at <= far:
+			fire.light(ground.move_toward(end, at))
+			at += CRACK_GAP
+	_warn(fire)
 
 
 func _throw() -> void:
@@ -177,7 +215,9 @@ func _throw() -> void:
 
 func catch_axe() -> void:
 	_axe = null
-	_timer = REST
+	# Not in the middle of a leap: that lands when it lands.
+	if _state == State.RECOVER:
+		_timer = REST
 	level.sound(&"axe_catch", ground)
 
 
@@ -191,6 +231,7 @@ func _strike() -> void:
 	level.sound(&"boss_slam", _strike_at)
 	if level.player.ground.distance_to(_strike_at) <= _strike_radius():
 		level.player.take_damage(damage, true, spoken_name())
+	level.strike_covers(_strike_at, _strike_radius() * 0.7)
 
 
 func _leave_body(fling: Vector2) -> void:
