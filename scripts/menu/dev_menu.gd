@@ -862,7 +862,7 @@ func _fill_tools() -> void:
 		[&"restart", "Restart the run", "Back to stage 1 with all you have set here. This is how rows with a star take hold.", func() -> void:
 			close()
 			main._start_bare(false)],
-		[&"teach", "Play the tutorial again", "Forgets every lesson, every card for an enemy and every hint he has had, and starts the run anew at stage 1 as a first hunt: the lessons of the first rooms, a card for each new enemy and boss, the words at the first chest, and when that hunt ends the way to the Collection and its first purchase. The Collection's enemies and secondary weapons go dark again until they are met. Upgrades, souls and runes he knows stay.", func() -> void:
+		[&"teach", "Play the tutorial again", "Forgets every lesson, every card for an enemy and every hint he has had, and starts the run anew at stage 1 as a first hunt: the lessons of the first rooms, a card for each new enemy and boss, the words at the first chest, and when that hunt ends the way to the Collection and its first purchase. Upgrades, souls and every card in the Collection stay.", func() -> void:
 			close()
 			main.teach_again()],
 		[&"copy", "Copy my numbers", "Puts all you have changed on the clipboard as text, to paste to someone.", func() -> void:

@@ -59,7 +59,7 @@ Level up, the hoard, and the card that shows an enemy he meets for the first tim
 ## Lessons
 
 - **A lesson points and never locks.** A light goes round the next thing to choose, and every other choice and way out works as ever.
-- **It is given once.** Doing it or leaving it ends it. "Show hints again" brings it back at the same place in a hunt.
+- **It is given once.** Doing it or leaving it ends it. "Show hints again" brings it back at the same place in a hunt, and turns no card of the collection face down.
 - **The collection's lesson** is owed from the end of a first hunt, and is given when he next opens the collection. It opens with the mark on a card, not on Done, so one press too many does not leave it unread. A save from before it has nothing owed.
 
 ## Backdrop and the HUD

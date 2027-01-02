@@ -1173,6 +1173,23 @@ func _test_card_lesson() -> void:
 	DirAccess.remove_absolute(path)
 	RuneLibrary.know([])
 
+	var told := Saga.new()
+	told.met.assign(["Spearmen", Saga.SIDE + "nifl", "lesson: fall"])
+	told.owe_cards_lesson()
+	told.forget_met()
+	SaveFile.write(path, told)
+	var later := Saga.new()
+	later.open(path)
+	var his := Cards.new(later)
+	_check("hints asked for again are all told anew, and no card turns face down, also after the game was closed",
+		[later.met.size(), later.owes_cards_lesson(), his.has_met("Spearmen"), his.has_held(&"nifl"), his.has_met("Archers"), later.meet("Spearmen")], [0, false, true, true, false, true])
+	var slayer := Saga.new()
+	slayer.note_kill("Wolves", Keeping.WORN)
+	slayer.note_best(Saga.SIDE + "nifl", Keeping.WORN)
+	_check("one he has slain and one he has held are his, though an older game forgot that he met them", [Cards.new(slayer).has_met("Wolves"), Cards.new(slayer).has_held(&"nifl")], [true, true])
+	DirAccess.remove_absolute(path)
+	RuneLibrary.know([])
+
 	var bag := Saga.new()
 	var deck := Cards.new(bag)
 	var lesson := CardLesson.new()
