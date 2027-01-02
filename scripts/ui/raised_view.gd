@@ -13,6 +13,14 @@ const BEFORE := 0.5
 const AFTER := 1.4
 ## The same after a key hurried it there, and how long a card slides in or off.
 const AFTER_HURRIED := 0.7
+## Odin's card is looked at this long: there is a line to read under it.
+const ODIN_STAYS := 4.5
+## Odin's card, as one of these with a heading and a line of its own after it: lent after a first fall, it turns
+## from the card he has to a mint legendary; taken back after the hunt it was lent for, it turns the other way.
+const LENDS := "Odin lends you this"
+const LENDS_LINE := "Hel is no place to walk unarmed. One hunt, then it is mine again."
+const TAKES := "Odin takes it back"
+const TAKES_LINE := "Now find your own."
 const SLIDE := 0.38
 enum { COMING, LYING, TURNING, SHOWN }
 ## A key is not heard this long after a card comes, so the one that hurried him here skips nothing.
@@ -42,6 +50,49 @@ static func words_of(one: Array) -> String:
 	var place := Cards.at_key(one[0])
 	var named: String = place[1] if place[0] == Cards.Kind.ENEMIES else str(Growth.RISES[place[1]][0]) if place[0] == Cards.Kind.RISES else Artifacts.title(place[1]) if place[0] == Cards.Kind.ARTIFACTS else RuneLibrary.find(place[1]).title
 	return "%s: %s > %s" % [named, sort_of(one, false).to_lower(), sort_of(one, true).to_lower()]
+
+
+static func odins(saga: Saga, rune: StringName, lends: bool) -> Array:
+	var key := Saga.BEST_RUNE + rune
+	var his := [saga.shown_kept(key), saga.rarest_of(key)]
+	if lends:
+		return [key, his[0], Keeping.MINT, his[1], Keeping.LEGENDARY, LENDS, LENDS_LINE]
+	return [key, Keeping.MINT, his[0], Keeping.LEGENDARY, his[1], TAKES, TAKES_LINE]
+
+
+static func is_odins(one: Array) -> bool:
+	return one.size() >= 7
+
+
+## What a raised card means for his next hunt, in a line: a card gives more, one of the dead is harder and pays
+## more, and either can come one step better still, until it is mint.
+static func gain_of(one: Array) -> String:
+	if is_odins(one):
+		return one[6]
+	var dead: bool = Cards.at_key(one[0])[0] == Cards.Kind.ENEMIES
+	var now := int(one[2])
+	var next := "" if now == Keeping.MINT else " Next hunt %s can come %s." % ["one" if dead else "it", KEPT_WORDS[Keeping.above(now)].to_lower()]
+	if dead:
+		return "Harder ones leave more exp.%s" % next
+	return ("The rarer it is, the more it gives.%s" if is_rarer(one) else "The better it is, the more it gives.%s") % next
+
+
+## Odin looks on from the dark behind his card, in cut paper: his eye at `eye`, his patch at `patch`, each `big`
+## from its middle to its corner. `open` is how far the eye is open, 0 to 1.
+static func draw_odin(on: CanvasItem, eye: Vector2, patch: Vector2, big: float, open := 1.0) -> void:
+	var lid := PackedVector2Array()
+	for i: int in 13:
+		var along := i / 12.0
+		lid.append(eye + Vector2(lerpf(-big, big, along), -sin(along * PI) * big * 0.55 * open))
+	for i: int in range(1, 12):
+		var along := 1.0 - i / 12.0
+		lid.append(eye + Vector2(lerpf(-big, big, along), sin(along * PI) * big * 0.4 * open))
+	on.draw_colored_polygon(lid, Palette.GOLD)
+	on.draw_circle(eye, big * 0.27 * open, Palette.DARK)
+	# The cord runs up over his brow to the eye, and away behind his head.
+	on.draw_line(patch + Vector2(-big * 0.9, -big * 0.45), eye + Vector2(big * 1.3, -big * 1.5), Palette.QUIET, 3.0, true)
+	on.draw_line(patch + Vector2(big * 0.9, -big * 0.5), patch + Vector2(big * 2.6, big * 0.1), Palette.QUIET, 3.0, true)
+	on.draw_colored_polygon(PackedVector2Array([patch + Vector2(-big, -big * 0.5), patch + Vector2(big, -big * 0.6), patch + Vector2(big * 0.75, big * 0.55), patch + Vector2(-big * 0.7, big * 0.5)]), Palette.QUIET)
 
 
 ## Whether this one grew rarer, and not only better kept.
@@ -97,7 +148,7 @@ func hurry() -> void:
 	_stage = SHOWN
 	_slid = 1.0
 	_settled = _age
-	_stays = AFTER_HURRIED
+	_stays = ODIN_STAYS * 0.6 if is_odins(_raised[_at]) else AFTER_HURRIED
 	queue_redraw()
 
 
@@ -137,6 +188,9 @@ func _next() -> void:
 	queue_redraw()
 	if _at >= _raised.size():
 		return
+	# Odin's has a line to read.
+	if is_odins(_raised[_at]):
+		_stays = ODIN_STAYS
 	_card = DealtCard.new()
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_card.focus_mode = Control.FOCUS_NONE
@@ -212,8 +266,15 @@ func _draw() -> void:
 	var face := DealtCard.FACE * CARD_SCALE
 	var top := (size.y - face.y) / 2.0 - 0.0
 	var dead: bool = Cards.at_key(one[0])[0] == Cards.Kind.ENEMIES
-	var heading := ("You slew a rarer one" if dead else "You held a rarer one") if is_rarer(one) else "You slew a harder one" if dead else "You held a better one"
-	draw_string(font, Vector2(0, top - 30.0), heading, HORIZONTAL_ALIGNMENT_CENTER, size.x, TypeScale.LIST, Palette.GOLD)
+	if is_odins(one):
+		draw_odin(self, Vector2(size.x / 2.0 - face.x / 2.0 - 150.0, size.y * 0.3), Vector2(size.x / 2.0 + face.x / 2.0 + 150.0, size.y * 0.3), 58.0, clampf(_age * 2.0, 0.0, 1.0))
+	var heading: String = one[5] if is_odins(one) else ("You slew a rarer one" if dead else "You held a rarer one") if is_rarer(one) else "You slew a harder one" if dead else "You held a better one"
+	# Over the label of its case, where the card that lies there is in one.
+	var cased: bool = one[2 if _stage == SHOWN else 1] == Keeping.MINT
+	draw_string(font, Vector2(0, top - (DealtCard.LABEL * CARD_SCALE + 36.0 if cased else 30.0)), heading, HORIZONTAL_ALIGNMENT_CENTER, size.x, TypeScale.LIST, Palette.GOLD)
 	var words := "%s  >  %s" % [sort_of(one, false), sort_of(one, true)] if _stage == SHOWN else sort_of(one, false)
 	draw_string(font, Vector2(0, top + face.y + 46.0), words, HORIZONTAL_ALIGNMENT_CENTER, size.x, TypeScale.LIST, Palette.LIT if _stage == SHOWN else Palette.QUIET)
-	draw_string(font, Vector2(0, top + face.y + 76.0), "%d of %d" % [_at + 1, _raised.size()], HORIZONTAL_ALIGNMENT_CENTER, size.x, TypeScale.SMALL, Palette.QUIET)
+	# What the step is worth to him, once it has come round.
+	if _stage == SHOWN:
+		draw_string(font, Vector2(0, top + face.y + 72.0), gain_of(one), HORIZONTAL_ALIGNMENT_CENTER, size.x, TypeScale.BODY, Palette.TEXT)
+	draw_string(font, Vector2(0, top + face.y + 98.0), "%d of %d" % [_at + 1, _raised.size()], HORIZONTAL_ALIGNMENT_CENTER, size.x, TypeScale.SMALL, Palette.QUIET)

@@ -60,6 +60,8 @@ var _undodged := 0
 @onready var _darkness: CanvasModulate = $Level/Darkness
 ## The first station on the new frame, which stops the game itself.
 var fall_screen := FallScreen.new()
+## Whether he hunts with the card Odin lent him.
+var _lent := false
 var hoard_view := HoardView.new()
 var level_view := LevelView.new()
 var exp_bar: ExpBar
@@ -140,6 +142,7 @@ func _ready() -> void:
 			keep.earn_souls(gift)
 			player.tally.souls += gift
 		fall_screen.raised = Cards.new(keep).raised()
+		_odin_comes(first)
 		fall_screen.lesson = END_LESSON if first else ""
 		fall_screen.fell(level, player.last_hit_by)
 		# At once, so leaving the game on the way down does not undo it.
@@ -210,6 +213,7 @@ func _take_prize(choice: Choice) -> void:
 		Sound.play(&"socket")
 		if choice.opened_socket:
 			_socket_opens()
+	_tell_kept(prize.kept)
 
 
 ## A run from its first stage: his skill, and nothing else.
@@ -220,10 +224,33 @@ func _start_bare(with_intro := shows_intro) -> void:
 	player.inventory.new_run(bare)
 	keep.begin_hunt()
 	player.inventory.dress(bare)
+	# Odin's card: this hunt his main rune is a mint legendary, whichever he begins with.
+	_lent = keep.lent == Saga.Lent.OUT
+	if _lent:
+		keep.lent_rune = bare
+		player.inventory.bracer.main_rune().grade = Keeping.card_times(Keeping.MINT, Keeping.LEGENDARY) - 1.0
 	level.levels = Build.level_ups
 	_start_bare_stage(1, false, with_intro)
 	if not with_intro:
 		_tell_throw()
+	if _lent:
+		hud.show_message("Odin's %s: mint legendary, this hunt only" % player.inventory.bracer.main_rune().title, Palette.GOLD)
+
+
+## A hunt is over. After the first that ends in a fall Odin lends him his main rune as a mint legendary; after the
+## hunt he had it for, Odin takes it back. Either is shown last of what the hunt raised.
+func _odin_comes(first_fall: bool) -> void:
+	if _lent and keep.take_back():
+		_lent = false
+		fall_screen.raised.append(RaisedView.odins(keep, keep.lent_rune, false))
+	elif first_fall and keep.lend(bare):
+		fall_screen.raised.append(RaisedView.odins(keep, bare, true))
+
+
+## The first card he takes that is not a plain one: what worn and mint are. Once, like every line.
+func _tell_kept(kept: int) -> void:
+	if teaches and kept != Keeping.PLAIN and keep.meet("Worn and mint"):
+		hud.show_tip("Worn and mint", "A worn card gives less, a mint one more.")
 
 
 ## The scene before a stage is over: the stage opens from the same dark, and he drops onto it.
@@ -416,7 +443,8 @@ func _rise(rise: int) -> void:
 		return
 	player.inventory.take_rise(rise)
 	var sort := Keeping.named(Growth.kept(rise), String(Growth.TIERS[Growth.tier(rise)][0]) if Growth.tier(rise) > 0 else "")
-	hud.show_message("%s%s: %s" % ["%s " % sort if sort != "" else "", Growth.title(rise), "side weapon, level %d" % player.inventory.growth.held(rise) if Growth.is_side(rise) else player.inventory.growth.words(rise)], Growth.color(rise))
+	hud.show_message("%s%s: %s" % ["%s " % sort if sort != "" else "", Growth.title(rise), "secondary weapon, level %d" % player.inventory.growth.held(rise) if Growth.is_side(rise) else player.inventory.growth.words(rise)], Growth.color(rise))
+	_tell_kept(Growth.kept(rise))
 	# The fight comes back with light bursting from him: gold for the level, and wider in the colour of what he chose.
 	level.add_effect(Burst.create(player.ground, RISE_LIGHT * 0.6, Palette.GOLD))
 	level.add_effect(Burst.create(player.ground, RISE_LIGHT, Growth.color(rise)))
@@ -536,6 +564,7 @@ func _travel() -> void:
 		return
 	if player.won:
 		fall_screen.raised = Cards.new(keep).raised()
+		_odin_comes(false)
 		fall_screen.lesson = END_LESSON if _first_end() else ""
 		fall_screen.show_ending(level)
 		_show_game_screen()

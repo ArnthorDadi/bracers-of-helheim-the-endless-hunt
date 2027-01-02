@@ -9,6 +9,14 @@ const UPGRADE_RANKS: Array[float] = [0.0, 0.01, 0.5, 1.0]
 const KEPT_WORDS: Array[String] = ["plain", "worn", "mint"]
 
 
+## Under a card that souls can buy.
+const BOUGHT := "A bought card comes worn, the weakest"
+## Under a lifted card he can remove a worse keeping of, until he has removed one.
+const REMOVES := "Remove the worst, and it comes no more."
+## On Odin's card in the book: while it is lent, and once Odin has it again.
+const LENT := "Lent by Odin: one hunt"
+const ODINS := "Odin's. Not yours yet"
+
 ## Makes a card say all of one thing: which game it is of, its name, picture and words, and how rare it looks. It is shown
 ## as the rarest and best kept he has held, or as `as_kept` and `as_rare` say. One that is `hidden` looks as if it were
 ## not his.
@@ -60,6 +68,11 @@ static func dress(shown: DealtCard, cards: Cards, kind: int, key: Variant, as_ke
 			if not mine:
 				shown.draw_window = _draw_shadow.bind(RuneArt.texture(rune))
 			shown.held = "Your main rune" if chosen else ""
+			# While Odin's card is lent, the book shows it in the place of his own.
+			if mine and as_kept < 0 and as_rare < 0 and key == saga.lent_rune and saga.lent == Saga.Lent.OUT:
+				keeping = Keeping.MINT
+				rarity = Keeping.LEGENDARY
+				shown.held = LENT
 			shown.rank = rarity if mine else 0
 			shown.kept = DealtCard.kept_as(keeping) if mine else DealtCard.Kept.PLAINLY
 			shown.note = Keeping.sort(keeping, shown.rank, shown.note) if mine else shown.note
@@ -146,32 +159,32 @@ static func says(cards: Cards, kind: int, key: Variant) -> Array:
 			return ["%s\n%s" % [gives_text(saga, key), soul_line(saga, key)], Palette.SOUL]
 		Cards.Kind.MAINS, Cards.Kind.SUPPORTS:
 			if not saga.known.has(key):
-				return ["A bought card comes worn", Palette.SOUL]
+				return [BOUGHT, Palette.SOUL]
 			# The button under it has room for one short line above it.
 			if not cards.offer(kind, key).is_empty():
 				return ["Best held: %s" % KEPT_WORDS[saga.best_of(Saga.BEST_RUNE + key)], Palette.SOUL]
 			return ["%s\n%s" % [rune_line(RuneLibrary.find(key), saga), best_words(saga, Saga.BEST_RUNE + key)], Palette.SOUL]
 		Cards.Kind.ARTIFACTS:
-			return [best_words(saga, Saga.BEST_ARTIFACT + key) if cards.has(kind, key) else "A bought card comes worn", Palette.SOUL]
+			return [best_words(saga, Saga.BEST_ARTIFACT + key) if cards.has(kind, key) else BOUGHT, Palette.SOUL]
 		Cards.Kind.SIDES:
 			var grown: Array = Growth.EVOLVED[Growth.SIDE.find(key)]
 			return ["%s\n%s: %s" % [best_words(saga, Saga.SIDE + key), grown[0], str(grown[2]).to_lower()] if cards.has(kind, key) else "Not yet held. A level can offer a secondary weapon.", Palette.QUIET]
 		Cards.Kind.RISES:
-			return ["The best of it you have chosen: %s." % Keeping.sort(saga.shown_kept(Saga.RISE + str(key)), saga.rarest_of(Saga.RISE + str(key)), "Card").to_lower() if cards.has(kind, key) else "Not yet chosen. A level offers three of these.", Palette.QUIET]
+			return ["Best held: %s." % Keeping.sort(saga.shown_kept(Saga.RISE + str(key)), saga.rarest_of(Saga.RISE + str(key)), "Card").to_lower() if cards.has(kind, key) else "Not yet chosen. A level offers three of these.", Palette.QUIET]
 	if not cards.has(kind, key):
 		return ["Not yet met. You will know it when you see it.", Palette.QUIET]
 	# What the best of his kind he has slain was, and what a harder one is to him.
 	var slain := saga.best_of(Saga.BEST_ENEMY + key)
 	if saga.kills_of(key) == 0:
-		return ["Slay one, and the next hunt can raise a plain one: %s." % dead_words(Keeping.PLAIN), Palette.QUIET]
-	return ["Best slain: %s.%s" % [KEPT_WORDS[slain], "" if slain == Keeping.MINT else " A hunt can raise one %s: %s." % [KEPT_WORDS[Keeping.above(slain)], dead_words(Keeping.above(slain))]], Palette.QUIET]
+		return ["Slay one, and next hunt a plain one can come: %s." % dead_words(Keeping.PLAIN), Palette.QUIET]
+	return ["Best slain: %s.%s" % [KEPT_WORDS[slain], "" if slain == Keeping.MINT else " Next hunt a %s one can come: %s." % [KEPT_WORDS[Keeping.above(slain)], dead_words(Keeping.above(slain))]], Palette.QUIET]
 
 
 ## Which keeping of a card is the best he has held, in words.
 static func best_words(saga: Saga, key: String) -> String:
 	var kept := saga.best_of(key)
 	var rarity := saga.rarest_of(key)
-	return "%sBest held: %s.%s" % ["Rarest held: %s. " % Keeping.RARE_WORDS[rarity].to_lower() if rarity > 0 else "", KEPT_WORDS[kept], "" if kept == Keeping.MINT else " A hunt can turn up one %s." % KEPT_WORDS[Keeping.above(kept)]]
+	return "%sBest held: %s.%s" % ["Rarest held: %s. " % Keeping.RARE_WORDS[rarity].to_lower() if rarity > 0 else "", KEPT_WORDS[kept], "" if kept == Keeping.MINT else " Next hunt it can come %s." % KEPT_WORDS[Keeping.above(kept)]]
 
 
 ## What a click on this rune does, or what stands between him and it.
@@ -181,7 +194,7 @@ static func rune_line(rune: Rune, bag: Saga) -> String:
 			return "You know it: a hunt can turn it up"
 		return "Your main rune: every hunt begins with it" if rune.id == bag.main_rune else "Click to make it your main rune"
 	var price := Saga.rune_price(rune)
-	return "Click to carve it for %d souls" % price if bag.souls >= price else "%d more souls carve it" % (price - bag.souls)
+	return "Click to buy it for %d souls" % price if bag.souls >= price else "%d more souls buy it" % (price - bag.souls)
 
 
 ## How far a boon is and what a rank gives, and what he has of it once that is more than one rank.

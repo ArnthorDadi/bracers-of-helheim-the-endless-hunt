@@ -38,6 +38,12 @@ const CARDS_OWED := "owed: cards"
 
 ## Taken from the bosses he fells, and spent on upgrades in the start menu.
 var souls := 0
+## Odin's card: after the first hunt of his that ends in a fall, Odin lends him his main rune as a mint legendary,
+## for one hunt, and takes it back when that hunt ends. Not lent yet, lent and not yet hunted with to its end, or
+## taken back; and which rune it was. It is never noted as held: it raises nothing.
+enum Lent { NOT, OUT, BACK }
+var lent := Lent.NOT
+var lent_rune: StringName = &""
 ## What the souls have bought.
 var boons := Boons.new()
 ## Ids of the runes he knows. Only these are found on a run.
@@ -170,6 +176,25 @@ func owe_cards_lesson() -> void:
 
 func owes_cards_lesson() -> bool:
 	return met.has(CARDS_OWED)
+
+
+## Odin lends him this rune. Once only: false when he has been lent one before.
+func lend(rune: StringName) -> bool:
+	if lent != Lent.NOT:
+		return false
+	lent = Lent.OUT
+	lent_rune = rune
+	_save()
+	return true
+
+
+## The hunt with Odin's card is over, and Odin has it again. False when none was out.
+func take_back() -> bool:
+	if lent != Lent.OUT:
+		return false
+	lent = Lent.BACK
+	_save()
+	return true
 
 
 ## He has had the lesson, or left it: either way it is not given again.
