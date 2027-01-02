@@ -1,7 +1,8 @@
 class_name FallScreen
 extends Control
-## The end of a run as a screen of its own: what `RunPage` sums up, and under it the ways on as carved buttons, so the
-## keys and the mouse both have something to choose.
+## The end of a run as a screen of its own: the saga's book open at what `RunPage` sums up, the card of who slew
+## him and those the hunt raised lying on its pages, and under it the ways on as carved buttons, so the keys and
+## the mouse both have something to choose.
 
 ## He goes back to the start menu.
 signal home
@@ -13,7 +14,12 @@ signal cards
 ## Seconds the page has stood before its buttons hear anything: the key that hurried him there chooses nothing.
 const DEAF := 0.35
 ## From the bottom of the screen up to the buttons.
-const FOOT := 76.0
+const FOOT := 68.0
+## Seconds between one raised card coming to the page and the next, and for each to come.
+const DEAL_STEP := 0.12
+const DEAL_TIME := 0.3
+## How each card on the page is turned, by its place: nobody lays cards down straight.
+const TURNS: Array[float] = [-0.06, 0.03, -0.02, 0.05, -0.04]
 const GAP := 56
 ## Seconds the page stands before what the hunt raised is shown over it.
 const RAISE_AT := 1.8
@@ -32,6 +38,11 @@ var raised: Array[Array] = []
 var keep: Saga
 var raise := RaisedView.new()
 var _raise_shown := false
+## The card of who slew him, on the left page: the boss's when he won. Null when that has no card.
+var slain: DealtCard
+## Those the hunt raised, on the right page, the first few of them.
+var found: Array[DealtCard] = []
+var _cards := Control.new()
 ## A line over the buttons at the end of his first hunt, which then also offers him his cards. Empty for none. Set
 ## before `fell` or `show_ending`.
 var lesson := ""
@@ -51,6 +62,8 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	_buttons.add_theme_constant_override("separation", GAP)
 	_buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_cards)
 	add_child(_buttons)
 	add_child(raise)
 	raise.done.connect(func() -> void:
@@ -64,7 +77,15 @@ func fell(level: Level, killer: String) -> void:
 	_ending = false
 	page = RunPage.new()
 	page.show_fall(level, killer)
-	_offer_page()
+	var title := ""
+	for enemy: Draugr in level.enemies:
+		if is_instance_valid(enemy) and enemy.spoken_name() == killer:
+			title = (enemy as Boss).title if enemy is Boss else enemy.card_title()
+			break
+	# Named by his card already: nobody of that name need stand there still.
+	if title == "" and Cards.enemies().has(killer):
+		title = killer
+	_offer_page(title)
 
 
 ## The run is won, and he is fetched.
@@ -72,7 +93,7 @@ func show_ending(level: Level) -> void:
 	_ending = true
 	page = RunPage.new()
 	page.show_win(level)
-	_offer_page()
+	_offer_page(Foes.bosses()[Level.boss_of(level.depth)].title)
 
 
 ## What the hunt raised is still to be shown, or is being shown.
@@ -89,10 +110,19 @@ func hurry_raise() -> void:
 		raise.hurry()
 
 
-func _offer_page() -> void:
+func _offer_page(slain_title: String) -> void:
 	_raise_shown = false
+	_clear_cards()
+	var deck := Cards.new(keep) if keep != null else null
+	# Only a card that is his: one he has not met would lie face down.
+	if deck != null and Cards.enemies().has(slain_title) and deck.has(Cards.Kind.ENEMIES, slain_title):
+		slain = _lay(deck, Cards.Kind.ENEMIES, slain_title, -1, -1)
+		page.has_card = true
 	for one: Array in raised:
 		page.raised.append(RaisedView.words_of(one))
+		var place := Cards.at_key(one[0])
+		if deck != null and found.size() < RunPage.MOST_FOUND and not place.is_empty():
+			found.append(_lay(deck, place[0], place[1], one[2], one[4] if RaisedView.is_rarer(one) else -1))
 	Sound.hush(true)
 	var ways := [["Hunt again", &"use", again], ["Back to the menu", &"restart", home]]
 	if lesson != "":
@@ -111,6 +141,43 @@ func hurries(event: InputEvent) -> bool:
 	if event.is_pressed() and not event.is_echo() and not moves and page.skip() and is_instance_valid(player.last_scene):
 		player.last_scene.finish()
 	return true
+
+
+## A card on the page: seen, not chosen.
+func _lay(deck: Cards, kind: int, key: Variant, kept: int, rare: int) -> DealtCard:
+	var card := DealtCard.new()
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.focus_mode = Control.FOCUS_NONE
+	card.modulate.a = 0.0
+	_cards.add_child(card)
+	CardFace.dress(card, deck, kind, key, kept, rare)
+	return card
+
+
+func _clear_cards() -> void:
+	for card: Node in _cards.get_children():
+		_cards.remove_child(card)
+		card.queue_free()
+	slain = null
+	found.clear()
+
+
+## Each card where the page has it, as far up as the book has come.
+func _place_cards() -> void:
+	if slain != null:
+		var at := page.slain_place(size)
+		slain.position = Vector2(at.x, at.y)
+		slain.scale = Vector2.ONE * at.z
+		slain.rotation = -0.045
+		slain.modulate.a = 1.0 if page.page_age() >= 0.0 else 0.0
+	for i: int in found.size():
+		var at := page.found_place(size, i)
+		# Dealt one after another, from a little above.
+		var come := ease(clampf((page.found_for() - i * DEAL_STEP) / DEAL_TIME, 0.0, 1.0), 0.4)
+		found[i].position = Vector2(at.x, at.y - (1.0 - come) * 40.0)
+		found[i].scale = Vector2.ONE * at.z * (1.0 + (1.0 - come) * 0.25)
+		found[i].rotation = TURNS[i % TURNS.size()]
+		found[i].modulate.a = come
 
 
 func close_ending() -> void:
@@ -174,6 +241,7 @@ func _shut() -> void:
 	visible = false
 	raise.visible = false
 	raised = []
+	_clear_cards()
 	if page != null:
 		page = null
 		_ending = false
@@ -199,6 +267,7 @@ func _process(_delta: float) -> void:
 		_shut()
 		return
 	page.update(clock.call())
+	_place_cards()
 	_buttons.reset_size()
 	_buttons.position = Vector2((size.x - _buttons.size.x) / 2.0, size.y - FOOT)
 	if not _raise_shown and not covered and not raised.is_empty() and page.page_age() >= RAISE_AT:
@@ -226,6 +295,6 @@ func _draw() -> void:
 		if lesson != "" and _heard():
 			var font := ThemeDB.fallback_font
 			var wide := font.get_string_size(lesson, HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.LIST).x
-			var at := Vector2((size.x - wide) / 2.0, size.y - FOOT - 28.0)
+			var at := Vector2((size.x - wide) / 2.0, size.y - FOOT - 18.0)
 			draw_string_outline(font, at, lesson, HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.LIST, TypeScale.outline_of(TypeScale.LIST), Palette.outline())
 			draw_string(font, at, lesson, HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.LIST, Palette.LIT)

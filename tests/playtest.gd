@@ -3473,6 +3473,8 @@ func _check_fall() -> void:
 	elite.make_elite(2)
 	elite.damage = 1e9
 	player.health = 1.0
+	# Something for the hunt to have raised in his collection.
+	_main.keep.note_kill("Spearmen", Keeping.PLAIN, 1)
 	for i: int in 200:
 		await process_frame
 		if player.is_dead():
@@ -3480,6 +3482,7 @@ func _check_fall() -> void:
 	var page := screen.page
 	_expect("the killer is named: %s" % page._killer, page.words == RunPage.FALL_WORDS and page._killer.begins_with("Slain by an Ancient"))
 	_expect("the end is summed up: %s" % [page._numbers], page._numbers[0][2] == "3 of %d" % StageNumbers.length and page._numbers.size() == 5)
+	await _skip_raised()
 	for i: int in 900:
 		if screen.is_armed() and root.gui_get_focus_owner() != null:
 			break
@@ -3488,6 +3491,18 @@ func _check_fall() -> void:
 	_expect("then the ways on stand under it as buttons, the mark on the first, side by side and on the screen",
 		screen.is_armed() and ways.size() == 2 and root.gui_get_focus_owner() == ways[0]
 		and screen.get_global_rect().encloses(ways[0].get_global_rect()) and screen.get_global_rect().encloses(ways[1].get_global_rect()) and ways[0].get_global_rect().end.x <= ways[1].get_global_rect().position.x)
+	# The page is the saga's book, and his cards lie on it.
+	await _frames(40)
+	var book := page.book_rect(screen.size)
+	var left_page := Rect2(book.position, Vector2(book.size.x / 2.0, book.size.y))
+	var right_page := Rect2(book.position + Vector2(book.size.x / 2.0, 0.0), left_page.size)
+	_expect("the book lies open over the ways on, and the fight is seen behind it: %s" % book, Rect2(Vector2.ZERO, screen.size).encloses(book) and book.end.y <= ways[0].get_global_rect().position.y and RunPage.DIM < 0.7)
+	_expect("the one who slew him lies on its left page as his card: %s" % (screen.slain.title if screen.slain != null else "none"),
+		screen.slain != null and page.has_card and screen.slain.modulate.a == 1.0 and not screen.slain.face_down and Cards.enemies().has(screen.slain.title)
+		and left_page.encloses(Rect2(screen.slain.position, DealtCard.FACE * screen.slain.scale).grow(-12.0)))
+	_expect("what the hunt raised lies on its right page, each a card: %d of %d" % [screen.found.size(), page.raised.size()],
+		screen.found.size() == mini(page.raised.size(), RunPage.MOST_FOUND) and page.raised.size() >= 1 and page.raised_at >= 0.0
+		and screen.found.all(func(card: DealtCard) -> bool: return card.modulate.a == 1.0 and right_page.encloses(Rect2(card.position, DealtCard.FACE * card.scale).grow(-6.0))))
 	var to_menu := 0 if ways[0].text == "Back to the menu" else 1
 	await _press(&"ui_right")
 	var on_second: bool = root.gui_get_focus_owner() == ways[1]

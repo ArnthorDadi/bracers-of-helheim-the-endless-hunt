@@ -159,11 +159,24 @@ func _ends() -> void:
 	await _open()
 	_main.start_map(3, 11)
 	await _frames(60)
+	# A hunt with something to show for it: who he met, what he slew and what that raised.
+	_main.keep.meet("Draugr")
+	for slain: Array in [["Draugr", Keeping.PLAIN, 0], ["Spearmen", Keeping.PLAIN, 1], ["Archers", Keeping.MINT, 2]]:
+		_main.keep.note_kill(slain[0], slain[1], slain[2])
+	_main.player.tally.kills = 86
+	_main.player.tally.souls = 14
 	# One blow takes only a part of his health, and the next counts only a moment after.
 	while not _main.player.is_dead():
 		_main.player.take_damage(99999.0, true, "Draugr")
 		await process_frame
 	await _frames(600)
+	# Past what the hunt raised, card by card, to the page they are laid on.
+	for turn: int in 40:
+		if not _main.fall_screen.is_raising():
+			break
+		_main.fall_screen.hurry_raise()
+		await _frames(20)
+	await _frames(120)
 	await _shot("51_fall")
 	# What a hunt raised, shown over that page.
 	var bag := Saga.new()
@@ -179,6 +192,7 @@ func _ends() -> void:
 	await _open()
 	_main.start_map(StageNumbers.length, 11)
 	await _frames(30)
+	_main.keep.meet(Foes.bosses()[Level.boss_of(StageNumbers.length)].title)
 	_main.fall_screen.show_ending(_main.level)
 	_main._show_game_screen()
 	await _frames(600)
