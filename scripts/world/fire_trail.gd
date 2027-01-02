@@ -15,6 +15,8 @@ var _whose := ""
 var hand := &""
 ## Whether a burn keeps other blows from him for a moment, as a blow does.
 var spares := true
+## Seconds each flame burns.
+var life := LIFE
 ## Each is [place on the ground, seconds since it was lit].
 var _flames: Array[Array] = []
 var _tick_left := 0.0
@@ -53,7 +55,7 @@ func _process(delta: float) -> void:
 	_age += delta
 	for flame: Array in _flames:
 		flame[1] += delta
-	_flames = _flames.filter(func(flame: Array) -> bool: return flame[1] < LIFE)
+	_flames = _flames.filter(func(flame: Array) -> bool: return flame[1] < life)
 	if _flames.is_empty():
 		queue_free()
 		return
@@ -84,7 +86,7 @@ func _burn() -> void:
 func _draw() -> void:
 	for i: int in _flames.size():
 		var at := Iso.to_screen(_flames[i][0])
-		var left := minf(1.0, (LIFE - float(_flames[i][1])) / 0.7)
+		var left := minf(1.0, (life - float(_flames[i][1])) / 0.7)
 		var sway := sin(_age * 9.0 + i * 2.1)
 		draw_set_transform(at, 0.0, Iso.SQUASH)
 		draw_circle(Vector2.ZERO, WIDTH * left, Color(COLOR, 0.16 * left))

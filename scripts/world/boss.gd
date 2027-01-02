@@ -1,6 +1,8 @@
 class_name Boss
 extends Draugr
-## What all bosses share: an entrance, a roar, and calling the dead at 2/3 and 1/3 health.
+## What all bosses share: an entrance, a roar, calling the dead at 2/3 and 1/3 health, and a turn at half: from
+## there each fights in a way he did not before (has_turned). Once he has called, two of his blows can be on the
+## floor at once (has_called).
 ## One who ends a hunt calls the dead once more, and rages when she is nearly down (is_end).
 
 const ROAR_TIME := 0.8
@@ -13,6 +15,11 @@ const RAGE_STOP := 0.14
 const RAGE_SLOW := 0.6
 const RAGE_RING := 280.0
 const RAGE_COLOR := Color(1.5, 0.72, 0.6)
+## The share of his health at which the fight turns, the real seconds time stops for it, and the ring it sends out.
+const TURN_AT := 0.5
+const TURN_STOP := 0.1
+const TURN_RING := 220.0
+const TURN_COLOR := Color(1.0, 0.45, 0.35)
 
 var title := ""
 ## As in "Hrodvar has fallen".
@@ -20,6 +27,10 @@ var short_name := ""
 var subtitle := ""
 var is_end := false
 var is_raging := false
+## He is under half his health, and fights another way for it.
+var has_turned := false
+## What is said as he turns.
+var turn_text := ""
 ## Draugr called each time.
 var summoned := 8
 var call_text := ""
@@ -98,6 +109,8 @@ func wake() -> void:
 
 func _process(delta: float) -> void:
 	_roar_left = maxf(0.0, _roar_left - delta)
+	if not has_turned and health > 0.0 and health < max_health * TURN_AT:
+		_turn()
 	if is_end and not is_raging and health > 0.0 and health < max_health * RAGE_AT:
 		_rage()
 	super(delta * RAGE_SPEED if is_raging else delta)
@@ -136,6 +149,21 @@ func _rage() -> void:
 	level.hit_stop.strike(RAGE_STOP, RAGE_SLOW)
 	level.add_effect(Burst.create(ground, RAGE_RING, RAGE_COLOR))
 	level.message.emit("%s rages!" % short_name, Color(1.0, 0.45, 0.35))
+
+
+func _turn() -> void:
+	has_turned = true
+	_roar()
+	level.player.camera.shake(6.0)
+	level.hit_stop.strike(TURN_STOP, RAGE_SLOW)
+	level.add_effect(Burst.create(ground, TURN_RING, TURN_COLOR))
+	if turn_text != "":
+		level.message.emit(turn_text, TURN_COLOR)
+
+
+## Whether he has called the dead yet.
+func has_called() -> bool:
+	return _summons_left < _calls
 
 
 func _warn(warning: Node2D) -> void:
@@ -177,6 +205,7 @@ func _leave_body(fling: Vector2) -> void:
 	for warning: Variant in _warnings:
 		if is_instance_valid(warning):
 			warning.queue_free()
+	level.quench(title)
 	super(fling)
 
 

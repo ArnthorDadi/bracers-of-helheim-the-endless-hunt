@@ -31,6 +31,14 @@ const PROP_FREE := 3.0
 const LANDMARK_ROOM := 2.2
 ## Cells between the middles of two patches of mud that cannot touch.
 const MIRES_APART := 5
+## What stands in each lord's arena, how many, how far from its middle the outer and the inner of them, how much floor
+## each needs around it, and how far from a gate it stays.
+const COVER_OF: Dictionary[StringName, Cover.Kind] = {&"jarl": Cover.Kind.PILLAR, &"garm": Cover.Kind.BRAZIER, &"seer": Cover.Kind.STONE}
+const COVERS := 6
+const COVER_RING := 330.0
+const COVER_INNER := 0.62
+const COVER_BERTH := 110.0
+const COVER_FROM_GATE := 260.0
 ## What a drawing can name to stand on its floor (RoomTemplate.THINGS): a small thing, or a great one.
 const THINGS: Dictionary[StringName, int] = {
 	&"urn": Prop.Kind.URN, &"pillar": Prop.Kind.PILLAR, &"rune_stone": Prop.Kind.RUNE_STONE, &"ice_spikes": Prop.Kind.ICE_SPIKES,
@@ -70,6 +78,7 @@ func build() -> void:
 	_lay_mires()
 	_lay_plates()
 	_populate()
+	_stand_covers()
 
 
 func _build_walls() -> void:
@@ -333,6 +342,32 @@ func _populate() -> void:
 		for group: Array in room.groups:
 			muster(room, group[0], group[1], first.has(group[0]))
 	_plan_waves()
+
+
+## What stands in the lord's arena, in a ring around its middle: pillars for Hrodvar, braziers for Garm, rune stones
+## for Gullveig, and all three where they gather. None where no lord waits. Clear of the middle, where he stands and
+## calls the dead, and of the gates, where the hunter comes in.
+func _stand_covers() -> void:
+	if _level.boss == null:
+		return
+	var kinds: Array[Cover.Kind] = [COVER_OF.get(_level.boss.kind, Cover.Kind.PILLAR)]
+	if Bare.is_finale(_depth):
+		kinds = [Cover.Kind.PILLAR, Cover.Kind.BRAZIER, Cover.Kind.STONE]
+	var dice := RandomNumberGenerator.new()
+	dice.seed = _rng.seed * 29 + 811
+	var middle := _map.boss_at()
+	var gates := _map.gates().map(func(gate: Vector2i) -> Vector2: return DungeonMap.to_ground(Vector2(gate)))
+	var first := dice.randf() * TAU
+	for i: int in COVERS:
+		var at := middle + Vector2.from_angle(first + TAU * i / COVERS) * (COVER_RING if i % 2 == 0 else COVER_RING * COVER_INNER)
+		# On floor with floor all round it, so there is a way past on every side.
+		var is_open := range(8).all(func(side: int) -> bool: return _map.in_arena(DungeonMap.to_cell(at + Vector2.from_angle(TAU * side / 8.0) * COVER_BERTH)))
+		if not is_open or gates.any(func(gate: Vector2) -> bool: return gate.distance_to(at) < COVER_FROM_GATE):
+			continue
+		var cover := Cover.create(kinds[i % kinds.size()], at, _biome, dice.randi())
+		_actors.add_child(cover)
+		_level.covers.append(cover)
+		_map.props.append(at)
 
 
 ## Named ones around the middle of the arena, no two alike.

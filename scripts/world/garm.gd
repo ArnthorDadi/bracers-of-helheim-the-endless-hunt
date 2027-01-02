@@ -2,7 +2,10 @@ class_name Garm
 extends Boss
 ## Map boss: a hound the size of a horse. He charges the length of his arena along a strip he
 ## shows first, several times in a row once he is hurt, and snaps at whoever stands close. He
-## calls wolves where the others call draugr. After his last charge he is out of breath.
+## calls wolves where the others call draugr. After his last charge he is out of breath. Once he has called, that
+## last charge ends in his jaws: he bites where it ends, and shows that with the strip. From half his health the
+## ground burns where he has charged, in the first round too, and three times as long. A charge knocks over the
+## braziers of his hall, and breaks what else stands there.
 
 enum Attack { CHARGE, SNAP }
 
@@ -21,6 +24,12 @@ const SNAP_REST := 0.5
 ## By the second round of a run the ground burns where he has charged: what it takes each time, of his own blow.
 const FIRE_DAMAGE := 0.35
 const FIRE_GAP := 40.0
+## Once he has turned it burns this many times as long.
+const FIRE_LASTS := 3.0
+## The bite his last charge ends in, against the one he snaps with.
+const BITE_RADIUS := 105.0
+## How near the ring he showed he must get to bite there. Walls and what stands on the floor can hold him off it.
+const BITE_REACH := 90.0
 const COLOR := Color(1.0, 0.4, 0.25)
 
 var _attack := Attack.SNAP
@@ -28,6 +37,10 @@ var _to := Vector2.ZERO
 var _charges_left := 0
 var _charging := false
 var _bitten := false
+## Whether the charge he is on ends in his jaws.
+var _bites := false
+## Where: the end of his strip, as near as he can stand to it.
+var _bite_at := Vector2.ZERO
 var _fire: FireTrail
 var _lit_at := Vector2.INF
 ## Seconds of the charge still to run. Walls can hold him off the end of his strip, so time ends it.
@@ -38,6 +51,7 @@ var _heading := 1.0
 func setup(p_level: Fight, at: Vector2) -> void:
 	super(p_level, at)
 	short_name = "Garm"
+	turn_text = "Garm's road burns behind him!"
 	# He stands on stages 3, 6 and 9 too, so his words must not claim the end: the last stage has its own.
 	subtitle = "He guards the road to Hel"
 	call_text = "Garm calls his pack!"
@@ -80,8 +94,10 @@ func _think(delta: float) -> void:
 					_charging = true
 					_bitten = false
 					_fire = null
-					if has_learned():
+					if has_learned() or has_turned:
 						_fire = FireTrail.create_his(level, damage * FIRE_DAMAGE, title)
+						if has_turned:
+							_fire.life = FireTrail.LIFE * FIRE_LASTS
 						_fire.light(ground)
 						_lit_at = ground
 						# It goes out when he falls, as his warnings do.
@@ -110,6 +126,11 @@ func _begin_attack(attack: Attack, wait := -1.0) -> void:
 			_to = _to.move_toward(ground, 20.0)
 	_heading = 1.0 if _to.x >= ground.x else -1.0
 	_warn(Lane.create(ground, _to, CHARGE_WIDTH, _timer / ailments.speed_factor()))
+	# The last of them ends in his jaws, and the ring is full as he gets there.
+	_bites = has_called() and _charges_left <= 1 and not level.is_show
+	if _bites:
+		_bite_at = _to.move_toward(ground, radius + 30.0)
+		_warn(Telegraph.create(_bite_at, BITE_RADIUS, (_timer + ground.distance_to(_to) / CHARGE_SPEED) / ailments.speed_factor()))
 	level.sound(&"wolf_growl", ground)
 
 
@@ -127,16 +148,33 @@ func _charge(delta: float) -> void:
 		_bitten = true
 		player.take_damage(damage, true, title)
 		level.player.camera.shake(6.0)
+	# Whatever stands in his way holds him as a wall does, until he has put it over.
+	level.strike_covers(ground, radius + 20.0, damage * FIRE_DAMAGE, title)
 	_charge_left -= delta
 	if _charge_left > 0.0:
 		return
 	_charging = false
+	# Only where he showed it: held off the end of his strip, he bites nobody.
+	if _bites and ground.distance_to(_bite_at) <= BITE_REACH:
+		_bite()
+	_bites = false
 	_charges_left -= 1
 	if _charges_left > 0 and not player.is_dead() and level.map.has_line(ground, player.ground):
 		_begin_attack(Attack.CHARGE, TURN_TIME)
 	else:
 		_state = State.RECOVER
 		_timer = WINDED
+
+
+## In the ring he showed, where his charge ended. One blow for the whole charge: who was run down is not bitten too.
+func _bite() -> void:
+	level.add_effect(Burst.create(_bite_at, BITE_RADIUS, COLOR))
+	level.player.camera.shake(7.0)
+	level.sound(&"boss_slam", _bite_at)
+	var player := level.player
+	if not _bitten and not player.is_dead() and not player.is_dodging() and player.ground.distance_to(_bite_at) <= BITE_RADIUS:
+		_bitten = true
+		player.take_damage(damage, true, title)
 
 
 func _snap() -> void:
@@ -147,6 +185,7 @@ func _snap() -> void:
 	level.sound(&"boss_slam", ground)
 	if level.player.ground.distance_to(ground) <= SNAP_RADIUS:
 		level.player.take_damage(damage, true, title)
+	level.strike_covers(ground, SNAP_RADIUS * 0.7, damage * FIRE_DAMAGE, title)
 
 
 ## The whole animal is in one picture, as for a wolf.

@@ -582,7 +582,7 @@ func _walk_to_player(delta: float) -> void:
 	_walk_along(direction, delta)
 
 
-## Up to the first wall, or as far as `reach`.
+## Up to the first wall or the first thing that stands in its way in a lord's arena, or as far as `reach`.
 func _line_end(way: Vector2, reach: float) -> Vector2:
 	var end := ground
 	# From the very spot he stands on there is no way to him, and the line would never end.
@@ -590,7 +590,7 @@ func _line_end(way: Vector2, reach: float) -> Vector2:
 		way = Vector2.RIGHT
 	while end.distance_to(ground) < reach and not level.map.is_blocked(end + way * 20.0):
 		end += way * 10.0
-	return end
+	return level.line_to(ground, end)
 
 
 func _look(delta: float) -> void:

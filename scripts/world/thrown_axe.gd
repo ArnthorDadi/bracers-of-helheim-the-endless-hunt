@@ -62,6 +62,7 @@ func _process(delta: float) -> void:
 			queue_free()
 	elif _ground == _target:
 		if _hang_left == HANG_TIME:
+			_level.strike_covers(_ground, 14.0)
 			_lane = Lane.create(_ground, _thrower.ground, RADIUS, HANG_TIME)
 			_level.add_effect(_lane)
 		_hang_left -= delta
