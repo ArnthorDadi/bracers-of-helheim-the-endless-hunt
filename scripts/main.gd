@@ -83,6 +83,7 @@ func _ready() -> void:
 	pause_menu.left.connect(leave)
 	pause_menu.dev_wanted.connect(open_dev)
 	pause_menu.hints_wanted.connect(forget_lessons)
+	pause_menu.hunt = func() -> Level: return level
 	# Under every menu, over the game's own words.
 	fall_screen.player = player
 	fall_screen.keep = keep
