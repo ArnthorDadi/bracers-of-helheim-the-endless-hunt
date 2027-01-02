@@ -306,8 +306,9 @@ func draw_half(on: CanvasItem, fold: Vector2, way: float, lean := Vector2.ZERO, 
 
 
 ## Only the leaf that lies open on a half, with its stains and worn edge: what a turning leaf is printed from.
-func draw_leaf(on: CanvasItem, fold: Vector2, way: float, page := 0) -> void:
-	_draw(on, [_top(0 if way < 0.0 else 1, page)], fold, way, Vector2.ZERO)
+## `turn` leans it about `fold`, for a leaf that lies loose.
+func draw_leaf(on: CanvasItem, fold: Vector2, way: float, page := 0, turn := 0.0) -> void:
+	_draw(on, [_top(0 if way < 0.0 else 1, page)], fold, way, Vector2.ZERO, turn)
 
 
 ## The front of the shut book, from its spine at `spine`, as wide as `way` of itself.
@@ -315,12 +316,12 @@ func draw_front(on: CanvasItem, spine: Vector2, way := 1.0, lean := Vector2.ZERO
 	_draw(on, _front, spine, way, lean)
 
 
-func _draw(on: CanvasItem, layers: Array, from: Vector2, way: float, lean: Vector2) -> void:
+func _draw(on: CanvasItem, layers: Array, from: Vector2, way: float, lean: Vector2, turn := 0.0) -> void:
 	if absf(way) < 0.02:
 		return
 	for layer: Array in layers:
 		# The deeper a piece lies, the further it slides away from the pointer.
-		on.draw_set_transform(from - lean * SLIDE * float(layer[0]), 0.0, Vector2(way, 1.0))
+		on.draw_set_transform(from - lean * SLIDE * float(layer[0]), turn, Vector2(way, 1.0))
 		for piece: Array in layer[1]:
 			if piece.size() > 2:
 				on.draw_polygon(piece[0], piece[2])

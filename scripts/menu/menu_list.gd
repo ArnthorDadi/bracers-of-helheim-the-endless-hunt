@@ -22,6 +22,8 @@ var row_height := 46.0
 var font_size := 26
 ## True to draw the rows added from now on in the title's hand-cut letters.
 var carved := false
+## True with `carved` for a list that lies on paper: the rows are written with a pen, in ink.
+var inked := false
 ## For each button with colours of its own: [idle, lit].
 var _tints: Dictionary[Button, Array] = {}
 ## True while focus moves by itself, which should make no sound.
@@ -96,6 +98,20 @@ func _carve_label(label: Label, height: float, color: Callable) -> void:
 ## The chosen row, marked as every carved button is.
 func _mark(button: Button, color: Color, glow: float, words_at: float, height: float) -> void:
 	CarvedButton.draw_mark(button, color, glow, words_at, height)
+
+
+## A row of a list on paper: its words with a pen, and under the chosen one a stroke of the same ink.
+func _write(button: Button, ink: Color, at: Vector2, height: float) -> void:
+	var words := button.text.to_upper()
+	if button.has_focus():
+		var middle := Vector2(at.x - 13.0, button.size.y / 2.0)
+		var reach := height * 0.3
+		button.draw_colored_polygon([middle + Vector2(0, -reach), middle + Vector2(reach, 0), middle + Vector2(0, reach), middle + Vector2(-reach, 0)], ink)
+		var under := at.y + height + 6.0
+		button.draw_line(Vector2(at.x, under), Vector2(at.x + RuneTitle.width_of(words, height), under), Palette.faded(ink, 0.7), 1.5, true)
+	for stroke: PackedVector2Array in RuneTitle.strokes_of(words, at, height):
+		if stroke.size() >= 2:
+			button.draw_polyline(stroke, ink, height * 0.13, true)
 
 
 ## Gives a row colours of its own, as for one that destroys something.
@@ -279,9 +295,13 @@ func _style(button: Button) -> void:
 		# The box is not drawn: its alpha only says how brightly `_mark` draws the chosen row.
 		lit.draw_center = false
 		lit.border_width_left = 0
+		var on_paper := inked
 		button.draw.connect(func() -> void:
-			var tint: Array = _tints.get(button, [IDLE, LIT])
+			var tint: Array = _tints.get(button, [Palette.INK, Palette.inked(Palette.MADDER, Palette.PAGE)] if on_paper else [IDLE, LIT])
 			var at := Vector2(button.get_theme_stylebox(&"normal").content_margin_left + 2.0, (button.size.y - height) / 2.0)
+			if on_paper:
+				_write(button, tint[1] if button.has_focus() else tint[0], at, height)
+				return
 			if button.has_focus():
 				_mark(button, tint[1], lit.bg_color.a, at.x, height)
 			RuneTitle.carve(button, button.text.to_upper(), at, height, height * 0.16, tint[1] if button.has_focus() else tint[0]))

@@ -37,6 +37,15 @@ const SLAIN_SHARE := 0.98
 const FOUND_SHARE := 0.32
 const FOUND_STEP := 86.0
 const MOST_FOUND := 5
+## A hunt still going is one loose page: its size, how it leans, how dark the fight behind it is, and how far
+## under its top the rows of its menu begin.
+const LEAF := Vector2(460.0, 636.0)
+const LEAN := -0.022
+const LEAF_DIM := 0.45
+const MENU_TOP := 84.0
+## How far the rag of its tear sticks out, and which of the book's leaves it is stained as.
+const TEAR := 9.0
+const LEAF_PAGE := 58
 const RED := Palette.DANGER
 ## A boss with no more than this share of his health left was nearly down, and the page says so.
 const NEAR := 0.25
@@ -65,6 +74,7 @@ var raised_at := -1.0
 ## The card of who slew him lies on the left page: the words make room for it.
 var has_card := false
 var _book := OpenBook.new()
+var _leaf_art := BookArt.new()
 
 
 ## The last of the run is down.
@@ -222,13 +232,108 @@ func _draw_band(canvas: CanvasItem, size: Vector2, seen: float) -> void:
 		canvas.draw_polygon(PackedVector2Array([Vector2(0, top), Vector2(size.x, top), Vector2(size.x, bottom), Vector2(0, bottom)]), PackedColorArray([from, from, to, to]))
 
 
-func _draw_book(canvas: CanvasItem, size: Vector2) -> void:
+## The hunt as it stands, for a page that is there at once: nothing is counted up, nothing sounds.
+func show_now(level: Level) -> void:
+	_count(level)
+	# He is still in it.
+	_numbers[0][0] = "Stage"
+	_age = _page_at + 60.0
+
+
+## Where the rows of a menu begin on the loose page, which leans: the menu leans with it.
+func menu_place(size: Vector2) -> Vector2:
+	return size / 2.0 + Vector2(-LEAF.x / 2.0 + 44.0, -LEAF.y / 2.0 + MENU_TOP).rotated(LEAN)
+
+
+## Where the loose page lies, before it leans.
+func leaf_rect(size: Vector2) -> Rect2:
+	return Rect2((size - LEAF) / 2.0, LEAF)
+
+
+## A hunt still going, on one page torn out of the saga and held up over the fight, which is seen on both sides
+## of it: its heading, room for a menu `menu_tall` high, then what the hunt has come to and what he carries.
+func draw_paused(canvas: CanvasItem, size: Vector2, heading: String, menu_tall: float) -> void:
+	canvas.draw_rect(Rect2(Vector2.ZERO, size), Palette.faded(Palette.DARK, LEAF_DIM))
+	canvas.draw_set_transform(size / 2.0, LEAN)
+	var leaf := Rect2(-LEAF / 2.0, LEAF)
+	_draw_leaf(canvas, leaf, size / 2.0)
+	var top := leaf.position.y
+	var faint := Palette.faded(Palette.INK, 0.35)
+	var ink := _inked(Palette.TEXT)
+	_pen(canvas, heading, Vector2(-RuneTitle.width_of(heading, 26.0) / 2.0, top + 30.0), 26.0, ink, 3.2)
+	var x := leaf.position.x + 38.0
+	var end := leaf.end.x - 32.0
+	canvas.draw_line(Vector2(x, top + 70.0), Vector2(end, top + 70.0), faint, 1.0, true)
+	var y := top + MENU_TOP + menu_tall + 16.0
+	canvas.draw_line(Vector2(x, y), Vector2(end, y), faint, 1.0, true)
+	_pen(canvas, "THIS HUNT", Vector2(x, y + 14.0), 11.0, Palette.faded(ink, 0.9), 1.3)
+	y = _draw_ledger(canvas, x, end, y + 54.0) + 20.0
+	_pen(canvas, "YOU CARRY", Vector2(x, y - 12.0), 11.0, Palette.faded(ink, 0.9), 1.3)
+	_draw_carried_named(canvas, Rect2(x, y + 10.0, end - x, leaf.end.y - 16.0 - y - 10.0), 3)
+	canvas.draw_set_transform(Vector2.ZERO)
+
+
+## One old leaf of the saga's own skin, stained and worn as the book's leaves are, torn out along its left side,
+## folded once and since flattened.
+func _draw_leaf(canvas: CanvasItem, leaf: Rect2, middle: Vector2) -> void:
+	var torn := RandomNumberGenerator.new()
+	torn.seed = 7
+	# What was left of it along the tear: under the leaf, and ragged.
+	var rag := PackedVector2Array([leaf.position + Vector2(TEAR + 4.0, 6.0), Vector2(leaf.position.x + TEAR + 4.0, leaf.end.y - 6.0)])
+	var y := leaf.end.y - 10.0
+	while y > leaf.position.y + 10.0:
+		rag.append(Vector2(leaf.position.x + torn.randf_range(0.0, TEAR), y))
+		y -= torn.randf_range(7.0, 16.0)
+	var shadow := PackedVector2Array()
+	for point: Vector2 in rag:
+		shadow.append(point + Vector2(5.0, 8.0))
+	canvas.draw_colored_polygon(shadow, Color(0.0, 0.0, 0.0, 0.35))
+	canvas.draw_colored_polygon(rag, Palette.PAGE.darkened(0.12))
+	rag.append(rag[0])
+	canvas.draw_polyline(rag, Palette.faded(Palette.INK, 0.45), 1.2, true)
+	# The leaf itself is cut as a leaf of the book is, from where it was sewn in.
+	_leaf_art.cut(Vector2(leaf.size.x - TEAR + BookArt.EDGE, leaf.size.y + BookArt.EDGE * 2.0))
+	_leaf_art.draw_leaf(canvas, middle + (leaf.position + Vector2(TEAR, -BookArt.EDGE)).rotated(LEAN), 1.0, LEAF_PAGE, LEAN)
+	canvas.draw_set_transform(middle, LEAN)
+	# It was carried folded.
+	var fold := leaf.position.y + leaf.size.y * 0.52
+	canvas.draw_line(Vector2(leaf.position.x + TEAR + 2.0, fold), Vector2(leaf.end.x - 4.0, fold + 3.0), Palette.faded(Palette.INK, 0.13), 2.0, true)
+	canvas.draw_line(Vector2(leaf.position.x + TEAR + 2.0, fold + 2.0), Vector2(leaf.end.x - 4.0, fold + 5.0), Color(1.0, 1.0, 1.0, 0.1), 1.0, true)
+
+
+## The build, each thing with its name, in columns. What has no room is counted in the last place.
+func _draw_carried_named(canvas: CanvasItem, room: Rect2, columns: int) -> void:
+	if _carried.is_empty():
+		_ink(canvas, "Nothing yet", room.position + Vector2(0.0, 16.0), TypeScale.BODY, Palette.faded(Palette.INK, 0.6))
+		return
+	var step := 30.0
+	var gap := 10.0
+	var rows := maxi(1, floori(room.size.y / step))
+	var places := rows * columns
+	var column := (room.size.x - gap * (columns - 1)) / columns
+	for i: int in mini(_carried.size(), places):
+		var at := room.position + Vector2((i % columns) * (column + gap), (i / columns) * step)
+		if i == places - 1 and _carried.size() > places:
+			_ink(canvas, "and %d more" % (_carried.size() - places + 1), at + Vector2(0.0, 18.0), TypeScale.SMALL, Palette.faded(Palette.INK, 0.7))
+			break
+		(_carried[i][0] as Callable).call(canvas, Rect2(at, Vector2(24.0, 24.0)))
+		_ink(canvas, ChoiceCard.fit(_carried[i][1], TypeScale.SMALL, column - 30.0), at + Vector2(30.0, 17.0), TypeScale.SMALL, Palette.INK)
+
+
+## The book's two halves where it lies. Returns the top of its fold.
+func _open_book(canvas: CanvasItem, size: Vector2) -> Vector2:
 	_book.rect = book_rect(size)
 	var half := _book.half_size()
 	_book.art.cut(half)
 	var fold := _book.rect.position + Vector2(half.x, 0.0)
 	_book.art.draw_half(canvas, fold, 1.0, Vector2.ZERO, OpenBook.BARE_PAGE + 3)
 	_book.art.draw_half(canvas, fold, -1.0, Vector2.ZERO, OpenBook.BARE_PAGE + 2)
+	return fold
+
+
+func _draw_book(canvas: CanvasItem, size: Vector2) -> void:
+	var fold := _open_book(canvas, size)
+	var half := _book.half_size()
 	var top := _book.rect.position.y + BookArt.EDGE
 	var foot := _book.rect.end.y - BookArt.EDGE
 	var faint := Palette.faded(Palette.INK, 0.35)
@@ -250,7 +355,22 @@ func _draw_book(canvas: CanvasItem, size: Vector2) -> void:
 	canvas.draw_line(Vector2(right - 110.0, top + 36.0), Vector2(right + 110.0, top + 36.0), faint, 1.0, true)
 	var x := fold.x + 34.0
 	var end := _book.rect.end.x - BookArt.EDGE - 30.0
-	var y := top + 70.0
+	var y := _draw_ledger(canvas, x, end, top + 70.0)
+	var rest := smoothstep(0.75, 1.05, page_age())
+	if rest <= 0.0:
+		return
+	y += 26.0
+	var column := (end - x - 24.0) / 2.0
+	_draw_bars(canvas, "DAMAGE YOU DID", _dealt, Vector2(x, y), column, rest)
+	_draw_bars(canvas, "WHAT HURT YOU", _hurt, Vector2(x + column + 24.0, y), column, rest)
+	if not raised.is_empty() and raised_at >= 0.0:
+		var seen := clampf(found_for() / 0.4, 0.0, 1.0)
+		var said := "FOUND THIS HUNT" if raised.size() <= MOST_FOUND else "FOUND THIS HUNT: %d" % raised.size()
+		_pen(canvas, said, Vector2(x, found_place(size, 0).y - 26.0), 11.0, Palette.faded(_inked(Palette.TEXT), seen * 0.9), 1.3)
+
+
+## The hunt's numbers, one under another from `x` to `end`. Returns where the next line would stand.
+func _draw_ledger(canvas: CanvasItem, x: float, end: float, y: float) -> float:
 	for i: int in _numbers.size():
 		var number: Array = _numbers[i]
 		var since := page_age() - _number_at(i)
@@ -273,17 +393,7 @@ func _draw_book(canvas: CanvasItem, size: Vector2) -> void:
 			var from := x + TitleCard.width_of(number[0], TypeScale.LIST) + 10.0
 			canvas.draw_dashed_line(Vector2(from, y - 4.0), Vector2(end - wide - 10.0, y - 4.0), Palette.faded(Palette.INK, 0.35 * seen), 1.0, 3.0)
 		y += ROW
-	var rest := smoothstep(0.75, 1.05, page_age())
-	if rest <= 0.0:
-		return
-	y += 26.0
-	var column := (end - x - 24.0) / 2.0
-	_draw_bars(canvas, "DAMAGE YOU DID", _dealt, Vector2(x, y), column, rest)
-	_draw_bars(canvas, "WHAT HURT YOU", _hurt, Vector2(x + column + 24.0, y), column, rest)
-	if not raised.is_empty() and raised_at >= 0.0:
-		var seen := clampf(found_for() / 0.4, 0.0, 1.0)
-		var said := "FOUND THIS HUNT" if raised.size() <= MOST_FOUND else "FOUND THIS HUNT: %d" % raised.size()
-		_pen(canvas, said, Vector2(x, found_place(size, 0).y - 26.0), 11.0, Palette.faded(_inked(Palette.TEXT), seen * 0.9), 1.3)
+	return y
 
 
 ## The build in pictures, in a row at the foot of the left page.

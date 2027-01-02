@@ -3841,7 +3841,18 @@ func _check_title() -> void:
 	await _press(&"ui_cancel")
 	_expect("Esc pauses", paused and _main.pause_menu.visible)
 	await _screenshot("pause")
+	# The pause is one page torn out of the saga, and the fight is seen on both sides of it.
+	var pause := _main.pause_menu
+	var leaf := pause.page_rect()
+	var ways_on: Array[Control] = pause._page.stops()
+	_expect("a loose page lies over the fight at this hunt, and no wider than half of it: %s, stage %s" % [leaf, pause._sum._numbers[0][2]],
+		pause.on_page() and Rect2(Vector2.ZERO, pause.size).encloses(leaf) and leaf.size.x < pause.size.x / 2.0 and RunPage.LEAF_DIM < 0.5
+		and pause._sum._numbers[0][1] == _main.level.depth and pause._sum.page_age() > 10.0)
+	_expect("the ways on are written on it, the mark on the first: %d" % ways_on.size(),
+		ways_on.size() == 4 and pause._page.inked and root.gui_get_focus_owner() == ways_on[0]
+		and ways_on.all(func(row: Control) -> bool: return leaf.encloses(Rect2(row.global_position, Vector2(RuneTitle.width_of(row.text.to_upper(), 21.0) + 40.0, row.size.y)))))
 	await _choose("Settings")
+	_expect("its settings are a list over the dark, not on the page", not pause.on_page())
 	var before := _main._darkness.color
 	for slider: Node in root.find_children("*", "HSlider", true, false):
 		if (slider as HSlider).is_visible_in_tree():
@@ -3854,7 +3865,7 @@ func _check_title() -> void:
 	await _press(&"ui_cancel")
 	_expect("Esc leaves the controls for settings", paused and _has_button("Controls"))
 	await _press(&"ui_cancel")
-	_expect("Esc leaves settings first", paused and _has_button("Continue"))
+	_expect("Esc leaves settings first, for the page", paused and _has_button("Continue") and pause.on_page())
 	await _press(&"ui_cancel")
 	_expect("Esc resumes", not paused and not _main.pause_menu.visible)
 	# What a boss pays is his at once, whatever becomes of the run.
