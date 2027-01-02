@@ -676,7 +676,7 @@ func _print_label() -> void:
 	var grade_wide := _wide(font, GRADE_OF, TypeScale.LEAD)
 	var right := paper.end.x - 8.0
 	_words_on.draw_string(font, Vector2(right - grade_wide, paper.end.y - 5.0), GRADE_OF, HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.LEAD, Palette.INK)
-	var small := 11
+	var small := TypeScale.SMALLEST
 	var word_wide := _wide(font, GRADE, small)
 	_words_on.draw_string(font, Vector2(right - grade_wide - 8.0 - word_wide, paper.end.y - 6.0), GRADE, HORIZONTAL_ALIGNMENT_LEFT, -1, small, Palette.INK)
 	var room := paper.size.x - grade_wide - word_wide - 32.0
@@ -709,7 +709,9 @@ func _print_sports(kind: String) -> void:
 			Rect2(panel.position.x, hole.position.y, hole.position.x - panel.position.x, hole.size.y), Rect2(hole.end.x, hole.position.y, panel.end.x - hole.end.x, hole.size.y)]:
 		_words_on.draw_rect(part, team)
 	_words_on.draw_rect(panel, Palette.INK, false, 2.0)
-	_words_on.draw_string(font, Vector2(20.0, 31.0), fit(kind.to_upper(), TypeScale.SMALL, size.x - 100.0), HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.SMALL, page())
+	# On a pale panel the page's colour would not be read: ink there.
+	var kind_ink := page() if Palette.contrast(page(), team) >= Palette.contrast(Palette.INK, team) else Palette.INK
+	_words_on.draw_string(font, Vector2(20.0, 31.0), fit(kind.to_upper(), TypeScale.SMALL, size.x - 100.0), HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.SMALL, kind_ink)
 	var top := hole.end.y - 12.0
 	var ribbon: PackedVector2Array = [Vector2(6.0, top + 8.0), Vector2(size.x - 6.0, top), Vector2(size.x - 6.0, top + 28.0), Vector2(6.0, top + 36.0)]
 	_words_on.draw_colored_polygon(ribbon, Palette.INK)
@@ -757,7 +759,7 @@ func _print_woodcut(kind: String, kind_tint: Color) -> void:
 	_words_on.draw_polyline(scroll + PackedVector2Array([scroll[0]]), Palette.INK, 2.0)
 	var wide := right - left - 26.0
 	var shown := title.to_upper()
-	var sizes: Array[int] = [TypeScale.LIST, TypeScale.BODY, TypeScale.SMALL, 12, 11]
+	var sizes: Array[int] = [TypeScale.LIST, TypeScale.BODY, TypeScale.SMALL, TypeScale.SMALLEST]
 	var name_size := _name_size(font, shown, wide, sizes)
 	# A long name is set closer before it is cut short.
 	for closer: float in [1.0, 0.0]:

@@ -123,7 +123,7 @@ func _draw() -> void:
 	var ink := Palette.faded(plain, (out - 0.7) / 0.3)
 	var letters := TypeScale.SMALL
 	var font := ThemeDB.fallback_font
-	var small := letters - 3
+	var small := TypeScale.SMALLEST
 	var counted := font.get_string_size(count, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x + (6.0 if count != "" else 0.0)
 	var room := size.x - cut - 14.0 - counted - sign_room
 	var said := words if font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x <= room else words.split(" ")[0]
