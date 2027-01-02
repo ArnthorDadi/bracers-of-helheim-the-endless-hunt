@@ -184,7 +184,8 @@ func add_slider(text: String, value: float, action: Callable) -> HSlider:
 	amount.add_theme_font_size_override("font_size", 20)
 	amount.add_theme_constant_override("outline_size", 5)
 	amount.add_theme_color_override("font_outline_color", Palette.outline())
-	amount.add_theme_color_override("font_color", IDLE)
+	# Small, and over whatever the screen behind shows: the brightest of the plain colours.
+	amount.add_theme_color_override("font_color", Palette.TEXT)
 	var tell := func(now: float) -> void: amount.text = "%d%%" % roundi(now * 100.0)
 	tell.call(value)
 	slider.value_changed.connect(tell)
@@ -195,7 +196,7 @@ func add_slider(text: String, value: float, action: Callable) -> HSlider:
 			row.draw_rect(Rect2(Vector2.ZERO, Vector2(4, row.size.y)), LIT))
 	for change: Signal in [slider.focus_entered, slider.focus_exited]:
 		change.connect(row.queue_redraw)
-		change.connect(func() -> void: amount.add_theme_color_override("font_color", LIT if slider.has_focus() else IDLE))
+		change.connect(func() -> void: amount.add_theme_color_override("font_color", LIT if slider.has_focus() else Palette.TEXT))
 	if carved:
 		_carve_label(label, row_height * 0.5, func() -> Color: return LIT if slider.has_focus() else IDLE)
 		slider.focus_entered.connect(label.queue_redraw)

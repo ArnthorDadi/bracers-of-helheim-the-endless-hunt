@@ -13,7 +13,7 @@ static func draw(on: CanvasItem, which: Array, signed: Array, places: Array, off
 			var tag := PackedVector2Array([box.position + Vector2(-6, -8), box.position + Vector2(40, -8), box.position + Vector2(34, 1), box.position + Vector2(40, 10), box.position + Vector2(-6, 10)])
 			on.draw_colored_polygon(tag, Palette.DANGER)
 			on.draw_polyline(tag, Palette.INK, 1.5)
-			on.draw_string(ThemeDB.fallback_font, box.position + Vector2(-2, 6), "NEW", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Palette.INK)
+			on.draw_string(ThemeDB.fallback_font, box.position + Vector2(-2, 6), "NEW", HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.SMALLEST, Palette.INK)
 		# A star that shines at the top right corner of one that is better kept than when he last looked.
 		if signed[i][3]:
 			var at := box.position + Vector2(box.size.x - 5.0, 5.0)

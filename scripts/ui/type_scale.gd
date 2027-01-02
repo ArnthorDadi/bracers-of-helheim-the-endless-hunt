@@ -14,6 +14,8 @@ const LEAD := 22
 const LIST := 18
 const BODY := 16
 const SMALL := 14
+## Print on a card or a tag, where SMALL has no room. Nothing is written smaller: at 1080 lines it is 18 pixels.
+const SMALLEST := 12
 
 const PLAIN: Array[int] = [BANNER, HEADING, BUTTON, LEAD, LIST, BODY, SMALL]
 

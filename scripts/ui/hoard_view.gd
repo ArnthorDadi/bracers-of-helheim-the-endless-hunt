@@ -185,7 +185,7 @@ func _draw_his(font: Font) -> void:
 		if rune != null:
 			draw_texture_rect(RuneArt.texture(rune), tile.grow(-3.0), false)
 			draw_string(font, at + Vector2(38, 13), rune.title, HORIZONTAL_ALIGNMENT_LEFT, HIS_WIDE - 40.0, TypeScale.SMALL, rune.color)
-		draw_string(font, at + Vector2(38, 13 if rune == null else 28), line[1], HORIZONTAL_ALIGNMENT_LEFT, HIS_WIDE - 40.0, 12, Palette.TEXT)
+		draw_string(font, at + Vector2(38, 13 if rune == null else 28), line[1], HORIZONTAL_ALIGNMENT_LEFT, HIS_WIDE - 40.0, TypeScale.SMALLEST, Palette.TEXT)
 		at.y += 40.0
 	at.y += 22.0
 	draw_string(font, at, "You", HORIZONTAL_ALIGNMENT_LEFT, HIS_WIDE, TypeScale.BODY, GOLD)
