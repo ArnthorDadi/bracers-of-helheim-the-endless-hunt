@@ -160,6 +160,7 @@ func _run() -> void:
 	if _part == "learn":
 		await _check_first_hunt()
 		await _check_card_lesson()
+		await _check_meet_card()
 	if _part == "rooms":
 		await _check_shut_rooms()
 		await _check_shrine_and_waves()
@@ -506,8 +507,14 @@ func _check_first_hunt() -> void:
 	_expect("he has moved: that lesson is done, and its keys go", met.has("lesson: move") and not level.lessons.has(&"move") and move._fading)
 	_expect("the first room of the dead holds one of them: %d" % level.foes_in(first).size(), level.lesson == &"hammer" and level.foes_in(first).size() == 1 and level.foes_in(first)[0].kind == &"draugr" and level._ambushes_in(first).is_empty())
 	_expect("and a line says how he strikes: %s" % hud.lesson_words(), hud.lesson_words().contains("Strike") and level.shut_room == first)
-	await _frames(60)
-	_expect("no card for one who has no trick", not _main.meet_view.visible and not paused)
+	# He stirs a breath after the room shuts (Level.ENTRY_BREATH), and the card comes a moment after that.
+	await _frames(95)
+	var first_card := _main.meet_view
+	_expect("the first of the dead has a card too: %s" % first_card.heading, first_card.visible and paused and first_card.heading == "Draugr" and first_card._said.text.contains("claw")
+		and first_card.rows() == 1 and first_card._stage.shown is Draugr)
+	first_card.go_on()
+	await _frames(3)
+	_expect("Enter, and the fight goes on", not first_card.visible and not paused and met.has("Draugr"))
 	await _fell_room(first)
 	_expect("it falls, the room opens, and the line is gone", level.shut_room == null and met.has("lesson: hammer") and hud.lesson_words() == "")
 	var second := _next_fight()
@@ -4072,11 +4079,14 @@ func _check_menu_pages() -> void:
 	var stops: int = shelf._lines.filter(func(row: Array) -> bool: return row.any(func(stop: Control) -> bool: return stop.visible)).size()
 	for line: int in stops:
 		await _press(&"ui_down")
+		var on := root.gui_get_focus_owner()
+		reached[on] = true
+		# One alone on its line has no one beside it to step to: at a leaf's edge the key walks off to the next leaf.
+		if shelf._lines.any(func(row: Array) -> bool: return row.has(on) and row.size() > 1):
+			await _press(&"ui_right")
+			await _press(&"ui_left")
 		reached[root.gui_get_focus_owner()] = true
-		await _press(&"ui_right")
-		await _press(&"ui_left")
-		reached[root.gui_get_focus_owner()] = true
-	_expect("the keys reach every line of a tab and come round to Done", reached.size() == stops and root.gui_get_focus_owner() == shelf._done)
+	_expect("the keys reach every line of a tab and come round to Done: %d of %d" % [reached.size(), stops], reached.size() == stops and root.gui_get_focus_owner() == shelf._done)
 	shelf.show_tab(tabs.SIDES)
 	(shelf.card(&"nifl") as Control).grab_focus()
 	await process_frame
@@ -4791,14 +4801,15 @@ func _check_tips() -> void:
 	_main.player._grace_left = 100.0
 	_main.start_map(7, 11)
 	await process_frame
-	var plain := level.enemies.filter(func(enemy: Draugr) -> bool: return enemy.tip == "" and not enemy is Boss)
+	var plain := level.enemies.filter(func(enemy: Draugr) -> bool: return enemy.tip_title == "Draugr")
 	level.wake(plain[0])
-	_expect("a plain draugr needs no tip", hud._tips.is_empty())
+	_expect("a plain draugr has a tip as the others have", hud._tips.size() == 1 and hud._tips[0][0] == "Draugr")
+	_expect("a boss has none: his card says his own way", level.enemies.all(func(enemy: Draugr) -> bool: return not enemy is Boss or enemy.tip == ""))
 	var kinds := {}
 	for enemy: Draugr in level.enemies:
 		if enemy.tip != "":
 			kinds[enemy.tip_title] = enemy
-	_expect("every kind with a trick has a tip: %s" % [kinds.keys()], ["Archers", "Bloated draugr", "Wolves", "Chanters", "Shield-bearers", "Hexers"].all(func(title: String) -> bool: return kinds.has(title)))
+	_expect("every kind with a trick has a tip: %s" % [kinds.keys()], ["Draugr", "Archers", "Bloated draugr", "Wolves", "Chanters", "Shield-bearers", "Hexers"].all(func(title: String) -> bool: return kinds.has(title)))
 	for enemy: Draugr in kinds.values():
 		level.wake(enemy)
 	_expect("each is told once, however many wake", hud._tips.size() == kinds.size() and _main.player.inventory.saga.met.size() == kinds.size())
@@ -4814,6 +4825,75 @@ func _check_tips() -> void:
 		level.wake(enemy)
 	var known := kinds.keys()
 	_expect("and are not told again on the next map", hud._tips.all(func(tip: Array) -> bool: return tip[0] != first) and hud._tips.filter(func(tip: Array) -> bool: return known.has(tip[0])).size() == kinds.size() - 1)
+	await _close()
+
+
+## The card of one he sees for the first time: it shows him though he has fallen since, it names what he does in rows, and
+## the row that is marked is what he does on its stage.
+func _check_meet_card() -> void:
+	await _open()
+	var level := _main.level
+	var card := _main.meet_view
+	level.cards = true
+	Build.set_deathless(true)
+	_main.start_map(3, 11)
+	await _frames(30)
+	var muspel := level.spawn(Foes.of(&"muspel").scene(), _main.player.ground + Vector2(150, 40))
+	level.wake(muspel)
+	muspel.take_hit({&"physical": 100000.0}, Vector2.ZERO)
+	await _frames(int(Main.MEET_WAIT * 60.0) + 20)
+	_expect("one who fell the moment he was seen is shown on his card all the same: %s" % card.heading, not is_instance_valid(muspel) or muspel.health <= 0.0)
+	_expect("and he stands on its stage", card.visible and paused and card.heading == "Sons of Muspel" and card._stage.shown is Muspel)
+	_expect("a row for each thing he does, none marked, and he does it all by himself: %d" % card.rows(), card.rows() == Foes.titled("Sons of Muspel").does.size() and card.rows() == 3 and card.marked() == -1
+		and card._stage._how == ShowStage.BY_HIMSELF and card.hint.contains("Arrows"))
+	await _frames(int(MeetView.DEAF * 60.0) + 5)
+	var down := InputEventAction.new()
+	down.action = &"ui_down"
+	down.pressed = true
+	Input.parse_input_event(down)
+	await _frames(3)
+	_expect("down marks the first row", card.marked() == 0)
+	await _move_mouse(card._rows[2].get_global_rect().get_center(), Vector2.ZERO)
+	_expect("the mouse marks the row it is over: %d" % card.marked(), card.marked() == 2)
+	await _move_mouse(card._stage.get_global_rect().get_center(), Vector2.ZERO)
+	_expect("and off the rows the mark stays where it was", card.marked() == 2 and card.visible)
+	Input.action_press(&"move_up")
+	var up := InputEventAction.new()
+	up.action = &"move_up"
+	up.pressed = true
+	root.push_input(up, true)
+	await process_frame
+	Input.action_release(&"move_up")
+	_expect("the keys he moves with step through them as the arrows do", card.marked() == 1)
+	await _mouse(card._rows[0].get_global_rect().get_center(), true)
+	await _mouse(card._rows[0].get_global_rect().get_center(), false)
+	_expect("a tap on a row marks it, and the card stays", card.visible and card.marked() == 0)
+	await _mouse(card._stage.get_global_rect().get_center(), true)
+	await _mouse(card._stage.get_global_rect().get_center(), false)
+	await _frames(3)
+	_expect("a click anywhere else goes on", not card.visible and not paused)
+	# One whose trick is what his death does.
+	var bloated := level.spawn(Foes.of(&"bloated").scene(), _main.player.ground + Vector2(150, 40))
+	level.wake(bloated)
+	await _frames(int(Main.MEET_WAIT * 60.0) + 20)
+	_expect("the bloated have two rows", card.visible and card.heading == "Bloated draugr" and card.rows() == 2)
+	card.mark(1)
+	var first_shown := card._stage.shown
+	_expect("the marked row says how he is shown: he falls", card._stage._how == ShowStage.FALLS and first_shown is Bloated)
+	await _frames(int((ShowStage.FALLS_AFTER + 0.5) * 60.0))
+	_expect("on the stage he falls", not is_instance_valid(first_shown) or first_shown.health <= 0.0)
+	await _frames(int((ShowStage.FALLEN_FOR - 0.2) * 60.0))
+	_expect("and then it starts over with another", card._stage.shown is Bloated and card._stage.shown != first_shown and card._stage.shown.health > 0.0)
+	_expect("nothing on the stage reached the hunter", _main.player.health == _main.player.max_health())
+	card.go_on()
+	await _frames(3)
+	# A plain one who is an elite, on the card of his plain kind: the card shows the kind.
+	var swift := level.spawn(Foes.of(&"draugr").scene(), _main.player.ground + Vector2(150, 40))
+	swift.make_elite(0)
+	_expect("an elite without a trait keeps the name of his kind", swift.tip_title == "Draugr" and ShowStage.likeness(swift).elite == -1)
+	swift.make_elite(3)
+	_expect("one with a trait is kept as the elite he is", swift.tip_title == "Volatile elites" and ShowStage.likeness(swift).elite == 3)
+	Build.set_deathless(false)
 	await _close()
 
 

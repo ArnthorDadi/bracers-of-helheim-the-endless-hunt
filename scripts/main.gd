@@ -39,7 +39,8 @@ var teaches := false
 ## Seconds he sees one he has not met before its card stops the fight.
 const MEET_WAIT := 0.45
 var meet_view := MeetView.new()
-## Those whose card is still to come, each [enemy, title, words], and in how long.
+## Those whose card is still to come, each [his likeness, title, words], and in how long. One who falls in that moment
+## is shown all the same.
 var _to_meet: Array[Array] = []
 var _meet_in := 0.0
 ## The lessons of a first hunt, in the order they are given, and the name each is kept under once he has done it.
@@ -105,7 +106,7 @@ func _ready() -> void:
 	level.met.connect(func(enemy: Draugr, title: String, words: Array[String]) -> void:
 		if _to_meet.is_empty():
 			_meet_in = MEET_WAIT
-		_to_meet.append([enemy, title, words]))
+		_to_meet.append([ShowStage.likeness(enemy), title, words]))
 	# Over it, for it stays while he chooses.
 	exp_bar = ExpBar.create(hud, level_view)
 	$Interface.add_child(exp_bar)
@@ -335,8 +336,7 @@ func _tick_meetings() -> void:
 		return
 	if not player.is_dead():
 		for one: Array in _to_meet:
-			# One who fell in that moment is still told of: his card stands empty.
-			meet_view.meet(level, one[0] if is_instance_valid(one[0]) else null, one[1], one[2])
+			meet_view.meet(level, one[0], one[1], one[2])
 	_to_meet.clear()
 
 

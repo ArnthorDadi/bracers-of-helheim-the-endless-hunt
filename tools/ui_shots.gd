@@ -139,7 +139,7 @@ func _run_screens() -> void:
 	# The first of the dead there that has a card.
 	for enemy: Draugr in _main.level.enemies:
 		if enemy.tip != "":
-			_main.meet_view.meet(_main.level, enemy, enemy.tip_title, [enemy.tip] as Array[String])
+			_main.meet_view.meet(_main.level, ShowStage.likeness(enemy), enemy.tip_title, [enemy.tip] as Array[String])
 			break
 	await _seconds(2.0)
 	await _shot("35_meet")

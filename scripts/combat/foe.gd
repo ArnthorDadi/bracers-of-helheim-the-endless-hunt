@@ -20,10 +20,15 @@ var damage := 0.0
 var speed := 0.0
 ## What one of them is called, with the name of the place's dead (Lore.FOLK) where it says so.
 var spoken := "%s"
-## The name on its card, and what to do about it. A save knows it by this name, so it must never change. Empty for a
-## kind without a trick.
+## The name on its card, and what to do about it. A save knows it by this name, so it must never change. Empty for an
+## elite that does nothing of its own.
 var title := ""
 var advice := ""
+## What it does, one row for each thing, on the card of one seen for the first time: each [a picture of RuneArt, what it
+## is called, what it is, how a stage shows it]. How is one of the ways of ShowStage, written out: "" by himself, "near"
+## and "far" with the hunter right before him or well away, "falls" so that what his death does is seen, "company"
+## with two wounded draugr beside him.
+var does: Array = []
 ## What a lord has learned by the second round.
 var learned := ""
 ## Its place among the cards of the dead. 0 for one who has none there; the lords come after all others.

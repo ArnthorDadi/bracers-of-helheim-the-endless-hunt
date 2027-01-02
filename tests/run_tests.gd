@@ -1844,8 +1844,15 @@ func _test_foes() -> void:
 				or carded != (foe.title != "") or carded != (foe.advice != "") or (foe.learned != "") != (foe.rank == Foe.Rank.BOSS) or Foes.of(foe.id) != foe:
 			odd.append(foe.id)
 	_check("every kind of the dead has all that is told of it", odd, [] as Array[StringName])
+	# The card of one seen for the first time has a row for each thing he does. A lord's words say it.
+	var rowless: Array[StringName] = []
+	for foe: Foe in Foes.all:
+		var rows_fit := foe.does.all(func(row: Array) -> bool: return row.size() == 4 and RuneArt.PICTURES.has(row[0]) and row[1] != "" and row[2] != "" and row[3] in [&"", &"near", &"far", &"falls", &"company"])
+		if (foe.page > 0) != (not foe.does.is_empty()) or not rows_fit:
+			rowless.append(foe.id)
+	_check("every kind with a card of its own says what it does, each with a picture and a way to show it", rowless, [] as Array[StringName])
 	# A save knows them by these names, and the lords by their order.
-	_check("the names a save knows them by stand, the lords last", Foes.with_cards().map(func(foe: Foe) -> String: return foe.title), ["Spearmen", "Leapers", "Archers", "Wolves", "Shield-bearers", "Bloated draugr", "Hexers", "Chanters",
+	_check("the names a save knows them by stand, the lords last", Foes.with_cards().map(func(foe: Foe) -> String: return foe.title), ["Draugr", "Spearmen", "Leapers", "Archers", "Wolves", "Shield-bearers", "Bloated draugr", "Hexers", "Chanters",
 		"Seidkonur", "Sons of Muspel", "Volatile elites", "Twin-souled elites", "Hrodvar, the Barrow Jarl", "Gullveig, the Bone Seer", "Garm, Hound of Hel"])
 
 
