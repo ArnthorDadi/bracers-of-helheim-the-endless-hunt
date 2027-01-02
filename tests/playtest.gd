@@ -3771,6 +3771,13 @@ func _check_title() -> void:
 	await _screenshot("title_first")
 
 	await _choose("Settings")
+	# The settings are a form on an old leaf, which lies on the screen whole.
+	var title: Title = root.find_children("*", "Title", true, false)[0]
+	var form: MenuList = title._page
+	var leaf_at := Rect2(form.global_position + form.sheet_rect().position, form.sheet_rect().size)
+	_expect("the settings are written in ink on an old leaf, all of it on the screen, in groups: %s" % leaf_at,
+		form is SettingsMenu and form.sheet and form.inked and not form.carved and Rect2(Vector2.ZERO, title.size).encloses(leaf_at)
+		and form.get_children().filter(func(row: Node) -> bool: return row is Label and ["Sound", "Screen", "Play"].has((row as Label).text)).size() == 3)
 	await _choose("Damage numbers")
 	await _choose("V-Sync")
 	await _screenshot("title_settings")
@@ -3852,7 +3859,8 @@ func _check_title() -> void:
 		ways_on.size() == 4 and pause._page.inked and root.gui_get_focus_owner() == ways_on[0]
 		and ways_on.all(func(row: Control) -> bool: return leaf.encloses(Rect2(row.global_position, Vector2(RuneTitle.width_of(row.text.to_upper(), 21.0) + 40.0, row.size.y)))))
 	await _choose("Settings")
-	_expect("its settings are a list over the dark, not on the page", not pause.on_page())
+	_expect("its settings are a form on a leaf of their own, all of it on the screen", not pause.on_page() and pause._page.sheet and pause._page.inked
+		and Rect2(Vector2.ZERO, pause.size).encloses(Rect2(pause._page.global_position + pause._page.sheet_rect().position, pause._page.sheet_rect().size)))
 	var before := _main._darkness.color
 	for slider: Node in root.find_children("*", "HSlider", true, false):
 		if (slider as HSlider).is_visible_in_tree():

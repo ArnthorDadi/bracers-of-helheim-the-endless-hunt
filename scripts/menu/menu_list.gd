@@ -15,6 +15,9 @@ const MARGIN := 14.0
 ## How far the chosen button steps out.
 const STEP := 14.0
 const GLOW := 0.13
+## How far the leaf under a list reaches past it, and which of the book's leaves it is stained as.
+const SHEET_PAD := Vector2(30.0, 18.0)
+const SHEET_PAGE := 31
 const PRESS_GLOW := 0.6
 
 var row_height := 46.0
@@ -22,8 +25,14 @@ var row_height := 46.0
 var font_size := 26
 ## True to draw the rows added from now on in the title's hand-cut letters.
 var carved := false
-## True with `carved` for a list that lies on paper: the rows are written with a pen, in ink.
+## True for a list that lies on paper: its words are ink. With `carved` the rows are written large with a pen;
+## without, they are plain small letters, as a form is filled in.
 var inked := false
+## True to lay an old leaf of the saga under the whole list, a little larger than it.
+var sheet := false
+var _sheet_art: BookArt
+## The knob of a slider on paper, by its colour.
+static var _knobs: Dictionary[Color, ImageTexture] = {}
 ## For each button with colours of its own: [idle, lit].
 var _tints: Dictionary[Button, Array] = {}
 ## True while focus moves by itself, which should make no sound.
@@ -36,6 +45,48 @@ var _flashes: Dictionary[Button, float] = {}
 
 func _init() -> void:
 	add_theme_constant_override("separation", 6)
+	resized.connect(queue_redraw)
+
+
+func _draw() -> void:
+	if not sheet:
+		return
+	if _sheet_art == null:
+		_sheet_art = BookArt.new()
+	var box := sheet_rect()
+	_sheet_art.cut(Vector2(box.size.x + BookArt.EDGE, box.size.y + BookArt.EDGE * 2.0))
+	_sheet_art.draw_leaf(self, box.position - Vector2(0.0, BookArt.EDGE), 1.0, SHEET_PAGE)
+
+
+## Where the leaf under the list lies, from the list's own corner.
+func sheet_rect() -> Rect2:
+	return Rect2(-SHEET_PAD, size + SHEET_PAD * 2.0)
+
+
+static func ink_red() -> Color:
+	return Palette.inked(Palette.MADDER, Palette.PAGE)
+
+
+## Letters drawn with a pen.
+static func _pen(canvas: CanvasItem, words: String, at: Vector2, tall: float, ink: Color, wide: float) -> void:
+	for stroke: PackedVector2Array in RuneTitle.strokes_of(words, at, tall):
+		if stroke.size() >= 2:
+			canvas.draw_polyline(stroke, ink, wide, true)
+
+
+## The name of a few rows that belong together, small, with a thin line under it. Only on paper.
+func add_group(text: String) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.custom_minimum_size = Vector2(0, 22)
+	for state: String in ["font_color", "font_outline_color"]:
+		label.add_theme_color_override(state, Color.TRANSPARENT)
+	label.draw.connect(func() -> void:
+		_pen(label, label.text.to_upper(), Vector2(MARGIN, 9.0), 10.0, Palette.faded(Palette.INK, 0.85), 1.3)
+		label.draw_line(Vector2(MARGIN, label.size.y - 3.0), Vector2(label.size.x, label.size.y - 3.0), Palette.faded(Palette.INK, 0.3), 1.0, true))
+	add_child(label)
+	label.modulate.a = 0.0
+	return label
 
 
 func _process(delta: float) -> void:
@@ -78,8 +129,14 @@ func add_heading(text: String, font_size: int = 30) -> Label:
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_constant_override("outline_size", 6)
 	label.add_theme_color_override("font_outline_color", Palette.outline())
+	if inked:
+		var tall := font_size * 0.7
+		for state: String in ["font_color", "font_outline_color"]:
+			label.add_theme_color_override(state, Color.TRANSPARENT)
+		label.draw.connect(func() -> void: _pen(label, label.text.to_upper(), Vector2(MARGIN, (label.size.y - tall) / 2.0), tall, Palette.INK, tall * 0.12))
+		label.custom_minimum_size.x = RuneTitle.width_of(text.to_upper(), tall) + MARGIN + 8.0
 	# A sentence stays in the plain letters: the cut ones are for a few words.
-	if carved and text.length() <= HEADING_WORDS:
+	elif carved and text.length() <= HEADING_WORDS:
 		_carve_label(label, font_size * 0.8, func() -> Color: return Color.WHITE)
 	add_child(label)
 	label.modulate.a = 0.0
@@ -130,8 +187,8 @@ func add_note(text: String, color: Color = NOTE) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.add_theme_font_size_override("font_size", 15)
-	label.add_theme_color_override("font_color", color)
-	label.add_theme_constant_override("outline_size", 5)
+	label.add_theme_color_override("font_color", Palette.faded(Palette.INK, 0.75) if inked and color == NOTE else color)
+	label.add_theme_constant_override("outline_size", 0 if inked else 5)
 	label.add_theme_color_override("font_outline_color", Palette.outline())
 	var inset := StyleBoxEmpty.new()
 	inset.content_margin_left = MARGIN + STEP
@@ -177,14 +234,15 @@ func add_switch(text: String, on: bool, action: Callable) -> Button:
 func add_slider(text: String, value: float, action: Callable) -> HSlider:
 	var row := HBoxContainer.new()
 	# Cut letters are wider, and every slider must start at the same place.
+	var on_paper := inked and not carved
 	row.custom_minimum_size = Vector2(560 if carved else 490, row_height)
 	var label := Label.new()
 	label.text = text
 	label.custom_minimum_size = Vector2(260 if carved else 190, 0)
-	label.add_theme_font_size_override("font_size", 24)
-	label.add_theme_constant_override("outline_size", 6)
+	label.add_theme_font_size_override("font_size", font_size if on_paper else 24)
+	label.add_theme_constant_override("outline_size", 0 if on_paper else 6)
 	label.add_theme_color_override("font_outline_color", Palette.outline())
-	label.add_theme_color_override("font_color", IDLE)
+	label.add_theme_color_override("font_color", Palette.INK if on_paper else IDLE)
 	var inset := Control.new()
 	inset.custom_minimum_size = Vector2(10, 0)
 	var slider := HSlider.new()
@@ -197,29 +255,31 @@ func add_slider(text: String, value: float, action: Callable) -> HSlider:
 	var amount := Label.new()
 	amount.custom_minimum_size = Vector2(58, 0)
 	amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	amount.add_theme_font_size_override("font_size", 20)
-	amount.add_theme_constant_override("outline_size", 5)
+	amount.add_theme_font_size_override("font_size", 17 if on_paper else 20)
+	amount.add_theme_constant_override("outline_size", 0 if on_paper else 5)
 	amount.add_theme_color_override("font_outline_color", Palette.outline())
 	# Small, and over whatever the screen behind shows: the brightest of the plain colours.
-	amount.add_theme_color_override("font_color", Palette.TEXT)
+	amount.add_theme_color_override("font_color", Palette.INK if on_paper else Palette.TEXT)
+	if on_paper:
+		_ink_slider(slider)
 	var tell := func(now: float) -> void: amount.text = "%d%%" % roundi(now * 100.0)
 	tell.call(value)
 	slider.value_changed.connect(tell)
 	# The chosen row is marked like a chosen button: a lit bar at its left and a faint glow, not only lit words.
 	row.draw.connect(func() -> void:
 		if slider.has_focus():
-			row.draw_rect(Rect2(Vector2.ZERO, row.size), Color(0.9, 0.55, 0.2, GLOW))
-			row.draw_rect(Rect2(Vector2.ZERO, Vector2(4, row.size.y)), LIT))
+			row.draw_rect(Rect2(Vector2.ZERO, row.size), Palette.faded(ink_red(), 0.1) if on_paper else Color(0.9, 0.55, 0.2, GLOW))
+			row.draw_rect(Rect2(Vector2.ZERO, Vector2(4, row.size.y)), ink_red() if on_paper else LIT))
 	for change: Signal in [slider.focus_entered, slider.focus_exited]:
 		change.connect(row.queue_redraw)
-		change.connect(func() -> void: amount.add_theme_color_override("font_color", LIT if slider.has_focus() else Palette.TEXT))
+		change.connect(func() -> void: amount.add_theme_color_override("font_color", (ink_red() if on_paper else LIT) if slider.has_focus() else (Palette.INK if on_paper else Palette.TEXT)))
 	if carved:
 		_carve_label(label, row_height * 0.5, func() -> Color: return LIT if slider.has_focus() else IDLE)
 		slider.focus_entered.connect(label.queue_redraw)
 		slider.focus_exited.connect(label.queue_redraw)
 	else:
-		slider.focus_entered.connect(func() -> void: label.add_theme_color_override("font_color", LIT))
-		slider.focus_exited.connect(func() -> void: label.add_theme_color_override("font_color", IDLE))
+		slider.focus_entered.connect(func() -> void: label.add_theme_color_override("font_color", ink_red() if on_paper else LIT))
+		slider.focus_exited.connect(func() -> void: label.add_theme_color_override("font_color", Palette.INK if on_paper else IDLE))
 	slider.mouse_entered.connect(slider.grab_focus)
 	# The whole row is the target, its name included: pointing at "Sound" picks the Sound slider.
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -231,6 +291,35 @@ func add_slider(text: String, value: float, action: Callable) -> HSlider:
 	add_child(row)
 	row.modulate.a = 0.0
 	return slider
+
+
+## A slider on paper: a thin line of ink, filled in red as far as it is set, and a drawn knob.
+func _ink_slider(slider: HSlider) -> void:
+	var line := StyleBoxFlat.new()
+	line.bg_color = Palette.faded(Palette.INK, 0.35)
+	line.content_margin_top = 1.0
+	line.content_margin_bottom = 1.0
+	slider.add_theme_stylebox_override("slider", line)
+	var filled := StyleBoxFlat.new()
+	filled.bg_color = ink_red()
+	filled.content_margin_top = 1.5
+	filled.content_margin_bottom = 1.5
+	for state: String in ["grabber_area", "grabber_area_highlight"]:
+		slider.add_theme_stylebox_override(state, filled)
+	slider.add_theme_icon_override("grabber", _knob(Palette.INK))
+	slider.add_theme_icon_override("grabber_highlight", _knob(ink_red()))
+
+
+static func _knob(color: Color) -> ImageTexture:
+	if not _knobs.has(color):
+		var side := 16
+		var image := Image.create(side, side, false, Image.FORMAT_RGBA8)
+		for y: int in side:
+			for x: int in side:
+				var far := Vector2(x + 0.5 - side / 2.0, y + 0.5 - side / 2.0).length()
+				image.set_pixel(x, y, Palette.faded(color, clampf(side / 2.0 - 1.0 - far, 0.0, 1.0)))
+		_knobs[color] = ImageTexture.create_from_image(image)
+	return _knobs[color]
 
 
 ## Everything the keys can stop at, top to bottom.
@@ -287,6 +376,15 @@ func _style(button: Button) -> void:
 	button.focus_entered.connect(_tick)
 	_steps[button] = 0.0
 	_flashes[button] = 0.0
+	if inked and not carved:
+		# Plain ink, no edge around the letters: paper is pale enough.
+		button.add_theme_constant_override("outline_size", 0)
+		for state: String in ["font_color", "font_pressed_color"]:
+			button.add_theme_color_override(state, Palette.INK)
+		for state: String in ["font_hover_color", "font_focus_color", "font_hover_pressed_color"]:
+			button.add_theme_color_override(state, ink_red())
+		lit.bg_color = Palette.faded(ink_red(), GLOW)
+		lit.border_color = ink_red()
 	if carved:
 		# The words stay, unseen, for the size of the row and for anyone reading the tree.
 		for state: String in ["font_color", "font_pressed_color", "font_hover_color", "font_focus_color", "font_hover_pressed_color", "font_outline_color"]:

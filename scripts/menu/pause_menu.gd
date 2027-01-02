@@ -2,7 +2,7 @@ class_name PauseMenu
 extends Control
 ## Shown with Esc during a run. The owner pauses the game while this is open. In a hunt it is one page torn
 ## out of the saga and held up over the fight: the ways on written at its top, and under them what the hunt has
-## come to and what he carries. Its settings are a list over the dark, as from the title.
+## come to and what he carries. Its settings are a form on a leaf of its own, as from the title.
 
 signal resumed
 signal left
@@ -26,7 +26,8 @@ func _draw() -> void:
 	if on_page():
 		_sum.draw_paused(self, size, "PAUSED", _page.get_combined_minimum_size().y if _page != null else 0.0)
 	else:
-		draw_rect(Rect2(Vector2.ZERO, size), Palette.dim())
+		# Its settings lie on a leaf of their own: the fight is seen beside that one too.
+		draw_rect(Rect2(Vector2.ZERO, size), Palette.faded(Palette.DARK, RunPage.LEAF_DIM) if _page != null and _page.sheet else Palette.dim())
 
 
 ## The list lies on the loose page, and not on the dark.
@@ -89,8 +90,9 @@ func _show_settings() -> void:
 	_in_settings = true
 	_in_controls = false
 	var menu := SettingsMenu.new()
-	# Cut letters, as when it is opened from the title: one look for both.
-	menu.carved = true
+	# On an old leaf, as when it is opened from the title: one look for both.
+	menu.inked = true
+	menu.sheet = true
 	menu.closed.connect(back)
 	menu.controls_wanted.connect(_show_controls)
 	menu.changed.connect(settings_changed.emit)
@@ -101,8 +103,9 @@ func _show_settings() -> void:
 func _show_controls() -> void:
 	_in_controls = true
 	var menu := ControlsMenu.new()
-	# Cut letters, as when it is opened from the title: one look for both.
-	menu.carved = true
+	# On an old leaf, as when it is opened from the title: one look for both.
+	menu.inked = true
+	menu.sheet = true
 	menu.closed.connect(back)
 	_swap(menu)
 
@@ -117,5 +120,8 @@ func _swap(page: MenuList) -> void:
 	if on_page():
 		page.position = _sum.menu_place(size)
 		page.rotation = RunPage.LEAN
+	elif page.sheet:
+		var needs := page.get_combined_minimum_size()
+		page.position = ((size - needs) / 2.0).max(MenuList.SHEET_PAD + Vector2(4.0, 4.0))
 	queue_redraw()
 	page.focus_first()

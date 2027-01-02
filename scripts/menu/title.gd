@@ -128,7 +128,9 @@ func _open_screen(page: ScreenFrame) -> void:
 
 func show_settings() -> void:
 	var menu := SettingsMenu.new()
-	menu.carved = true
+	# A form, filled in on an old leaf: the gate behind it is too busy to read rows against.
+	menu.inked = true
+	menu.sheet = true
 	menu.can_wipe = SaveFile.can_read(save_path)
 	menu.closed.connect(show_menu)
 	menu.controls_wanted.connect(show_controls)
@@ -139,7 +141,8 @@ func show_settings() -> void:
 
 func show_controls() -> void:
 	var menu := ControlsMenu.new()
-	menu.carved = true
+	menu.inked = true
+	menu.sheet = true
 	menu.closed.connect(show_settings)
 	_open(menu)
 
