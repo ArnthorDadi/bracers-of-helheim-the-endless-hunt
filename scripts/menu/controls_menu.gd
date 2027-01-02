@@ -9,6 +9,8 @@ const ASK := "Press a key or mouse button.  Esc: keep %s"
 const HINT := "Choose a row to change its key."
 ## How wide a row of two columns is, on paper.
 const COLUMNS := 440.0
+## What is drawn as the mouse itself, and which of its buttons is inked: -1 the left, 1 the right, 0 neither.
+const MICE: Dictionary[String, int] = {"Left click": -1, "Right click": 1, "Mouse": 0}
 ## Rows that are told, not chosen: [what is done, with what].
 const FIXED: Array[Array] = [["Aim", "Mouse"], ["Menu, or back", "Esc"]]
 
@@ -70,11 +72,64 @@ func _two_columns(row: Control, told: bool) -> void:
 		var line := row.size.y / 2.0 + 6.0
 		row.draw_string(font, Vector2(left, line), words.substr(0, cut), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, ink)
 		var key := words.substr(cut + 3)
-		var wide := font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-		var box := Rect2(row.size.x - 10.0 - wide - 16.0, 3.0, wide + 16.0, row.size.y - 6.0)
-		row.draw_rect(box, Palette.faded(ink, 0.08))
-		row.draw_rect(box, Palette.faded(ink, 0.55), false, 1.0)
-		row.draw_string(font, Vector2(box.position.x + 8.0, line - 1.0), key, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, ink))
+		var end := row.size.x - 10.0
+		var middle := row.size.y / 2.0
+		if MICE.has(key):
+			_draw_mouse(row, Vector2(end - 9.0, middle), MICE[key], ink)
+		else:
+			_draw_stone(row, key, end, middle, ink, hash(words.substr(0, cut))))
+
+
+## A key is a small stone with its sign cut in it: no edge of it straight, lying a little askew, thick at its
+## foot. `end` is its right side.
+func _draw_stone(row: Control, key: String, end: float, middle: float, ink: Color, luck: int) -> void:
+	var font := ThemeDB.fallback_font
+	var dice := RandomNumberGenerator.new()
+	dice.seed = luck
+	var wide := maxf(font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 16.0, 26.0)
+	var half := Vector2(wide / 2.0, row.size.y / 2.0 - 3.0)
+	var stone := PackedVector2Array()
+	# Round the stone, its corners cut off and every point a little out of place.
+	var cut := 4.0
+	for point: Vector2 in [Vector2(-half.x, -half.y + cut), Vector2(-half.x + cut, -half.y), Vector2(half.x - cut, -half.y), Vector2(half.x, -half.y + cut),
+			Vector2(half.x, half.y - cut), Vector2(half.x - cut, half.y), Vector2(-half.x + cut, half.y), Vector2(-half.x, half.y - cut)]:
+		stone.append(point + Vector2(dice.randf_range(-1.1, 1.1), dice.randf_range(-1.1, 1.1)))
+	row.draw_set_transform(Vector2(end - half.x, middle), dice.randf_range(-0.06, 0.06))
+	var foot := PackedVector2Array()
+	for point: Vector2 in stone:
+		foot.append(point + Vector2(0.5, 2.5))
+	row.draw_colored_polygon(foot, Palette.faded(ink, 0.75))
+	row.draw_colored_polygon(stone, Palette.PAGE.lightened(0.22))
+	stone.append(stone[0])
+	row.draw_polyline(stone, ink, 1.4, true)
+	row.draw_string(font, Vector2(-wide / 2.0 + 8.0, 5.0), key, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, ink)
+	row.draw_set_transform(Vector2.ZERO)
+
+
+## The mouse, drawn as the thing itself, tail and all: the button that is meant is inked in. `pressed` is -1 for
+## its left one, 1 for its right, 0 for the whole of it.
+func _draw_mouse(row: Control, at: Vector2, pressed: int, ink: Color) -> void:
+	var body := PackedVector2Array()
+	for step: int in 25:
+		var turn := TAU * step / 24.0
+		body.append(at + Vector2(cos(turn) * 7.5, sin(turn) * 10.5 + 1.0))
+	row.draw_colored_polygon(body, Palette.PAGE.lightened(0.22))
+	if pressed != 0:
+		var button := PackedVector2Array([at + Vector2(0.0, -9.5), at + Vector2(0.0, -1.5)])
+		for step: int in 7:
+			var turn := PI + (PI / 2.0) * step / 6.0 if pressed < 0 else -(PI / 2.0) * step / 6.0
+			button.append(at + Vector2(cos(turn) * 7.5, sin(turn) * 10.5 + 1.0) if pressed < 0 else at + Vector2(cos(turn) * 7.5, sin(turn) * 10.5 + 1.0))
+		if pressed > 0:
+			button = PackedVector2Array([at + Vector2(0.0, -1.5), at + Vector2(0.0, -9.5)])
+			for step: int in 7:
+				var turn := -PI / 2.0 + (PI / 2.0) * step / 6.0
+				button.append(at + Vector2(cos(turn) * 7.5, sin(turn) * 10.5 + 1.0))
+		row.draw_colored_polygon(button, MenuList.ink_red())
+	row.draw_polyline(body, ink, 1.4, true)
+	row.draw_line(at + Vector2(-7.3, -1.0), at + Vector2(7.3, -1.0), ink, 1.2, true)
+	row.draw_line(at + Vector2(0.0, -9.5), at + Vector2(0.0, -1.0), ink, 1.2, true)
+	# Its tail, which no mouse is without.
+	row.draw_polyline([at + Vector2(0.0, -9.5), at + Vector2(-2.0, -12.0), at + Vector2(-8.0, -11.0), at + Vector2(-13.0, -6.0), at + Vector2(-17.0, -8.0), at + Vector2(-21.0, -5.0)], ink, 1.2, true)
 
 
 ## The row of this action now takes the next key or mouse button.
