@@ -56,6 +56,12 @@ Level up, the hoard, and the card that shows an enemy he meets for the first tim
 - **The hoard** opens its own way: the wait guards the key that turns all its cards over at once, and Esc leaves only once they are turned.
 - **The card of an enemy** has nothing to choose: accept, a click or Esc goes on to the next one met, or back to the fight.
 
+## Lessons
+
+- **A lesson points and never locks.** A light goes round the next thing to choose, and every other choice and way out works as ever.
+- **It is given once.** Doing it or leaving it ends it. "Show hints again" brings it back at the same place in a hunt.
+- **The collection's lesson** is owed from the end of a first hunt, and is given when he next opens the collection. It opens with the mark on a card, not on Done, so one press too many does not leave it unread. A save from before it has nothing owed.
+
 ## Backdrop and the HUD
 
 - **A full screen hides the HUD** and the minimap, and dims the game behind it to one strength.

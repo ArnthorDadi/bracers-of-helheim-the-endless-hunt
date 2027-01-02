@@ -159,6 +159,7 @@ func _run() -> void:
 		await _check_rounds()
 	if _part == "learn":
 		await _check_first_hunt()
+		await _check_card_lesson()
 	if _part == "rooms":
 		await _check_shut_rooms()
 		await _check_shrine_and_waves()
@@ -602,7 +603,8 @@ func _check_first_hunt() -> void:
 	Build.set_deathless(false)
 	player.fall_now("a test")
 	await _frames(5)
-	_expect("the first fall says that souls stay", _main.fall_screen.lesson.contains("Souls") and met.has("lesson: fall"))
+	_expect("the first fall says that souls stay", _main.fall_screen.lesson.contains("souls") and met.has("lesson: fall") and _main.keep.owes_cards_lesson())
+	_expect("and offers him his cards before another hunt", _main.fall_screen.buttons().map(func(way: CarvedButton) -> String: return way.text) == ["See your cards", "Hunt again", "Back to the menu"])
 	var price := _main.keep.boons.cheapest()
 	_expect("and leaves him enough of them for one upgrade: %d of %d" % [_main.keep.souls, price], price > 0 and _main.keep.souls == price and player.tally.souls == price)
 	_main.hunt_again()
@@ -610,9 +612,111 @@ func _check_first_hunt() -> void:
 	_expect("and a hunt after it gives the lessons he has not done", level.lessons == Main.LESSONS)
 	player.fall_now("a test")
 	await _frames(5)
-	_expect("the second fall does not, and gives nothing", _main.fall_screen.lesson == "" and _main.keep.souls == price)
+	_expect("the second fall does not, and gives nothing", _main.fall_screen.lesson == "" and _main.fall_screen.buttons().size() == 2 and _main.keep.souls == price)
+	_expect("but the collection still owes him its lesson", _main.keep.owes_cards_lesson())
 	Build.set_deathless(false)
 	await _close()
+
+
+## From the end of a first hunt to his first card: by keys, then by mouse, then by one who leaves and by one with no souls.
+func _check_card_lesson() -> void:
+	var path := "user://playtest_lesson_%d.json" % OS.get_process_id()
+	Settings.path = "user://playtest_settings_%d.cfg" % OS.get_process_id()
+	DirAccess.remove_absolute(path)
+	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	_main.save_path = path
+	_main.shows_intro = false
+	_main.teaches = true
+	root.add_child(_main)
+	await process_frame
+	_main.start_map(1, 11)
+	_main.keep.meet("Spearmen")
+	_main.player.fall_now("a test")
+	for i: int in 900:
+		if _main.fall_screen.is_armed() and root.gui_get_focus_owner() != null:
+			break
+		await process_frame
+		if i == 30:
+			await _press(&"use")
+	var on := root.gui_get_focus_owner() as Button
+	_expect("the mark is on his cards after a first fall", on != null and on.text == "See your cards")
+	await _press(&"ui_accept")
+	await _frames(5)
+	_main = null
+	var book := ScreenFrame.top() as CollectionView
+	_expect("Enter takes him to the menu, with the collection open at the enemies", _at_menu() and book != null and book._tab == Cards.Kind.ENEMIES and book.lesson.step == CardLesson.Step.FOUND)
+	await _frames(100)
+	_expect("a strip over the book says what becomes a card, and the ribbon of the upgrades is lit: %s" % [book.lesson._said],
+		book.lesson.visible and book.lesson._said[0].contains("becomes a card") and book.lesson._light.position == book._marks[0].position)
+	_expect("and the dark he came through has lifted", (root.find_children("*", "Title", false, false).back() as Title)._curtain.modulate.a == 0.0)
+	await _screenshot("lesson_found")
+	await _press(&"skill_4")
+	await _frames(90)
+	await _press(&"skill_4")
+	await _frames(90)
+	_expect("E takes him round to the upgrades, where Vigor is lit and has the mark: %s" % [book.lesson._said],
+		book._tab == Cards.Kind.UPGRADES and book.lesson.step == CardLesson.Step.BUY and book.lesson._said[0] == "Souls buy cards. You have 2." and book.lesson._light.has_area() and root.gui_get_focus_owner() == book.card(CardLesson.VIGOR))
+	await _screenshot("lesson_buy")
+	await _press(&"ui_accept")
+	await _frames(40)
+	_expect("Enter lifts it, and the strip names the button", book._picked == 0 and book.lesson._said[1].contains("button") and root.gui_get_focus_owner() == book._raised.buy)
+	await _screenshot("lesson_lifted")
+	await _press(&"ui_accept")
+	await _frames(90)
+	_expect("Enter buys it, and he is told it is his for good", book.deck.saga.boons.ranks[CardLesson.VIGOR] == 1 and book.deck.saga.souls == 0 and book.lesson._said[0] == "Yours for good." and not _read(path).owes_cards_lesson())
+	await _screenshot("lesson_bought")
+	await _press(&"ui_cancel")
+	await _press(&"ui_cancel")
+	await _frames(5)
+	_expect("Esc leaves as ever", not ScreenFrame.any_open())
+	await _choose("Collection")
+	await _frames(100)
+	book = ScreenFrame.top() as CollectionView
+	_expect("and the next time the collection opens as it always has", book._tab == Cards.Kind.UPGRADES and not book.lesson.is_on() and not book.lesson.visible and root.gui_get_focus_owner() == book._done)
+	await _close_menu()
+
+	# By mouse, on a save that is owed it, with a card of another tab bought on the way.
+	var bag := _read(path)
+	bag.souls = 6
+	bag.met.append(Saga.CARDS_OWED)
+	SaveFile.write(path, bag)
+	await _open_title(path)
+	await _choose("Collection")
+	await _frames(100)
+	book = ScreenFrame.top() as CollectionView
+	book._marks[Cards.Kind.SUPPORTS].chosen.emit()
+	await _frames(120)
+	_expect("he may open another ribbon: nothing is locked, and the lit one stays lit", book._tab == Cards.Kind.SUPPORTS and book.lesson.step == CardLesson.Step.FOUND and book.lesson._light.has_area())
+	book._marks[Cards.Kind.UPGRADES].chosen.emit()
+	await _frames(120)
+	await _click(book.card(CardLesson.VIGOR))
+	await _frames(40)
+	_expect("a click lifts the lit card", book._picked == 0)
+	await _click(book._raised.buy)
+	await _frames(30)
+	_expect("and a click buys it", book.deck.saga.boons.ranks[CardLesson.VIGOR] == 2 and book.lesson.step == CardLesson.Step.BOUGHT)
+	await _close_menu()
+
+	# One with nothing to spend is told where souls come from, and one who leaves is not led again.
+	bag = _read(path)
+	bag.souls = 0
+	bag.met.append(Saga.CARDS_OWED)
+	SaveFile.write(path, bag)
+	await _open_title(path)
+	await _choose("Collection")
+	await _frames(100)
+	book = ScreenFrame.top() as CollectionView
+	book._marks[Cards.Kind.UPGRADES].chosen.emit()
+	await _frames(120)
+	_expect("with no souls he is led to no card, and told who pays them: %s" % [book.lesson._said], book.lesson._said[0].contains("Bosses pay") and not book.lesson._light.has_area())
+	await _screenshot("lesson_broke")
+	await _press(&"ui_cancel")
+	await _frames(5)
+	_expect("he can leave, and is not led again", not ScreenFrame.any_open() and not _read(path).owes_cards_lesson())
+	await _close_menu()
+	RuneLibrary.know([])
+	paused = false
+	DirAccess.remove_absolute(path)
 
 
 ## Three rounds: the dead grow, the bosses learn, champions hold two arenas, and all three bosses end it together.

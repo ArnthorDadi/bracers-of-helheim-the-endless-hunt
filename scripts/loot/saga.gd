@@ -32,6 +32,10 @@ const SIDE := "side: "
 ## A rise of a level, by its place in Growth.RISES.
 const RISE := "rise: "
 
+## Among what he has been told of from the end of his first hunt until the collection has shown him how cards are found
+## and bought (CardLesson). A save from before there was such a lesson has no such mark, and is not stopped by it.
+const CARDS_OWED := "owed: cards"
+
 ## Taken from the bosses he fells, and spent on upgrades in the start menu.
 var souls := 0
 ## What the souls have bought.
@@ -146,6 +150,22 @@ func meet(kind: String) -> bool:
 func forget_met() -> void:
 	met.clear()
 	_save()
+
+
+## The collection is to teach him its cards when he next opens it.
+func owe_cards_lesson() -> void:
+	meet(CARDS_OWED)
+
+
+func owes_cards_lesson() -> bool:
+	return met.has(CARDS_OWED)
+
+
+## He has had the lesson, or left it: either way it is not given again.
+func end_cards_lesson() -> void:
+	if met.has(CARDS_OWED):
+		met.erase(CARDS_OWED)
+		_save()
 
 
 ## Souls for the boss of a stage: more from the deeper ones, and a handful on top for the last.

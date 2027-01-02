@@ -7,6 +7,8 @@ extends Control
 signal home
 ## He hunts again at once.
 signal again
+## He goes to look at his cards, which is offered him once.
+signal cards
 
 ## Seconds the page has stood before its buttons hear anything: the key that hurried him there chooses nothing.
 const DEAF := 0.35
@@ -30,7 +32,8 @@ var raised: Array[Array] = []
 var keep: Saga
 var raise := RaisedView.new()
 var _raise_shown := false
-## A line over the buttons for one who falls for the first time. Empty for none.
+## A line over the buttons at the end of his first hunt, which then also offers him his cards. Empty for none. Set
+## before `fell` or `show_ending`.
 var lesson := ""
 ## A menu lies over this: it is not seen, and its buttons are no stops, so no key of the menu's presses one.
 var covered := false:
@@ -91,7 +94,10 @@ func _offer_page() -> void:
 	for one: Array in raised:
 		page.raised.append(RaisedView.words_of(one))
 	Sound.hush(true)
-	_offer([["Hunt again", &"use", again], ["Back to the menu", &"restart", home]])
+	var ways := [["Hunt again", &"use", again], ["Back to the menu", &"restart", home]]
+	if lesson != "":
+		ways.push_front(["See your cards", &"", cards])
+	_offer(ways)
 
 
 ## A key while he is taken, or over the words, takes him on to the page. The keys he moves with do not: he is
@@ -149,7 +155,7 @@ func _offer(ways: Array) -> void:
 	for way: Array in ways:
 		var button := CarvedButton.new(way[0])
 		# The key that does the same, as before there were buttons.
-		button.trailing = key_of(way[1])
+		button.trailing = key_of(way[1]) if way[1] != &"" else ""
 		button.trailing_color = Palette.QUIET
 		# Until the screen is armed it is no stop and hears no click.
 		button.focus_mode = Control.FOCUS_NONE
@@ -217,7 +223,7 @@ func _heard() -> bool:
 func _draw() -> void:
 	if page != null:
 		page.draw(self, size)
-		if lesson != "" and not _ending and _heard():
+		if lesson != "" and _heard():
 			var font := ThemeDB.fallback_font
 			var wide := font.get_string_size(lesson, HORIZONTAL_ALIGNMENT_LEFT, -1, TypeScale.LIST).x
 			var at := Vector2((size.x - wide) / 2.0, size.y - FOOT - 28.0)

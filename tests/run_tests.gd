@@ -23,6 +23,7 @@ func _initialize() -> void:
 	_test_home()
 	_test_crits()
 	_test_saves()
+	_test_card_lesson()
 	_test_souls()
 	_test_growth()
 	_test_sight()
@@ -1151,6 +1152,43 @@ func _write_text(path: String, text: String) -> void:
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	file.store_string(text)
 	file.close()
+
+
+## The collection teaches its cards once after a first hunt, and never one whose save is from before the lesson.
+func _test_card_lesson() -> void:
+	var path := "user://test_lesson_%d.json" % OS.get_process_id()
+	var old := Saga.new()
+	old.met.assign(["lesson: fall", "Spearmen"])
+	_check("a save from before the lesson owes none", old.owes_cards_lesson(), false)
+	old.owe_cards_lesson()
+	old.owe_cards_lesson()
+	SaveFile.write(path, old)
+	var again := Saga.new()
+	var read := again.open(path)
+	_check("one that is owed is owed once, and still after the game was closed", [read, again.owes_cards_lesson(), again.met.count(Saga.CARDS_OWED)], [SaveFile.Result.LOADED, true, 1])
+	again.end_cards_lesson()
+	var third := Saga.new()
+	third.open(path)
+	_check("once given it is gone for good, and the rest he was told stays", [third.owes_cards_lesson(), third.met], [false, ["lesson: fall", "Spearmen"] as Array[String]])
+	DirAccess.remove_absolute(path)
+	RuneLibrary.know([])
+
+	var bag := Saga.new()
+	var deck := Cards.new(bag)
+	var lesson := CardLesson.new()
+	var ups := Cards.Kind.UPGRADES
+	_check("with nothing to teach it says nothing and lights nothing", [lesson.is_on(), lesson.words(deck, ups, false)[0], lesson.wants_ribbon(Cards.Kind.ENEMIES)], [false, "", false])
+	lesson.step = CardLesson.Step.FOUND
+	lesson.turned_to(Cards.Kind.ARTIFACTS)
+	_check("another ribbon than the lit one teaches nothing new", [lesson.step, lesson.wants_ribbon(Cards.Kind.ARTIFACTS)], [CardLesson.Step.FOUND, true])
+	lesson.turned_to(ups)
+	_check("with no souls he is told who pays them, and led to no card", [CardLesson.to_buy(deck), lesson.words(deck, ups, false)], [-1, ["Souls buy cards. Bosses pay them.", ""] as Array[String]])
+	bag.souls = bag.boons.cheapest()
+	_check("what a first hunt leaves him buys Vigor", [bag.souls, CardLesson.to_buy(deck), lesson.words(deck, ups, false)[0]], [2, CardLesson.VIGOR, "Souls buy cards. You have 2."])
+	bag.boons.ranks[CardLesson.VIGOR] = Boons.most(CardLesson.VIGOR)
+	bag.souls = 3
+	_check("one who has all of Vigor is led to another he can pay for", deck.can_buy(ups, CardLesson.to_buy(deck)), true)
+	lesson.free()
 
 
 ## What outlasts a run is saved, a run is not, and every save the game ever wrote still loads.

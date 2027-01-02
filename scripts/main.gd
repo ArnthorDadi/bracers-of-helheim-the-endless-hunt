@@ -47,7 +47,7 @@ const LESSONS: Array[StringName] = [&"move", &"hammer", &"dodge", &"horde"]
 const LESSON := "lesson: "
 ## Blows he may take without dodging before he is told the key once more.
 const UNDODGED := 3
-const FALL_LESSON := "Souls outlast every fall. Spend them on an upgrade under Collection in the menu."
+const END_LESSON := "Your souls and your cards outlast every hunt."
 var _undodged := 0
 
 @onready var level: Level = $Level
@@ -88,6 +88,7 @@ func _ready() -> void:
 	fall_screen.clock = func() -> float: return level.hit_stop.real_delta
 	fall_screen.home.connect(leave)
 	fall_screen.again.connect(hunt_again)
+	fall_screen.cards.connect(leave.bind(true))
 	$Interface.add_child(fall_screen)
 	$Interface.move_child(fall_screen, hud.get_index() + 1)
 	hud.fall = fall_screen
@@ -131,19 +132,27 @@ func _ready() -> void:
 	player.died.connect(func() -> void:
 		# The first fall is a lesson too: what he earned is not lost, and it buys something. A first hunt that
 		# ended before its boss earned nothing, so Hel makes it up to the price of the cheapest upgrade.
-		var first := teaches and keep.meet(LESSON + "fall")
+		var first := _first_end()
 		if first and keep.souls < keep.boons.cheapest():
 			var gift := keep.boons.cheapest() - keep.souls
 			keep.earn_souls(gift)
 			player.tally.souls += gift
 		fall_screen.raised = Cards.new(keep).raised()
+		fall_screen.lesson = END_LESSON if first else ""
 		fall_screen.fell(level, player.last_hit_by)
-		fall_screen.lesson = FALL_LESSON if first else ""
 		# At once, so leaving the game on the way down does not undo it.
 		keep.end_run(level.depth, false)
 		Sound.play(&"death")
 		_show_game_screen())
 	_start_bare()
+
+
+## Whether this is the first hunt of his that ends, fallen or won. From then on the collection owes him its lesson.
+func _first_end() -> bool:
+	if not teaches or not keep.meet(LESSON + "fall"):
+		return false
+	keep.owe_cards_lesson()
+	return true
 
 
 ## What outlasts the run, read from his save and kept in it from here on.
@@ -188,7 +197,7 @@ func _take_prize(choice: Choice) -> void:
 	hud.show_message(choice.said, prize.color())
 	if prize.kind == Loot.Kind.ARTIFACT:
 		if teaches and keep.meet("Artifacts"):
-			hud.show_tip("Artifacts", "Yours until this hunt ends. They stand at the top left.")
+			hud.show_tip("Artifacts", "Yours until this hunt ends. Its card stays in your Collection.")
 		# One that lengthens the clock does so for the stage he stands in too.
 		if level.is_timed():
 			level.time_left += level.stage_time() - _clock_before
@@ -526,6 +535,7 @@ func _travel() -> void:
 		return
 	if player.won:
 		fall_screen.raised = Cards.new(keep).raised()
+		fall_screen.lesson = END_LESSON if _first_end() else ""
 		fall_screen.show_ending(level)
 		_show_game_screen()
 	else:
@@ -537,12 +547,14 @@ func _exit_tree() -> void:
 	keep.close()
 
 
-## Back to the start menu, which reads his save anew: all of it is written by then.
-func leave() -> void:
+## Back to the start menu, which reads his save anew: all of it is written by then. `to_cards` opens
+## the collection there at once.
+func leave(to_cards := false) -> void:
 	keep.close()
 	get_tree().paused = false
 	var title: Title = (load("res://scenes/title.tscn") as PackedScene).instantiate()
 	title.save_path = save_path
+	title.opens_collection = to_cards
 	get_tree().root.add_child(title)
 	get_tree().current_scene = title
 	queue_free()

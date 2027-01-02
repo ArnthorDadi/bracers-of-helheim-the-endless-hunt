@@ -1,6 +1,6 @@
 extends SceneTree
 ## Saves one picture of every menu, for docs/ui/inventory.md and for before and after in a UI change.
-## godot --fixed-fps 60 --script tools/ui_shots.gd -- [output folder] [title, pause, run or ends: only that part]
+## godot --fixed-fps 60 --script tools/ui_shots.gd -- [output folder] [title, pause, run, ends or lesson: only that part]
 ## It needs a window: a headless run draws nothing. Saves nothing of the game: no save file, no settings.
 
 var _out := "res://docs/ui/shots"
@@ -23,7 +23,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var parts: Dictionary[String, Callable] = {"title": _title_flow, "pause": _pause, "run": _run_screens, "ends": _ends}
+	var parts: Dictionary[String, Callable] = {"title": _title_flow, "pause": _pause, "run": _run_screens, "ends": _ends, "lesson": _lesson}
 	for part: String in parts:
 		if _only == "" or _only == part:
 			await parts[part].call()
@@ -184,6 +184,48 @@ func _ends() -> void:
 	await _frames(600)
 	await _shot("52_win")
 	await _close()
+
+
+## From the end of a first hunt to the first card he buys.
+func _lesson() -> void:
+	var save := "user://ui_shots_%d.json" % OS.get_process_id()
+	for won: bool in [true, false]:
+		DirAccess.remove_absolute(save)
+		await _open()
+		_main.teaches = true
+		_main.start_map(StageNumbers.length if won else 1, 11)
+		await _frames(30)
+		if won:
+			_main.player.won = true
+			_main._travel()
+		else:
+			_main.keep.meet("Spearmen")
+			_main.player.fall_now("Draugr")
+		await _frames(600)
+		await _shot("55_first_win" if won else "54_first_fall")
+		if not won:
+			SaveFile.write(save, _main.keep)
+		await _close()
+	var title: Title = (load("res://scenes/title.tscn") as PackedScene).instantiate()
+	title.save_path = save
+	title.opens_collection = true
+	root.add_child(title)
+	await _frames(180)
+	await _shot("56_lesson_found")
+	var book := ScreenFrame.top() as CollectionView
+	book.riffle_to(Cards.Kind.UPGRADES, true)
+	await _frames(120)
+	await _shot("57_lesson_buy")
+	book.pick(0)
+	await _frames(60)
+	await _shot("58_lesson_lifted")
+	book.press(0)
+	await _frames(150)
+	await _shot("59_lesson_bought")
+	ScreenFrame.close_all()
+	title.queue_free()
+	await _frames(2)
+	DirAccess.remove_absolute(save)
 
 
 func _open() -> void:
