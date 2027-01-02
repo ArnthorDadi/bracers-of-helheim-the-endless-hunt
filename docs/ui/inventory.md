@@ -6,7 +6,7 @@ Every menu as it looks today. The pictures were made on 2027-01-01 by a script, 
 godot --audio-driver Dummy --fixed-fps 60 --script tools/ui_shots.gd
 ```
 
-It opens a window for about a minute and writes to `docs/ui/shots/`. It touches no save file. To take only some of them, name a folder and a part (`title`, `pause`, `run` or `ends`): `-- res://docs/ui/shots pause`. Once in five runs it stopped drawing part way and had to be stopped and run again; the cause is not found.
+It opens a window for about a minute and writes to `docs/ui/shots/`. It touches no save file. To take only some of them, name a folder and a part (`title`, `pause`, `run`, `ends` or `lesson`): `-- res://docs/ui/shots pause`. Once in five runs it stopped drawing part way and had to be stopped and run again; the cause is not found.
 
 Look at the pictures before they are committed: a step of the script can go stale without failing.
 
@@ -27,6 +27,10 @@ Paths are under `scripts/`.
 | Title, after some hunts | ![](shots/07_title_after_hunts.jpg) | `menu/title.gd`, `menu/title_gate.gd`, `world/gate_picture.gd` |
 | Collection | ![](shots/12_collection.jpg) | `home/collection_view.gd`, `home/open_book.gd`, `home/bookmark.gd`, `loot/cards.gd` |
 | Collection, a card lifted | ![](shots/13_collection_card.jpg) | `home/lifted_card.gd`, `ui/dealt_card.gd` |
+| Collection after a first hunt: what becomes a card | ![](shots/56_lesson_found.jpg) | `home/card_lesson.gd` |
+| The card he is led to | ![](shots/57_lesson_buy.jpg) | `home/card_lesson.gd` |
+| That card lifted | ![](shots/58_lesson_lifted.jpg) | `home/card_lesson.gd` |
+| That card bought | ![](shots/59_lesson_bought.jpg) | `home/card_lesson.gd` |
 
 The collection is a book with seven ribbons: upgrades, main skills, support skills, artifacts, secondary weapons, enemies and level-up cards. All that is bought between hunts is bought there.
 
@@ -61,6 +65,8 @@ The dev menu (`menu/dev_menu.gd`) opens from pause too. It is a tool, and has no
 | Fall | ![](shots/51_fall.jpg) | `ui/fall_screen.gd`, `ui/run_page.gd` |
 | What the hunt raised | ![](shots/53_raised.jpg) | `ui/raised_view.gd` |
 | Win | ![](shots/52_win.jpg) | `ui/fall_screen.gd`, `ui/run_page.gd` |
+| The end of a first hunt, fallen | ![](shots/54_first_fall.jpg) | `ui/fall_screen.gd` |
+| The end of a first hunt, won | ![](shots/55_first_win.jpg) | `ui/fall_screen.gd` |
 
 # How it was before the overhaul
 

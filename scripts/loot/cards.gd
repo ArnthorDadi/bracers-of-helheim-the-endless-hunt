@@ -93,15 +93,15 @@ func has(kind: int, key: Variant) -> bool:
 	return has_met(key)
 
 
-## Whether he has seen this enemy. A boss he has slain he has met, whatever his save says of it.
+## Whether he has seen this enemy. One he has slain he has met, whatever his save says of it.
 func has_met(title: String) -> bool:
 	var boss := Foes.boss_at(title)
-	return saga.met.has(title) or (boss >= 0 and saga.trophies[boss] > 0)
+	return saga.has_ever_met(title) or saga.kills_of(title) > 0 or (boss >= 0 and saga.trophies[boss] > 0)
 
 
 ## Whether he has ever held this side weapon.
 func has_held(id: StringName) -> bool:
-	return saga.met.has(Saga.SIDE + id)
+	return saga.has_ever_met(Saga.SIDE + id) or saga.best.has(Saga.SIDE + id)
 
 
 ## How many of a tab's things are his.

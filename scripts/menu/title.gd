@@ -11,6 +11,8 @@ const OLD := ".old"
 
 ## Set before the scene enters the tree. Empty means no save, as scripted playtests need.
 var save_path := "user://save.json"
+## Set with it: he comes from the end of his first hunt to look at his cards.
+var opens_collection := false
 
 ## What the save holds, for the pages that show and spend it.
 var _saga: Saga
@@ -35,12 +37,15 @@ func _ready() -> void:
 	_curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_curtain.z_index = 10
 	add_child(_curtain)
-	create_tween().tween_property(_curtain, "modulate:a", 0.0, 0.9)
+	# Also while a page stands open and holds the game: it may open before the curtain is gone.
+	create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).tween_property(_curtain, "modulate:a", 0.0, 0.9)
 	# In the bottom corner, under the line that says what the chosen row is.
 	var version: String = ProjectSettings.get_setting("application/config/version", "")
 	if version != "":
 		add_child(_foot("v%s" % version, Vector2(-28.0, -12.0)))
 	show_menu()
+	if opens_collection:
+		show_collection()
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -20,6 +20,7 @@ static func write(path: String, saga: Saga) -> bool:
 	var data := {
 		"version": VERSION,
 		"met": saga.met,
+		"met_before": saga.met_before,
 		"records": saga.records,
 		"trophies": saga.trophies,
 		"seen": saga.seen.map(func(id: StringName) -> String: return String(id)),
@@ -53,6 +54,11 @@ static func read(path: String, saga: Saga) -> Result:
 		DirAccess.rename_absolute(path, "%s.broken-%d" % [path, int(Time.get_unix_time_from_system())])
 		return Result.BROKEN
 	saga.met.assign(data["met"])
+	# Saves from before the cards outlasted a new telling have none.
+	saga.met_before.clear()
+	for kind: Variant in data["met_before"] if data.get("met_before") is Array else []:
+		if kind is String:
+			saga.met_before.append(kind)
 	for key: String in RECORDS:
 		saga.records[key] = int(data["records"][key])
 	# Saves from before the trophies have none.

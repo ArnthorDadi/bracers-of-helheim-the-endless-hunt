@@ -32,6 +32,10 @@ const SIDE := "side: "
 ## A rise of a level, by its place in Growth.RISES.
 const RISE := "rise: "
 
+## Among what he has been told of from the end of his first hunt until the collection has shown him how cards are found
+## and bought (CardLesson). A save from before there was such a lesson has no such mark, and is not stopped by it.
+const CARDS_OWED := "owed: cards"
+
 ## Taken from the bosses he fells, and spent on upgrades in the start menu.
 var souls := 0
 ## What the souls have bought.
@@ -42,6 +46,9 @@ var known: Array[StringName] = RuneLibrary.STARTING.duplicate()
 var main_rune: StringName = &"mjolnir"
 ## Titles of all he has been told of: enemies, tips and lessons.
 var met: Array[String] = []
+## What he had been told of when he asked for the hints again (`forget_met`), by the same names. Their cards stay his:
+## only the telling starts over.
+var met_before: Array[String] = []
 ## How often each boss has fallen to him, in the order of Foes.bosses.
 var trophies: Array[int] = [0, 0, 0]
 ## How many of each kind of the dead he has slain in all his hunts, by the name on its card.
@@ -142,10 +149,34 @@ func meet(kind: String) -> bool:
 	return true
 
 
-## Everything he has been told of is to be told again.
+## Whether he has ever met this, hints asked for again or not. What `met` alone says is whether he is still to be told.
+func has_ever_met(kind: String) -> bool:
+	return met.has(kind) or met_before.has(kind)
+
+
+## Everything he has been told of is to be told again. No card of his turns face down for it.
 func forget_met() -> void:
+	for kind: String in met:
+		if kind != CARDS_OWED and not met_before.has(kind):
+			met_before.append(kind)
 	met.clear()
 	_save()
+
+
+## The collection is to teach him its cards when he next opens it.
+func owe_cards_lesson() -> void:
+	meet(CARDS_OWED)
+
+
+func owes_cards_lesson() -> bool:
+	return met.has(CARDS_OWED)
+
+
+## He has had the lesson, or left it: either way it is not given again.
+func end_cards_lesson() -> void:
+	if met.has(CARDS_OWED):
+		met.erase(CARDS_OWED)
+		_save()
 
 
 ## Souls for the boss of a stage: more from the deeper ones, and a handful on top for the last.

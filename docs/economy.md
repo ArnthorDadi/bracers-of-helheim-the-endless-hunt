@@ -38,7 +38,8 @@ Other sources:
 - **A legendary enemy that is slain: 1 soul.** An enemy rises rare 8 times in 100, epic 3, legendary 1. How many
   that is a hunt depends on how many he kills; not counted in the tables.
 - Once: a first hunt that ends with fewer souls than the cheapest upgrade is topped up to it. With 2 souls from the
-  first boss this now only helps one who falls before it.
+  first boss this now only helps one who falls before it. So a first hunt always buys Vigor, which the collection then
+  leads him to (`scripts/home/card_lesson.gd`). A rune or an artifact is out of reach until the boss of stage 3.
 
 Other kills, chests, shrines and elites pay nothing.
 
@@ -75,7 +76,7 @@ Mending and Piercing are in the code but not sold.
 | **All cards** | 64 | | **486** | **15.2 in all** | **32.4 in all** | **81 in all** |
 
 Seven runes are his from the start and cost nothing. A bought card is the worn one.
-Every card can also be found on a hunt for free.
+Every artifact can also be found on a hunt for free. A rune he does not know cannot: it has to be bought first.
 
 ### Removing a worse version of a card
 

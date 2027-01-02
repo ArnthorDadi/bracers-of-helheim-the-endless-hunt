@@ -111,6 +111,8 @@ var _shake := 0.0
 var _turning: Variant = null
 ## What the purse says he has: it counts down to what he has after he has paid.
 var _souls_said := 0.0
+## What a strip over the book teaches him the first time he comes here after a hunt.
+var lesson := CardLesson.new()
 
 
 func _init() -> void:
@@ -157,6 +159,12 @@ func _init() -> void:
 			_book.draw_board(_board, _opened_by(), _enter, OpenBook.page_no(_tab, _lying, false), _leaf.left.get_texture()))
 	content.add_child(_board)
 	content.add_child(_raised)
+	content.add_child(lesson)
+	# However he leaves, he is not taught it again.
+	closed.connect(func() -> void:
+		if lesson.is_on():
+			lesson.step = CardLesson.Step.NONE
+			deck.saga.end_cards_lesson())
 	_raised.let_down.connect(_drop)
 	_raised.barred.connect(_bar)
 	_raised.buy.chosen.connect(func() -> void: press(_on))
@@ -177,8 +185,13 @@ func open() -> void:
 	_after_open.call_deferred()
 	if not _opened:
 		Sound.play(&"card_flip", -6.0, 0.7)
-	show_tab(maxi(_tab, 0), false)
-	_done.mark_quietly()
+	if deck.saga.owes_cards_lesson():
+		# On a card and not on Done: a key pressed once too often must not leave before he has read a word.
+		lesson.step = CardLesson.Step.FOUND
+		show_tab(Cards.Kind.ENEMIES)
+	else:
+		show_tab(maxi(_tab, 0), false)
+		_done.mark_quietly()
 
 
 func _after_open() -> void:
@@ -292,6 +305,8 @@ func _process(delta: float) -> void:
 		_souls_said = move_toward(_souls_said, deck.saga.souls, maxf(1.0, absf(deck.saga.souls - _souls_said)) * COUNT_SPEED * delta)
 		_say_purse()
 	_beat += delta
+	if deck != null:
+		_teach(delta)
 	_signs.queue_redraw()
 	# The book comes up and opens, and then what lies on its pages shows.
 	if _enter < ENTER + SHOWS:
@@ -329,6 +344,28 @@ func _process(delta: float) -> void:
 		_cards[i].mouse_filter = Control.MOUSE_FILTER_STOP if here else Control.MOUSE_FILTER_IGNORE
 
 
+## The strip over the book, and the light round the ribbon or the card he is to choose.
+func _teach(delta: float) -> void:
+	lesson.visible = lesson.is_on() and _enter >= ENTER
+	if not lesson.visible:
+		return
+	# Clear of a lifted card, which stands a little over the edge of the book.
+	lesson.position = Vector2((_book.rect.size.x - CardLesson.SIZE.x) / 2.0, -CardLesson.SIZE.y - 28.0)
+	lesson.modulate.a = clampf((_enter - ENTER) / SHOWS, 0.0, 1.0)
+	var light := Rect2()
+	if _picked < 0 and _tab_next < 0 and not _leaf.is_turning():
+		if lesson.wants_ribbon(_tab):
+			var ribbon := _marks[Cards.Kind.UPGRADES]
+			# It stays out, so its name can be read.
+			ribbon.held = maxf(ribbon.held, 0.2)
+			light = Rect2(ribbon.position, ribbon.size)
+		elif lesson.step == CardLesson.Step.BUY:
+			var at := _keys.find(CardLesson.to_buy(deck))
+			if at >= 0 and at / SPREAD == _lying:
+				light = Rect2(_shelf.position + _places[at], DealtCard.FACE * _share)
+	lesson.show_now(lesson.words(deck, _tab, _picked >= 0), light, delta)
+
+
 ## Keeps a worse keeping of the lifted card out of his hunts, or lets it back in, for souls.
 func _bar(kept: int) -> void:
 	if _picked < 0:
@@ -359,6 +396,7 @@ func _drop() -> void:
 func show_tab(tab: int, marked := true) -> void:
 	_turning = null
 	_tab = tab
+	lesson.turned_to(tab)
 	tabs.show_tab(tab)
 	for card: DealtCard in _cards:
 		_sheet.remove_child(card)
@@ -730,6 +768,9 @@ func _spend(at: int) -> void:
 		return
 	# One that becomes his sounds when it turns over.
 	Sound.play(&"power_up" if taken == Cards.Taken.CHOSEN else &"equip")
+	if lesson.is_on() and taken != Cards.Taken.CHOSEN:
+		lesson.step = CardLesson.Step.BOUGHT
+		deck.saga.end_cards_lesson()
 	_bought(key, taken == Cards.Taken.NEW)
 
 
