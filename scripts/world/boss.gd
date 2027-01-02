@@ -205,6 +205,7 @@ func _leave_body(fling: Vector2) -> void:
 	for warning: Variant in _warnings:
 		if is_instance_valid(warning):
 			warning.queue_free()
+	level.quench(title)
 	super(fling)
 
 

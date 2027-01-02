@@ -31,6 +31,8 @@ var locks := true
 var mires: Array[Mire] = []
 ## What stands in the lord's arena (Cover), standing or broken.
 var covers: Array[Cover] = []
+## The coals of braziers that went over, each as [the fire, whose blow put it over].
+var _coals: Array[Array] = []
 ## Steps to the player from the cells around him. Enemies follow it around corners.
 var player_field: PackedInt32Array = []
 ## The dead of every kind, held here so that none has to be read from disk in the middle of a fight.
@@ -104,6 +106,15 @@ func _strike_cover(cover: Cover, damage: float, whose: String) -> void:
 		for coal: Vector2 in cover.spill():
 			coals.light(coal)
 		add_effect(coals)
+		_coals.append([coals, whose])
+
+
+## A lord has fallen: the coals his blows spilled go out with him, as his warnings do.
+func quench(whose: String) -> void:
+	for spilled: Array in _coals:
+		if spilled[1] == whose and is_instance_valid(spilled[0]):
+			spilled[0].queue_free()
+	_coals = _coals.filter(func(spilled: Array) -> bool: return spilled[1] != whose and is_instance_valid(spilled[0]))
 
 
 ## A draugr that attacks at once.

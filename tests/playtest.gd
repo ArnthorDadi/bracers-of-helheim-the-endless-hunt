@@ -4854,8 +4854,12 @@ func _check_boss_turns() -> void:
 		lit += int(not shown.call(FireTrail).is_empty())
 	_expect("under half the ground burns where he charged in the first round too, three times as long, and his charge puts a brazier over: %d frames" % lit,
 		garm.has_turned and lit > 240 and not brazier.is_standing())
+	garm.take_hit({&"physical": 1e9}, Vector2.ZERO)
+	await _frames(2)
+	_expect("and all of it goes out when he falls, the coals too", shown.call(FireTrail).is_empty())
 	# Gullveig: a curse under him with her spears, a stone that stops one, and never where she was.
-	garm.free()
+	if is_instance_valid(garm):
+		garm.free()
 	level.enemies = level.enemies.filter(func(enemy: Variant) -> bool: return is_instance_valid(enemy))
 	level.awake = level.awake.filter(func(enemy: Variant) -> bool: return is_instance_valid(enemy))
 	level.boss = level.spawn(Foes.bosses()[1].scene(), home) as Boss
