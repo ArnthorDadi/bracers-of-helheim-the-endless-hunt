@@ -106,6 +106,17 @@ var sealed := false
 var seals: Array[Seal] = []
 ## The room that is shut around him until none of the dead stands in it.
 var shut_room: RoomPlan.Room
+## One of each kind he has never met stands forward in its room, and fights him before the others stir: a kind is
+## first met where it costs little, and in the horde after.
+var _heralds: Array[Draugr] = []
+## Those who sleep on while the heralds fight.
+var _held: Array[Draugr] = []
+## The others stir after this long, though a herald still stands.
+const ALONE_FOR := 6.0
+## And this long after the last herald falls.
+const STIR_AFTER := 0.5
+## How far toward him a herald steps from where he stood.
+const HERALD_STEP := 0.45
 ## Rooms that will not shut on him again.
 var cleared_rooms: Array[RoomPlan.Room] = []
 ## Which of the lords (Foes.bosses) came first here. Below zero where another waits.
@@ -273,6 +284,8 @@ func _clear(p_depth: int, map_seed: int, realm: Biome.Kind) -> void:
 	sealed = false
 	seals.clear()
 	shut_room = null
+	_heralds.clear()
+	_held.clear()
 	cleared_rooms.clear()
 	portal = null
 	kills = 0
@@ -449,6 +462,11 @@ func picks_wait() -> bool:
 
 func on_enemy_died(enemy: Draugr) -> void:
 	super(enemy)
+	_held.erase(enemy)
+	if _heralds.has(enemy):
+		_heralds.erase(enemy)
+		if _heralds.is_empty():
+			_stir()
 	kills += 1
 	player.tally.kills += 1
 	player.inventory.saga.note_kill(enemy.card_title(), enemy.kept, enemy.rare)
@@ -648,6 +666,8 @@ func _come_into(room: RoomPlan.Room) -> void:
 	been.append(room)
 	if room.kind == RoomPlan.Kind.FIGHT and not _to_give.is_empty():
 		_teach(room)
+	elif room.kind == RoomPlan.Kind.FIGHT and locks:
+		_put_forward(room)
 	_veil.open(room, player.ground, room.kind == RoomPlan.Kind.START)
 	for near: RoomPlan.Room in [room] + map.plan.beside(room):
 		if not known.has(near):
@@ -688,6 +708,34 @@ func _teach(room: RoomPlan.Room) -> void:
 			for enemy: Draugr in horde:
 				enemy.pack = horde
 	lesson_began.emit(lesson)
+
+
+## The heralds of a room: one of each kind he is still to be told of, a step nearer to him than the others. None when
+## they are all the room holds. Before the room comes to light, so nobody is seen to move.
+func _put_forward(room: RoomPlan.Room) -> void:
+	_heralds.clear()
+	var inside := foes_in(room)
+	var kinds := {}
+	for enemy: Draugr in inside:
+		if enemy.tip == "" or is_guard(enemy) or kinds.has(enemy.tip_title) or player.inventory.saga.met.has(enemy.tip_title):
+			continue
+		kinds[enemy.tip_title] = true
+		_heralds.append(enemy)
+	if _heralds.size() == inside.size():
+		_heralds.clear()
+	for herald: Draugr in _heralds:
+		herald.pack.erase(herald)
+		herald.pack = []
+		herald.ground = StageBuilder.new(self).places_around(room, herald.ground.lerp(player.ground, HERALD_STEP), 1)[0]
+		herald.position = Iso.to_screen(herald.ground)
+
+
+## The last herald has fallen: the others have waited long enough.
+func _stir() -> void:
+	for i: int in _held.size():
+		if not awake.has(_held[i]):
+			_held[i].heed(STIR_AFTER + i * 0.02)
+	_held.clear()
 
 
 func _lay_sign(which: StringName, at: Vector2) -> void:
@@ -792,7 +840,10 @@ func _shut(room: RoomPlan.Room) -> void:
 		enemy.unseen = false
 		# He sees them before they stir: the nearest first, a breath after the bars fall, and each calls its pack.
 		if not awake.has(enemy) and not enemy.is_called():
-			enemy.heed(ENTRY_BREATH + i * 0.02)
+			var waits := not _heralds.is_empty() and not _heralds.has(enemy)
+			enemy.heed(ENTRY_BREATH + i * 0.02 + (ALONE_FOR if waits else 0.0))
+			if waits:
+				_held.append(enemy)
 
 
 func _open_room() -> void:
@@ -800,6 +851,8 @@ func _open_room() -> void:
 	if lesson != &"" and lesson != &"dodge":
 		_learn(lesson)
 	lesson = &""
+	_heralds.clear()
+	_held.clear()
 	cleared_rooms.append(shut_room)
 	shut_room = null
 	for seal: Seal in seals:

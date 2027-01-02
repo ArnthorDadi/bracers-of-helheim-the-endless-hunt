@@ -161,6 +161,7 @@ func _run() -> void:
 		await _check_first_hunt()
 		await _check_card_lesson()
 		await _check_meet_card()
+		await _check_safe_first_meeting()
 	if _part == "rooms":
 		await _check_shut_rooms()
 		await _check_shrine_and_waves()
@@ -1774,6 +1775,10 @@ func _check_shut_rooms() -> void:
 	var whole := waiting[0].health
 	waiting[0].take_hit({&"physical": 1e6}, Vector2.ZERO)
 	_expect("and nothing strikes them", waiting[0].health == whole and level.awake.is_empty())
+	# He knows them all: one he had not met would fight him alone first (_check_safe_first_meeting).
+	for foe: Draugr in level.enemies:
+		if foe.tip != "":
+			player.inventory.saga.meet(foe.tip_title)
 	# One step further.
 	var step_in := Vector2.ZERO
 	for side: Vector2i in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]:
@@ -4830,6 +4835,85 @@ func _check_tips() -> void:
 
 ## The card of one he sees for the first time: it shows him though he has fallen since, it names what he does in rows, and
 ## the row that is marked is what he does on its stage.
+## A kind he has never met fights him alone first: one of it stands forward, and the rest of the room sleeps until he
+## falls, or a while has passed.
+func _check_safe_first_meeting() -> void:
+	await _open()
+	var level := _main.level
+	var met := _main.keep.met
+	level.cards = false
+	level.levels = false
+	Build.set_deathless(true)
+	Settings.auto_fire = false
+	_main.start_map(4, 11)
+	level.locks = true
+	await _frames(30)
+	var unmet := func(room: RoomPlan.Room) -> Array:
+		var titles := []
+		for foe: Draugr in level.foes_in(room):
+			if foe.tip != "" and not met.has(foe.tip_title) and not titles.has(foe.tip_title):
+				titles.append(foe.tip_title)
+		return titles
+	var awake_of := func(these: Array) -> int:
+		return these.filter(func(foe: Variant) -> bool: return is_instance_valid(foe) and level.awake.has(foe)).size()
+	# By a door, as he would come: dropped among them he would wake whom he bumps.
+	var enter := func(room: RoomPlan.Room) -> void:
+		_main.player.ground = DungeonMap.to_ground(Vector2(level.map.entries_of(room)[0]))
+		await _frames(8)
+	var clear := func(room: RoomPlan.Room) -> void:
+		for wave: int in 6:
+			if level.shut_room == null:
+				return
+			await _fell_room(room)
+	met.clear()
+	met.append("Draugr")
+	var first := _next_fight()
+	var new: Array = unmet.call(first)
+	var inside := level.foes_in(first).size()
+	await enter.call(first)
+	var heralds := level._heralds.duplicate()
+	var held := level._held.duplicate()
+	_expect("one of each kind he has not met stands forward: %s, %d of %d" % [new, heralds.size(), inside],
+		new.size() >= 1 and heralds.size() == new.size() and heralds.all(func(foe: Draugr) -> bool: return new.has(foe.tip_title) and foe.pack.is_empty() and level.is_in_room(first, foe.ground))
+		and held.size() == inside - heralds.size() and held.size() >= 3)
+	await _frames(int((Level.ENTRY_BREATH + 0.6) * 60.0))
+	_expect("they wake, and the rest sleep on: %d and %d" % [awake_of.call(heralds), awake_of.call(held)], awake_of.call(heralds) == heralds.size() and awake_of.call(held) == 0)
+	_expect("and he is told of them", new.all(func(title: String) -> bool: return met.has(title)))
+	for foe: Variant in heralds:
+		if is_instance_valid(foe):
+			foe.take_hit({&"physical": 1e9}, Vector2.ZERO)
+	await _frames(int((Level.STIR_AFTER + 1.5) * 60.0))
+	_expect("when they have fallen the rest get up: %d of %d" % [awake_of.call(held), held.size()], awake_of.call(held) == held.size() and level.shut_room == first)
+	await clear.call(first)
+	# Left standing, a herald does not keep the others down for ever.
+	met.clear()
+	met.append("Draugr")
+	var second := _next_fight()
+	await enter.call(second)
+	heralds = level._heralds.duplicate()
+	held = level._held.duplicate()
+	# Whatever befalls them in the meantime, they stand.
+	for foe: Draugr in heralds:
+		foe.max_health = 1e6
+		foe.health = 1e6
+	await _frames(int((Level.ENTRY_BREATH + Level.ALONE_FOR * 0.5) * 60.0))
+	_expect("half the while in, they still sleep: %d heralds, %d of %d" % [heralds.size(), awake_of.call(held), held.size()], heralds.size() >= 1 and held.size() >= 3 and awake_of.call(held) == 0)
+	await _frames(int((Level.ALONE_FOR * 0.5 + 1.0) * 60.0))
+	_expect("after a while the rest get up though he stands: %d of %d" % [awake_of.call(held), held.size()], awake_of.call(held) == held.size() and heralds.any(func(foe: Variant) -> bool: return is_instance_valid(foe) and foe.health > 0.0))
+	await clear.call(second)
+	# Whom he knows, he meets as before.
+	var third := _next_fight()
+	for title: String in unmet.call(third):
+		met.append(title)
+	var known: Array = unmet.call(third)
+	var all := level.foes_in(third)
+	await enter.call(third)
+	await _frames(int((Level.ENTRY_BREATH + 1.6) * 60.0))
+	_expect("a room of kinds he knows wakes as one: %s, %d of %d" % [known, awake_of.call(all), all.size()], known.is_empty() and level.shut_room == third and level._heralds.is_empty() and level._held.is_empty() and awake_of.call(all) == all.size())
+	Build.set_deathless(false)
+	_close()
+
+
 func _check_meet_card() -> void:
 	await _open()
 	var level := _main.level
